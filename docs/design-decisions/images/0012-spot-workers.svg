@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="880" height="274" viewBox="0 0 880 274" role="img">
+  <title>워커 — 일반적인 방식과 이 프로젝트</title>
+  <style>
+  .lbl { font: 500 13px -apple-system, 'Segoe UI', 'Apple SD Gothic Neo', 'Malgun Gothic', 'Noto Sans KR', sans-serif; fill: #5F5E5A; }
+  .pg { fill: none; stroke: #D3D1C7; stroke-width: 1; stroke-dasharray: 4 4; }
+  .pp { fill: none; stroke: #9FE1CB; stroke-width: 1; stroke-dasharray: 4 4; }
+  .ng { fill: #F1EFE8; stroke: #B4B2A9; stroke-width: 1; }
+  .np { fill: #E1F5EE; stroke: #5DCAA5; stroke-width: 1; }
+  .tg { font: 500 14px -apple-system, 'Segoe UI', 'Apple SD Gothic Neo', 'Malgun Gothic', 'Noto Sans KR', sans-serif; fill: #2C2C2A; }
+  .sg { font: 400 12px -apple-system, 'Segoe UI', 'Apple SD Gothic Neo', 'Malgun Gothic', 'Noto Sans KR', sans-serif; fill: #5F5E5A; }
+  .tp { font: 500 14px -apple-system, 'Segoe UI', 'Apple SD Gothic Neo', 'Malgun Gothic', 'Noto Sans KR', sans-serif; fill: #085041; }
+  .sp { font: 400 12px -apple-system, 'Segoe UI', 'Apple SD Gothic Neo', 'Malgun Gothic', 'Noto Sans KR', sans-serif; fill: #0F6E56; }
+  .ar { stroke: #888780; stroke-width: 1.2; fill: none; }
+  .al { font: 400 12px -apple-system, 'Segoe UI', 'Apple SD Gothic Neo', 'Malgun Gothic', 'Noto Sans KR', sans-serif; fill: #5F5E5A; }
+  .note { font: 400 12px -apple-system, 'Segoe UI', 'Apple SD Gothic Neo', 'Malgun Gothic', 'Noto Sans KR', sans-serif; fill: #5F5E5A; }
+  .ah { fill: #888780; }
+  @media (prefers-color-scheme: dark) {
+    .lbl, .sg, .al, .note { fill: #B4B2A9; }
+    .pg { stroke: #5F5E5A; }
+    .pp { stroke: #0F6E56; }
+    .ng { fill: #2C2C2A; stroke: #5F5E5A; }
+    .np { fill: #04342C; stroke: #1D9E75; }
+    .tg { fill: #F1EFE8; }
+    .tp { fill: #E1F5EE; }
+    .sp { fill: #9FE1CB; }
+  }
+  </style>
+  <rect class="pg" x="20" y="12" width="840" height="108" rx="12"/>
+  <text class="lbl" x="32" y="30">일반적인 방식</text>
+  <rect class="ng" x="247.7" y="44" width="204.6" height="58" rx="8"/>
+  <text class="tg" x="350.0" y="66" text-anchor="middle">오토스케일링 그룹</text>
+  <text class="sg" x="350.0" y="86" text-anchor="middle">여러 종류 스팟 + 온디맨드 바닥</text>
+  <rect class="ng" x="492.2" y="44" width="140.1" height="58" rx="8"/>
+  <text class="tg" x="562.3" y="66" text-anchor="middle">회수 예고 처리기</text>
+  <text class="sg" x="562.3" y="86" text-anchor="middle">노드를 미리 비움</text>
+  <line class="ar" x1="456.2" y1="73.0" x2="488.2" y2="73.0"/>
+  <rect class="pp" x="20" y="136" width="840" height="126" rx="12"/>
+  <text class="lbl" x="32" y="154">이 프로젝트</text>
+  <rect class="np" x="260.4" y="168" width="157.0" height="58" rx="8"/>
+  <text class="tp" x="339.0" y="190" text-anchor="middle">worker-a</text>
+  <text class="sp" x="339.0" y="210" text-anchor="middle">r5a.large 스팟 · AMD</text>
+  <rect class="np" x="457.5" y="168" width="162.1" height="58" rx="8"/>
+  <text class="tp" x="538.5" y="190" text-anchor="middle">worker-b</text>
+  <text class="sp" x="538.5" y="210" text-anchor="middle">r5.large 스팟 · Intel</text>
+  <line class="ar" x1="421.5" y1="197.0" x2="453.5" y2="197.0"/>
+  <text class="note" x="440.0" y="248" text-anchor="middle">유지 요청 + 회수 때 멈춤, 레플리카는 워커마다 하나, 회수 예고는 슬랙</text>
+</svg>
