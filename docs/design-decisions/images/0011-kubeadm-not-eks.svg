@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="880" height="292" viewBox="0 0 880 292" role="img">
+  <title>컨트롤 플레인 — 일반적인 방식과 이 프로젝트</title>
+  <style>
+  .lbl { font: 500 13px -apple-system, 'Segoe UI', 'Apple SD Gothic Neo', 'Malgun Gothic', 'Noto Sans KR', sans-serif; fill: #5F5E5A; }
+  .pg { fill: none; stroke: #D3D1C7; stroke-width: 1; stroke-dasharray: 4 4; }
+  .pp { fill: none; stroke: #9FE1CB; stroke-width: 1; stroke-dasharray: 4 4; }
+  .ng { fill: #F1EFE8; stroke: #B4B2A9; stroke-width: 1; }
+  .np { fill: #E1F5EE; stroke: #5DCAA5; stroke-width: 1; }
+  .tg { font: 500 14px -apple-system, 'Segoe UI', 'Apple SD Gothic Neo', 'Malgun Gothic', 'Noto Sans KR', sans-serif; fill: #2C2C2A; }
+  .sg { font: 400 12px -apple-system, 'Segoe UI', 'Apple SD Gothic Neo', 'Malgun Gothic', 'Noto Sans KR', sans-serif; fill: #5F5E5A; }
+  .tp { font: 500 14px -apple-system, 'Segoe UI', 'Apple SD Gothic Neo', 'Malgun Gothic', 'Noto Sans KR', sans-serif; fill: #085041; }
+  .sp { font: 400 12px -apple-system, 'Segoe UI', 'Apple SD Gothic Neo', 'Malgun Gothic', 'Noto Sans KR', sans-serif; fill: #0F6E56; }
+  .ar { stroke: #888780; stroke-width: 1.2; fill: none; }
+  .al { font: 400 12px -apple-system, 'Segoe UI', 'Apple SD Gothic Neo', 'Malgun Gothic', 'Noto Sans KR', sans-serif; fill: #5F5E5A; }
+  .note { font: 400 12px -apple-system, 'Segoe UI', 'Apple SD Gothic Neo', 'Malgun Gothic', 'Noto Sans KR', sans-serif; fill: #5F5E5A; }
+  .ah { fill: #888780; }
+  @media (prefers-color-scheme: dark) {
+    .lbl, .sg, .al, .note { fill: #B4B2A9; }
+    .pg { stroke: #5F5E5A; }
+    .pp { stroke: #0F6E56; }
+    .ng { fill: #2C2C2A; stroke: #5F5E5A; }
+    .np { fill: #04342C; stroke: #1D9E75; }
+    .tg { fill: #F1EFE8; }
+    .tp { fill: #E1F5EE; }
+    .sp { fill: #9FE1CB; }
+  }
+  </style>
+  <rect class="pg" x="20" y="12" width="840" height="126" rx="12"/>
+  <text class="lbl" x="32" y="30">일반적인 방식</text>
+  <rect class="ng" x="294.7" y="44" width="157.5" height="58" rx="8"/>
+  <text class="tg" x="373.5" y="66" text-anchor="middle">EKS 컨트롤 플레인</text>
+  <text class="sg" x="373.5" y="86" text-anchor="middle">AWS 가 운영 · 여러 AZ</text>
+  <rect class="ng" x="492.2" y="44" width="93.0" height="58" rx="8"/>
+  <text class="tg" x="538.8" y="78.0" text-anchor="middle">워커 노드</text>
+  <line class="ar" x1="456.2" y1="73.0" x2="488.2" y2="73.0"/>
+  <text class="note" x="440.0" y="124" text-anchor="middle">올리기 · 인증서 · etcd 백업은 AWS, 꺼 둘 수 없어 24시간 요금</text>
+  <rect class="pp" x="20" y="154" width="840" height="126" rx="12"/>
+  <text class="lbl" x="32" y="172">이 프로젝트</text>
+  <rect class="np" x="283.8" y="186" width="193.3" height="58" rx="8"/>
+  <text class="tp" x="380.5" y="208" text-anchor="middle">컨트롤 플레인</text>
+  <text class="sp" x="380.5" y="228" text-anchor="middle">kubeadm · t3a.medium 한 대</text>
+  <rect class="np" x="517.1" y="186" width="79.0" height="58" rx="8"/>
+  <text class="tp" x="556.6" y="208" text-anchor="middle">워커 둘</text>
+  <text class="sp" x="556.6" y="228" text-anchor="middle">스팟</text>
+  <line class="ar" x1="481.1" y1="215.0" x2="513.1" y2="215.0"/>
+  <text class="note" x="440.0" y="266" text-anchor="middle">올리기 · 인증서 · 부품은 직접, 평일 07 ~ 19시에만 켬</text>
+</svg>

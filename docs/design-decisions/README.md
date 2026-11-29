@@ -15,3 +15,6 @@
 | [0008](0008-weekday-hours.md) | 평일 07 ~ 19시에만 켠다 |
 | [0009](0009-chat-in-python.md) | AI 대화만 Python 으로 둔다 |
 | [0010](0010-rebuild-control-plane.md) | 컨트롤 플레인을 잃으면 백업에서 되돌리지 않고 새로 만든다 |
+| [0011](0011-kubeadm-not-eks.md) | 컨트롤 플레인을 EKS 대신 kubeadm 으로 직접 둔다 |
+| [0012](0012-spot-workers.md) | 워커 둘을 종류가 다른 스팟으로 둔다 |
+| [0013](0013-cloudflare-tunnel.md) | 들어오는 길을 로드 밸런서 없이 Cloudflare Tunnel 로 둔다 |
