@@ -1,5 +1,6 @@
 package com.muscat.marketdata.datasource.yf.scheduler;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.eq;
@@ -16,7 +17,9 @@ import com.muscat.marketdata.domain.entity.Asset;
 import com.muscat.marketdata.domain.entity.FxRate;
 import com.muscat.marketdata.domain.repository.AssetRepository;
 import com.muscat.marketdata.domain.repository.FxRateRepository;
+import com.muscat.marketdata.domain.service.TaskRuns;
 import com.muscat.marketdata.infra.kafka.AssetEventProducer;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.ZoneId;
@@ -35,8 +38,13 @@ class YahooSchedulerTest {
   private final AssetEventProducer producer = mock(AssetEventProducer.class);
   private final YahooMarketCapService marketCapService = mock(YahooMarketCapService.class);
   private final FxDataCollector fxDataCollector = mock(FxDataCollector.class);
+  private final SimpleMeterRegistry registry = new SimpleMeterRegistry();
   private final YahooScheduler scheduler = new YahooScheduler(assetRepository, fxRateRepository, producer,
-    marketCapService, fxDataCollector, new InitialCollectionCheck(assetRepository));
+    marketCapService, fxDataCollector, new InitialCollectionCheck(assetRepository), new TaskRuns(registry));
+
+  private double lastSuccess(String task) {
+    return registry.get("marketdata.task.last.success").tag("task", task).gauge().value();
+  }
 
   {
     ReflectionTestUtils.setField(scheduler, "candleLookbackDays", 30);
@@ -100,6 +108,18 @@ class YahooSchedulerTest {
   }
 
   @Test
+  @DisplayName("시총을 하나라도 갱신해야 시총 작업의 마지막 성공 시각을 남긴다")
+  void marketCapSuccessNeedsUpdate() {
+    collected(100, 95);
+    given(marketCapService.updateAllMarketCaps(any())).willReturn(0, 3);
+
+    scheduler.updateMarketCaps();
+    assertThat(lastSuccess(TaskRuns.MARKET_CAP)).isZero();
+    scheduler.updateMarketCaps();
+    assertThat(lastSuccess(TaskRuns.MARKET_CAP)).isPositive();
+  }
+
+  @Test
   @DisplayName("환율은 오늘(서울) 값을 영업일 보정해 받아 저장하고, 못 받으면 저장하지 않는다")
   void updatesFxRate() {
     LocalDate today = LocalDate.now(ZoneId.of("Asia/Seoul"));
@@ -110,5 +130,18 @@ class YahooSchedulerTest {
     scheduler.updateFxRates();
 
     verify(fxRateRepository).save(rate);
+  }
+
+  @Test
+  @DisplayName("환율을 저장해야 환율 작업의 마지막 성공 시각을 남긴다")
+  void fxSuccessNeedsRate() {
+    LocalDate today = LocalDate.now(ZoneId.of("Asia/Seoul"));
+    FxRate rate = FxRate.builder().date(today).rate(new BigDecimal("1380")).build();
+    given(fxDataCollector.collectSingleDate(today, true)).willReturn(Optional.empty(), Optional.of(rate));
+
+    scheduler.updateFxRates();
+    assertThat(lastSuccess(TaskRuns.FX)).isZero();
+    scheduler.updateFxRates();
+    assertThat(lastSuccess(TaskRuns.FX)).isPositive();
   }
 }

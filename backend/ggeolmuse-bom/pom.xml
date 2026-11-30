@@ -23,7 +23,10 @@
         <spring-cloud.version>2026.0.0</spring-cloud.version>
 
         <!-- 라이브러리 -->
-        <querydsl.version>7.8</querydsl.version>
+        <!-- QueryDSL 모듈마다 최신 판이 달라 따로 둠 -->
+        <querydsl-jpa.version>7.8.2</querydsl-jpa.version>
+        <querydsl-core.version>7.8.1</querydsl-core.version>
+        <querydsl-apt.version>7.8</querydsl-apt.version>
         <lombok.version>1.18.48</lombok.version>
         <springdoc.version>3.2.1</springdoc.version>
         <resilience4j.version>2.4.0</resilience4j.version>
@@ -98,17 +101,17 @@
             <dependency>
                 <groupId>io.github.openfeign.querydsl</groupId>
                 <artifactId>querydsl-jpa</artifactId>
-                <version>${querydsl.version}</version>
+                <version>${querydsl-jpa.version}</version>
             </dependency>
             <dependency>
                 <groupId>io.github.openfeign.querydsl</groupId>
                 <artifactId>querydsl-core</artifactId>
-                <version>${querydsl.version}</version>
+                <version>${querydsl-core.version}</version>
             </dependency>
             <dependency>
                 <groupId>io.github.openfeign.querydsl</groupId>
                 <artifactId>querydsl-apt</artifactId>
-                <version>${querydsl.version}</version>
+                <version>${querydsl-apt.version}</version>
                 <classifier>jpa</classifier>
             </dependency>
 

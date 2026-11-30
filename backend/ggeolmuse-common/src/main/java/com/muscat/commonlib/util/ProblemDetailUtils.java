@@ -2,6 +2,8 @@ package com.muscat.commonlib.util;
 
 import com.muscat.commonlib.exception.CommonResponse;
 import com.muscat.commonlib.exception.ErrorCode;
+import io.opentelemetry.api.trace.Span;
+import io.opentelemetry.api.trace.SpanContext;
 import java.net.URI;
 import java.time.LocalDateTime;
 import java.util.Map;
@@ -28,6 +30,11 @@ public final class ProblemDetailUtils {
     problem.setInstance(URI.create(path));
     problem.setProperty("errorCode", errorCode);
     problem.setProperty("timestamp", LocalDateTime.now());
+    // 요청 트레이스 ID(Tempo 에서 같은 요청을 찾는 값)
+    SpanContext span = Span.current().getSpanContext();
+    if (span.isValid()) {
+      problem.setProperty("traceId", span.getTraceId());
+    }
     return problem;
   }
 

@@ -118,7 +118,7 @@ config-server 401 이 5분 넘게 이어진다. 클라이언트와 config-server
 
 ### KafkaDeadLetter
 
-user · trade · market-data 가 재시도로 못 살린 메시지를 `<토픽>.DLT` 로 넘겼다(`kafka_dlt_records_total`). 원인은
+user · trade · market-data · backtest 가 재시도로 못 살린 메시지를 `<토픽>.DLT` 로 넘겼다(`kafka_dlt_records_total`). 원인은
 그 서비스 로그의 `DLT 로 보냄` 줄과 DLT 메시지 헤더 `kafka_dlt-exception-message` 에 있다. 원인을 고친 뒤 kafka-ui 에서
 DLT 메시지 값을 원래 토픽에 같은 키로 다시 넣는다. 키는 userId, `trading.dividend.reconcile` 은 accountId,
 `market.asset.created` 는 종목 코드다.
@@ -127,6 +127,7 @@ DLT 메시지 값을 원래 토픽에 같은 키로 다시 넣는다. 키는 use
 - `user.trade.settled` 는 trade-service 가 대기 매수만 완료로 바꿔 다시 넣어도 한 번만 반영한다
 - `trading.dividend.reconcile` 은 처리 시점의 거래로 다시 계산해 몇 번 넣어도 같다
 - `market.asset.created` 는 메시지의 종목을 다시 받아 있는 봉에 합쳐 몇 번 넣어도 같다
+- `user.deleted` 는 그 사용자의 기록을 지우는 것이라 몇 번 넣어도 같다
 - `trading.dividend.payout` 은 다시 넣지 않고 백필(`POST /api/admin/trade/dividends/reconcile`)을 돌린다. 지금 몫을 다 다시 보내 옛 메시지 값으로 돌아가지 않는다. 끝나면 `GET /api/admin/trade/dividends/payout-diff` 가 비었는지 본다
 
 다른 토픽은 다시 넣기 전에 이미 반영됐는지 확인한다. kafka-ui 는 평소 읽기 전용이라 다시 넣을 때만
@@ -169,10 +170,25 @@ userId 로 넣는다. 기록이 없으면 user-service 가 아직 그 체결을 
 
 ## 시세 수집
 
+### MarketDataTaskMissing
+
+평일 정한 시각까지 그날 수집 작업의 성공 기록이 없다. market-data 가 작업마다 `marketdata_task_last_success_seconds{task}` 에
+마지막 성공 시각을 남긴다.
+
+| task | 작업 | 도는 시각 | 보는 시각 | 성공 |
+|---|---|---|---|---|
+| fx | 환율 | 11:10 | 12시 | 오늘(영업일 보정) 환율을 저장함 |
+| market_cap | 시가총액 | 10:00 | 11시 | 한 종목이라도 갱신함 |
+| new_listing | 신규 상장 확인 | 08:00 | 9시 | 상장 목록을 받아 처리함(신규 없음 포함) |
+
+작업 시각 뒤에 다시 뜬 파드는 그날 작업을 알 수 없어 보지 않는다. 신규 상장은 종목 수집을 켰을 때만 지표가 있다.
+market-data 로그의 `[YF 스케줄러]` · `[YF-신규종목]` 줄에서 실패 이유(외부 응답 · 빈 목록)를 본다.
+
 ### CandleCollectionMissing
 
-평일 10시(KST)인데 그날 7시 30분 캔들 수집의 완료 기록이 없다. market-data 가 1분 동안 처리한 종목 수가 그대로면 완료로
-보고 `marketdata_collection_last_completed_seconds` 에 그 시각을 남긴다. 7시 30분 뒤에 다시 뜬 파드는 그 전 수집을
+평일 10시(KST)인데 그날 7시 30분 캔들 수집의 완료 기록이 없다. market-data 가 1분 동안 처리한 종목 수가 그대로면 끝난 것으로
+보고, 종목 절반 이상이 실패가 아니면 `marketdata_collection_last_completed_seconds` 에 그 시각을 남긴다. 절반 이상 실패면
+로그에 `완료로 보지 않음` 경고를 남긴다. 7시 30분 뒤에 다시 뜬 파드는 그 전 수집을
 알 수 없어 보지 않는다(노드 셋이 07:00 에 켜져 07:15 무렵까지 뜬 파드는 본다).
 
 market-data 로그에 `캔들 업데이트 시작` 이 없으면 스케줄러(ShedLock 잠금 · 초기 수집 진행 중), `수집 진행` 에서 멈췄으면 Yahoo 응답

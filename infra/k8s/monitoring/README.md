@@ -34,14 +34,14 @@ Grafana 는 Cloudflare Access 뒤에 있다. cloudflared 가 서브도메인을 
 측정값 없이 잡은 값이다.
 
 `prometheusSpec.ruleSelector` 는 `{}` 로 둔다. 레이블을 걸면 차트가 함께 설치한 PrometheusRule 35개가 걸러져, 레코딩 룰을 쓰는
-Grafana CPU 패널이 `No data` 가 되고 차트 내장 알림(KubePodCrashLooping · KubeNodeNotReady 등)도 사라진다.
+Grafana CPU 패널이 `No data` 가 되고 차트 내장 알림(KubePodCrashLooping · KubeDeploymentRolloutStuck 등)도 사라진다.
 `serviceMonitorSelector` 와 `alertmanagerConfigSelector` 도 같은 이유로 `{}` 다.
 
 <br>
 
 ## 알림
 
-`infra/k8s/charts/ggeolmuse/templates/monitoring/prometheusrule.yaml` 에 알림 24개 · 기록 규칙 12개. ggeolmuse 차트
+`infra/k8s/charts/ggeolmuse/templates/monitoring/prometheusrule.yaml` 에 알림 25개 · 기록 규칙 12개. ggeolmuse 차트
 안에 있어 ArgoCD 가 배포한다. 알림마다 뜻 · 볼 곳 · 할 일은 [RUNBOOK.md](RUNBOOK.md) 에 있고, 슬랙 알림의 `runbook_url` 이
 그 문서의 알림 이름 제목을 가리킨다.
 
@@ -55,11 +55,13 @@ Grafana CPU 패널이 `No data` 가 되고 차트 내장 알림(KubePodCrashLoop
 | config-server | ConfigServerDown, ConfigServerHighLatency, ConfigServerUnauthorized |
 | resilience | CircuitBreakerOpen, CircuitBreakerMissing |
 | trade-settlement | KafkaDeadLetter, KafkaConsumerLag, KafkaCollectionLag, TradeEventsUnpublished, TradeBuysPending, TradeCancelNeedsReview |
-| market-data | CandleCollectionMissing |
+| market-data | CandleCollectionMissing, MarketDataTaskMissing |
 
 파드·노드 수준은 차트 내장 규칙이 맡는다. 그중 요청 과다 둘(KubeMemoryOvercommit · KubeCPUOvercommit)은 끈다. 노드 하나가
-빠지면 남은 노드에 요청이 다 안 들어가는 구성(상태 없는 앱은 워커마다 하나씩이라 서비스는 이어짐)이라 늘 울리고, 실제로 자리를 못 잡은
-파드는 KubePodNotReady 가 알린다. Redis 는 같은 파드의 redis_exporter(응답 · 메모리 · 키 수 · 명령 수), Kafka 는
+빠지면 남은 노드에 요청이 다 안 들어가는 구성(상태 없는 앱은 워커마다 하나씩이라 서비스는 이어짐)이라 늘 울린다. 노드가 빠지거나 아침에
+셋이 같이 뜰 때 함께 울리는 아홉(KubeNodeNotReady · KubeNodeUnreachable · TargetDown · KubePodNotReady · Deployment · StatefulSet
+레플리카 불일치 · DaemonSet 셋)도 끈다. 노드 중지 · 시작과 스팟 회수 예고는 EventBridge 슬랙 알림([ops README](../../terraform/ops/README.md))이, 앱이 내려간 것은 ServiceDown 이, 사이트는
+낮 동안 사이트 확인이 알린다. 크래시 반복(KubePodCrashLooping)과 배포 멈춤(KubeDeploymentRolloutStuck)은 그대로 둔다. Redis 는 같은 파드의 redis_exporter(응답 · 메모리 · 키 수 · 명령 수), Kafka 는
 kafka-exporter 디플로이먼트(브로커 수 · 토픽 오프셋 · 소비자 그룹 지연)가 지표를 내고 ServiceMonitor `redis` · `kafka-exporter`
 가 긁는다. Keycloak 은 exporter 가 없어 `up` 시계열 자체가 없다.
 
@@ -71,8 +73,8 @@ kafka-exporter 디플로이먼트(브로커 수 · 토픽 오프셋 · 소비자
 
 **아침 기동 확인** — 평일 07:20 에 CronJob `morning-check`(`infra/k8s/charts/ggeolmuse/templates/monitoring/morning-check.yaml`)가
 디플로이먼트 Ready, 공개 주소의 시세 한 번(`/api/market/price/AAPL`), Alertmanager 의 Watchdog 을 보고 같은 웹훅으로
-슬랙에 보낸다. 다 괜찮으면 `아침 기동 확인 정상 · 앱 <수>개 준비 · 사이트 200` 한 줄, 아니면 `아침 기동 확인 이상 ·` 뒤에 해당하는 것만 적는다(`down: <디플로이먼트>` ·
-`시세 <코드>` · `Prometheus 응답 없음` · `Alertmanager 에 Watchdog 없음`). 아침에 이 한 줄이 없으면 예약 기동 · 앱 ·
+슬랙에 보낸다. 조회 전에 Prometheus 준비 응답을 최대 1분 기다린다. 다 괜찮으면 `아침 기동 확인 정상 · 앱 <수>개 준비 · 사이트 200` 한 줄, 아니면 `아침 기동 확인 이상 ·` 뒤에 해당하는 것만 적는다(`down: <디플로이먼트>` ·
+`시세 <코드>` · `Prometheus 연결 안 됨` · `Prometheus 앱 지표 없음` · `Alertmanager 에 Watchdog 없음`). 아침에 이 한 줄이 없으면 예약 기동 · 앱 ·
 공개 경로 · 슬랙 중 어딘가가 멈춘 것이다.
 
 **낮 동안 사이트 확인** — 아침 기동 확인 뒤로는 terraform 의 [`uptime-check.tf`](../../terraform/ops/uptime-check.tf) 가 AWS 에서 5분마다
@@ -81,7 +83,7 @@ kafka-exporter 디플로이먼트(브로커 수 · 토픽 오프셋 · 소비자
 
 **Slack 라우팅** — `infra/k8s/charts/ggeolmuse/templates/monitoring/alertmanagerconfig.yaml` 에 있고 `values-prod.yaml` 의 `monitoring.slack` 으로 켠다.
 웹훅 URL 은 Secrets Manager `ggeolmuse/production` 의 `SLACK_WEBHOOK_URL` 을 ExternalSecret 이 `ggeolmuse-secrets` 로 내려 주고,
-AlertmanagerConfig 가 `secretKeyRef` 로 읽는다.
+AlertmanagerConfig 가 `secretKeyRef` 로 읽는다. 차트 기본 info(CPUThrottlingHigh 등)는 받는 곳 없이 둔다.
 
 <br>
 

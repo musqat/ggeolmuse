@@ -171,18 +171,18 @@ repository · service)이고, 기능 하나를 단계로 나누는 trade · mark
 
 ## 테스트
 
-백엔드 **3,088 개**, 프론트 **1,772 개**, E2E **72 개**.
+백엔드 **3,106 개**, 프론트 **1,772 개**, E2E **72 개**.
 
 | 서비스 | 테스트 |
 |---|---|
-| market-data-service | 623 |
+| market-data-service | 634 |
 | user-service | 501 |
 | backtest-service | 1,127 |
 | trade-service | 500 |
 | gateway-server | 50 |
 | config-server | 5 |
-| ggeolmuse-common | 80 |
-| messaging | 26 |
+| ggeolmuse-common | 82 |
+| messaging | 27 |
 | chat-service | 180 |
 | frontend-web | 1,772 |
 | E2E (Playwright) | 72 |
@@ -206,9 +206,9 @@ CI 에서 그 아래면 빌드를 실패시킨다(자바 JaCoCo · chat `tools/c
 | user | 98.8% | 87.7% |
 | trade | 99.4% | 96.7% |
 | backtest | 99.6% | 95.3% |
-| market-data | 98.1% | 88.5% |
+| market-data | 98.1% | 88.6% |
 | gateway | 73.5% | 37.5% |
-| common | 88.3% | 89.7% |
+| common | 88.9% | 87.7% |
 | chat | 98.5% | 90.3% |
 | frontend-web | 95.1% | 90.4% |
 

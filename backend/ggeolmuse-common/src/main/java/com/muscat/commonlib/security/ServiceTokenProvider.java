@@ -45,8 +45,7 @@ public class ServiceTokenProvider {
   public ServiceTokenProvider(RestClient.Builder builder, String tokenUrl, String clientId, String clientSecret,
                               Clock clock) {
     this.restClient = builder
-      .messageConverters(converters -> converters.replaceAll(converter ->
-        converter instanceof JacksonJsonHttpMessageConverter ? new JacksonJsonHttpMessageConverter(TOKEN_JSON) : converter))
+      .configureMessageConverters(converters -> converters.withJsonConverter(new JacksonJsonHttpMessageConverter(TOKEN_JSON)))
       .build();
     this.tokenUrl = tokenUrl;
     this.clientId = clientId;

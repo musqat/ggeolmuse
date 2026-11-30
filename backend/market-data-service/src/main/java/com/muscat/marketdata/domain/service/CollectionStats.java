@@ -58,7 +58,7 @@ public class CollectionStats {
     unreachableCounter = registry.counter("marketdata.collection.requests.failed", "reason", "unreachable");
     Gauge.builder("marketdata.collection.last.completed", lastCompletedEpochSeconds, AtomicLong::get)
       .baseUnit("seconds")
-      .description("마지막으로 끝난 시세 수집 시각(epoch 초)")
+      .description("마지막으로 완료로 본 시세 수집 시각(종목 절반 이상이 실패한 수집은 빼고, epoch 초)")
       .register(registry);
   }
 
@@ -130,7 +130,13 @@ public class CollectionStats {
     }
 
     log.info("{}", summary("완료", symbols));
-    lastCompletedEpochSeconds.set(System.currentTimeMillis() / 1000);
+    long failed = symbolsFailed.get();
+    // 종목 절반 이상이 실패한 수집은 완료 시각을 남기지 않음
+    if (failed * 2 >= symbols) {
+      log.warn("수집이 끝났지만 종목 {} 가운데 실패 {} 이라 완료로 보지 않음", symbols, failed);
+    } else {
+      lastCompletedEpochSeconds.set(System.currentTimeMillis() / 1000);
+    }
     reset();
   }
 
