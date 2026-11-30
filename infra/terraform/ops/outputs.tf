@@ -40,7 +40,7 @@ output "db_backup_bucket" {
 
 output "db_backup_writer_roles" {
   description = "덤프 쓰기 정책 대상 역할"
-  value       = var.db_backup_writer_roles
+  value       = local.db_backup_writer_roles
 }
 
 output "ci_plan_role_arn" {

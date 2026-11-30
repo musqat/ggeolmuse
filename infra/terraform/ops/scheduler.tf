@@ -1,9 +1,25 @@
 # EC2 평일 07:00 시작 · 19:00 중지(KST, EventBridge Scheduler 가 Lambda 없이 EC2 API 호출)
 
+# 이름표로 찾은 k8s 노드(꺼진 노드 포함, 하나도 없거나 둘 이상이면 plan 이 멈춤)
+data "aws_instance" "k8s_node" {
+  for_each = length(var.scheduled_instances) > 0 ? toset([]) : toset(var.k8s_node_names)
+
+  filter {
+    name   = "tag:Name"
+    values = ["${var.project_name}-k8s-${each.key}"]
+  }
+  filter {
+    name   = "instance-state-name"
+    values = ["pending", "running", "stopping", "stopped"]
+  }
+}
+
 locals {
   # 평일 켜고 끄는 EC2(이름 → 인스턴스 id)
-  scheduled_instances = var.scheduled_instances
-  ec2_instance_arns   = [for id in values(local.scheduled_instances) : "arn:aws:ec2:${var.aws_region}:${data.aws_caller_identity.current.account_id}:instance/${id}"]
+  scheduled_instances = length(var.scheduled_instances) > 0 ? var.scheduled_instances : {
+    for name, node in data.aws_instance.k8s_node : name => node.id
+  }
+  ec2_instance_arns = [for id in values(local.scheduled_instances) : "arn:aws:ec2:${var.aws_region}:${data.aws_caller_identity.current.account_id}:instance/${id}"]
   # EC2 평일 시작 · 중지와 가동 확인 스케줄 상태
   ec2_schedule_state = coalesce(var.ec2_scheduler_enabled, var.scheduler_enabled) ? "ENABLED" : "DISABLED"
   ec2_start_cron     = "cron(${var.scheduler_start_minute} ${var.scheduler_start_hour} ? * ${var.scheduler_days} *)"

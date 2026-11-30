@@ -120,9 +120,53 @@ run "nodes_required" {
 
   variables {
     scheduled_instances = {}
+    k8s_node_names      = []
   }
 
-  expect_failures = [var.scheduled_instances]
+  expect_failures = [var.k8s_node_names]
+}
+
+run "nodes_found_by_name_tag" {
+  command = plan
+
+  variables {
+    scheduled_instances = {}
+  }
+
+  override_data {
+    target = data.aws_instance.k8s_node["control-plane"]
+    values = { id = "i-0ddddddddddddddd4" }
+  }
+  override_data {
+    target = data.aws_instance.k8s_node["worker-a"]
+    values = { id = "i-0eeeeeeeeeeeeeee5" }
+  }
+  override_data {
+    target = data.aws_instance.k8s_node["worker-b"]
+    values = { id = "i-0fffffffffffffff6" }
+  }
+
+  assert {
+    condition = alltrue([for name in ["control-plane", "worker-a", "worker-b"] :
+    one([for f in data.aws_instance.k8s_node[name].filter : f.values if f.name == "tag:Name"]) == toset(["ggeolmuse-k8s-${name}"])])
+    error_message = "노드마다 이름표 ggeolmuse-k8s-<이름> 으로 찾음"
+  }
+  assert {
+    condition = (
+      jsondecode(aws_scheduler_schedule.ec2_start["worker-a"].target[0].input).InstanceIds == ["i-0eeeeeeeeeeeeeee5"] &&
+      jsondecode(aws_scheduler_schedule.ec2_stop["worker-b"].target[0].input).InstanceIds == ["i-0fffffffffffffff6"]
+    )
+    error_message = "scheduled_instances 를 비우면 이름표로 찾은 인스턴스를 켜고 끔"
+  }
+}
+
+run "backup_writer_role_by_name" {
+  command = plan
+
+  assert {
+    condition     = data.aws_iam_role.k8s_node[0].name == "ggeolmuse-k8s-node" && keys(aws_iam_role_policy.db_backup_writer) == ["ggeolmuse-k8s-node"]
+    error_message = "db_backup_writer_roles 를 비우면 k8s 노드 역할에 백업 쓰기 정책"
+  }
 }
 
 run "nodes_scheduled_and_watched" {
