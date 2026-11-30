@@ -34,7 +34,7 @@ Grafana 는 Cloudflare Access 뒤에 있다. cloudflared 가 서브도메인을 
 측정값 없이 잡은 값이다.
 
 `prometheusSpec.ruleSelector` 는 `{}` 로 둔다. 레이블을 걸면 차트가 함께 설치한 PrometheusRule 35개가 걸러져, 레코딩 룰을 쓰는
-Grafana CPU 패널이 `No data` 가 되고 차트 내장 알림(KubePodCrashLooping · KubeNodeNotReady 등)도 사라진다.
+Grafana CPU 패널이 `No data` 가 되고 차트 내장 알림(KubePodCrashLooping · KubeDeploymentRolloutStuck 등)도 사라진다.
 `serviceMonitorSelector` 와 `alertmanagerConfigSelector` 도 같은 이유로 `{}` 다.
 
 <br>
@@ -58,8 +58,10 @@ Grafana CPU 패널이 `No data` 가 되고 차트 내장 알림(KubePodCrashLoop
 | market-data | CandleCollectionMissing, MarketDataTaskMissing |
 
 파드·노드 수준은 차트 내장 규칙이 맡는다. 그중 요청 과다 둘(KubeMemoryOvercommit · KubeCPUOvercommit)은 끈다. 노드 하나가
-빠지면 남은 노드에 요청이 다 안 들어가는 구성(상태 없는 앱은 워커마다 하나씩이라 서비스는 이어짐)이라 늘 울리고, 실제로 자리를 못 잡은
-파드는 KubePodNotReady 가 알린다. Redis 는 같은 파드의 redis_exporter(응답 · 메모리 · 키 수 · 명령 수), Kafka 는
+빠지면 남은 노드에 요청이 다 안 들어가는 구성(상태 없는 앱은 워커마다 하나씩이라 서비스는 이어짐)이라 늘 울린다. 노드가 빠지거나 아침에
+셋이 같이 뜰 때 함께 울리는 아홉(KubeNodeNotReady · KubeNodeUnreachable · TargetDown · KubePodNotReady · Deployment · StatefulSet
+레플리카 불일치 · DaemonSet 셋)도 끈다. 노드 중지 · 시작과 스팟 회수 예고는 EventBridge 슬랙 알림([ops README](../../terraform/ops/README.md))이, 앱이 내려간 것은 ServiceDown 이, 사이트는
+낮 동안 사이트 확인이 알린다. 크래시 반복(KubePodCrashLooping)과 배포 멈춤(KubeDeploymentRolloutStuck)은 그대로 둔다. Redis 는 같은 파드의 redis_exporter(응답 · 메모리 · 키 수 · 명령 수), Kafka 는
 kafka-exporter 디플로이먼트(브로커 수 · 토픽 오프셋 · 소비자 그룹 지연)가 지표를 내고 ServiceMonitor `redis` · `kafka-exporter`
 가 긁는다. Keycloak 은 exporter 가 없어 `up` 시계열 자체가 없다.
 
@@ -81,7 +83,7 @@ kafka-exporter 디플로이먼트(브로커 수 · 토픽 오프셋 · 소비자
 
 **Slack 라우팅** — `infra/k8s/charts/ggeolmuse/templates/monitoring/alertmanagerconfig.yaml` 에 있고 `values-prod.yaml` 의 `monitoring.slack` 으로 켠다.
 웹훅 URL 은 Secrets Manager `ggeolmuse/production` 의 `SLACK_WEBHOOK_URL` 을 ExternalSecret 이 `ggeolmuse-secrets` 로 내려 주고,
-AlertmanagerConfig 가 `secretKeyRef` 로 읽는다.
+AlertmanagerConfig 가 `secretKeyRef` 로 읽는다. 차트 기본 info(CPUThrottlingHigh 등)는 받는 곳 없이 둔다.
 
 <br>
 

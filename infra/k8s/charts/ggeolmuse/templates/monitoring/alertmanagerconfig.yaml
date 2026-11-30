@@ -20,6 +20,11 @@ spec:
         matchers:
           - name: alertname
             value: Watchdog
+      # 차트 기본 info(CPUThrottlingHigh 등), 받는 곳 없음
+      - receiver: "null"
+        matchers:
+          - name: severity
+            value: info
       - receiver: slack-critical
         matchers:
           - name: severity
