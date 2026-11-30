@@ -102,6 +102,19 @@ class CollectionStatsTest {
   }
 
   @Test
+  @DisplayName("끝난 수집이라도 종목 절반 이상이 실패면 마지막 완료 시각을 남기지 않고 경고로 남긴다")
+  void report_mostlyFailed_keepsLastCompleted() {
+    stats.recordSymbol(1, 0);
+    stats.recordSymbolFailed();
+    stats.report();
+    stats.report();
+
+    assertThat(registry.get("marketdata.collection.last.completed").gauge().value()).isZero();
+    assertThat(appender.list.getLast().getLevel()).isEqualTo(Level.WARN);
+    assertThat(messages().getLast()).isEqualTo("수집이 끝났지만 종목 2 가운데 실패 1 이라 완료로 보지 않음");
+  }
+
+  @Test
   @DisplayName("한 주기 동안 종목 수가 그대로면 완료로 남기고 초기화한다")
   void report_whenIdle_logsDoneAndResets() {
     stats.recordSymbol(10, 5);

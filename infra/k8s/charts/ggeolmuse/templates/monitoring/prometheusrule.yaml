@@ -305,7 +305,7 @@ spec:
       rules:
         - alert: KafkaDeadLetter
           # 재시도로 못 살린 메시지가 <토픽>.DLT 로 감(처리 법은 infra/k8s/monitoring/README.md)
-          expr: sum by (job) (increase(kafka_dlt_records_total{job=~"(user-service|trade-service|market-data-service)"}[10m])) > 0
+          expr: sum by (job) (increase(kafka_dlt_records_total{job=~"(user-service|trade-service|market-data-service|backtest-service)"}[10m])) > 0
           labels:
             severity: warning
             category: messaging
@@ -377,7 +377,7 @@ spec:
       interval: 1m
       rules:
         - alert: CandleCollectionMissing
-          # 평일 10시(KST)인데 오늘 7시 30분 캔들 수집의 완료가 없음, 7시 30분 뒤에 뜬 파드는 알 수 없어 제외
+          # 평일 10시(KST)인데 오늘 7시 30분 캔들 수집의 완료가 없음(종목 절반 이상이 실패한 수집은 완료가 아님), 7시 30분 뒤에 뜬 파드는 알 수 없어 제외
           expr: |
             max(marketdata_collection_last_completed_seconds{job="market-data-service"})
               < floor((vector(time()) + 32400) / 86400) * 86400 - 5400
@@ -392,6 +392,6 @@ spec:
             category: collection
           annotations:
             summary: "오늘 캔들 갱신 없음"
-            description: '평일 10시(KST)까지 오늘 7시 30분 캔들 수집이 끝나지 않음 · market-data 로그의 "수집 완료" 줄 · Yahoo 응답 확인'
+            description: '평일 10시(KST)까지 오늘 7시 30분 캔들 수집이 끝나지 않았거나 종목 절반 이상이 실패 · market-data 로그의 "수집 완료" 줄 · Yahoo 응답 확인'
             runbook_url: "{{ .Values.monitoring.prometheusRule.runbookUrl }}#candlecollectionmissing"
 {{- end }}

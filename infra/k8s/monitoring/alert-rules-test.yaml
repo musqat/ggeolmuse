@@ -413,6 +413,8 @@ tests:
       # 6분에 한 건
       - series: 'kafka_dlt_records_total{job="trade-service", instance="10.42.0.16:9090", topic="user.trade.settled"}'
         values: '0x5 1x80'
+      - series: 'kafka_dlt_records_total{job="backtest-service", instance="10.42.0.17:9090", topic="user.deleted"}'
+        values: '0x5 1x80'
       - series: 'kafka_consumer_fetch_manager_records_lag{job="user-service", topic="trading_trade_completed", partition="0", client_id="consumer-1"}'
         values: '150x80'
       - series: 'kafka_consumer_fetch_manager_records_lag{job="market-data-service", topic="market_asset_created", partition="0", client_id="consumer-2"}'
@@ -421,6 +423,14 @@ tests:
       - eval_time: 10m
         alertname: KafkaDeadLetter
         exp_alerts:
+          - exp_labels:
+              severity: warning
+              category: messaging
+              job: backtest-service
+            exp_annotations:
+              summary: "DLT 로 간 메시지: backtest-service"
+              description: 'backtest-service 최근 10분 1건 · 로그 "DLT 로 보냄" 확인'
+              runbook_url: "https://github.com/musqat/ggeolmuse/blob/master/infra/k8s/monitoring/RUNBOOK.md#kafkadeadletter"
           - exp_labels:
               severity: warning
               category: messaging
@@ -524,7 +534,7 @@ tests:
               category: collection
             exp_annotations:
               summary: "오늘 캔들 갱신 없음"
-              description: '평일 10시(KST)까지 오늘 7시 30분 캔들 수집이 끝나지 않음 · market-data 로그의 "수집 완료" 줄 · Yahoo 응답 확인'
+              description: '평일 10시(KST)까지 오늘 7시 30분 캔들 수집이 끝나지 않았거나 종목 절반 이상이 실패 · market-data 로그의 "수집 완료" 줄 · Yahoo 응답 확인'
               runbook_url: "https://github.com/musqat/ggeolmuse/blob/master/infra/k8s/monitoring/RUNBOOK.md#candlecollectionmissing"
       # 토요일 11:00 KST
       - eval_time: 50h
@@ -571,7 +581,7 @@ tests:
               category: collection
             exp_annotations:
               summary: "오늘 캔들 갱신 없음"
-              description: '평일 10시(KST)까지 오늘 7시 30분 캔들 수집이 끝나지 않음 · market-data 로그의 "수집 완료" 줄 · Yahoo 응답 확인'
+              description: '평일 10시(KST)까지 오늘 7시 30분 캔들 수집이 끝나지 않았거나 종목 절반 이상이 실패 · market-data 로그의 "수집 완료" 줄 · Yahoo 응답 확인'
               runbook_url: "https://github.com/musqat/ggeolmuse/blob/master/infra/k8s/monitoring/RUNBOOK.md#candlecollectionmissing"
 
   # Redis · Kafka 브로커 응답 없음(exporter 값 0)
