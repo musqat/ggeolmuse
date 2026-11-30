@@ -321,9 +321,9 @@ class MaCrossStrategyTest {
     @Test
     @DisplayName("연말 정리로 다 팔고 다시 사도 매매 통계의 매수 · 매도 수와 사이클에 세지 않고 사이클을 이어 간다")
     void tradeStatsSkipYearEndHarvest() {
-      // 6일째 30 에 40주를 다시 사서 12월 30일(시작일 + 301일) 60, 주당 이익 3만 9,000원 × 40주는 공제 안이라 전부
+      // 6일째 30 에 40주를 다시 사서 12월 27일(시작일 + 298일) 60, 주당 이익 3만 9,000원 × 40주는 공제 안이라 전부
       List<OHLCPriceDto> prices = new ArrayList<>(crossing());
-      prices.addAll(List.of(day(301, "60"), day(302, "60")));
+      prices.addAll(List.of(day(298, "60"), day(302, "60")));
       stubMarket(prices);
 
       StrategyResponse response = strategy.execute(request(302).capitalGainsTax(true).yearEndHarvest(true).build());
@@ -332,8 +332,8 @@ class MaCrossStrategyTest {
         tuple(START.plusDays(1), "10", "골든 크로스", "100"),
         tuple(START.plusDays(4), "12", "데드 크로스", "-100"),
         tuple(START.plusDays(6), "30", "골든 크로스", "40"),
-        tuple(START.plusDays(301), "60", "공제 채우기 매도", "-40"),
-        tuple(START.plusDays(301), "60", "공제 채우기 재매수", "40"));
+        tuple(START.plusDays(298), "60", "공제 채우기 매도", "-40"),
+        tuple(START.plusDays(298), "60", "공제 채우기 재매수", "40"));
       // 시작한 사이클 2 ÷ (302일 ÷ 365.25)
       assertThat(response.getTradeStats()).usingRecursiveComparison()
         .withComparatorForType(Comparator.nullsFirst(BigDecimal::compareTo), BigDecimal.class)

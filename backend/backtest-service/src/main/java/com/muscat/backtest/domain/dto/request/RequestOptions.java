@@ -41,12 +41,12 @@ public abstract class RequestOptions {
   @Builder.Default
   private BigDecimal dividendTaxRate = BigDecimal.ZERO;
 
-  @Schema(description = "양도소득세 계산 · 납부 여부 (결제된 해(2024-05-28 전 T+2, 2024-05-28 부터 T+1)마다 원화 실현 이익에서 연 250만원 공제 뒤 22% 를 다음 해 5월 1일 이후 첫 거래일에 판 돈에서 냄, 비우면 끔)", example = "true")
+  @Schema(description = "양도소득세 계산 · 납부 여부 (결제된 해의 원화 실현 이익에서 연 250만원 공제 뒤 22% 를 다음 해 5월 1일 이후 첫 거래일에 판 돈에서 냄, 비우면 끔)", example = "true")
   private Boolean capitalGainsTax;
 
   @Schema(description = "기간이 끝나면 (HOLD 끝까지 보유, SELL_AT_END 평가일까지 마지막 거래일 종가에 남은 주식 전량 매도, 비우면 HOLD)", example = "HOLD")
   private PeriodEnd periodEnd;
 
-  @Schema(description = "연말 정리 (양도세를 켰을 때만, 해마다 결제(2024-05-28 전 T+2, 2024-05-28 부터 T+1)가 연내에 끝나는 마지막 거래일에 한 해 원화 실현 이익이 연 250만원 공제에 맞도록 이익 난 보유분이나 손실 난 보유분을 팔고 같은 값에 다시 삼, 비우면 끔)", example = "true")
+  @Schema(description = "연말 정리 (양도세를 켰을 때만, 해마다 결제가 그해 안에 끝나는 마지막 거래일에 실현 이익을 연 250만원 공제에 맞추도록 이익 난 보유분이나 손실 난 보유분을 팔고 같은 값에 다시 삼, 비우면 끔)", example = "true")
   private Boolean yearEndHarvest;
 }

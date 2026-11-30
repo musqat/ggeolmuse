@@ -53,7 +53,7 @@ class YearEndHarvestTest {
     }
 
     @Test
-    @DisplayName("결제가 같은 해 안에 끝나는 마지막 거래일이라 2024-05-28 전 해는 T+2 로 2023년 12월 27일, 2024-05-28 뒤 해는 T+1 로 12월 30일이다")
+    @DisplayName("국내 결제가 같은 해 안에 끝나는 마지막 거래일이라 2023년은 T+2 · 연말 휴장 12월 29일로 12월 26일, 2024 · 2025년은 T+1 · 연말 휴장 12월 31일로 12월 27일 · 12월 29일이다")
     void lastTradingDaySettlingInYear() {
       List<LocalDate> candles = List.of(LocalDate.of(2023, 12, 22), LocalDate.of(2023, 12, 26),
         LocalDate.of(2023, 12, 27), LocalDate.of(2023, 12, 28), LocalDate.of(2023, 12, 29),
@@ -62,40 +62,40 @@ class YearEndHarvestTest {
         LocalDate.of(2026, 1, 2));
 
       assertThat(YearEndHarvest.dates(candles, LocalDate.of(2023, 1, 3), LocalDate.of(2026, 1, 2)))
-        .containsExactly(LocalDate.of(2023, 12, 27), LocalDate.of(2024, 12, 30), LocalDate.of(2025, 12, 30));
+        .containsExactly(LocalDate.of(2023, 12, 26), LocalDate.of(2024, 12, 27), LocalDate.of(2025, 12, 29));
     }
 
     @Test
     @DisplayName("12월 31일이 평가일 뒤인 해, 연말 정리 날이 시작일 앞인 해, 결제일이 같은 해인 12월 일봉이 없는 해는 뺀다")
     void skipsYearsWithoutSettlingDay() {
       List<LocalDate> candles = List.of(LocalDate.of(2020, 12, 29), LocalDate.of(2020, 12, 30),
-        LocalDate.of(2020, 12, 31), LocalDate.of(2021, 11, 30), LocalDate.of(2021, 12, 29), LocalDate.of(2021, 12, 30),
+        LocalDate.of(2020, 12, 31), LocalDate.of(2021, 11, 30), LocalDate.of(2021, 12, 28), LocalDate.of(2021, 12, 29), LocalDate.of(2021, 12, 30),
         LocalDate.of(2021, 12, 31), LocalDate.of(2022, 11, 29), LocalDate.of(2022, 11, 30), LocalDate.of(2022, 12, 30),
         LocalDate.of(2023, 12, 26), LocalDate.of(2023, 12, 27), LocalDate.of(2023, 12, 28));
 
       assertThat(YearEndHarvest.dates(candles, LocalDate.of(2021, 1, 4), LocalDate.of(2023, 12, 29)))
-        .containsExactly(LocalDate.of(2021, 12, 29));
+        .containsExactly(LocalDate.of(2021, 12, 28));
     }
 
     @Test
-    @DisplayName("결제일은 평일로 세어 12월 31일 일봉이 없어도 12월 30일에 연말 정리한다")
-    void settlesOnWeekdays() {
+    @DisplayName("12월 30일에 판 거래는 결제일 12월 31일이 한국 연말 휴장이라 다음 해 결제여서 12월 27일에 연말 정리한다")
+    void skipsKoreaYearEndClosure() {
       List<LocalDate> candles = List.of(LocalDate.of(2024, 12, 27), LocalDate.of(2024, 12, 30));
 
       assertThat(YearEndHarvest.dates(candles, LocalDate.of(2024, 1, 2), DECEMBER))
-        .containsExactly(LocalDate.of(2024, 12, 30));
+        .containsExactly(LocalDate.of(2024, 12, 27));
     }
 
     @Test
     @DisplayName("쓸 수 없는 일봉 날은 연말 정리 날로 고르지 않는다")
     void picksUsableCandlesOnly() {
       Map<LocalDate, OHLCPriceDto> priceMap = Stream.of(
-          candle(LocalDate.of(2024, 12, 27), BigDecimal.TEN), candle(LocalDate.of(2024, 12, 30), BigDecimal.ZERO),
+          candle(LocalDate.of(2024, 12, 26), BigDecimal.TEN), candle(LocalDate.of(2024, 12, 27), BigDecimal.ZERO),
           candle(DECEMBER, BigDecimal.TEN))
         .collect(Collectors.toMap(OHLCPriceDto::date, price -> price));
 
       assertThat(YearEndHarvest.dates(priceMap, LocalDate.of(2024, 1, 2), DECEMBER))
-        .containsExactly(LocalDate.of(2024, 12, 27));
+        .containsExactly(LocalDate.of(2024, 12, 26));
     }
   }
 
