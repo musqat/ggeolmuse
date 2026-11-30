@@ -32,9 +32,9 @@
 - 회수가 잦다. 11-26 하루에 worker-a 가 세 번 멈췄다
 - 켤 때 용량이 없으면 그 워커는 켜지지 않는다. 노드마다 스케줄이 따로라 나머지는 켜진다
 - 한 대짜리 StatefulSet(Kafka · ZooKeeper · Prometheus · Alertmanager)은 회수된 워커에 있었으면 그 워커가 돌아올 때까지 멈춘다. 응답 없는
-  노드의 파드가 지워진 것으로 확인되지 않아 새로 만들지 않는다. Redis · Keycloak 같은 Deployment 는 1분 뒤 남은 워커에서 다시 뜬다
+  노드의 파드가 지워진 것으로 확인되지 않아 새로 만들지 않는다. Redis 같은 한 대짜리 Deployment 는 1분 뒤 남은 워커에서 다시 뜬다
 - 멈춘 워커에 있던 레플리카는 그 워커가 돌아올 때까지 기다린다. 그동안 남은 워커의 레플리카 하나가 받는다
-- 회수 예고는 슬랙 알림뿐이고 노드를 미리 비우지 않는다
+- 회수 예고는 슬랙 알림뿐이고 노드를 미리 비우지 않는다. 꺼지기 시작하면 kubelet 이 파드를 60초 안에 정리한다
 
 ## 일반적인 방식으로 바꿀 때
 
@@ -48,4 +48,5 @@
   [variables.tf](../../infra/terraform/cluster/modules/k8s-cluster/variables.tf)(`workers`)
 - 분산 규칙: [values.yaml](../../infra/k8s/charts/ggeolmuse/values.yaml)(`topologySpread`) · [_helpers.tpl](../../infra/k8s/charts/ggeolmuse/templates/_helpers.tpl)
 - 평일 스케줄: [scheduler.tf](../../infra/terraform/ops/scheduler.tf)
+- 꺼질 때 파드 정리: [kubeadm-config.yaml](../../infra/k8s/bootstrap/kubeadm-config.yaml)(`shutdownGracePeriod`)
 - 켜짐 · 꺼짐 · 회수 예고 알림: [ec2-stop-alert.tf](../../infra/terraform/ops/ec2-stop-alert.tf)

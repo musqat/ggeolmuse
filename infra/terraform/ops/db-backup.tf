@@ -97,9 +97,19 @@ locals {
   })
 }
 
+# 이름으로 찾은 k8s 노드 역할(없으면 plan 이 멈춤)
+data "aws_iam_role" "k8s_node" {
+  count = var.db_backup_writer_roles == null ? 1 : 0
+  name  = "${var.project_name}-k8s-node"
+}
+
+locals {
+  db_backup_writer_roles = var.db_backup_writer_roles != null ? var.db_backup_writer_roles : [data.aws_iam_role.k8s_node[0].name]
+}
+
 # 백업을 쓰는 역할에 쓰기만(읽기 · 삭제는 노트북 자격증명, 파드 권한을 뺏겨도 기존 덤프는 못 읽고 덮어써도 옛 버전이 남음)
 resource "aws_iam_role_policy" "db_backup_writer" {
-  for_each = toset(var.db_backup_writer_roles)
+  for_each = toset(local.db_backup_writer_roles)
 
   name   = "${var.project_name}-db-backup-write"
   role   = each.value

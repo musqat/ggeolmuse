@@ -43,9 +43,10 @@
 - 노드마다 레이블 `ggeolmuse.io/node`(control-plane · worker-a · worker-b)를 단다. 노드 준비가 EC2 이름표를 읽어 kubelet 이 등록할 때 넣는다
 - 앱 네임스페이스로 들어오는 요청은 기본 거부다. 외부 요청은 cloudflared(kind 는 `envoy-gateway-system` 의 Envoy 프록시)에서 받고, Keycloak 이 여러 대면 서로
   캐시 클러스터 포트(7800 · 57800)를 연다. kind 의 Postgres 는 business 서비스 · Keycloak 에서만 받는다
-- 워커 하나가 멈추면 레플리카 둘인 앱은 남은 워커의 하나로 받고, 멈춘 워커에 있던 레플리카는 그 워커가 돌아오면 거기에 다시 뜬다. Kafka · Redis 같은 하나짜리만
-  남은 워커로 옮긴다(5분 뒤)
+- 워커 하나가 멈추면 레플리카 둘인 앱은 남은 워커의 하나로 받고, 멈춘 워커에 있던 레플리카는 그 워커가 돌아오면 거기에 다시 뜬다. Redis 같은 한 대짜리
+  Deployment 는 1분 뒤 남은 워커로 옮기고, Kafka 같은 한 대짜리 StatefulSet 은 그 워커가 돌아올 때까지 기다린다
 - 노드 셋이 같이 켜질 때 자바 앱 기동이 겹쳐, 자바 앱 기동 검사는 10분까지 기다린다
+- 평일 19시 중지 · 스팟 회수로 노드가 꺼질 때 kubelet 이 파드를 60초 안에 먼저 정리한다(뒤 20초는 시스템 중요 파드 몫)
 - 컨트롤 플레인이 멈춰도 떠 있는 파드는 계속 돈다. 배포 · 변경만 멈춘다
 - etcd 는 백업하지 않는다. 컨트롤 플레인을 잃으면 클러스터를 새로 만들고 RDS · git · Secrets Manager 에서 상태를 다시 받는다
   ([설계 결정 0010](../../docs/design-decisions/0010-rebuild-control-plane.md))

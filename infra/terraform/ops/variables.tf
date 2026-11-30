@@ -178,12 +178,19 @@ variable "rds_scheduler_enabled" {
 }
 
 variable "scheduled_instances" {
-  description = "평일에 켜고 끄고 중지 알림 · 상태 알람을 걸 EC2(이름 → 인스턴스 id, k8s terraform 출력 node_ids)"
+  description = "평일에 켜고 끄고 중지 알림 · 상태 알람을 걸 EC2(이름 → 인스턴스 id, 비우면 k8s_node_names 를 이름표로 찾음)"
   type        = map(string)
+  default     = {}
+}
+
+variable "k8s_node_names" {
+  description = "scheduled_instances 를 비웠을 때 이름표 <project_name>-k8s-<이름> 으로 찾을 k8s 노드"
+  type        = list(string)
+  default     = ["control-plane", "worker-a", "worker-b"]
 
   validation {
-    condition     = length(var.scheduled_instances) > 0
-    error_message = "scheduled_instances 에 노드를 하나 이상 넣어야 합니다."
+    condition     = length(var.k8s_node_names) > 0
+    error_message = "k8s_node_names 에 노드를 하나 이상 넣어야 합니다."
   }
 }
 
@@ -315,9 +322,9 @@ variable "db_backup_bucket_name" {
 }
 
 variable "db_backup_writer_roles" {
-  description = "월간 덤프를 백업 버킷에 쓸 IAM 역할 이름(k8s terraform 출력 node_role_name)"
+  description = "월간 덤프를 백업 버킷에 쓸 IAM 역할 이름(null 이면 k8s 노드 역할 <project_name>-k8s-node, 빈 목록이면 없음)"
   type        = list(string)
-  default     = []
+  default     = null
 }
 
 variable "db_backup_retention_days" {
