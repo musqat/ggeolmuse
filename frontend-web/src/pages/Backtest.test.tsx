@@ -522,7 +522,7 @@ describe('Backtest 페이지 실행', () => {
     expect(await screen.findByText('예산: 5000000')).toBeInTheDocument()
   })
 
-  it('이동평균 교차: 기본값은 원금 100만원 · 20일 · 60일로 요청하고 결과는 그 기간과 함께 전략 결과로 그린다', async () => {
+  it('이동평균 교차: 기본값은 원금 100만원 · 20일 · 60일 · 다음 거래일 시가 체결로 요청하고 결과는 그 기간과 함께 전략 결과로 그린다', async () => {
     renderPage()
     await selectMode('이동평균 교차')
     await runBacktest()
@@ -534,6 +534,7 @@ describe('Backtest 페이지 실행', () => {
       investmentAmount: 1000000,
       shortWindow: 20,
       longWindow: 60,
+      executionTiming: 'NEXT_DAY_OPEN',
       ...common,
     })
     expect(await screen.findByText('결과: ma-cross')).toBeInTheDocument()
@@ -707,7 +708,7 @@ describe('Backtest 페이지 칸 오류 · 요약', () => {
     expect(summary()).toHaveTextContent('횟수 제한 없음 · 많아야 약 261회')
   })
 
-  it('이동평균 밴드: 기본값은 원금 100만원 · 200일선 · 위 · 아래 2.5% 로 요청하고 결과는 그 설정과 함께 전략 결과로 그린다', async () => {
+  it('이동평균 밴드: 기본값은 원금 100만원 · 200일선 · 위 · 아래 2.5% · 다음 거래일 시가 체결로 요청하고 결과는 그 설정과 함께 전략 결과로 그린다', async () => {
     renderPage()
     await selectMode('이동평균 밴드')
     await runBacktest()
@@ -720,6 +721,7 @@ describe('Backtest 페이지 칸 오류 · 요약', () => {
       bandWindow: 200,
       upperRate: 0.025,
       lowerRate: 0.025,
+      executionTiming: 'NEXT_DAY_OPEN',
       ...common,
     })
     expect(await screen.findByText('결과: ma-band')).toBeInTheDocument()
@@ -1368,8 +1370,12 @@ describe('Backtest 페이지 포트폴리오', () => {
       expect.objectContaining({
         assets: [
           { symbol: 'AAPL', amount: 10000000, strategy: { type: 'DCA' } },
-          { symbol: 'MSFT', amount: 3000000, strategy: { type: 'MA_CROSS', shortWindow: 5, longWindow: 30 } },
-          { symbol: 'NVDA', amount: 2000000, strategy: { type: 'MA_BAND', bandWindow: 200, upperRate: 0.015, lowerRate: 0.025 } },
+          { symbol: 'MSFT', amount: 3000000, strategy: { type: 'MA_CROSS', shortWindow: 5, longWindow: 30, executionTiming: 'NEXT_DAY_OPEN' } },
+          {
+            symbol: 'NVDA',
+            amount: 2000000,
+            strategy: { type: 'MA_BAND', bandWindow: 200, upperRate: 0.015, lowerRate: 0.025, executionTiming: 'NEXT_DAY_OPEN' },
+          },
         ],
         method: 'LUMP_SUM',
         frequency: 'MONTHLY',

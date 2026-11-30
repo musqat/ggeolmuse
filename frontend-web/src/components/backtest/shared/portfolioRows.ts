@@ -46,7 +46,7 @@ const SIGNAL_DEFAULTS = {
   bandWindow: MA_BAND.window,
   upper: MA_BAND.upper,
   lower: MA_BAND.lower,
-  executionTiming: 'SAME_DAY_CLOSE' as ExecutionTiming,
+  executionTiming: 'NEXT_DAY_OPEN' as ExecutionTiming,
 };
 
 // 익절 · 손절이 비고 방식대로인 줄(이동평균 · 밴드 칸 · 체결 시점은 기본값)
