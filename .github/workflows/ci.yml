@@ -480,6 +480,10 @@ jobs:
             --show-only templates/monitoring/alertmanagerconfig.yaml | grep -A3 'receiver: "null"' | grep -q 'value: info$' \
             || { echo "::error::info 알림이 받는 곳 없는 경로로 가지 않음"; exit 1; }
 
+      # 아침 기동 확인 스크립트를 가짜 curl 로(Prometheus 연결 실패 뒤 대기 · 연결 안 됨 · 지표 없음 문구)
+      - name: 아침 기동 확인 스크립트 테스트
+        run: bash infra/k8s/monitoring/morning-check_test.sh
+
       # 운영 렌더의 NetworkPolicy 기본 거부 · 워크로드마다 여는 정책 · 허용 목록에 없는 새 서비스 포트 검사(tools/cmd/netpol-check)
       - name: NetworkPolicy 기본 거부 · 서비스 포트 대조
         working-directory: tools

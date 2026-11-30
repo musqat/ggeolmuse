@@ -19,7 +19,7 @@ spec:
   jobTemplate:
     spec:
       backoffLimit: 1
-      activeDeadlineSeconds: 120
+      activeDeadlineSeconds: 180
       template:
         metadata:
           labels:
@@ -44,6 +44,12 @@ spec:
                 - |
                   set -u
                   webhook=$(cat /etc/secrets/SLACK_WEBHOOK_URL)
+                  # Prometheus 준비 응답을 열 번까지(최대 1분) 기다림, 새 파드의 첫 몇 초 연결 실패 대비
+                  ready=0
+                  for i in 1 2 3 4 5 6 7 8 9 10; do
+                    [ "$(curl -s -o /dev/null -w '%{http_code}' --max-time 3 "$PROM_URL/-/ready")" = 200 ] && { ready=1; break; }
+                    sleep 3
+                  done
                   q() { curl -s --max-time 10 --data-urlencode "query=$1" "$PROM_URL/api/v1/query"; }
                   val() { q "$1" | sed -n 's/.*"value":\[[^,]*,"\([^"]*\)"\].*/\1/p'; }
                   SPEC='kube_deployment_spec_replicas{namespace="default"}'
@@ -58,7 +64,8 @@ spec:
                   else
                     p=""
                     add() { p="${p:+$p · }$1"; }
-                    [ -n "$total" ] || add "Prometheus 응답 없음"
+                    [ "$ready" = 1 ] || add "Prometheus 연결 안 됨"
+                    [ "$ready" = 0 ] || [ -n "$total" ] || add "Prometheus 앱 지표 없음"
                     [ -z "$down" ] || add "down: $down"
                     [ "$code" = 200 ] || add "시세 $code"
                     [ "$wd" -gt 0 ] || add "Alertmanager 에 Watchdog 없음"
