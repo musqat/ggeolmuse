@@ -139,15 +139,15 @@ class CapitalGainsTaxCalculatorTest {
     }
 
     @Test
-    @DisplayName("결제된 해로 모아 2023-12-28 에 판 이익은 2024년, 2025-12-31 에 판 이익은 2026년 몫이다")
+    @DisplayName("결제된 해로 모아 2023-12-28 에 판 이익은 2024년, 2025-12-29 는 2025년, 결제일이 한국 연말 휴장인 2025-12-30 은 2026년 몫이다")
     void groupsBySettlementYear() {
       // 10주씩 1300원에 1200달러, 원가 130만원이라 26만원씩 이익
       List<Gain> gains = CapitalGainsTaxCalculator.realizedGains(List.of(
         buy(LocalDate.of(2023, 6, 1), "30", "100", "3900000", "1300"), sell(LocalDate.of(2023, 12, 28), "10", "1200", "1300"),
-        sell(LocalDate.of(2025, 12, 30), "10", "1200", "1300"), sell(LocalDate.of(2025, 12, 31), "10", "1200", "1300")));
+        sell(LocalDate.of(2025, 12, 29), "10", "1200", "1300"), sell(LocalDate.of(2025, 12, 30), "10", "1200", "1300")));
 
       assertThat(gains).extracting(Gain::settledOn)
-        .containsExactly(LocalDate.of(2024, 1, 1), LocalDate.of(2025, 12, 31), LocalDate.of(2026, 1, 1));
+        .containsExactly(LocalDate.of(2024, 1, 2), LocalDate.of(2025, 12, 30), LocalDate.of(2026, 1, 2));
       assertThat(CapitalGainsTaxCalculator.realizedByYear(gains)).containsOnlyKeys(2024, 2025, 2026);
     }
 

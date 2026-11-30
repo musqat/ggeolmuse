@@ -169,8 +169,8 @@ describe('buildPortfolioRequest', () => {
     const built = buildPortfolioRequest({ ...values, method: 'DCA', rows }, ctx)
     expect('request' in built && built.request.assets).toStrictEqual([
       { symbol: 'SPY', amount: 4000000 },
-      { symbol: 'QQQ', amount: 3000000, strategy: { type: 'MA_CROSS', shortWindow: 5, longWindow: 30 } },
-      { symbol: 'IAU', amount: 2000000, takeProfitRate: 0.2, strategy: { type: 'MA_BAND', bandWindow: 120, upperRate: 0.015, lowerRate: 0 } },
+      { symbol: 'QQQ', amount: 3000000, strategy: { type: 'MA_CROSS', shortWindow: 5, longWindow: 30, executionTiming: 'NEXT_DAY_OPEN' } },
+      { symbol: 'IAU', amount: 2000000, takeProfitRate: 0.2, strategy: { type: 'MA_BAND', bandWindow: 120, upperRate: 0.015, lowerRate: 0, executionTiming: 'NEXT_DAY_OPEN' } },
       { symbol: 'TLT', amount: 1000000, strategy: { type: 'LUMP_SUM' } },
     ])
   })

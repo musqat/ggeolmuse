@@ -74,17 +74,21 @@ abstract class SignalStrategy<R extends RequestOptions & SignalStrategyRequest> 
       sell(planned, date, price, holding.shares(), holding.cost(), trigger);
     }
 
-    // 트레일링 스탑 다음 부분 익절에 닿으면 정한 몫을 당일 종가에 팖(다 팔았으면 true)
-    private boolean sellPart(LocalDate date, BigDecimal close) {
-      SaleShare exit = partials.check(close, holding.shares(), holding.cost());
-      if (exit == null) {
-        return false;
-      }
-      StrategyTransaction sale = sell(date, date, close, exit.shares(), exit.cost(), exit.trigger());
+    // 종가가 트레일링 스탑 다음 부분 익절에 닿으면 팔 몫(아니면 null)
+    private SaleShare partExit(BigDecimal close) {
+      return partials.check(close, holding.shares(), holding.cost());
+    }
+
+    // 팔 몫을 받은 날짜 · 가격에 팖(계획일은 닿은 날, 다 팔았으면 true)
+    private boolean sellPart(LocalDate planned, LocalDate date, BigDecimal price, SaleShare exit) {
+      StrategyTransaction sale = sell(planned, date, price, exit.shares(), exit.cost(), exit.trigger());
       partials.sold(sale.getPrice());
       return exit.all();
     }
   }
+
+  // 다음 거래일 시가에 팔 트레일링 스탑 · 부분 익절 몫과 닿은 날
+  private record PartOrder(LocalDate signalDate, SaleShare exit) {}
 
   private final MarketDataPort marketData;
   private final ResponseMapper responseMapper;
@@ -190,7 +194,7 @@ abstract class SignalStrategy<R extends RequestOptions & SignalStrategyRequest> 
 
   // 시작일부터 매매 종목 일봉마다 일봉 날짜까지의 신호로 보유 여부를 정하고 양도세를 낸 뒤 사고팖(계산이 실패한 날은 이유를 남기고 다음 거래일에 다시 봄)
   // 트레일링 스탑 다음 부분 익절을 신호로 팔지 않는 날만 보고, 다 팔면 새 매수 신호까지 사지 않음, 연말 정리 날은 사고판 뒤 연말 정리
-  // 다음 거래일 시가 체결은 체결일 첫 매매(매도는 양도세 납부 전, 매수는 납부 뒤 남은 돈으로), 마지막 거래일 신호는 체결 안 함
+  // 다음 거래일 시가 체결은 트레일링 스탑 · 부분 익절도 체결일 첫 매매(매도는 양도세 납부 전, 매수는 납부 뒤 남은 돈으로), 마지막 거래일 신호는 체결 안 함
   private StrategyPurchases trade(R request, Map<LocalDate, OHLCPriceDto> priceMap, SignalPrices signalPrices,
                                   TradeSignal signal, LocalDate actualEndDate, CapitalGainsTaxPayer taxPayer) {
     LocalDate start = request.getStartDate();
@@ -209,6 +213,7 @@ abstract class SignalStrategy<R extends RequestOptions & SignalStrategyRequest> 
       : Set.of();
     boolean nextOpen = ExecutionTiming.nextDayOpen(request.getExecutionTiming());
     SignalOrder order = null;
+    PartOrder partOrder = null;
 
     for (OHLCPriceDto candle : candles) {
       LocalDate date = candle.date();
@@ -217,11 +222,19 @@ abstract class SignalStrategy<R extends RequestOptions & SignalStrategyRequest> 
       }
       boolean wanted = target.wanted(date);
       SignalOrder due = order;
+      PartOrder partDue = partOrder;
       order = null;
+      partOrder = null;
       try {
         BigDecimal close = PriceLookup.effectiveClose(candle);
         if (due != null && !due.buy() && position.held()) {
           book.sellAll(due.signalDate(), date, PriceLookup.effectiveOpen(candle), signal.sellTrigger());
+        }
+        // 닿은 뒤 바뀐 원가는 지금 보유 기준으로
+        if (partDue != null && position.held() && book.sellPart(partDue.signalDate(), date,
+          PriceLookup.effectiveOpen(candle), partDue.exit().rebased(position.shares(), position.cost()))) {
+          target.soldOut();
+          wanted = false;
         }
         // 양도세 낼 현금이 모자라면 당일 종가에 모자란 만큼 팖, 다 팔면 새 매수 신호까지 사지 않음
         if (ledger.sellAndPayTax(taxPayer, request.getTaxSale(), position, date, close) != null && !position.held()) {
@@ -244,8 +257,13 @@ abstract class SignalStrategy<R extends RequestOptions & SignalStrategyRequest> 
           } else {
             book.sellAll(date, date, close, signal.sellTrigger());
           }
-        } else if (holding && book.sellPart(date, close)) {
-          target.soldOut();
+        } else if (holding) {
+          SaleShare exit = book.partExit(close);
+          if (exit != null && nextOpen) {
+            partOrder = new PartOrder(date, exit);
+          } else if (exit != null && book.sellPart(date, date, close, exit)) {
+            target.soldOut();
+          }
         }
         // 당일 사고팔기 뒤 연말 정리
         if (harvestDates.contains(date)) {

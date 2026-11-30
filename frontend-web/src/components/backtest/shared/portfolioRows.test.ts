@@ -28,7 +28,7 @@ const SIGNAL_DEFAULTS = {
   bandWindow: '200',
   upper: '2.5',
   lower: '2.5',
-  executionTiming: 'SAME_DAY_CLOSE' as const,
+  executionTiming: 'NEXT_DAY_OPEN' as const,
 }
 
 const row = (symbol: string, amount = '', weight = '', takeProfit = '', stopLoss = ''): PortfolioRow => ({
@@ -71,7 +71,7 @@ describe('포트폴리오 종목 줄', () => {
     expect(isWeightSumOk([row('SPY', '', '100')])).toBe(true)
   })
 
-  it('새 줄은 익절 · 손절이 비고 전략은 방식대로, 이동평균 · 밴드 칸은 20 · 60일 선 · 200일선 ±2.5% · 신호 난 날 종가', () => {
+  it('새 줄은 익절 · 손절이 비고 전략은 방식대로, 이동평균 · 밴드 칸은 20 · 60일 선 · 200일선 ±2.5% · 다음 거래일 시가', () => {
     expect(newRow()).toEqual({
       symbol: '',
       amount: '',
@@ -84,7 +84,7 @@ describe('포트폴리오 종목 줄', () => {
       bandWindow: '200',
       upper: '2.5',
       lower: '2.5',
-      executionTiming: 'SAME_DAY_CLOSE',
+      executionTiming: 'NEXT_DAY_OPEN',
       taxSaleOrder: 1,
     })
     expect(newRow('SPY', '10000000', '100')).toEqual(row('SPY', '10000000', '100'))
@@ -192,13 +192,13 @@ describe('포트폴리오 종목 줄', () => {
     ])
   })
 
-  it('직전 설정의 줄 체결 시점은 고를 수 있는 값만, 아니면 신호 난 날 종가', () => {
+  it('직전 설정의 줄 체결 시점은 고를 수 있는 값만, 아니면 다음 거래일 시가', () => {
     const saved = [
-      { ...row('SPY', '1'), strategy: 'MA_CROSS', executionTiming: 'NEXT_DAY_OPEN' },
+      { ...row('SPY', '1'), strategy: 'MA_CROSS', executionTiming: 'SAME_DAY_CLOSE' },
       { ...row('QQQ', '1'), strategy: 'MA_BAND', executionTiming: 'OPEN' },
     ]
 
-    expect(savedRows(saved).map((r) => r.executionTiming)).toEqual(['NEXT_DAY_OPEN', 'SAME_DAY_CLOSE'])
+    expect(savedRows(saved).map((r) => r.executionTiming)).toEqual(['SAME_DAY_CLOSE', 'NEXT_DAY_OPEN'])
   })
 
   it('요약 익절 · 손절 글은 적은 줄 수와 적은 쪽만, 하나도 없으면 빈 글', () => {

@@ -1282,19 +1282,19 @@ class ConditionalPurchaseStrategyTest {
       @Test
       @DisplayName("연말 정리를 켜면 한 해 실현 이익이 공제보다 많을 때 결제가 같은 해 안에 끝나는 마지막 거래일에 손실 난 보유를 공제까지 내려가도록 팔고 같은 값에 다시 산다")
       void offsetsLossAtYearEnd() {
-        // 10주씩, 410 에 익절(403만원 이익) · 다음 날 390 에 판 돈으로 10주, 12월 30일(시작일 + 301일) 250
+        // 10주씩, 410 에 익절(403만원 이익) · 다음 날 390 에 판 돈으로 10주, 12월 27일(시작일 + 298일) 250
         ConditionalStrategyRequest request = selling(303, 10).amountPerPurchase(null).sharesPerPurchase(10)
           .takeProfitRate(new BigDecimal("3.1")).stopLossRate(new BigDecimal("0.5")).capitalGainsTax(true)
           .yearEndHarvest(true).build();
         stubMarket(request, afterEntry(candle(2, "400", "440", "395", "434"), bar(3, "390", "390", "390"),
-          day(200, "360"), day(250, "330"), day(280, "300"), day(295, "275"), day(301, "250"), day(302, "250")), false);
+          day(200, "360"), day(250, "330"), day(280, "300"), day(295, "275"), day(298, "250"), day(302, "250")), false);
 
         StrategyResponse response = strategy.execute(request);
 
         // 내릴 153만원 ÷ 주당 손실 18만 2,000원(250 × 1300 - 50만 7,000원)
         assertThat(trades()).containsExactly(ENTRY, tuple("410", "310.0%익절", -1), tuple("390", "10.1%하락", 1),
           tuple("250", "손실 상계 매도", -1), tuple("250", "손실 상계 재매수", 1));
-        assertThat(executed().get(3).getDate()).isEqualTo(START.plusDays(301));
+        assertThat(executed().get(3).getDate()).isEqualTo(START.plusDays(298));
         assertThat(executed().get(3).getShares()).isEqualByComparingTo("-8.40659340");
         assertThat(executed().get(4).getShares()).isEqualByComparingTo("8.40659340");
         assertThat(executed().get(4).getCashUsed()).isEqualByComparingTo(executed().get(3).getProceeds());
@@ -1308,14 +1308,14 @@ class ConditionalPurchaseStrategyTest {
       @Test
       @DisplayName("매도 규칙을 끄고 연말 정리를 켜면 마무리에서 결제가 같은 해 안에 끝나는 마지막 거래일에 공제를 채우도록 팔고 다시 산다")
       void fillsDeductionWithoutSellRules() {
-        // 10주가 12월 30일 200, 130만원 이익은 공제 안이라 전부
+        // 10주가 12월 27일 200, 130만원 이익은 공제 안이라 전부
         ConditionalStrategyRequest request = selling(303, 10).capitalGainsTax(true).yearEndHarvest(true).build();
-        stubMarket(request, afterEntry(day(301, "200"), day(302, "200")), false);
+        stubMarket(request, afterEntry(day(298, "200"), day(302, "200")), false);
 
         strategy.execute(request);
 
         assertThat(trades()).containsExactly(ENTRY, tuple("200", "공제 채우기 매도", -1), tuple("200", "공제 채우기 재매수", 1));
-        assertThat(executed().get(1).getDate()).isEqualTo(START.plusDays(301));
+        assertThat(executed().get(1).getDate()).isEqualTo(START.plusDays(298));
         assertThat(executed().get(1).getRealizedProfit()).isEqualByComparingTo("1000");
       }
 

@@ -1442,12 +1442,12 @@ class DCAStrategyTest {
       assertThat(transactions).filteredOn(StrategyTransaction::isYearEndHarvest)
         .extracting(StrategyTransaction::tradedOn, StrategyTransaction::getTrigger)
         .containsExactly(
-          org.assertj.core.groups.Tuple.tuple(LocalDate.of(2021, 12, 29), "공제 채우기 매도"),
-          org.assertj.core.groups.Tuple.tuple(LocalDate.of(2021, 12, 29), "공제 채우기 재매수"),
-          org.assertj.core.groups.Tuple.tuple(LocalDate.of(2022, 12, 28), "공제 채우기 매도"),
-          org.assertj.core.groups.Tuple.tuple(LocalDate.of(2022, 12, 28), "공제 채우기 재매수"),
-          org.assertj.core.groups.Tuple.tuple(LocalDate.of(2023, 12, 27), "공제 채우기 매도"),
-          org.assertj.core.groups.Tuple.tuple(LocalDate.of(2023, 12, 27), "공제 채우기 재매수"));
+          org.assertj.core.groups.Tuple.tuple(LocalDate.of(2021, 12, 28), "공제 채우기 매도"),
+          org.assertj.core.groups.Tuple.tuple(LocalDate.of(2021, 12, 28), "공제 채우기 재매수"),
+          org.assertj.core.groups.Tuple.tuple(LocalDate.of(2022, 12, 27), "공제 채우기 매도"),
+          org.assertj.core.groups.Tuple.tuple(LocalDate.of(2022, 12, 27), "공제 채우기 재매수"),
+          org.assertj.core.groups.Tuple.tuple(LocalDate.of(2023, 12, 26), "공제 채우기 매도"),
+          org.assertj.core.groups.Tuple.tuple(LocalDate.of(2023, 12, 26), "공제 채우기 재매수"));
       assertThat(transactions).extracting(StrategyTransaction::tradedOn).isSorted();
       assertThat(harvested.years()).filteredOn(year -> year.year() < 2024).hasSize(3).allSatisfy(year -> {
         assertThat(year.realizedGainKrw()).isBetween(new BigDecimal("2499900"), new BigDecimal("2500000"));

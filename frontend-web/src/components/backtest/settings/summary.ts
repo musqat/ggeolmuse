@@ -83,13 +83,13 @@ export const portfolioHow = ({ lines, cadenceLabel, rounds, daily, sell, rebalan
   const signalNames = SIGNALS.filter((strategy) => pick([strategy]).length).map((strategy) => STRATEGY_LABELS[strategy]);
   const unit = { byShares: false, amount: String(total(dca)), shares: '' };
   const rebalanced = REBALANCE_TEXT[rebalance] && signals.length < lines.length;
-  const nextOpen = signals.filter((line) => line.nextOpen).length;
+  const sameDayClose = signals.filter((line) => line.nextOpen === false).length;
   return [
     `종목 ${lines.length}개`,
     lump.length > 0 && `한 번에 ${mixed ? `${lump.length}개 ` : ''}${formatReadableWon(total(lump))}`,
     dca.length > 0 && `${mixed ? `적립식 ${dca.length}개 ` : ''}${dcaHow({ unit, cadenceLabel, rounds, daily, budget: '' })}`,
     signals.length > 0 &&
-      `${signalNames.join(', ')} ${signals.length}개 첫 매수 신호에 ${formatReadableWon(total(signals))}${nextOpen ? `(${nextOpen}개는 ${executionText('NEXT_DAY_OPEN')})` : ''}`,
+      `${signalNames.join(', ')} ${signals.length}개 첫 매수 신호에 ${formatReadableWon(total(signals))}${sameDayClose ? `(${sameDayClose}개는 ${executionText('SAME_DAY_CLOSE')})` : ''}`,
     sell,
     rebalanced && `${REBALANCE_TEXT[rebalance]}${signals.length ? '(이동평균 교차 · 밴드 빼고)' : ''}`,
   ]
@@ -172,8 +172,8 @@ export const maCrossText = (short: string, long: string) =>
 export const maCrossAbout = (short: string, long: string) =>
   `최근 ${short.trim() || '?'}일 평균 가격이 ${long.trim() || '?'}일 평균보다 높아지면 매수, 낮아지면 매도`;
 
-// 다음 거래일 시가에 체결하면 그 글(신호 난 날 종가는 빈 글)
-export const executionText = (timing: ExecutionTiming) => (timing === 'NEXT_DAY_OPEN' ? '다음 거래일 시가에 체결' : '');
+// 신호 난 날 종가에 체결하면 그 글(기본인 다음 거래일 시가는 빈 글)
+export const executionText = (timing: ExecutionTiming) => (timing === 'SAME_DAY_CLOSE' ? '신호 난 날 종가에 체결' : '');
 
 // 원금과 따로 고른 신호 종목
 const signalLead = (amount: string, signal?: string) =>

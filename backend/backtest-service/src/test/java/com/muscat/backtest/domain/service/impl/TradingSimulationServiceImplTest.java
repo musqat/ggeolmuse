@@ -1207,10 +1207,10 @@ class TradingSimulationServiceImplTest {
         List<String> dates = invocation.getArgument(0);
         return dates.stream().distinct().collect(Collectors.toMap(date -> date, date -> new BigDecimal("1300")));
       });
-      stubRange(candle(bought, "100.00"), candle(LocalDate.of(2021, 12, 29), "150.00"),
+      stubRange(candle(bought, "100.00"), candle(LocalDate.of(2021, 12, 28), "150.00"), candle(LocalDate.of(2021, 12, 29), "150.00"),
         candle(LocalDate.of(2021, 12, 30), "150.00"), candle(LocalDate.of(2021, 12, 31), "150.00"),
-        candle(LocalDate.of(2022, 12, 28), "200.00"), candle(LocalDate.of(2022, 12, 29), "200.00"),
-        candle(LocalDate.of(2022, 12, 30), "200.00"), candle(LocalDate.of(2023, 12, 27), "250.00"),
+        candle(LocalDate.of(2022, 12, 27), "200.00"), candle(LocalDate.of(2022, 12, 28), "200.00"), candle(LocalDate.of(2022, 12, 29), "200.00"),
+        candle(LocalDate.of(2022, 12, 30), "200.00"), candle(LocalDate.of(2023, 12, 26), "250.00"), candle(LocalDate.of(2023, 12, 27), "250.00"),
         candle(LocalDate.of(2023, 12, 28), "250.00"), candle(LocalDate.of(2023, 12, 29), "250.00"),
         candle(end, "260.00"));
       SimulationRequest.SimulationRequestBuilder<?, ?> request = SimulationRequest.builder().symbol(TEST_SYMBOL)
@@ -1224,12 +1224,12 @@ class TradingSimulationServiceImplTest {
         .extracting(com.muscat.backtest.domain.model.StrategyTransaction::tradedOn,
           com.muscat.backtest.domain.model.StrategyTransaction::getTrigger)
         .containsExactly(
-          org.assertj.core.groups.Tuple.tuple(LocalDate.of(2021, 12, 29), "공제 채우기 매도"),
-          org.assertj.core.groups.Tuple.tuple(LocalDate.of(2021, 12, 29), "공제 채우기 재매수"),
-          org.assertj.core.groups.Tuple.tuple(LocalDate.of(2022, 12, 28), "공제 채우기 매도"),
-          org.assertj.core.groups.Tuple.tuple(LocalDate.of(2022, 12, 28), "공제 채우기 재매수"),
-          org.assertj.core.groups.Tuple.tuple(LocalDate.of(2023, 12, 27), "공제 채우기 매도"),
-          org.assertj.core.groups.Tuple.tuple(LocalDate.of(2023, 12, 27), "공제 채우기 재매수"),
+          org.assertj.core.groups.Tuple.tuple(LocalDate.of(2021, 12, 28), "공제 채우기 매도"),
+          org.assertj.core.groups.Tuple.tuple(LocalDate.of(2021, 12, 28), "공제 채우기 재매수"),
+          org.assertj.core.groups.Tuple.tuple(LocalDate.of(2022, 12, 27), "공제 채우기 매도"),
+          org.assertj.core.groups.Tuple.tuple(LocalDate.of(2022, 12, 27), "공제 채우기 재매수"),
+          org.assertj.core.groups.Tuple.tuple(LocalDate.of(2023, 12, 26), "공제 채우기 매도"),
+          org.assertj.core.groups.Tuple.tuple(LocalDate.of(2023, 12, 26), "공제 채우기 재매수"),
           org.assertj.core.groups.Tuple.tuple(end, "기간 끝 매도"));
       // 100주가 150달러, 주당 이익 6만 5,000원(150 × 1300 - 13만원), 250만원 ÷ 6만 5,000원
       assertThat(harvested.getTransactions().getFirst().getShares()).isEqualByComparingTo("-38.46153846");
@@ -1255,12 +1255,12 @@ class TradingSimulationServiceImplTest {
         List<String> dates = invocation.getArgument(0);
         return dates.stream().distinct().collect(Collectors.toMap(date -> date, date -> new BigDecimal("1300")));
       });
-      stubRange(candle(bought, "100.00"), candle(LocalDate.of(2021, 12, 29), "150.00"),
+      stubRange(candle(bought, "100.00"), candle(LocalDate.of(2021, 12, 28), "150.00"), candle(LocalDate.of(2021, 12, 29), "150.00"),
         candle(LocalDate.of(2021, 12, 30), "150.00"), candle(LocalDate.of(2021, 12, 31), "150.00"),
-        candle(LocalDate.of(2022, 12, 28), "200.00"), candle(LocalDate.of(2022, 12, 29), "200.00"),
+        candle(LocalDate.of(2022, 12, 27), "200.00"), candle(LocalDate.of(2022, 12, 28), "200.00"), candle(LocalDate.of(2022, 12, 29), "200.00"),
         candle(LocalDate.of(2022, 12, 30), "200.00"), candle(LocalDate.of(2023, 1, 13), "210.00"),
-        candle(LocalDate.of(2023, 12, 27), "250.00"), candle(LocalDate.of(2023, 12, 28), "250.00"),
-        candle(LocalDate.of(2023, 12, 29), "250.00"), candle(end, "260.00"));
+        candle(LocalDate.of(2023, 12, 26), "250.00"), candle(LocalDate.of(2023, 12, 27), "250.00"),
+        candle(LocalDate.of(2023, 12, 28), "250.00"), candle(LocalDate.of(2023, 12, 29), "250.00"), candle(end, "260.00"));
       SimulationRequest.SimulationRequestBuilder<?, ?> request = SimulationRequest.builder().symbol(TEST_SYMBOL)
         .purchaseDate(bought).investmentAmount(new BigDecimal("13000000")).capitalGainsTax(true).yearEndHarvest(true);
 
@@ -1284,9 +1284,9 @@ class TradingSimulationServiceImplTest {
       LocalDate march = LocalDate.of(2022, 3, 1);
       LocalDate end = LocalDate.of(2023, 1, 31);
       given(marketDataPort.getFxRate(anyString())).willReturn(new FxRateDto(bought, new BigDecimal("1300")));
-      stubRange(candle(bought, "100.00"), candle(june, "120.00"), candle(LocalDate.of(2021, 12, 29), "150.00"),
+      stubRange(candle(bought, "100.00"), candle(june, "120.00"), candle(LocalDate.of(2021, 12, 28), "150.00"), candle(LocalDate.of(2021, 12, 29), "150.00"),
         candle(LocalDate.of(2021, 12, 30), "150.00"), candle(LocalDate.of(2021, 12, 31), "150.00"),
-        candle(march, "140.00"), candle(LocalDate.of(2022, 12, 28), "90.00"), candle(LocalDate.of(2022, 12, 29), "90.00"),
+        candle(march, "140.00"), candle(LocalDate.of(2022, 12, 27), "90.00"), candle(LocalDate.of(2022, 12, 28), "90.00"), candle(LocalDate.of(2022, 12, 29), "90.00"),
         candle(LocalDate.of(2022, 12, 30), "90.00"), candle(end, "95.00"));
       given(marketDataPort.getDividendHistory(TEST_SYMBOL, "2021-01-15", "2023-01-31")).willReturn(List.of(
         new DividendDto(TEST_SYMBOL, june, june.plusDays(5), null, BigDecimal.ONE, "USD", "test"),
@@ -1311,7 +1311,7 @@ class TradingSimulationServiceImplTest {
       LocalDate bought = LocalDate.of(2021, 1, 15);
       LocalDate end = LocalDate.of(2022, 1, 31);
       given(marketDataPort.getFxRate(anyString())).willReturn(new FxRateDto(bought, new BigDecimal("1300")));
-      stubRange(candle(bought, "100.00"), candle(LocalDate.of(2021, 12, 29), "150.00"),
+      stubRange(candle(bought, "100.00"), candle(LocalDate.of(2021, 12, 28), "150.00"), candle(LocalDate.of(2021, 12, 29), "150.00"),
         candle(LocalDate.of(2021, 12, 30), "150.00"), candle(LocalDate.of(2021, 12, 31), "150.00"), candle(end, "160.00"));
       SimulationRequest.SimulationRequestBuilder<?, ?> request = SimulationRequest.builder().symbol(TEST_SYMBOL)
         .purchaseDate(bought).saleDate(end).investmentAmount(new BigDecimal("13000000"))
@@ -1320,7 +1320,7 @@ class TradingSimulationServiceImplTest {
       SimulationResponse harvested = service.runSimulation(request.yearEndHarvest(true).build(), false);
       SimulationResponse held = service.runSimulation(request.yearEndHarvest(false).build(), false);
 
-      // 처음 매수 수수료 + 2021년 12월 29일 공제 채우기 매도 · 재매수 수수료
+      // 처음 매수 수수료 + 2021년 12월 28일 공제 채우기 매도 · 재매수 수수료
       assertThat(harvested.getTransactions()).extracting(com.muscat.backtest.domain.model.StrategyTransaction::getTrigger)
         .containsExactly("공제 채우기 매도", "공제 채우기 재매수");
       assertThat(harvested.getTradingFee()).isEqualByComparingTo(held.getTradingFee()
