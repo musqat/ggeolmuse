@@ -12,6 +12,8 @@ if ! out="$(bash "$here/control-plane.sh" --render 10.0.0.1)"; then echo "FAIL  
 check "렌더가 남은 자리표시자 없이 끝남" '! grep -v "^[[:space:]]*#" <<<"$out" | grep -q "\${"'
 check "API 서버 주소가 들어감" 'grep -q "10.0.0.1" <<<"$out"'
 check "파드 대역이 versions.env 값" 'grep -q "10.42.0.0/16" <<<"$out"'
+check "노드가 꺼질 때 kubelet 이 파드를 60초 안에 정리(중요 파드 몫 20초)" \
+  'grep -q "^shutdownGracePeriod: 60s$" <<<"$out" && grep -q "^shutdownGracePeriodCriticalPods: 20s$" <<<"$out"'
 
 # 노드 준비 · 부품 설치
 check "helm 버전 고정" 'grep -q "^HELM_VERSION=v" "$here/../versions.env" && grep -q "HELM_VERSION" "$here/node-prep.sh"'

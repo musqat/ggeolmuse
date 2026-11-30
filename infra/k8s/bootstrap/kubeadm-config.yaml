@@ -32,6 +32,9 @@ cgroupDriver: systemd
 # 이미지 정리 시작 · 멈춤 디스크 사용률
 imageGCHighThresholdPercent: 70
 imageGCLowThresholdPercent: 60
+# 평일 19시 중지 · 스팟 회수로 노드가 꺼질 때 파드를 먼저 정리하는 시간(뒤 20초는 시스템 중요 파드 몫)
+shutdownGracePeriod: 60s
+shutdownGracePeriodCriticalPods: 20s
 ---
 apiVersion: kubeproxy.config.k8s.io/v1alpha1
 kind: KubeProxyConfiguration
