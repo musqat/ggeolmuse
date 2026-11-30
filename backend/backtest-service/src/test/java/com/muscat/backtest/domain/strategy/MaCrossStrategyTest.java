@@ -1101,6 +1101,36 @@ class MaCrossStrategyTest {
     }
 
     @Test
+    @DisplayName("트레일링 스탑도 종가로 닿은 날의 다음 거래일 시가에 팔고, 닿은 날을 계획일로 남긴다")
+    void trailingStopSellsAtNextOpen() {
+      // 2일째 시가 20 에 50주, 3일째 고점 22 에서 4일째 19.8 로 10% 내림, 5일째 시가 21
+      stubMarket(List.of(day(-2, "8"), day(-1, "8"), day(0, "8"), day(1, "10"), bar(2, "20", "20"), day(3, "22"),
+        day(4, "19.8"), bar(5, "21", "25"), day(6, "12"), day(7, "30"), day(8, "40")));
+
+      strategy.execute(nextOpen(8).trailingStopRate(new BigDecimal("0.1")).build());
+
+      assertThat(fills()).containsExactly(
+        tuple(START.plusDays(1), START.plusDays(2), "20", "골든 크로스", "50"),
+        tuple(START.plusDays(4), START.plusDays(5), "21", "고점 대비 하락 매도 10.0%", "-50"));
+      assertThat(executed().get(1).getRealizedProfit()).isEqualByComparingTo("50");
+    }
+
+    @Test
+    @DisplayName("부분 익절도 종가로 닿은 날의 다음 거래일 시가에 팔고, 그 뒤 데드 크로스는 다음 거래일 시가에 남은 주식을 판다")
+    void partialTakeProfitSellsAtNextOpen() {
+      // 평균 단가 20 의 +20% 인 24 를 5일째 종가 25 가 넘고 6일째 시가 24 에 절반, 6일째 데드 크로스는 7일째 시가 30
+      stubMarket(List.of(day(-2, "8"), day(-1, "8"), day(0, "8"), day(1, "10"), bar(2, "20", "20"), day(3, "22"),
+        day(4, "19.8"), day(5, "25"), bar(6, "24", "12"), day(7, "30"), day(8, "40")));
+
+      strategy.execute(nextOpen(8).partialTakeProfits(List.of(step("0.2", "0.5"))).build());
+
+      assertThat(fills()).containsExactly(
+        tuple(START.plusDays(1), START.plusDays(2), "20", "골든 크로스", "50"),
+        tuple(START.plusDays(5), START.plusDays(6), "24", "부분 익절 +20%", "-25"),
+        tuple(START.plusDays(6), START.plusDays(7), "30", "데드 크로스", "-25"));
+    }
+
+    @Test
     @DisplayName("신호 난 날 종가를 고르면 비운 것과 같이 신호 난 날 종가에 사고판다")
     void sameDayCloseKeepsResult() {
       stubMarket(crossing());
@@ -1135,16 +1165,16 @@ class MaCrossStrategyTest {
     }
 
     @Test
-    @DisplayName("시가에 산 날도 같은 날 종가로 트레일링 스탑을 본다")
+    @DisplayName("시가에 산 날도 같은 날 종가로 트레일링 스탑을 보고 다음 거래일 시가에 판다")
     void trailingStopAfterOpenBuy() {
-      // 2일째 시가 25 에 사서 종가 20, 기준가 25 의 10% 아래
+      // 2일째 시가 25 에 사서 종가 20, 기준가 25 의 10% 아래, 3일째 시가 22
       stubMarket(List.of(day(-2, "8"), day(-1, "8"), day(0, "8"), day(1, "10"), bar(2, "25", "20"), day(3, "22")));
 
       strategy.execute(nextOpen(3).trailingStopRate(new BigDecimal("0.1")).build());
 
       assertThat(fills()).containsExactly(
         tuple(START.plusDays(1), START.plusDays(2), "25", "골든 크로스", "40"),
-        tuple(START.plusDays(2), START.plusDays(2), "20", "고점 대비 하락 매도 20.0%", "-40"));
+        tuple(START.plusDays(2), START.plusDays(3), "22", "고점 대비 하락 매도 20.0%", "-40"));
     }
 
     @Test

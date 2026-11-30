@@ -15,6 +15,11 @@ record SaleShare(BigDecimal shares, BigDecimal cost, boolean all, String trigger
     return shares.signum() == 0 ? null : portion(held, cost, shares, trigger);
   }
 
+  // 같은 주식 수를 지금 보유 · 원가 기준으로(전량이었으면 지금 보유 전부)
+  SaleShare rebased(BigDecimal held, BigDecimal cost) {
+    return all ? new SaleShare(held, cost, true, trigger) : portion(held, cost, shares.min(held), trigger);
+  }
+
   // 보유 가운데 팔 주식과 같은 비율의 원가(전량이면 원가 전부)
   private static SaleShare portion(BigDecimal held, BigDecimal cost, BigDecimal shares, String trigger) {
     boolean all = shares.compareTo(held) >= 0;
