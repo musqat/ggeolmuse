@@ -16,6 +16,7 @@ import com.muscat.marketdata.datasource.common.SymbolCatalog;
 import com.muscat.marketdata.domain.entity.Asset;
 import com.muscat.marketdata.domain.repository.AssetRepository;
 import com.muscat.marketdata.domain.service.CandleService;
+import com.muscat.marketdata.domain.service.TaskRuns;
 import com.muscat.marketdata.infra.kafka.AssetEventProducer;
 import java.time.LocalDate;
 import java.util.List;
@@ -49,6 +50,9 @@ class SymbolCollectorTest {
 
   @Mock
   private CandleService candleService;
+
+  @Mock
+  private TaskRuns taskRuns;
 
   @InjectMocks
   private SymbolCollector symbolCollector;
@@ -264,6 +268,27 @@ class SymbolCollectorTest {
         .publishAssetCreated(any(), anyBoolean(), any(), any(), anyBoolean());
       // 기동 경로와 달리 count() 분기 없음
       verify(assetRepository, never()).count();
+      verify(taskRuns).succeeded(TaskRuns.NEW_LISTING);
+    }
+
+    @Test
+    @DisplayName("일일 스케줄은 목록을 못 받으면 신규 상장 작업의 마지막 성공 시각을 남기지 않는다")
+    void 일일_목록_실패() {
+      given(symbolCatalog.fetchListing()).willThrow(new IllegalStateException("목록 실패"));
+
+      symbolCollector.collectNewlyListedDaily();
+
+      verify(taskRuns, never()).succeeded(any());
+    }
+
+    @Test
+    @DisplayName("켜져 있을 때만 신규 상장 작업을 마지막 성공 시각 지표에 올린다")
+    void 켜졌을_때만_지표() {
+      symbolCollector.watchDailyTask();
+      setConfig(false, 365, 0);
+      symbolCollector.watchDailyTask();
+
+      verify(taskRuns, times(1)).watch(TaskRuns.NEW_LISTING);
     }
 
     @Test
@@ -273,7 +298,7 @@ class SymbolCollectorTest {
 
       symbolCollector.collectNewlyListedDaily();
 
-      verifyNoInteractions(assetRepository, symbolCatalog, assetEventProducer);
+      verifyNoInteractions(assetRepository, symbolCatalog, assetEventProducer, taskRuns);
     }
 
     @Test

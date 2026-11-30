@@ -6,6 +6,7 @@ import com.muscat.marketdata.datasource.common.MarketDataProvider.MarketCapSourc
 import com.muscat.marketdata.domain.entity.Asset;
 import com.muscat.marketdata.domain.repository.AssetRepository;
 import com.muscat.marketdata.domain.repository.FxRateRepository;
+import com.muscat.marketdata.domain.service.TaskRuns;
 import com.muscat.marketdata.infra.kafka.AssetEventProducer;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -32,6 +33,7 @@ public class YahooScheduler {
   private final MarketCapSource marketCapSource;
   private final FxDataCollector fxDataCollector;
   private final InitialCollectionCheck initialCollectionCheck;
+  private final TaskRuns taskRuns;
 
   // 평소 1년(전 기간 백필은 이 값을 크게 잡고 한 번 돌린 뒤 되돌림)
   @Value("${yahoo.scheduler.candle.lookback-days:365}")
@@ -89,6 +91,9 @@ public class YahooScheduler {
 
     List<Asset> assets = assetRepository.findByActiveTrueAndAssetTypeNot(Asset.INDEX_TYPE);
     int updated = marketCapSource.updateAllMarketCaps(assets);
+    if (updated > 0) {
+      taskRuns.succeeded(TaskRuns.MARKET_CAP);
+    }
 
     log.info("=== [YF 스케줄러] 시가총액 업데이트 완료: {}개 ===", updated);
   }
@@ -106,6 +111,7 @@ public class YahooScheduler {
     fxDataCollector.collectSingleDate(today, true).ifPresentOrElse(
       fxRate -> {
         fxRateRepository.save(fxRate);
+        taskRuns.succeeded(TaskRuns.FX);
         log.info("[YF 스케줄러] 환율 업데이트 완료: {} -> {}", fxRate.getDate(), fxRate.getRate());
       },
       () -> log.warn("[YF 스케줄러] 환율 데이터를 가져올 수 없음: date={}", today)

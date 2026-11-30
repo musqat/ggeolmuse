@@ -4,6 +4,8 @@ import com.muscat.marketdata.datasource.common.SymbolCatalog;
 import com.muscat.marketdata.domain.entity.Asset;
 import com.muscat.marketdata.domain.repository.AssetRepository;
 import com.muscat.marketdata.domain.service.CandleService;
+import com.muscat.marketdata.domain.service.TaskRuns;
+import jakarta.annotation.PostConstruct;
 import com.muscat.marketdata.infra.kafka.AssetEventProducer;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -38,6 +40,7 @@ public class SymbolCollector {
   private final AssetRepository assetRepository;
   private final AssetEventProducer assetEventProducer;
   private final CandleService candleService;
+  private final TaskRuns taskRuns;
 
   @Value("${marketdata.symbol-collection.enabled:false}")
   private boolean enabled;
@@ -149,11 +152,21 @@ public class SymbolCollector {
     LocalDate from = to.minusDays(lookbackDays);
 
     log.info("[YF-신규종목] 일일 확인 시작");
-    collectNewlyListed(from, to);
+    if (collectNewlyListed(from, to)) {
+      taskRuns.succeeded(TaskRuns.NEW_LISTING);
+    }
   }
 
-  // 목록 이름 갱신 · 목록에서 빠진 종목 내림 · DB 에 없는 심볼 추가(목록 조회가 실패해도 예외를 밖으로 내지 않음)
-  private void collectNewlyListed(LocalDate from, LocalDate to) {
+  // 켜져 있을 때만 신규 상장 확인을 마지막 성공 시각 지표에 올림
+  @PostConstruct
+  void watchDailyTask() {
+    if (enabled) {
+      taskRuns.watch(TaskRuns.NEW_LISTING);
+    }
+  }
+
+  // 목록 이름 갱신 · 목록에서 빠진 종목 내림 · DB 에 없는 심볼 추가(목록 조회가 실패해도 예외를 밖으로 내지 않음, 목록을 받아 처리했으면 true)
+  private boolean collectNewlyListed(LocalDate from, LocalDate to) {
     try {
       SymbolCatalog.Listing listing = symbolCatalog.fetchListing();
       // 카탈로그가 중복 제거 · 보통주 필터까지 마친 목록
@@ -161,7 +174,7 @@ public class SymbolCollector {
 
       if (fetched.isEmpty()) {
         log.warn("[YF-신규종목] 목록이 비어 있어 건너뛴다");
-        return;
+        return false;
       }
 
       List<Asset> stored = assetRepository.findAll();
@@ -180,7 +193,7 @@ public class SymbolCollector {
 
       if (newcomers.isEmpty()) {
         log.info("[YF-신규종목] 조회 {}개, 신규 없음", fetched.size());
-        return;
+        return true;
       }
 
       int saved = 0;
@@ -196,9 +209,11 @@ public class SymbolCollector {
       }
 
       log.info("[YF-신규종목] 조회 {}개 중 {}개 추가", fetched.size(), saved);
+      return true;
 
     } catch (Exception e) {
       log.error("[YF-신규종목] 실패", e);
+      return false;
     }
   }
 
