@@ -1,6 +1,7 @@
 package com.muscat.marketdata.datasource.yf.client;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -32,7 +33,7 @@ import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.test.web.client.MockRestServiceServer;
 import org.springframework.web.client.RestTemplate;
 
-// 실제 네트워크 없이 흉내 낸 RestTemplate 응답(실패는 모두 빈 문자열, 수집 통계에 종류별로 셈)
+// 실제 네트워크 없이 흉내 낸 RestTemplate 응답(404 는 빈 문자열, 그 밖의 실패는 예외, 수집 통계에 종류별로 셈)
 @DisplayName("야후 차트 클라이언트")
 class YahooFinanceClientTest {
 
@@ -157,61 +158,61 @@ class YahooFinanceClientTest {
     server.expect(requestTo(URL)).andRespond(withStatus(HttpStatus.TOO_MANY_REQUESTS));
     server.expect(requestTo(URL)).andRespond(withSuccess(JSON, MediaType.APPLICATION_JSON));
 
-    assertThat(fetch()).isEmpty();
+    assertThatThrownBy(this::fetch).isInstanceOf(YahooUnavailableException.class);
     assertThat(fetch()).isEqualTo(JSON);
     server.verify();
   }
 
   @Test
-  @DisplayName("JSON 이 아닌 응답은 다시 쓰지 않는다")
+  @DisplayName("JSON 이 아닌 응답은 실패로 던지고 다시 쓰지 않는다")
   void nonJson_NotReused() {
     server.expect(requestTo(URL)).andRespond(withSuccess("<html>Too Many Requests</html>", MediaType.TEXT_HTML));
     server.expect(requestTo(URL)).andRespond(withSuccess(JSON, MediaType.APPLICATION_JSON));
 
-    fetch();
+    assertThatThrownBy(this::fetch).isInstanceOf(YahooUnavailableException.class);
     assertThat(fetch()).isEqualTo(JSON);
     server.verify();
   }
 
   @Test
-  @DisplayName("gzip 표시인데 풀 수 없으면 빈 문자열")
+  @DisplayName("gzip 표시인데 풀 수 없으면 실패로 던진다")
   void brokenGzip() {
     HttpHeaders gzipHeader = new HttpHeaders();
     gzipHeader.set(HttpHeaders.CONTENT_ENCODING, "gzip");
     server.expect(requestTo(URL)).andRespond(withSuccess("not gzip", MediaType.APPLICATION_JSON).headers(gzipHeader));
 
-    assertThat(fetch()).isEmpty();
+    assertThatThrownBy(this::fetch).isInstanceOf(YahooUnavailableException.class);
   }
 
   @Test
-  @DisplayName("빈 본문은 빈 문자열, JSON 이 아닌 본문은 경고만 남기고 그대로 돌려준다")
+  @DisplayName("빈 본문 · JSON 이 아닌 본문은 실패로 던진다")
   void emptyOrNonJson() {
     server.expect(requestTo(URL)).andRespond(withSuccess());
     server.expect(requestTo(URL)).andRespond(withSuccess("<html>Too Many Requests</html>", MediaType.TEXT_HTML));
 
-    assertThat(fetch()).isEmpty();
-    assertThat(fetch()).isEqualTo("<html>Too Many Requests</html>");
+    assertThatThrownBy(this::fetch).isInstanceOf(YahooUnavailableException.class);
+    assertThatThrownBy(this::fetch).isInstanceOf(YahooUnavailableException.class);
   }
 
   @Test
-  @DisplayName("404 는 상장폐지 · 티커 변경으로, 그 밖의 HTTP 오류는 따로 센다")
+  @DisplayName("404 는 상장폐지 · 티커 변경으로 빈 문자열, 그 밖의 HTTP 오류는 따로 세고 실패로 던진다")
   void httpErrors() {
     server.expect(requestTo(URL)).andRespond(withStatus(HttpStatus.NOT_FOUND));
     server.expect(requestTo(URL)).andRespond(withStatus(HttpStatus.TOO_MANY_REQUESTS));
 
     assertThat(fetch()).isEmpty();
     advance(Duration.ofSeconds(61));
-    assertThat(fetch()).isEmpty();
+    assertThatThrownBy(this::fetch).isInstanceOf(YahooUnavailableException.class);
     verify(stats).recordRequestNotFound();
     verify(stats).recordRequestHttpError();
   }
 
   @Test
-  @DisplayName("연결 실패 · 타임아웃은 닿지 않음으로 센다")
+  @DisplayName("연결 실패 · 타임아웃은 닿지 않음으로 세고 실패로 던진다")
   void unreachable() {
     server.expect(requestTo(URL)).andRespond(withException(new SocketTimeoutException("read timed out")));
 
-    assertThat(fetch()).isEmpty();
+    assertThatThrownBy(this::fetch).isInstanceOf(YahooUnavailableException.class);
     verify(stats).recordRequestUnreachable();
   }
 }

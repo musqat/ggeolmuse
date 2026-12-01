@@ -18,6 +18,7 @@ import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.client.RestClientException;
 
 import java.time.LocalDate;
 import java.util.Comparator;
@@ -240,7 +241,12 @@ public class AssetServiceImpl implements AssetService {
     LocalDate to = LocalDate.now();
     LocalDate from = to.minusMonths(1);
 
-    List<Candle> candles = candleSource.fetchDailyAdjusted(upperSymbol, from, to);
+    List<Candle> candles;
+    try {
+      candles = candleSource.fetchDailyAdjusted(upperSymbol, from, to);
+    } catch (RestClientException e) {
+      throw new MarketDataException(MarketDataResponse.DATA_SOURCE_FAILED, e);
+    }
 
     // 야후 404 로그는 YahooFinanceClient 에
     if (candles.isEmpty()) {

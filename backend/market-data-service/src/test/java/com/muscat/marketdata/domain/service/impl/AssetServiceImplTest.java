@@ -36,6 +36,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
+import org.springframework.web.client.ResourceAccessException;
 
 @ExtendWith(MockitoExtension.class)
 @DisplayName("AssetService  테스트")
@@ -636,6 +637,23 @@ class AssetServiceImplTest {
         .isInstanceOf(MarketDataException.class)
         .hasFieldOrPropertyWithValue("errorCode", "PRICE_DATA_NOT_FOUND")
         .hasMessage("가격 데이터를 찾을 수 없습니다");
+
+      verify(candleRepository, never()).save(any());
+    }
+
+    @Test
+    @DisplayName("공급원에 닿지 못하면 가격 데이터 없음이 아닌 공급원 실패(502) 예외가 나고 봉을 저장하지 않는다")
+    void updateAssetPrice_SourceUnavailable_ThrowsSourceFailed() {
+      // given
+      given(assetRepository.findById(TEST_SYMBOL)).willReturn(Optional.of(testAsset));
+      given(candleSource.fetchDailyAdjusted(eq(TEST_SYMBOL), any(LocalDate.class),
+        any(LocalDate.class)))
+        .willThrow(new ResourceAccessException("yahoo down"));
+
+      // when & then
+      assertThatThrownBy(() -> assetService.updateAssetPrice(TEST_SYMBOL))
+        .isInstanceOf(MarketDataException.class)
+        .hasFieldOrPropertyWithValue("errorCode", "DATA_SOURCE_FAILED");
 
       verify(candleRepository, never()).save(any());
     }
