@@ -203,9 +203,25 @@ tests:
   # 서비스 응답 없음 · 크래시 루프
   - interval: 1m
     input_series:
+      # 레플리카 둘 다 응답 없음
       - series: 'up{job="user-service", instance="10.42.0.15:9090"}'
         values: '0x20'
+      - series: 'up{job="user-service", instance="10.42.0.25:9090"}'
+        values: '0x20'
+      # 레플리카 하나만 응답 없음
       - series: 'up{job="trade-service", instance="10.42.0.16:9090"}'
+        values: '1x20'
+      - series: 'up{job="trade-service", instance="10.42.0.26:9090"}'
+        values: '0x20'
+      - series: 'up{job="config-server", instance="10.42.0.9:9090"}'
+        values: '1x20'
+      - series: 'up{job="gateway-server", instance="10.42.0.10:9090"}'
+        values: '1x20'
+      - series: 'up{job="market-data-service", instance="10.42.0.18:9090"}'
+        values: '1x20'
+      - series: 'up{job="backtest-service", instance="10.42.0.17:9090"}'
+        values: '1x20'
+      - series: 'up{job="chat-service", instance="10.42.0.19:8000"}'
         values: '1x20'
       # 목록 밖 서비스
       - series: 'up{job="keycloak", instance="10.42.0.20:8080"}'
@@ -217,23 +233,20 @@ tests:
       - series: 'kube_pod_container_status_restarts_total{job="kube-state-metrics", namespace="default", pod="user-service-0", container="user-service"}'
         values: '1x20'
     alert_rule_test:
-      - eval_time: 9m
+      - eval_time: 14m
         alertname: ServiceDown
         exp_alerts: []
-      - eval_time: 12m
+      - eval_time: 17m
         alertname: ServiceDown
         exp_alerts:
           - exp_labels:
               severity: critical
               category: availability
               job: user-service
-              instance: 10.42.0.15:9090
             exp_annotations:
               summary: "서비스 다운 감지: user-service"
-              description: "user-service 응답 없음 · 10분 지속"
+              description: "user-service 응답하는 파드 없음 · 15분 지속"
               runbook_url: "https://github.com/musqat/ggeolmuse/blob/master/infra/k8s/monitoring/RUNBOOK.md#servicedown"
-              instance: "10.42.0.15:9090"
-              value: "0"
       - eval_time: 20m
         alertname: ServiceRestarting
         exp_alerts:
@@ -250,6 +263,34 @@ tests:
               runbook_url: "https://github.com/musqat/ggeolmuse/blob/master/infra/k8s/monitoring/RUNBOOK.md#servicerestarting"
               namespace: "default"
               container: "trade-service"
+
+  # 수집 대상 자체가 사라진 서비스(파드 Pending · 없음)
+  - interval: 1m
+    input_series:
+      - series: 'up{job="config-server", instance="10.42.0.9:9090"}'
+        values: '1x20'
+      - series: 'up{job="gateway-server", instance="10.42.0.10:9090"}'
+        values: '1x20'
+      - series: 'up{job="user-service", instance="10.42.0.15:9090"}'
+        values: '1x20'
+      - series: 'up{job="trade-service", instance="10.42.0.16:9090"}'
+        values: '1x20'
+      - series: 'up{job="backtest-service", instance="10.42.0.17:9090"}'
+        values: '1x20'
+      - series: 'up{job="chat-service", instance="10.42.0.19:8000"}'
+        values: '1x20'
+    alert_rule_test:
+      - eval_time: 17m
+        alertname: ServiceDown
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+              category: availability
+              job: market-data-service
+            exp_annotations:
+              summary: "서비스 다운 감지: market-data-service"
+              description: "market-data-service 응답하는 파드 없음 · 15분 지속"
+              runbook_url: "https://github.com/musqat/ggeolmuse/blob/master/infra/k8s/monitoring/RUNBOOK.md#servicedown"
 
   # 게이트웨이 5xx 10%(가용성 예산 0.5% 의 20배), 모두 1초 안
   - interval: 1m
@@ -415,9 +456,9 @@ tests:
         values: '0x5 1x80'
       - series: 'kafka_dlt_records_total{job="backtest-service", instance="10.42.0.17:9090", topic="user.deleted"}'
         values: '0x5 1x80'
-      - series: 'kafka_consumer_fetch_manager_records_lag{job="user-service", topic="trading_trade_completed", partition="0", client_id="consumer-1"}'
+      - series: 'kafka_consumergroup_lag{job="kafka-exporter", instance="10.42.0.31:9308", consumergroup="user-service-trade-consumer", topic="trading.trade.completed", partition="0"}'
         values: '150x80'
-      - series: 'kafka_consumer_fetch_manager_records_lag{job="market-data-service", topic="market_asset_created", partition="0", client_id="consumer-2"}'
+      - series: 'kafka_consumergroup_lag{job="kafka-exporter", instance="10.42.0.31:9308", consumergroup="market-data-collection-group", topic="market.asset.created", partition="0"}'
         values: '2500x80'
     alert_rule_test:
       - eval_time: 10m
@@ -448,11 +489,11 @@ tests:
           - exp_labels:
               severity: warning
               category: messaging
-              job: user-service
-              topic: trading_trade_completed
+              consumergroup: user-service-trade-consumer
+              topic: trading.trade.completed
             exp_annotations:
-              summary: "소비자 지연: user-service trading_trade_completed"
-              description: "trading_trade_completed 에 안 읽은 레코드 150건 · 10분 지속 · user-service 리스너 로그 · 처리 시간 확인"
+              summary: "소비자 지연: user-service-trade-consumer trading.trade.completed"
+              description: "trading.trade.completed 에 안 읽은 레코드 150건 · 10분 지속 · 그룹 이름 앞의 서비스 리스너 로그 · 처리 시간 확인"
               runbook_url: "https://github.com/musqat/ggeolmuse/blob/master/infra/k8s/monitoring/RUNBOOK.md#kafkaconsumerlag"
       - eval_time: 30m
         alertname: KafkaCollectionLag
@@ -463,10 +504,10 @@ tests:
           - exp_labels:
               severity: warning
               category: messaging
-              job: market-data-service
-              topic: market_asset_created
+              consumergroup: market-data-collection-group
+              topic: market.asset.created
             exp_annotations:
-              summary: "종목 수집 지연: market-data-service"
+              summary: "종목 수집 지연: market-data-collection-group"
               description: "종목 수집 대기 2500건 · 1시간 지속 · 종목을 한꺼번에 더했는지, market-data 수집 로그 확인"
               runbook_url: "https://github.com/musqat/ggeolmuse/blob/master/infra/k8s/monitoring/RUNBOOK.md#kafkacollectionlag"
 
