@@ -15,11 +15,12 @@ spec:
     groupInterval: 5m
     repeatInterval: 4h
     routes:
-      # 늘 울리는 경로 확인 알림(Watchdog), 받는 곳 없음
+      # 차트 보조 알림(늘 울리는 Watchdog · info 억제용 InfoInhibitor), 받는 곳 없음
       - receiver: "null"
         matchers:
           - name: alertname
-            value: Watchdog
+            matchType: "=~"
+            value: Watchdog|InfoInhibitor
       # 차트 기본 info(CPUThrottlingHigh 등), 받는 곳 없음
       - receiver: "null"
         matchers:

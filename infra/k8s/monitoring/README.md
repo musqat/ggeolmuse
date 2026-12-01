@@ -83,7 +83,7 @@ kafka-exporter 디플로이먼트(브로커 수 · 토픽 오프셋 · 소비자
 
 **Slack 라우팅** — `infra/k8s/charts/ggeolmuse/templates/monitoring/alertmanagerconfig.yaml` 에 있고 `values-prod.yaml` 의 `monitoring.slack` 으로 켠다.
 웹훅 URL 은 Secrets Manager `ggeolmuse/production` 의 `SLACK_WEBHOOK_URL` 을 ExternalSecret 이 `ggeolmuse-secrets` 로 내려 주고,
-AlertmanagerConfig 가 `secretKeyRef` 로 읽는다. 차트 기본 info(CPUThrottlingHigh 등)는 받는 곳 없이 둔다.
+AlertmanagerConfig 가 `secretKeyRef` 로 읽는다. 차트 기본 info(CPUThrottlingHigh 등)와 차트 보조 알림 Watchdog · InfoInhibitor 는 받는 곳 없이 둔다.
 
 <br>
 
