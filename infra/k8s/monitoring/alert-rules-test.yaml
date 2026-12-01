@@ -565,6 +565,26 @@ tests:
         alertname: CandleCollectionMissing
         exp_alerts: []
 
+  # 레플리카 둘: 금요일 08:00 에 수집을 끝낸 파드가 09:00 에 다시 뜸(새 IP), 다른 파드는 목요일부터 떠 있고 금요일 수집을 돌리지 않음
+  - interval: 2m
+    input_series:
+      - series: 'marketdata_collection_last_completed_seconds{job="market-data-service", instance="10.42.0.18:9090"}'
+        values: '1800x690 82800x30 stale'
+      - series: 'process_start_time_seconds{job="market-data-service", instance="10.42.0.18:9090"}'
+        values: '0x720 stale'
+      - series: 'marketdata_collection_last_completed_seconds{job="market-data-service", instance="10.42.0.21:9090"}'
+        values: '_x720 0x80'
+      - series: 'process_start_time_seconds{job="market-data-service", instance="10.42.0.21:9090"}'
+        values: '_x720 86400x80'
+      - series: 'marketdata_collection_last_completed_seconds{job="market-data-service", instance="10.42.0.22:9090"}'
+        values: '1800x800'
+      - series: 'process_start_time_seconds{job="market-data-service", instance="10.42.0.22:9090"}'
+        values: '0x800'
+    alert_rule_test:
+      - eval_time: 26h
+        alertname: CandleCollectionMissing
+        exp_alerts: []
+
   # 금요일 07:05 KST 에 EC2 와 함께 뜬 파드, 07:30 수집이 끝나지 않음
   - interval: 2m
     input_series:
@@ -641,6 +661,26 @@ tests:
         values: '0x900'
       - series: 'process_start_time_seconds{job="market-data-service", instance="10.42.0.19:9090"}'
         values: '95400x900'
+    alert_rule_test:
+      - eval_time: 27h30m
+        alertname: MarketDataTaskMissing
+        exp_alerts: []
+
+  # 레플리카 둘: 금요일 11:10 에 환율을 받은 파드가 11:30 에 다시 뜸(새 IP), 다른 파드는 목요일부터 떠 있고 환율을 돌리지 않음
+  - interval: 2m
+    input_series:
+      - series: 'marketdata_task_last_success_seconds{job="market-data-service", instance="10.42.0.18:9090", task="fx"}'
+        values: '0x784 94200x10 stale'
+      - series: 'process_start_time_seconds{job="market-data-service", instance="10.42.0.18:9090"}'
+        values: '0x795 stale'
+      - series: 'marketdata_task_last_success_seconds{job="market-data-service", instance="10.42.0.21:9090", task="fx"}'
+        values: '_x795 0x40'
+      - series: 'process_start_time_seconds{job="market-data-service", instance="10.42.0.21:9090"}'
+        values: '_x795 95400x40'
+      - series: 'marketdata_task_last_success_seconds{job="market-data-service", instance="10.42.0.22:9090", task="fx"}'
+        values: '0x840'
+      - series: 'process_start_time_seconds{job="market-data-service", instance="10.42.0.22:9090"}'
+        values: '0x840'
     alert_rule_test:
       - eval_time: 27h30m
         alertname: MarketDataTaskMissing

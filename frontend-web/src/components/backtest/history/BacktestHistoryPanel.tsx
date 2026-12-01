@@ -19,18 +19,18 @@ const portfolioSymbols = (assets: unknown[]) =>
     .filter((symbol): symbol is string => typeof symbol === "string")
     .join(",");
 
-// 다음 거래일 시가를 고른 기록의 전략 타입 뒤 글(포트폴리오는 그 줄 수, 아니면 빈 글)
-const nextOpenText = (params: Record<string, unknown>, assets: unknown) => {
+// 신호 난 날 종가로 체결한 이동평균 · 밴드 기록의 전략 타입 뒤 글(체결 시점이 비면 신호 난 날 종가, 포트폴리오는 그 줄 수, 아니면 빈 글)
+const sameDayCloseText = (params: Record<string, unknown>, assets: unknown, signal: boolean) => {
   if (Array.isArray(assets)) {
-    const count = assets.filter(
-      (asset) =>
-        typeof asset === "object" &&
-        asset !== null &&
-        (asset as { strategy?: { executionTiming?: unknown } }).strategy?.executionTiming === 'NEXT_DAY_OPEN'
-    ).length;
-    return count > 0 ? ` · ${count}개 다음 거래일 시가` : '';
+    const count = assets.filter((asset) => {
+      const strategy = typeof asset === "object" && asset !== null
+        ? (asset as { strategy?: { type?: unknown; executionTiming?: unknown } }).strategy
+        : undefined;
+      return (strategy?.type === 'MA_CROSS' || strategy?.type === 'MA_BAND') && strategy.executionTiming !== 'NEXT_DAY_OPEN';
+    }).length;
+    return count > 0 ? ` · ${count}개 신호 난 날 종가` : '';
   }
-  return params.executionTiming === 'NEXT_DAY_OPEN' ? ' · 다음 거래일 시가' : '';
+  return signal && params.executionTiming !== 'NEXT_DAY_OPEN' ? ' · 신호 난 날 종가' : '';
 };
 
 export const BacktestHistoryPanel: React.FC<BacktestHistoryPanelProps> = ({
@@ -136,7 +136,8 @@ export const BacktestHistoryPanel: React.FC<BacktestHistoryPanelProps> = ({
                   ) {
                     backtestTypeLabel = "투자 분석";
                   }
-                  backtestTypeLabel += nextOpenText(params, assets);
+                  backtestTypeLabel += sameDayCloseText(params, assets,
+                    backtestTypeLabel === "이동평균 교차" || backtestTypeLabel === "이동평균 밴드");
 
                   return (
                     <tr

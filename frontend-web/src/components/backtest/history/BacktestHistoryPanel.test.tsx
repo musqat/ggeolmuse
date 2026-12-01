@@ -96,6 +96,7 @@ describe('BacktestHistoryPanel', () => {
         investmentAmount: 1000000,
         shortWindow: 20,
         longWindow: 60,
+        executionTiming: 'NEXT_DAY_OPEN',
       }),
       fxRateMode: 'auto' as const,
       createdAt: '2026-10-23T09:00:00',
@@ -106,7 +107,7 @@ describe('BacktestHistoryPanel', () => {
     expect(screen.queryByText('단순')).toBeNull()
   })
 
-  it('다음 거래일 시가를 고른 이동평균 기록은 전략 타입 뒤에 체결 시점을, 포트폴리오 기록은 그 줄 수를 잇는다', () => {
+  it('신호 난 날 종가로 체결한 이동평균 기록은 전략 타입 뒤에 체결 시점을, 포트폴리오 기록은 그 줄 수를 잇는다', () => {
     const record = (backtestId: string, params: object) => ({
       backtestId,
       userId: 'u',
@@ -124,15 +125,21 @@ describe('BacktestHistoryPanel', () => {
           assets: [
             { symbol: 'QQQ', strategy: { type: 'MA_CROSS', executionTiming: 'NEXT_DAY_OPEN' } },
             { symbol: 'SPY', strategy: { type: 'MA_BAND' } },
+            { symbol: 'TLT', strategy: { type: 'DCA' } },
+            { symbol: 'GLD' },
           ],
         }),
+        record('4', { symbol: 'QQQ', startDate: '2023-01-01', shortWindow: 5, longWindow: 20 }),
+        record('5', { symbol: 'TLT', startDate: '2023-01-01', monthlyAmount: 100000 }),
       ],
       historyTotalPages: 1,
     })
 
-    expect(screen.getByText('이동평균 교차 · 다음 거래일 시가')).toBeInTheDocument()
-    expect(screen.getByText('이동평균 밴드')).toBeInTheDocument()
-    expect(screen.getByText('포트폴리오 · 1개 다음 거래일 시가')).toBeInTheDocument()
+    expect(screen.getByText('이동평균 교차')).toBeInTheDocument()
+    expect(screen.getByText('이동평균 밴드 · 신호 난 날 종가')).toBeInTheDocument()
+    expect(screen.getByText('포트폴리오 · 1개 신호 난 날 종가')).toBeInTheDocument()
+    expect(screen.getByText('이동평균 교차 · 신호 난 날 종가')).toBeInTheDocument()
+    expect(screen.getByText('적립식')).toBeInTheDocument()
   })
 
   it('밴드 기록은 평균 기간 칸으로 이동평균 교차보다 먼저 이동평균 밴드로 보인다', () => {
@@ -145,7 +152,7 @@ describe('BacktestHistoryPanel', () => {
       createdAt: '2026-11-12T09:00:00',
     })
     renderPanel({
-      historyData: [band('1', { bandWindow: 200, upperRate: 0.025, lowerRate: 0.025 }), band('2', { bandWindow: 100, shortWindow: 20 })],
+      historyData: [band('1', { bandWindow: 200, upperRate: 0.025, lowerRate: 0.025, executionTiming: 'NEXT_DAY_OPEN' }), band('2', { bandWindow: 100, shortWindow: 20, executionTiming: 'NEXT_DAY_OPEN' })],
       historyTotalPages: 1,
     })
 
