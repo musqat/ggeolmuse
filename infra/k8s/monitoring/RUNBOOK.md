@@ -172,8 +172,8 @@ userId 로 넣는다. 기록이 없으면 user-service 가 아직 그 체결을 
 
 ### MarketDataTaskMissing
 
-평일 정한 시각까지 그날 수집 작업의 성공 기록이 없다. market-data 가 작업마다 `marketdata_task_last_success_seconds{task}` 에
-마지막 성공 시각을 남긴다.
+평일 정한 시각까지 그날 수집 작업의 성공 기록이 없다. market-data 가 작업마다 마지막 성공 시각을 `task_success` 테이블과
+`marketdata_task_last_success_seconds{task}` 에 남기고, 다시 뜬 파드는 테이블 값을 읽어 같은 시각을 낸다.
 
 | task | 작업 | 도는 시각 | 보는 시각 | 성공 |
 |---|---|---|---|---|
@@ -181,15 +181,14 @@ userId 로 넣는다. 기록이 없으면 user-service 가 아직 그 체결을 
 | market_cap | 시가총액 | 10:00 | 11시 | 한 종목이라도 갱신함 |
 | new_listing | 신규 상장 확인 | 08:00 | 9시 | 상장 목록을 받아 처리함(신규 없음 포함) |
 
-작업 시각 뒤에 다시 뜬 파드가 하나라도 있으면 그날은 보지 않는다(작업은 두 파드 가운데 하나에서만 돌고, 다시 뜬 파드는 그 전 성공 시각을 잃음). 신규 상장은 종목 수집을 켰을 때만 지표가 있다.
+신규 상장은 종목 수집을 켰을 때만 지표가 있다.
 market-data 로그의 `[YF 스케줄러]` · `[YF-신규종목]` 줄에서 실패 이유(외부 응답 · 빈 목록)를 본다.
 
 ### CandleCollectionMissing
 
 평일 10시(KST)인데 그날 7시 30분 캔들 수집의 완료 기록이 없다. market-data 가 1분 동안 처리한 종목 수가 그대로면 끝난 것으로
-보고, 종목 절반 이상이 실패가 아니면 `marketdata_collection_last_completed_seconds` 에 그 시각을 남긴다. 절반 이상 실패면
-로그에 `완료로 보지 않음` 경고를 남긴다. Yahoo 의 404 밖 HTTP 오류 · 연결 실패 · JSON 아닌 차단 화면은 그 종목의 실패로 센다(404 는 빈값). 7시 30분 뒤에 다시 뜬 파드가
-하나라도 있으면 보지 않는다(노드 셋이 07:00 에 켜져 07:15 무렵까지 뜬 파드는 본다).
+보고, 종목 절반 이상이 실패가 아니면 그 시각을 캔들 작업의 성공으로 남긴다(`task="candles"`, 위 MarketDataTaskMissing 과 같은 테이블 · 지표).
+절반 이상 실패면 로그에 `완료로 보지 않음` 경고를 남긴다. Yahoo 의 404 밖 HTTP 오류 · 연결 실패 · JSON 아닌 차단 화면은 그 종목의 실패로 센다(404 는 빈값).
 
 market-data 로그에 `캔들 업데이트 시작` 이 없으면 스케줄러(ShedLock 잠금 · 초기 수집 진행 중), `수집 진행` 에서 멈췄으면 Yahoo 응답
 (로그의 `HTTP오류` · `연결실패` 수)과 KafkaCollectionLag 를 본다. 다시 받으려면 관리자 토큰으로 `POST /api/admin/market/batch/candles` 를 부른다.

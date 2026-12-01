@@ -3,7 +3,6 @@ package com.muscat.marketdata.domain.service;
 import java.time.Duration;
 import java.util.concurrent.atomic.AtomicLong;
 import io.micrometer.core.instrument.Counter;
-import io.micrometer.core.instrument.Gauge;
 import io.micrometer.core.instrument.MeterRegistry;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.scheduling.annotation.Scheduled;
@@ -31,8 +30,7 @@ public class CollectionStats {
 
   private final AtomicLong startedAt = new AtomicLong();
 
-  // 마지막으로 완료로 본 수집의 시각(epoch 초, 아직 없으면 0)
-  private final AtomicLong lastCompletedEpochSeconds = new AtomicLong();
+  private final TaskRuns taskRuns;
 
   private final Counter okCounter;
   private final Counter emptyCounter;
@@ -45,7 +43,8 @@ public class CollectionStats {
   private final Counter httpErrorCounter;
   private final Counter unreachableCounter;
 
-  public CollectionStats(MeterRegistry registry) {
+  public CollectionStats(MeterRegistry registry, TaskRuns taskRuns) {
+    this.taskRuns = taskRuns;
     okCounter = registry.counter("marketdata.collection.symbols", "result", "ok");
     emptyCounter = registry.counter("marketdata.collection.symbols", "result", "empty");
     failedCounter = registry.counter("marketdata.collection.symbols", "result", "failed");
@@ -56,10 +55,6 @@ public class CollectionStats {
     notFoundCounter = registry.counter("marketdata.collection.requests.failed", "reason", "not_found");
     httpErrorCounter = registry.counter("marketdata.collection.requests.failed", "reason", "http_error");
     unreachableCounter = registry.counter("marketdata.collection.requests.failed", "reason", "unreachable");
-    Gauge.builder("marketdata.collection.last.completed", lastCompletedEpochSeconds, AtomicLong::get)
-      .baseUnit("seconds")
-      .description("마지막으로 완료로 본 시세 수집 시각(종목 절반 이상이 실패한 수집은 빼고, epoch 초)")
-      .register(registry);
   }
 
   // 보고 스레드만 읽고 씀
@@ -131,11 +126,11 @@ public class CollectionStats {
 
     log.info("{}", summary("완료", symbols));
     long failed = symbolsFailed.get();
-    // 종목 절반 이상이 실패한 수집은 완료 시각을 남기지 않음
+    // 종목 절반 이상이 실패한 수집은 캔들 작업의 성공으로 남기지 않음
     if (failed * 2 >= symbols) {
       log.warn("수집이 끝났지만 종목 {} 가운데 실패 {} 이라 완료로 보지 않음", symbols, failed);
     } else {
-      lastCompletedEpochSeconds.set(System.currentTimeMillis() / 1000);
+      taskRuns.succeeded(TaskRuns.CANDLES);
     }
     reset();
   }

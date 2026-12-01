@@ -377,11 +377,9 @@ spec:
       interval: 1m
       rules:
         - alert: CandleCollectionMissing
-          # 평일 10시(KST)인데 오늘 7시 30분 캔들 수집의 완료가 없음(종목 절반 이상이 실패한 수집은 완료가 아님), 7시 30분 뒤에 뜬 파드가 하나라도 있으면 알 수 없어 제외
+          # 평일 10시(KST)인데 오늘 7시 30분 캔들 수집의 완료가 없음(종목 절반 이상이 실패한 수집은 완료가 아님, 다시 뜬 파드는 DB 의 완료 시각을 냄)
           expr: |
-            max(marketdata_collection_last_completed_seconds{job="market-data-service"})
-              < floor((vector(time()) + 32400) / 86400) * 86400 - 5400
-            and max(process_start_time_seconds{job="market-data-service"})
+            max(marketdata_task_last_success_seconds{job="market-data-service", task="candles"})
               < floor((vector(time()) + 32400) / 86400) * 86400 - 5400
             and day_of_week(vector(time() + 32400)) > 0
             and day_of_week(vector(time() + 32400)) < 6
@@ -396,25 +394,22 @@ spec:
             runbook_url: "{{ .Values.monitoring.prometheusRule.runbookUrl }}#candlecollectionmissing"
 
         - alert: MarketDataTaskMissing
-          # 평일 정한 시각까지 오늘 그 작업의 성공이 없음(환율 11:10 → 12시, 시가총액 10:00 → 11시, 신규 상장 08:00 → 9시), 작업 시각 뒤에 뜬 파드가 하나라도 있으면 제외
+          # 평일 정한 시각까지 오늘 그 작업의 성공이 없음(환율 11:10 → 12시, 시가총액 10:00 → 11시, 신규 상장 08:00 → 9시, 다시 뜬 파드는 DB 의 성공 시각을 냄)
           expr: |
             (
               (
                 max by (task) (marketdata_task_last_success_seconds{job="market-data-service", task="fx"}) < scalar(floor((vector(time()) + 32400) / 86400) * 86400) + 7800
                 and on() hour(vector(time() + 32400)) >= 12
-                and on() max(process_start_time_seconds{job="market-data-service"}) < scalar(floor((vector(time()) + 32400) / 86400) * 86400) + 7800
               )
               or
               (
                 max by (task) (marketdata_task_last_success_seconds{job="market-data-service", task="market_cap"}) < scalar(floor((vector(time()) + 32400) / 86400) * 86400) + 3600
                 and on() hour(vector(time() + 32400)) >= 11
-                and on() max(process_start_time_seconds{job="market-data-service"}) < scalar(floor((vector(time()) + 32400) / 86400) * 86400) + 3600
               )
               or
               (
                 max by (task) (marketdata_task_last_success_seconds{job="market-data-service", task="new_listing"}) < scalar(floor((vector(time()) + 32400) / 86400) * 86400) - 3600
                 and on() hour(vector(time() + 32400)) >= 9
-                and on() max(process_start_time_seconds{job="market-data-service"}) < scalar(floor((vector(time()) + 32400) / 86400) * 86400) - 3600
               )
             )
             and on() day_of_week(vector(time() + 32400)) > 0

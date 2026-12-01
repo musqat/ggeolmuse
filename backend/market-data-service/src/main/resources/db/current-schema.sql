@@ -1,7 +1,7 @@
 -- 참고용 스냅샷
 -- 스키마 변경은 db/migration 에서만(마이그레이션을 더할 때 이 파일도 같이 고침)
 --
--- V1 ~ V17 적용 결과(V10 · V11 · V13 · V14 는 데이터만, 운영 DB 는 idx_asset_active 가 WHERE active = true 부분 인덱스인 것만 다름)
+-- V1 ~ V19 적용 결과(V10 · V11 · V13 · V14 · V18 은 데이터만, 운영 DB 는 idx_asset_active 가 WHERE active = true 부분 인덱스인 것만 다름)
 
 -- ============================================================
 -- 테이블
@@ -75,6 +75,12 @@ CREATE TABLE admin_job_state (
     running      BOOLEAN     NOT NULL,
     heartbeat_at TIMESTAMP   NOT NULL,
     detail       TEXT
+);
+
+-- 스케줄 작업마다 마지막으로 성공한 시각(V19, epoch 초)
+CREATE TABLE task_success (
+    task         VARCHAR(64) NOT NULL PRIMARY KEY,
+    succeeded_at BIGINT      NOT NULL
 );
 
 -- ============================================================
