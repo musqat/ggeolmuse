@@ -209,7 +209,7 @@ services:
   marketDataService:
     replicaCount: 2
     image:
-      tag: "3.0.2"
+      tag: "3.0.3"
     env:
       TZ: "Asia/Seoul"
       # 마켓 데이터 설정
