@@ -477,8 +477,11 @@ jobs:
             grep -q "alert: $on\$" rendered-prometheus.yaml || { echo "::error::차트 기본 알림 $on 가 렌더에 없음"; exit 1; }
           done
           helm template ggeolmuse infra/k8s/charts/ggeolmuse -f infra/k8s/charts/ggeolmuse/values-prod.yaml \
-            --show-only templates/monitoring/alertmanagerconfig.yaml | grep -A3 'receiver: "null"' | grep -q 'value: info$' \
+            --show-only templates/monitoring/alertmanagerconfig.yaml > rendered-amc.yaml
+          grep -A3 'receiver: "null"' rendered-amc.yaml | grep -q 'value: info$' \
             || { echo "::error::info 알림이 받는 곳 없는 경로로 가지 않음"; exit 1; }
+          grep -A4 'receiver: "null"' rendered-amc.yaml | grep -q 'value: Watchdog|InfoInhibitor$' \
+            || { echo "::error::Watchdog · InfoInhibitor 가 받는 곳 없는 경로로 가지 않음"; exit 1; }
 
       # 아침 기동 확인 스크립트를 가짜 curl 로(Prometheus 연결 실패 뒤 대기 · 연결 안 됨 · 지표 없음 문구)
       - name: 아침 기동 확인 스크립트 테스트
