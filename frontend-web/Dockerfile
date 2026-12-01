@@ -1,5 +1,5 @@
 # 프론트엔드 Dockerfile
-FROM node:22@sha256:e13726ca604184d7a91fcacab1fc09eefd642dc28e79ac34e85540dd93b78cfb AS build
+FROM node:22@sha256:7c400d78797d8cbe3f6bb21d2227b86af4cd24b0014cc9f62ff989cc16de988e AS build
 
 # K8s 환경용 기본값이 있는 빌드 인자
 ARG VITE_API_URL=/api
@@ -28,7 +28,7 @@ COPY . .
 RUN npm run build
 
 # Nginx 서버
-FROM nginx:alpine@sha256:fed7e14be83cbd2661a75cdc5b872d936cf155d46c327084d30b8df19ae88d72
+FROM nginx:alpine@sha256:7fc0fb4af7bf006aeb31aea88069976060f8f0a0a86b667126742cc17f4e31ae
 
 # 베이스 이미지가 늦게 따라오는 알파인 보안 패치를 빌드 날짜마다 새로 받음
 ARG PATCH_DATE
