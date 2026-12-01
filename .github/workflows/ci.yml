@@ -739,6 +739,24 @@ jobs:
         working-directory: tests/e2e
         run: npx playwright test
 
+      - uses: azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e # v5
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
+        with:
+          go-version-file: tools/go.mod
+          cache-dependency-path: tools/go.sum
+
+      # E2E 를 마친 서비스의 /actuator/prometheus 에 운영 알림 식이 읽는 지표 이름 · 레이블이 있는지(tools/cmd/app-metrics)
+      - name: 알림 식의 앱 지표 확인
+        run: |
+          mkdir -p app-metrics
+          for c in config-server gateway-server user-service trade-service market-data-service backtest-service; do
+            (cd infra/compose && docker compose exec -T "$c" wget -qO- http://localhost:9090/actuator/prometheus) > "app-metrics/$c.prom"
+          done
+          helm template ggeolmuse infra/k8s/charts/ggeolmuse -f infra/k8s/charts/ggeolmuse/values-prod.yaml \
+            --show-only templates/monitoring/prometheusrule.yaml \
+            | awk 'spec { sub(/^  /, ""); print } /^spec:$/ { spec = 1 }' > app-alert-rules.yaml
+          cd tools && go run ./cmd/app-metrics ../app-alert-rules.yaml ../app-metrics
+
       - name: 리포트 보관
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7

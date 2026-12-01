@@ -171,11 +171,11 @@ repository · service)이고, 기능 하나를 단계로 나누는 trade · mark
 
 ## 테스트
 
-백엔드 **3,133 개**, 프론트 **1,772 개**, E2E **72 개**.
+백엔드 **3,136 개**, 프론트 **1,772 개**, E2E **72 개**.
 
 | 서비스 | 테스트 |
 |---|---|
-| market-data-service | 634 |
+| market-data-service | 637 |
 | user-service | 505 |
 | backtest-service | 1,150 |
 | trade-service | 500 |

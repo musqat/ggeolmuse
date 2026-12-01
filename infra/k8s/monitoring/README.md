@@ -69,7 +69,8 @@ kafka-exporter 디플로이먼트(브로커 수 · 토픽 오프셋 · 소비자
 
 규칙을 고치면 [`alert-rules-test.yaml`](alert-rules-test.yaml) 에 경우를 더하고, 새 알림은 RUNBOOK 에 같은 이름 제목을 둔다. CI `scan-manifests`
 잡이 운영 값으로 렌더한 규칙마다 promtool 로 문법 검사하고 이 테스트를 돌린 뒤, `runbook_url`(`#<알림 이름 소문자>`)이나
-울리는 테스트가 없는 알림이 있으면 멈춘다(`tools/cmd/alert-rules-coverage`).
+울리는 테스트가 없는 알림이 있으면 멈춘다(`tools/cmd/alert-rules-coverage`). 테스트 입력은 손으로 쓴 시계열이라, E2E 잡이
+E2E 를 마친 서비스의 `/actuator/prometheus` 출력에 규칙이 앱에서 읽는 지표 이름 · 레이블이 있는지 따로 본다(`tools/cmd/app-metrics`).
 
 반복 주기는 critical 1시간, 나머지 4시간. `groupWait` 30초, `groupInterval` 5분.
 
