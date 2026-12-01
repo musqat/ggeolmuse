@@ -30,6 +30,7 @@ public enum MarketDataResponse implements ErrorCode {
   ALPHA_VANTAGE_RATE_LIMITED("Alpha Vantage 요청 한도를 넘었습니다", HttpStatus.SERVICE_UNAVAILABLE),
   MARKET_CAP_UNAVAILABLE("시가총액을 가져오지 못했습니다", HttpStatus.BAD_GATEWAY),
   DATA_SOURCE_UNAVAILABLE("시세 공급원이 설정되지 않았습니다", HttpStatus.SERVICE_UNAVAILABLE),
+  DATA_SOURCE_FAILED("시세 공급원에서 받지 못했습니다", HttpStatus.BAD_GATEWAY),
   SYMBOL_COLLECTOR_UNAVAILABLE("신규 종목 수집은 yahoo 프로바이더에서만 지원합니다", HttpStatus.SERVICE_UNAVAILABLE),
 
   // 서버 내부 오류

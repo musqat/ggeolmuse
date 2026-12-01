@@ -1,6 +1,8 @@
 package com.muscat.marketdata.domain.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 
 import ch.qos.logback.classic.Level;
 import ch.qos.logback.classic.Logger;
@@ -13,6 +15,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.slf4j.LoggerFactory;
 
@@ -20,6 +23,8 @@ import org.slf4j.LoggerFactory;
 @DisplayName("수집 집계")
 class CollectionStatsTest {
 
+  @Mock
+  private TaskRuns taskRuns;
   private CollectionStats stats;
   private SimpleMeterRegistry registry;
   private Logger logger;
@@ -28,7 +33,7 @@ class CollectionStatsTest {
   @BeforeEach
   void setUp() {
     registry = new SimpleMeterRegistry();
-    stats = new CollectionStats(registry);
+    stats = new CollectionStats(registry, taskRuns);
     logger = (Logger) LoggerFactory.getLogger(CollectionStats.class);
     appender = new ListAppender<>();
     appender.start();
@@ -46,7 +51,7 @@ class CollectionStatsTest {
   }
 
   @Test
-  @DisplayName("수집 결과를 지표로도 세고, 완료로 보면 마지막 완료 시각을 남긴다")
+  @DisplayName("수집 결과를 지표로도 세고, 완료로 보면 캔들 작업의 성공으로 남긴다")
   void metrics_countResultsAndLastCompleted() {
     stats.recordSymbol(3, 1);
     stats.recordSymbolEmpty();
@@ -58,7 +63,7 @@ class CollectionStatsTest {
     stats.recordRequestUnreachable();
 
     stats.report();
-    assertThat(registry.get("marketdata.collection.last.completed").gauge().value()).isZero();
+    verify(taskRuns, never()).succeeded(TaskRuns.CANDLES);
     stats.report();
 
     assertThat(count("marketdata.collection.symbols", "result", "ok")).isEqualTo(1);
@@ -71,7 +76,7 @@ class CollectionStatsTest {
     assertThat(count("marketdata.collection.requests.failed", "reason", "not_found")).isEqualTo(1);
     assertThat(count("marketdata.collection.requests.failed", "reason", "http_error")).isEqualTo(1);
     assertThat(count("marketdata.collection.requests.failed", "reason", "unreachable")).isEqualTo(1);
-    assertThat(registry.get("marketdata.collection.last.completed").gauge().value()).isPositive();
+    verify(taskRuns).succeeded(TaskRuns.CANDLES);
   }
 
   private List<String> messages() {
@@ -102,14 +107,14 @@ class CollectionStatsTest {
   }
 
   @Test
-  @DisplayName("끝난 수집이라도 종목 절반 이상이 실패면 마지막 완료 시각을 남기지 않고 경고로 남긴다")
+  @DisplayName("끝난 수집이라도 종목 절반 이상이 실패면 캔들 작업의 성공으로 남기지 않고 경고로 남긴다")
   void report_mostlyFailed_keepsLastCompleted() {
     stats.recordSymbol(1, 0);
     stats.recordSymbolFailed();
     stats.report();
     stats.report();
 
-    assertThat(registry.get("marketdata.collection.last.completed").gauge().value()).isZero();
+    verify(taskRuns, never()).succeeded(TaskRuns.CANDLES);
     assertThat(appender.list.getLast().getLevel()).isEqualTo(Level.WARN);
     assertThat(messages().getLast()).isEqualTo("수집이 끝났지만 종목 2 가운데 실패 1 이라 완료로 보지 않음");
   }

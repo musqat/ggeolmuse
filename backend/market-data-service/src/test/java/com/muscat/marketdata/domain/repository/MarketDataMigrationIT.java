@@ -8,7 +8,9 @@ import com.muscat.marketdata.domain.entity.Asset;
 import com.muscat.marketdata.domain.entity.Candle;
 import com.muscat.marketdata.domain.entity.Dividend;
 import com.muscat.marketdata.domain.model.DividendYieldRule;
+import com.muscat.marketdata.domain.service.TaskRuns;
 import com.muscat.marketdata.infra.kafka.AssetEventProducer;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.io.IOException;
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
@@ -59,6 +61,9 @@ class MarketDataMigrationIT {
   @Autowired
   private JdbcTemplate jdbcTemplate;
 
+  @Autowired
+  private TaskRuns taskRuns;
+
   @MockitoBean
   private AssetEventProducer assetEventProducer;
 
@@ -95,6 +100,21 @@ class MarketDataMigrationIT {
   @DisplayName("환율이 없으면 최신 환율 조회가 비어 있다")
   void latestFxRate_EmptyOnFreshSchema() {
     assertThat(fxRateRepository.findLatestRate()).isEmpty();
+  }
+
+  @Test
+  @DisplayName("작업 성공 시각을 표에 남기고, 다시 뜬 파드가 그 값을 읽어 지표로 낸다")
+  void taskSuccessSurvivesRestart() {
+    taskRuns.succeeded(TaskRuns.CANDLES);
+    taskRuns.succeeded(TaskRuns.CANDLES);
+    Long stored = jdbcTemplate.queryForObject("SELECT succeeded_at FROM task_success WHERE task = ?", Long.class,
+      TaskRuns.CANDLES);
+
+    SimpleMeterRegistry restarted = new SimpleMeterRegistry();
+    new TaskRuns(restarted, jdbcTemplate).load();
+
+    assertThat(restarted.get("marketdata.task.last.success").tag("task", TaskRuns.CANDLES).gauge().value())
+      .isEqualTo(stored.doubleValue());
   }
 
   @Test

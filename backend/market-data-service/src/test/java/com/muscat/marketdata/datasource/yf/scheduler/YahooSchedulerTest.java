@@ -27,6 +27,7 @@ import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.util.ReflectionTestUtils;
 
 // 초기 수집(캔들 있는 종목이 95% 미만) 중에는 캔들 · 시총 갱신 건너뜀(환율은 항상)
@@ -40,7 +41,8 @@ class YahooSchedulerTest {
   private final FxDataCollector fxDataCollector = mock(FxDataCollector.class);
   private final SimpleMeterRegistry registry = new SimpleMeterRegistry();
   private final YahooScheduler scheduler = new YahooScheduler(assetRepository, fxRateRepository, producer,
-    marketCapService, fxDataCollector, new InitialCollectionCheck(assetRepository), new TaskRuns(registry));
+    marketCapService, fxDataCollector, new InitialCollectionCheck(assetRepository),
+    new TaskRuns(registry, mock(JdbcTemplate.class)));
 
   private double lastSuccess(String task) {
     return registry.get("marketdata.task.last.success").tag("task", task).gauge().value();

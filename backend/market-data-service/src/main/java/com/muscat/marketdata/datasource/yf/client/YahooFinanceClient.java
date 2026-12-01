@@ -53,15 +53,8 @@ public class YahooFinanceClient {
   private record LastChart(String url, String content, Instant fetchedAt) {
   }
 
-  // 받은 본문과 다시 써도 되는지(JSON · 404 만, 일시적일 수 있는 실패는 다시 받음)
-  private record Fetched(String content, boolean reusable) {
-
-    static Fetched failed() {
-      return new Fetched("", false);
-    }
-  }
-
   // ===== Public API =====
+  // 404 는 빈 문자열, 그 밖에 받지 못한 것은 YahooUnavailableException(실패는 다시 쓰지 않음)
   public String getDailyChartRaw(String symbol, LocalDate fromDate, LocalDate toDate) {
     String url = buildChartUrl(symbol, fromDate, toDate);
     Instant now = clock.instant();
@@ -69,55 +62,56 @@ public class YahooFinanceClient {
     if (last != null && last.url().equals(url) && now.isBefore(last.fetchedAt().plus(REUSE_WINDOW))) {
       return last.content();
     }
-    Fetched fetched = fetchChart(symbol, url);
-    if (fetched.reusable()) {
-      lastChart.set(new LastChart(url, fetched.content(), now));
-    } else {
-      lastChart.remove();
-    }
-    return fetched.content();
+    lastChart.remove();
+    String content = fetchChart(symbol, url);
+    lastChart.set(new LastChart(url, content, now));
+    return content;
   }
 
-  private Fetched fetchChart(String symbol, String url) {
+  private String fetchChart(String symbol, String url) {
     log.debug("Yahoo Finance 차트 API 호출: symbol={}, url={}", symbol, url);
+    ResponseEntity<byte[]> response;
     try {
-      HttpHeaders headers = createHeaders();
-      RequestEntity<Void> request = RequestEntity.get(URI.create(url)).headers(headers).build();
-      ResponseEntity<byte[]> response = restTemplate.exchange(request, byte[].class);
-      byte[] body = response.getBody();
-      if (body == null || body.length == 0) {
-        log.warn("Yahoo Finance 빈 응답: symbol={}", symbol);
-        return Fetched.failed();
-      }
-      String content = extractContent(response, body);
-      validateJsonResponse(content);
-      return new Fetched(content, looksLikeJson(content));
-    } catch (IOException e) {
-      log.error("응답 본문 디코딩 실패: symbol={}", symbol, e);
-      return Fetched.failed();
+      RequestEntity<Void> request = RequestEntity.get(URI.create(url)).headers(createHeaders()).build();
+      response = restTemplate.exchange(request, byte[].class);
     } catch (HttpStatusCodeException e) {
       return handleStatusError(symbol, e);
     } catch (ResourceAccessException e) {
       // 연결 실패와 타임아웃(스택이 매번 같은 RestTemplate 프레임이라 메시지만)
       collectionStats.recordRequestUnreachable();
       log.warn("Yahoo Finance 차트 연결 실패: symbol={}, error={}", symbol, e.getMessage());
-      return Fetched.failed();
-    } catch (Exception e) {
+      throw new YahooUnavailableException(symbol, e);
+    } catch (RuntimeException e) {
       log.error("Yahoo Finance 차트 API 호출 실패: symbol={}", symbol, e);
-      return Fetched.failed();
+      throw new YahooUnavailableException(symbol, e);
     }
+
+    byte[] body = response.getBody();
+    if (body == null || body.length == 0) {
+      log.warn("Yahoo Finance 빈 응답: symbol={}", symbol);
+      throw new YahooUnavailableException(symbol);
+    }
+    String content;
+    try {
+      content = extractContent(response, body);
+    } catch (IOException e) {
+      log.error("응답 본문 디코딩 실패: symbol={}", symbol, e);
+      throw new YahooUnavailableException(symbol, e);
+    }
+    requireJson(symbol, content);
+    return content;
   }
 
-  // 404 는 상장폐지 · 티커 변경이라 다시 받을 것 없음(비활성으로 돌릴 종목 이름을 INFO 로)
-  private Fetched handleStatusError(String symbol, HttpStatusCodeException e) {
+  // 404 는 상장폐지 · 티커 변경이라 빈 문자열(비활성으로 돌릴 종목 이름을 INFO 로), 그 밖의 상태는 실패
+  private String handleStatusError(String symbol, HttpStatusCodeException e) {
     if (e.getStatusCode().value() == HttpStatus.NOT_FOUND.value()) {
       collectionStats.recordRequestNotFound();
       log.info("Yahoo Finance 차트 404: symbol={}", symbol);
-      return new Fetched("", true);
+      return "";
     }
     collectionStats.recordRequestHttpError();
     log.warn("Yahoo Finance 차트 {}: symbol={}", e.getStatusCode().value(), symbol);
-    return Fetched.failed();
+    throw new YahooUnavailableException(symbol, e);
   }
 
   // ===== 내부 메서드 =====
@@ -166,14 +160,16 @@ public class YahooFinanceClient {
     }
   }
 
-  private void validateJsonResponse(String content) {
-    if (content.isBlank() || looksLikeJson(content)) {
+  // 차단 화면 같은 JSON 아닌 본문은 실패(앞부분만 로그에)
+  private void requireJson(String symbol, String content) {
+    if (looksLikeJson(content)) {
       return;
     }
     String trimmed = content.stripLeading();
     String preview = trimmed.length() > MAX_PREVIEW_LENGTH ?
       trimmed.substring(0, MAX_PREVIEW_LENGTH) + "..." : trimmed;
-    log.warn("Yahoo Finance JSON 아님 응답: {}", preview);
+    log.warn("Yahoo Finance JSON 아님 응답: symbol={}, body={}", symbol, preview);
+    throw new YahooUnavailableException(symbol);
   }
 
   private static boolean looksLikeJson(String content) {

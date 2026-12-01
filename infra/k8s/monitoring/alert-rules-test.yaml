@@ -203,9 +203,25 @@ tests:
   # 서비스 응답 없음 · 크래시 루프
   - interval: 1m
     input_series:
+      # 레플리카 둘 다 응답 없음
       - series: 'up{job="user-service", instance="10.42.0.15:9090"}'
         values: '0x20'
+      - series: 'up{job="user-service", instance="10.42.0.25:9090"}'
+        values: '0x20'
+      # 레플리카 하나만 응답 없음
       - series: 'up{job="trade-service", instance="10.42.0.16:9090"}'
+        values: '1x20'
+      - series: 'up{job="trade-service", instance="10.42.0.26:9090"}'
+        values: '0x20'
+      - series: 'up{job="config-server", instance="10.42.0.9:9090"}'
+        values: '1x20'
+      - series: 'up{job="gateway-server", instance="10.42.0.10:9090"}'
+        values: '1x20'
+      - series: 'up{job="market-data-service", instance="10.42.0.18:9090"}'
+        values: '1x20'
+      - series: 'up{job="backtest-service", instance="10.42.0.17:9090"}'
+        values: '1x20'
+      - series: 'up{job="chat-service", instance="10.42.0.19:8000"}'
         values: '1x20'
       # 목록 밖 서비스
       - series: 'up{job="keycloak", instance="10.42.0.20:8080"}'
@@ -217,23 +233,20 @@ tests:
       - series: 'kube_pod_container_status_restarts_total{job="kube-state-metrics", namespace="default", pod="user-service-0", container="user-service"}'
         values: '1x20'
     alert_rule_test:
-      - eval_time: 9m
+      - eval_time: 14m
         alertname: ServiceDown
         exp_alerts: []
-      - eval_time: 12m
+      - eval_time: 17m
         alertname: ServiceDown
         exp_alerts:
           - exp_labels:
               severity: critical
               category: availability
               job: user-service
-              instance: 10.42.0.15:9090
             exp_annotations:
               summary: "서비스 다운 감지: user-service"
-              description: "user-service 응답 없음 · 10분 지속"
+              description: "user-service 응답하는 파드 없음 · 15분 지속"
               runbook_url: "https://github.com/musqat/ggeolmuse/blob/master/infra/k8s/monitoring/RUNBOOK.md#servicedown"
-              instance: "10.42.0.15:9090"
-              value: "0"
       - eval_time: 20m
         alertname: ServiceRestarting
         exp_alerts:
@@ -250,6 +263,34 @@ tests:
               runbook_url: "https://github.com/musqat/ggeolmuse/blob/master/infra/k8s/monitoring/RUNBOOK.md#servicerestarting"
               namespace: "default"
               container: "trade-service"
+
+  # 수집 대상 자체가 사라진 서비스(파드 Pending · 없음)
+  - interval: 1m
+    input_series:
+      - series: 'up{job="config-server", instance="10.42.0.9:9090"}'
+        values: '1x20'
+      - series: 'up{job="gateway-server", instance="10.42.0.10:9090"}'
+        values: '1x20'
+      - series: 'up{job="user-service", instance="10.42.0.15:9090"}'
+        values: '1x20'
+      - series: 'up{job="trade-service", instance="10.42.0.16:9090"}'
+        values: '1x20'
+      - series: 'up{job="backtest-service", instance="10.42.0.17:9090"}'
+        values: '1x20'
+      - series: 'up{job="chat-service", instance="10.42.0.19:8000"}'
+        values: '1x20'
+    alert_rule_test:
+      - eval_time: 17m
+        alertname: ServiceDown
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+              category: availability
+              job: market-data-service
+            exp_annotations:
+              summary: "서비스 다운 감지: market-data-service"
+              description: "market-data-service 응답하는 파드 없음 · 15분 지속"
+              runbook_url: "https://github.com/musqat/ggeolmuse/blob/master/infra/k8s/monitoring/RUNBOOK.md#servicedown"
 
   # 게이트웨이 5xx 10%(가용성 예산 0.5% 의 20배), 모두 1초 안
   - interval: 1m
@@ -415,9 +456,9 @@ tests:
         values: '0x5 1x80'
       - series: 'kafka_dlt_records_total{job="backtest-service", instance="10.42.0.17:9090", topic="user.deleted"}'
         values: '0x5 1x80'
-      - series: 'kafka_consumer_fetch_manager_records_lag{job="user-service", topic="trading_trade_completed", partition="0", client_id="consumer-1"}'
+      - series: 'kafka_consumergroup_lag{job="kafka-exporter", instance="10.42.0.31:9308", consumergroup="user-service-trade-consumer", topic="trading.trade.completed", partition="0"}'
         values: '150x80'
-      - series: 'kafka_consumer_fetch_manager_records_lag{job="market-data-service", topic="market_asset_created", partition="0", client_id="consumer-2"}'
+      - series: 'kafka_consumergroup_lag{job="kafka-exporter", instance="10.42.0.31:9308", consumergroup="market-data-collection-group", topic="market.asset.created", partition="0"}'
         values: '2500x80'
     alert_rule_test:
       - eval_time: 10m
@@ -448,11 +489,11 @@ tests:
           - exp_labels:
               severity: warning
               category: messaging
-              job: user-service
-              topic: trading_trade_completed
+              consumergroup: user-service-trade-consumer
+              topic: trading.trade.completed
             exp_annotations:
-              summary: "소비자 지연: user-service trading_trade_completed"
-              description: "trading_trade_completed 에 안 읽은 레코드 150건 · 10분 지속 · user-service 리스너 로그 · 처리 시간 확인"
+              summary: "소비자 지연: user-service-trade-consumer trading.trade.completed"
+              description: "trading.trade.completed 에 안 읽은 레코드 150건 · 10분 지속 · 그룹 이름 앞의 서비스 리스너 로그 · 처리 시간 확인"
               runbook_url: "https://github.com/musqat/ggeolmuse/blob/master/infra/k8s/monitoring/RUNBOOK.md#kafkaconsumerlag"
       - eval_time: 30m
         alertname: KafkaCollectionLag
@@ -463,10 +504,10 @@ tests:
           - exp_labels:
               severity: warning
               category: messaging
-              job: market-data-service
-              topic: market_asset_created
+              consumergroup: market-data-collection-group
+              topic: market.asset.created
             exp_annotations:
-              summary: "종목 수집 지연: market-data-service"
+              summary: "종목 수집 지연: market-data-collection-group"
               description: "종목 수집 대기 2500건 · 1시간 지속 · 종목을 한꺼번에 더했는지, market-data 수집 로그 확인"
               runbook_url: "https://github.com/musqat/ggeolmuse/blob/master/infra/k8s/monitoring/RUNBOOK.md#kafkacollectionlag"
 
@@ -513,13 +554,11 @@ tests:
               runbook_url: "https://github.com/musqat/ggeolmuse/blob/master/infra/k8s/monitoring/RUNBOOK.md#tradecancelneedsreview"
 
   # 캔들 수집 완료 시각(테스트 시각 0 = 1970-01-01 목요일 09:00 KST)
-  # 목요일 09:30 에 끝난 뒤 금요일 수집은 안 끝남, 파드는 목요일부터 떠 있음
+  # 목요일 09:30 에 끝난 뒤 금요일 수집은 안 끝남
   - interval: 2m
     input_series:
-      - series: 'marketdata_collection_last_completed_seconds{job="market-data-service", instance="10.42.0.18:9090"}'
+      - series: 'marketdata_task_last_success_seconds{job="market-data-service", instance="10.42.0.18:9090", task="candles"}'
         values: '1800x1550'
-      - series: 'process_start_time_seconds{job="market-data-service", instance="10.42.0.18:9090"}'
-        values: '0x1550'
     alert_rule_test:
       # 금요일 09:30 KST
       - eval_time: 24h30m
@@ -544,54 +583,34 @@ tests:
   # 금요일 08:00 KST 에 수집이 끝남
   - interval: 2m
     input_series:
-      - series: 'marketdata_collection_last_completed_seconds{job="market-data-service", instance="10.42.0.18:9090"}'
+      - series: 'marketdata_task_last_success_seconds{job="market-data-service", instance="10.42.0.18:9090", task="candles"}'
         values: '1800x690 82800x110'
-      - series: 'process_start_time_seconds{job="market-data-service", instance="10.42.0.18:9090"}'
-        values: '0x800'
     alert_rule_test:
       - eval_time: 26h
         alertname: CandleCollectionMissing
         exp_alerts: []
 
-  # 금요일 09:00 KST 에 다시 뜬 파드(그 전 수집은 알 수 없음)
+  # 레플리카 둘: 금요일 08:00 에 수집을 끝낸 파드가 09:00 에 다시 떠(새 IP) 표의 08:00 을 읽어 냄, 다른 파드는 목요일부터 떠 있고 금요일 수집을 돌리지 않음
   - interval: 2m
     input_series:
-      - series: 'marketdata_collection_last_completed_seconds{job="market-data-service", instance="10.42.0.19:9090"}'
-        values: '0x800'
-      - series: 'process_start_time_seconds{job="market-data-service", instance="10.42.0.19:9090"}'
-        values: '86400x800'
-    alert_rule_test:
-      - eval_time: 26h
-        alertname: CandleCollectionMissing
-        exp_alerts: []
-
-  # 레플리카 둘: 금요일 08:00 에 수집을 끝낸 파드가 09:00 에 다시 뜸(새 IP), 다른 파드는 목요일부터 떠 있고 금요일 수집을 돌리지 않음
-  - interval: 2m
-    input_series:
-      - series: 'marketdata_collection_last_completed_seconds{job="market-data-service", instance="10.42.0.18:9090"}'
+      - series: 'marketdata_task_last_success_seconds{job="market-data-service", instance="10.42.0.18:9090", task="candles"}'
         values: '1800x690 82800x30 stale'
-      - series: 'process_start_time_seconds{job="market-data-service", instance="10.42.0.18:9090"}'
-        values: '0x720 stale'
-      - series: 'marketdata_collection_last_completed_seconds{job="market-data-service", instance="10.42.0.21:9090"}'
-        values: '_x720 0x80'
-      - series: 'process_start_time_seconds{job="market-data-service", instance="10.42.0.21:9090"}'
-        values: '_x720 86400x80'
-      - series: 'marketdata_collection_last_completed_seconds{job="market-data-service", instance="10.42.0.22:9090"}'
+      - series: 'marketdata_task_last_success_seconds{job="market-data-service", instance="10.42.0.21:9090", task="candles"}'
+        values: '_x720 82800x80'
+      - series: 'marketdata_task_last_success_seconds{job="market-data-service", instance="10.42.0.22:9090", task="candles"}'
         values: '1800x800'
-      - series: 'process_start_time_seconds{job="market-data-service", instance="10.42.0.22:9090"}'
-        values: '0x800'
     alert_rule_test:
       - eval_time: 26h
         alertname: CandleCollectionMissing
         exp_alerts: []
 
-  # 금요일 07:05 KST 에 EC2 와 함께 뜬 파드, 07:30 수집이 끝나지 않음
+  # 금요일 09:00 KST 에 다시 뜬 파드가 표에서 목요일 성공만 읽음(금요일 07:30 수집이 끝나지 않음)
   - interval: 2m
     input_series:
-      - series: 'marketdata_collection_last_completed_seconds{job="market-data-service", instance="10.42.0.20:9090"}'
-        values: '1800x800'
-      - series: 'process_start_time_seconds{job="market-data-service", instance="10.42.0.20:9090"}'
-        values: '79500x800'
+      - series: 'marketdata_task_last_success_seconds{job="market-data-service", instance="10.42.0.18:9090", task="candles"}'
+        values: '1800x720 stale'
+      - series: 'marketdata_task_last_success_seconds{job="market-data-service", instance="10.42.0.21:9090", task="candles"}'
+        values: '_x720 1800x80'
     alert_rule_test:
       - eval_time: 26h
         alertname: CandleCollectionMissing
@@ -613,8 +632,6 @@ tests:
       - series: 'marketdata_task_last_success_seconds{job="market-data-service", instance="10.42.0.18:9090", task="market_cap"}'
         values: '0x760 91200x840'
       - series: 'marketdata_task_last_success_seconds{job="market-data-service", instance="10.42.0.18:9090", task="new_listing"}'
-        values: '0x1600'
-      - series: 'process_start_time_seconds{job="market-data-service", instance="10.42.0.18:9090"}'
         values: '0x1600'
     alert_rule_test:
       # 금요일 11:40 KST — 신규 상장만(환율은 12시부터)
@@ -654,33 +671,35 @@ tests:
         alertname: MarketDataTaskMissing
         exp_alerts: []
 
-  # 금요일 11:30 KST 에 다시 뜬 파드(그 전 환율 작업은 알 수 없음), 시가총액은 10:00 전에 떠서 봄
-  - interval: 2m
-    input_series:
-      - series: 'marketdata_task_last_success_seconds{job="market-data-service", instance="10.42.0.19:9090", task="fx"}'
-        values: '0x900'
-      - series: 'process_start_time_seconds{job="market-data-service", instance="10.42.0.19:9090"}'
-        values: '95400x900'
-    alert_rule_test:
-      - eval_time: 27h30m
-        alertname: MarketDataTaskMissing
-        exp_alerts: []
-
-  # 레플리카 둘: 금요일 11:10 에 환율을 받은 파드가 11:30 에 다시 뜸(새 IP), 다른 파드는 목요일부터 떠 있고 환율을 돌리지 않음
+  # 금요일 11:30 KST 에 다시 뜬 파드가 표에서 목요일 환율 성공만 읽음(금요일 11:10 환율이 성공하지 않음)
   - interval: 2m
     input_series:
       - series: 'marketdata_task_last_success_seconds{job="market-data-service", instance="10.42.0.18:9090", task="fx"}'
-        values: '0x784 94200x10 stale'
-      - series: 'process_start_time_seconds{job="market-data-service", instance="10.42.0.18:9090"}'
-        values: '0x795 stale'
+        values: '8100x795 stale'
+      - series: 'marketdata_task_last_success_seconds{job="market-data-service", instance="10.42.0.19:9090", task="fx"}'
+        values: '_x795 8100x45'
+    alert_rule_test:
+      - eval_time: 27h30m
+        alertname: MarketDataTaskMissing
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              category: collection
+              task: fx
+            exp_annotations:
+              summary: "오늘 수집 작업 성공 없음: fx"
+              description: '평일 정한 시각까지 오늘 fx 작업이 성공하지 않음 · market-data 로그의 그 작업 줄 · 외부 응답 확인'
+              runbook_url: "https://github.com/musqat/ggeolmuse/blob/master/infra/k8s/monitoring/RUNBOOK.md#marketdatataskmissing"
+
+  # 레플리카 둘: 금요일 11:10 에 환율을 받은 파드가 11:30 에 다시 떠(새 IP) 표의 11:10 을 읽어 냄, 다른 파드는 목요일부터 떠 있고 환율을 돌리지 않음
+  - interval: 2m
+    input_series:
+      - series: 'marketdata_task_last_success_seconds{job="market-data-service", instance="10.42.0.18:9090", task="fx"}'
+        values: '8100x784 94200x10 stale'
       - series: 'marketdata_task_last_success_seconds{job="market-data-service", instance="10.42.0.21:9090", task="fx"}'
-        values: '_x795 0x40'
-      - series: 'process_start_time_seconds{job="market-data-service", instance="10.42.0.21:9090"}'
-        values: '_x795 95400x40'
+        values: '_x795 94200x45'
       - series: 'marketdata_task_last_success_seconds{job="market-data-service", instance="10.42.0.22:9090", task="fx"}'
-        values: '0x840'
-      - series: 'process_start_time_seconds{job="market-data-service", instance="10.42.0.22:9090"}'
-        values: '0x840'
+        values: '8100x840'
     alert_rule_test:
       - eval_time: 27h30m
         alertname: MarketDataTaskMissing

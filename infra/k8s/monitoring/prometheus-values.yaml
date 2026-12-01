@@ -43,20 +43,26 @@ prometheus:
   ingress:
     enabled: false
 
-# 차트 기본 알림 중 꺼 둔 것: 요청 과다 둘(노드 하나가 빠지면 늘 울림) · 노드 여파 아홉(스팟 회수 · 아침 기동 때 같이 울림)
+# 차트 기본 알림 중 꺼 둔 것: 요청 과다 둘(노드 하나가 빠지면 늘 울림) · 노드 여파 여섯(스팟 회수 · 아침 기동 때 같이 울림)
 defaultRules:
   disabled:
     KubeMemoryOvercommit: true
     KubeCPUOvercommit: true
-    KubeNodeNotReady: true
     KubeNodeUnreachable: true
     TargetDown: true
-    KubePodNotReady: true
     KubeDeploymentReplicasMismatch: true
-    KubeStatefulSetReplicasMismatch: true
     KubeDaemonSetMisScheduled: true
     KubeDaemonSetRolloutStuck: true
     KubeDaemonSetNotScheduled: true
+
+# 노드 · 파드 · StatefulSet 준비 알림은 30분 기준(아침 기동 · 짧은 스팟 회수는 안 울림)
+customRules:
+  KubeNodeNotReady:
+    for: 30m
+  KubePodNotReady:
+    for: 30m
+  KubeStatefulSetReplicasMismatch:
+    for: 30m
 
 # Grafana 설정
 grafana:

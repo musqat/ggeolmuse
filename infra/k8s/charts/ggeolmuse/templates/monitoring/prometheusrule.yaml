@@ -15,18 +15,25 @@ spec:
       interval: 30s
       rules:
         - alert: ServiceDown
-          expr: up{job=~"(config-server|gateway-server|user-service|trade-service|market-data-service|backtest-service|chat-service)"} == 0
-          # 콜드 부팅 동안은 안 울리게 10분
-          for: 10m
+          # 서비스마다 응답하는 파드가 하나도 없음(수집 대상 자체가 사라진 때 포함)
+          expr: |
+            sum by (job) (up{job=~"(config-server|gateway-server|user-service|trade-service|market-data-service|backtest-service|chat-service)"}) == 0
+            or absent(up{job="config-server"})
+            or absent(up{job="gateway-server"})
+            or absent(up{job="user-service"})
+            or absent(up{job="trade-service"})
+            or absent(up{job="market-data-service"})
+            or absent(up{job="backtest-service"})
+            or absent(up{job="chat-service"})
+          # 아침 기동 동안은 안 울리게 15분
+          for: 15m
           labels:
             severity: critical
             category: availability
           annotations:
             summary: "서비스 다운 감지: {{ `{{ $labels.job }}` }}"
-            description: '{{ `{{ $labels.job }}` }} 응답 없음 · 10분 지속'
+            description: '{{ `{{ $labels.job }}` }} 응답하는 파드 없음 · 15분 지속'
             runbook_url: "{{ .Values.monitoring.prometheusRule.runbookUrl }}#servicedown"
-            instance: "{{ `{{ $labels.instance }}` }}"
-            value: "{{ `{{ $value }}` }}"
 
         - alert: RedisDown
           # exporter 가 본 Redis 응답 없음, exporter 가 없어 지표가 없는 때도 포함
@@ -315,26 +322,26 @@ spec:
             runbook_url: "{{ .Values.monitoring.prometheusRule.runbookUrl }}#kafkadeadletter"
 
         - alert: KafkaConsumerLag
-          # 소비자가 안 읽은 레코드가 쌓임(종목 수집 토픽은 아래 규칙이 따로)
-          expr: sum by (job, topic) (kafka_consumer_fetch_manager_records_lag{topic!="market_asset_created"}) > 100
+          # 소비자 그룹이 안 읽은 레코드가 쌓임(브로커 쪽 값이라 소비자 파드가 없어도 보임, 종목 수집 토픽은 아래 규칙이 따로)
+          expr: sum by (consumergroup, topic) (kafka_consumergroup_lag{job="kafka-exporter", topic!="market.asset.created"}) > 100
           for: 10m
           labels:
             severity: warning
             category: messaging
           annotations:
-            summary: "소비자 지연: {{ `{{ $labels.job }}` }} {{ `{{ $labels.topic }}` }}"
-            description: '{{ `{{ $labels.topic }}` }} 에 안 읽은 레코드 {{ `{{ $value | printf "%.0f" }}` }}건 · 10분 지속 · {{ `{{ $labels.job }}` }} 리스너 로그 · 처리 시간 확인'
+            summary: "소비자 지연: {{ `{{ $labels.consumergroup }}` }} {{ `{{ $labels.topic }}` }}"
+            description: '{{ `{{ $labels.topic }}` }} 에 안 읽은 레코드 {{ `{{ $value | printf "%.0f" }}` }}건 · 10분 지속 · 그룹 이름 앞의 서비스 리스너 로그 · 처리 시간 확인'
             runbook_url: "{{ .Values.monitoring.prometheusRule.runbookUrl }}#kafkaconsumerlag"
 
         - alert: KafkaCollectionLag
           # 1시간 넘게 2000건 위(종목 수집은 한 건씩 오래 처리해 한꺼번에 더하면 쌓이는 게 정상)
-          expr: sum by (job, topic) (kafka_consumer_fetch_manager_records_lag{topic="market_asset_created"}) > 2000
+          expr: sum by (consumergroup, topic) (kafka_consumergroup_lag{job="kafka-exporter", topic="market.asset.created"}) > 2000
           for: 1h
           labels:
             severity: warning
             category: messaging
           annotations:
-            summary: "종목 수집 지연: {{ `{{ $labels.job }}` }}"
+            summary: "종목 수집 지연: {{ `{{ $labels.consumergroup }}` }}"
             description: '종목 수집 대기 {{ `{{ $value | printf "%.0f" }}` }}건 · 1시간 지속 · 종목을 한꺼번에 더했는지, market-data 수집 로그 확인'
             runbook_url: "{{ .Values.monitoring.prometheusRule.runbookUrl }}#kafkacollectionlag"
 
@@ -377,11 +384,9 @@ spec:
       interval: 1m
       rules:
         - alert: CandleCollectionMissing
-          # 평일 10시(KST)인데 오늘 7시 30분 캔들 수집의 완료가 없음(종목 절반 이상이 실패한 수집은 완료가 아님), 7시 30분 뒤에 뜬 파드가 하나라도 있으면 알 수 없어 제외
+          # 평일 10시(KST)인데 오늘 7시 30분 캔들 수집의 완료가 없음(종목 절반 이상이 실패한 수집은 완료가 아님, 다시 뜬 파드는 DB 의 완료 시각을 냄)
           expr: |
-            max(marketdata_collection_last_completed_seconds{job="market-data-service"})
-              < floor((vector(time()) + 32400) / 86400) * 86400 - 5400
-            and max(process_start_time_seconds{job="market-data-service"})
+            max(marketdata_task_last_success_seconds{job="market-data-service", task="candles"})
               < floor((vector(time()) + 32400) / 86400) * 86400 - 5400
             and day_of_week(vector(time() + 32400)) > 0
             and day_of_week(vector(time() + 32400)) < 6
@@ -396,25 +401,22 @@ spec:
             runbook_url: "{{ .Values.monitoring.prometheusRule.runbookUrl }}#candlecollectionmissing"
 
         - alert: MarketDataTaskMissing
-          # 평일 정한 시각까지 오늘 그 작업의 성공이 없음(환율 11:10 → 12시, 시가총액 10:00 → 11시, 신규 상장 08:00 → 9시), 작업 시각 뒤에 뜬 파드가 하나라도 있으면 제외
+          # 평일 정한 시각까지 오늘 그 작업의 성공이 없음(환율 11:10 → 12시, 시가총액 10:00 → 11시, 신규 상장 08:00 → 9시, 다시 뜬 파드는 DB 의 성공 시각을 냄)
           expr: |
             (
               (
                 max by (task) (marketdata_task_last_success_seconds{job="market-data-service", task="fx"}) < scalar(floor((vector(time()) + 32400) / 86400) * 86400) + 7800
                 and on() hour(vector(time() + 32400)) >= 12
-                and on() max(process_start_time_seconds{job="market-data-service"}) < scalar(floor((vector(time()) + 32400) / 86400) * 86400) + 7800
               )
               or
               (
                 max by (task) (marketdata_task_last_success_seconds{job="market-data-service", task="market_cap"}) < scalar(floor((vector(time()) + 32400) / 86400) * 86400) + 3600
                 and on() hour(vector(time() + 32400)) >= 11
-                and on() max(process_start_time_seconds{job="market-data-service"}) < scalar(floor((vector(time()) + 32400) / 86400) * 86400) + 3600
               )
               or
               (
                 max by (task) (marketdata_task_last_success_seconds{job="market-data-service", task="new_listing"}) < scalar(floor((vector(time()) + 32400) / 86400) * 86400) - 3600
                 and on() hour(vector(time() + 32400)) >= 9
-                and on() max(process_start_time_seconds{job="market-data-service"}) < scalar(floor((vector(time()) + 32400) / 86400) * 86400) - 3600
               )
             )
             and on() day_of_week(vector(time() + 32400)) > 0

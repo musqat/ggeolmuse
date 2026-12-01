@@ -5,21 +5,31 @@ import io.micrometer.core.instrument.MeterRegistry;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicLong;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.boot.context.event.ApplicationReadyEvent;
+import org.springframework.context.event.EventListener;
+import org.springframework.dao.DataAccessException;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 
-// 스케줄 작업마다 마지막으로 성공한 시각을 지표로 내는 기록
+// 스케줄 작업마다 마지막으로 성공한 시각을 task_success 테이블에 남기고 지표로 내는 기록(다시 뜬 파드는 테이블 값을 읽어 이어 냄)
+@Slf4j
 @Component
 public class TaskRuns {
 
+  public static final String CANDLES = "candles";
   public static final String FX = "fx";
   public static final String MARKET_CAP = "market_cap";
   public static final String NEW_LISTING = "new_listing";
 
   private final MeterRegistry registry;
+  private final JdbcTemplate jdbc;
   private final Map<String, AtomicLong> lastSuccess = new ConcurrentHashMap<>();
 
-  public TaskRuns(MeterRegistry registry) {
+  public TaskRuns(MeterRegistry registry, JdbcTemplate jdbc) {
     this.registry = registry;
+    this.jdbc = jdbc;
+    watch(CANDLES);
     watch(FX);
     watch(MARKET_CAP);
   }
@@ -37,8 +47,31 @@ public class TaskRuns {
     });
   }
 
+  // 테이블에 남은 성공 시각으로 지표를 채움
+  @EventListener(ApplicationReadyEvent.class)
+  public void load() {
+    try {
+      jdbc.query("SELECT task, succeeded_at FROM task_success", rs -> {
+        String task = rs.getString(1);
+        watch(task);
+        lastSuccess.get(task).accumulateAndGet(rs.getLong(2), Math::max);
+      });
+    } catch (DataAccessException e) {
+      log.warn("작업 성공 시각을 읽지 못함: {}", e.getMessage());
+    }
+  }
+
   public void succeeded(String task) {
+    long seconds = System.currentTimeMillis() / 1000;
     watch(task);
-    lastSuccess.get(task).set(System.currentTimeMillis() / 1000);
+    lastSuccess.get(task).set(seconds);
+    try {
+      if (jdbc.update("UPDATE task_success SET succeeded_at = ? WHERE task = ?", seconds, task) == 0) {
+        jdbc.update("INSERT INTO task_success (task, succeeded_at) VALUES (?, ?)", task, seconds);
+      }
+    } catch (DataAccessException e) {
+      // 두 파드가 같은 때 넣은 경우 포함
+      log.warn("작업 성공 시각을 남기지 못함: task={}, error={}", task, e.getMessage());
+    }
   }
 }
