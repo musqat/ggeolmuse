@@ -1,5 +1,6 @@
 package com.muscat.backtest.domain.strategy;
 
+import com.muscat.commonlib.exception.BusinessException;
 import com.muscat.backtest.common.enums.response.BacktestResponse;
 import com.muscat.backtest.common.enums.type.DcaFrequency;
 import com.muscat.backtest.common.enums.type.SkipReason;
@@ -197,7 +198,7 @@ public class DCAStrategy implements InvestmentStrategy {
 
         log.debug("DCA 투자 실행: {} - {}원 투자, {}주 매수 (총 {}원)",
           currentDate, purchase.amountKrw(), purchase.shares(), budget.deposited());
-      } catch (RuntimeException e) {
+      } catch (BusinessException e) {
         skippedRounds.add(new SkippedRound(currentDate, SkipReason.CALCULATION_ERROR));
         log.warn("적립식 {} 회차 계산 실패, 사지 않음: {}", currentDate, e.getMessage());
       }

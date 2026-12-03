@@ -1,5 +1,6 @@
 package com.muscat.backtest.domain.strategy;
 
+import com.muscat.commonlib.exception.BusinessException;
 import com.muscat.backtest.domain.calculation.TradeStatsCalculator;
 import com.muscat.backtest.domain.engine.CapitalGainsTaxPayer;
 import com.muscat.backtest.domain.engine.StrategyFinalizer;
@@ -168,7 +169,7 @@ public class ConditionalPurchaseStrategy implements InvestmentStrategy {
           run.day(currentDate, priceData, previousClose);
         }
 
-      } catch (RuntimeException e) {
+      } catch (BusinessException e) {
         skippedRounds.add(new SkippedRound(currentDate, SkipReason.CALCULATION_ERROR));
         log.warn("조건부 {} 매수 계산 실패, 사지 않음: {}", currentDate, e.getMessage());
       }

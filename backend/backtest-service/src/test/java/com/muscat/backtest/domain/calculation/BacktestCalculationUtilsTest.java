@@ -564,6 +564,19 @@ class BacktestCalculationUtilsTest {
     }
 
     @Test
+    @DisplayName("환율이 0 이거나 없으면 환율 변환 오류")
+    void calculatePurchaseFee_NoFxRate() {
+      assertThatThrownBy(() -> BacktestCalculationUtils.calculatePurchaseFee(
+        new BigDecimal("1300000"), BigDecimal.ZERO, new BigDecimal("0.01")))
+        .isInstanceOf(BacktestException.class)
+        .extracting("code").isEqualTo(BacktestResponse.FX_CONVERSION_ERROR);
+      assertThatThrownBy(() -> BacktestCalculationUtils.calculatePurchaseFee(
+        new BigDecimal("1300000"), null, new BigDecimal("0.01")))
+        .isInstanceOf(BacktestException.class)
+        .extracting("code").isEqualTo(BacktestResponse.FX_CONVERSION_ERROR);
+    }
+
+    @Test
     @DisplayName("수수료율이 없거나 0 이면 0")
     void calculatePurchaseFee_NoRate() {
       assertThat(BacktestCalculationUtils.calculatePurchaseFee(

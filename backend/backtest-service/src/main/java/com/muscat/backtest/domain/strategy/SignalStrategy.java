@@ -1,5 +1,6 @@
 package com.muscat.backtest.domain.strategy;
 
+import com.muscat.commonlib.exception.BusinessException;
 import com.muscat.backtest.domain.calculation.TradeStatsCalculator;
 import com.muscat.backtest.domain.engine.CapitalGainsTaxPayer;
 import com.muscat.backtest.domain.engine.StrategyFinalizer;
@@ -269,7 +270,7 @@ abstract class SignalStrategy<R extends RequestOptions & SignalStrategyRequest> 
         if (harvestDates.contains(date)) {
           ledger.harvestSingle(position, date, close);
         }
-      } catch (RuntimeException e) {
+      } catch (BusinessException e) {
         skippedRounds.add(new SkippedRound(candle.date(), SkipReason.CALCULATION_ERROR));
         log.warn("{} {} 매매 계산 실패, 사고팔지 않음: {}", label(), candle.date(), e.getMessage());
       }

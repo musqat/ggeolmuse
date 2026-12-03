@@ -229,6 +229,9 @@ public final class BacktestCalculationUtils {
     if (feeRate == null || !Decimals.isPositive(feeRate)) {
       return BigDecimal.ZERO;
     }
+    if (fxRate == null || Decimals.isZero(fxRate)) {
+      throw new BacktestException(BacktestResponse.FX_CONVERSION_ERROR);
+    }
     return investmentAmount.divide(fxRate, 8, HALF_UP).multiply(feeRate)
       .setScale(USD_SCALE, HALF_UP);
   }
