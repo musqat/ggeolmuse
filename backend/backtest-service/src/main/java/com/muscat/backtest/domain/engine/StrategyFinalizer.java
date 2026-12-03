@@ -121,10 +121,8 @@ public final class StrategyFinalizer {
       .map(StrategyTransaction::getAmount)
       .reduce(BigDecimal.ZERO, BigDecimal::add);
 
-    // 가중평균 환율 합계 = Σ(투자금액 × 환율)
-    BigDecimal totalFxRateSum = transactions.stream()
-      .map(t -> t.getFxRate().multiply(t.getAmount()))
-      .reduce(BigDecimal.ZERO, BigDecimal::add);
+    // 투자금으로 사들인 달러 합(평균 환율 = 투자금 합 ÷ 이 값)
+    BigDecimal totalUsdBought = BacktestCalculationUtils.totalUsdBought(transactions);
 
     NavigableSet<LocalDate> harvestDates = yearEndHarvest
       ? YearEndHarvest.dates(priceMap, requestStart, valuationDate)
@@ -155,7 +153,7 @@ public final class StrategyFinalizer {
       dividendHistory, transactions, firstPurchaseDate, valuationDate);
 
     StrategyCalculationResult calculation = StrategyCalculator.calculate(
-        transactions, totalInvested, totalShares, totalFxRateSum, currentPrice, currentFxRate,
+        transactions, totalInvested, totalShares, totalUsdBought, currentPrice, currentFxRate,
         totalDividends, dividendsReinvested, dividendTaxRate).toBuilder()
       .dividendsUnavailable(dividendHistory.isUnavailable())
       .build();

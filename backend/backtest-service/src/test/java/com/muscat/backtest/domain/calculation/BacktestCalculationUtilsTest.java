@@ -86,26 +86,23 @@ class BacktestCalculationUtilsTest {
     @DisplayName("정상적인 평균 가격 계산")
     void calculateAveragePrice_Success() {
       // given
-      // 130만원씩 두 번, 환율 1300(totalFxRateSum = Σ(투자금액 × 환율))
-      BigDecimal totalInvestment = new BigDecimal("2600000");
-      BigDecimal totalFxRateSum = new BigDecimal("3380000000");
+      // 130만원씩 두 번, 환율 1300 → 2,000달러로 20주
+      BigDecimal totalUsdBought = new BigDecimal("2000");
       BigDecimal totalShares = new BigDecimal("20");
 
       // when
-      BigDecimal avgPrice = BacktestCalculationUtils.calculateAveragePrice(totalInvestment,
-        totalFxRateSum, totalShares);
+      BigDecimal avgPrice = BacktestCalculationUtils.calculateAveragePrice(totalUsdBought, totalShares);
 
-      // then - 2,600,000 / 1,300 / 20 = 100
+      // then - 2,000 / 20 = 100
       assertThat(avgPrice).isEqualByComparingTo(new BigDecimal("100.00000000"));
     }
 
     @Test
-    @DisplayName("환율 합계가 0인 경우 예외 발생")
-    void calculateAveragePrice_ZeroFxRateSum_ThrowsException() {
+    @DisplayName("주식수가 0인 경우 예외 발생")
+    void calculateAveragePrice_ZeroShares_ThrowsException() {
       // when & then
       assertThatThrownBy(() ->
-        BacktestCalculationUtils.calculateAveragePrice(
-          new BigDecimal("2600000"), BigDecimal.ZERO, new BigDecimal("20")))
+        BacktestCalculationUtils.calculateAveragePrice(new BigDecimal("2000"), BigDecimal.ZERO))
         .isInstanceOf(BacktestException.class)
         .extracting("code").isEqualTo(BacktestResponse.AVERAGE_PRICE_CALCULATION_ERROR);
     }
@@ -116,19 +113,20 @@ class BacktestCalculationUtilsTest {
   class CalculateAverageFxRateTests {
 
     @Test
-    @DisplayName("정상적인 평균 환율 계산 (가중평균)")
-    void calculateAverageFxRate_Success() {
-      // given
-      // (1000 × 1300 + 2000 × 1400 + 1000 × 1200) / 4000 = 1325
-      BigDecimal totalFxRateSum = new BigDecimal("5300000");
-      BigDecimal totalInvested = new BigDecimal("4000");
+    @DisplayName("100만원을 환율 1000 · 1500 에 한 번씩 바꾸면 평균 환율은 총 원화 ÷ 총 달러인 1200")
+    void calculateAverageFxRate_TotalKrwOverTotalUsd() {
+      List<StrategyTransaction> buys = List.of(
+        StrategyTransaction.builder().kind(TransactionKind.BUY).amount(new BigDecimal("1000000"))
+          .fxRate(new BigDecimal("1000")).build(),
+        StrategyTransaction.builder().kind(TransactionKind.BUY).amount(new BigDecimal("1000000"))
+          .fxRate(new BigDecimal("1500")).build());
 
-      // when
-      BigDecimal avgRate = BacktestCalculationUtils.calculateAverageFxRate(totalFxRateSum,
-        totalInvested);
+      BigDecimal totalUsd = BacktestCalculationUtils.totalUsdBought(buys);
+      BigDecimal avgRate = BacktestCalculationUtils.calculateAverageFxRate(new BigDecimal("2000000"), totalUsd);
 
-      // then - 5,300,000 / 4000 = 1325.00
-      assertThat(avgRate).isEqualByComparingTo(new BigDecimal("1325.00"));
+      // 1,000 + 666.66666667 달러, 2,000,000 ÷ 1,666.66666667 = 1200 (투자금 가중 1250 이 아님)
+      assertThat(totalUsd).isEqualByComparingTo("1666.66666667");
+      assertThat(avgRate).isEqualByComparingTo("1200.00");
     }
 
     @Test
@@ -136,7 +134,7 @@ class BacktestCalculationUtilsTest {
     void calculateAverageFxRate_InvalidInvested_ThrowsException() {
       // when & then
       assertThatThrownBy(() ->
-        BacktestCalculationUtils.calculateAverageFxRate(new BigDecimal("5300000"), BigDecimal.ZERO))
+        BacktestCalculationUtils.calculateAverageFxRate(BigDecimal.ZERO, new BigDecimal("4000")))
         .isInstanceOf(BacktestException.class)
         .extracting("code").isEqualTo(BacktestResponse.FX_CONVERSION_ERROR);
     }
@@ -604,7 +602,7 @@ class BacktestCalculationUtilsTest {
     @Test
     @DisplayName("평균 단가 · 평균 환율은 null 을 받지 않는다")
     void rejectsNull() {
-      assertThatThrownBy(() -> BacktestCalculationUtils.calculateAveragePrice(null, BigDecimal.ONE, BigDecimal.ONE))
+      assertThatThrownBy(() -> BacktestCalculationUtils.calculateAveragePrice(null, BigDecimal.ONE))
         .isInstanceOf(BacktestException.class)
         .extracting("code").isEqualTo(BacktestResponse.AVERAGE_PRICE_CALCULATION_ERROR);
       assertThatThrownBy(() -> BacktestCalculationUtils.calculateAverageFxRate(null, BigDecimal.ONE))
