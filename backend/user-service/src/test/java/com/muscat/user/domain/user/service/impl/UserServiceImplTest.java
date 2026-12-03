@@ -16,6 +16,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 
+import com.muscat.commonlib.util.Hashes;
 import com.muscat.user.common.enums.response.KeycloakResponse;
 import com.muscat.user.common.enums.response.UserResponse;
 import com.muscat.user.common.enums.type.AuthType;
@@ -35,6 +36,12 @@ import com.muscat.user.domain.user.mapper.UserMapper;
 import com.muscat.user.domain.user.repository.EmailTokenRepository;
 import com.muscat.user.domain.user.repository.UserRepository;
 import com.muscat.user.domain.user.service.KeycloakService;
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
+import org.junit.jupiter.api.AfterEach;
+import org.mockito.ArgumentCaptor;
+import org.slf4j.LoggerFactory;
 import java.math.BigDecimal;
 import java.time.Duration;
 import java.time.Instant;
@@ -885,13 +892,13 @@ class UserServiceImplTest {
       // given
       String token = UUID.randomUUID().toString();
       EmailToken emailToken = new EmailToken();
-      emailToken.setToken(token);
+      emailToken.setToken(Hashes.sha256Hex(token));
       emailToken.setUser(testUser);
       emailToken.setExpiryDate(LocalDateTime.now().plusHours(24));
 
       testUser.setEmailVerified(false);
 
-      given(emailTokenRepository.findByTokenWithUser(token)).willReturn(Optional.of(emailToken));
+      given(emailTokenRepository.findByTokenWithUser(Hashes.sha256Hex(token))).willReturn(Optional.of(emailToken));
       given(userRepository.findById(1L)).willReturn(Optional.of(testUser));
       given(userRepository.save(testUser)).willReturn(testUser);
 
@@ -910,11 +917,11 @@ class UserServiceImplTest {
     void verifyEmail_KeycloakFails_KeepsToken() {
       String token = UUID.randomUUID().toString();
       EmailToken emailToken = new EmailToken();
-      emailToken.setToken(token);
+      emailToken.setToken(Hashes.sha256Hex(token));
       emailToken.setUser(testUser);
       emailToken.setExpiryDate(LocalDateTime.now().plusHours(24));
       testUser.setEmailVerified(false);
-      given(emailTokenRepository.findByTokenWithUser(token)).willReturn(Optional.of(emailToken));
+      given(emailTokenRepository.findByTokenWithUser(Hashes.sha256Hex(token))).willReturn(Optional.of(emailToken));
       doThrow(new KeycloakException(KeycloakResponse.API_ERROR)).when(keycloakService).markEmailVerified(keycloakId);
 
       assertThatThrownBy(() -> userService.verifyEmail(token))
@@ -931,7 +938,7 @@ class UserServiceImplTest {
     void verifyEmail_InvalidToken_ThrowsException() {
       // given
       String invalidToken = "invalid-token";
-      given(emailTokenRepository.findByTokenWithUser(invalidToken)).willReturn(Optional.empty());
+      given(emailTokenRepository.findByTokenWithUser(Hashes.sha256Hex(invalidToken))).willReturn(Optional.empty());
 
       // when & then
       assertThatThrownBy(() ->
@@ -948,11 +955,11 @@ class UserServiceImplTest {
       // given
       String token = UUID.randomUUID().toString();
       EmailToken emailToken = new EmailToken();
-      emailToken.setToken(token);
+      emailToken.setToken(Hashes.sha256Hex(token));
       emailToken.setUser(testUser);
       emailToken.setExpiryDate(LocalDateTime.now().minusHours(1)); // Expired
 
-      given(emailTokenRepository.findByTokenWithUser(token)).willReturn(Optional.of(emailToken));
+      given(emailTokenRepository.findByTokenWithUser(Hashes.sha256Hex(token))).willReturn(Optional.of(emailToken));
 
       // when & then
       assertThatThrownBy(() ->
@@ -1544,12 +1551,12 @@ class UserServiceImplTest {
       String newPassword = "newPassword123";
 
       PasswordResetToken resetToken = new PasswordResetToken();
-      resetToken.setToken(token);
+      resetToken.setToken(Hashes.sha256Hex(token));
       resetToken.setUser(testUser);
       resetToken.setExpiryDate(LocalDateTime.now().plusMinutes(30));
       resetToken.setUsed(false);
 
-      given(passwordResetTokenRepository.findByTokenWithUser(token)).willReturn(
+      given(passwordResetTokenRepository.findByTokenWithUser(Hashes.sha256Hex(token))).willReturn(
         Optional.of(resetToken));
       given(passwordEncoder.encode(newPassword)).willReturn("$2a$10$encodedNewPassword");
       given(passwordResetTokenRepository.save(resetToken)).willReturn(resetToken);
@@ -1572,7 +1579,7 @@ class UserServiceImplTest {
     void resetPassword_InvalidToken_ThrowsException() {
       // given
       String invalidToken = "invalid-token";
-      given(passwordResetTokenRepository.findByTokenWithUser(invalidToken)).willReturn(
+      given(passwordResetTokenRepository.findByTokenWithUser(Hashes.sha256Hex(invalidToken))).willReturn(
         Optional.empty());
 
       // when & then
@@ -1588,12 +1595,12 @@ class UserServiceImplTest {
       String token = "expired-token";
 
       PasswordResetToken resetToken = new PasswordResetToken();
-      resetToken.setToken(token);
+      resetToken.setToken(Hashes.sha256Hex(token));
       resetToken.setUser(testUser);
       resetToken.setExpiryDate(LocalDateTime.now().minusMinutes(1)); // 만료됨
       resetToken.setUsed(false);
 
-      given(passwordResetTokenRepository.findByTokenWithUser(token)).willReturn(
+      given(passwordResetTokenRepository.findByTokenWithUser(Hashes.sha256Hex(token))).willReturn(
         Optional.of(resetToken));
 
       // when & then
@@ -1609,12 +1616,12 @@ class UserServiceImplTest {
       String token = "used-token";
 
       PasswordResetToken resetToken = new PasswordResetToken();
-      resetToken.setToken(token);
+      resetToken.setToken(Hashes.sha256Hex(token));
       resetToken.setUser(testUser);
       resetToken.setExpiryDate(LocalDateTime.now().plusMinutes(30));
       resetToken.setUsed(true); // 이미 사용됨
 
-      given(passwordResetTokenRepository.findByTokenWithUser(token)).willReturn(
+      given(passwordResetTokenRepository.findByTokenWithUser(Hashes.sha256Hex(token))).willReturn(
         Optional.of(resetToken));
 
       // when & then
@@ -1630,7 +1637,7 @@ class UserServiceImplTest {
 
     private PasswordResetToken validResetToken(String token) {
       PasswordResetToken resetToken = new PasswordResetToken();
-      resetToken.setToken(token);
+      resetToken.setToken(Hashes.sha256Hex(token));
       resetToken.setUser(testUser);
       resetToken.setExpiryDate(LocalDateTime.now().plusMinutes(30));
       resetToken.setUsed(false);
@@ -1738,7 +1745,7 @@ class UserServiceImplTest {
     @Test
     @DisplayName("Keycloak 비밀번호 재설정이 실패하면 로컬 비밀번호와 토큰을 그대로 둔다")
     void resetPassword_KeycloakFails_KeepsLocalState() {
-      given(passwordResetTokenRepository.findByTokenWithUser("reset-token")).willReturn(Optional.of(validResetToken("reset-token")));
+      given(passwordResetTokenRepository.findByTokenWithUser(Hashes.sha256Hex("reset-token"))).willReturn(Optional.of(validResetToken("reset-token")));
       doThrow(new KeycloakException(KeycloakResponse.API_ERROR)).when(keycloakService).resetPassword(keycloakId, "N3w-pass!");
 
       assertThatThrownBy(() -> userService.resetPassword("reset-token", "N3w-pass!"))
@@ -1760,6 +1767,75 @@ class UserServiceImplTest {
         .hasMessage(UserResponse.INTERNAL_SERVER_ERROR.getMessage());
       assertThat(testUser.getPasswordHash()).isEqualTo("$2a$10$encodedPassword");
       verify(userRepository, never()).save(any());
+    }
+  }
+
+  @Nested
+  @DisplayName("인증 · 재설정 토큰 저장")
+  class TokenStorageTests {
+
+    private final Logger serviceLogger = (Logger) LoggerFactory.getLogger(UserServiceImpl.class);
+    private final ListAppender<ILoggingEvent> logs = new ListAppender<>();
+
+    @BeforeEach
+    void attachLogs() {
+      logs.start();
+      serviceLogger.addAppender(logs);
+    }
+
+    @AfterEach
+    void detachLogs() {
+      serviceLogger.detachAppender(logs);
+    }
+
+    @Test
+    @DisplayName("인증 메일에는 토큰 원문을 보내고 저장 칸에는 그 SHA-256 만 남긴다")
+    void verificationToken_StoresDigestOnly() {
+      given(rateLimitService.tryAcquire(testEmail)).willReturn(true);
+      testUser.setEmailVerified(false);
+      given(userRepository.findByEmail(testEmail)).willReturn(Optional.of(testUser));
+      ArgumentCaptor<EmailToken> saved = ArgumentCaptor.forClass(EmailToken.class);
+      ArgumentCaptor<String> mailed = ArgumentCaptor.forClass(String.class);
+
+      userService.resendVerificationEmail(testEmail);
+
+      verify(emailTokenRepository).save(saved.capture());
+      verify(mailService).sendVerificationEmail(eq(testEmail), mailed.capture());
+      assertThat(saved.getValue().getToken())
+        .isEqualTo(Hashes.sha256Hex(mailed.getValue()))
+        .isNotEqualTo(mailed.getValue());
+    }
+
+    @Test
+    @DisplayName("재설정 메일에는 토큰 원문을 보내고 저장 칸에는 그 SHA-256 만 남긴다")
+    void resetToken_StoresDigestOnly() {
+      testUser.setEmailVerified(true);
+      given(rateLimitService.tryAcquire(testEmail)).willReturn(true);
+      given(userRepository.findByEmail(testEmail)).willReturn(Optional.of(testUser));
+      ArgumentCaptor<PasswordResetToken> saved = ArgumentCaptor.forClass(PasswordResetToken.class);
+      ArgumentCaptor<String> mailed = ArgumentCaptor.forClass(String.class);
+
+      userService.requestPasswordReset(testEmail);
+
+      verify(passwordResetTokenRepository).save(saved.capture());
+      verify(mailService).sendPasswordResetEmail(eq(testEmail), mailed.capture());
+      assertThat(saved.getValue().getToken())
+        .isEqualTo(Hashes.sha256Hex(mailed.getValue()))
+        .isNotEqualTo(mailed.getValue());
+    }
+
+    @Test
+    @DisplayName("없거나 만료된 토큰을 거절할 때 로그에 토큰 원문을 남기지 않는다")
+    void rejectedTokens_NotLogged() {
+      String secret = "secret-token-7c1d";
+      given(emailTokenRepository.findByTokenWithUser(Hashes.sha256Hex(secret))).willReturn(Optional.empty());
+      given(passwordResetTokenRepository.findByTokenWithUser(Hashes.sha256Hex(secret))).willReturn(Optional.empty());
+
+      assertThatThrownBy(() -> userService.verifyEmail(secret)).isInstanceOf(UserException.class);
+      assertThatThrownBy(() -> userService.resetPassword(secret, "newPassword1!")).isInstanceOf(UserException.class);
+
+      assertThat(logs.list).isNotEmpty();
+      assertThat(logs.list).extracting(ILoggingEvent::getFormattedMessage).noneMatch(m -> m.contains(secret));
     }
   }
 }

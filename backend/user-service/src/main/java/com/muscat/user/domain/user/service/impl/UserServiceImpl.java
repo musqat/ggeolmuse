@@ -1,5 +1,6 @@
 package com.muscat.user.domain.user.service.impl;
 
+import com.muscat.commonlib.util.Hashes;
 import com.muscat.user.common.enums.response.UserResponse;
 import com.muscat.user.common.enums.type.UserRole;
 import com.muscat.user.common.exception.AuthenticationException;
@@ -343,14 +344,14 @@ public class UserServiceImpl implements UserService {
 
   @Override
   public User verifyEmail(String token) {
-    EmailToken emailToken = emailTokenRepository.findByTokenWithUser(token)
+    EmailToken emailToken = emailTokenRepository.findByTokenWithUser(Hashes.sha256Hex(token))
       .orElseThrow(() -> {
-        log.warn("유효하지 않은 이메일 인증 토큰: {}", token);
+        log.warn("유효하지 않은 이메일 인증 토큰");
         return new UserException(UserResponse.EMAIL_TOKEN_INVALID);
       });
 
     if (emailToken.isExpired()) {
-      log.warn("만료된 이메일 인증 토큰: {}", token);
+      log.warn("만료된 이메일 인증 토큰: userId={}", emailToken.getUser().getId());
       throw new UserException(UserResponse.EMAIL_TOKEN_EXPIRED);
     }
 
@@ -422,14 +423,14 @@ public class UserServiceImpl implements UserService {
 
   @Override
   public void resetPassword(String token, String newPassword) {
-    PasswordResetToken resetToken = passwordResetTokenRepository.findByTokenWithUser(token)
+    PasswordResetToken resetToken = passwordResetTokenRepository.findByTokenWithUser(Hashes.sha256Hex(token))
       .orElseThrow(() -> {
-        log.warn("유효하지 않은 비밀번호 재설정 토큰: {}", token);
+        log.warn("유효하지 않은 비밀번호 재설정 토큰");
         return new UserException(UserResponse.PASSWORD_RESET_TOKEN_INVALID);
       });
 
     if (!resetToken.isValid()) {
-      log.warn("만료되었거나 이미 사용된 비밀번호 재설정 토큰: {}", token);
+      log.warn("만료되었거나 이미 사용된 비밀번호 재설정 토큰: userId={}", resetToken.getUser().getId());
       throw new UserException(UserResponse.PASSWORD_RESET_TOKEN_EXPIRED);
     }
 
@@ -480,40 +481,40 @@ public class UserServiceImpl implements UserService {
     }
   }
 
-  // 이메일 인증 토큰 생성 및 발송
+  // 이메일 인증 토큰 생성 및 발송(메일에는 원문, DB 에는 SHA-256)
   private void createAndSendVerificationToken(User user) {
     emailTokenRepository.deleteByUser(user);
 
+    String rawToken = UUID.randomUUID().toString();
     EmailToken token = new EmailToken();
-    token.setToken(UUID.randomUUID().toString());
+    token.setToken(Hashes.sha256Hex(rawToken));
     token.setUser(user);
     token.setExpiryDate(LocalDateTime.now().plusHours(expiryHours));
 
     emailTokenRepository.save(token);
 
     try {
-      mailService.sendVerificationEmail(user.getEmail(), token.getToken());
+      mailService.sendVerificationEmail(user.getEmail(), rawToken);
       log.debug("이메일 인증 메일 발송 성공: {}", user.getEmail());
     } catch (Exception e) {
       log.warn("이메일 발송 실패했지만 사용자 등록은 성공: {}", user.getEmail(), e);
     }
   }
 
-  // 비밀번호 재설정 토큰 생성 및 발송
+  // 비밀번호 재설정 토큰 생성 및 발송(메일에는 원문, DB 에는 SHA-256)
   private void createAndSendPasswordResetToken(User user) {
-    // 기존 토큰 삭제
     passwordResetTokenRepository.deleteByUser(user);
 
-    // 새 토큰 생성
+    String rawToken = UUID.randomUUID().toString();
     PasswordResetToken token = new PasswordResetToken();
-    token.setToken(UUID.randomUUID().toString());
+    token.setToken(Hashes.sha256Hex(rawToken));
     token.setUser(user);
     token.setExpiryDate(LocalDateTime.now().plusMinutes(passwordResetExpiryMinutes));
 
     passwordResetTokenRepository.save(token);
 
     try {
-      mailService.sendPasswordResetEmail(user.getEmail(), token.getToken());
+      mailService.sendPasswordResetEmail(user.getEmail(), rawToken);
       log.debug("비밀번호 재설정 메일 발송 성공: {}", user.getEmail());
     } catch (Exception e) {
       log.warn("비밀번호 재설정 이메일 발송 실패: {}", user.getEmail(), e);

@@ -6,6 +6,7 @@ import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.BDDMockito.willAnswer;
 
+import com.muscat.commonlib.util.Hashes;
 import com.muscat.user.config.mail.MailService;
 import com.muscat.user.domain.user.entity.EmailToken;
 import com.muscat.user.domain.user.entity.PasswordResetToken;
@@ -132,7 +133,7 @@ class UserServiceTransactionTest {
   void resetPassword_CallsKeycloakOutsideTransaction() {
     User user = savedUser();
     PasswordResetToken token = new PasswordResetToken();
-    token.setToken("reset-tx");
+    token.setToken(Hashes.sha256Hex("reset-tx"));
     token.setUser(user);
     token.setExpiryDate(LocalDateTime.now().plusMinutes(30));
     passwordResetTokenRepository.save(token);
@@ -155,7 +156,7 @@ class UserServiceTransactionTest {
       .keycloakId(KEYCLOAK_ID)
       .build());
     EmailToken token = new EmailToken();
-    token.setToken("verify-tx");
+    token.setToken(Hashes.sha256Hex("verify-tx"));
     token.setUser(user);
     token.setExpiryDate(LocalDateTime.now().plusHours(1));
     emailTokenRepository.save(token);
@@ -203,7 +204,7 @@ class UserServiceTransactionTest {
       .keycloakId(KEYCLOAK_ID)
       .build());
     EmailToken token = new EmailToken();
-    token.setToken("verify-race");
+    token.setToken(Hashes.sha256Hex("verify-race"));
     token.setUser(user);
     token.setExpiryDate(LocalDateTime.now().plusHours(1));
     emailTokenRepository.save(token);
