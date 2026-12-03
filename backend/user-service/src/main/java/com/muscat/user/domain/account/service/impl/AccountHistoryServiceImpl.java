@@ -1,5 +1,6 @@
 package com.muscat.user.domain.account.service.impl;
 
+import com.muscat.user.common.enums.type.CurrencyType;
 import com.muscat.commonlib.util.MoneyUtils;
 import com.muscat.user.common.enums.response.AccountHistoryResponse;
 import com.muscat.user.common.enums.response.AccountResponse;
@@ -120,7 +121,7 @@ public class AccountHistoryServiceImpl implements AccountHistoryService {
 
   // 통화 유효성 검증
   private void validateCurrency(String currency) {
-    if (currency == null || (!currency.equals("KRW") && !currency.equals("USD"))) {
+    if (CurrencyType.of(currency).isEmpty()) {
       throw new AccountHistoryException(AccountHistoryResponse.INVALID_CURRENCY);
     }
   }
@@ -146,10 +147,11 @@ public class AccountHistoryServiceImpl implements AccountHistoryService {
 
   // 거래 후 잔액: 잔액 변경이 이미 반영된 계좌의 해당 통화 잔액
   private BigDecimal balanceAfter(Account account, String currency) {
-    return switch (currency) {
-      case "KRW" -> account.getBalanceKrw();
-      case "USD" -> account.getBalanceUsd();
-      default -> throw new AccountHistoryException(AccountHistoryResponse.INVALID_CURRENCY);
+    CurrencyType type = CurrencyType.of(currency)
+      .orElseThrow(() -> new AccountHistoryException(AccountHistoryResponse.INVALID_CURRENCY));
+    return switch (type) {
+      case KRW -> account.getBalanceKrw();
+      case USD -> account.getBalanceUsd();
     };
   }
 }

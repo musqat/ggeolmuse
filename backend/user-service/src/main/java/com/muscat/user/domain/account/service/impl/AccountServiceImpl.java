@@ -1,11 +1,14 @@
 package com.muscat.user.domain.account.service.impl;
 
+import static com.muscat.user.common.enums.type.CurrencyType.USD;
+import static com.muscat.user.common.enums.type.CurrencyType.KRW;
 import com.muscat.commonlib.dto.FxRateDto;
 import com.muscat.commonlib.dto.FxRateRangeDto;
 import com.muscat.commonlib.exception.BaseException;
 import com.muscat.commonlib.util.MoneyUtils;
 import com.muscat.messaging.event.DividendPayoutEvent;
 import com.muscat.messaging.event.TradeCompletedEvent;
+import com.muscat.user.config.AppProperties;
 import com.muscat.user.common.enums.response.AccountResponse;
 import com.muscat.user.common.enums.response.UserResponse;
 import com.muscat.user.common.enums.type.CurrencyType;
@@ -41,7 +44,6 @@ import java.util.Optional;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -70,29 +72,8 @@ public class AccountServiceImpl implements AccountService {
   private final DividendSettlementRepository dividendSettlementRepository;
   private final TransactionTemplate transactionTemplate;
   private final IdempotencyGuard idempotencyGuard;
+  private final AppProperties appProperties;
 
-  @Value("${app.account.initial-krw-amount:1000000}")
-  private BigDecimal initialKrwAmount;
-
-  @Value("${app.exchange-rate.min-valid-rate:1000}")
-  private BigDecimal minValidRate;
-
-  @Value("${app.exchange-rate.max-valid-rate:2000}")
-  private BigDecimal maxValidRate;
-
-  @Value("${app.exchange-rate.fallback-rate:1350}")
-  private BigDecimal fallbackRate;
-
-  // 환전 허용 환율은 저장된 환율의 (최저 − 이 비율) ~ (최고 + 이 비율)(직접 넣은 1원 같은 환율 차단, 범위가 데이터를 따라가 새 기록 환율도 통과)
-  @Value("${app.exchange-rate.exchange-tolerance:0.05}")
-  private BigDecimal exchangeTolerance;
-
-  // market-data 에서 범위를 못 받을 때(장애 · 환율 데이터 없음) 대신 쓰는 범위
-  @Value("${app.exchange-rate.exchange-fallback-min:1000}")
-  private BigDecimal exchangeFallbackMin;
-
-  @Value("${app.exchange-rate.exchange-fallback-max:1650}")
-  private BigDecimal exchangeFallbackMax;
 
   // 새 계좌 생성 (초기 KRW 잔액 설정)
   @Override
@@ -105,11 +86,12 @@ public class AccountServiceImpl implements AccountService {
       throw new AccountException(AccountResponse.DUPLICATE_ACCOUNT_NAME);
     }
 
+    BigDecimal initialKrw = appProperties.getAccount().getInitialKrwAmount();
     Account account = Account.builder()
       .user(user)
       .accountNumber(generateUniqueAccountNumber())
       .accountName(request.getAccountName())
-      .balanceKrw(MoneyUtils.roundKrw(initialKrwAmount))
+      .balanceKrw(MoneyUtils.roundKrw(initialKrw))
       .balanceUsd(BigDecimal.ZERO)
       .totalExchangedKrw(BigDecimal.ZERO)
       .avgExchangeRate(BigDecimal.ZERO)
@@ -121,10 +103,10 @@ public class AccountServiceImpl implements AccountService {
     Account savedAccount = accountRepository.save(account);
 
     userLogger.logAccountCreation(userId, savedAccount.getId(),
-      savedAccount.getAccountNumber(), initialKrwAmount);
+      savedAccount.getAccountNumber(), initialKrw);
 
     log.info("계좌 생성 완료: 사용자={}, 계좌번호={}, 초기금액={}",
-      userId, savedAccount.getAccountNumber(), MoneyUtils.formatAmount(initialKrwAmount, "KRW"));
+      userId, savedAccount.getAccountNumber(), MoneyUtils.formatAmount(initialKrw, KRW.name()));
 
     return savedAccount;
   }
@@ -188,26 +170,26 @@ public class AccountServiceImpl implements AccountService {
   private void applyKrwToUsd(Long accountId, Long userId, BigDecimal krwAmount, BigDecimal exchangeRate) {
     Account account = accountRepository.findByIdAndUserIdWithLock(accountId, userId)
       .orElseThrow(() -> new AccountException(AccountResponse.ACCOUNT_NOT_FOUND));
-    userLogger.logExchangeStart(accountId, "KRW", "USD", krwAmount, exchangeRate);
+    userLogger.logExchangeStart(accountId, KRW.name(), USD.name(), krwAmount, exchangeRate);
 
     exchangeRate = MoneyUtils.roundExchangeRate(exchangeRate);
 
     // 잔액 검사 실패(MoneyUtils)는 메시지가 아니라 오류 코드로 구분
     try {
-      accountCalculator.validateExchangeRequest(account, krwAmount, "KRW");
+      accountCalculator.validateExchangeRequest(account, krwAmount, KRW.name());
     } catch (BaseException e) {
       if (INSUFFICIENT_BALANCE_CODE.equals(e.getErrorCode())) {
-        userLogger.logInsufficientBalance(accountId, "KRW",
+        userLogger.logInsufficientBalance(accountId, KRW.name(),
           krwAmount, account.getBalanceKrw());
       }
       throw e;
     }
 
     ExchangeCalculationResult calculation = accountCalculator.calculateExchangeWithCommission(
-      account, krwAmount, "KRW", "USD", exchangeRate);
+      account, krwAmount, KRW.name(), USD.name(), exchangeRate);
 
     if (krwAmount.compareTo(new BigDecimal("10000000")) > 0) {
-      userLogger.logLargeTransaction(accountId, "KRW_TO_USD", krwAmount, "KRW");
+      userLogger.logLargeTransaction(accountId, "KRW_TO_USD", krwAmount, KRW.name());
     }
 
     BigDecimal totalDeduction = calculation.getTotalKrwDeduction();
@@ -246,25 +228,25 @@ public class AccountServiceImpl implements AccountService {
   private void applyUsdToKrw(Long accountId, Long userId, BigDecimal usdAmount, BigDecimal exchangeRate) {
     Account account = accountRepository.findByIdAndUserIdWithLock(accountId, userId)
       .orElseThrow(() -> new AccountException(AccountResponse.ACCOUNT_NOT_FOUND));
-    userLogger.logExchangeStart(accountId, "USD", "KRW", usdAmount, exchangeRate);
+    userLogger.logExchangeStart(accountId, USD.name(), KRW.name(), usdAmount, exchangeRate);
 
     exchangeRate = MoneyUtils.roundExchangeRate(exchangeRate);
 
     try {
-      accountCalculator.validateExchangeRequest(account, usdAmount, "USD");
+      accountCalculator.validateExchangeRequest(account, usdAmount, USD.name());
     } catch (BaseException e) {
       if (INSUFFICIENT_BALANCE_CODE.equals(e.getErrorCode())) {
-        userLogger.logInsufficientBalance(accountId, "USD",
+        userLogger.logInsufficientBalance(accountId, USD.name(),
           usdAmount, account.getBalanceUsd());
       }
       throw e;
     }
 
     ExchangeCalculationResult calculation = accountCalculator.calculateExchangeWithCommission(
-      account, usdAmount, "USD", "KRW", exchangeRate);
+      account, usdAmount, USD.name(), KRW.name(), exchangeRate);
 
     if (usdAmount.compareTo(new BigDecimal("10000")) > 0) {
-      userLogger.logLargeTransaction(accountId, "USD_TO_KRW", usdAmount, "USD");
+      userLogger.logLargeTransaction(accountId, "USD_TO_KRW", usdAmount, USD.name());
     }
 
     // 검증 + 상태 변경 + 평균환율 리셋
@@ -324,7 +306,7 @@ public class AccountServiceImpl implements AccountService {
     krwAmount = MoneyUtils.roundKrw(krwAmount);
 
     if (krwAmount.compareTo(new BigDecimal("50000000")) > 0) {
-      userLogger.logLargeTransaction(accountId, "KRW_DEPOSIT", krwAmount, "KRW");
+      userLogger.logLargeTransaction(accountId, "KRW_DEPOSIT", krwAmount, KRW.name());
     }
 
     // 검증 + 상태 변경
@@ -338,7 +320,7 @@ public class AccountServiceImpl implements AccountService {
 
     userLogger.logKrwDeposit(accountId, krwAmount, referenceId);
 
-    log.info("KRW 입금 완료: 계좌={}, 입금액={}", accountId, MoneyUtils.formatAmount(krwAmount, "KRW"));
+    log.info("KRW 입금 완료: 계좌={}, 입금액={}", accountId, MoneyUtils.formatAmount(krwAmount, KRW.name()));
   }
 
   // Trade 서비스 전용: USD 잔고 직접 업데이트
@@ -386,6 +368,7 @@ public class AccountServiceImpl implements AccountService {
     if (rate != null) {
       return rate;
     }
+    BigDecimal fallbackRate = appProperties.getExchangeRate().getFallbackRate();
     log.info("Fallback 환율 사용: {}", fallbackRate);
     userLogger.logExchangeRateFallback(fallbackRate, "Market-data 서비스 연결 실패");
     return MoneyUtils.roundExchangeRate(fallbackRate);
@@ -401,7 +384,8 @@ public class AccountServiceImpl implements AccountService {
 
       if (response != null && response.rate() != null) {
         BigDecimal rate = MoneyUtils.roundExchangeRate(response.rate());
-        if (rate.compareTo(minValidRate) >= 0 && rate.compareTo(maxValidRate) <= 0) {
+        AppProperties.ExchangeRateSettings settings = appProperties.getExchangeRate();
+        if (rate.compareTo(settings.getMinValidRate()) >= 0 && rate.compareTo(settings.getMaxValidRate()) <= 0) {
           log.info("환율 조회 성공: {} (일자: {})", rate, response.date());
           return rate;
         }
@@ -417,12 +401,13 @@ public class AccountServiceImpl implements AccountService {
   // 정수 범위(최저는 내리고 최고는 올려 ±허용 비율보다 좁아지지 않게)
   @Override
   public ExchangeRateRangeDto getExchangeRateRange() {
-    BigDecimal low = exchangeFallbackMin;
-    BigDecimal high = exchangeFallbackMax;
+    AppProperties.ExchangeRateSettings settings = appProperties.getExchangeRate();
+    BigDecimal low = settings.getExchangeFallbackMin();
+    BigDecimal high = settings.getExchangeFallbackMax();
     FxRateRangeDto stored = marketDataServiceClientWrapper.getFxRateRange();
     if (stored != null && stored.min() != null && stored.max() != null) {
-      low = stored.min().multiply(BigDecimal.ONE.subtract(exchangeTolerance));
-      high = stored.max().multiply(BigDecimal.ONE.add(exchangeTolerance));
+      low = stored.min().multiply(BigDecimal.ONE.subtract(settings.getExchangeTolerance()));
+      high = stored.max().multiply(BigDecimal.ONE.add(settings.getExchangeTolerance()));
     } else {
       log.warn("환율 범위를 못 받아 대체 범위를 씀: {} ~ {}", low, high);
     }
@@ -578,7 +563,7 @@ public class AccountServiceImpl implements AccountService {
       .account(account)
       .transactionType(transactionType)
       .amount(usdAmount.abs())
-      .currency("USD")
+      .currency(USD.name())
       .balanceAfter(newBalance)
       .referenceId(referenceId)
       .description(description)

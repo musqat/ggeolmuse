@@ -1,5 +1,7 @@
 package com.muscat.user.domain.account.dto.response;
 
+import static com.muscat.user.common.enums.type.CurrencyType.USD;
+import static com.muscat.user.common.enums.type.CurrencyType.KRW;
 import com.muscat.commonlib.util.MoneyUtils;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.math.BigDecimal;
@@ -35,7 +37,7 @@ public class ExchangeCalculationResult {
     BigDecimal usdAmount = MoneyUtils.calculateKrwToUsd(krwAmount, exchangeRate);
 
     return new ExchangeCalculationResult(
-      krwAmount, exchangeRate, "KRW", "USD",
+      krwAmount, exchangeRate, KRW.name(), USD.name(),
       usdAmount, BigDecimal.ZERO, usdAmount
     );
   }
@@ -47,14 +49,14 @@ public class ExchangeCalculationResult {
     BigDecimal krwAmount = MoneyUtils.calculateUsdToKrw(usdAmount, exchangeRate);
 
     return new ExchangeCalculationResult(
-      usdAmount, exchangeRate, "USD", "KRW",
+      usdAmount, exchangeRate, USD.name(), KRW.name(),
       krwAmount, BigDecimal.ZERO, krwAmount
     );
   }
 
   // KRW → USD 환전 시 차감될 총 KRW 금액
   public BigDecimal getTotalKrwDeduction() {
-    if (!"KRW".equals(fromCurrency)) {
+    if (!KRW.is(fromCurrency)) {
       return BigDecimal.ZERO;
     }
     return requestAmount;
@@ -62,7 +64,7 @@ public class ExchangeCalculationResult {
 
   // USD → KRW 환전 시 받을 KRW 금액
   public BigDecimal getNetKrwAmount() {
-    if (!"KRW".equals(toCurrency)) {
+    if (!KRW.is(toCurrency)) {
       return BigDecimal.ZERO;
     }
     return finalAmount;
@@ -74,7 +76,7 @@ public class ExchangeCalculationResult {
       return BigDecimal.ZERO;
     }
 
-    BigDecimal baseAmount = "KRW".equals(fromCurrency) ? requestAmount : beforeCommissionAmount;
+    BigDecimal baseAmount = KRW.is(fromCurrency) ? requestAmount : beforeCommissionAmount;
     return commissionAmount.divide(baseAmount, 6, MoneyUtils.ROUND_MODE);
   }
 
@@ -98,7 +100,7 @@ public class ExchangeCalculationResult {
 
   // 수수료 청구 통화 (현재 정책: 항상 KRW)
   public String getCommissionCurrency() {
-    return "KRW";
+    return KRW.name();
   }
 
 

@@ -20,6 +20,7 @@ import com.muscat.commonlib.dto.FxRateRangeDto;
 import com.muscat.commonlib.exception.BusinessException;
 import com.muscat.commonlib.exception.CommonResponse;
 import com.muscat.messaging.event.TradeCompletedEvent;
+import com.muscat.user.config.AppProperties;
 import com.muscat.user.common.enums.response.AccountResponse;
 import com.muscat.user.common.enums.type.TransactionType;
 import com.muscat.user.common.exception.AccountException;
@@ -54,6 +55,7 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
@@ -101,6 +103,10 @@ class AccountServiceImplTest {
     new org.springframework.transaction.support.TransactionTemplate(
       org.mockito.Mockito.mock(org.springframework.transaction.PlatformTransactionManager.class));
 
+  // 기본값이 첫 원화 100만 · 환율 1000 ~ 2000 · 대신 1350 · 허용 5% · 대신 범위 1000 ~ 1650
+  @Spy
+  private AppProperties appProperties = new AppProperties();
+
   @InjectMocks
   private AccountServiceImpl accountService;
 
@@ -133,14 +139,6 @@ class AccountServiceImplTest {
       .commissionRate(new BigDecimal("0.001"))
       .build();
 
-    // ReflectionTestUtils로 private 필드 설정
-    ReflectionTestUtils.setField(accountService, "initialKrwAmount", new BigDecimal("1000000"));
-    ReflectionTestUtils.setField(accountService, "minValidRate", new BigDecimal("1000"));
-    ReflectionTestUtils.setField(accountService, "maxValidRate", new BigDecimal("2000"));
-    ReflectionTestUtils.setField(accountService, "fallbackRate", new BigDecimal("1350"));
-    ReflectionTestUtils.setField(accountService, "exchangeTolerance", new BigDecimal("0.05"));
-    ReflectionTestUtils.setField(accountService, "exchangeFallbackMin", new BigDecimal("1000"));
-    ReflectionTestUtils.setField(accountService, "exchangeFallbackMax", new BigDecimal("1650"));
   }
 
   @Nested
