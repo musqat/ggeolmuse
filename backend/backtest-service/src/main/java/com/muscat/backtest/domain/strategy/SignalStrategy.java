@@ -250,20 +250,13 @@ abstract class SignalStrategy<R extends RequestOptions & SignalStrategyRequest> 
         if (due != null && due.buy() && !position.held() && book.buyable()) {
           book.buy(request, due.signalDate(), date, PriceLookup.effectiveOpen(candle), signal.buyTrigger());
         }
-        boolean holding = position.held();
-        if (!holding && wanted && book.buyable()) {
-          if (nextOpen) {
-            order = new SignalOrder(date, true);
-          } else {
-            book.buy(request, date, date, close, signal.buyTrigger());
-          }
-        } else if (holding && !wanted) {
-          if (nextOpen) {
-            order = new SignalOrder(date, false);
-          } else {
-            book.sellAll(date, date, close, signal.sellTrigger());
-          }
-        } else if (holding) {
+        SignalAction action = SignalAction.of(position.held(), wanted, book.buyable(), nextOpen);
+        order = action.order(date);
+        if (action == SignalAction.BUY_NOW) {
+          book.buy(request, date, date, close, signal.buyTrigger());
+        } else if (action == SignalAction.SELL_NOW) {
+          book.sellAll(date, date, close, signal.sellTrigger());
+        } else if (action == SignalAction.NONE && position.held()) {
           SaleShare exit = book.partExit(close);
           if (exit != null && nextOpen) {
             partOrder = new PartOrder(date, exit);
