@@ -31,6 +31,7 @@
         <error-prone.version>2.53.0</error-prone.version>
         <nullaway.version>0.14.4</nullaway.version>
         <jspecify.version>1.0.0</jspecify.version>
+        <archunit.version>1.5.1</archunit.version>
         <springdoc.version>3.2.1</springdoc.version>
         <resilience4j.version>2.4.0</resilience4j.version>
         <shedlock.version>7.12.0</shedlock.version>
@@ -149,6 +150,13 @@
                 <groupId>org.jspecify</groupId>
                 <artifactId>jspecify</artifactId>
                 <version>${jspecify.version}</version>
+            </dependency>
+
+            <!-- 계층 참조 테스트 -->
+            <dependency>
+                <groupId>com.tngtech.archunit</groupId>
+                <artifactId>archunit</artifactId>
+                <version>${archunit.version}</version>
             </dependency>
 
             <!-- Redis Testcontainers -->
