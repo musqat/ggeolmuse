@@ -15,6 +15,9 @@ import com.muscat.user.domain.user.repository.EmailTokenRepository;
 import com.muscat.user.domain.user.repository.PasswordResetTokenRepository;
 import com.muscat.user.domain.user.repository.UserRepository;
 import com.muscat.user.domain.user.service.KeycloakService;
+import com.muscat.user.domain.user.service.AuthService;
+import com.muscat.user.domain.user.service.UserAdminService;
+import com.muscat.user.domain.user.service.UserEmailService;
 import com.muscat.user.domain.user.service.UserService;
 import com.muscat.user.infra.kafka.AccountEventProducer;
 import java.time.LocalDateTime;
@@ -33,7 +36,7 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 
 @SpringBootTest
 @ActiveProfiles("test")
-@DisplayName("UserService 의 Keycloak 호출은 DB 트랜잭션 밖")
+@DisplayName("사용자 서비스들의 Keycloak 호출은 DB 트랜잭션 밖")
 class UserServiceTransactionTest {
 
   private static final String EMAIL = "tx@example.com";
@@ -43,6 +46,15 @@ class UserServiceTransactionTest {
 
   @Autowired
   private UserService userService;
+
+  @Autowired
+  private AuthService authService;
+
+  @Autowired
+  private UserEmailService userEmailService;
+
+  @Autowired
+  private UserAdminService userAdminService;
 
   @Autowired
   private UserRepository userRepository;
@@ -98,7 +110,7 @@ class UserServiceTransactionTest {
     savedUser();
     willAnswer(recording(null)).given(keycloakService).login(EMAIL, PASSWORD);
 
-    userService.login(EMAIL, PASSWORD);
+    authService.login(EMAIL, PASSWORD);
 
     assertThat(inTransaction).containsExactly(false);
   }
@@ -140,7 +152,7 @@ class UserServiceTransactionTest {
     willAnswer(recording(null)).given(keycloakService).resetPassword(KEYCLOAK_ID, NEW_PASSWORD);
     willAnswer(recording(null)).given(keycloakService).logoutUserSessions(KEYCLOAK_ID);
 
-    userService.resetPassword("reset-tx", NEW_PASSWORD);
+    userEmailService.resetPassword("reset-tx", NEW_PASSWORD);
 
     assertThat(inTransaction).containsExactly(false, false);
     assertThat(passwordResetTokenRepository.findAll()).singleElement()
@@ -162,7 +174,7 @@ class UserServiceTransactionTest {
     emailTokenRepository.save(token);
     willAnswer(recording(null)).given(keycloakService).markEmailVerified(KEYCLOAK_ID);
 
-    userService.verifyEmail("verify-tx");
+    userEmailService.verifyEmail("verify-tx");
 
     assertThat(inTransaction).containsExactly(false);
     assertThat(userRepository.findById(user.getId()).orElseThrow().isEmailVerified()).isTrue();
@@ -179,7 +191,7 @@ class UserServiceTransactionTest {
       .build());
     willAnswer(recording(null)).given(keycloakService).markEmailVerified(KEYCLOAK_ID);
 
-    userService.adminVerifyEmail(user.getId());
+    userEmailService.adminVerifyEmail(user.getId());
 
     assertThat(inTransaction).containsExactly(false);
     assertThat(userRepository.findById(user.getId()).orElseThrow().isEmailVerified()).isTrue();
@@ -210,7 +222,7 @@ class UserServiceTransactionTest {
     emailTokenRepository.save(token);
     willAnswer(disablingDuringCall(user.getId())).given(keycloakService).markEmailVerified(KEYCLOAK_ID);
 
-    userService.verifyEmail("verify-race");
+    userEmailService.verifyEmail("verify-race");
 
     User saved = userRepository.findById(user.getId()).orElseThrow();
     assertThat(saved.isEmailVerified()).isTrue();
@@ -227,7 +239,7 @@ class UserServiceTransactionTest {
       .build());
     willAnswer(disablingDuringCall(user.getId())).given(keycloakService).markEmailVerified(KEYCLOAK_ID);
 
-    userService.adminVerifyEmail(user.getId());
+    userEmailService.adminVerifyEmail(user.getId());
 
     User saved = userRepository.findById(user.getId()).orElseThrow();
     assertThat(saved.isEmailVerified()).isTrue();
@@ -240,7 +252,7 @@ class UserServiceTransactionTest {
     User user = savedUser();
     willAnswer(recording(null)).given(keycloakService).setEnabled(anyString(), anyBoolean());
 
-    userService.updateUserEnabled(user.getId(), false);
+    userAdminService.updateUserEnabled(user.getId(), false);
 
     assertThat(inTransaction).containsExactly(false);
     assertThat(userRepository.findById(user.getId()).orElseThrow().isEnabled()).isFalse();
@@ -265,9 +277,9 @@ class UserServiceTransactionTest {
     willAnswer(recording(null)).given(keycloakService).refreshToken(anyString());
     willAnswer(recording(null)).given(keycloakService).logout(any());
 
-    userService.exchangeGoogleCode("code", "verifier", "http://localhost/cb");
-    userService.refreshToken("refresh");
-    userService.logout("refresh");
+    authService.exchangeGoogleCode("code", "verifier", "http://localhost/cb");
+    authService.refreshToken("refresh");
+    authService.logout("refresh");
 
     assertThat(inTransaction).containsExactly(false, false, false);
   }

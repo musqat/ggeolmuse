@@ -14,6 +14,8 @@ import com.muscat.user.common.exception.GlobalExceptionHandler;
 import com.muscat.user.common.exception.UserException;
 import com.muscat.user.config.security.SecurityConfig;
 import com.muscat.user.domain.user.entity.User;
+import com.muscat.user.domain.user.service.AuthService;
+import com.muscat.user.domain.user.service.UserEmailService;
 import com.muscat.user.domain.user.service.UserService;
 import org.hamcrest.Matchers;
 import org.junit.jupiter.api.DisplayName;
@@ -42,6 +44,10 @@ class AuthControllerRequestTest {
 
   @MockitoBean
   private UserService userService;
+  @MockitoBean
+  private AuthService authService;
+  @MockitoBean
+  private UserEmailService userEmailService;
 
   @MockitoBean
   private RefreshTokenCookie refreshTokenCookie;
@@ -82,8 +88,8 @@ class AuthControllerRequestTest {
   @Test
   @DisplayName("이메일 인증은 성공하면 200, 토큰이 틀리면 400 으로 HTML 을 돌려준다")
   void verifyEmail_Html() throws Exception {
-    given(userService.verifyEmail("good")).willReturn(User.builder().email("user@example.com").build());
-    given(userService.verifyEmail("bad")).willThrow(new UserException(UserResponse.EMAIL_TOKEN_INVALID));
+    given(userEmailService.verifyEmail("good")).willReturn(User.builder().email("user@example.com").build());
+    given(userEmailService.verifyEmail("bad")).willThrow(new UserException(UserResponse.EMAIL_TOKEN_INVALID));
 
     mockMvc.perform(get(BASE + "/verify-email").param("token", "good"))
       .andExpect(status().isOk())
@@ -97,7 +103,7 @@ class AuthControllerRequestTest {
   @Test
   @DisplayName("이메일 인증 실패 페이지는 예외 문구 대신 응답 코드의 문구를 넣는다")
   void verifyEmail_UsesCodeMessage() throws Exception {
-    given(userService.verifyEmail("bad")).willThrow(new UserException(UserResponse.EMAIL_TOKEN_INVALID) {
+    given(userEmailService.verifyEmail("bad")).willThrow(new UserException(UserResponse.EMAIL_TOKEN_INVALID) {
       @Override
       public String getMessage() {
         return "<script>alert(1)</script>";
@@ -126,9 +132,9 @@ class AuthControllerRequestTest {
         """.formatted(PASSWORD)))
       .andExpect(status().isOk());
 
-    verify(userService).resendVerificationEmail("user@example.com");
-    verify(userService).requestPasswordReset("user@example.com");
-    verify(userService).resetPassword("reset-token", PASSWORD);
+    verify(userEmailService).resendVerificationEmail("user@example.com");
+    verify(userEmailService).requestPasswordReset("user@example.com");
+    verify(userEmailService).resetPassword("reset-token", PASSWORD);
   }
 
   @Test
@@ -139,6 +145,6 @@ class AuthControllerRequestTest {
         """))
       .andExpect(status().isBadRequest());
 
-    verify(userService, never()).resetPassword(anyString(), anyString());
+    verify(userEmailService, never()).resetPassword(anyString(), anyString());
   }
 }

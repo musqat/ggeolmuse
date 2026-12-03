@@ -28,6 +28,8 @@ import com.muscat.user.domain.account.entity.Account;
 import com.muscat.user.domain.account.entity.DividendSettlement;
 import com.muscat.user.domain.account.service.AccountService;
 import com.muscat.user.domain.user.entity.User;
+import com.muscat.user.domain.user.service.UserAdminService;
+import com.muscat.user.domain.user.service.UserEmailService;
 import com.muscat.user.domain.user.service.UserService;
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -71,6 +73,10 @@ class AdminUserControllerTest {
 
   @MockitoBean
   private UserService userService;
+  @MockitoBean
+  private UserAdminService userAdminService;
+  @MockitoBean
+  private UserEmailService userEmailService;
 
   @MockitoBean
   private AccountService accountService;
@@ -109,13 +115,13 @@ class AdminUserControllerTest {
     mockMvc.perform(get(BASE + "/stats")).andExpect(status().isUnauthorized());
     mockMvc.perform(get(BASE + "/stats").with(jwt())).andExpect(status().isForbidden());
 
-    verify(userService, never()).countTotalUsers();
+    verify(userAdminService, never()).countTotalUsers();
   }
 
   @Test
   @DisplayName("목록은 정렬 파라미터를 읽고, 없으면 가입일 내림차순이다")
   void getAllUsers_ParsesSort() throws Exception {
-    given(userService.getAllUsers(any())).willReturn(new PageImpl<>(List.of(user())));
+    given(userAdminService.getAllUsers(any())).willReturn(new PageImpl<>(List.of(user())));
 
     mockMvc.perform(get(BASE).param("page", "1").param("size", "10").param("sort", "email,asc").with(admin()))
       .andExpect(status().isOk())
@@ -124,7 +130,7 @@ class AdminUserControllerTest {
     mockMvc.perform(get(BASE).with(admin())).andExpect(status().isOk());
 
     ArgumentCaptor<Pageable> pageable = ArgumentCaptor.forClass(Pageable.class);
-    verify(userService, times(2)).getAllUsers(pageable.capture());
+    verify(userAdminService, times(2)).getAllUsers(pageable.capture());
     assertThat(pageable.getAllValues().get(0).getPageNumber()).isEqualTo(1);
     assertThat(pageable.getAllValues().get(0).getPageSize()).isEqualTo(10);
     assertThat(pageable.getAllValues().get(0).getSort()).isEqualTo(Sort.by(Sort.Direction.ASC, "email"));
@@ -139,7 +145,7 @@ class AdminUserControllerTest {
       .andExpect(status().isBadRequest())
       .andExpect(jsonPath("$.errorCode").value("INVALID_PARAMETER"));
 
-    verify(userService, never()).getAllUsers(any());
+    verify(userAdminService, never()).getAllUsers(any());
   }
 
   @ParameterizedTest(name = "page={0} size={1}")
@@ -156,7 +162,7 @@ class AdminUserControllerTest {
   @Test
   @DisplayName("상세는 사용자와 계좌 잔액을 같이 돌려준다")
   void getUser_WithAccounts() throws Exception {
-    given(userService.findById(USER_ID)).willReturn(user());
+    given(userAdminService.findById(USER_ID)).willReturn(user());
     given(accountService.findAccountsByUserId(USER_ID)).willReturn(List.of(Account.builder().id(3L).accountName("연습")
       .balanceKrw(new BigDecimal("50000")).balanceUsd(new BigDecimal("12.50")).build()));
 
@@ -170,10 +176,10 @@ class AdminUserControllerTest {
   @Test
   @DisplayName("역할 · 활성 · 닉네임 · 이메일 인증 변경은 바뀐 사용자를 돌려준다")
   void updates_ReturnUpdatedUser() throws Exception {
-    given(userService.updateUserRole(USER_ID, UserRole.ADMIN, "kc-admin")).willReturn(user());
-    given(userService.updateUserEnabled(USER_ID, false)).willReturn(user());
-    given(userService.adminUpdateNickname(USER_ID, "새이름")).willReturn(user());
-    given(userService.adminVerifyEmail(USER_ID)).willReturn(user());
+    given(userAdminService.updateUserRole(USER_ID, UserRole.ADMIN, "kc-admin")).willReturn(user());
+    given(userAdminService.updateUserEnabled(USER_ID, false)).willReturn(user());
+    given(userAdminService.adminUpdateNickname(USER_ID, "새이름")).willReturn(user());
+    given(userEmailService.adminVerifyEmail(USER_ID)).willReturn(user());
 
     expectSummary(mockMvc.perform(json(patch(BASE + "/" + USER_ID + "/role"), """
       {"role":"ADMIN"}
@@ -186,10 +192,10 @@ class AdminUserControllerTest {
       """)));
     expectSummary(mockMvc.perform(patch(BASE + "/" + USER_ID + "/verify-email").with(admin())));
 
-    verify(userService).updateUserRole(USER_ID, UserRole.ADMIN, "kc-admin");
-    verify(userService).updateUserEnabled(USER_ID, false);
-    verify(userService).adminUpdateNickname(USER_ID, "새이름");
-    verify(userService).adminVerifyEmail(USER_ID);
+    verify(userAdminService).updateUserRole(USER_ID, UserRole.ADMIN, "kc-admin");
+    verify(userAdminService).updateUserEnabled(USER_ID, false);
+    verify(userAdminService).adminUpdateNickname(USER_ID, "새이름");
+    verify(userEmailService).adminVerifyEmail(USER_ID);
   }
 
   @Test
@@ -214,7 +220,7 @@ class AdminUserControllerTest {
         """))
       .andExpect(status().isBadRequest());
 
-    verify(userService, never()).updateUserEnabled(anyLong(), anyBoolean());
+    verify(userAdminService, never()).updateUserEnabled(anyLong(), anyBoolean());
   }
 
   @Test
@@ -226,7 +232,7 @@ class AdminUserControllerTest {
       .andExpect(status().isBadRequest());
     mockMvc.perform(json(patch(BASE + "/" + USER_ID + "/nickname"), "{}")).andExpect(status().isBadRequest());
 
-    verify(userService, never()).adminUpdateNickname(anyLong(), any());
+    verify(userAdminService, never()).adminUpdateNickname(anyLong(), any());
   }
 
   @Test
@@ -244,9 +250,9 @@ class AdminUserControllerTest {
   @Test
   @DisplayName("통계의 비활성 수는 전체 − 활성이다")
   void stats_InactiveIsTotalMinusActive() throws Exception {
-    given(userService.countTotalUsers()).willReturn(10L);
-    given(userService.countActiveUsers()).willReturn(7L);
-    given(userService.countAdminUsers()).willReturn(1L);
+    given(userAdminService.countTotalUsers()).willReturn(10L);
+    given(userAdminService.countActiveUsers()).willReturn(7L);
+    given(userAdminService.countAdminUsers()).willReturn(1L);
 
     mockMvc.perform(get(BASE + "/stats").with(admin()))
       .andExpect(status().isOk())
@@ -280,7 +286,7 @@ class AdminUserControllerTest {
 
     mockMvc.perform(get(BASE + "/stats").with(admin())).andExpect(status().isForbidden());
 
-    verify(userService, never()).countTotalUsers();
+    verify(userAdminService, never()).countTotalUsers();
   }
 
   @Test
@@ -293,7 +299,7 @@ class AdminUserControllerTest {
       .andExpect(status().isForbidden())
       .andExpect(jsonPath("$.errorCode").value("ADMIN_ROLE_REQUIRED"));
 
-    verify(userService, never()).updateUserRole(anyLong(), any(), any());
+    verify(userAdminService, never()).updateUserRole(anyLong(), any(), any());
   }
 
   @Test
@@ -301,14 +307,14 @@ class AdminUserControllerTest {
   void updateRole_WithoutRole_BadRequest() throws Exception {
     mockMvc.perform(json(patch(BASE + "/" + USER_ID + "/role"), "{}")).andExpect(status().isBadRequest());
 
-    verify(userService, never()).updateUserRole(anyLong(), any(), any());
+    verify(userAdminService, never()).updateUserRole(anyLong(), any(), any());
   }
 
   @Test
   @DisplayName("자기 역할을 바꾸려 하면 400 이다")
   void updateRole_Self_BadRequest() throws Exception {
     willThrow(new UserException(UserResponse.CANNOT_CHANGE_OWN_ROLE))
-      .given(userService).updateUserRole(USER_ID, UserRole.USER, "kc-admin");
+      .given(userAdminService).updateUserRole(USER_ID, UserRole.USER, "kc-admin");
 
     mockMvc.perform(json(patch(BASE + "/" + USER_ID + "/role"), """
         {"role":"USER"}

@@ -14,6 +14,8 @@ import com.muscat.user.domain.user.dto.response.TokenResponseDto;
 import org.springframework.http.HttpHeaders;
 import org.springframework.web.bind.annotation.CookieValue;
 import com.muscat.user.domain.user.entity.User;
+import com.muscat.user.domain.user.service.AuthService;
+import com.muscat.user.domain.user.service.UserEmailService;
 import com.muscat.user.domain.user.service.UserService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -44,6 +46,8 @@ import org.springframework.web.util.HtmlUtils;
 public class AuthController {
 
   private final UserService userService;
+  private final AuthService authService;
+  private final UserEmailService userEmailService;
   private final RefreshTokenCookie refreshTokenCookie;
 
   @Operation(
@@ -137,7 +141,7 @@ public class AuthController {
     @Parameter(description = "이메일 인증 토큰", required = true, example = "eyJhbGciOiJIUzI1NiJ9...")
     @RequestParam String token) {
     try {
-      User user = userService.verifyEmail(token);
+      User user = userEmailService.verifyEmail(token);
       log.info("이메일 인증 완료: {}", user.getEmail());
 
       String successHtml = """
@@ -203,7 +207,7 @@ public class AuthController {
   public ResponseEntity<Void> resendVerification(
     @Parameter(description = "인증 이메일 재발송 요청", required = true)
     @Valid @RequestBody ResendRequestDto request) {
-    userService.resendVerificationEmail(request.getEmail());
+    userEmailService.resendVerificationEmail(request.getEmail());
     log.info("이메일 재발송 완료: {}", request.getEmail());
 
     return ResponseEntity.ok().build();
@@ -231,7 +235,7 @@ public class AuthController {
   public ResponseEntity<Void> forgotPassword(
     @Parameter(description = "비밀번호 재설정 요청", required = true)
     @Valid @RequestBody ForgotPasswordRequestDto request) {
-    userService.requestPasswordReset(request.getEmail());
+    userEmailService.requestPasswordReset(request.getEmail());
     log.info("비밀번호 재설정 이메일 발송: {}", request.getEmail());
 
     return ResponseEntity.ok().build();
@@ -267,7 +271,7 @@ public class AuthController {
   public ResponseEntity<Void> resetPassword(
     @Parameter(description = "비밀번호 재설정 정보", required = true)
     @Valid @RequestBody ResetPasswordRequestDto request) {
-    userService.resetPassword(request.getToken(), request.getNewPassword());
+    userEmailService.resetPassword(request.getToken(), request.getNewPassword());
     log.info("비밀번호 재설정 완료");
 
     return ResponseEntity.ok().build();
@@ -309,7 +313,7 @@ public class AuthController {
   public ResponseEntity<AccessTokenResponseDto> login(
     @Parameter(description = "로그인 정보", required = true)
     @Valid @RequestBody LoginRequestDto request) {
-    TokenResponseDto tokens = userService.login(request.getEmail(), request.getPassword());
+    TokenResponseDto tokens = authService.login(request.getEmail(), request.getPassword());
     log.info("로그인 성공: {}", request.getEmail());
 
     return withRefreshCookie(tokens);
@@ -345,7 +349,7 @@ public class AuthController {
     if (refreshToken == null || refreshToken.isBlank()) {
       throw new KeycloakException(KeycloakResponse.TOKEN_REFRESH_FAILED);
     }
-    TokenResponseDto tokens = userService.refreshToken(refreshToken);
+    TokenResponseDto tokens = authService.refreshToken(refreshToken);
     log.info("토큰 갱신 성공");
 
     return withRefreshCookie(tokens);
@@ -363,7 +367,7 @@ public class AuthController {
     @Parameter(hidden = true) @CookieValue(name = RefreshTokenCookie.NAME, required = false) String refreshToken) {
     if (refreshToken != null && !refreshToken.isBlank()) {
       try {
-        userService.logout(refreshToken);
+        authService.logout(refreshToken);
       } catch (KeycloakException e) {
         // 세션 종료가 실패해도 쿠키 삭제(원인은 KeycloakServiceImpl 로그)
         log.error("로그아웃 중 Keycloak 세션 종료 실패: {}", e.getMessage());
@@ -384,7 +388,7 @@ public class AuthController {
   @PostMapping("/social/google/token")
   public ResponseEntity<AccessTokenResponseDto> exchangeGoogleCode(
     @Valid @RequestBody GoogleTokenRequestDto request) {
-    TokenResponseDto tokens = userService.exchangeGoogleCode(request.code(), request.codeVerifier(), request.redirectUri());
+    TokenResponseDto tokens = authService.exchangeGoogleCode(request.code(), request.codeVerifier(), request.redirectUri());
     return withRefreshCookie(tokens);
   }
 
