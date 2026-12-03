@@ -3,6 +3,7 @@ package com.muscat.user.domain.user.service;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 
@@ -10,6 +11,9 @@ import com.muscat.user.config.ShedLockConfig;
 import com.muscat.user.domain.user.repository.UserDeletionRepository;
 import com.muscat.user.infra.kafka.UserEventProducer;
 import java.time.Clock;
+import java.util.List;
+import java.time.LocalDateTime;
+import com.muscat.user.domain.user.entity.UserDeletion;
 import javax.sql.DataSource;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -59,10 +63,11 @@ class UserDeletionLockTest {
 
   private JdbcTemplate jdbc;
 
-  // 잠금 행은 지우지 않고 만료시킴(ShedLock 이 있는 행을 기억해 UPDATE 로만 잡음)
+  // 잠금 행은 지우지 않고 만료시킴(ShedLock 이 있는 행을 기억해 UPDATE 로만 잡음, 사용자 칸 잠금 포함)
   @BeforeEach
   void setUp() {
     jdbc = new JdbcTemplate(dataSource);
+    jdbc.update("UPDATE shedlock SET lock_until = DATEADD('DAY', -1, CURRENT_TIMESTAMP), locked_by = 'expired'");
     jdbc.update("MERGE INTO shedlock (name, lock_until, locked_at, locked_by) KEY (name) "
       + "VALUES (?, DATEADD('DAY', -1, CURRENT_TIMESTAMP), CURRENT_TIMESTAMP, ?)", UserDeletionCleaner.LOCK_NAME, "expired");
   }
@@ -70,6 +75,13 @@ class UserDeletionLockTest {
   private void holdLockOnOtherPod() {
     jdbc.update("UPDATE shedlock SET lock_until = DATEADD('DAY', 1, CURRENT_TIMESTAMP), locked_by = ? WHERE name = ?",
       "other-pod", UserDeletionCleaner.LOCK_NAME);
+  }
+
+  // 다른 파드가 그 사용자 칸의 정리 잠금을 가짐
+  private void holdUserLockOnOtherPod(String keycloakId) {
+    jdbc.update("MERGE INTO shedlock (name, lock_until, locked_at, locked_by) KEY (name) "
+        + "VALUES (?, DATEADD('DAY', 1, CURRENT_TIMESTAMP), CURRENT_TIMESTAMP, ?)",
+      UserDeletionCleaner.userLockName(keycloakId), "other-pod");
   }
 
   @Test
@@ -94,13 +106,46 @@ class UserDeletionLockTest {
   }
 
   @Test
-  @DisplayName("다른 파드가 다시 정리 중이면 탈퇴 직후 정리를 넘기고 다음 다시 정리에 맡긴다")
-  void cleanUp_SkipsWhileAnotherPodHoldsLock() {
-    holdLockOnOtherPod();
+  @DisplayName("다른 파드가 같은 사용자를 정리 중이면 탈퇴 직후 정리를 넘기고 다음 다시 정리에 맡긴다")
+  void cleanUp_SkipsWhileAnotherPodHoldsUserLock() {
+    holdUserLockOnOtherPod("kc-1");
 
     cleaner.cleanUp("kc-1");
 
     verify(userDeletionRepository, never()).findById(anyString());
+  }
+
+  @Test
+  @DisplayName("다시 정리가 끝나고 잠금을 잠시 쥐고 있어도 방금 탈퇴한 사용자는 바로 정리한다")
+  void cleanUp_RunsRightAfterRetry() {
+    cleaner.retryPending();
+
+    cleaner.cleanUp("kc-1");
+
+    verify(userDeletionRepository).findById("kc-1");
+  }
+
+  @Test
+  @DisplayName("다른 파드가 다시 정리를 돌려도 방금 탈퇴한 사용자는 바로 정리한다")
+  void cleanUp_RunsWhileAnotherPodRetries() {
+    holdLockOnOtherPod();
+
+    cleaner.cleanUp("kc-1");
+
+    verify(userDeletionRepository).findById("kc-1");
+  }
+
+  @Test
+  @DisplayName("다시 정리는 다른 파드가 바로 정리 중인 사용자를 건너뛰고 끝난 기록 지우기는 한다")
+  void retryPending_SkipsUserBeingCleanedUp() {
+    given(userDeletionRepository.findByEventPublishedAtIsNullOrKeycloakDeletedAtIsNull())
+      .willReturn(List.of(UserDeletion.of("kc-1", LocalDateTime.now())));
+    holdUserLockOnOtherPod("kc-1");
+
+    cleaner.retryPending();
+
+    verify(keycloakService, never()).deleteUser(anyString());
+    verify(userDeletionRepository).deleteByEventPublishedAtIsNotNullAndKeycloakDeletedAtBefore(any());
   }
 
   @Test
