@@ -259,7 +259,7 @@ describe('DetailSettings', () => {
     const chip = screen.getByRole('button', { name: '연말 정리' })
     expect(chip).toHaveAttribute('aria-pressed', 'false')
     expect(chip).toHaveAccessibleDescription(
-      '결제가 그해 안에 끝나는 마지막 거래일(T+1, 2024-05-28 전은 T+2)에 250만원 공제를 채우거나 손실로 상계하도록 팔고 같은 값에 다시 삼',
+      '결제가 그해 안에 끝나는 마지막 거래일(T+1, 2024-05-28 전은 T+2, 2017-09-05 전은 T+3)에 250만원 공제를 채우거나 손실로 상계하도록 팔고 같은 값에 다시 삼',
     )
     await userEvent.click(chip)
 
