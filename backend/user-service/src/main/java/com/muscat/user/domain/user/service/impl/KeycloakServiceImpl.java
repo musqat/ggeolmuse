@@ -152,7 +152,16 @@ public class KeycloakServiceImpl implements KeycloakService {
 
     HttpEntity<Map<String, Object>> entity = new HttpEntity<>(userRequest, headers);
 
-    ResponseEntity<Void> response = restTemplate.postForEntity(userUrl, entity, Void.class);
+    ResponseEntity<Void> response;
+    try {
+      response = restTemplate.postForEntity(userUrl, entity, Void.class);
+    } catch (HttpClientErrorException.Conflict e) {
+      log.warn("Keycloak 사용자 생성 거절 - 이미 있는 사용자: {}", email);
+      throw new KeycloakException(KeycloakResponse.USER_ALREADY_EXISTS);
+    } catch (RestClientException e) {
+      log.error("Keycloak 사용자 생성 호출 오류: {} | {}", email, e.getMessage());
+      throw new KeycloakException(KeycloakResponse.USER_CREATE_FAILED);
+    }
 
     // 3. Location 헤더에서 사용자 ID 추출
     String location = response.getHeaders().getFirst("Location");
@@ -191,7 +200,7 @@ public class KeycloakServiceImpl implements KeycloakService {
     );
 
     HttpEntity<Map<String, Object>> entity = new HttpEntity<>(passwordRequest, headers);
-    restTemplate.put(passwordUrl, entity);
+    put(passwordUrl, entity, "비밀번호 재설정", keycloakId);
 
     log.info("Keycloak 사용자 비밀번호 재설정 완료: {}", keycloakId);
   }
@@ -208,7 +217,7 @@ public class KeycloakServiceImpl implements KeycloakService {
     headers.setBearerAuth(adminToken);
 
     HttpEntity<Map<String, Object>> entity = new HttpEntity<>(Map.of("enabled", enabled), headers);
-    restTemplate.put(userUrl, entity);
+    put(userUrl, entity, "활성 상태 변경", keycloakId);
 
     log.info("Keycloak 사용자 활성 상태 변경: {} -> {}", keycloakId, enabled);
   }
@@ -219,10 +228,20 @@ public class KeycloakServiceImpl implements KeycloakService {
     headers.setContentType(MediaType.APPLICATION_JSON);
     headers.setBearerAuth(getAdminToken());
 
-    restTemplate.put(getAdminRealmUrl() + "/users/" + keycloakId,
-      new HttpEntity<>(Map.of("emailVerified", true), headers));
+    put(getAdminRealmUrl() + "/users/" + keycloakId, new HttpEntity<>(Map.of("emailVerified", true), headers),
+      "이메일 인증 표시", keycloakId);
 
     log.info("Keycloak 사용자 이메일 인증 표시: {}", keycloakId);
+  }
+
+  // 사용자 관리 PUT(호출 오류는 API_ERROR 로)
+  private void put(String url, HttpEntity<?> entity, String action, String keycloakId) {
+    try {
+      restTemplate.put(url, entity);
+    } catch (RestClientException e) {
+      log.error("Keycloak {} 실패: {} | {}", action, keycloakId, e.getMessage());
+      throw new KeycloakException(KeycloakResponse.API_ERROR);
+    }
   }
 
   @Override

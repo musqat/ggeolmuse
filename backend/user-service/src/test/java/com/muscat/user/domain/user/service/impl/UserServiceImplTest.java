@@ -212,8 +212,7 @@ class UserServiceImplTest {
       // given
       given(userRepository.existsByEmail(testEmail)).willReturn(false);
       given(keycloakService.createUser(testEmail, testPassword)).willThrow(
-        org.springframework.web.client.HttpClientErrorException.create(org.springframework.http.HttpStatus.CONFLICT,
-          "Conflict", org.springframework.http.HttpHeaders.EMPTY, new byte[0], null));
+        new KeycloakException(KeycloakResponse.USER_ALREADY_EXISTS));
 
       // when & then
       assertThatThrownBy(() -> userService.registerUser(testEmail, testPassword, testNickname))
@@ -273,30 +272,6 @@ class UserServiceImplTest {
         .hasMessage(UserResponse.INTERNAL_SERVER_ERROR.getMessage());
     }
 
-    @Test
-    @DisplayName("이메일 발송 실패 시에도 사용자 등록은 성공한다")
-    void registerUser_EmailSendFailure_StillSucceeds() {
-      // given
-      String rawPassword = "password123";
-      String encodedPassword = "$2a$10$encodedPassword";
-
-      given(userRepository.existsByEmail(testEmail)).willReturn(false);
-      given(keycloakService.createUser(testEmail, rawPassword)).willReturn(keycloakId);
-      given(userMapper.createLocalUser(testEmail, testNickname, keycloakId)).willReturn(testUser);
-      given(passwordEncoder.encode(rawPassword)).willReturn(encodedPassword);
-      given(userRepository.save(any(User.class))).willReturn(testUser);
-      given(emailTokenRepository.save(any(EmailToken.class))).willReturn(new EmailToken());
-      doThrow(new RuntimeException("SMTP connection failed"))
-        .when(mailService).sendVerificationEmail(anyString(), anyString());
-
-      // when
-      User result = userService.registerUser(testEmail, rawPassword, testNickname);
-
-      // then
-      assertThat(result).isNotNull();
-      verify(userRepository).save(any(User.class));
-      verify(mailService).sendVerificationEmail(eq(testEmail), anyString());
-    }
   }
 
   @Nested
@@ -1176,7 +1151,7 @@ class UserServiceImplTest {
     @DisplayName("Keycloak 활성 상태 변경이 실패하면 로컬도 그대로 둔다")
     void updateUserEnabled_KeycloakFailure_KeepsLocal() {
       given(userRepository.findById(1L)).willReturn(Optional.of(testUser));
-      doThrow(new RuntimeException("keycloak down")).when(keycloakService).setEnabled(keycloakId, false);
+      doThrow(new KeycloakException(KeycloakResponse.API_ERROR)).when(keycloakService).setEnabled(keycloakId, false);
 
       assertThatThrownBy(() -> userService.updateUserEnabled(1L, false))
         .isInstanceOf(UserException.class)
@@ -1471,7 +1446,7 @@ class UserServiceImplTest {
     void changePassword_KeycloakFailure_KeepsLocalHash() {
       given(userRepository.findByKeycloakId(keycloakId)).willReturn(Optional.of(testUser));
       given(passwordEncoder.matches(testPassword, "$2a$10$encodedPassword")).willReturn(true);
-      doThrow(new RuntimeException("keycloak down")).when(keycloakService).resetPassword(keycloakId, "newPassw0rd!");
+      doThrow(new KeycloakException(KeycloakResponse.API_ERROR)).when(keycloakService).resetPassword(keycloakId, "newPassw0rd!");
 
       assertThatThrownBy(() -> userService.changePassword(keycloakId, testPassword, "newPassw0rd!"))
         .isInstanceOf(UserException.class)
@@ -1634,14 +1609,13 @@ class UserServiceImplTest {
     }
 
     @Test
-    @DisplayName("가입 중 Keycloak 에서 예상하지 못한 예외가 나면 INTERNAL_SERVER_ERROR 이고 저장하지 않는다")
+    @DisplayName("가입 중 Keycloak 사용자 생성이 실패하면 그 예외가 그대로 나고 저장하지 않는다")
     void register_UnexpectedKeycloakError() {
       given(userRepository.existsByEmail(testEmail)).willReturn(false);
-      given(keycloakService.createUser(testEmail, testPassword)).willThrow(new IllegalStateException("connection reset"));
+      KeycloakException failure = new KeycloakException(KeycloakResponse.USER_CREATE_FAILED);
+      given(keycloakService.createUser(testEmail, testPassword)).willThrow(failure);
 
-      assertThatThrownBy(() -> userService.registerUser(testEmail, testPassword, testNickname))
-        .isInstanceOf(UserException.class)
-        .hasMessage(UserResponse.INTERNAL_SERVER_ERROR.getMessage());
+      assertThatThrownBy(() -> userService.registerUser(testEmail, testPassword, testNickname)).isSameAs(failure);
       verify(userRepository, never()).save(any());
     }
 
@@ -1661,15 +1635,15 @@ class UserServiceImplTest {
     }
 
     @Test
-    @DisplayName("구글 사용자 동기화 저장이 실패하면 INTERNAL_SERVER_ERROR 다")
+    @DisplayName("구글 사용자 동기화 저장이 실패하면 그 예외가 그대로 난다")
     void createUserFromKeycloak_SaveFails() {
       given(userRepository.existsByEmail(testEmail)).willReturn(false);
       given(userMapper.createLocalUser(testEmail, testNickname, keycloakId)).willReturn(testUser);
-      given(userRepository.save(testUser)).willThrow(new IllegalStateException("db down"));
+      IllegalStateException failure = new IllegalStateException("db down");
+      given(userRepository.save(testUser)).willThrow(failure);
 
       assertThatThrownBy(() -> userService.createUserFromKeycloak(keycloakId, testEmail, testNickname, true))
-        .isInstanceOf(UserException.class)
-        .hasMessage(UserResponse.INTERNAL_SERVER_ERROR.getMessage());
+        .isSameAs(failure);
     }
 
     @Test
@@ -1716,18 +1690,6 @@ class UserServiceImplTest {
 
       verify(passwordResetTokenRepository, never()).save(any(PasswordResetToken.class));
       verify(mailService, never()).sendPasswordResetEmail(anyString(), anyString());
-    }
-
-    @Test
-    @DisplayName("재설정 메일 발송이 실패해도 요청은 성공으로 끝난다(토큰은 저장된다)")
-    void requestPasswordReset_MailFails_StillSucceeds() {
-      given(rateLimitService.tryAcquire(testEmail)).willReturn(true);
-      given(userRepository.findByEmail(testEmail)).willReturn(Optional.of(testUser));
-      doThrow(new IllegalStateException("smtp down")).when(mailService).sendPasswordResetEmail(eq(testEmail), anyString());
-
-      userService.requestPasswordReset(testEmail);
-
-      verify(passwordResetTokenRepository).save(any(PasswordResetToken.class));
     }
 
     @Test

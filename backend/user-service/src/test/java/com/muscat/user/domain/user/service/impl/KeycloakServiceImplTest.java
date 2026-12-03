@@ -9,6 +9,7 @@ import static org.mockito.ArgumentMatchers.contains;
 import static org.mockito.ArgumentMatchers.endsWith;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.given;
+import static org.mockito.BDDMockito.willThrow;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
@@ -624,6 +625,39 @@ class KeycloakServiceImplTest {
   @Nested
   @DisplayName("관리자 API · 실패 경로")
   class AdminApiTests {
+
+    @Test
+    @DisplayName("사용자 생성이 409 면 이미 있는 사용자, 그 밖의 호출 오류는 생성 실패로 바꾼다")
+    void createUser_Errors_Mapped() {
+      adminTokenOk();
+      given(restTemplate.postForEntity(anyString(), any(HttpEntity.class), eq(Void.class)))
+        .willThrow(HttpClientErrorException.create(HttpStatus.CONFLICT, "Conflict", HttpHeaders.EMPTY, new byte[0], null))
+        .willThrow(new ResourceAccessException("connection reset"));
+
+      assertThatThrownBy(() -> keycloakService.createUser(TEST_EMAIL, TEST_PASSWORD))
+        .isInstanceOf(KeycloakException.class)
+        .hasFieldOrPropertyWithValue("errorCode", KeycloakResponse.USER_ALREADY_EXISTS.name());
+      assertThatThrownBy(() -> keycloakService.createUser(TEST_EMAIL, TEST_PASSWORD))
+        .isInstanceOf(KeycloakException.class)
+        .hasFieldOrPropertyWithValue("errorCode", KeycloakResponse.USER_CREATE_FAILED.name());
+    }
+
+    @Test
+    @DisplayName("비밀번호 재설정 · 활성 상태 · 이메일 인증 표시의 호출 오류는 API_ERROR 로 바꾼다")
+    void adminPut_Errors_ApiError() {
+      adminTokenOk();
+      willThrow(new HttpServerErrorException(HttpStatus.BAD_GATEWAY)).given(restTemplate).put(anyString(), any(HttpEntity.class));
+
+      assertThatThrownBy(() -> keycloakService.resetPassword(TEST_KEYCLOAK_ID, "N3w-pass!"))
+        .isInstanceOf(KeycloakException.class)
+        .hasFieldOrPropertyWithValue("errorCode", KeycloakResponse.API_ERROR.name());
+      assertThatThrownBy(() -> keycloakService.setEnabled(TEST_KEYCLOAK_ID, false))
+        .isInstanceOf(KeycloakException.class)
+        .hasFieldOrPropertyWithValue("errorCode", KeycloakResponse.API_ERROR.name());
+      assertThatThrownBy(() -> keycloakService.markEmailVerified(TEST_KEYCLOAK_ID))
+        .isInstanceOf(KeycloakException.class)
+        .hasFieldOrPropertyWithValue("errorCode", KeycloakResponse.API_ERROR.name());
+    }
 
     @Test
     @DisplayName("비밀번호 재설정은 관리자 토큰으로 Keycloak ID 의 사용자 reset-password 에 영구 비밀번호를 보낸다")
