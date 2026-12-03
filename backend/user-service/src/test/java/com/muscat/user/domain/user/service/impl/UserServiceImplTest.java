@@ -303,126 +303,132 @@ class UserServiceImplTest {
   @DisplayName("로그인 테스트")
   class LoginTests {
 
+    private final TokenResponseDto issued = new TokenResponseDto("access", "refresh", 3600, 7200);
+
     @Test
-    @DisplayName("정상적으로 로그인이 성공하고 access · refresh token 을 그대로 돌려준다")
+    @DisplayName("Keycloak 이 비밀번호를 받아 주면 access · refresh token 을 그대로 돌려주고 로컬 해시는 보지 않는다")
     void login_Success() {
-      // given
-      TokenResponseDto jwtToken = new TokenResponseDto("jwt.token.here", "refresh.token.here", 3600, 7200);
-      String rawPassword = "password123";
-
-      testUser.setPasswordHash("$2a$10$encodedPassword");
       testUser.setEmailVerified(true);
-
       given(userRepository.findByEmail(testEmail)).willReturn(Optional.of(testUser));
-      given(passwordEncoder.matches(rawPassword, testUser.getPasswordHash())).willReturn(true);
-      given(keycloakService.login(testEmail, rawPassword)).willReturn(jwtToken);
+      given(keycloakService.login(testEmail, testPassword)).willReturn(issued);
 
-      // when
-      TokenResponseDto result = userService.login(testEmail, rawPassword);
+      assertThat(userService.login(testEmail, testPassword)).isEqualTo(issued);
 
-      // then
-      assertThat(result).isEqualTo(jwtToken);
-      verify(userRepository).findByEmail(testEmail);
-      verify(passwordEncoder).matches(rawPassword, testUser.getPasswordHash());
-      verify(keycloakService).login(testEmail, rawPassword);
+      verify(passwordEncoder, never()).matches(anyString(), anyString());
+      verify(keycloakService, never()).logout(anyString());
     }
 
     @Test
-    @DisplayName("존재하지 않는 사용자면 예외가 발생한다")
+    @DisplayName("존재하지 않는 사용자면 Keycloak 을 부르지 않고 인증 실패")
     void login_UserNotFound_ThrowsException() {
-      // given
       given(userRepository.findByEmail(testEmail)).willReturn(Optional.empty());
 
-      // when & then
-      assertThatThrownBy(() ->
-        userService.login(testEmail, testPassword)
-      ).isInstanceOf(AuthenticationException.class)
+      assertThatThrownBy(() -> userService.login(testEmail, testPassword))
+        .isInstanceOf(AuthenticationException.class)
         .hasMessage(UserResponse.INVALID_CREDENTIALS.getMessage());
 
       verify(keycloakService, never()).login(anyString(), anyString());
     }
 
     @Test
-    @DisplayName("비밀번호가 맞아도 비활성 계정이면 로그인할 수 없다")
-    void login_Disabled_Rejected() {
-      testUser.setPasswordHash("$2a$10$encodedPassword");
+    @DisplayName("틀린 비밀번호는 Keycloak 이 거절해 잠금 횟수에 들어가고 인증 실패로 응답한다")
+    void login_WrongPassword_CountedByKeycloak() {
       testUser.setEmailVerified(true);
-      testUser.changeEnabledStatus(false);
       given(userRepository.findByEmail(testEmail)).willReturn(Optional.of(testUser));
-      given(passwordEncoder.matches(testPassword, testUser.getPasswordHash())).willReturn(true);
+      given(keycloakService.login(testEmail, "wrongPassword"))
+        .willThrow(new KeycloakException(KeycloakResponse.LOGIN_REJECTED));
 
-      assertThatThrownBy(() -> userService.login(testEmail, testPassword))
+      assertThatThrownBy(() -> userService.login(testEmail, "wrongPassword"))
         .isInstanceOf(UserException.class)
-        .hasMessage(UserResponse.ACCOUNT_DISABLED.getMessage());
+        .hasMessage(UserResponse.INVALID_CREDENTIALS.getMessage());
 
-      verify(keycloakService, never()).login(anyString(), anyString());
+      verify(keycloakService).login(testEmail, "wrongPassword");
+      verify(passwordEncoder, never()).matches(anyString(), anyString());
+      verify(userRepository, never()).updateLastLoginAt(any(), any());
     }
 
     @Test
-    @DisplayName("비밀번호가 맞아도 이메일 미인증이면 로그인할 수 없다")
-    void login_EmailNotVerified_ThrowsException() {
-      // given: 미인증 사용자 + 올바른 비밀번호
-      // 비밀번호 확인 뒤 미인증 안내
-      testUser.setPasswordHash("$2a$10$encodedPassword");
+    @DisplayName("비밀번호가 맞아도 이메일 미인증이면 받은 세션을 닫고 미인증으로 응답한다")
+    void login_EmailNotVerified_ClosesSession() {
       testUser.setEmailVerified(false);
       given(userRepository.findByEmail(testEmail)).willReturn(Optional.of(testUser));
-      given(passwordEncoder.matches(testPassword, testUser.getPasswordHash())).willReturn(true);
+      given(keycloakService.login(testEmail, testPassword)).willReturn(issued);
 
-      // when & then
-      assertThatThrownBy(() ->
-        userService.login(testEmail, testPassword)
-      ).isInstanceOf(UserException.class)
+      assertThatThrownBy(() -> userService.login(testEmail, testPassword))
+        .isInstanceOf(UserException.class)
         .hasMessage(UserResponse.EMAIL_NOT_VERIFIED.getMessage());
 
-      verify(keycloakService, never()).login(anyString(), anyString());
+      verify(keycloakService).logout("refresh");
+      verify(userRepository, never()).updateLastLoginAt(any(), any());
     }
 
     @Test
     @DisplayName("미인증 사용자라도 비밀번호가 틀리면 인증 실패로 응답한다(가입 여부 노출 차단)")
     void login_EmailNotVerified_WrongPassword_HidesExistence() {
-      // given: 미인증 사용자 + 틀린 비밀번호
-      testUser.setPasswordHash("$2a$10$encodedPassword");
       testUser.setEmailVerified(false);
       given(userRepository.findByEmail(testEmail)).willReturn(Optional.of(testUser));
-      given(passwordEncoder.matches("wrongPassword", testUser.getPasswordHash())).willReturn(false);
+      given(keycloakService.login(testEmail, "wrongPassword"))
+        .willThrow(new KeycloakException(KeycloakResponse.LOGIN_REJECTED));
 
-      // when & then: 없는 계정과 같은 INVALID_CREDENTIALS(계정 열거 방지)
-      assertThatThrownBy(() ->
-        userService.login(testEmail, "wrongPassword")
-      ).isInstanceOf(UserException.class)
+      assertThatThrownBy(() -> userService.login(testEmail, "wrongPassword"))
+        .isInstanceOf(UserException.class)
         .hasMessage(UserResponse.INVALID_CREDENTIALS.getMessage());
-
-      verify(keycloakService, never()).login(anyString(), anyString());
     }
 
     @Test
-    @DisplayName("비밀번호가 일치하지 않으면 예외가 발생한다")
-    void login_InvalidPassword_ThrowsException() {
-      // given
-      String wrongPassword = "wrongPassword";
-      testUser.setPasswordHash("$2a$10$encodedPassword");
+    @DisplayName("Keycloak 이 비활성 계정이라 답하면 로컬 해시로 비밀번호가 맞을 때만 비활성으로 응답한다")
+    void login_DisabledInKeycloak_RevealsOnlyWithPassword() {
       testUser.setEmailVerified(true);
-
+      testUser.changeEnabledStatus(false);
       given(userRepository.findByEmail(testEmail)).willReturn(Optional.of(testUser));
-      given(passwordEncoder.matches(wrongPassword, testUser.getPasswordHash())).willReturn(false);
+      given(keycloakService.login(eq(testEmail), anyString()))
+        .willThrow(new KeycloakException(KeycloakResponse.LOGIN_ACCOUNT_DISABLED));
+      given(passwordEncoder.matches(testPassword, testUser.getPasswordHash())).willReturn(true);
+      given(passwordEncoder.matches("wrongPassword", testUser.getPasswordHash())).willReturn(false);
 
-      // when & then
-      assertThatThrownBy(() ->
-        userService.login(testEmail, wrongPassword)
-      ).isInstanceOf(UserException.class)
+      assertThatThrownBy(() -> userService.login(testEmail, testPassword))
+        .isInstanceOf(UserException.class)
+        .hasMessage(UserResponse.ACCOUNT_DISABLED.getMessage());
+      assertThatThrownBy(() -> userService.login(testEmail, "wrongPassword"))
+        .isInstanceOf(UserException.class)
         .hasMessage(UserResponse.INVALID_CREDENTIALS.getMessage());
+    }
 
-      verify(keycloakService, never()).login(anyString(), anyString());
-      verify(userRepository, never()).updateLastLoginAt(any(), any());
+    @Test
+    @DisplayName("로컬만 비활성이면 받은 세션을 닫고 비활성으로 응답한다")
+    void login_DisabledLocally_ClosesSession() {
+      testUser.setEmailVerified(true);
+      testUser.changeEnabledStatus(false);
+      given(userRepository.findByEmail(testEmail)).willReturn(Optional.of(testUser));
+      given(keycloakService.login(testEmail, testPassword)).willReturn(issued);
+
+      assertThatThrownBy(() -> userService.login(testEmail, testPassword))
+        .isInstanceOf(UserException.class)
+        .hasMessage(UserResponse.ACCOUNT_DISABLED.getMessage());
+
+      verify(keycloakService).logout("refresh");
+    }
+
+    @Test
+    @DisplayName("비밀번호 없는(구글) 사용자의 비밀번호 로그인은 Keycloak 이 거절해 인증 실패")
+    void login_NoPasswordUser_Rejected() {
+      testUser.setPasswordHash(null);
+      testUser.setEmailVerified(true);
+      given(userRepository.findByEmail(testEmail)).willReturn(Optional.of(testUser));
+      given(keycloakService.login(testEmail, testPassword))
+        .willThrow(new KeycloakException(KeycloakResponse.LOGIN_REJECTED));
+
+      assertThatThrownBy(() -> userService.login(testEmail, testPassword))
+        .isInstanceOf(UserException.class)
+        .hasMessage(UserResponse.INVALID_CREDENTIALS.getMessage());
     }
 
     @Test
     @DisplayName("로그인에 성공하면 마지막 로그인 시각을 남긴다")
     void login_Success_RecordsLastLogin() {
+      testUser.setEmailVerified(true);
       given(userRepository.findByEmail(testEmail)).willReturn(Optional.of(testUser));
-      given(passwordEncoder.matches(testPassword, testUser.getPasswordHash())).willReturn(true);
-      given(keycloakService.login(testEmail, testPassword))
-        .willReturn(new TokenResponseDto("access", "refresh", 3600, 7200));
+      given(keycloakService.login(testEmail, testPassword)).willReturn(issued);
 
       userService.login(testEmail, testPassword);
 
@@ -432,30 +438,13 @@ class UserServiceImplTest {
     @Test
     @DisplayName("마지막 로그인 시각을 못 남겨도 받은 토큰은 그대로 돌려준다")
     void login_LastLoginWriteFails_StillReturnsToken() {
-      TokenResponseDto token = new TokenResponseDto("access", "refresh", 3600, 7200);
+      testUser.setEmailVerified(true);
       given(userRepository.findByEmail(testEmail)).willReturn(Optional.of(testUser));
-      given(passwordEncoder.matches(testPassword, testUser.getPasswordHash())).willReturn(true);
-      given(keycloakService.login(testEmail, testPassword)).willReturn(token);
+      given(keycloakService.login(testEmail, testPassword)).willReturn(issued);
       willThrow(new org.springframework.dao.DataAccessResourceFailureException("db down"))
         .given(userRepository).updateLastLoginAt(any(), any());
 
-      assertThat(userService.login(testEmail, testPassword)).isEqualTo(token);
-    }
-
-    @Test
-    @DisplayName("비밀번호가 null이면 예외가 발생한다")
-    void login_NullPassword_ThrowsException() {
-      // given
-      testUser.setPasswordHash(null);
-      testUser.setEmailVerified(true);
-
-      given(userRepository.findByEmail(testEmail)).willReturn(Optional.of(testUser));
-
-      // when & then
-      assertThatThrownBy(() ->
-        userService.login(testEmail, testPassword)
-      ).isInstanceOf(UserException.class)
-        .hasMessage(UserResponse.INVALID_CREDENTIALS.getMessage());
+      assertThat(userService.login(testEmail, testPassword)).isEqualTo(issued);
     }
   }
 
@@ -1684,10 +1673,9 @@ class UserServiceImplTest {
     }
 
     @Test
-    @DisplayName("비밀번호가 맞아도 Keycloak 로그인이 실패하면 그 예외가 그대로 나고 마지막 로그인을 남기지 않는다")
+    @DisplayName("Keycloak 로그인 호출 오류는 그 예외가 그대로 나고 마지막 로그인을 남기지 않는다")
     void login_KeycloakError_Rethrows() {
       given(userRepository.findByEmail(testEmail)).willReturn(Optional.of(testUser));
-      given(passwordEncoder.matches(testPassword, testUser.getPasswordHash())).willReturn(true);
       KeycloakException failure = new KeycloakException(KeycloakResponse.API_ERROR);
       given(keycloakService.login(testEmail, testPassword)).willThrow(failure);
 

@@ -1,6 +1,7 @@
 package com.muscat.user.domain.user.service.impl;
 
 import com.muscat.commonlib.util.Hashes;
+import com.muscat.user.common.enums.response.KeycloakResponse;
 import com.muscat.user.common.enums.response.UserResponse;
 import com.muscat.user.common.enums.type.UserRole;
 import com.muscat.user.common.exception.AuthenticationException;
@@ -175,35 +176,53 @@ public class UserServiceImpl implements UserService {
         return new AuthenticationException(UserResponse.INVALID_CREDENTIALS);
       });
 
-    // 비밀번호 확인을 이메일 인증보다 먼저(미인증 안내는 비밀번호 통과 뒤만, 가입 여부 노출 방지)
-    if (user.getPasswordHash() == null || !passwordEncoder.matches(password,
-      user.getPasswordHash())) {
-      log.warn("로그인 실패 - 비밀번호 불일치: {}", email);
-      throw new UserException(UserResponse.INVALID_CREDENTIALS);
+    // 비밀번호는 Keycloak 이 확인(틀린 시도가 Keycloak 잠금에 셈), 미인증 · 비활성 안내는 비밀번호 통과 뒤만(가입 여부 노출 방지)
+    TokenResponseDto token;
+    try {
+      token = keycloakService.login(email, password);
+    } catch (KeycloakException e) {
+      throw loginRejection(user, email, password, e);
     }
 
     if (!user.isEmailVerified()) {
       log.warn("로그인 실패 - 이메일 미인증: {}", email);
+      closeSessionQuietly(token.refreshToken());
       throw new UserException(UserResponse.EMAIL_NOT_VERIFIED);
     }
 
     if (!user.isEnabled()) {
       log.warn("로그인 실패 - 비활성 계정: {}", email);
+      closeSessionQuietly(token.refreshToken());
       throw new UserException(UserResponse.ACCOUNT_DISABLED);
-    }
-
-    TokenResponseDto token;
-    try {
-      token = keycloakService.login(email, password);
-    } catch (Exception e) {
-      log.error("Keycloak 로그인 실패: {}", e.getMessage());
-      throw e;
     }
 
     log.info("로그인 성공: {}", email);
     recordLastLoginQuietly(user);
 
     return token;
+  }
+
+  // Keycloak 로그인 거절을 사용자 응답으로(비활성 계정은 로컬 해시로 비밀번호가 맞을 때만 비활성 안내)
+  private RuntimeException loginRejection(User user, String email, String password, KeycloakException e) {
+    if (KeycloakResponse.LOGIN_ACCOUNT_DISABLED.name().equals(e.getErrorCode())) {
+      boolean passwordMatches = user.getPasswordHash() != null && passwordEncoder.matches(password, user.getPasswordHash());
+      log.warn("로그인 실패 - 비활성 계정(비밀번호 {}): {}", passwordMatches ? "일치" : "불일치", email);
+      return new UserException(passwordMatches ? UserResponse.ACCOUNT_DISABLED : UserResponse.INVALID_CREDENTIALS);
+    }
+    if (KeycloakResponse.LOGIN_REJECTED.name().equals(e.getErrorCode())) {
+      log.warn("로그인 실패 - 비밀번호 불일치 또는 잠금: {}", email);
+      return new UserException(UserResponse.INVALID_CREDENTIALS);
+    }
+    return e;
+  }
+
+  // 로그인을 막은 사용자에게 방금 발급한 세션 종료(실패하면 로그만, 응답은 막은 까닭 그대로)
+  private void closeSessionQuietly(String refreshToken) {
+    try {
+      keycloakService.logout(refreshToken);
+    } catch (RuntimeException e) {
+      log.warn("막은 로그인의 세션 종료 실패: {}", e.getMessage());
+    }
   }
 
   // 마지막 로그인 시각 기록(실패해도 발급한 토큰은 그대로)
@@ -303,7 +322,7 @@ public class UserServiceImpl implements UserService {
       throw new UserException(UserResponse.INVALID_PASSWORD);
     }
 
-    // Keycloak 과 로컬 해시를 같이 변경(로그인이 로컬 해시를 먼저 봄)
+    // Keycloak 과 로컬 해시를 같이 변경(탈퇴 · 비밀번호 변경 확인이 로컬 해시를 봄)
     try {
       keycloakService.resetPassword(user.getKeycloakId(), newPassword);
     } catch (Exception e) {

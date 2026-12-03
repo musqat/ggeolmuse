@@ -25,6 +25,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.util.MultiValueMap;
 import org.springframework.web.client.HttpClientErrorException;
+import org.springframework.web.client.RestClientException;
 import org.springframework.web.client.RestTemplate;
 import org.springframework.web.util.UriComponentsBuilder;
 import org.springframework.web.util.UriUtils;
@@ -40,6 +41,8 @@ public class KeycloakServiceImpl implements KeycloakService {
   private final KeycloakAdminClientProperties adminClientProperties;
   private final RestTemplate restTemplate;
   private static final ObjectMapper JSON = new ObjectMapper();
+  // 비활성 계정 로그인의 Keycloak 오류 설명
+  private static final String ACCOUNT_DISABLED = "Account disabled";
 
   public KeycloakServiceImpl(KeycloakProperties keycloakProperties, AppProperties appProperties,
                              KeycloakAdminClientProperties adminClientProperties) {
@@ -71,8 +74,21 @@ public class KeycloakServiceImpl implements KeycloakService {
     body.add("password", password);
 
     HttpEntity<MultiValueMap<String, String>> request = createFormRequest(body);
-    ResponseEntity<LoginResponseDto> response = restTemplate.postForEntity(
-      getTokenUrl(), request, LoginResponseDto.class);
+    ResponseEntity<LoginResponseDto> response;
+    try {
+      response = restTemplate.postForEntity(getTokenUrl(), request, LoginResponseDto.class);
+    } catch (HttpClientErrorException e) {
+      // 비활성 계정은 400 "Account disabled", 틀린 비밀번호 · 잠금은 401 invalid_grant
+      if (e.getResponseBodyAsString().contains(ACCOUNT_DISABLED)) {
+        log.warn("Keycloak 로그인 거절 - 비활성 계정: {}", email);
+        throw new KeycloakException(KeycloakResponse.LOGIN_ACCOUNT_DISABLED);
+      }
+      log.warn("Keycloak 로그인 거절 - HTTP {}: {}", e.getStatusCode().value(), email);
+      throw new KeycloakException(KeycloakResponse.LOGIN_REJECTED);
+    } catch (RestClientException e) {
+      log.error("Keycloak 로그인 호출 오류: {}", e.getMessage());
+      throw new KeycloakException(KeycloakResponse.API_ERROR);
+    }
 
     log.info("Keycloak 로그인 성공: {}", email);
     return TokenResponseDto.from(Objects.requireNonNull(response.getBody()));

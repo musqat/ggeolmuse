@@ -44,6 +44,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.util.MultiValueMap;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.web.client.HttpClientErrorException;
+import org.springframework.web.client.HttpServerErrorException;
 import org.springframework.web.client.ResourceAccessException;
 import org.springframework.web.client.RestTemplate;
 
@@ -177,16 +178,41 @@ class KeycloakServiceImplTest {
     }
 
     @Test
-    @DisplayName("잘못된 자격증명으로 로그인 시 예외가 발생한다")
-    void login_InvalidCredentials_ThrowsException() {
-      // given
+    @DisplayName("틀린 비밀번호 · 잠긴 계정(401 invalid_grant)은 로그인 거절로 바꾼다")
+    void login_InvalidCredentials_Rejected() {
       given(
         restTemplate.postForEntity(anyString(), any(HttpEntity.class), eq(LoginResponseDto.class)))
-        .willThrow(new HttpClientErrorException(HttpStatus.UNAUTHORIZED, "Invalid credentials"));
+        .willThrow(HttpClientErrorException.create(HttpStatus.UNAUTHORIZED, "Unauthorized", HttpHeaders.EMPTY,
+          "{\"error\":\"invalid_grant\",\"error_description\":\"Invalid user credentials\"}".getBytes(), null));
 
-      // when & then
       assertThatThrownBy(() -> keycloakService.login(TEST_EMAIL, "wrong_password"))
-        .isInstanceOf(HttpClientErrorException.class);
+        .isInstanceOf(KeycloakException.class)
+        .hasFieldOrPropertyWithValue("errorCode", KeycloakResponse.LOGIN_REJECTED.name());
+    }
+
+    @Test
+    @DisplayName("비활성 계정(400 Account disabled)은 비활성으로 따로 알린다")
+    void login_AccountDisabled_Reported() {
+      given(
+        restTemplate.postForEntity(anyString(), any(HttpEntity.class), eq(LoginResponseDto.class)))
+        .willThrow(HttpClientErrorException.create(HttpStatus.BAD_REQUEST, "Bad Request", HttpHeaders.EMPTY,
+          "{\"error\":\"invalid_grant\",\"error_description\":\"Account disabled\"}".getBytes(), null));
+
+      assertThatThrownBy(() -> keycloakService.login(TEST_EMAIL, TEST_PASSWORD))
+        .isInstanceOf(KeycloakException.class)
+        .hasFieldOrPropertyWithValue("errorCode", KeycloakResponse.LOGIN_ACCOUNT_DISABLED.name());
+    }
+
+    @Test
+    @DisplayName("Keycloak 서버 오류는 호출 오류로 바꾼다")
+    void login_ServerError_ApiError() {
+      given(
+        restTemplate.postForEntity(anyString(), any(HttpEntity.class), eq(LoginResponseDto.class)))
+        .willThrow(new HttpServerErrorException(HttpStatus.BAD_GATEWAY));
+
+      assertThatThrownBy(() -> keycloakService.login(TEST_EMAIL, TEST_PASSWORD))
+        .isInstanceOf(KeycloakException.class)
+        .hasFieldOrPropertyWithValue("errorCode", KeycloakResponse.API_ERROR.name());
     }
   }
 
