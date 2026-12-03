@@ -52,6 +52,7 @@ import com.muscat.backtest.domain.strategy.DCAStrategy;
 import com.muscat.backtest.domain.strategy.InvestmentStrategy;
 import com.muscat.backtest.domain.strategy.MaBandStrategy;
 import com.muscat.backtest.domain.strategy.MaCrossStrategy;
+import java.time.Clock;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.Arrays;
@@ -114,7 +115,8 @@ class BacktestAnalysisServiceImplTest {
       strategies,
       responseMapper,
       backtestHistoryUtils,
-      portfolioEngine
+      portfolioEngine,
+      Clock.systemDefaultZone()
     );
   }
 
@@ -909,7 +911,7 @@ class BacktestAnalysisServiceImplTest {
     }
 
     @Test
-    @DisplayName("전략 비교의 이동평균 칩 옵션이 비면 수수료 0 · 배당세 0 으로 넘기고 비운 기간은 그대로 둔다")
+    @DisplayName("전략 비교의 이동평균 칩 옵션이 비면 수수료 0 · 배당세 15% 로 넘기고 비운 기간은 그대로 둔다")
     void compareStrategies_MaCrossEmptyOptions() {
       StrategyComparisonRequest request = strategyRequest(strategy(StrategyType.MA_CROSS));
       given(maCrossStrategy.execute(any())).willReturn(StrategyResponse.builder().build());
@@ -920,7 +922,7 @@ class BacktestAnalysisServiceImplTest {
 
       verify(maCrossStrategy).execute(argThat(r -> {
         MaCrossStrategyRequest sent = (MaCrossStrategyRequest) r;
-        return sent.getTradingFeeRate().signum() == 0 && sent.getDividendTaxRate().signum() == 0
+        return sent.getTradingFeeRate().signum() == 0 && sent.getDividendTaxRate().compareTo(new BigDecimal("0.15")) == 0
           && sent.getShortWindow() == null && sent.getLongWindow() == null;
       }));
     }
@@ -961,7 +963,7 @@ class BacktestAnalysisServiceImplTest {
     }
 
     @Test
-    @DisplayName("전략 비교의 밴드 칩 옵션이 비면 수수료 0 · 배당세 0 으로 넘기고 비운 밴드 칸은 그대로 둔다")
+    @DisplayName("전략 비교의 밴드 칩 옵션이 비면 수수료 0 · 배당세 15% 로 넘기고 비운 밴드 칸은 그대로 둔다")
     void compareStrategies_MaBandEmptyOptions() {
       StrategyComparisonRequest request = strategyRequest(strategy(StrategyType.MA_BAND));
       given(maBandStrategy.execute(any())).willReturn(StrategyResponse.builder().build());
@@ -972,13 +974,13 @@ class BacktestAnalysisServiceImplTest {
 
       verify(maBandStrategy).execute(argThat(r -> {
         MaBandStrategyRequest sent = (MaBandStrategyRequest) r;
-        return sent.getTradingFeeRate().signum() == 0 && sent.getDividendTaxRate().signum() == 0
+        return sent.getTradingFeeRate().signum() == 0 && sent.getDividendTaxRate().compareTo(new BigDecimal("0.15")) == 0
           && sent.getBandWindow() == null && sent.getUpperRate() == null && sent.getLowerRate() == null;
       }));
     }
 
     @Test
-    @DisplayName("옵션이 비면 재투자 끔 · 수수료 0 · 배당세 0 · 투자 주기 1 로, 적립식 한도는 원금으로 넘긴다")
+    @DisplayName("옵션이 비면 재투자 끔 · 수수료 0 · 배당세 15% · 투자 주기 1 로, 적립식 한도는 원금으로 넘긴다")
     void compareStrategies_EmptyOptions_UsesDefaults() {
       StrategyParameter simple = strategy(StrategyType.SIMPLE);
       simple.setPurchaseDate(LocalDate.of(2023, 1, 1));
@@ -998,7 +1000,7 @@ class BacktestAnalysisServiceImplTest {
       verify(tradingSimulationService).runSimulation(simulation.capture(), eq(false));
       assertThat(simulation.getValue().getTradingFeeRate()).isEqualByComparingTo(BigDecimal.ZERO);
       assertThat(simulation.getValue().getReinvestDividends()).isFalse();
-      assertThat(simulation.getValue().getDividendTaxRate()).isEqualByComparingTo(BigDecimal.ZERO);
+      assertThat(simulation.getValue().getDividendTaxRate()).isEqualByComparingTo("0.15");
       assertThat(simulation.getValue().getPurchaseFxRate()).isNull();
       assertThat(simulation.getValue().getCapitalGainsTax()).isNull();
       assertThat(simulation.getValue().getPeriodEnd()).isNull();
@@ -1009,7 +1011,7 @@ class BacktestAnalysisServiceImplTest {
       assertThat(dcaRequest.getValue().getTotalInvestmentLimit())
         .isEqualByComparingTo(BigDecimal.valueOf(1_000_000));
       assertThat(dcaRequest.getValue().getReinvestDividends()).isFalse();
-      assertThat(dcaRequest.getValue().getDividendTaxRate()).isEqualByComparingTo(BigDecimal.ZERO);
+      assertThat(dcaRequest.getValue().getDividendTaxRate()).isEqualByComparingTo("0.15");
       assertThat(dcaRequest.getValue().getTradingFeeRate()).isEqualByComparingTo(BigDecimal.ZERO);
     }
 
@@ -1104,7 +1106,7 @@ class BacktestAnalysisServiceImplTest {
     @DisplayName("등록된 전략이 없으면 STRATEGY_TYPE_MISMATCH")
     void missingStrategy() {
       BacktestAnalysisServiceImpl dcaOnly = new BacktestAnalysisServiceImpl(tradingSimulationService,
-        List.of(dcaStrategy), responseMapper, backtestHistoryUtils, portfolioEngine);
+        List.of(dcaStrategy), responseMapper, backtestHistoryUtils, portfolioEngine, Clock.systemDefaultZone());
 
       assertThatThrownBy(() -> dcaOnly.runConditionalStrategy(conditionalRequest()))
         .isInstanceOf(BacktestException.class)
@@ -1404,7 +1406,7 @@ class BacktestAnalysisServiceImplTest {
     @DisplayName("요청 타입의 전략이 등록되지 않았으면 전략 타입 불일치로 막는다")
     void runDcaStrategy_NoRegisteredStrategy_Rejected() {
       BacktestAnalysisServiceImpl onlyConditional = new BacktestAnalysisServiceImpl(tradingSimulationService,
-        List.of(conditionalPurchaseStrategy), responseMapper, backtestHistoryUtils, portfolioEngine);
+        List.of(conditionalPurchaseStrategy), responseMapper, backtestHistoryUtils, portfolioEngine, Clock.systemDefaultZone());
       DcaStrategyRequest request = DcaStrategyRequest.builder().symbol("AAPL").startDate(LocalDate.of(2023, 1, 1))
         .endDate(LocalDate.of(2024, 1, 1)).amountPerPurchase(BigDecimal.valueOf(1000)).purchaseDay(1).userId("user123").build();
 

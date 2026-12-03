@@ -1,5 +1,7 @@
 package com.muscat.backtest.domain.strategy;
 
+import com.muscat.backtest.common.enums.type.ExecutionTiming;
+import com.muscat.commonlib.exception.BusinessException;
 import com.muscat.backtest.domain.calculation.TradeStatsCalculator;
 import com.muscat.backtest.domain.engine.CapitalGainsTaxPayer;
 import com.muscat.backtest.domain.engine.StrategyFinalizer;
@@ -24,6 +26,7 @@ import com.muscat.backtest.domain.model.SkippedRound;
 import com.muscat.backtest.domain.model.StrategyTransaction;
 import com.muscat.backtest.domain.port.MarketDataPort;
 import com.muscat.commonlib.dto.OHLCPriceDto;
+import java.time.Clock;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -41,6 +44,7 @@ public class ConditionalPurchaseStrategy implements InvestmentStrategy {
 
   private final MarketDataPort marketData;
   private final ResponseMapper responseMapper;
+  private final Clock clock;
 
   @Override
   public StrategyType getStrategyType() {
@@ -58,6 +62,8 @@ public class ConditionalPurchaseStrategy implements InvestmentStrategy {
 
   private StrategyResponse runConditional(ConditionalStrategyRequest request) {
     validateConditionalRequest(request);
+    // 빈 체결 시점을 정한 값으로(실행 뒤 저장하는 이력에도 그 값)
+    request.setExecutionTiming(ExecutionTiming.orDefault(request.getExecutionTiming()));
 
     BacktestLogger.setStrategyContext(request.getUserId(), "CONDITIONAL", request.getSymbol());
 
@@ -68,7 +74,7 @@ public class ConditionalPurchaseStrategy implements InvestmentStrategy {
         request.getTotalInvestment(), request.getMaxPurchases());
 
       // 종료일이 미래인지 검증
-      LocalDate today = LocalDate.now();
+      LocalDate today = LocalDate.now(clock);
       LocalDate actualEndDate = request.getEndDate().isAfter(today) ? today : request.getEndDate();
 
       if (!actualEndDate.equals(request.getEndDate())) {
@@ -83,7 +89,7 @@ public class ConditionalPurchaseStrategy implements InvestmentStrategy {
       // 마무리(평가일 시세/환율/배당재투자/계산) — 공통 로직 위임
       StrategyFinalizer.Result finalized = StrategyFinalizer.run(
         marketData,
-        StrategyFinalizer.Settings.of(request, actualEndDate, Boolean.TRUE.equals(request.getReinvestDividends()),
+        StrategyFinalizer.Settings.of(request, actualEndDate, today, Boolean.TRUE.equals(request.getReinvestDividends()),
           !request.sells() && harvests(request)),
         transactions, purchases.priceMap(), purchases.dailyFx());
 
@@ -112,7 +118,7 @@ public class ConditionalPurchaseStrategy implements InvestmentStrategy {
     BacktestRequestValidator.requireDateRange(request.getStartDate(), request.getEndDate());
     validateLimits(request);
     validateConditionalSpecificFields(request);
-    RoundLimit.requireConditional(request, LocalDate.now());
+    RoundLimit.requireConditional(request, LocalDate.now(clock));
   }
 
   // 회당 금액 · 주식 수 가운데 하나만, 예산 · 최대 횟수는 비우거나 0 보다 큼
@@ -168,7 +174,7 @@ public class ConditionalPurchaseStrategy implements InvestmentStrategy {
           run.day(currentDate, priceData, previousClose);
         }
 
-      } catch (RuntimeException e) {
+      } catch (BusinessException e) {
         skippedRounds.add(new SkippedRound(currentDate, SkipReason.CALCULATION_ERROR));
         log.warn("조건부 {} 매수 계산 실패, 사지 않음: {}", currentDate, e.getMessage());
       }

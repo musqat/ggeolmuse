@@ -37,6 +37,7 @@ class StrategyFinalizerTest {
   private static final LocalDate FIRST = LocalDate.of(2024, 1, 2);
   private static final LocalDate MIDDLE = LocalDate.of(2024, 1, 7);
   private static final LocalDate VALUATION = LocalDate.of(2024, 1, 12);
+  private static final LocalDate TODAY = LocalDate.of(2024, 6, 3);
 
   private static StrategyTransaction buy(String fxRate) {
     return StrategyTransaction.builder().kind(TransactionKind.BUY).date(FIRST).actualDate(FIRST).price(new BigDecimal("100"))
@@ -209,20 +210,20 @@ class StrategyFinalizerTest {
 
   // 수동 환율 · 배당 재투자 · 연말 정리 없는 AAPL FIRST ~ VALUATION 마무리 설정
   private static StrategyFinalizer.Settings settings(PeriodEnd periodEnd, BigDecimal tradingFeeRate) {
-    return new StrategyFinalizer.Settings("AAPL", FIRST, VALUATION, null, null, false, BigDecimal.ZERO, periodEnd,
+    return new StrategyFinalizer.Settings("AAPL", FIRST, VALUATION, TODAY, null, null, false, BigDecimal.ZERO, periodEnd,
       tradingFeeRate, false);
   }
 
   @Test
-  @DisplayName("요청의 종목 · 시작일 · 수동 환율 · 세율 · 수수료 · 기간 끝을 마무리 설정으로 옮긴다")
+  @DisplayName("요청의 종목 · 시작일 · 수동 환율 · 세율 · 수수료 · 기간 끝과 받은 오늘을 마무리 설정으로 옮긴다")
   void settings_fromRequestOptions() {
     ConditionalStrategyRequest request = ConditionalStrategyRequest.builder().symbol("AAPL").startDate(FIRST)
       .currentFxRate(new BigDecimal("1400")).purchaseFxRate(new BigDecimal("1300"))
       .dividendTaxRate(new BigDecimal("0.15")).tradingFeeRate(new BigDecimal("0.001")).periodEnd(PeriodEnd.HOLD).build();
 
-    StrategyFinalizer.Settings settings = StrategyFinalizer.Settings.of(request, VALUATION, true, false);
+    StrategyFinalizer.Settings settings = StrategyFinalizer.Settings.of(request, VALUATION, TODAY, true, false);
 
-    assertThat(settings).isEqualTo(new StrategyFinalizer.Settings("AAPL", FIRST, VALUATION, new BigDecimal("1400"),
+    assertThat(settings).isEqualTo(new StrategyFinalizer.Settings("AAPL", FIRST, VALUATION, TODAY, new BigDecimal("1400"),
       new BigDecimal("1300"), true, new BigDecimal("0.15"), PeriodEnd.HOLD, new BigDecimal("0.001"), false));
   }
 }

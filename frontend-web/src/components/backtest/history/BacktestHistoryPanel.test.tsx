@@ -35,6 +35,29 @@ describe('BacktestHistoryPanel', () => {
     expect(screen.getByText(/이 기기에 저장됩니다/)).toBeInTheDocument()
   })
 
+  it('기록에 남은 모드가 있으면 요청 칸과 상관없이 그 모드로 보인다', () => {
+    const record = (backtestId: string, backtestMode: string | undefined, params: object) => ({
+      backtestId,
+      userId: 'u',
+      backtestType: 'STRATEGY_SIMULATION' as const,
+      backtestMode,
+      requestParams: JSON.stringify({ symbol: 'AAPL', startDate: '2023-01-01', endDate: '2026-10-23', ...params }),
+      fxRateMode: 'auto' as const,
+      createdAt: '2026-10-23T09:00:00',
+    })
+    renderPanel({
+      historyData: [
+        record('1', 'MA_CROSS', { purchaseDay: 5, executionTiming: 'NEXT_DAY_OPEN' }),
+        record('2', undefined, { bandWindow: 20, executionTiming: 'NEXT_DAY_OPEN' }),
+      ],
+      historyTotalPages: 1,
+    })
+
+    expect(screen.getByText('이동평균 교차')).toBeInTheDocument()
+    expect(screen.queryByText('적립식')).not.toBeInTheDocument()
+    expect(screen.getByText('이동평균 밴드')).toBeInTheDocument()
+  })
+
   it('단순 실행은 단순으로, 기간 끝은 평가일로 보여준다', () => {
     const simple = {
       backtestId: '1',

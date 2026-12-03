@@ -1,5 +1,6 @@
 package com.muscat.backtest.domain.strategy;
 
+import com.muscat.commonlib.exception.BusinessException;
 import com.muscat.backtest.domain.calculation.TradeStatsCalculator;
 import com.muscat.backtest.domain.engine.CapitalGainsTaxPayer;
 import com.muscat.backtest.domain.engine.StrategyFinalizer;
@@ -24,6 +25,7 @@ import com.muscat.backtest.domain.model.SkippedRound;
 import com.muscat.backtest.domain.model.StrategyTransaction;
 import com.muscat.backtest.domain.port.MarketDataPort;
 import com.muscat.commonlib.dto.OHLCPriceDto;
+import java.time.Clock;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -93,11 +95,13 @@ abstract class SignalStrategy<R extends RequestOptions & SignalStrategyRequest> 
   private final MarketDataPort marketData;
   private final ResponseMapper responseMapper;
   private final Class<R> requestType;
+  private final Clock clock;
 
-  SignalStrategy(MarketDataPort marketData, ResponseMapper responseMapper, Class<R> requestType) {
+  SignalStrategy(MarketDataPort marketData, ResponseMapper responseMapper, Class<R> requestType, Clock clock) {
     this.marketData = marketData;
     this.responseMapper = responseMapper;
     this.requestType = requestType;
+    this.clock = clock;
   }
 
   // 로그 · 오류 문구의 전략 이름
@@ -122,6 +126,8 @@ abstract class SignalStrategy<R extends RequestOptions & SignalStrategyRequest> 
 
   private StrategyResponse run(R request) {
     validate(request);
+    // 빈 체결 시점을 정한 값으로(실행 뒤 저장하는 이력에도 그 값)
+    request.setExecutionTiming(ExecutionTiming.orDefault(request.getExecutionTiming()));
 
     BacktestLogger.setStrategyContext(request.getUserId(), getStrategyType().name(), request.getSymbol());
 
@@ -130,7 +136,7 @@ abstract class SignalStrategy<R extends RequestOptions & SignalStrategyRequest> 
       log.info("{} 전략 실행 시작: {} - 신호 {} · 신호 기간 {}일, 원금 {}원",
         label(), request.getSymbol(), signalSymbol, window(request), request.getInvestmentAmount());
 
-      LocalDate today = LocalDate.now();
+      LocalDate today = LocalDate.now(clock);
       LocalDate actualEndDate = request.getEndDate().isAfter(today) ? today : request.getEndDate();
 
       CapitalGainsTaxPayer taxPayer = new CapitalGainsTaxPayer(Boolean.TRUE.equals(request.getCapitalGainsTax()));
@@ -145,7 +151,7 @@ abstract class SignalStrategy<R extends RequestOptions & SignalStrategyRequest> 
       StrategyPurchases trades = trade(request, priceMap, prices, signal, actualEndDate, taxPayer);
 
       StrategyFinalizer.Result finalized = StrategyFinalizer.run(
-        marketData, StrategyFinalizer.Settings.of(request, actualEndDate, false, false), trades.transactions(),
+        marketData, StrategyFinalizer.Settings.of(request, actualEndDate, today, false, false), trades.transactions(),
         trades.priceMap(), trades.dailyFx());
 
       log.info("{} 전략 실행 완료: {} - 거래 {}건, 수익률 {}%",
@@ -157,7 +163,7 @@ abstract class SignalStrategy<R extends RequestOptions & SignalStrategyRequest> 
         ? finalized.capitalGainsTax(taxPayer.payments())
         : null);
       response.setSignalChart(signal.chart(signalSymbol, request.getStartDate()));
-      response.setExecutionTiming(ExecutionTiming.orSameDayClose(request.getExecutionTiming()));
+      response.setExecutionTiming(request.getExecutionTiming());
       response.setTradeStats(TradeStatsCalculator.of(finalized.transactions(), request.getStartDate(), actualEndDate));
       return response;
 
@@ -244,20 +250,13 @@ abstract class SignalStrategy<R extends RequestOptions & SignalStrategyRequest> 
         if (due != null && due.buy() && !position.held() && book.buyable()) {
           book.buy(request, due.signalDate(), date, PriceLookup.effectiveOpen(candle), signal.buyTrigger());
         }
-        boolean holding = position.held();
-        if (!holding && wanted && book.buyable()) {
-          if (nextOpen) {
-            order = new SignalOrder(date, true);
-          } else {
-            book.buy(request, date, date, close, signal.buyTrigger());
-          }
-        } else if (holding && !wanted) {
-          if (nextOpen) {
-            order = new SignalOrder(date, false);
-          } else {
-            book.sellAll(date, date, close, signal.sellTrigger());
-          }
-        } else if (holding) {
+        SignalAction action = SignalAction.of(position.held(), wanted, book.buyable(), nextOpen);
+        order = action.order(date);
+        if (action == SignalAction.BUY_NOW) {
+          book.buy(request, date, date, close, signal.buyTrigger());
+        } else if (action == SignalAction.SELL_NOW) {
+          book.sellAll(date, date, close, signal.sellTrigger());
+        } else if (action == SignalAction.NONE && position.held()) {
           SaleShare exit = book.partExit(close);
           if (exit != null && nextOpen) {
             partOrder = new PartOrder(date, exit);
@@ -269,7 +268,7 @@ abstract class SignalStrategy<R extends RequestOptions & SignalStrategyRequest> 
         if (harvestDates.contains(date)) {
           ledger.harvestSingle(position, date, close);
         }
-      } catch (RuntimeException e) {
+      } catch (BusinessException e) {
         skippedRounds.add(new SkippedRound(candle.date(), SkipReason.CALCULATION_ERROR));
         log.warn("{} {} 매매 계산 실패, 사고팔지 않음: {}", label(), candle.date(), e.getMessage());
       }

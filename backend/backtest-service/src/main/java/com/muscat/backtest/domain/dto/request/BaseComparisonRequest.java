@@ -1,5 +1,6 @@
 package com.muscat.backtest.domain.dto.request;
 
+import com.muscat.backtest.common.constants.BacktestConstants.Money;
 import com.muscat.backtest.common.enums.type.ComparisonType;
 import com.muscat.backtest.common.enums.type.PeriodEnd;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -59,4 +60,9 @@ public abstract class BaseComparisonRequest {
   private PeriodEnd periodEnd;
 
   public abstract ComparisonType getComparisonType();
+
+  // 비우면 미국 원천징수 15%
+  public BigDecimal getDividendTaxRate() {
+    return dividendTaxRate != null ? dividendTaxRate : Money.DEFAULT_DIVIDEND_TAX_RATE;
+  }
 }

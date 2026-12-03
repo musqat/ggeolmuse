@@ -83,6 +83,7 @@ export const useSimpleMode = (shared: SharedModeProps): ModeController => {
           ...(await backtestApi.runSimulation(request)).data,
           mode: 'simple' as const,
         }),
+        mode: 'simple',
         historyType: 'STRATEGY_SIMULATION',
         params: request,
         fxMode: options.fxMode,

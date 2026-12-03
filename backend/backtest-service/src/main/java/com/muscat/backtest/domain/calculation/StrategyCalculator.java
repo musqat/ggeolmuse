@@ -20,7 +20,7 @@ public class StrategyCalculator {
     List<StrategyTransaction> transactions,
     BigDecimal totalInvested,
     BigDecimal totalShares,
-    BigDecimal totalFxRateSum,
+    BigDecimal totalUsdBought,
     StockPriceDto currentPrice,
     FxRateDto currentFxRate,
     BigDecimal totalDividends,
@@ -31,7 +31,7 @@ public class StrategyCalculator {
     boolean traded = transactions.stream().anyMatch(tx -> tx.isSell() || tx.getCashUsed() != null);
     BigDecimal averagePrice = traded
       ? holdingAverage(transactions)
-      : BacktestCalculationUtils.calculateAveragePrice(totalInvested, totalFxRateSum, totalShares);
+      : BacktestCalculationUtils.calculateAveragePrice(totalUsdBought, totalShares);
     BigDecimal cashBalance = transactions.stream()
       .map(StrategyTransaction::cashChange)
       .reduce(BigDecimal.ZERO, BigDecimal::add);
@@ -40,7 +40,7 @@ public class StrategyCalculator {
       .filter(java.util.Objects::nonNull)
       .reduce(BigDecimal.ZERO, BigDecimal::add);
     BigDecimal averageFxRate = BacktestCalculationUtils.calculateAverageFxRate(
-      totalFxRateSum, totalInvested);
+      totalInvested, totalUsdBought);
 
     BigDecimal currentValue = MoneyUtils.multiply(totalShares, currentPrice.currentPrice());
     currentValue = MoneyUtils.roundUsd(currentValue);

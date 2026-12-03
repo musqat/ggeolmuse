@@ -11,8 +11,8 @@ describe('로컬 백테스트 기록', () => {
     expect(getLocalBacktestHistory()).toEqual([])
   })
 
-  it('새 기록을 맨 앞에 두고 요청 값은 JSON 문자열로 저장한다', () => {
-    saveLocalBacktestHistory('STRATEGY_SIMULATION', { symbol: 'AAPL' }, 'auto')
+  it('새 기록을 맨 앞에 두고 요청 값은 JSON 문자열로, 모드는 그대로 저장한다', () => {
+    saveLocalBacktestHistory('STRATEGY_SIMULATION', { symbol: 'AAPL' }, 'auto', 'DCA')
     saveLocalBacktestHistory('INVESTMENT_ANALYSIS', { symbol: 'MSFT' }, 'manual')
 
     const [latest, first] = getLocalBacktestHistory()
@@ -20,7 +20,7 @@ describe('로컬 백테스트 기록', () => {
     expect(latest).toMatchObject({ userId: 'local', backtestType: 'INVESTMENT_ANALYSIS', fxRateMode: 'manual' })
     expect(JSON.parse(latest.requestParams)).toEqual({ symbol: 'MSFT' })
     expect(latest.backtestId).toMatch(/^local_\d+_/)
-    expect(first).toMatchObject({ backtestType: 'STRATEGY_SIMULATION', fxRateMode: 'auto' })
+    expect(first).toMatchObject({ backtestType: 'STRATEGY_SIMULATION', backtestMode: 'DCA', fxRateMode: 'auto' })
   })
 
   it('50개를 넘으면 오래된 것부터 버린다', () => {

@@ -141,7 +141,7 @@ class StrategyRequestJsonTest {
   }
 
   @Test
-  @DisplayName("이동평균 교차 · 밴드 · 포트폴리오 줄 전략은 체결 시점을 이력 JSON 에 저장하고 다시 읽으며 비우면 신호 난 날 종가로 본다")
+  @DisplayName("이동평균 교차 · 밴드 · 포트폴리오 줄 전략은 체결 시점을 이력 JSON 에 저장하고 다시 읽으며 비우면 다음 거래일 시가로 본다")
   void executionTimingSaved() throws Exception {
     MaCrossStrategyRequest maCross = maCross();
     maCross.setExecutionTiming(ExecutionTiming.NEXT_DAY_OPEN);
@@ -155,7 +155,31 @@ class StrategyRequestJsonTest {
       .getExecutionTiming()).isEqualTo(ExecutionTiming.SAME_DAY_CLOSE);
     assertThat(objectMapper.readValue(objectMapper.writeValueAsString(line), PortfolioStrategy.class).executionTiming())
       .isEqualTo(ExecutionTiming.NEXT_DAY_OPEN);
-    assertThat(ExecutionTiming.orSameDayClose(maCross().getExecutionTiming())).isEqualTo(ExecutionTiming.SAME_DAY_CLOSE);
+    assertThat(ExecutionTiming.orDefault(maCross().getExecutionTiming())).isEqualTo(ExecutionTiming.NEXT_DAY_OPEN);
+    assertThat(ExecutionTiming.nextDayOpen(null)).isTrue();
+    PortfolioAsset bandLine = new PortfolioAsset("AAPL", BigDecimal.ONE, null, null, null,
+      new PortfolioStrategy(PortfolioStrategyType.MA_BAND, null, null, 100, null, null, null), null);
+    PortfolioAsset holdLine = new PortfolioAsset("AAPL", BigDecimal.ONE, null, null, null,
+      new PortfolioStrategy(PortfolioStrategyType.LUMP_SUM, null, null, null, null, null, null), null);
+    assertThat(bandLine.withResolvedTiming().strategy().executionTiming()).isEqualTo(ExecutionTiming.NEXT_DAY_OPEN);
+    assertThat(holdLine.withResolvedTiming().strategy().executionTiming()).isNull();
+    assertThat(ExecutionTiming.nextDayOpen(ExecutionTiming.SAME_DAY_CLOSE)).isFalse();
+  }
+
+  @Test
+  @DisplayName("배당 세율을 비우거나 null 로 보내면 미국 원천징수 15%, 0 이면 떼지 않는다(전략 · 비교 · 포트폴리오 요청)")
+  void dividendTaxDefaultsToUsWithholding() throws Exception {
+    assertThat(objectMapper.readValue("{\"symbol\":\"AAPL\"}", MaCrossStrategyRequest.class).getDividendTaxRate())
+      .isEqualByComparingTo("0.15");
+    assertThat(objectMapper.readValue("{\"symbol\":\"AAPL\",\"dividendTaxRate\":null}", DcaStrategyRequest.class)
+      .getDividendTaxRate()).isEqualByComparingTo("0.15");
+    assertThat(objectMapper.readValue("{\"symbol\":\"AAPL\",\"dividendTaxRate\":0}", ConditionalStrategyRequest.class)
+      .getDividendTaxRate()).isEqualByComparingTo("0");
+    assertThat(objectMapper.readValue("{}", SymbolComparisonRequest.class).getDividendTaxRate())
+      .isEqualByComparingTo("0.15");
+    assertThat(objectMapper.readValue("{}", PortfolioRequest.class).getDividendTaxRate()).isEqualByComparingTo("0.15");
+    assertThat(objectMapper.writeValueAsString(objectMapper.readValue("{}", SimulationRequest.class)))
+      .contains("\"dividendTaxRate\":0.15");
   }
 
   @Test

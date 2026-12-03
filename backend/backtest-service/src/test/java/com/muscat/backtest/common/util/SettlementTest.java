@@ -40,6 +40,26 @@ class SettlementTest {
   }
 
   @Test
+  @DisplayName("2017-09-05 전은 셋째 미국 거래일이라 2017-09-01 은 노동절을 건너 9월 7일, 2017-09-05 는 둘째 거래일 9월 7일이다")
+  void tPlusThreeBeforeSeptember2017() {
+    assertThat(Settlement.date(LocalDate.of(2017, 9, 1))).isEqualTo(LocalDate.of(2017, 9, 7));
+    assertThat(Settlement.date(LocalDate.of(2017, 9, 5))).isEqualTo(LocalDate.of(2017, 9, 7));
+  }
+
+  @Test
+  @DisplayName("T+3 시기의 2016-12-27 은 한국 연말 휴장 12월 30일에 닿아 2017-01-02 이다")
+  void tPlusThreeRollsOverKoreaYearEndClosure() {
+    assertThat(Settlement.date(LocalDate.of(2016, 12, 27))).isEqualTo(LocalDate.of(2017, 1, 2));
+  }
+
+  @Test
+  @DisplayName("1995-06-07 전은 다섯째 미국 거래일이라 1995-06-06 은 6월 13일, 1995-06-07 은 셋째 거래일 6월 12일이다")
+  void tPlusFiveBeforeJune1995() {
+    assertThat(Settlement.date(LocalDate.of(1995, 6, 6))).isEqualTo(LocalDate.of(1995, 6, 13));
+    assertThat(Settlement.date(LocalDate.of(1995, 6, 7))).isEqualTo(LocalDate.of(1995, 6, 12));
+  }
+
+  @Test
   @DisplayName("주말은 건너뛰어 금요일에 판 거래의 결제일은 다음 월요일이다")
   void skipsWeekend() {
     assertThat(Settlement.date(LocalDate.of(2025, 6, 13))).isEqualTo(LocalDate.of(2025, 6, 16));

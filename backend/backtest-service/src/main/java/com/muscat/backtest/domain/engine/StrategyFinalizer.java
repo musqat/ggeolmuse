@@ -60,11 +60,12 @@ public final class StrategyFinalizer {
     }
   }
 
-  // 마무리 계산에 쓰는 요청 값(종목 · 기간 · 수동 환율 · 배당 재투자 · 세율 · 수수료 · 기간 끝 · 연말 정리)
+  // 마무리 계산에 쓰는 요청 값(종목 · 기간 · 오늘 · 수동 환율 · 배당 재투자 · 세율 · 수수료 · 기간 끝 · 연말 정리)
   public record Settings(
     String symbol,
     LocalDate requestStart,
     LocalDate valuationDate,
+    LocalDate today,
     BigDecimal manualCurrentFxRate,
     BigDecimal manualPurchaseFxRate,
     boolean reinvestEnabled,
@@ -75,8 +76,8 @@ public final class StrategyFinalizer {
 
     // 요청 공통 옵션으로 만든 설정(배당 재투자 · 연말 정리는 전략마다 정함)
     public static <R extends RequestOptions & StrategyRequest> Settings of(
-      R request, LocalDate valuationDate, boolean reinvestEnabled, boolean yearEndHarvest) {
-      return new Settings(request.getSymbol(), request.getStartDate(), valuationDate, request.getCurrentFxRate(),
+      R request, LocalDate valuationDate, LocalDate today, boolean reinvestEnabled, boolean yearEndHarvest) {
+      return new Settings(request.getSymbol(), request.getStartDate(), valuationDate, today, request.getCurrentFxRate(),
         request.getPurchaseFxRate(), reinvestEnabled, request.getDividendTaxRate(), request.getPeriodEnd(),
         request.getTradingFeeRate(), yearEndHarvest);
     }
@@ -93,6 +94,7 @@ public final class StrategyFinalizer {
     String symbol = settings.symbol();
     LocalDate requestStart = settings.requestStart();
     LocalDate valuationDate = settings.valuationDate();
+    LocalDate today = settings.today();
     BigDecimal manualCurrentFxRate = settings.manualCurrentFxRate();
     BigDecimal manualPurchaseFxRate = settings.manualPurchaseFxRate();
     boolean reinvestEnabled = settings.reinvestEnabled();
@@ -102,11 +104,11 @@ public final class StrategyFinalizer {
     boolean yearEndHarvest = settings.yearEndHarvest();
 
     StockPriceDto currentPrice = BacktestDataUtils.getPriceAt(
-      marketData, symbol, valuationDate);
+      marketData, symbol, valuationDate, today);
 
     FxRateDto currentFxRate = manualCurrentFxRate != null
       ? new FxRateDto(valuationDate, manualCurrentFxRate)
-      : BacktestDataUtils.getFxRateAt(marketData, valuationDate);
+      : BacktestDataUtils.getFxRateAt(marketData, valuationDate, today);
     if (transactions.isEmpty()) {
       return empty(transactions, currentPrice, currentFxRate);
     }
@@ -121,10 +123,8 @@ public final class StrategyFinalizer {
       .map(StrategyTransaction::getAmount)
       .reduce(BigDecimal.ZERO, BigDecimal::add);
 
-    // 가중평균 환율 합계 = Σ(투자금액 × 환율)
-    BigDecimal totalFxRateSum = transactions.stream()
-      .map(t -> t.getFxRate().multiply(t.getAmount()))
-      .reduce(BigDecimal.ZERO, BigDecimal::add);
+    // 투자금으로 사들인 달러 합(평균 환율 = 투자금 합 ÷ 이 값)
+    BigDecimal totalUsdBought = BacktestCalculationUtils.totalUsdBought(transactions);
 
     NavigableSet<LocalDate> harvestDates = yearEndHarvest
       ? YearEndHarvest.dates(priceMap, requestStart, valuationDate)
@@ -136,7 +136,7 @@ public final class StrategyFinalizer {
     };
     BigDecimal dividendsReinvested = DividendReinvestor.reinvest(
       marketData, dividendHistory, transactions, symbol,
-      firstPurchaseDate, reinvestEnabled, dividendTaxRate, manualPurchaseFxRate, currentFxRate.rate(), harvestBefore);
+      firstPurchaseDate, reinvestEnabled, dividendTaxRate, manualPurchaseFxRate, currentFxRate.rate(), today, harvestBefore);
     if (yearEndHarvest) {
       harvestBefore.accept(valuationDate.plusDays(1));
       transactions.sort(Comparator.comparing(StrategyTransaction::tradedOn));
@@ -155,7 +155,7 @@ public final class StrategyFinalizer {
       dividendHistory, transactions, firstPurchaseDate, valuationDate);
 
     StrategyCalculationResult calculation = StrategyCalculator.calculate(
-        transactions, totalInvested, totalShares, totalFxRateSum, currentPrice, currentFxRate,
+        transactions, totalInvested, totalShares, totalUsdBought, currentPrice, currentFxRate,
         totalDividends, dividendsReinvested, dividendTaxRate).toBuilder()
       .dividendsUnavailable(dividendHistory.isUnavailable())
       .build();

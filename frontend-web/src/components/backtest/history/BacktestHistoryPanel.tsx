@@ -2,6 +2,7 @@ import React from 'react';
 import { RotateCcw, Clock } from 'lucide-react';
 import type { BacktestHistoryDto } from '../../../services/api';
 import { formatSavedDate } from '../shared/backtestDisplay';
+import { HISTORY_MODE_LABEL } from './historyMode';
 
 interface BacktestHistoryPanelProps {
   historyData: BacktestHistoryDto[];
@@ -19,7 +20,7 @@ const portfolioSymbols = (assets: unknown[]) =>
     .filter((symbol): symbol is string => typeof symbol === "string")
     .join(",");
 
-// 신호 난 날 종가로 체결한 이동평균 · 밴드 기록의 전략 타입 뒤 글(체결 시점이 비면 신호 난 날 종가, 포트폴리오는 그 줄 수, 아니면 빈 글)
+// 신호 난 날 종가로 체결한 이동평균 · 밴드 기록의 전략 타입 뒤 글(체결 시점이 빈 옛 기록은 신호 난 날 종가, 포트폴리오는 그 줄 수, 아니면 빈 글)
 const sameDayCloseText = (params: Record<string, unknown>, assets: unknown, signal: boolean) => {
   if (Array.isArray(assets)) {
     const count = assets.filter((asset) => {
@@ -92,10 +93,12 @@ export const BacktestHistoryPanel: React.FC<BacktestHistoryPanelProps> = ({
                   // 포트폴리오 종목 줄(종목 · 금액 객체 목록)
                   const assets: unknown = (params as Record<string, unknown>).assets;
 
-                  // 파라미터를 기반으로 상세 백테스트 유형 결정
+                  // 기록의 모드, 모드가 없는 옛 기록은 파라미터로 상세 백테스트 유형 결정
                   let backtestTypeLabel: string = history.backtestType;
 
-                  if (history.backtestType === "STRATEGY_SIMULATION") {
+                  if (history.backtestMode && HISTORY_MODE_LABEL[history.backtestMode]) {
+                    backtestTypeLabel = HISTORY_MODE_LABEL[history.backtestMode];
+                  } else if (history.backtestType === "STRATEGY_SIMULATION") {
                     // 전략별 파라미터를 확인하여 유형 결정
                     if (Array.isArray(assets)) {
                       backtestTypeLabel = "포트폴리오";

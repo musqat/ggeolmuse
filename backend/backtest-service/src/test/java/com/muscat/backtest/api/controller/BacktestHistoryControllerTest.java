@@ -9,6 +9,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.muscat.backtest.common.enums.type.BacktestMode;
 import com.muscat.backtest.common.enums.type.BacktestType;
 import com.muscat.backtest.common.exception.GlobalExceptionHandler;
 import com.muscat.backtest.config.SecurityConfig;
@@ -60,7 +61,7 @@ class BacktestHistoryControllerTest {
   }
 
   private static BacktestHistoryDto history() {
-    return new BacktestHistoryDto(1L, USER, BacktestType.COMPARISON, "{}", "auto", LocalDateTime.of(2024, 5, 1, 9, 30));
+    return new BacktestHistoryDto(1L, USER, BacktestType.COMPARISON, BacktestMode.SIMPLE, "{}", "auto", LocalDateTime.of(2024, 5, 1, 9, 30));
   }
 
   @Test
@@ -80,7 +81,8 @@ class BacktestHistoryControllerTest {
     mockMvc.perform(get(BASE).header(HttpHeaders.AUTHORIZATION, "Bearer " + TOKEN)
         .param("page", "2").param("size", "5"))
       .andExpect(status().isOk())
-      .andExpect(jsonPath("$.content[0].backtestType").value("COMPARISON"));
+      .andExpect(jsonPath("$.content[0].backtestType").value("COMPARISON"))
+      .andExpect(jsonPath("$.content[0].backtestMode").value("SIMPLE"));
 
     verify(backtestHistoryService).getUserBacktestHistory(USER, PageRequest.of(2, 5));
   }

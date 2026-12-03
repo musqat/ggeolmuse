@@ -32,6 +32,7 @@ import com.muscat.backtest.domain.port.MarketDataPort;
 import com.muscat.backtest.domain.dto.market.DividendDto;
 import com.muscat.backtest.domain.dto.market.FxRateDto;
 import com.muscat.commonlib.dto.OHLCPriceDto;
+import java.time.Clock;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.Arrays;
@@ -63,7 +64,7 @@ class PortfolioEngineTest {
 
   @BeforeEach
   void setUp() {
-    engine = new PortfolioEngine(marketData);
+    engine = new PortfolioEngine(marketData, Clock.systemDefaultZone());
     lenient().when(marketData.defaultFxRate()).thenReturn(new BigDecimal("1350"));
     lenient().when(marketData.getDividendHistory(anyString(), anyString(), anyString())).thenReturn(List.of());
   }
@@ -122,13 +123,14 @@ class PortfolioEngineTest {
 
   // 이동평균 교차(짧은 · 긴 기간)
   private static PortfolioStrategy cross(int shortWindow, int longWindow) {
-    return new PortfolioStrategy(PortfolioStrategyType.MA_CROSS, shortWindow, longWindow, null, null, null, null);
+    return new PortfolioStrategy(PortfolioStrategyType.MA_CROSS, shortWindow, longWindow, null, null, null,
+      ExecutionTiming.SAME_DAY_CLOSE);
   }
 
   // 이동평균 밴드(평균 기간 · 위 · 아래 비율)
   private static PortfolioStrategy band(int window, String upperRate, String lowerRate) {
     return new PortfolioStrategy(PortfolioStrategyType.MA_BAND, null, null, window, new BigDecimal(upperRate),
-      new BigDecimal(lowerRate), null);
+      new BigDecimal(lowerRate), ExecutionTiming.SAME_DAY_CLOSE);
   }
 
   // 시작일 전 3거래일 · 3월 4일 10 달러, 3월 5일 골든 크로스(12.5) · 3월 7일 데드 크로스(7.5)인 짧은 2 · 긴 3 거래일 일봉 앞부분
@@ -145,7 +147,7 @@ class PortfolioEngineTest {
 
   // 시작일 ~ 종료일 · 매수 · 현재 환율 1300 고정 · 수수료 없음
   private static PortfolioRequest.PortfolioRequestBuilder request(LocalDate end, PortfolioAsset... assets) {
-    return PortfolioRequest.builder().startDate(START).endDate(end).assets(List.of(assets))
+    return PortfolioRequest.builder().dividendTaxRate(BigDecimal.ZERO).startDate(START).endDate(end).assets(List.of(assets))
       .purchaseFxRate(FX).currentFxRate(FX);
   }
 
@@ -341,7 +343,7 @@ class PortfolioEngineTest {
       prices("AAA", candle("AAA", day(0), "10"), candle("AAA", day(1), "10"));
       given(marketData.getBulkFxRates(any())).willReturn(Map.of());
 
-      PortfolioEngine.Result result = engine.run(PortfolioRequest.builder().startDate(START).endDate(day(6))
+      PortfolioEngine.Result result = engine.run(PortfolioRequest.builder().dividendTaxRate(BigDecimal.ZERO).startDate(START).endDate(day(6))
         .assets(List.of(asset("AAA", "130000"))).method(PortfolioMethod.DCA).firstPurchaseDate(day(5))
         .periodEnd(PeriodEnd.SELL_AT_END).build());
 
@@ -698,7 +700,7 @@ class PortfolioEngineTest {
       given(marketData.getBulkFxRates(any())).willReturn(Map.of(day(0).toString(), FX, day(1).toString(), FX,
         day(2).toString(), FX, day(4).toString(), FX));
       given(marketData.getFxRate(day(4).toString())).willReturn(new FxRateDto(day(4), FX));
-      PortfolioRequest.PortfolioRequestBuilder request = PortfolioRequest.builder().startDate(START).endDate(day(4))
+      PortfolioRequest.PortfolioRequestBuilder request = PortfolioRequest.builder().dividendTaxRate(BigDecimal.ZERO).startDate(START).endDate(day(4))
         .assets(List.of(planned("AAA", "1300000", null, cross(2, 3))));
 
       assertThat(engine.run(request.build()).defaultFxDates()).isEmpty();
@@ -741,7 +743,7 @@ class PortfolioEngineTest {
         saturday.toString(), new BigDecimal("1320"), monday.toString(), new BigDecimal("1340")));
       given(marketData.getFxRate(monday.toString())).willReturn(new FxRateDto(monday, new BigDecimal("1340")));
 
-      PortfolioEngine.Result result = engine.run(PortfolioRequest.builder().startDate(START).endDate(monday)
+      PortfolioEngine.Result result = engine.run(PortfolioRequest.builder().dividendTaxRate(BigDecimal.ZERO).startDate(START).endDate(monday)
         .assets(List.of(asset("AAA", "1300000"))).reinvestDividends(true).build());
 
       StrategyTransaction reinvestment = result.transactions().get(1);
@@ -845,7 +847,7 @@ class PortfolioEngineTest {
         new BigDecimal("1400")));
       given(marketData.getFxRate(day(2).toString())).willReturn(new FxRateDto(day(2), new BigDecimal("1400")));
 
-      PortfolioEngine.Result result = engine.run(PortfolioRequest.builder().startDate(START).endDate(day(2))
+      PortfolioEngine.Result result = engine.run(PortfolioRequest.builder().dividendTaxRate(BigDecimal.ZERO).startDate(START).endDate(day(2))
         .assets(List.of(asset("AAA", "1300000"), asset("BBB", "1350000"))).build());
 
       assertThat(result.transactions()).extracting(tx -> tuple(tx.getSymbol(), plain(tx.getFxRate()), plain(tx.getShares())))
@@ -975,7 +977,7 @@ class PortfolioEngineTest {
         APR1.toString(), new BigDecimal("1400"), APR2.toString(), new BigDecimal("1450")));
       given(marketData.getFxRate(april3.toString())).willReturn(new FxRateDto(april3, new BigDecimal("1500")));
 
-      PortfolioEngine.Result result = engine.run(PortfolioRequest.builder().startDate(START).endDate(april3)
+      PortfolioEngine.Result result = engine.run(PortfolioRequest.builder().dividendTaxRate(BigDecimal.ZERO).startDate(START).endDate(april3)
         .assets(List.of(asset("AAA", "1300000"), asset("BBB", "1300000"))).rebalance(PortfolioRebalance.MONTHLY)
         .periodEnd(PeriodEnd.SELL_AT_END).build());
 
@@ -1051,7 +1053,7 @@ class PortfolioEngineTest {
       // 4월 1일 · 2일 환율 없음
       given(marketData.getBulkFxRates(any())).willReturn(Map.of(START.toString(), FX));
       given(marketData.getFxRate(april3.toString())).willReturn(new FxRateDto(april3, new BigDecimal("1500")));
-      PortfolioRequest.PortfolioRequestBuilder request = PortfolioRequest.builder().startDate(START).endDate(april3)
+      PortfolioRequest.PortfolioRequestBuilder request = PortfolioRequest.builder().dividendTaxRate(BigDecimal.ZERO).startDate(START).endDate(april3)
         .assets(List.of(asset("AAA", "1300000"), asset("BBB", "1300000"))).rebalance(PortfolioRebalance.MONTHLY)
         .periodEnd(PeriodEnd.SELL_AT_END);
 

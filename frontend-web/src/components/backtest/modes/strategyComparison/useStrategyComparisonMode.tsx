@@ -195,6 +195,7 @@ export const useStrategyComparisonMode = (shared: SharedModeProps): ModeControll
           ...(await backtestApi.compareStrategies(request)).data,
           mode: 'compare-strategies' as const,
         }),
+        mode: 'compare-strategies',
         historyType: 'COMPARISON',
         params: request,
         fxMode: options.fxMode,

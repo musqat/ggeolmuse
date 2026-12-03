@@ -43,6 +43,7 @@ class ResponseMapperTest {
   private static final String SYMBOL = "AAPL";
   private static final LocalDate START = LocalDate.of(2024, 1, 1);
   private static final LocalDate END = LocalDate.of(2024, 9, 18);
+  private static final LocalDate VALUED = LocalDate.of(2024, 9, 30);
   // 못 산 회차 없음
   private static final List<SkippedRound> NONE = List.of();
 
@@ -524,14 +525,14 @@ class ResponseMapperTest {
     }
 
     @Test
-    @DisplayName("요청 값은 그대로 옮긴다")
+    @DisplayName("요청 값과 받은 평가일은 그대로 옮긴다")
     void 요청_전달() {
       SimulationResponse result = simulate(BigDecimal.TEN, null, null, null, null, null);
 
       assertThat(result.getSymbol()).isEqualTo(SYMBOL);
       assertThat(result.getPurchaseDate()).isEqualTo(START);
       assertThat(result.getInvestmentAmount()).isEqualByComparingTo("1000000");
-      assertThat(result.getCurrentDate()).isEqualTo(LocalDate.now());
+      assertThat(result.getCurrentDate()).isEqualTo(VALUED);
     }
 
     private SimulationResponse simulate(
@@ -578,7 +579,7 @@ class ResponseMapperTest {
         optimalSellPrice,
         optimalReturnPercent);
 
-      return mapper.toSimulationResponse(request, calculation, timing);
+      return mapper.toSimulationResponse(request, calculation, timing, VALUED);
     }
   }
 

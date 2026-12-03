@@ -5,6 +5,7 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.BDDMockito.given;
 
 import com.muscat.backtest.common.enums.response.BacktestResponse;
+import com.muscat.backtest.config.ClockConfig;
 import com.muscat.backtest.common.exception.BacktestException;
 import com.muscat.backtest.domain.dto.request.ConditionalStrategyRequest;
 import com.muscat.backtest.domain.dto.request.DcaStrategyRequest;
@@ -32,7 +33,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
 // 전략이 서킷 브레이커 · 재시도가 걸린 래퍼로 시세를 받는지(재시도 예외 목록은 설정 리포와 같게)
 @SpringBootTest(classes = {MarketDataClientWrapper.class, DCAStrategy.class, ConditionalPurchaseStrategy.class,
-  ResponseMapper.class}, properties = {
+  ResponseMapper.class, ClockConfig.class}, properties = {
   "resilience4j.retry.instances.marketDataService.maxAttempts=2",
   "resilience4j.retry.instances.marketDataService.waitDuration=10ms",
   "resilience4j.retry.instances.marketDataService.retryExceptions[0]=feign.FeignException$FeignServerException",

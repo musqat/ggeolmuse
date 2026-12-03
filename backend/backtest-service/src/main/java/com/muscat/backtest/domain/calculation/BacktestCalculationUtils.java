@@ -46,33 +46,28 @@ public final class BacktestCalculationUtils {
       .divide(stockPrice, 8, HALF_UP);
   }
 
-  // 평균 매수가(USD, totalFxRateSum 은 Σ(투자금액 × 환율)이라 가중평균 환율로 바꿔 나눔)
-  public static BigDecimal calculateAveragePrice(BigDecimal totalInvestment,
-                                                 BigDecimal totalFxRateSum, BigDecimal totalShares) {
-    if (totalInvestment == null || totalFxRateSum == null || totalShares == null) {
+  // 평균 매수가(USD, 사들인 달러 합 ÷ 주식수)
+  public static BigDecimal calculateAveragePrice(BigDecimal totalUsdBought, BigDecimal totalShares) {
+    if (totalUsdBought == null || totalShares == null || Decimals.isZero(totalShares)) {
       throw new BacktestException(BacktestResponse.AVERAGE_PRICE_CALCULATION_ERROR);
     }
-    if (Decimals.isZero(totalFxRateSum) || Decimals.isZero(totalShares)) {
-      throw new BacktestException(BacktestResponse.AVERAGE_PRICE_CALCULATION_ERROR);
-    }
-
-    BigDecimal averageFxRate = calculateAverageFxRate(totalFxRateSum, totalInvestment);
-
-    return totalInvestment
-      .divide(averageFxRate, 8, HALF_UP)
-      .divide(totalShares, 8, HALF_UP);
+    return totalUsdBought.divide(totalShares, 8, HALF_UP);
   }
 
-  // 투자금액 가중평균 환율(Σ(투자금액 × 환율) ÷ Σ투자금액)
-  public static BigDecimal calculateAverageFxRate(BigDecimal totalFxRateSum, BigDecimal totalInvested) {
-    if (totalFxRateSum == null) {
+  // 평균 환율(투자한 원화 합 ÷ 그 원화로 사들인 달러 합)
+  public static BigDecimal calculateAverageFxRate(BigDecimal totalInvested, BigDecimal totalUsdBought) {
+    if (totalInvested == null || !Decimals.isPositive(totalInvested)
+      || totalUsdBought == null || !Decimals.isPositive(totalUsdBought)) {
       throw new BacktestException(BacktestResponse.FX_CONVERSION_ERROR);
     }
-    if (totalInvested == null || !Decimals.isPositive(totalInvested)) {
-      throw new BacktestException(BacktestResponse.FX_CONVERSION_ERROR);
-    }
+    return totalInvested.divide(totalUsdBought, USD_SCALE, HALF_UP);
+  }
 
-    return totalFxRateSum.divide(totalInvested, USD_SCALE, HALF_UP);
+  // 투자금으로 사들인 달러 합(Σ 투자금액 ÷ 그날 환율)
+  public static BigDecimal totalUsdBought(List<StrategyTransaction> transactions) {
+    return transactions.stream()
+      .map(t -> t.getAmount().divide(t.getFxRate(), 8, HALF_UP))
+      .reduce(BigDecimal.ZERO, BigDecimal::add);
   }
 
   // 리스트의 중간값
@@ -233,6 +228,9 @@ public final class BacktestCalculationUtils {
                                                 BigDecimal feeRate) {
     if (feeRate == null || !Decimals.isPositive(feeRate)) {
       return BigDecimal.ZERO;
+    }
+    if (fxRate == null || Decimals.isZero(fxRate)) {
+      throw new BacktestException(BacktestResponse.FX_CONVERSION_ERROR);
     }
     return investmentAmount.divide(fxRate, 8, HALF_UP).multiply(feeRate)
       .setScale(USD_SCALE, HALF_UP);

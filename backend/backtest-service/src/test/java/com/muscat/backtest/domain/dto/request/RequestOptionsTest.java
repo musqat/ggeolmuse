@@ -12,7 +12,7 @@ import org.junit.jupiter.api.Test;
 class RequestOptionsTest {
 
   @Test
-  @DisplayName("적립식 · 조건부 · 이동평균 교차 · 밴드 · 시뮬레이션 요청은 빌더 · 기본 생성자 모두 재투자 끔 · 수수료율 0 · 원천징수 0 이고 나머지 공통 옵션은 비움")
+  @DisplayName("적립식 · 조건부 · 이동평균 교차 · 밴드 · 시뮬레이션 요청은 빌더 · 기본 생성자 모두 재투자 끔 · 수수료율 0 · 원천징수 15% 이고 나머지 공통 옵션은 비움")
   void sharedDefaults() {
     List<RequestOptions> requests = List.of(DcaStrategyRequest.builder().build(),
       ConditionalStrategyRequest.builder().build(), MaCrossStrategyRequest.builder().build(),
@@ -23,7 +23,7 @@ class RequestOptionsTest {
     for (RequestOptions request : requests) {
       assertThat(request.getReinvestDividends()).as(request.getClass().getSimpleName()).isFalse();
       assertThat(request.getTradingFeeRate()).as(request.getClass().getSimpleName()).isEqualTo(BigDecimal.ZERO);
-      assertThat(request.getDividendTaxRate()).as(request.getClass().getSimpleName()).isEqualTo(BigDecimal.ZERO);
+      assertThat(request.getDividendTaxRate()).as(request.getClass().getSimpleName()).isEqualByComparingTo("0.15");
       assertThat(List.of(request.getPurchaseFxRate() == null, request.getCurrentFxRate() == null,
         request.getCapitalGainsTax() == null, request.getPeriodEnd() == null, request.getYearEndHarvest() == null))
         .as(request.getClass().getSimpleName()).containsOnly(true);

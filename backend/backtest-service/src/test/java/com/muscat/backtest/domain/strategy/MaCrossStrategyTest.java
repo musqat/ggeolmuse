@@ -34,6 +34,7 @@ import com.muscat.backtest.domain.port.MarketDataPort;
 import com.muscat.backtest.domain.dto.market.FxRateDto;
 import com.muscat.commonlib.dto.OHLCPriceDto;
 import com.muscat.commonlib.dto.StockPriceDto;
+import java.time.Clock;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -76,7 +77,7 @@ class MaCrossStrategyTest {
 
   @BeforeEach
   void setUp() {
-    strategy = new MaCrossStrategy(marketDataClient, responseMapper);
+    strategy = new MaCrossStrategy(marketDataClient, responseMapper, Clock.systemDefaultZone());
     lenient().when(marketDataClient.defaultFxRate()).thenReturn(new BigDecimal("1300"));
   }
 
@@ -116,6 +117,7 @@ class MaCrossStrategyTest {
       .startDate(START).endDate(START.plusDays(days))
       .investmentAmount(new BigDecimal("1300000"))
       .shortWindow(2).longWindow(3)
+      .executionTiming(ExecutionTiming.SAME_DAY_CLOSE)
       .purchaseFxRate(new BigDecimal("1300"));
   }
 
@@ -1146,11 +1148,13 @@ class MaCrossStrategyTest {
     }
 
     @Test
-    @DisplayName("체결 시점을 비우면 응답에 신호 난 날 종가로 싣는다")
-    void defaultsToSameDayClose() {
+    @DisplayName("체결 시점을 비우면 다음 거래일 시가로 체결하고 응답 · 저장할 요청에 그 값을 싣는다")
+    void defaultsToNextDayOpen() {
       stubMarket(crossing());
+      MaCrossStrategyRequest request = request(7).executionTiming(null).build();
 
-      assertThat(strategy.execute(request(7).build()).getExecutionTiming()).isEqualTo(ExecutionTiming.SAME_DAY_CLOSE);
+      assertThat(strategy.execute(request).getExecutionTiming()).isEqualTo(ExecutionTiming.NEXT_DAY_OPEN);
+      assertThat(request.getExecutionTiming()).isEqualTo(ExecutionTiming.NEXT_DAY_OPEN);
     }
 
     @Test

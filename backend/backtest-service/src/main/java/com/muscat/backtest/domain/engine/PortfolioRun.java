@@ -21,6 +21,7 @@ import com.muscat.backtest.common.util.PriceLookup;
 import com.muscat.backtest.domain.dto.request.PortfolioRequest;
 import com.muscat.backtest.domain.dto.response.DailyValue;
 import com.muscat.backtest.domain.model.StrategyTransaction;
+import com.muscat.backtest.domain.strategy.SignalAction;
 import com.muscat.backtest.domain.strategy.SignalHolding;
 import com.muscat.backtest.domain.strategy.SignalOrder;
 import com.muscat.backtest.domain.strategy.TakeProfitStopLoss;
@@ -235,20 +236,14 @@ final class PortfolioRun {
     if (line.signal == null) {
       return;
     }
-    boolean holding = line.holding.held();
-    if (holding && !wanted) {
-      if (line.nextOpen) {
-        line.order = new SignalOrder(date, false);
-      } else {
-        sell(line, line.holding.shares(), line.holding.cost(), line.lastClose, TradeReason.STRATEGY_SELL,
-          line.signal.sellTrigger(), date);
-      }
-    } else if (!holding && wanted && (line.share == null || line.share.signum() > 0)) {
-      if (line.nextOpen) {
-        line.order = new SignalOrder(date, true);
-      } else {
-        buyOnSignal(line, date, date, line.lastClose);
-      }
+    SignalAction action = SignalAction.of(line.holding.held(), wanted, line.share == null || line.share.signum() > 0,
+      line.nextOpen);
+    line.order = action.order(date);
+    if (action == SignalAction.SELL_NOW) {
+      sell(line, line.holding.shares(), line.holding.cost(), line.lastClose, TradeReason.STRATEGY_SELL,
+        line.signal.sellTrigger(), date);
+    } else if (action == SignalAction.BUY_NOW) {
+      buyOnSignal(line, date, date, line.lastClose);
     }
   }
 

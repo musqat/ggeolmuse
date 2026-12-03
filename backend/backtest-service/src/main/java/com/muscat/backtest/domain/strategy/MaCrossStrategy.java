@@ -1,5 +1,6 @@
 package com.muscat.backtest.domain.strategy;
 
+import java.time.Clock;
 import com.muscat.backtest.common.enums.type.StrategyType;
 import com.muscat.backtest.domain.validation.BacktestRequestValidator;
 import com.muscat.backtest.domain.dto.request.MaCrossStrategyRequest;
@@ -12,8 +13,8 @@ import org.springframework.stereotype.Component;
 @Component
 public class MaCrossStrategy extends SignalStrategy<MaCrossStrategyRequest> {
 
-  public MaCrossStrategy(MarketDataPort marketData, ResponseMapper responseMapper) {
-    super(marketData, responseMapper, MaCrossStrategyRequest.class);
+  public MaCrossStrategy(MarketDataPort marketData, ResponseMapper responseMapper, Clock clock) {
+    super(marketData, responseMapper, MaCrossStrategyRequest.class, clock);
   }
 
   @Override

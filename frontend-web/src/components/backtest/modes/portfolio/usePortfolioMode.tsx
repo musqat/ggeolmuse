@@ -207,6 +207,7 @@ export const usePortfolioMode = (shared: SharedModeProps): ModeController => {
       const { request } = built;
       return {
         execute: async () => ({ ...(await backtestApi.runPortfolio(request)).data, mode: 'portfolio' as const }),
+        mode: 'portfolio',
         historyType: 'STRATEGY_SIMULATION',
         params: request,
         fxMode: options.fxMode,

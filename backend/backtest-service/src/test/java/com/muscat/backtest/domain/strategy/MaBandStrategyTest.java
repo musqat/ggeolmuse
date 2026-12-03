@@ -31,6 +31,7 @@ import com.muscat.backtest.domain.model.StrategyTransaction;
 import com.muscat.backtest.domain.port.MarketDataPort;
 import com.muscat.backtest.domain.dto.market.FxRateDto;
 import com.muscat.commonlib.dto.OHLCPriceDto;
+import java.time.Clock;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -70,7 +71,7 @@ class MaBandStrategyTest {
 
   @BeforeEach
   void setUp() {
-    strategy = new MaBandStrategy(marketDataClient, responseMapper);
+    strategy = new MaBandStrategy(marketDataClient, responseMapper, Clock.systemDefaultZone());
     lenient().when(marketDataClient.defaultFxRate()).thenReturn(new BigDecimal("1300"));
   }
 
@@ -107,6 +108,7 @@ class MaBandStrategyTest {
       .startDate(START).endDate(START.plusDays(days))
       .investmentAmount(new BigDecimal("1300000"))
       .bandWindow(3).upperRate(new BigDecimal("0.1")).lowerRate(new BigDecimal("0.1"))
+      .executionTiming(ExecutionTiming.SAME_DAY_CLOSE)
       .purchaseFxRate(new BigDecimal("1300"));
   }
 

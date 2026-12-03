@@ -32,6 +32,8 @@ import com.muscat.backtest.domain.dto.market.DividendDto;
 import com.muscat.backtest.domain.dto.market.FxRateDto;
 import com.muscat.commonlib.dto.OHLCPriceDto;
 import com.muscat.commonlib.dto.StockPriceDto;
+import java.time.ZoneId;
+import java.time.Clock;
 import java.math.BigDecimal;
 import java.time.Duration;
 import java.time.LocalDate;
@@ -43,7 +45,6 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -63,7 +64,9 @@ class DCAStrategyTest {
   @Mock
   private ResponseMapper responseMapper;
 
-  @InjectMocks
+  // 실제 오늘보다 앞선 고정 오늘
+  private static final LocalDate TODAY = LocalDate.of(2026, 6, 15);
+
   private DCAStrategy dcaStrategy;
 
   private String userId;
@@ -73,6 +76,8 @@ class DCAStrategyTest {
 
   @BeforeEach
   void setUp() {
+    dcaStrategy = new DCAStrategy(marketDataClient, responseMapper,
+      Clock.fixed(TODAY.atStartOfDay(ZoneId.systemDefault()).toInstant(), ZoneId.systemDefault()));
     userId = "test-user";
     symbol = "DCA-TEST";
     startDate = LocalDate.of(2024, 1, 1);
@@ -92,7 +97,7 @@ class DCAStrategyTest {
     @DisplayName("결과에 일별 평가 가치와 입금을 뺀 지표를 싣는다")
     void fillsDailyValuesAndMetrics() {
       // 매달 15일 130만원, 2월 1일에 90 으로 내렸다가 2월 15일 105 · 3월 15일 110
-      DcaStrategyRequest request = DcaStrategyRequest.builder().userId(userId).symbol(symbol)
+      DcaStrategyRequest request = DcaStrategyRequest.builder().dividendTaxRate(BigDecimal.ZERO).userId(userId).symbol(symbol)
         .startDate(startDate).endDate(LocalDate.of(2024, 3, 31))
         .amountPerPurchase(new BigDecimal("1300000")).purchaseDay(15).build();
       given(marketDataClient.getOHLCPriceRange(eq(symbol), eq("2024-01-01"), eq("2024-03-31"))).willReturn(List.of(
@@ -135,7 +140,7 @@ class DCAStrategyTest {
       BigDecimal amountPerPurchase = new BigDecimal("1000.00");
       Integer purchaseDay = 15;
 
-      DcaStrategyRequest request = DcaStrategyRequest.builder()
+      DcaStrategyRequest request = DcaStrategyRequest.builder().dividendTaxRate(BigDecimal.ZERO)
         .userId(userId)
         .symbol(symbol)
         .startDate(startDate)
@@ -207,7 +212,7 @@ class DCAStrategyTest {
     @DisplayName("투자일이 휴장일이면 다음 거래일 종가 · 환율로 산다")
     void execute_HolidayInvestmentDay_BuysOnNextTradingDay() {
       // given: 6/1 은 토요일, 직전 금요일(5/31) 시세도 오지만 다음 거래일 6/3 에 삼
-      DcaStrategyRequest request = DcaStrategyRequest.builder()
+      DcaStrategyRequest request = DcaStrategyRequest.builder().dividendTaxRate(BigDecimal.ZERO)
         .userId(userId)
         .symbol(symbol)
         .startDate(LocalDate.of(2024, 6, 1))
@@ -250,7 +255,7 @@ class DCAStrategyTest {
     @Test
     @DisplayName("실제 산 날 환율이 없으면 기본 환율로 사고 그 날을 거래에 표시한다")
     void execute_MissingFx_MarksTransaction() {
-      DcaStrategyRequest request = DcaStrategyRequest.builder()
+      DcaStrategyRequest request = DcaStrategyRequest.builder().dividendTaxRate(BigDecimal.ZERO)
         .userId(userId)
         .symbol(symbol)
         .startDate(LocalDate.of(2024, 6, 1))
@@ -283,7 +288,7 @@ class DCAStrategyTest {
     @DisplayName("매수가는 분할만 조정된 closePrice 를 쓴다. 배당 조정된 adjustedClose 가 아니다")
     void execute_UsesClosePrice_NotAdjustedClose() {
       // given: 분할 조정된 종가 100, 배당까지 조정된 값 25
-      DcaStrategyRequest request = DcaStrategyRequest.builder()
+      DcaStrategyRequest request = DcaStrategyRequest.builder().dividendTaxRate(BigDecimal.ZERO)
         .userId(userId)
         .symbol(symbol)
         .startDate(LocalDate.of(2024, 1, 1))
@@ -326,7 +331,7 @@ class DCAStrategyTest {
     @DisplayName("가격 데이터가 없으면 예외가 발생한다")
     void execute_NoPriceData_ThrowsException() {
       // given
-      DcaStrategyRequest request = DcaStrategyRequest.builder()
+      DcaStrategyRequest request = DcaStrategyRequest.builder().dividendTaxRate(BigDecimal.ZERO)
         .userId(userId)
         .symbol("INVALID")
         .startDate(startDate)
@@ -371,7 +376,7 @@ class DCAStrategyTest {
     void execute_WithDividendReinvestment_BuysExtraShares() {
       // given
       BigDecimal amountPerPurchase = new BigDecimal("1000.00");
-      DcaStrategyRequest request = DcaStrategyRequest.builder()
+      DcaStrategyRequest request = DcaStrategyRequest.builder().dividendTaxRate(BigDecimal.ZERO)
         .userId(userId)
         .symbol(symbol)
         .startDate(LocalDate.of(2024, 1, 1))
@@ -447,7 +452,7 @@ class DCAStrategyTest {
     @DisplayName("재투자를 켜고 기간 끝에 팔면 재투자로 늘어난 주식까지 팔고 그 주식의 원가는 배당락일 주가 × 환율이다")
     void reinvestThenSellAtEnd() {
       // 매달 15일 130만원(1300원 · 100달러 → 10주), 2월 15일 주당 1달러 배당은 1월 10주 몫 → 0.1주, 2월 20일 110달러
-      DcaStrategyRequest request = DcaStrategyRequest.builder().userId(userId).symbol(symbol)
+      DcaStrategyRequest request = DcaStrategyRequest.builder().dividendTaxRate(BigDecimal.ZERO).userId(userId).symbol(symbol)
         .startDate(LocalDate.of(2024, 1, 1)).endDate(LocalDate.of(2024, 2, 29))
         .amountPerPurchase(new BigDecimal("1300000")).purchaseDay(15).reinvestDividends(true)
         .periodEnd(PeriodEnd.SELL_AT_END).capitalGainsTax(true).build();
@@ -483,7 +488,7 @@ class DCAStrategyTest {
   class InvestmentLimitTests {
 
     private DcaStrategyRequest limited(String limit) {
-      return DcaStrategyRequest.builder()
+      return DcaStrategyRequest.builder().dividendTaxRate(BigDecimal.ZERO)
         .userId(userId)
         .symbol(symbol)
         .startDate(LocalDate.of(2024, 1, 1))
@@ -577,7 +582,7 @@ class DCAStrategyTest {
     @Test
     @DisplayName("매수마다 수수료를 차감하고 남은 달러로 산다. 투자금은 그대로 둔다")
     void execute_DeductsFeePerPurchase() {
-      DcaStrategyRequest request = DcaStrategyRequest.builder()
+      DcaStrategyRequest request = DcaStrategyRequest.builder().dividendTaxRate(BigDecimal.ZERO)
         .userId(userId)
         .symbol(symbol)
         .startDate(startDate)
@@ -639,7 +644,7 @@ class DCAStrategyTest {
     }
 
     private DcaStrategyRequest.DcaStrategyRequestBuilder<?, ?> monthly(LocalDate end, int shares) {
-      return DcaStrategyRequest.builder().userId(userId).symbol(symbol).startDate(LocalDate.of(2024, 1, 1)).endDate(end)
+      return DcaStrategyRequest.builder().dividendTaxRate(BigDecimal.ZERO).userId(userId).symbol(symbol).startDate(LocalDate.of(2024, 1, 1)).endDate(end)
         .sharesPerPurchase(shares).purchaseDay(15);
     }
 
@@ -715,7 +720,7 @@ class DCAStrategyTest {
     @Test
     @DisplayName("양도세를 켜고 12월 31일 기간 끝에 팔면 그 이익은 결제된 다음 해 몫이다")
     void sellAtEndOnDecember31() {
-      DcaStrategyRequest request = DcaStrategyRequest.builder().userId(userId).symbol(symbol)
+      DcaStrategyRequest request = DcaStrategyRequest.builder().dividendTaxRate(BigDecimal.ZERO).userId(userId).symbol(symbol)
         .startDate(LocalDate.of(2024, 12, 1)).endDate(LocalDate.of(2024, 12, 31)).sharesPerPurchase(2).purchaseDay(16)
         .periodEnd(PeriodEnd.SELL_AT_END).capitalGainsTax(true).build();
       stubMarket(request, List.of(createOHLC(LocalDate.of(2024, 12, 16), new BigDecimal("100.00")),
@@ -766,7 +771,7 @@ class DCAStrategyTest {
   class SkippedRoundsTests {
 
     private DcaStrategyRequest request() {
-      return DcaStrategyRequest.builder()
+      return DcaStrategyRequest.builder().dividendTaxRate(BigDecimal.ZERO)
         .userId(userId)
         .symbol(symbol)
         .startDate(LocalDate.of(2024, 1, 1))
@@ -938,7 +943,7 @@ class DCAStrategyTest {
   class ValidationAndScheduleTests {
 
     private DcaStrategyRequest.DcaStrategyRequestBuilder<?, ?> base() {
-      return DcaStrategyRequest.builder().userId(userId).symbol(symbol)
+      return DcaStrategyRequest.builder().dividendTaxRate(BigDecimal.ZERO).userId(userId).symbol(symbol)
         .startDate(LocalDate.of(2024, 1, 1)).endDate(LocalDate.of(2024, 5, 31))
         .amountPerPurchase(new BigDecimal("1300000")).purchaseDay(15);
     }
@@ -1152,9 +1157,9 @@ class DCAStrategyTest {
     }
 
     @Test
-    @DisplayName("종료일이 오늘 이후면 오늘까지만 조회하고 현재가로 평가한다")
+    @DisplayName("종료일이 시계의 오늘 이후면 오늘까지만 조회하고 현재가로 평가한다")
     void futureEndDate() {
-      LocalDate today = LocalDate.now();
+      LocalDate today = TODAY;
       LocalDate start = today.withDayOfMonth(1);
       DcaStrategyRequest request = base().startDate(start).endDate(today.plusMonths(3)).purchaseDay(1).build();
       given(marketDataClient.getOHLCPriceRange(symbol, start.toString(), today.toString()))
@@ -1200,7 +1205,7 @@ class DCAStrategyTest {
 
     // 매일 · 매주에서는 쓰지 않는 투자일 · 투자 주기를 채운 요청
     private DcaStrategyRequest.DcaStrategyRequestBuilder<?, ?> request(DcaFrequency frequency, LocalDate start, LocalDate end) {
-      return DcaStrategyRequest.builder().userId(userId).symbol(symbol).startDate(start).endDate(end)
+      return DcaStrategyRequest.builder().dividendTaxRate(BigDecimal.ZERO).userId(userId).symbol(symbol).startDate(start).endDate(end)
         .amountPerPurchase(new BigDecimal("1300000")).frequency(frequency).purchaseDay(15).investmentInterval(3);
     }
 
@@ -1377,7 +1382,7 @@ class DCAStrategyTest {
     @EnumSource(DcaFrequency.class)
     @DisplayName("종료일이 미래이고 첫 매수일이 오늘 뒤면 산 날 없이 매수 0회 결과를 돌려준다")
     void firstPurchaseAfterToday(DcaFrequency frequency) {
-      LocalDate today = LocalDate.now();
+      LocalDate today = TODAY;
       LocalDate start = today.minusDays(10);
       given(marketDataClient.getOHLCPriceRange(symbol, start.toString(), today.toString()))
         .willReturn(List.of(createOHLC(start, new BigDecimal("100"))));
@@ -1425,7 +1430,7 @@ class DCAStrategyTest {
 
     // 매달 15일 260만원 · 수수료 0.25% · 양도세 · 기간 끝 매도
     private DcaStrategyRequest.DcaStrategyRequestBuilder<?, ?> request() {
-      return DcaStrategyRequest.builder().userId(userId).symbol(symbol).startDate(start).endDate(end)
+      return DcaStrategyRequest.builder().dividendTaxRate(BigDecimal.ZERO).userId(userId).symbol(symbol).startDate(start).endDate(end)
         .amountPerPurchase(new BigDecimal("2600000")).purchaseDay(15).tradingFeeRate(new BigDecimal("0.0025"))
         .capitalGainsTax(true).periodEnd(PeriodEnd.SELL_AT_END);
     }

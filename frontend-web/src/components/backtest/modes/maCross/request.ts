@@ -19,7 +19,7 @@ export interface MaCrossValues extends BacktestOptions {
   trailingSell?: string;
   // 부분 익절 단계(비우면 끔)
   partialTakeProfits?: TakeProfitStep[];
-  // 비우면 신호 난 날 종가
+  // 비우면 다음 거래일 시가
   executionTiming?: ExecutionTiming;
 }
 

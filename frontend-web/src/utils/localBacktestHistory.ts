@@ -8,7 +8,8 @@ export type LocalBacktestEntry = Omit<BacktestHistoryDto, 'userId'> & { userId: 
 export function saveLocalBacktestHistory(
   backtestType: BacktestHistoryDto['backtestType'],
   requestParams: object,
-  fxRateMode: 'auto' | 'manual'
+  fxRateMode: 'auto' | 'manual',
+  backtestMode?: BacktestHistoryDto['backtestMode']
 ): void {
   try {
     const existing = getLocalBacktestHistory();
@@ -16,6 +17,7 @@ export function saveLocalBacktestHistory(
       backtestId: `local_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
       userId: 'local',
       backtestType,
+      backtestMode,
       requestParams: JSON.stringify(requestParams),
       fxRateMode,
       createdAt: new Date().toISOString(),

@@ -18,7 +18,7 @@ import org.junit.jupiter.api.Test;
 class StrategyCalculatorTest {
 
   private static final BigDecimal INVESTED = new BigDecimal("1300000");
-  private static final BigDecimal FX_SUM = INVESTED.multiply(new BigDecimal("1300"));
+  private static final BigDecimal FX_SUM = new BigDecimal("1000");
   private static final List<StrategyTransaction> TXS = List.of(StrategyTransaction.builder().kind(TransactionKind.BUY)
     .date(LocalDate.of(2024, 1, 15)).actualDate(LocalDate.of(2024, 1, 15)).shares(BigDecimal.TEN)
     .amount(INVESTED).fxRate(new BigDecimal("1300")).build());

@@ -8,15 +8,27 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 
+import com.muscat.backtest.common.enums.type.BacktestMode;
 import com.muscat.backtest.common.enums.type.BacktestType;
+import com.muscat.backtest.domain.dto.request.ConditionalStrategyRequest;
+import com.muscat.backtest.domain.dto.request.DcaStrategyRequest;
+import com.muscat.backtest.domain.dto.request.MaBandStrategyRequest;
+import com.muscat.backtest.domain.dto.request.MaCrossStrategyRequest;
+import com.muscat.backtest.domain.dto.request.PortfolioRequest;
 import com.muscat.backtest.domain.dto.request.SimulationRequest;
+import com.muscat.backtest.domain.dto.request.StrategyComparisonRequest;
+import com.muscat.backtest.domain.dto.request.SymbolComparisonRequest;
 import com.muscat.backtest.domain.entity.BacktestHistory;
 import com.muscat.backtest.domain.repository.BacktestHistoryRepository;
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -106,5 +118,26 @@ class BacktestHistoryUtilsTest {
 
     assertThatCode(() -> new BacktestHistoryUtils(repository, objectMapper)
       .saveBacktestHistory("user-1", BacktestType.COMPARISON, request(null, null))).doesNotThrowAnyException();
+  }
+
+  static Stream<Arguments> modes() {
+    return Stream.of(
+      Arguments.of(request(null, null), BacktestMode.SIMPLE),
+      Arguments.of(DcaStrategyRequest.builder().build(), BacktestMode.DCA),
+      Arguments.of(ConditionalStrategyRequest.builder().build(), BacktestMode.CONDITIONAL_PURCHASE),
+      Arguments.of(MaCrossStrategyRequest.builder().build(), BacktestMode.MA_CROSS),
+      Arguments.of(MaBandStrategyRequest.builder().build(), BacktestMode.MA_BAND),
+      Arguments.of(PortfolioRequest.builder().build(), BacktestMode.PORTFOLIO),
+      Arguments.of(new SymbolComparisonRequest(), BacktestMode.SYMBOL_COMPARISON),
+      Arguments.of(new StrategyComparisonRequest(), BacktestMode.STRATEGY_COMPARISON));
+  }
+
+  @ParameterizedTest(name = "{1}")
+  @MethodSource("modes")
+  @DisplayName("요청 종류로 정한 백테스트 모드를 함께 남긴다")
+  void savesMode(Object request, BacktestMode mode) {
+    new BacktestHistoryUtils(repository, objectMapper).saveBacktestHistory("user-1", BacktestType.STRATEGY_SIMULATION, request);
+
+    assertThat(saved().getBacktestMode()).isEqualTo(mode);
   }
 }

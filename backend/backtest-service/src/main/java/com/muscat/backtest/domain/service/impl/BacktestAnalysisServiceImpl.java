@@ -19,6 +19,7 @@ import com.muscat.backtest.domain.dto.request.ConditionalStrategyRequest;
 import com.muscat.backtest.domain.dto.request.DcaStrategyRequest;
 import com.muscat.backtest.domain.dto.request.MaBandStrategyRequest;
 import com.muscat.backtest.domain.dto.request.MaCrossStrategyRequest;
+import com.muscat.backtest.domain.dto.request.PortfolioAsset;
 import com.muscat.backtest.domain.dto.request.PortfolioRequest;
 import com.muscat.backtest.domain.dto.request.SimulationRequest;
 import com.muscat.backtest.domain.dto.request.StrategyComparisonRequest;
@@ -36,6 +37,7 @@ import com.muscat.backtest.domain.model.StrategyParameter;
 import com.muscat.backtest.domain.service.BacktestAnalysisService;
 import com.muscat.backtest.domain.service.TradingSimulationService;
 import com.muscat.backtest.domain.strategy.InvestmentStrategy;
+import java.time.Clock;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -56,11 +58,14 @@ public class BacktestAnalysisServiceImpl implements BacktestAnalysisService {
   private final ResponseMapper responseMapper;
   private final BacktestHistoryUtils backtestHistoryUtils;
   private final PortfolioEngine portfolioEngine;
+  private final Clock clock;
 
   public BacktestAnalysisServiceImpl(TradingSimulationService tradingSimulationService,
                                      List<InvestmentStrategy> strategies, ResponseMapper responseMapper,
-                                     BacktestHistoryUtils backtestHistoryUtils, PortfolioEngine portfolioEngine) {
+                                     BacktestHistoryUtils backtestHistoryUtils, PortfolioEngine portfolioEngine,
+                                     Clock clock) {
     this.tradingSimulationService = tradingSimulationService;
+    this.clock = clock;
     this.responseMapper = responseMapper;
     this.backtestHistoryUtils = backtestHistoryUtils;
     this.portfolioEngine = portfolioEngine;
@@ -92,7 +97,9 @@ public class BacktestAnalysisServiceImpl implements BacktestAnalysisService {
   @Override
   public PortfolioResponse runPortfolio(PortfolioRequest request) {
     long startTime = System.currentTimeMillis();
-    PortfolioRequestValidator.validate(request);
+    PortfolioRequestValidator.validate(request, LocalDate.now(clock));
+    // 이동평균 · 밴드 줄의 빈 체결 시점을 정한 값으로(실행 뒤 저장하는 이력에도 그 값)
+    request.setAssets(request.getAssets().stream().map(PortfolioAsset::withResolvedTiming).toList());
     PortfolioResponse response = compareYearEnd(request, PortfolioCalculator.of(request, portfolioEngine.run(request)));
     backtestHistoryUtils.saveBacktestHistory(request.getUserId(), BacktestType.STRATEGY_SIMULATION, request);
     log.info("포트폴리오 백테스팅 완료: {}개 종목, 수익률={}%, 실행시간={}ms", request.getAssets().size(),
@@ -141,7 +148,7 @@ public class BacktestAnalysisServiceImpl implements BacktestAnalysisService {
 
   // 연말 정리를 켠 2년 이상 결과에 기간 끝에 한 번에 판 양도세와 연말 정리하고 기간 끝에 판 양도세 비교를 더함
   private void compareYearEnd(StrategyRequest request, StrategyResponse result) {
-    LocalDate today = LocalDate.now();
+    LocalDate today = LocalDate.now(clock);
     LocalDate valuationDate = request.getEndDate().isAfter(today) ? today : request.getEndDate();
     if (!YearEndHarvest.compares(request.getCapitalGainsTax(), request.getYearEndHarvest(), request.getStartDate(),
       valuationDate)) {
@@ -184,7 +191,7 @@ public class BacktestAnalysisServiceImpl implements BacktestAnalysisService {
       request.getStrategies() != null ? request.getStrategies().size() : 0);
     BacktestRequestValidator.requireTradable(request.getSymbol());
     requireFirstPurchasesInPeriod(request);
-    RoundLimit.requireComparison(roundChips(request), LocalDate.now());
+    RoundLimit.requireComparison(roundChips(request), LocalDate.now(clock));
 
     List<ComparisonItem> items = collectComparisonItems(
       request.getStrategies(),

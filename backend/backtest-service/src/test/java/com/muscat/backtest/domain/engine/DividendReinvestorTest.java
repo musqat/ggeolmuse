@@ -35,6 +35,7 @@ class DividendReinvestorTest {
   @Mock MarketDataPort client;
 
   private static final LocalDate EX = LocalDate.of(2025, 6, 5);
+  private static final LocalDate TODAY = LocalDate.of(2026, 6, 1);
 
   @BeforeEach
   void stub() {
@@ -73,7 +74,7 @@ class DividendReinvestorTest {
     var txs = buyTransactions(10);
     BigDecimal reinvested = DividendReinvestor.reinvest(
       client, history(new BigDecimal("2")), txs, "AAPL", LocalDate.of(2025, 1, 1),
-      true, BigDecimal.ZERO, null, new BigDecimal("1300"));
+      true, BigDecimal.ZERO, null, new BigDecimal("1300"), TODAY);
 
     assertThat(reinvested).isEqualByComparingTo("20");          // 10주 × $2
     assertThat(txs).hasSize(2);                                  // 매수 + 재투자
@@ -87,7 +88,7 @@ class DividendReinvestorTest {
     var txs = buyTransactions(10);
     BigDecimal reinvested = DividendReinvestor.reinvest(
       client, history(new BigDecimal("2")), txs, "AAPL", LocalDate.of(2025, 1, 1),
-      true, new BigDecimal("0.154"), null, new BigDecimal("1300"));
+      true, new BigDecimal("0.154"), null, new BigDecimal("1300"), TODAY);
 
     assertThat(reinvested).isEqualByComparingTo("16.92");        // 20 × (1-0.154)
   }
@@ -104,7 +105,7 @@ class DividendReinvestorTest {
 
     BigDecimal reinvested = DividendReinvestor.reinvest(
       client, history(new BigDecimal("2")), txs, "AAPL", EX.minusDays(2),
-      true, BigDecimal.ZERO, null, new BigDecimal("1300"));
+      true, BigDecimal.ZERO, null, new BigDecimal("1300"), TODAY);
 
     assertThat(reinvested).isEqualByComparingTo("0");
     assertThat(txs).hasSize(1);
@@ -116,7 +117,7 @@ class DividendReinvestorTest {
     var txs = buyTransactions(10);
     BigDecimal reinvested = DividendReinvestor.reinvest(
       client, history(new BigDecimal("2")), txs, "AAPL", LocalDate.of(2025, 1, 1),
-      false, BigDecimal.ZERO, null, new BigDecimal("1300"));
+      false, BigDecimal.ZERO, null, new BigDecimal("1300"), TODAY);
 
     assertThat(reinvested).isEqualByComparingTo("0");
     assertThat(txs).hasSize(1);
@@ -144,7 +145,7 @@ class DividendReinvestorTest {
     for (DividendHistoryDto history : new DividendHistoryDto[]{null, nullList, historyOf()}) {
       var txs = buyTransactions(10);
       assertThat(DividendReinvestor.reinvest(client, history, txs, "AAPL", LocalDate.of(2025, 1, 1),
-        true, BigDecimal.ZERO, null, new BigDecimal("1300"))).isEqualByComparingTo("0");
+        true, BigDecimal.ZERO, null, new BigDecimal("1300"), TODAY)).isEqualByComparingTo("0");
       assertThat(txs).hasSize(1);
     }
     verify(client, never()).getOHLCPriceRange(any(), any(), any());
@@ -156,8 +157,8 @@ class DividendReinvestorTest {
     var txs = buyTransactions(10);
 
     BigDecimal reinvested = DividendReinvestor.reinvest(client,
-      historyOf(payment(null), payment(LocalDate.of(2024, 12, 1)), payment(LocalDate.now().plusDays(10))),
-      txs, "AAPL", LocalDate.of(2025, 1, 1), true, BigDecimal.ZERO, null, new BigDecimal("1300"));
+      historyOf(payment(null), payment(LocalDate.of(2024, 12, 1)), payment(TODAY.plusDays(10))),
+      txs, "AAPL", LocalDate.of(2025, 1, 1), true, BigDecimal.ZERO, null, new BigDecimal("1300"), TODAY);
 
     assertThat(reinvested).isEqualByComparingTo("0");
     assertThat(txs).hasSize(1);
@@ -172,7 +173,7 @@ class DividendReinvestorTest {
     var txs = buyTransactions(10);
 
     BigDecimal reinvested = DividendReinvestor.reinvest(client, history(new BigDecimal("2")), txs, "AAPL",
-      LocalDate.of(2025, 1, 1), true, BigDecimal.ZERO, null, new BigDecimal("1300"));
+      LocalDate.of(2025, 1, 1), true, BigDecimal.ZERO, null, new BigDecimal("1300"), TODAY);
 
     assertThat(reinvested).isEqualByComparingTo("0");
     assertThat(txs).hasSize(1);
@@ -184,7 +185,7 @@ class DividendReinvestorTest {
     var txs = buyTransactions(10);
 
     DividendReinvestor.reinvest(client, history(new BigDecimal("2")), txs, "AAPL", LocalDate.of(2025, 1, 1),
-      true, BigDecimal.ZERO, new BigDecimal("1250"), new BigDecimal("1300"));
+      true, BigDecimal.ZERO, new BigDecimal("1250"), new BigDecimal("1300"), TODAY);
 
     assertThat(txs.get(1).getFxRate()).isEqualByComparingTo("1250");
     verify(client, never()).getBulkFxRates(anyList());
