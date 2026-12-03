@@ -50,7 +50,7 @@ class InitialDataLoaderTest {
     given(passwordEncoder.encode("Adm1n-pass!")).willReturn("$2a$10$hash");
     given(userRepository.save(any(User.class))).willAnswer(call -> {
       User user = call.getArgument(0);
-      user.setId(1L);
+      ReflectionTestUtils.setField(user, "id", 1L);
       return user;
     });
   }

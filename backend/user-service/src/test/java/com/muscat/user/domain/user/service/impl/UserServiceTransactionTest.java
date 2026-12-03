@@ -27,6 +27,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.mockito.stubbing.Answer;
+import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -145,9 +146,9 @@ class UserServiceTransactionTest {
   void resetPassword_CallsKeycloakOutsideTransaction() {
     User user = savedUser();
     PasswordResetToken token = new PasswordResetToken();
-    token.setToken(Hashes.sha256Hex("reset-tx"));
-    token.setUser(user);
-    token.setExpiryDate(LocalDateTime.now().plusMinutes(30));
+    ReflectionTestUtils.setField(token, "token", Hashes.sha256Hex("reset-tx"));
+    ReflectionTestUtils.setField(token, "user", user);
+    ReflectionTestUtils.setField(token, "expiryDate", LocalDateTime.now().plusMinutes(30));
     passwordResetTokenRepository.save(token);
     willAnswer(recording(null)).given(keycloakService).resetPassword(KEYCLOAK_ID, NEW_PASSWORD);
     willAnswer(recording(null)).given(keycloakService).logoutUserSessions(KEYCLOAK_ID);
@@ -168,9 +169,9 @@ class UserServiceTransactionTest {
       .keycloakId(KEYCLOAK_ID)
       .build());
     EmailToken token = new EmailToken();
-    token.setToken(Hashes.sha256Hex("verify-tx"));
-    token.setUser(user);
-    token.setExpiryDate(LocalDateTime.now().plusHours(1));
+    ReflectionTestUtils.setField(token, "token", Hashes.sha256Hex("verify-tx"));
+    ReflectionTestUtils.setField(token, "user", user);
+    ReflectionTestUtils.setField(token, "expiryDate", LocalDateTime.now().plusHours(1));
     emailTokenRepository.save(token);
     willAnswer(recording(null)).given(keycloakService).markEmailVerified(KEYCLOAK_ID);
 
@@ -216,9 +217,9 @@ class UserServiceTransactionTest {
       .keycloakId(KEYCLOAK_ID)
       .build());
     EmailToken token = new EmailToken();
-    token.setToken(Hashes.sha256Hex("verify-race"));
-    token.setUser(user);
-    token.setExpiryDate(LocalDateTime.now().plusHours(1));
+    ReflectionTestUtils.setField(token, "token", Hashes.sha256Hex("verify-race"));
+    ReflectionTestUtils.setField(token, "user", user);
+    ReflectionTestUtils.setField(token, "expiryDate", LocalDateTime.now().plusHours(1));
     emailTokenRepository.save(token);
     willAnswer(disablingDuringCall(user.getId())).given(keycloakService).markEmailVerified(KEYCLOAK_ID);
 

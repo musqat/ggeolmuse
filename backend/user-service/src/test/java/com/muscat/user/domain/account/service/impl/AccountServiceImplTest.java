@@ -617,7 +617,7 @@ class AccountServiceImplTest {
     @DisplayName("USD to KRW 환전이 정상 처리된다")
     void exchangeUsdToKrw_Success() {
       // given
-      testAccount.setBalanceUsd(new BigDecimal("1000.00"));
+      ReflectionTestUtils.setField(testAccount, "balanceUsd", new BigDecimal("1000.00"));
       BigDecimal usdAmount = new BigDecimal("500.00");
       BigDecimal exchangeRate = new BigDecimal("1300.00");
       BigDecimal expectedKrw = usdAmount.multiply(exchangeRate);
@@ -654,10 +654,10 @@ class AccountServiceImplTest {
     @DisplayName("USD 잔액이 0이 되면 평균환율이 리셋된다")
     void exchangeUsdToKrw_AllUsd_ResetsAvgRate() {
       // given
-      testAccount.setBalanceUsd(new BigDecimal("1000.00"));
-      testAccount.setAvgExchangeRate(new BigDecimal("1300.00"));
-      testAccount.setTotalExchangedKrw(new BigDecimal("1300000"));
-      testAccount.setTotalExchangedUsd(new BigDecimal("1000.00"));
+      ReflectionTestUtils.setField(testAccount, "balanceUsd", new BigDecimal("1000.00"));
+      ReflectionTestUtils.setField(testAccount, "avgExchangeRate", new BigDecimal("1300.00"));
+      ReflectionTestUtils.setField(testAccount, "totalExchangedKrw", new BigDecimal("1300000"));
+      ReflectionTestUtils.setField(testAccount, "totalExchangedUsd", new BigDecimal("1000.00"));
       BigDecimal usdAmount = new BigDecimal("1000.00"); // 전액 환전
       BigDecimal exchangeRate = new BigDecimal("1300.00");
 
@@ -773,7 +773,7 @@ class AccountServiceImplTest {
     void updateUsdBalance_Increase_Success() {
       // given
       BigDecimal sellAmount = new BigDecimal("500.00");
-      testAccount.setBalanceUsd(new BigDecimal("1000.00"));
+      ReflectionTestUtils.setField(testAccount, "balanceUsd", new BigDecimal("1000.00"));
 
       given(accountRepository.findByIdWithLock(accountId))
         .willReturn(Optional.of(testAccount));
@@ -793,7 +793,7 @@ class AccountServiceImplTest {
     void updateUsdBalance_Decrease_Success() {
       // given
       BigDecimal buyAmount = new BigDecimal("-500.00");
-      testAccount.setBalanceUsd(new BigDecimal("1000.00"));
+      ReflectionTestUtils.setField(testAccount, "balanceUsd", new BigDecimal("1000.00"));
 
       given(accountRepository.findByIdWithLock(accountId))
         .willReturn(Optional.of(testAccount));
@@ -811,7 +811,7 @@ class AccountServiceImplTest {
     @Test
     @DisplayName("이력 종류는 넘긴 종류를 따르고 설명 문구는 보지 않는다")
     void updateUsdBalance_UsesGivenType() {
-      testAccount.setBalanceUsd(new BigDecimal("1000.00"));
+      ReflectionTestUtils.setField(testAccount, "balanceUsd", new BigDecimal("1000.00"));
       given(accountRepository.findByIdWithLock(accountId)).willReturn(Optional.of(testAccount));
       given(accountRepository.save(testAccount)).willReturn(testAccount);
 
@@ -833,7 +833,7 @@ class AccountServiceImplTest {
     void updateUsdBalance_InsufficientBalance_ThrowsException() {
       // given
       BigDecimal excessiveAmount = new BigDecimal("-2000.00");
-      testAccount.setBalanceUsd(new BigDecimal("1000.00"));
+      ReflectionTestUtils.setField(testAccount, "balanceUsd", new BigDecimal("1000.00"));
 
       given(accountRepository.findByIdWithLock(accountId))
         .willReturn(Optional.of(testAccount));
@@ -867,7 +867,7 @@ class AccountServiceImplTest {
       // given
       Long otherUserId = 999L;
       User otherUser = User.builder().id(otherUserId).build();
-      testAccount.setUser(otherUser);
+      ReflectionTestUtils.setField(testAccount, "user", otherUser);
 
       given(accountRepository.findByIdWithLock(accountId))
         .willReturn(Optional.of(testAccount));
@@ -1170,7 +1170,7 @@ class AccountServiceImplTest {
     @Test
     @DisplayName("매매 · 배당이 아닌 종류로는 USD 잔액을 바꾸지 않는다")
     void updateUsdBalance_OtherType_Rejected() {
-      testAccount.setBalanceUsd(new BigDecimal("100"));
+      ReflectionTestUtils.setField(testAccount, "balanceUsd", new BigDecimal("100"));
 
       assertThatThrownBy(() -> accountService.updateUsdBalance(accountId, userId, new BigDecimal("10"),
         TransactionType.DEPOSIT, "입금"))

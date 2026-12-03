@@ -462,8 +462,8 @@ class UserServiceImplTest {
     @DisplayName("정상적으로 계정이 삭제된다")
     void deleteAccount_Success() {
       // given
-      testUser.setPasswordHash("$2a$10$encodedPassword");
-      testUser.setAccounts(new ArrayList<>());
+      ReflectionTestUtils.setField(testUser, "passwordHash", "$2a$10$encodedPassword");
+      ReflectionTestUtils.setField(testUser, "accounts", new ArrayList<>());
 
       given(userRepository.findByKeycloakIdWithAccounts(keycloakId)).willReturn(Optional.of(testUser));
       given(passwordEncoder.matches(testPassword, testUser.getPasswordHash())).willReturn(true);
@@ -484,7 +484,7 @@ class UserServiceImplTest {
     void deleteAccount_InvalidPassword_ThrowsException() {
       // given
       String wrongPassword = "wrongPassword";
-      testUser.setPasswordHash("$2a$10$encodedPassword");
+      ReflectionTestUtils.setField(testUser, "passwordHash", "$2a$10$encodedPassword");
 
       given(userRepository.findByKeycloakIdWithAccounts(keycloakId)).willReturn(Optional.of(testUser));
       given(passwordEncoder.matches(wrongPassword, testUser.getPasswordHash())).willReturn(false);
@@ -530,7 +530,7 @@ class UserServiceImplTest {
     @Test
     @DisplayName("비밀번호 없는 사용자(구글)는 방금 로그인한 토큰이면 지운다")
     void deleteAccount_SocialUserRecentLogin_Deletes() {
-      testUser.setPasswordHash(null);
+      ReflectionTestUtils.setField(testUser, "passwordHash", null);
       given(userRepository.findByKeycloakIdWithAccounts(keycloakId)).willReturn(Optional.of(testUser));
       given(accountRepository.findByUserIdWithLock(testUser.getId())).willReturn(new ArrayList<>());
 
@@ -542,7 +542,7 @@ class UserServiceImplTest {
     @Test
     @DisplayName("비밀번호 없는 사용자(구글)는 로그인한 지 오래됐거나 시각이 없으면 다시 로그인하라고 한다")
     void deleteAccount_SocialUserStaleLogin_RequiresReauth() {
-      testUser.setPasswordHash(null);
+      ReflectionTestUtils.setField(testUser, "passwordHash", null);
       given(userRepository.findByKeycloakIdWithAccounts(keycloakId)).willReturn(Optional.of(testUser));
 
       for (Instant authTime : Arrays.asList(Instant.now().minus(Duration.ofMinutes(6)), null)) {
@@ -556,8 +556,8 @@ class UserServiceImplTest {
     @Test
     @DisplayName("탈퇴 기록은 로컬 삭제와 같은 트랜잭션에서 남기고, 정리는 커밋 뒤에 한다")
     void deleteAccount_RecordsInTransactionAndCleansUpAfter() {
-      testUser.setPasswordHash("$2a$10$encodedPassword");
-      testUser.setAccounts(new ArrayList<>());
+      ReflectionTestUtils.setField(testUser, "passwordHash", "$2a$10$encodedPassword");
+      ReflectionTestUtils.setField(testUser, "accounts", new ArrayList<>());
       given(userRepository.findByKeycloakIdWithAccounts(keycloakId)).willReturn(Optional.of(testUser));
       given(passwordEncoder.matches(testPassword, testUser.getPasswordHash())).willReturn(true);
       given(accountRepository.findByUserIdWithLock(testUser.getId())).willReturn(new ArrayList<>());
@@ -807,7 +807,7 @@ class UserServiceImplTest {
     @Test
     @DisplayName("비밀번호가 없는 소셜 사용자는 대조 없이 같은 응답으로 막는다")
     void changePassword_SocialUser_Rejected() {
-      testUser.setPasswordHash(null);
+      ReflectionTestUtils.setField(testUser, "passwordHash", null);
       given(userRepository.findByKeycloakId(keycloakId)).willReturn(Optional.of(testUser));
 
       assertThatThrownBy(() -> userService.changePassword(keycloakId, "anything", "newPassw0rd!"))
@@ -841,10 +841,10 @@ class UserServiceImplTest {
 
     private PasswordResetToken validResetToken(String token) {
       PasswordResetToken resetToken = new PasswordResetToken();
-      resetToken.setToken(Hashes.sha256Hex(token));
-      resetToken.setUser(testUser);
-      resetToken.setExpiryDate(LocalDateTime.now().plusMinutes(30));
-      resetToken.setUsed(false);
+      ReflectionTestUtils.setField(resetToken, "token", Hashes.sha256Hex(token));
+      ReflectionTestUtils.setField(resetToken, "user", testUser);
+      ReflectionTestUtils.setField(resetToken, "expiryDate", LocalDateTime.now().plusMinutes(30));
+      ReflectionTestUtils.setField(resetToken, "used", false);
       return resetToken;
     }
 

@@ -12,14 +12,12 @@ import jakarta.persistence.Table;
 import java.time.LocalDateTime;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
-import lombok.Setter;
 import org.hibernate.annotations.CreationTimestamp;
 
 // 비밀번호 재설정 토큰(30분 유효)
 @Entity
 @Table(name = "password_reset_tokens")
 @Getter
-@Setter
 @NoArgsConstructor
 public class PasswordResetToken {
   @Id
@@ -41,6 +39,15 @@ public class PasswordResetToken {
 
   @Column(nullable = false)
   private boolean used = false; // 사용 여부 (한 번 사용하면 재사용 불가)
+
+  // 메일로 보낸 토큰의 SHA-256 으로 만든 새 토큰
+  public static PasswordResetToken issue(User user, String tokenHash, LocalDateTime expiryDate) {
+    PasswordResetToken issued = new PasswordResetToken();
+    issued.user = user;
+    issued.token = tokenHash;
+    issued.expiryDate = expiryDate;
+    return issued;
+  }
 
   public boolean isExpired() {
     return LocalDateTime.now().isAfter(expiryDate);

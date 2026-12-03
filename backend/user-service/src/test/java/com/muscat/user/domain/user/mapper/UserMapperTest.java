@@ -13,6 +13,7 @@ import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.springframework.test.util.ReflectionTestUtils;
 
 @DisplayName("사용자 · 계좌 응답 변환")
 class UserMapperTest {
@@ -56,7 +57,7 @@ class UserMapperTest {
       .balanceKrw(new BigDecimal("150000")).balanceUsd(new BigDecimal("12.50"))
       .avgExchangeRate(new BigDecimal("1300")).totalExchangedKrw(new BigDecimal("16250"))
       .commissionRate(new BigDecimal("0.001")).slippageRate(new BigDecimal("0.002")).build();
-    account.setCreatedAt(createdAt);
+    ReflectionTestUtils.setField(account, "createdAt", createdAt);
 
     AccountSummaryDto summary = mapper.toAccountSummaryDto(account);
     AccountResponseDto detail = mapper.toAccountResponseDto(account);

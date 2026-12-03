@@ -34,6 +34,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -301,10 +302,10 @@ class AccountServiceIntegrationTest {
     @DisplayName("달러 누계 없이 원화 누계만 남은 계좌도 평균 환율로 달러 누계를 맞춰 환전한다")
     void exchangeWithKrwTotalOnly_DerivesUsdTotalFromAverage() {
       Account stale = accountRepository.findById(testAccount.getId()).orElseThrow();
-      stale.setBalanceUsd(new BigDecimal("1000.00"));
-      stale.setTotalExchangedKrw(new BigDecimal("1300000"));
-      stale.setTotalExchangedUsd(BigDecimal.ZERO);
-      stale.setAvgExchangeRate(new BigDecimal("1300"));
+      ReflectionTestUtils.setField(stale, "balanceUsd", new BigDecimal("1000.00"));
+      ReflectionTestUtils.setField(stale, "totalExchangedKrw", new BigDecimal("1300000"));
+      ReflectionTestUtils.setField(stale, "totalExchangedUsd", BigDecimal.ZERO);
+      ReflectionTestUtils.setField(stale, "avgExchangeRate", new BigDecimal("1300"));
       accountRepository.save(stale);
 
       accountService.exchangeKrwToUsd(testAccount.getId(), testUserId, new BigDecimal("13000"), TEST_EXCHANGE_RATE);

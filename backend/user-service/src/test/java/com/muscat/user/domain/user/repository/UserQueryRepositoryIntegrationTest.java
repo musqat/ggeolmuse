@@ -13,6 +13,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -55,9 +56,9 @@ class UserQueryRepositoryIntegrationTest {
   @DisplayName("이메일 인증 토큰은 사용자와 함께 찾고, 없는 토큰은 비어 있다")
   void emailToken_WithUser() {
     EmailToken token = new EmailToken();
-    token.setToken("email-token-1");
-    token.setUser(user);
-    token.setExpiryDate(LocalDateTime.now().plusHours(24));
+    ReflectionTestUtils.setField(token, "token", "email-token-1");
+    ReflectionTestUtils.setField(token, "user", user);
+    ReflectionTestUtils.setField(token, "expiryDate", LocalDateTime.now().plusHours(24));
     emailTokenRepository.save(token);
 
     assertThat(emailTokenRepository.findByTokenWithUser("email-token-1"))
@@ -69,9 +70,9 @@ class UserQueryRepositoryIntegrationTest {
   @DisplayName("비밀번호 재설정 토큰은 사용자와 함께 찾는다")
   void passwordResetToken_WithUser() {
     PasswordResetToken token = new PasswordResetToken();
-    token.setToken("reset-token-1");
-    token.setUser(user);
-    token.setExpiryDate(LocalDateTime.now().plusMinutes(30));
+    ReflectionTestUtils.setField(token, "token", "reset-token-1");
+    ReflectionTestUtils.setField(token, "user", user);
+    ReflectionTestUtils.setField(token, "expiryDate", LocalDateTime.now().plusMinutes(30));
     passwordResetTokenRepository.save(token);
 
     assertThat(passwordResetTokenRepository.findByTokenWithUser("reset-token-1"))

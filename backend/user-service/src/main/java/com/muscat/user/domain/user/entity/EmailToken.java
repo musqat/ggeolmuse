@@ -12,13 +12,11 @@ import jakarta.persistence.Table;
 import java.time.LocalDateTime;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
-import lombok.Setter;
 import org.hibernate.annotations.CreationTimestamp;
 
 @Entity
 @Table(name = "email_verification_tokens")
 @Getter
-@Setter
 @NoArgsConstructor
 public class EmailToken {
   @Id
@@ -37,6 +35,15 @@ public class EmailToken {
 
   @Column(nullable = false)
   private LocalDateTime expiryDate; // 만료일시
+
+  // 메일로 보낸 토큰의 SHA-256 으로 만든 새 토큰
+  public static EmailToken issue(User user, String tokenHash, LocalDateTime expiryDate) {
+    EmailToken issued = new EmailToken();
+    issued.user = user;
+    issued.token = tokenHash;
+    issued.expiryDate = expiryDate;
+    return issued;
+  }
 
   // 토큰 만료 체크용
   public boolean isExpired() {

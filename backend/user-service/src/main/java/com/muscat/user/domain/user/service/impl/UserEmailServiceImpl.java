@@ -189,10 +189,7 @@ public class UserEmailServiceImpl implements UserEmailService {
     emailTokenRepository.deleteByUser(user);
 
     String rawToken = UUID.randomUUID().toString();
-    EmailToken token = new EmailToken();
-    token.setToken(Hashes.sha256Hex(rawToken));
-    token.setUser(user);
-    token.setExpiryDate(LocalDateTime.now().plusHours(expiryHours));
+    EmailToken token = EmailToken.issue(user, Hashes.sha256Hex(rawToken), LocalDateTime.now().plusHours(expiryHours));
 
     emailTokenRepository.save(token);
 
@@ -204,10 +201,8 @@ public class UserEmailServiceImpl implements UserEmailService {
     passwordResetTokenRepository.deleteByUser(user);
 
     String rawToken = UUID.randomUUID().toString();
-    PasswordResetToken token = new PasswordResetToken();
-    token.setToken(Hashes.sha256Hex(rawToken));
-    token.setUser(user);
-    token.setExpiryDate(LocalDateTime.now().plusMinutes(passwordResetExpiryMinutes));
+    PasswordResetToken token = PasswordResetToken.issue(user, Hashes.sha256Hex(rawToken),
+      LocalDateTime.now().plusMinutes(passwordResetExpiryMinutes));
 
     passwordResetTokenRepository.save(token);
 

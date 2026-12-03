@@ -150,11 +150,11 @@ class UserEmailServiceImplTest {
       // given
       String token = UUID.randomUUID().toString();
       EmailToken emailToken = new EmailToken();
-      emailToken.setToken(Hashes.sha256Hex(token));
-      emailToken.setUser(testUser);
-      emailToken.setExpiryDate(LocalDateTime.now().plusHours(24));
+      ReflectionTestUtils.setField(emailToken, "token", Hashes.sha256Hex(token));
+      ReflectionTestUtils.setField(emailToken, "user", testUser);
+      ReflectionTestUtils.setField(emailToken, "expiryDate", LocalDateTime.now().plusHours(24));
 
-      testUser.setEmailVerified(false);
+      ReflectionTestUtils.setField(testUser, "emailVerified", false);
 
       given(emailTokenRepository.findByTokenWithUser(Hashes.sha256Hex(token))).willReturn(Optional.of(emailToken));
       given(userRepository.findById(1L)).willReturn(Optional.of(testUser));
@@ -175,10 +175,10 @@ class UserEmailServiceImplTest {
     void verifyEmail_KeycloakFails_KeepsToken() {
       String token = UUID.randomUUID().toString();
       EmailToken emailToken = new EmailToken();
-      emailToken.setToken(Hashes.sha256Hex(token));
-      emailToken.setUser(testUser);
-      emailToken.setExpiryDate(LocalDateTime.now().plusHours(24));
-      testUser.setEmailVerified(false);
+      ReflectionTestUtils.setField(emailToken, "token", Hashes.sha256Hex(token));
+      ReflectionTestUtils.setField(emailToken, "user", testUser);
+      ReflectionTestUtils.setField(emailToken, "expiryDate", LocalDateTime.now().plusHours(24));
+      ReflectionTestUtils.setField(testUser, "emailVerified", false);
       given(emailTokenRepository.findByTokenWithUser(Hashes.sha256Hex(token))).willReturn(Optional.of(emailToken));
       doThrow(new KeycloakException(KeycloakResponse.API_ERROR)).when(keycloakService).markEmailVerified(keycloakId);
 
@@ -213,9 +213,9 @@ class UserEmailServiceImplTest {
       // given
       String token = UUID.randomUUID().toString();
       EmailToken emailToken = new EmailToken();
-      emailToken.setToken(Hashes.sha256Hex(token));
-      emailToken.setUser(testUser);
-      emailToken.setExpiryDate(LocalDateTime.now().minusHours(1)); // Expired
+      ReflectionTestUtils.setField(emailToken, "token", Hashes.sha256Hex(token));
+      ReflectionTestUtils.setField(emailToken, "user", testUser);
+      ReflectionTestUtils.setField(emailToken, "expiryDate", LocalDateTime.now().minusHours(1)); // Expired
 
       given(emailTokenRepository.findByTokenWithUser(Hashes.sha256Hex(token))).willReturn(Optional.of(emailToken));
 
@@ -238,7 +238,7 @@ class UserEmailServiceImplTest {
     void resendVerificationEmail_Success() {
       // given
       given(rateLimitService.tryAcquire(testEmail)).willReturn(true);
-      testUser.setEmailVerified(false);
+      ReflectionTestUtils.setField(testUser, "emailVerified", false);
 
       given(userRepository.findByEmail(testEmail)).willReturn(Optional.of(testUser));
       given(emailTokenRepository.save(any(EmailToken.class))).willReturn(new EmailToken());
@@ -257,7 +257,7 @@ class UserEmailServiceImplTest {
     void resendVerificationEmail_AlreadyVerified_SilentlyEnds() {
       // given
       given(rateLimitService.tryAcquire(testEmail)).willReturn(true);
-      testUser.setEmailVerified(true);
+      ReflectionTestUtils.setField(testUser, "emailVerified", true);
       given(userRepository.findByEmail(testEmail)).willReturn(Optional.of(testUser));
 
       // when
@@ -287,7 +287,7 @@ class UserEmailServiceImplTest {
     void resendVerificationEmail_DeletesExistingToken() {
       // given
       given(rateLimitService.tryAcquire(testEmail)).willReturn(true);
-      testUser.setEmailVerified(false);
+      ReflectionTestUtils.setField(testUser, "emailVerified", false);
 
       given(userRepository.findByEmail(testEmail)).willReturn(Optional.of(testUser));
       given(emailTokenRepository.save(any(EmailToken.class))).willReturn(new EmailToken());
@@ -309,7 +309,7 @@ class UserEmailServiceImplTest {
     void adminVerifyEmail_Success() {
       // given
       Long userId = 1L;
-      testUser.setEmailVerified(false);
+      ReflectionTestUtils.setField(testUser, "emailVerified", false);
 
       given(userRepository.findById(userId)).willReturn(Optional.of(testUser));
       given(userRepository.save(testUser)).willReturn(testUser);
@@ -328,7 +328,7 @@ class UserEmailServiceImplTest {
     @Test
     @DisplayName("관리자 강제 인증도 Keycloak 에 인증 표시를 못 하면 로컬 인증 없이 실패한다")
     void adminVerifyEmail_KeycloakFails_Throws() {
-      testUser.setEmailVerified(false);
+      ReflectionTestUtils.setField(testUser, "emailVerified", false);
       given(userRepository.findById(1L)).willReturn(Optional.of(testUser));
       doThrow(new KeycloakException(KeycloakResponse.API_ERROR)).when(keycloakService).markEmailVerified(keycloakId);
 
@@ -349,7 +349,7 @@ class UserEmailServiceImplTest {
     @DisplayName("비밀번호 재설정을 요청한다")
     void requestPasswordReset_Success() {
       // given
-      testUser.setEmailVerified(true);
+      ReflectionTestUtils.setField(testUser, "emailVerified", true);
       given(rateLimitService.tryAcquire(testEmail)).willReturn(true);
       given(userRepository.findByEmail(testEmail)).willReturn(Optional.of(testUser));
 
@@ -365,7 +365,7 @@ class UserEmailServiceImplTest {
     @DisplayName("이메일 미인증 사용자는 같은 응답으로 끝내고 재설정 메일을 보내지 않는다")
     void requestPasswordReset_UnverifiedEmail_SilentlyEnds() {
       // given
-      testUser.setEmailVerified(false);
+      ReflectionTestUtils.setField(testUser, "emailVerified", false);
       given(rateLimitService.tryAcquire(testEmail)).willReturn(true);
       given(userRepository.findByEmail(testEmail)).willReturn(Optional.of(testUser));
 
@@ -398,10 +398,10 @@ class UserEmailServiceImplTest {
       String newPassword = "newPassword123";
 
       PasswordResetToken resetToken = new PasswordResetToken();
-      resetToken.setToken(Hashes.sha256Hex(token));
-      resetToken.setUser(testUser);
-      resetToken.setExpiryDate(LocalDateTime.now().plusMinutes(30));
-      resetToken.setUsed(false);
+      ReflectionTestUtils.setField(resetToken, "token", Hashes.sha256Hex(token));
+      ReflectionTestUtils.setField(resetToken, "user", testUser);
+      ReflectionTestUtils.setField(resetToken, "expiryDate", LocalDateTime.now().plusMinutes(30));
+      ReflectionTestUtils.setField(resetToken, "used", false);
 
       given(passwordResetTokenRepository.findByTokenWithUser(Hashes.sha256Hex(token))).willReturn(
         Optional.of(resetToken));
@@ -442,10 +442,10 @@ class UserEmailServiceImplTest {
       String token = "expired-token";
 
       PasswordResetToken resetToken = new PasswordResetToken();
-      resetToken.setToken(Hashes.sha256Hex(token));
-      resetToken.setUser(testUser);
-      resetToken.setExpiryDate(LocalDateTime.now().minusMinutes(1)); // 만료됨
-      resetToken.setUsed(false);
+      ReflectionTestUtils.setField(resetToken, "token", Hashes.sha256Hex(token));
+      ReflectionTestUtils.setField(resetToken, "user", testUser);
+      ReflectionTestUtils.setField(resetToken, "expiryDate", LocalDateTime.now().minusMinutes(1)); // 만료됨
+      ReflectionTestUtils.setField(resetToken, "used", false);
 
       given(passwordResetTokenRepository.findByTokenWithUser(Hashes.sha256Hex(token))).willReturn(
         Optional.of(resetToken));
@@ -463,10 +463,10 @@ class UserEmailServiceImplTest {
       String token = "used-token";
 
       PasswordResetToken resetToken = new PasswordResetToken();
-      resetToken.setToken(Hashes.sha256Hex(token));
-      resetToken.setUser(testUser);
-      resetToken.setExpiryDate(LocalDateTime.now().plusMinutes(30));
-      resetToken.setUsed(true); // 이미 사용됨
+      ReflectionTestUtils.setField(resetToken, "token", Hashes.sha256Hex(token));
+      ReflectionTestUtils.setField(resetToken, "user", testUser);
+      ReflectionTestUtils.setField(resetToken, "expiryDate", LocalDateTime.now().plusMinutes(30));
+      ReflectionTestUtils.setField(resetToken, "used", true); // 이미 사용됨
 
       given(passwordResetTokenRepository.findByTokenWithUser(Hashes.sha256Hex(token))).willReturn(
         Optional.of(resetToken));
@@ -484,10 +484,10 @@ class UserEmailServiceImplTest {
 
     private PasswordResetToken validResetToken(String token) {
       PasswordResetToken resetToken = new PasswordResetToken();
-      resetToken.setToken(Hashes.sha256Hex(token));
-      resetToken.setUser(testUser);
-      resetToken.setExpiryDate(LocalDateTime.now().plusMinutes(30));
-      resetToken.setUsed(false);
+      ReflectionTestUtils.setField(resetToken, "token", Hashes.sha256Hex(token));
+      ReflectionTestUtils.setField(resetToken, "user", testUser);
+      ReflectionTestUtils.setField(resetToken, "expiryDate", LocalDateTime.now().plusMinutes(30));
+      ReflectionTestUtils.setField(resetToken, "used", false);
       return resetToken;
     }
 
@@ -552,7 +552,7 @@ class UserEmailServiceImplTest {
     @DisplayName("인증 메일에는 토큰 원문을 보내고 저장 칸에는 그 SHA-256 만 남긴다")
     void verificationToken_StoresDigestOnly() {
       given(rateLimitService.tryAcquire(testEmail)).willReturn(true);
-      testUser.setEmailVerified(false);
+      ReflectionTestUtils.setField(testUser, "emailVerified", false);
       given(userRepository.findByEmail(testEmail)).willReturn(Optional.of(testUser));
       ArgumentCaptor<EmailToken> saved = ArgumentCaptor.forClass(EmailToken.class);
       ArgumentCaptor<String> mailed = ArgumentCaptor.forClass(String.class);
@@ -569,7 +569,7 @@ class UserEmailServiceImplTest {
     @Test
     @DisplayName("재설정 메일에는 토큰 원문을 보내고 저장 칸에는 그 SHA-256 만 남긴다")
     void resetToken_StoresDigestOnly() {
-      testUser.setEmailVerified(true);
+      ReflectionTestUtils.setField(testUser, "emailVerified", true);
       given(rateLimitService.tryAcquire(testEmail)).willReturn(true);
       given(userRepository.findByEmail(testEmail)).willReturn(Optional.of(testUser));
       ArgumentCaptor<PasswordResetToken> saved = ArgumentCaptor.forClass(PasswordResetToken.class);
