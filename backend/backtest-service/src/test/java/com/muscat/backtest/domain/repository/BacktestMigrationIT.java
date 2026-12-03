@@ -2,6 +2,7 @@ package com.muscat.backtest.domain.repository;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.muscat.backtest.common.enums.type.BacktestMode;
 import com.muscat.backtest.common.enums.type.BacktestType;
 import com.muscat.backtest.domain.entity.BacktestHistory;
 import org.junit.jupiter.api.DisplayName;
@@ -52,6 +53,19 @@ class BacktestMigrationIT {
     assertThat(type).isEqualTo("text");
     assertThat(backtestHistoryRepository.findById(saved.getId())).get()
       .extracting(BacktestHistory::getRequestParams).asString().hasSize(5000);
+  }
+
+  @Test
+  @DisplayName("이력 모드 칸은 모드 이름을 남기고 옛 이력처럼 비워 둘 수도 있다")
+  void backtestModeColumn() {
+    BacktestHistory dca = backtestHistoryRepository.save(BacktestHistory.builder().userId("user-1")
+      .backtestType(BacktestType.STRATEGY_SIMULATION).backtestMode(BacktestMode.DCA).requestParams("{}").fxRateMode("auto").build());
+    BacktestHistory old = backtestHistoryRepository.save(BacktestHistory.builder().userId("user-1")
+      .backtestType(BacktestType.COMPARISON).requestParams("{}").fxRateMode("auto").build());
+
+    assertThat(jdbcTemplate.queryForObject("SELECT backtest_mode FROM backtest_history WHERE id = ?", String.class, dca.getId()))
+      .isEqualTo("DCA");
+    assertThat(backtestHistoryRepository.findById(old.getId())).get().extracting(BacktestHistory::getBacktestMode).isNull();
   }
 
   private boolean tableExists(String name) {

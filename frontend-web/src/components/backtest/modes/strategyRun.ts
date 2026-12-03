@@ -45,6 +45,7 @@ export const strategyRun = <T extends PreparedRun['params']>({
     ...(band && { band }),
     ...(sellRules && { sellRules }),
   }),
+  mode,
   historyType: 'STRATEGY_SIMULATION',
   params: request,
   fxMode,

@@ -1,6 +1,11 @@
 package com.muscat.backtest.domain.service;
 
+import com.muscat.backtest.common.enums.type.BacktestMode;
 import com.muscat.backtest.common.enums.type.BacktestType;
+import com.muscat.backtest.domain.dto.request.PortfolioRequest;
+import com.muscat.backtest.domain.dto.request.StrategyComparisonRequest;
+import com.muscat.backtest.domain.dto.request.StrategyRequest;
+import com.muscat.backtest.domain.dto.request.SymbolComparisonRequest;
 import com.muscat.backtest.domain.entity.BacktestHistory;
 import com.muscat.backtest.domain.repository.BacktestHistoryRepository;
 import lombok.extern.slf4j.Slf4j;
@@ -33,6 +38,7 @@ public class BacktestHistoryUtils {
       BacktestHistory history = BacktestHistory.builder()
         .userId(userId)
         .backtestType(backtestType)
+        .backtestMode(modeOf(requestParams))
         .requestParams(paramsJson)
         .fxRateMode(fxRateMode)
         .build();
@@ -43,6 +49,17 @@ public class BacktestHistoryUtils {
     } catch (RuntimeException e) {
       log.warn("백테스트 히스토리 저장 실패: userId={}, error={}", userId, e.getMessage());
     }
+  }
+
+  // 요청 종류의 모드(전략 요청은 전략 타입, 그 밖은 단순 매수)
+  private static BacktestMode modeOf(Object requestParams) {
+    return switch (requestParams) {
+      case PortfolioRequest ignored -> BacktestMode.PORTFOLIO;
+      case SymbolComparisonRequest ignored -> BacktestMode.SYMBOL_COMPARISON;
+      case StrategyComparisonRequest ignored -> BacktestMode.STRATEGY_COMPARISON;
+      case StrategyRequest strategy -> BacktestMode.valueOf(strategy.getStrategyType().name());
+      default -> BacktestMode.SIMPLE;
+    };
   }
 
   // 매수 · 현재 환율 중 하나라도 있으면 manual, 없으면 auto

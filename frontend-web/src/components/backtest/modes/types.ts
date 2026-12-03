@@ -20,6 +20,8 @@ export type BuildResult<T> = { request: T } | { error: string };
 export interface PreparedRun {
   // API 호출 + mode 태그
   execute: () => Promise<BacktestResult>;
+  // 로컬 기록에 남기는 모드
+  mode: RunMode;
   historyType: BacktestHistoryDto['backtestType'];
   // 비로그인 로컬 히스토리에 저장할 요청
   params: object;

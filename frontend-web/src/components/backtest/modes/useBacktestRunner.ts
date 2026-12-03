@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import { saveLocalBacktestHistory } from '@utils/localBacktestHistory';
 import { getApiErrorMessage } from '@utils/apiError';
+import { HISTORY_MODE_OF } from '../history/historyMode';
 import type { BacktestResult } from '../shared/backtestDisplay';
 import type { PreparedRun, RunInputs } from './types';
 
@@ -20,7 +21,7 @@ export const useBacktestRunner = (isAuthenticated: boolean) => {
     try {
       const next = await prepared.execute();
       if (!isAuthenticated) {
-        saveLocalBacktestHistory(prepared.historyType, prepared.params, prepared.fxMode);
+        saveLocalBacktestHistory(prepared.historyType, prepared.params, prepared.fxMode, HISTORY_MODE_OF[prepared.mode]);
       }
       if (id === latest.current) setOutcome({ result: next, inputs });
     } catch (err: unknown) {

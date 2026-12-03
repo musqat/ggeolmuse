@@ -633,7 +633,7 @@ describe('Backtest 페이지 실행', () => {
     expect(backtestApi.runSimulation).not.toHaveBeenCalled()
   })
 
-  it('비로그인: 사용자 없이 요청하고 로컬 히스토리에 저장한다', async () => {
+  it('비로그인: 사용자 없이 요청하고 모드와 함께 로컬 히스토리에 저장한다', async () => {
     auth.isAuthenticated = false
     auth.user = null
     renderPage()
@@ -643,7 +643,8 @@ describe('Backtest 페이지 실행', () => {
     expect(saveLocalBacktestHistory).toHaveBeenCalledWith(
       'STRATEGY_SIMULATION',
       expect.objectContaining({ symbol: 'AAPL' }),
-      'auto'
+      'auto',
+      'SIMPLE'
     )
   })
 

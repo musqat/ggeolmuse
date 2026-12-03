@@ -86,6 +86,7 @@ export const useSymbolComparisonMode = (shared: SharedModeProps): ModeController
           ...(await backtestApi.compareSymbols(request)).data,
           mode: 'compare-symbols' as const,
         }),
+        mode: 'compare-symbols',
         historyType: 'COMPARISON',
         params: request,
         fxMode: options.fxMode,

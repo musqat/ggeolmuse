@@ -1,5 +1,6 @@
 package com.muscat.backtest.domain.entity;
 
+import com.muscat.backtest.common.enums.type.BacktestMode;
 import com.muscat.backtest.common.enums.type.BacktestType;
 import jakarta.persistence.*;
 import lombok.*;
@@ -26,6 +27,10 @@ public class BacktestHistory {
   @Column(nullable = false)
   @Enumerated(EnumType.STRING)
   private BacktestType backtestType;
+
+  @Column(length = 30)
+  @Enumerated(EnumType.STRING)
+  private BacktestMode backtestMode; // 백테스트 모드(옛 이력은 null)
 
   @Column(columnDefinition = "TEXT")
   private String requestParams; // 요청 파라미터 (JSON 형태)

@@ -560,10 +560,22 @@ export type ComparisonResponse = {
 };
 
 // 백테스트 히스토리
+// 기록에 남는 백테스트 모드
+export type BacktestHistoryMode =
+  | 'SIMPLE'
+  | 'DCA'
+  | 'CONDITIONAL_PURCHASE'
+  | 'MA_CROSS'
+  | 'MA_BAND'
+  | 'PORTFOLIO'
+  | 'SYMBOL_COMPARISON'
+  | 'STRATEGY_COMPARISON';
+
 export type BacktestHistoryDto = {
   backtestId: string;
   userId: string;
   backtestType: 'COMPARISON' | 'INVESTMENT_ANALYSIS' | 'STRATEGY_SIMULATION';  // 백테스트 유형
+  backtestMode?: BacktestHistoryMode | null;  // 백테스트 모드(모드를 남기기 전 기록은 빈 값)
   requestParams: string;                // 요청 파라미터 (JSON)
   fxRateMode: 'auto' | 'manual';        // 환율 모드
   createdAt: string;                    // 생성일

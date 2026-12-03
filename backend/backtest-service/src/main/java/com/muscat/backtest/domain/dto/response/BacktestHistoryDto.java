@@ -1,5 +1,6 @@
 package com.muscat.backtest.domain.dto.response;
 
+import com.muscat.backtest.common.enums.type.BacktestMode;
 import com.muscat.backtest.common.enums.type.BacktestType;
 import com.muscat.backtest.domain.entity.BacktestHistory;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -17,6 +18,9 @@ public record BacktestHistoryDto(
   @Schema(description = "백테스트 타입", example = "STRATEGY_SIMULATION")
   BacktestType backtestType,
 
+  @Schema(description = "백테스트 모드(모드를 남기기 전 이력은 null)", example = "DCA")
+  BacktestMode backtestMode,
+
   @Schema(description = "요청 파라미터 (JSON 문자열)")
   String requestParams,
 
@@ -31,6 +35,7 @@ public record BacktestHistoryDto(
       history.getId(),
       history.getUserId(),
       history.getBacktestType(),
+      history.getBacktestMode(),
       history.getRequestParams(),
       history.getFxRateMode(),
       history.getCreatedAt()
