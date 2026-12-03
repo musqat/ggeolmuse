@@ -9,6 +9,7 @@ import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
+import org.jspecify.annotations.Nullable;
 
 // 일별 가치 지수로 연평균 수익률 · 최대 낙폭 · 변동성 · 샤프 비율을 내는 계산기
 public final class PerformanceCalculator {
@@ -37,8 +38,8 @@ public final class PerformanceCalculator {
 
     Drawdown drawdown = drawdown(dates, index);
     double[] returns = dailyReturns(index);
-    Double volatility = volatility(returns);
-    Double sharpe = volatility == null || volatility < ROUNDS_TO_ZERO
+    @Nullable Double volatility = volatility(returns);
+    @Nullable Double sharpe = volatility == null || volatility < ROUNDS_TO_ZERO
       ? null
       : (mean(returns) * TRADING_DAYS - RISK_FREE_RATE) / volatility;
 
@@ -64,7 +65,7 @@ public final class PerformanceCalculator {
   }
 
   // 원금 1 대비 마지막 지수의 연환산, 요청 시작(첫 점이 7일 넘게 늦으면 첫 점) ~ 평가일이 1년 이상일 때만
-  private static Double cagr(List<LocalDate> dates, List<Double> index, LocalDate requestStart) {
+  private static @Nullable Double cagr(List<LocalDate> dates, List<Double> index, LocalDate requestStart) {
     LocalDate first = dates.getFirst();
     LocalDate last = dates.getLast();
     LocalDate from = first.isAfter(requestStart.plusDays(FIRST_TRADE_DAYS)) ? first : requestStart;
@@ -96,7 +97,7 @@ public final class PerformanceCalculator {
     if (worstTrough < 0 || worst > -ROUNDS_TO_ZERO) {
       return new Drawdown(0.0, null, null, null);
     }
-    LocalDate recovery = null;
+    @Nullable LocalDate recovery = null;
     for (int i = worstTrough + 1; i < index.size(); i++) {
       if (index.get(i) >= index.get(worstPeak)) {
         recovery = dates.get(i);
@@ -115,7 +116,7 @@ public final class PerformanceCalculator {
   }
 
   // 표본 표준편차 × √252(수익률이 둘 이상일 때)
-  private static Double volatility(double[] returns) {
+  private static @Nullable Double volatility(double[] returns) {
     if (returns.length < 2) {
       return null;
     }
@@ -136,14 +137,14 @@ public final class PerformanceCalculator {
   }
 
   // 소수 둘째 자리 퍼센트(0 으로 나눈 값은 없음)
-  private static BigDecimal percent(Double value) {
+  private static @Nullable BigDecimal percent(@Nullable Double value) {
     return value == null || !Double.isFinite(value) ? null : BigDecimal.valueOf(value * 100).setScale(2, RoundingMode.HALF_UP);
   }
 
-  private static BigDecimal ratio(Double value) {
+  private static @Nullable BigDecimal ratio(@Nullable Double value) {
     return value == null || !Double.isFinite(value) ? null : BigDecimal.valueOf(value).setScale(2, RoundingMode.HALF_UP);
   }
 
-  private record Drawdown(double mdd, LocalDate peak, LocalDate trough, LocalDate recovery) {
+  private record Drawdown(double mdd, @Nullable LocalDate peak, @Nullable LocalDate trough, @Nullable LocalDate recovery) {
   }
 }

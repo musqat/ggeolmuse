@@ -281,9 +281,9 @@ public class AssetServiceImpl implements AssetService {
 
     String upperSymbol = symbol.toUpperCase();
 
-    // Asset 존재 확인
-    assetRepository.findById(upperSymbol)
-      .orElseThrow(() -> new MarketDataException(MarketDataResponse.SYMBOL_NOT_FOUND));
+    if (!assetRepository.existsById(upperSymbol)) {
+      throw new MarketDataException(MarketDataResponse.SYMBOL_NOT_FOUND);
+    }
 
     if (marketCapSource == null) {
       log.warn("시가총액 소스가 활성화되지 않음");

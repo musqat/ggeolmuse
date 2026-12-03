@@ -821,14 +821,14 @@ class AssetServiceImplTest {
     @DisplayName("존재하는 종목의 시가총액을 업데이트한다")
     void updateAssetMarketCap_ExistingAsset_Success() {
       // given
-      given(assetRepository.findById(TEST_SYMBOL)).willReturn(Optional.of(testAsset));
+      given(assetRepository.existsById(TEST_SYMBOL)).willReturn(true);
       given(marketCapSource.updateMarketCap(TEST_SYMBOL)).willReturn(true);
 
       // when
       assetService.updateAssetMarketCap(TEST_SYMBOL);
 
       // then: 존재 확인 후 활성 provider에 위임
-      verify(assetRepository).findById(TEST_SYMBOL);
+      verify(assetRepository).existsById(TEST_SYMBOL);
       verify(marketCapSource).updateMarketCap(TEST_SYMBOL);
     }
 
@@ -836,14 +836,14 @@ class AssetServiceImplTest {
     @DisplayName("존재하지 않는 종목이면 예외를 발생시킨다")
     void updateAssetMarketCap_NotExists_ThrowsException() {
       // given
-      given(assetRepository.findById(TEST_SYMBOL)).willReturn(Optional.empty());
+      given(assetRepository.existsById(TEST_SYMBOL)).willReturn(false);
 
       // when & then
       assertThatThrownBy(() -> assetService.updateAssetMarketCap(TEST_SYMBOL))
         .isInstanceOf(MarketDataException.class)
         .hasFieldOrPropertyWithValue("errorCode", "SYMBOL_NOT_FOUND");
 
-      verify(assetRepository).findById(TEST_SYMBOL);
+      verify(assetRepository).existsById(TEST_SYMBOL);
     }
   }
 
@@ -891,6 +891,7 @@ class AssetServiceImplTest {
     @DisplayName("일봉 · 시총 소스가 없으면 갱신을 막는다")
     void sourcesMissing() {
       given(assetRepository.findById(TEST_SYMBOL)).willReturn(Optional.of(testAsset));
+      given(assetRepository.existsById(TEST_SYMBOL)).willReturn(true);
       setField(assetService, "candleSource", null);
       setField(assetService, "marketCapSource", null);
 
@@ -905,8 +906,8 @@ class AssetServiceImplTest {
     @Test
     @DisplayName("한 종목 시총 갱신은 소스가 못 받으면 막고, 없는 종목이면 종목 없음 코드로 예외가 난다")
     void marketCapOne() {
-      given(assetRepository.findById(TEST_SYMBOL)).willReturn(Optional.of(testAsset));
-      given(assetRepository.findById("NOPE")).willReturn(Optional.empty());
+      given(assetRepository.existsById(TEST_SYMBOL)).willReturn(true);
+      given(assetRepository.existsById("NOPE")).willReturn(false);
       given(marketCapSource.updateMarketCap(TEST_SYMBOL)).willReturn(true, false);
 
       assetService.updateAssetMarketCap("aapl");
