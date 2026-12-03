@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="880" height="274" viewBox="0 0 880 274" role="img">
+  <title>양도세 원화 계산 — 일반적인 방식과 이 프로젝트</title>
+  <style>
+  .lbl { font: 500 13px -apple-system, 'Segoe UI', 'Apple SD Gothic Neo', 'Malgun Gothic', 'Noto Sans KR', sans-serif; fill: #5F5E5A; }
+  .pg { fill: none; stroke: #D3D1C7; stroke-width: 1; stroke-dasharray: 4 4; }
+  .pp { fill: none; stroke: #9FE1CB; stroke-width: 1; stroke-dasharray: 4 4; }
+  .ng { fill: #F1EFE8; stroke: #B4B2A9; stroke-width: 1; }
+  .np { fill: #E1F5EE; stroke: #5DCAA5; stroke-width: 1; }
+  .tg { font: 500 14px -apple-system, 'Segoe UI', 'Apple SD Gothic Neo', 'Malgun Gothic', 'Noto Sans KR', sans-serif; fill: #2C2C2A; }
+  .sg { font: 400 12px -apple-system, 'Segoe UI', 'Apple SD Gothic Neo', 'Malgun Gothic', 'Noto Sans KR', sans-serif; fill: #5F5E5A; }
+  .tp { font: 500 14px -apple-system, 'Segoe UI', 'Apple SD Gothic Neo', 'Malgun Gothic', 'Noto Sans KR', sans-serif; fill: #085041; }
+  .sp { font: 400 12px -apple-system, 'Segoe UI', 'Apple SD Gothic Neo', 'Malgun Gothic', 'Noto Sans KR', sans-serif; fill: #0F6E56; }
+  .note { font: 400 12px -apple-system, 'Segoe UI', 'Apple SD Gothic Neo', 'Malgun Gothic', 'Noto Sans KR', sans-serif; fill: #5F5E5A; }
+  @media (prefers-color-scheme: dark) {
+    .lbl, .sg, .note { fill: #B4B2A9; }
+    .pg { stroke: #5F5E5A; }
+    .pp { stroke: #0F6E56; }
+    .ng { fill: #2C2C2A; stroke: #5F5E5A; }
+    .np { fill: #04342C; stroke: #1D9E75; }
+    .tg { fill: #F1EFE8; }
+    .tp { fill: #E1F5EE; }
+    .sp { fill: #9FE1CB; }
+  }
+  </style>
+  <rect class="pg" x="20" y="12" width="840" height="108" rx="12"/>
+  <text class="lbl" x="32" y="30">일반적인 방식(신고)</text>
+  <rect class="ng" x="60" y="44" width="240" height="58" rx="8"/>
+  <text class="tg" x="180" y="66" text-anchor="middle">원화 환산</text>
+  <text class="sg" x="180" y="86" text-anchor="middle">산 · 판 거래의 결제일 환율</text>
+  <rect class="ng" x="320" y="44" width="240" height="58" rx="8"/>
+  <text class="tg" x="440" y="66" text-anchor="middle">판 몫의 원가</text>
+  <text class="sg" x="440" y="86" text-anchor="middle">신고 방식에 따라 선입선출</text>
+  <rect class="ng" x="580" y="44" width="240" height="58" rx="8"/>
+  <text class="tg" x="700" y="66" text-anchor="middle">귀속 연도</text>
+  <text class="sg" x="700" y="86" text-anchor="middle">판 거래의 결제일</text>
+  <rect class="pp" x="20" y="136" width="840" height="126" rx="12"/>
+  <text class="lbl" x="32" y="154">이 프로젝트</text>
+  <rect class="np" x="60" y="168" width="240" height="58" rx="8"/>
+  <text class="tp" x="180" y="190" text-anchor="middle">원화 환산</text>
+  <text class="sp" x="180" y="210" text-anchor="middle">산 · 판 거래의 체결일 환율</text>
+  <rect class="np" x="320" y="168" width="240" height="58" rx="8"/>
+  <text class="tp" x="440" y="190" text-anchor="middle">판 몫의 원가</text>
+  <text class="sp" x="440" y="210" text-anchor="middle">이동평균(평균 단가와 같은 값)</text>
+  <rect class="np" x="580" y="168" width="240" height="58" rx="8"/>
+  <text class="tp" x="700" y="190" text-anchor="middle">귀속 연도</text>
+  <text class="sp" x="700" y="210" text-anchor="middle">판 거래의 결제일(시기별 주기)</text>
+  <text class="note" x="440" y="248" text-anchor="middle">귀속 연도는 같고, 원화 금액만 하루 이틀 환율 차이와 원가 계산법 차이가 남음</text>
+</svg>
