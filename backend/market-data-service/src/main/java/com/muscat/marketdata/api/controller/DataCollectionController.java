@@ -1,7 +1,7 @@
 package com.muscat.marketdata.api.controller;
 
-import com.muscat.marketdata.domain.dto.BatchResult;
 import com.muscat.marketdata.datasource.common.CandleBatchService;
+import com.muscat.marketdata.domain.dto.BatchResult;
 import com.muscat.marketdata.domain.service.CandleService;
 import com.muscat.marketdata.domain.service.CandleUpdateService;
 import java.time.LocalDate;

@@ -1,14 +1,14 @@
 package com.muscat.user.domain.account.service.impl;
 
-import static com.muscat.user.common.enums.type.CurrencyType.USD;
 import static com.muscat.user.common.enums.type.CurrencyType.KRW;
+import static com.muscat.user.common.enums.type.CurrencyType.USD;
+
 import com.muscat.commonlib.dto.FxRateDto;
 import com.muscat.commonlib.dto.FxRateRangeDto;
 import com.muscat.commonlib.exception.BaseException;
 import com.muscat.commonlib.util.MoneyUtils;
 import com.muscat.messaging.event.DividendPayoutEvent;
 import com.muscat.messaging.event.TradeCompletedEvent;
-import com.muscat.user.config.AppProperties;
 import com.muscat.user.common.enums.response.AccountResponse;
 import com.muscat.user.common.enums.response.UserResponse;
 import com.muscat.user.common.enums.type.CurrencyType;
@@ -17,6 +17,7 @@ import com.muscat.user.common.exception.AccountException;
 import com.muscat.user.common.exception.UserException;
 import com.muscat.user.common.logging.UserLogger;
 import com.muscat.user.common.util.AccountCalculatorUtil;
+import com.muscat.user.config.AppProperties;
 import com.muscat.user.domain.account.dto.request.CreateAccountRequestDto;
 import com.muscat.user.domain.account.dto.request.IdempotencyKey;
 import com.muscat.user.domain.account.dto.response.BalanceResponseDto;

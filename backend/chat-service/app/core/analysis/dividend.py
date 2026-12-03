@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import date, timedelta
+from itertools import pairwise
 
 from app.core.models import Dividend
 
@@ -63,7 +64,7 @@ def summarize_dividends(dividends: list[Dividend], price: float, today: date) ->
 def _frequency(divs: list[Dividend]) -> tuple[int | None, str | None]:
     """최근 배당락일 간격(최대 8개)의 중앙값으로 정한 1년 횟수"""
     tail = divs[-9:]
-    gaps = sorted((b.ex_date - a.ex_date).days for a, b in zip(tail, tail[1:]))
+    gaps = sorted((b.ex_date - a.ex_date).days for a, b in pairwise(tail))
     if not gaps:
         return None, None
     median = gaps[len(gaps) // 2]

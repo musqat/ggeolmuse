@@ -1,10 +1,10 @@
 package com.muscat.backtest.domain.mapper;
 
+import com.muscat.backtest.common.enums.type.StrategyType;
+import com.muscat.backtest.common.util.Decimals;
+import com.muscat.backtest.domain.calculation.BacktestCalculationUtils;
 import com.muscat.backtest.domain.calculation.ComparisonCalculationResult;
 import com.muscat.backtest.domain.calculation.StrategyCalculationResult;
-import com.muscat.backtest.common.enums.type.StrategyType;
-import com.muscat.backtest.domain.calculation.BacktestCalculationUtils;
-import com.muscat.backtest.common.util.Decimals;
 import com.muscat.backtest.domain.dto.request.BaseComparisonRequest;
 import com.muscat.backtest.domain.dto.request.ConditionalStrategyRequest;
 import com.muscat.backtest.domain.dto.request.DcaStrategyRequest;

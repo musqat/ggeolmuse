@@ -1,7 +1,7 @@
 package com.muscat.backtest.domain.engine;
 
-import com.muscat.backtest.domain.calculation.CapitalGainsTaxCalculator;
 import com.muscat.backtest.common.constants.BacktestConstants.CapitalGains;
+import com.muscat.backtest.domain.calculation.CapitalGainsTaxCalculator;
 import com.muscat.backtest.domain.model.StrategyTransaction;
 import java.math.BigDecimal;
 import java.math.RoundingMode;

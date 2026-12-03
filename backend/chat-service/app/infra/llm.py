@@ -41,7 +41,7 @@ class ChatModel:
 
     async def _call(self, **kwargs) -> Completion:
         try:
-            resp = await asyncio.to_thread(self._client.chat.completions.create, **kwargs)
+            resp = await asyncio.to_thread(lambda: self._client.chat.completions.create(**kwargs))
         except OpenAIError as e:
             raise AiUnavailable(type(e).__name__) from e
         usage = getattr(resp, "usage", None)

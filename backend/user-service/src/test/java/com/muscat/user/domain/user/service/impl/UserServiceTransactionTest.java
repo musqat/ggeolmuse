@@ -14,8 +14,8 @@ import com.muscat.user.domain.user.entity.User;
 import com.muscat.user.domain.user.repository.EmailTokenRepository;
 import com.muscat.user.domain.user.repository.PasswordResetTokenRepository;
 import com.muscat.user.domain.user.repository.UserRepository;
-import com.muscat.user.domain.user.service.KeycloakService;
 import com.muscat.user.domain.user.service.AuthService;
+import com.muscat.user.domain.user.service.KeycloakService;
 import com.muscat.user.domain.user.service.UserAdminService;
 import com.muscat.user.domain.user.service.UserEmailService;
 import com.muscat.user.domain.user.service.UserService;
@@ -27,12 +27,12 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.mockito.stubbing.Answer;
-import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 @SpringBootTest

@@ -1,5 +1,8 @@
 package com.muscat.gateway.config;
 
+import java.net.InetAddress;
+import java.net.InetSocketAddress;
+import java.util.regex.Pattern;
 import org.springframework.cloud.gateway.filter.ratelimit.KeyResolver;
 import org.springframework.cloud.gateway.route.Route;
 import org.springframework.cloud.gateway.support.ServerWebExchangeUtils;
@@ -9,10 +12,6 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Primary;
 import org.springframework.web.server.ServerWebExchange;
 import reactor.core.publisher.Mono;
-
-import java.net.InetAddress;
-import java.net.InetSocketAddress;
-import java.util.regex.Pattern;
 
 // Gateway Rate Limiter 설정(Redis 기반 분산)
 @Configuration

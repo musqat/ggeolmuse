@@ -1,21 +1,18 @@
 package com.muscat.backtest.domain.calculation;
 
-import com.muscat.backtest.common.enums.type.TransactionKind;
-
 import static com.muscat.backtest.common.enums.type.PortfolioStrategyType.DCA;
 import static com.muscat.backtest.common.enums.type.PortfolioStrategyType.LUMP_SUM;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.tuple;
 
 import com.muscat.backtest.common.constants.BacktestConstants.TransactionTrigger;
-import com.muscat.backtest.domain.engine.PortfolioEngine;
-import com.muscat.backtest.domain.engine.StrategyPerformance;
 import com.muscat.backtest.common.enums.type.ExecutionTiming;
 import com.muscat.backtest.common.enums.type.PeriodEnd;
 import com.muscat.backtest.common.enums.type.PortfolioMethod;
 import com.muscat.backtest.common.enums.type.PortfolioRebalance;
 import com.muscat.backtest.common.enums.type.PortfolioStrategyType;
 import com.muscat.backtest.common.enums.type.TradeReason;
+import com.muscat.backtest.common.enums.type.TransactionKind;
 import com.muscat.backtest.domain.dto.request.PortfolioAsset;
 import com.muscat.backtest.domain.dto.request.PortfolioRequest;
 import com.muscat.backtest.domain.dto.response.CapitalGainsTax;
@@ -23,6 +20,8 @@ import com.muscat.backtest.domain.dto.response.DailyValue;
 import com.muscat.backtest.domain.dto.response.PerformanceMetrics;
 import com.muscat.backtest.domain.dto.response.PortfolioResponse;
 import com.muscat.backtest.domain.dto.response.TradeStats;
+import com.muscat.backtest.domain.engine.PortfolioEngine;
+import com.muscat.backtest.domain.engine.StrategyPerformance;
 import com.muscat.backtest.domain.model.StrategyTransaction;
 import java.math.BigDecimal;
 import java.time.LocalDate;

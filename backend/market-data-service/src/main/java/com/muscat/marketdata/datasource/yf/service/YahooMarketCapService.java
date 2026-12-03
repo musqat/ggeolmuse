@@ -4,15 +4,14 @@ import com.muscat.marketdata.datasource.yf.client.NasdaqScreenerClient;
 import com.muscat.marketdata.datasource.yf.client.NasdaqScreenerParser;
 import com.muscat.marketdata.domain.entity.Asset;
 import com.muscat.marketdata.domain.repository.AssetRepository;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
 
 // 시가총액 일괄 업데이트: NASDAQ Screener 로 한꺼번에(Yahoo quote API 는 인증 필요)
 @Slf4j

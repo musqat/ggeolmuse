@@ -2,12 +2,11 @@ package com.muscat.user.infra.kafka;
 
 import com.muscat.messaging.event.EmailSendEvent;
 import com.muscat.messaging.kafka.EventPublishing;
+import java.util.Map;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.stereotype.Component;
-
-import java.util.Map;
 
 // 이메일 발송 이벤트 발행(발송은 컨슈머가 비동기로)
 @Slf4j

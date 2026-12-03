@@ -4,6 +4,7 @@ import com.muscat.backtest.common.util.Decimals;
 import com.muscat.commonlib.util.MoneyUtils;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import org.jspecify.annotations.Nullable;
 
 // 한 회차 매수: 사는 주식 수 · 수수료(USD) · 쓰는 달러(수수료 포함) · 넣는 원화
 public record RoundPurchase(BigDecimal shares, BigDecimal feeUsd, BigDecimal costUsd, BigDecimal amountKrw) {
@@ -26,7 +27,7 @@ public record RoundPurchase(BigDecimal shares, BigDecimal feeUsd, BigDecimal cos
   }
 
   // 가진 달러로 살 수 있는 만큼(많아야 shares 주, 한 주도 못 사면 null)
-  public static RoundPurchase withinUsd(int shares, BigDecimal usd, BigDecimal priceUsd, BigDecimal fxRate,
+  public static @Nullable RoundPurchase withinUsd(int shares, BigDecimal usd, BigDecimal priceUsd, BigDecimal fxRate,
                                         BigDecimal feeRate) {
     BigDecimal rate = feeRate != null && Decimals.isPositive(feeRate) ? feeRate : BigDecimal.ZERO;
     BigDecimal perShare = priceUsd.multiply(BigDecimal.ONE.add(rate));

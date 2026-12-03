@@ -1,15 +1,15 @@
 package com.muscat.backtest.domain.calculation;
 
-import com.muscat.backtest.domain.model.StrategyTransaction;
-import com.muscat.backtest.domain.calculation.BacktestCalculationUtils;
 import com.muscat.backtest.common.util.Decimals;
 import com.muscat.backtest.domain.dto.market.FxRateDto;
-import com.muscat.commonlib.util.MoneyUtils;
+import com.muscat.backtest.domain.model.StrategyTransaction;
 import com.muscat.commonlib.dto.StockPriceDto;
-import lombok.experimental.UtilityClass;
+import com.muscat.commonlib.util.MoneyUtils;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.List;
+import lombok.experimental.UtilityClass;
+import org.jspecify.annotations.Nullable;
 
 // 전략 실행 결과 계산을 담당하는 클래스
 @UtilityClass
@@ -102,7 +102,7 @@ public class StrategyCalculator {
   }
 
   // 지금 보유분의 평균 원가(USD, 보유가 없으면 null)
-  private static BigDecimal holdingAverage(List<StrategyTransaction> transactions) {
+  private static @Nullable BigDecimal holdingAverage(List<StrategyTransaction> transactions) {
     BigDecimal shares = transactions.stream()
       .map(StrategyTransaction::getShares)
       .reduce(BigDecimal.ZERO, BigDecimal::add);

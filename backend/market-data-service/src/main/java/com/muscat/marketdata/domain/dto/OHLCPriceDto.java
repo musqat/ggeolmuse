@@ -1,14 +1,13 @@
 package com.muscat.marketdata.domain.dto;
 
 import io.swagger.v3.oas.annotations.media.Schema;
+import java.io.Serializable;
+import java.math.BigDecimal;
+import java.time.LocalDate;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
-
-import java.io.Serializable;
-import java.math.BigDecimal;
-import java.time.LocalDate;
 
 @Schema(description = "OHLC 가격 데이터 (시가, 고가, 저가, 종가)")
 @Data

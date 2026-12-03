@@ -1,11 +1,10 @@
 package com.muscat.backtest.domain.calculation;
 
-import com.muscat.backtest.common.enums.type.TransactionKind;
-
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.muscat.backtest.domain.model.StrategyTransaction;
+import com.muscat.backtest.common.enums.type.TransactionKind;
 import com.muscat.backtest.domain.dto.market.FxRateDto;
+import com.muscat.backtest.domain.model.StrategyTransaction;
 import com.muscat.commonlib.dto.StockPriceDto;
 import java.math.BigDecimal;
 import java.time.LocalDate;

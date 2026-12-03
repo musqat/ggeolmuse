@@ -2,9 +2,9 @@ package com.muscat.backtest.domain.engine;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.muscat.backtest.common.enums.type.PortfolioTaxSale;
 import com.muscat.backtest.domain.engine.PortfolioTaxSalePlan.Candidate;
 import com.muscat.backtest.domain.engine.PortfolioTaxSalePlan.Sale;
-import com.muscat.backtest.common.enums.type.PortfolioTaxSale;
 import java.math.BigDecimal;
 import java.util.List;
 import org.junit.jupiter.api.DisplayName;

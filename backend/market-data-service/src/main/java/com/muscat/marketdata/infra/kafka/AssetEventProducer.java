@@ -3,12 +3,11 @@ package com.muscat.marketdata.infra.kafka;
 import com.muscat.marketdata.domain.entity.Asset;
 import com.muscat.messaging.event.AssetCreatedEvent;
 import com.muscat.messaging.kafka.EventPublishing;
+import java.time.LocalDate;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.stereotype.Component;
-
-import java.time.LocalDate;
 
 // Asset 생성 이벤트 발행(수집은 컨슈머가 비동기로)
 @Slf4j

@@ -10,10 +10,10 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 
+import com.muscat.marketdata.config.MarketDataProperties;
 import com.muscat.marketdata.datasource.alphavantage.provider.AlphaVantageCandleSource;
 import com.muscat.marketdata.datasource.alphavantage.provider.AlphaVantageFxSource;
 import com.muscat.marketdata.datasource.alphavantage.provider.AlphaVantageSymbolSource;
-import com.muscat.marketdata.config.MarketDataProperties;
 import com.muscat.marketdata.datasource.alphavantage.service.MarketCapCollectionService;
 import com.muscat.marketdata.datasource.common.FxDataCollector;
 import com.muscat.marketdata.datasource.common.InitialCollectionCheck;
@@ -29,12 +29,12 @@ import java.time.ZoneId;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import net.javacrumbs.shedlock.core.LockProvider;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
-import net.javacrumbs.shedlock.core.LockProvider;
 
 // 초기 수집(캔들 있는 종목 95% 미만) 중에는 환율 · 캔들 · 시총 갱신 건너뜀
 @DisplayName("AlphaVantage 스케줄러")

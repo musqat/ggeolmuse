@@ -1,0 +1,12 @@
+# 정적 검사 설정(ruff 기본 규칙 · mypy), 테스트 설정은 pytest.ini
+[tool.ruff]
+target-version = "py312"
+line-length = 120
+
+[tool.ruff.lint.flake8-bugbear]
+# FastAPI 의존성 주입은 인자 기본값 자리의 Depends
+extend-immutable-calls = ["fastapi.Depends"]
+
+[tool.mypy]
+python_version = "3.12"
+files = ["app"]

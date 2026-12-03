@@ -1,12 +1,13 @@
 package com.muscat.backtest.domain.calculation;
 
-import com.muscat.backtest.common.enums.type.TransactionKind;
-
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.muscat.backtest.common.enums.response.BacktestResponse;
+import com.muscat.backtest.common.enums.type.TransactionKind;
 import com.muscat.backtest.common.exception.BacktestException;
 import com.muscat.backtest.domain.dto.market.DividendHistoryDto;
+import com.muscat.backtest.domain.model.StrategyTransaction;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.Arrays;
@@ -15,8 +16,6 @@ import java.util.List;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
-import com.muscat.backtest.domain.model.StrategyTransaction;
-import com.muscat.backtest.common.enums.response.BacktestResponse;
 
 @DisplayName("BacktestCalculationUtils 단위 테스트")
 class BacktestCalculationUtilsTest {

@@ -3,12 +3,11 @@ package com.muscat.marketdata.infra.kafka;
 import com.muscat.marketdata.domain.entity.Dividend;
 import com.muscat.messaging.event.DividendUpdatedEvent;
 import com.muscat.messaging.kafka.EventPublishing;
+import java.util.List;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.stereotype.Component;
-
-import java.util.List;
 
 // 배당금 업데이트 이벤트 발행
 @Slf4j

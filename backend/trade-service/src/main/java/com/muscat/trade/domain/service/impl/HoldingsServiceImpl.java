@@ -2,11 +2,11 @@ package com.muscat.trade.domain.service.impl;
 
 import com.muscat.commonlib.dto.StockPriceDto;
 import com.muscat.trade.common.constants.TradeConstants;
+import com.muscat.trade.common.enums.type.TradeStatus;
 import com.muscat.trade.common.logging.TradeLogger;
 import com.muscat.trade.domain.dto.TradePosition;
 import com.muscat.trade.domain.dto.response.HoldingResponseDto;
 import com.muscat.trade.domain.dto.response.PortfolioSummary;
-import com.muscat.trade.common.enums.type.TradeStatus;
 import com.muscat.trade.domain.entity.Holdings;
 import com.muscat.trade.domain.entity.Trade;
 import com.muscat.trade.domain.repository.HoldingsRepository;

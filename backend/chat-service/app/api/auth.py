@@ -1,7 +1,7 @@
 """Authorization 헤더 → 사용자 ID"""
 from __future__ import annotations
 
-from typing import Callable
+from collections.abc import Callable
 
 from fastapi import Header, Request
 

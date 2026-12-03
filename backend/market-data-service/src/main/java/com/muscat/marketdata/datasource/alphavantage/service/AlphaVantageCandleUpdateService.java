@@ -1,5 +1,7 @@
 package com.muscat.marketdata.datasource.alphavantage.service;
 
+import com.muscat.marketdata.datasource.common.MarketDataProvider.CandleSource;
+import com.muscat.marketdata.datasource.common.MarketDataProvider.DividendSource;
 import com.muscat.marketdata.domain.dto.DividendDto;
 import com.muscat.marketdata.domain.entity.Candle;
 import com.muscat.marketdata.domain.entity.Dividend;
@@ -8,13 +10,6 @@ import com.muscat.marketdata.domain.repository.CandleRepository;
 import com.muscat.marketdata.domain.repository.DividendRepository;
 import com.muscat.marketdata.domain.service.DividendMerge;
 import com.muscat.marketdata.infra.kafka.DividendEventProducer;
-import com.muscat.marketdata.datasource.common.MarketDataProvider.CandleSource;
-import com.muscat.marketdata.datasource.common.MarketDataProvider.DividendSource;
-import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
-import org.springframework.stereotype.Service;
-import org.springframework.transaction.support.TransactionTemplate;
-
 import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.util.Comparator;
@@ -23,6 +18,10 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.support.TransactionTemplate;
 
 /**
  * AlphaVantage 기반 캔들 및 배당 데이터 업데이트 서비스

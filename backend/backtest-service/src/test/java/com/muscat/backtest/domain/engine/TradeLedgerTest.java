@@ -1,13 +1,12 @@
 package com.muscat.backtest.domain.engine;
 
-import com.muscat.backtest.common.enums.type.TransactionKind;
-
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.muscat.backtest.common.constants.BacktestConstants.TransactionTrigger;
 import com.muscat.backtest.common.enums.type.TaxSale;
 import com.muscat.backtest.common.enums.type.TradeReason;
+import com.muscat.backtest.common.enums.type.TransactionKind;
 import com.muscat.backtest.common.util.FxRates;
 import com.muscat.backtest.domain.model.StrategyTransaction;
 import java.math.BigDecimal;

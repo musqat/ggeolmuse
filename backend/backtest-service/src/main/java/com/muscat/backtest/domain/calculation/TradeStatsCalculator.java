@@ -14,6 +14,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import org.jspecify.annotations.Nullable;
 
 // 거래 내역을 사이클(보유 0 에서 산 날 ~ 다시 0 이 된 날)로 나눠 매매 통계를 내는 계산기
 public final class TradeStatsCalculator {
@@ -49,7 +50,7 @@ public final class TradeStatsCalculator {
     private BigDecimal shares = BigDecimal.ZERO;
     private BigDecimal cost = BigDecimal.ZERO;
     private BigDecimal realized = BigDecimal.ZERO;
-    private LocalDate opened;
+    private @Nullable LocalDate opened;
   }
 
   // 양도세 납부를 뺀 거래(거래일 순서)의 매수 · 매도 · 트레일링 스탑 · 부분 익절 수(연말 정리 빼고)와 종목마다 사이클 통계(종목이 없으면 한 묶음), 1년 사이클 수는 시작일 ~ 평가일 기준
@@ -117,20 +118,20 @@ public final class TradeStatsCalculator {
   }
 
   // 평균(값이 없으면 null)
-  private static BigDecimal average(List<BigDecimal> values, int scale) {
+  private static @Nullable BigDecimal average(List<BigDecimal> values, int scale) {
     return values.isEmpty() ? null
       : values.stream().reduce(BigDecimal.ZERO, BigDecimal::add)
       .divide(BigDecimal.valueOf(values.size()), scale, RoundingMode.HALF_UP);
   }
 
   // 소수 둘째 나눗셈(어느 쪽이 없거나 나누는 값이 0 이면 null)
-  private static BigDecimal ratio(BigDecimal value, BigDecimal divisor) {
+  private static @Nullable BigDecimal ratio(@Nullable BigDecimal value, @Nullable BigDecimal divisor) {
     return value == null || divisor == null || divisor.signum() == 0 ? null
       : value.divide(divisor, 2, RoundingMode.HALF_UP);
   }
 
   // 시작한 사이클 수 ÷ (시작일 ~ 평가일 날수 ÷ 365.25), 같은 날이면 null
-  private static BigDecimal perYear(int started, LocalDate start, LocalDate valuationDate) {
+  private static @Nullable BigDecimal perYear(int started, LocalDate start, LocalDate valuationDate) {
     long days = ChronoUnit.DAYS.between(start, valuationDate);
     return days <= 0 ? null
       : BigDecimal.valueOf(started).multiply(DAYS_PER_YEAR).divide(BigDecimal.valueOf(days), 2, RoundingMode.HALF_UP);

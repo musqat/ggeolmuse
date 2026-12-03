@@ -1,7 +1,7 @@
 package com.muscat.user.infra.kafka;
 
-import static org.assertj.core.api.Assertions.assertThat;
 import static com.muscat.user.infra.kafka.KafkaSends.interrupted;
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.catchThrowable;
 import static org.mockito.ArgumentMatchers.any;

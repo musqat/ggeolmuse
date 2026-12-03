@@ -1,9 +1,8 @@
 package com.muscat.backtest.domain.calculation;
 
-import com.muscat.backtest.common.enums.type.TransactionKind;
-
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.muscat.backtest.common.enums.type.TransactionKind;
 import com.muscat.backtest.domain.calculation.CapitalGainsTaxCalculator.Gain;
 import com.muscat.backtest.domain.calculation.CapitalGainsTaxCalculator.Payments;
 import com.muscat.backtest.domain.dto.response.CapitalGainsTax;

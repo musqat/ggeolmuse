@@ -1,11 +1,11 @@
 package com.muscat.backtest.domain.strategy;
 
-import java.time.Clock;
 import com.muscat.backtest.common.enums.type.StrategyType;
-import com.muscat.backtest.domain.validation.BacktestRequestValidator;
 import com.muscat.backtest.domain.dto.request.MaCrossStrategyRequest;
 import com.muscat.backtest.domain.mapper.ResponseMapper;
 import com.muscat.backtest.domain.port.MarketDataPort;
+import com.muscat.backtest.domain.validation.BacktestRequestValidator;
+import java.time.Clock;
 import org.springframework.stereotype.Component;
 
 // 이동평균 교차 전략: 신호 종목(비우면 매매 종목) 수정 종가 단순 이동평균의 짧은 선이 긴 선을 아래에서 위로 넘으면(골든 크로스)

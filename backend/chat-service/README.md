@@ -67,8 +67,8 @@ GET /api/chat/quota   (JWT)
 
 ## 테스트
 
-테스트 도구는 `requirements-dev.txt` 에 따로 둔다. 운영 이미지는 `requirements.txt` 만 설치한다. CI 는 chat 이 바뀐 PR 에서 테스트가
-통과해야 이미지를 빌드한다.
+테스트 · 정적 검사 도구는 `requirements-dev.txt` 에 따로 둔다. 운영 이미지는 `requirements.txt` 만 설치한다. CI 는 chat 이 바뀐 PR 에서
+`ruff check .` · `mypy`(설정은 `pyproject.toml`) 와 테스트가 통과해야 이미지를 빌드한다.
 
 커버리지 범위는 `.coveragerc` 에 있고, CI 는 줄 90% · 분기 80% 아래면 실패한다.
 

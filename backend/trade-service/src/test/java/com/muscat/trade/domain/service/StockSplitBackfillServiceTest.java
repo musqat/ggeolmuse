@@ -10,7 +10,6 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 
-import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import com.muscat.trade.common.enums.response.TradeResponse;
 import com.muscat.trade.common.exception.TradeException;
 import com.muscat.trade.domain.repository.TradeRepository;
@@ -20,6 +19,7 @@ import com.muscat.trade.domain.service.StockSplitService.Outcome;
 import com.muscat.trade.domain.service.StockSplitService.Split;
 import com.muscat.trade.infra.client.MarketServiceClientWrapper;
 import com.muscat.trade.infra.client.dto.SplitDto;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.lang.reflect.Method;
 import java.math.BigDecimal;
 import java.time.Clock;

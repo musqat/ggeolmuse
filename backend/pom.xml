@@ -31,7 +31,7 @@
 
     <build>
         <plugins>
-            <!-- 모든 모듈 Java 기본 형식 검사(줄 끝 공백 · 끝 줄바꿈 · 탭, 정렬은 IntelliJ 코드 스타일과 .editorconfig, 고치기: mvn -f backend/pom.xml -N spotless:apply) -->
+            <!-- 모든 모듈 Java 기본 형식 검사(줄 끝 공백 · 끝 줄바꿈 · 탭 · import 순서 · 안 쓰는 import, 고치기: mvn -f backend/pom.xml -N spotless:apply) -->
             <plugin>
                 <groupId>com.diffplug.spotless</groupId>
                 <artifactId>spotless-maven-plugin</artifactId>
@@ -43,6 +43,11 @@
                             <include>*/src/main/java/**/*.java</include>
                             <include>*/src/test/java/**/*.java</include>
                         </includes>
+                        <!-- static import 묶음 다음 나머지 묶음, 묶음 안은 사전순 -->
+                        <importOrder>
+                            <order>\#,</order>
+                        </importOrder>
+                        <removeUnusedImports/>
                         <trimTrailingWhitespace/>
                         <endWithNewline/>
                         <indent>

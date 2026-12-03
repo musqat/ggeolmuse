@@ -3,6 +3,7 @@ package com.muscat.marketdata.config;
 import com.muscat.messaging.event.AssetCreatedEvent;
 import com.muscat.messaging.kafka.KafkaFactories;
 import io.micrometer.core.instrument.MeterRegistry;
+import java.util.Map;
 import lombok.RequiredArgsConstructor;
 import org.apache.kafka.clients.consumer.ConsumerConfig;
 import org.springframework.beans.factory.annotation.Value;
@@ -12,8 +13,6 @@ import org.springframework.kafka.annotation.EnableKafka;
 import org.springframework.kafka.config.ConcurrentKafkaListenerContainerFactory;
 import org.springframework.kafka.core.ConsumerFactory;
 import org.springframework.kafka.core.KafkaTemplate;
-
-import java.util.Map;
 
 // Market Data 서비스 Kafka 컨슈머 설정(종목 생성 이벤트를 받아 수집)
 @EnableKafka

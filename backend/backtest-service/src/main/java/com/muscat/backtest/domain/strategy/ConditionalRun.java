@@ -1,12 +1,12 @@
 package com.muscat.backtest.domain.strategy;
 
 import com.muscat.backtest.common.enums.type.ExecutionTiming;
-import com.muscat.backtest.domain.engine.CapitalGainsTaxPayer;
-import com.muscat.backtest.domain.engine.TradeLedger;
 import com.muscat.backtest.common.enums.type.PriceDirection;
 import com.muscat.backtest.common.util.FxRates;
 import com.muscat.backtest.common.util.PriceLookup;
 import com.muscat.backtest.domain.dto.request.ConditionalStrategyRequest;
+import com.muscat.backtest.domain.engine.CapitalGainsTaxPayer;
+import com.muscat.backtest.domain.engine.TradeLedger;
 import com.muscat.backtest.domain.model.PurchaseDecision;
 import com.muscat.backtest.domain.model.SkippedSpan;
 import com.muscat.backtest.domain.model.StrategyTransaction;

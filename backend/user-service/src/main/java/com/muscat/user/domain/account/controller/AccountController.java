@@ -1,7 +1,8 @@
 package com.muscat.user.domain.account.controller;
 
-import static com.muscat.user.common.enums.type.CurrencyType.USD;
 import static com.muscat.user.common.enums.type.CurrencyType.KRW;
+import static com.muscat.user.common.enums.type.CurrencyType.USD;
+
 import com.muscat.user.common.enums.response.AccountResponse;
 import com.muscat.user.common.exception.AccountException;
 import com.muscat.user.common.util.AuthUtil;

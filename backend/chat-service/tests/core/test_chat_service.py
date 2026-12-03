@@ -9,8 +9,8 @@ from app.core.models import (
     AiUnavailable,
     ConversationNotFound,
     MarketUnavailable,
-    Quote,
     QuotaExceeded,
+    Quote,
     SymbolNotFound,
 )
 from app.core.router import Router
@@ -176,7 +176,7 @@ async def test_failures_return_slot_and_store_nothing(fail):
     else:
         env.store.append_error = RuntimeError("redis down")
 
-    with pytest.raises(Exception):
+    with pytest.raises((AiUnavailable, MarketUnavailable, RuntimeError)):
         await env.service.ask("u1", conversation_id, "RSI 어때?")
     assert await env.quota.remaining("u1") == 5
     assert (await env.store.load("u1", conversation_id)).turns == ()
