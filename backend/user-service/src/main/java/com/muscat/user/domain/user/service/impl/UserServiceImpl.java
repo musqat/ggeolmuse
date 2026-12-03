@@ -1,19 +1,13 @@
 package com.muscat.user.domain.user.service.impl;
 
+import com.muscat.user.common.enums.response.KeycloakResponse;
 import com.muscat.user.common.enums.response.UserResponse;
-import com.muscat.user.common.enums.type.UserRole;
-import com.muscat.user.common.exception.AuthenticationException;
 import com.muscat.user.common.exception.KeycloakException;
 import com.muscat.user.common.exception.UserException;
-import com.muscat.user.common.util.RateLimitService;
 import com.muscat.user.common.validation.NicknameRule;
-import com.muscat.user.config.mail.MailService;
 import com.muscat.user.domain.account.entity.Account;
 import com.muscat.user.domain.account.repository.AccountRepository;
 import com.muscat.user.domain.user.dto.request.UpdateProfileRequestDto;
-import com.muscat.user.domain.user.dto.response.TokenResponseDto;
-import com.muscat.user.domain.user.entity.EmailToken;
-import com.muscat.user.domain.user.entity.PasswordResetToken;
 import com.muscat.user.domain.user.entity.User;
 import com.muscat.user.domain.user.mapper.UserMapper;
 import com.muscat.user.domain.user.repository.EmailTokenRepository;
@@ -21,26 +15,22 @@ import com.muscat.user.domain.user.repository.PasswordResetTokenRepository;
 import com.muscat.user.domain.user.repository.UserRepository;
 import com.muscat.user.domain.user.service.KeycloakService;
 import com.muscat.user.domain.user.service.UserDeletionCleaner;
+import com.muscat.user.domain.user.service.UserEmailService;
 import com.muscat.user.domain.user.service.UserService;
 import com.muscat.user.infra.kafka.AccountEventProducer;
 import java.time.Duration;
 import java.time.Instant;
-import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
-import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.annotation.Value;
-import org.springframework.data.domain.Page;
-import org.springframework.data.domain.Pageable;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
 
-// 사용자 · 인증(Keycloak 호출은 DB 트랜잭션 밖, 트랜잭션은 DB 를 쓰는 곳에만)
+// 가입 · 프로필 · 비밀번호 변경 · 탈퇴(Keycloak 호출은 DB 트랜잭션 밖, 트랜잭션은 DB 를 쓰는 곳에만)
 @Slf4j
 @Service
 @RequiredArgsConstructor
@@ -50,25 +40,16 @@ public class UserServiceImpl implements UserService {
   private final EmailTokenRepository emailTokenRepository;
   private final PasswordResetTokenRepository passwordResetTokenRepository;
   private final AccountRepository accountRepository;
-  private final MailService mailService;
   private final KeycloakService keycloakService;
   private final PasswordEncoder passwordEncoder;
   private final UserMapper userMapper;
-  private final RateLimitService rateLimitService;
   private final AccountEventProducer accountEventProducer;
   private final TransactionTemplate transactionTemplate;
   private final UserDeletionCleaner userDeletionCleaner;
+  private final UserEmailService userEmailService;
 
   // 비밀번호 없는 사용자(구글)의 탈퇴 허용 로그인 시간(훔친 access token 만으로는 탈퇴 불가)
   private static final Duration REAUTH_WINDOW = Duration.ofMinutes(5);
-  // 관리자 권한을 정하는 Keycloak realm role
-  private static final String ADMIN_REALM_ROLE = "admin";
-
-  @Value("${app.mail.verification.expiry-hours:24}")
-  private int expiryHours;
-
-  @Value("${app.mail.password-reset.expiry-minutes:30}")
-  private int passwordResetExpiryMinutes;
 
   @Override
   public User registerUser(String email, String password, String nickname) {
@@ -82,37 +63,31 @@ public class UserServiceImpl implements UserService {
     }
 
     String keycloakId;
-
     try {
       keycloakId = keycloakService.createUser(email, password);
-      log.info("Keycloak 사용자 생성 성공: {}", email);
-
-    } catch (org.springframework.web.client.HttpClientErrorException.Conflict e) {
+    } catch (KeycloakException e) {
       // Keycloak 에만 있는 계정도 이미 가입된 이메일로 거절(구글 가입 등, 이메일 확인 없이 연결하면 남의 이메일로 인증된 계정을 얻음)
-      log.warn("회원가입 실패 - Keycloak 에 이미 있는 이메일: {}", email);
-      throw new UserException(UserResponse.EMAIL_ALREADY_EXISTS);
-
-    } catch (UserException | KeycloakException e) {
-      log.error("회원가입 실패: {}", e.getMessage(), e);
+      if (KeycloakResponse.USER_ALREADY_EXISTS.name().equals(e.getErrorCode())) {
+        log.warn("회원가입 실패 - Keycloak 에 이미 있는 이메일: {}", email);
+        throw new UserException(UserResponse.EMAIL_ALREADY_EXISTS);
+      }
       throw e;
-    } catch (Exception e) {
-      log.error("회원가입 처리 중 예상치 못한 오류: {}", e.getMessage(), e);
-      throw new UserException(UserResponse.INTERNAL_SERVER_ERROR);
     }
+    log.info("Keycloak 사용자 생성 성공: {}", email);
 
     try {
       User savedUser = Objects.requireNonNull(transactionTemplate.execute(status -> {
         User user = userMapper.createLocalUser(email, nickname, keycloakId);
         user.changePassword(passwordEncoder.encode(password));
         User saved = userRepository.save(user);
-        createAndSendVerificationToken(saved);
+        userEmailService.issueVerificationToken(saved);
         return saved;
       }));
 
       log.info("회원가입 성공: {}", email);
       return savedUser;
 
-    } catch (Exception e) {
+    } catch (RuntimeException e) {
       log.error("로컬 DB 저장 중 오류: {}", e.getMessage(), e);
       deleteKeycloakUserQuietly(keycloakId);
       throw new UserException(UserResponse.INTERNAL_SERVER_ERROR);
@@ -134,7 +109,7 @@ public class UserServiceImpl implements UserService {
     try {
       keycloakService.deleteUser(keycloakId);
       log.info("Keycloak 사용자 삭제 완료: {}", keycloakId);
-    } catch (Exception e) {
+    } catch (KeycloakException e) {
       log.error("Keycloak 사용자 삭제 실패 - Keycloak 계정이 남음: keycloakId={}", keycloakId, e);
     }
   }
@@ -148,94 +123,15 @@ public class UserServiceImpl implements UserService {
       throw new UserException(UserResponse.EMAIL_ALREADY_EXISTS);
     }
 
-    try {
-      User user = userMapper.createLocalUser(email, availableNickname(nickname), keycloakId);
-      // email_verified 클레임이 참일 때만 인증 상태(비밀번호는 비워 둠)
-      if (emailVerified) {
-        user.verifyEmail();
-      }
-
-      User savedUser = userRepository.save(user);
-      log.info("Keycloak OAuth 사용자 동기화 완료: {}", email);
-
-      return savedUser;
-
-    } catch (Exception e) {
-      log.error("Keycloak 사용자 동기화 중 오류: {}", e.getMessage(), e);
-      throw new UserException(UserResponse.INTERNAL_SERVER_ERROR);
-    }
-  }
-
-  @Override
-  public TokenResponseDto login(String email, String password) {
-    User user = userRepository.findByEmail(email)
-      .orElseThrow(() -> {
-        log.warn("로그인 실패 - 사용자 없음: {}", email);
-        return new AuthenticationException(UserResponse.INVALID_CREDENTIALS);
-      });
-
-    // 비밀번호 확인을 이메일 인증보다 먼저(미인증 안내는 비밀번호 통과 뒤만, 가입 여부 노출 방지)
-    if (user.getPasswordHash() == null || !passwordEncoder.matches(password,
-      user.getPasswordHash())) {
-      log.warn("로그인 실패 - 비밀번호 불일치: {}", email);
-      throw new UserException(UserResponse.INVALID_CREDENTIALS);
+    User user = userMapper.createLocalUser(email, availableNickname(nickname), keycloakId);
+    // email_verified 클레임이 참일 때만 인증 상태(비밀번호는 비워 둠)
+    if (emailVerified) {
+      user.verifyEmail();
     }
 
-    if (!user.isEmailVerified()) {
-      log.warn("로그인 실패 - 이메일 미인증: {}", email);
-      throw new UserException(UserResponse.EMAIL_NOT_VERIFIED);
-    }
-
-    if (!user.isEnabled()) {
-      log.warn("로그인 실패 - 비활성 계정: {}", email);
-      throw new UserException(UserResponse.ACCOUNT_DISABLED);
-    }
-
-    TokenResponseDto token;
-    try {
-      token = keycloakService.login(email, password);
-    } catch (Exception e) {
-      log.error("Keycloak 로그인 실패: {}", e.getMessage());
-      throw e;
-    }
-
-    log.info("로그인 성공: {}", email);
-    recordLastLoginQuietly(user);
-
-    return token;
-  }
-
-  // 마지막 로그인 시각 기록(실패해도 발급한 토큰은 그대로)
-  private void recordLastLoginQuietly(User user) {
-    try {
-      userRepository.updateLastLoginAt(user.getId(), LocalDateTime.now());
-    } catch (RuntimeException e) {
-      log.warn("마지막 로그인 시각 기록 실패: userId={}, error={}", user.getId(), e.getMessage());
-    }
-  }
-
-  @Override
-  public TokenResponseDto refreshToken(String refreshToken) {
-    log.info("토큰 갱신 요청");
-
-    try {
-      TokenResponseDto tokens = keycloakService.refreshToken(refreshToken);
-      log.info("토큰 갱신 성공");
-      return tokens;
-    } catch (Exception e) {
-      log.error("토큰 갱신 실패: {}", e.getMessage());
-      throw e;
-    }
-  }
-
-  @Override
-  public void logout(String refreshToken) {
-    keycloakService.logout(refreshToken);
-  }
-
-  @Override
-  public TokenResponseDto exchangeGoogleCode(String code, String codeVerifier, String redirectUri) {
-    return keycloakService.exchangePkceCode(code, codeVerifier, redirectUri);
+    User savedUser = userRepository.save(user);
+    log.info("Keycloak OAuth 사용자 동기화 완료: {}", email);
+    return savedUser;
   }
 
   @Override
@@ -302,10 +198,10 @@ public class UserServiceImpl implements UserService {
       throw new UserException(UserResponse.INVALID_PASSWORD);
     }
 
-    // Keycloak 과 로컬 해시를 같이 변경(로그인이 로컬 해시를 먼저 봄)
+    // Keycloak 과 로컬 해시를 같이 변경(탈퇴 · 비밀번호 변경 확인이 로컬 해시를 봄)
     try {
       keycloakService.resetPassword(user.getKeycloakId(), newPassword);
-    } catch (Exception e) {
+    } catch (KeycloakException e) {
       log.error("Keycloak 비밀번호 변경 실패: keycloakId={}", keycloakId, e);
       throw new UserException(UserResponse.PASSWORD_CHANGE_FAILED);
     }
@@ -314,7 +210,6 @@ public class UserServiceImpl implements UserService {
     userRepository.save(user);
     logoutSessionsQuietly(user.getKeycloakId());
   }
-
 
   @Override
   @Transactional
@@ -340,120 +235,41 @@ public class UserServiceImpl implements UserService {
     return updatedUser;
   }
 
-
   @Override
-  public User verifyEmail(String token) {
-    EmailToken emailToken = emailTokenRepository.findByTokenWithUser(token)
-      .orElseThrow(() -> {
-        log.warn("유효하지 않은 이메일 인증 토큰: {}", token);
-        return new UserException(UserResponse.EMAIL_TOKEN_INVALID);
-      });
+  public void adminUpdatePassword(Long userId, String newPassword) {
+    User user = findUser(userId);
 
-    if (emailToken.isExpired()) {
-      log.warn("만료된 이메일 인증 토큰: {}", token);
-      throw new UserException(UserResponse.EMAIL_TOKEN_EXPIRED);
-    }
+    log.info("Admin이 사용자 비밀번호 강제 변경: userId={}, email={}",
+      userId, user.getEmail());
 
-    User user = emailToken.getUser();
-    markKeycloakEmailVerified(user);
-
-    // 다시 읽은 사용자에 이메일 인증만 표시(Keycloak 호출 중 바뀐 활성 상태 등 유지)
-    User verifiedUser = Objects.requireNonNull(transactionTemplate.execute(status -> {
-      User current = findById(user.getId());
-      current.verifyEmail();
-      emailTokenRepository.delete(emailToken);
-      return userRepository.save(current);
-    }));
-    log.debug("이메일 인증 완료: {}", user.getEmail());
-
-    return verifiedUser;
-  }
-
-  private void markKeycloakEmailVerified(User user) {
-    try {
-      keycloakService.markEmailVerified(user.getKeycloakId());
-    } catch (Exception e) {
-      log.error("Keycloak 이메일 인증 표시 실패: keycloakId={}", user.getKeycloakId(), e);
-      throw new UserException(UserResponse.EMAIL_VERIFY_FAILED);
-    }
-  }
-
-  @Override
-  @Transactional
-  public void resendVerificationEmail(String email) {
-    // Rate limiting 체크
-    if (!rateLimitService.tryAcquire(email)) {
-      long remainingSeconds = rateLimitService.getRemainingWaitSeconds(email);
-      log.warn("인증 이메일 재발송 Rate limit 초과: email={}, 남은 대기 시간: {}초", email, remainingSeconds);
-      throw new UserException(UserResponse.RATE_LIMIT_EXCEEDED);
-    }
-
-    // 가입 · 인증 여부 숨김(보낼 사람에게만 보내고 나머지도 같은 응답)
-    Optional<User> user = userRepository.findByEmail(email);
-    if (user.isEmpty() || user.get().isEmailVerified()) {
-      log.info("인증 메일 재발송 대상 아님(없는 사용자 또는 인증됨): {}", email);
-      return;
-    }
-
-    createAndSendVerificationToken(user.get());
-    log.debug("이메일 재발송 완료: {}", email);
-  }
-
-  @Override
-  @Transactional
-  public void requestPasswordReset(String email) {
-    // Rate limiting 체크
-    if (!rateLimitService.tryAcquire(email)) {
-      long remainingSeconds = rateLimitService.getRemainingWaitSeconds(email);
-      log.warn("비밀번호 재설정 요청 Rate limit 초과: email={}, 남은 대기 시간: {}초", email, remainingSeconds);
-      throw new UserException(UserResponse.RATE_LIMIT_EXCEEDED);
-    }
-
-    // 가입 여부 숨김(인증된 사용자에게만 보내고 나머지도 같은 응답)
-    Optional<User> user = userRepository.findByEmail(email);
-    if (user.isEmpty() || !user.get().isEmailVerified()) {
-      log.info("비밀번호 재설정 메일 대상 아님(없는 사용자 또는 미인증): {}", email);
-      return;
-    }
-
-    createAndSendPasswordResetToken(user.get());
-    log.info("비밀번호 재설정 이메일 발송 완료: {}", email);
-  }
-
-  @Override
-  public void resetPassword(String token, String newPassword) {
-    PasswordResetToken resetToken = passwordResetTokenRepository.findByTokenWithUser(token)
-      .orElseThrow(() -> {
-        log.warn("유효하지 않은 비밀번호 재설정 토큰: {}", token);
-        return new UserException(UserResponse.PASSWORD_RESET_TOKEN_INVALID);
-      });
-
-    if (!resetToken.isValid()) {
-      log.warn("만료되었거나 이미 사용된 비밀번호 재설정 토큰: {}", token);
-      throw new UserException(UserResponse.PASSWORD_RESET_TOKEN_EXPIRED);
-    }
-
-    User user = resetToken.getUser();
-
-    // Keycloak에서 비밀번호 변경
+    // Keycloak 비밀번호 변경
     try {
       keycloakService.resetPassword(user.getKeycloakId(), newPassword);
       log.info("Keycloak 비밀번호 재설정 성공: {}", user.getEmail());
-    } catch (Exception e) {
+    } catch (KeycloakException e) {
       log.error("Keycloak 비밀번호 재설정 실패: {}", user.getEmail(), e);
-      throw new UserException(UserResponse.PASSWORD_RESET_FAILED);
+      throw new UserException(UserResponse.INTERNAL_SERVER_ERROR);
     }
 
-    // 로컬 해시와 토큰 사용 표시를 한 트랜잭션에
-    transactionTemplate.executeWithoutResult(status -> {
-      user.changePassword(passwordEncoder.encode(newPassword));
-      userRepository.save(user);
-      resetToken.markAsUsed();
-      passwordResetTokenRepository.save(resetToken);
-    });
+    // 로컬 DB 비밀번호 해시 업데이트
+    user.changePassword(passwordEncoder.encode(newPassword));
+    userRepository.save(user);
     logoutSessionsQuietly(user.getKeycloakId());
 
-    log.info("비밀번호 재설정 완료: {}", user.getEmail());
+    log.info("사용자 비밀번호 강제 변경 완료: {}", user.getEmail());
+  }
+
+  @Override
+  public void adminDeleteUser(Long userId) {
+    User user = Objects.requireNonNull(transactionTemplate.execute(status -> {
+      User found = findUser(userId);
+      log.info("Admin이 사용자 강제 탈퇴 처리: userId={}, email={}", userId, found.getEmail());
+      removeLocalUser(found);
+      return found;
+    }));
+    userDeletionCleaner.cleanUp(user.getKeycloakId());
+
+    log.info("사용자 강제 탈퇴 완료: {}", user.getEmail());
   }
 
   // 탈퇴 · 강제 탈퇴의 DB 삭제와 탈퇴 기록(잔액은 가상 머니라 안 봄, 계좌마다 삭제 이벤트, 계좌 내역은 ON DELETE CASCADE)
@@ -475,198 +291,16 @@ public class UserServiceImpl implements UserService {
   private void logoutSessionsQuietly(String keycloakId) {
     try {
       keycloakService.logoutUserSessions(keycloakId);
-    } catch (Exception e) {
+    } catch (KeycloakException e) {
       log.error("비밀번호 변경 뒤 세션 종료 실패: keycloakId={}", keycloakId, e);
     }
   }
 
-  // 이메일 인증 토큰 생성 및 발송
-  private void createAndSendVerificationToken(User user) {
-    emailTokenRepository.deleteByUser(user);
-
-    EmailToken token = new EmailToken();
-    token.setToken(UUID.randomUUID().toString());
-    token.setUser(user);
-    token.setExpiryDate(LocalDateTime.now().plusHours(expiryHours));
-
-    emailTokenRepository.save(token);
-
-    try {
-      mailService.sendVerificationEmail(user.getEmail(), token.getToken());
-      log.debug("이메일 인증 메일 발송 성공: {}", user.getEmail());
-    } catch (Exception e) {
-      log.warn("이메일 발송 실패했지만 사용자 등록은 성공: {}", user.getEmail(), e);
-    }
-  }
-
-  // 비밀번호 재설정 토큰 생성 및 발송
-  private void createAndSendPasswordResetToken(User user) {
-    // 기존 토큰 삭제
-    passwordResetTokenRepository.deleteByUser(user);
-
-    // 새 토큰 생성
-    PasswordResetToken token = new PasswordResetToken();
-    token.setToken(UUID.randomUUID().toString());
-    token.setUser(user);
-    token.setExpiryDate(LocalDateTime.now().plusMinutes(passwordResetExpiryMinutes));
-
-    passwordResetTokenRepository.save(token);
-
-    try {
-      mailService.sendPasswordResetEmail(user.getEmail(), token.getToken());
-      log.debug("비밀번호 재설정 메일 발송 성공: {}", user.getEmail());
-    } catch (Exception e) {
-      log.warn("비밀번호 재설정 이메일 발송 실패: {}", user.getEmail(), e);
-    }
-  }
-
-  // 관리자 API
-
-  @Override
-  @Transactional(readOnly = true)
-  public Page<User> getAllUsers(Pageable pageable) {
-    return userRepository.findAll(pageable);
-  }
-
-  @Override
-  @Transactional(readOnly = true)
-  public User findById(Long userId) {
+  private User findUser(Long userId) {
     return userRepository.findById(userId)
       .orElseThrow(() -> {
         log.warn("사용자 조회 실패 - ID 없음: {}", userId);
         return new UserException(UserResponse.USER_NOT_FOUND);
       });
   }
-
-  @Override
-  public User updateUserRole(Long userId, UserRole role, String actorKeycloakId) {
-    User user = findById(userId);
-    if (user.getKeycloakId().equals(actorKeycloakId)) {
-      throw new UserException(UserResponse.CANNOT_CHANGE_OWN_ROLE);
-    }
-
-    log.info("사용자 역할 변경: userId={}, oldRole={}, newRole={}",
-      userId, user.getRole(), role);
-
-    if (role == UserRole.ADMIN) {
-      keycloakService.assignRealmRole(user.getKeycloakId(), ADMIN_REALM_ROLE);
-    } else {
-      keycloakService.removeRealmRole(user.getKeycloakId(), ADMIN_REALM_ROLE);
-      keycloakService.logoutUserSessions(user.getKeycloakId());
-    }
-
-    user.changeRole(role);
-    return userRepository.save(user);
-  }
-
-  @Override
-  public User updateUserEnabled(Long userId, boolean enabled) {
-    User user = findById(userId);
-
-    log.info("사용자 활성화 상태 변경: userId={}, oldEnabled={}, newEnabled={}",
-      userId, user.isEnabled(), enabled);
-
-    // Keycloak 도 비활성(이미 받은 refresh token 으로 새 토큰 발급 차단)
-    try {
-      keycloakService.setEnabled(user.getKeycloakId(), enabled);
-    } catch (Exception e) {
-      log.error("Keycloak 활성화 상태 변경 실패: userId={}", userId, e);
-      throw new UserException(UserResponse.INTERNAL_SERVER_ERROR);
-    }
-
-    user.changeEnabledStatus(enabled);
-    return userRepository.save(user);
-  }
-
-  @Override
-  @Transactional(readOnly = true)
-  public long countTotalUsers() {
-    return userRepository.count();
-  }
-
-  @Override
-  @Transactional(readOnly = true)
-  public long countActiveUsers() {
-    return userRepository.countByEnabled(true);
-  }
-
-  @Override
-  @Transactional(readOnly = true)
-  public long countAdminUsers() {
-    return userRepository.countByRole(UserRole.ADMIN);
-  }
-
-  @Override
-  @Transactional
-  public User adminUpdateNickname(Long userId, String nickname) {
-    User user = findById(userId);
-
-    log.info("Admin이 사용자 닉네임 강제 변경: userId={}, oldNickname={}, newNickname={}",
-      userId, user.getNickname(), nickname);
-
-    if (!nickname.equals(user.getNickname()) && userRepository.existsByNickname(nickname)) {
-      throw new UserException(UserResponse.NICKNAME_ALREADY_EXISTS);
-    }
-    user.changeNickname(nickname);
-    return userRepository.save(user);
-  }
-
-  @Override
-  public void adminUpdatePassword(Long userId, String newPassword) {
-    User user = findById(userId);
-
-    log.info("Admin이 사용자 비밀번호 강제 변경: userId={}, email={}",
-      userId, user.getEmail());
-
-    // Keycloak 비밀번호 변경
-    try {
-      keycloakService.resetPassword(user.getKeycloakId(), newPassword);
-      log.info("Keycloak 비밀번호 재설정 성공: {}", user.getEmail());
-    } catch (Exception e) {
-      log.error("Keycloak 비밀번호 재설정 실패: {}", user.getEmail(), e);
-      throw new UserException(UserResponse.INTERNAL_SERVER_ERROR);
-    }
-
-    // 로컬 DB 비밀번호 해시 업데이트
-    user.changePassword(passwordEncoder.encode(newPassword));
-    userRepository.save(user);
-    logoutSessionsQuietly(user.getKeycloakId());
-
-    log.info("사용자 비밀번호 강제 변경 완료: {}", user.getEmail());
-  }
-
-  @Override
-  public User adminVerifyEmail(Long userId) {
-    User user = findById(userId);
-
-    log.info("Admin이 사용자 이메일 강제 인증: userId={}, email={}",
-      userId, user.getEmail());
-
-    markKeycloakEmailVerified(user);
-
-    User verifiedUser = Objects.requireNonNull(transactionTemplate.execute(status -> {
-      User current = findById(userId);
-      current.verifyEmail();
-      // 이메일 인증 토큰 삭제 (있다면)
-      emailTokenRepository.deleteByUser(current);
-      return userRepository.save(current);
-    }));
-    log.info("사용자 이메일 강제 인증 완료: {}", user.getEmail());
-
-    return verifiedUser;
-  }
-
-  @Override
-  public void adminDeleteUser(Long userId) {
-    User user = Objects.requireNonNull(transactionTemplate.execute(status -> {
-      User found = findById(userId);
-      log.info("Admin이 사용자 강제 탈퇴 처리: userId={}, email={}", userId, found.getEmail());
-      removeLocalUser(found);
-      return found;
-    }));
-    userDeletionCleaner.cleanUp(user.getKeycloakId());
-
-    log.info("사용자 강제 탈퇴 완료: {}", user.getEmail());
-  }
-
 }

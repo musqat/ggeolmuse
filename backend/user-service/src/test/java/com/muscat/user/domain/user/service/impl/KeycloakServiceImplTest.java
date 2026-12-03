@@ -9,6 +9,7 @@ import static org.mockito.ArgumentMatchers.contains;
 import static org.mockito.ArgumentMatchers.endsWith;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.given;
+import static org.mockito.BDDMockito.willThrow;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
@@ -44,6 +45,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.util.MultiValueMap;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.web.client.HttpClientErrorException;
+import org.springframework.web.client.HttpServerErrorException;
 import org.springframework.web.client.ResourceAccessException;
 import org.springframework.web.client.RestTemplate;
 
@@ -177,16 +179,41 @@ class KeycloakServiceImplTest {
     }
 
     @Test
-    @DisplayName("잘못된 자격증명으로 로그인 시 예외가 발생한다")
-    void login_InvalidCredentials_ThrowsException() {
-      // given
+    @DisplayName("틀린 비밀번호 · 잠긴 계정(401 invalid_grant)은 로그인 거절로 바꾼다")
+    void login_InvalidCredentials_Rejected() {
       given(
         restTemplate.postForEntity(anyString(), any(HttpEntity.class), eq(LoginResponseDto.class)))
-        .willThrow(new HttpClientErrorException(HttpStatus.UNAUTHORIZED, "Invalid credentials"));
+        .willThrow(HttpClientErrorException.create(HttpStatus.UNAUTHORIZED, "Unauthorized", HttpHeaders.EMPTY,
+          "{\"error\":\"invalid_grant\",\"error_description\":\"Invalid user credentials\"}".getBytes(), null));
 
-      // when & then
       assertThatThrownBy(() -> keycloakService.login(TEST_EMAIL, "wrong_password"))
-        .isInstanceOf(HttpClientErrorException.class);
+        .isInstanceOf(KeycloakException.class)
+        .hasFieldOrPropertyWithValue("errorCode", KeycloakResponse.LOGIN_REJECTED.name());
+    }
+
+    @Test
+    @DisplayName("비활성 계정(400 Account disabled)은 비활성으로 따로 알린다")
+    void login_AccountDisabled_Reported() {
+      given(
+        restTemplate.postForEntity(anyString(), any(HttpEntity.class), eq(LoginResponseDto.class)))
+        .willThrow(HttpClientErrorException.create(HttpStatus.BAD_REQUEST, "Bad Request", HttpHeaders.EMPTY,
+          "{\"error\":\"invalid_grant\",\"error_description\":\"Account disabled\"}".getBytes(), null));
+
+      assertThatThrownBy(() -> keycloakService.login(TEST_EMAIL, TEST_PASSWORD))
+        .isInstanceOf(KeycloakException.class)
+        .hasFieldOrPropertyWithValue("errorCode", KeycloakResponse.LOGIN_ACCOUNT_DISABLED.name());
+    }
+
+    @Test
+    @DisplayName("Keycloak 서버 오류는 호출 오류로 바꾼다")
+    void login_ServerError_ApiError() {
+      given(
+        restTemplate.postForEntity(anyString(), any(HttpEntity.class), eq(LoginResponseDto.class)))
+        .willThrow(new HttpServerErrorException(HttpStatus.BAD_GATEWAY));
+
+      assertThatThrownBy(() -> keycloakService.login(TEST_EMAIL, TEST_PASSWORD))
+        .isInstanceOf(KeycloakException.class)
+        .hasFieldOrPropertyWithValue("errorCode", KeycloakResponse.API_ERROR.name());
     }
   }
 
@@ -598,6 +625,39 @@ class KeycloakServiceImplTest {
   @Nested
   @DisplayName("관리자 API · 실패 경로")
   class AdminApiTests {
+
+    @Test
+    @DisplayName("사용자 생성이 409 면 이미 있는 사용자, 그 밖의 호출 오류는 생성 실패로 바꾼다")
+    void createUser_Errors_Mapped() {
+      adminTokenOk();
+      given(restTemplate.postForEntity(anyString(), any(HttpEntity.class), eq(Void.class)))
+        .willThrow(HttpClientErrorException.create(HttpStatus.CONFLICT, "Conflict", HttpHeaders.EMPTY, new byte[0], null))
+        .willThrow(new ResourceAccessException("connection reset"));
+
+      assertThatThrownBy(() -> keycloakService.createUser(TEST_EMAIL, TEST_PASSWORD))
+        .isInstanceOf(KeycloakException.class)
+        .hasFieldOrPropertyWithValue("errorCode", KeycloakResponse.USER_ALREADY_EXISTS.name());
+      assertThatThrownBy(() -> keycloakService.createUser(TEST_EMAIL, TEST_PASSWORD))
+        .isInstanceOf(KeycloakException.class)
+        .hasFieldOrPropertyWithValue("errorCode", KeycloakResponse.USER_CREATE_FAILED.name());
+    }
+
+    @Test
+    @DisplayName("비밀번호 재설정 · 활성 상태 · 이메일 인증 표시의 호출 오류는 API_ERROR 로 바꾼다")
+    void adminPut_Errors_ApiError() {
+      adminTokenOk();
+      willThrow(new HttpServerErrorException(HttpStatus.BAD_GATEWAY)).given(restTemplate).put(anyString(), any(HttpEntity.class));
+
+      assertThatThrownBy(() -> keycloakService.resetPassword(TEST_KEYCLOAK_ID, "N3w-pass!"))
+        .isInstanceOf(KeycloakException.class)
+        .hasFieldOrPropertyWithValue("errorCode", KeycloakResponse.API_ERROR.name());
+      assertThatThrownBy(() -> keycloakService.setEnabled(TEST_KEYCLOAK_ID, false))
+        .isInstanceOf(KeycloakException.class)
+        .hasFieldOrPropertyWithValue("errorCode", KeycloakResponse.API_ERROR.name());
+      assertThatThrownBy(() -> keycloakService.markEmailVerified(TEST_KEYCLOAK_ID))
+        .isInstanceOf(KeycloakException.class)
+        .hasFieldOrPropertyWithValue("errorCode", KeycloakResponse.API_ERROR.name());
+    }
 
     @Test
     @DisplayName("비밀번호 재설정은 관리자 토큰으로 Keycloak ID 의 사용자 reset-password 에 영구 비밀번호를 보낸다")

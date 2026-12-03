@@ -25,10 +25,14 @@ public class UserDeletionCleaner {
   // 끝난 기록을 두는 기간(남은 access token 15분보다 길게)
   static final Duration KEEP_AFTER_DONE = Duration.ofDays(1);
 
-  // 다시 정리 · 탈퇴 직후 정리가 같이 잡는 잠금(파드 하나 · 한 번에 하나)
+  // 다시 정리 루프의 잠금(파드 하나만 돎)
   static final String LOCK_NAME = "user-deletion-cleanup";
 
-  // 탈퇴 직후 정리의 잠금 최대 시간(Kafka · Keycloak 응답이 멈춰도 풀림)
+  // 사용자 한 명을 정리하는 동안 잡는 칸 잠금(Keycloak ID 해시로 나눠 잠금 행 수를 고정)
+  static final String USER_LOCK_PREFIX = "user-deletion-";
+  static final int USER_LOCK_SLOTS = 16;
+
+  // 사용자 정리 잠금의 최대 시간(Kafka · Keycloak 응답이 멈춰도 풀림)
   static final Duration CLEAN_UP_LOCK_AT_MOST = Duration.ofMinutes(5);
 
   private final UserDeletionRepository userDeletionRepository;
@@ -47,12 +51,16 @@ public class UserDeletionCleaner {
     return userDeletionRepository.existsById(keycloakId);
   }
 
-  // 탈퇴 커밋 뒤 바로 한 번(실패 · 다른 파드가 정리 중이면 로그만, 남은 단계는 다시 정리가 맡음)
+  // 사용자 칸 잠금 이름
+  static String userLockName(String keycloakId) {
+    return USER_LOCK_PREFIX + Math.floorMod(keycloakId.hashCode(), USER_LOCK_SLOTS);
+  }
+
+  // 탈퇴 커밋 뒤 바로 한 번(실패 · 다른 파드가 같은 칸을 정리 중이면 로그만, 남은 단계는 다시 정리가 맡음)
   public void cleanUp(String keycloakId) {
-    Optional<SimpleLock> lock = lockProvider.lock(
-      new LockConfiguration(clock.instant(), LOCK_NAME, CLEAN_UP_LOCK_AT_MOST, Duration.ZERO));
+    Optional<SimpleLock> lock = lockUser(keycloakId);
     if (lock.isEmpty()) {
-      log.info("다른 파드가 탈퇴 정리 중 - 다음 정리에서: keycloakId={}", keycloakId);
+      log.info("다른 파드가 같은 칸의 탈퇴를 정리 중 - 다음 정리에서: keycloakId={}", keycloakId);
       return;
     }
     try {
@@ -64,16 +72,31 @@ public class UserDeletionCleaner {
     }
   }
 
-  // 남은 단계 다시 하기 · 끝난 지 하루 지난 기록 지우기
+  // 남은 단계 다시 하기(바로 정리 중인 칸은 건너뜀) · 끝난 지 하루 지난 기록 지우기
   @Scheduled(fixedDelayString = "PT1M", initialDelayString = "PT1M")
   @SchedulerLock(name = LOCK_NAME, lockAtMostFor = "5m", lockAtLeastFor = "10s")
   public void retryPending() {
-    userDeletionRepository.findByEventPublishedAtIsNullOrKeycloakDeletedAtIsNull().forEach(this::process);
+    for (UserDeletion deletion : userDeletionRepository.findByEventPublishedAtIsNullOrKeycloakDeletedAtIsNull()) {
+      Optional<SimpleLock> lock = lockUser(deletion.getKeycloakId());
+      if (lock.isEmpty()) {
+        continue;
+      }
+      try {
+        process(deletion);
+      } finally {
+        lock.get().unlock();
+      }
+    }
     long purged = userDeletionRepository.deleteByEventPublishedAtIsNotNullAndKeycloakDeletedAtBefore(
       LocalDateTime.now(clock).minus(KEEP_AFTER_DONE));
     if (purged > 0) {
       log.info("끝난 탈퇴 기록 지움: {}건", purged);
     }
+  }
+
+  private Optional<SimpleLock> lockUser(String keycloakId) {
+    return lockProvider.lock(
+      new LockConfiguration(clock.instant(), userLockName(keycloakId), CLEAN_UP_LOCK_AT_MOST, Duration.ZERO));
   }
 
   private void process(UserDeletion deletion) {

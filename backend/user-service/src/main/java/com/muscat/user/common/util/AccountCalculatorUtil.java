@@ -1,5 +1,8 @@
 package com.muscat.user.common.util;
 
+import static com.muscat.user.common.enums.type.CurrencyType.USD;
+import static com.muscat.user.common.enums.type.CurrencyType.KRW;
+import com.muscat.user.common.enums.type.CurrencyType;
 import com.muscat.commonlib.util.MoneyUtils;
 import com.muscat.user.common.enums.response.AccountResponse;
 import com.muscat.user.common.exception.AccountException;
@@ -9,6 +12,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 
 import java.math.BigDecimal;
+import java.util.Locale;
 
 // 계좌 관련 계산 로직을 담당하는 유틸리티
 @Component
@@ -21,7 +25,7 @@ public class AccountCalculatorUtil {
       return BigDecimal.ZERO;
     }
 
-    if (MoneyUtils.isEqual(account.getBalanceUsd(), BigDecimal.ZERO, "USD")) {
+    if (MoneyUtils.isEqual(account.getBalanceUsd(), BigDecimal.ZERO, USD.name())) {
       return BigDecimal.ZERO;
     }
 
@@ -44,7 +48,7 @@ public class AccountCalculatorUtil {
     BigDecimal currentBalance = getBalanceByCurrency(account, fromCurrency);
     MoneyUtils.validateSufficientBalance(currentBalance, amount, fromCurrency);
 
-    if ("KRW".equals(fromCurrency)) {
+    if (KRW.is(fromCurrency)) {
       MoneyUtils.validateMaximumExchangeAmount(amount);
     }
   }
@@ -54,11 +58,13 @@ public class AccountCalculatorUtil {
     Account account, BigDecimal amount, String fromCurrency, String toCurrency,
     BigDecimal exchangeRate) {
 
-    return switch (fromCurrency + "_TO_" + toCurrency) {
-      case "KRW_TO_USD" -> ExchangeCalculationResult.ofKrwToUsd(amount, exchangeRate);
-      case "USD_TO_KRW" -> ExchangeCalculationResult.ofUsdToKrw(amount, exchangeRate);
-      default -> throw new AccountException(AccountResponse.INVALID_CURRENCY);
-    };
+    if (KRW.is(fromCurrency) && USD.is(toCurrency)) {
+      return ExchangeCalculationResult.ofKrwToUsd(amount, exchangeRate);
+    }
+    if (USD.is(fromCurrency) && KRW.is(toCurrency)) {
+      return ExchangeCalculationResult.ofUsdToKrw(amount, exchangeRate);
+    }
+    throw new AccountException(AccountResponse.INVALID_CURRENCY);
   }
 
   // 평균 환율 계산(환전한 원화 누계 / 환전으로 받은 달러 누계)
@@ -72,7 +78,7 @@ public class AccountCalculatorUtil {
     BigDecimal additionalUsd = MoneyUtils.calculateKrwToUsd(newKrwAmount, newExchangeRate);
     BigDecimal newTotalUsd = currentTotalUsd.add(additionalUsd);
 
-    if (MoneyUtils.isEqual(newTotalUsd, BigDecimal.ZERO, "USD")) {
+    if (MoneyUtils.isEqual(newTotalUsd, BigDecimal.ZERO, USD.name())) {
       return BigDecimal.ZERO;
     }
 
@@ -82,11 +88,13 @@ public class AccountCalculatorUtil {
 
   // 통화별 잔액 조회
   public BigDecimal getBalanceByCurrency(Account account, String currency) {
-    return switch (currency.toUpperCase()) {
-      case "KRW" -> account.getBalanceKrw() != null ? account.getBalanceKrw() : BigDecimal.ZERO;
-      case "USD" -> account.getBalanceUsd() != null ? account.getBalanceUsd() : BigDecimal.ZERO;
-      default -> throw new AccountException(AccountResponse.INVALID_CURRENCY);
+    CurrencyType type = CurrencyType.of(currency.toUpperCase(Locale.ROOT))
+      .orElseThrow(() -> new AccountException(AccountResponse.INVALID_CURRENCY));
+    BigDecimal balance = switch (type) {
+      case KRW -> account.getBalanceKrw();
+      case USD -> account.getBalanceUsd();
     };
+    return balance != null ? balance : BigDecimal.ZERO;
   }
 
 

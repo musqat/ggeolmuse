@@ -20,6 +20,7 @@ import com.muscat.commonlib.dto.FxRateRangeDto;
 import com.muscat.commonlib.exception.BusinessException;
 import com.muscat.commonlib.exception.CommonResponse;
 import com.muscat.messaging.event.TradeCompletedEvent;
+import com.muscat.user.config.AppProperties;
 import com.muscat.user.common.enums.response.AccountResponse;
 import com.muscat.user.common.enums.type.TransactionType;
 import com.muscat.user.common.exception.AccountException;
@@ -54,6 +55,7 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
@@ -101,6 +103,10 @@ class AccountServiceImplTest {
     new org.springframework.transaction.support.TransactionTemplate(
       org.mockito.Mockito.mock(org.springframework.transaction.PlatformTransactionManager.class));
 
+  // 기본값이 첫 원화 100만 · 환율 1000 ~ 2000 · 대신 1350 · 허용 5% · 대신 범위 1000 ~ 1650
+  @Spy
+  private AppProperties appProperties = new AppProperties();
+
   @InjectMocks
   private AccountServiceImpl accountService;
 
@@ -133,14 +139,6 @@ class AccountServiceImplTest {
       .commissionRate(new BigDecimal("0.001"))
       .build();
 
-    // ReflectionTestUtils로 private 필드 설정
-    ReflectionTestUtils.setField(accountService, "initialKrwAmount", new BigDecimal("1000000"));
-    ReflectionTestUtils.setField(accountService, "minValidRate", new BigDecimal("1000"));
-    ReflectionTestUtils.setField(accountService, "maxValidRate", new BigDecimal("2000"));
-    ReflectionTestUtils.setField(accountService, "fallbackRate", new BigDecimal("1350"));
-    ReflectionTestUtils.setField(accountService, "exchangeTolerance", new BigDecimal("0.05"));
-    ReflectionTestUtils.setField(accountService, "exchangeFallbackMin", new BigDecimal("1000"));
-    ReflectionTestUtils.setField(accountService, "exchangeFallbackMax", new BigDecimal("1650"));
   }
 
   @Nested
@@ -617,7 +615,7 @@ class AccountServiceImplTest {
     @DisplayName("USD to KRW 환전이 정상 처리된다")
     void exchangeUsdToKrw_Success() {
       // given
-      testAccount.setBalanceUsd(new BigDecimal("1000.00"));
+      ReflectionTestUtils.setField(testAccount, "balanceUsd", new BigDecimal("1000.00"));
       BigDecimal usdAmount = new BigDecimal("500.00");
       BigDecimal exchangeRate = new BigDecimal("1300.00");
       BigDecimal expectedKrw = usdAmount.multiply(exchangeRate);
@@ -654,10 +652,10 @@ class AccountServiceImplTest {
     @DisplayName("USD 잔액이 0이 되면 평균환율이 리셋된다")
     void exchangeUsdToKrw_AllUsd_ResetsAvgRate() {
       // given
-      testAccount.setBalanceUsd(new BigDecimal("1000.00"));
-      testAccount.setAvgExchangeRate(new BigDecimal("1300.00"));
-      testAccount.setTotalExchangedKrw(new BigDecimal("1300000"));
-      testAccount.setTotalExchangedUsd(new BigDecimal("1000.00"));
+      ReflectionTestUtils.setField(testAccount, "balanceUsd", new BigDecimal("1000.00"));
+      ReflectionTestUtils.setField(testAccount, "avgExchangeRate", new BigDecimal("1300.00"));
+      ReflectionTestUtils.setField(testAccount, "totalExchangedKrw", new BigDecimal("1300000"));
+      ReflectionTestUtils.setField(testAccount, "totalExchangedUsd", new BigDecimal("1000.00"));
       BigDecimal usdAmount = new BigDecimal("1000.00"); // 전액 환전
       BigDecimal exchangeRate = new BigDecimal("1300.00");
 
@@ -773,7 +771,7 @@ class AccountServiceImplTest {
     void updateUsdBalance_Increase_Success() {
       // given
       BigDecimal sellAmount = new BigDecimal("500.00");
-      testAccount.setBalanceUsd(new BigDecimal("1000.00"));
+      ReflectionTestUtils.setField(testAccount, "balanceUsd", new BigDecimal("1000.00"));
 
       given(accountRepository.findByIdWithLock(accountId))
         .willReturn(Optional.of(testAccount));
@@ -793,7 +791,7 @@ class AccountServiceImplTest {
     void updateUsdBalance_Decrease_Success() {
       // given
       BigDecimal buyAmount = new BigDecimal("-500.00");
-      testAccount.setBalanceUsd(new BigDecimal("1000.00"));
+      ReflectionTestUtils.setField(testAccount, "balanceUsd", new BigDecimal("1000.00"));
 
       given(accountRepository.findByIdWithLock(accountId))
         .willReturn(Optional.of(testAccount));
@@ -811,7 +809,7 @@ class AccountServiceImplTest {
     @Test
     @DisplayName("이력 종류는 넘긴 종류를 따르고 설명 문구는 보지 않는다")
     void updateUsdBalance_UsesGivenType() {
-      testAccount.setBalanceUsd(new BigDecimal("1000.00"));
+      ReflectionTestUtils.setField(testAccount, "balanceUsd", new BigDecimal("1000.00"));
       given(accountRepository.findByIdWithLock(accountId)).willReturn(Optional.of(testAccount));
       given(accountRepository.save(testAccount)).willReturn(testAccount);
 
@@ -833,7 +831,7 @@ class AccountServiceImplTest {
     void updateUsdBalance_InsufficientBalance_ThrowsException() {
       // given
       BigDecimal excessiveAmount = new BigDecimal("-2000.00");
-      testAccount.setBalanceUsd(new BigDecimal("1000.00"));
+      ReflectionTestUtils.setField(testAccount, "balanceUsd", new BigDecimal("1000.00"));
 
       given(accountRepository.findByIdWithLock(accountId))
         .willReturn(Optional.of(testAccount));
@@ -867,7 +865,7 @@ class AccountServiceImplTest {
       // given
       Long otherUserId = 999L;
       User otherUser = User.builder().id(otherUserId).build();
-      testAccount.setUser(otherUser);
+      ReflectionTestUtils.setField(testAccount, "user", otherUser);
 
       given(accountRepository.findByIdWithLock(accountId))
         .willReturn(Optional.of(testAccount));
@@ -1170,7 +1168,7 @@ class AccountServiceImplTest {
     @Test
     @DisplayName("매매 · 배당이 아닌 종류로는 USD 잔액을 바꾸지 않는다")
     void updateUsdBalance_OtherType_Rejected() {
-      testAccount.setBalanceUsd(new BigDecimal("100"));
+      ReflectionTestUtils.setField(testAccount, "balanceUsd", new BigDecimal("100"));
 
       assertThatThrownBy(() -> accountService.updateUsdBalance(accountId, userId, new BigDecimal("10"),
         TransactionType.DEPOSIT, "입금"))

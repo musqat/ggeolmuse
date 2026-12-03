@@ -17,6 +17,8 @@ import com.muscat.user.common.exception.GlobalExceptionHandler;
 import com.muscat.user.common.exception.KeycloakException;
 import com.muscat.user.config.AppProperties;
 import com.muscat.user.domain.user.dto.response.TokenResponseDto;
+import com.muscat.user.domain.user.service.AuthService;
+import com.muscat.user.domain.user.service.UserEmailService;
 import com.muscat.user.domain.user.service.UserService;
 import jakarta.servlet.http.Cookie;
 import org.junit.jupiter.api.BeforeEach;
@@ -36,6 +38,10 @@ class AuthControllerTokenTest {
 
   @Mock
   private UserService userService;
+  @Mock
+  private AuthService authService;
+  @Mock
+  private UserEmailService userEmailService;
 
   private MockMvc mockMvc;
 
@@ -44,7 +50,7 @@ class AuthControllerTokenTest {
   @BeforeEach
   void setUp() {
     RefreshTokenCookie cookie = new RefreshTokenCookie(new AppProperties());
-    AuthController controller = new AuthController(userService, cookie);
+    AuthController controller = new AuthController(userService, authService, userEmailService, cookie);
     mockMvc = MockMvcBuilders.standaloneSetup(controller)
       .setControllerAdvice(new GlobalExceptionHandler())
       .build();
@@ -53,7 +59,7 @@ class AuthControllerTokenTest {
   @Test
   @DisplayName("로그인은 access token 을 본문으로, refresh token 을 HttpOnly · Secure · SameSite=Strict 쿠키로 준다")
   void login_SetsRefreshCookieAndHidesRefreshInBody() throws Exception {
-    given(userService.login("u@example.local", "pw-1")).willReturn(TOKENS);
+    given(authService.login("u@example.local", "pw-1")).willReturn(TOKENS);
 
     mockMvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON)
         .content("{\"email\":\"u@example.local\",\"password\":\"pw-1\"}"))
@@ -73,7 +79,7 @@ class AuthControllerTokenTest {
   @Test
   @DisplayName("갱신은 쿠키의 refresh token 을 쓰고, 쿠키를 새 refresh token 으로 바꾼다")
   void refresh_UsesCookieAndRotatesIt() throws Exception {
-    given(userService.refreshToken("old-refresh")).willReturn(new TokenResponseDto("access-2", "new-refresh", 3600, 7200));
+    given(authService.refreshToken("old-refresh")).willReturn(new TokenResponseDto("access-2", "new-refresh", 3600, 7200));
 
     mockMvc.perform(post("/api/auth/refresh").cookie(new Cookie(RefreshTokenCookie.NAME, "old-refresh")))
       .andExpect(status().isOk())
@@ -88,7 +94,7 @@ class AuthControllerTokenTest {
     mockMvc.perform(post("/api/auth/refresh"))
       .andExpect(status().isUnauthorized());
 
-    verify(userService, never()).refreshToken(anyString());
+    verify(authService, never()).refreshToken(anyString());
   }
 
   @Test
@@ -98,7 +104,7 @@ class AuthControllerTokenTest {
       .andExpect(status().isNoContent())
       .andExpect(header().string(HttpHeaders.SET_COOKIE, allOf(containsString("refresh_token="), containsString("Max-Age=0"))));
 
-    verify(userService).logout("refresh-1");
+    verify(authService).logout("refresh-1");
   }
 
   @Test
@@ -108,13 +114,13 @@ class AuthControllerTokenTest {
       .andExpect(status().isNoContent())
       .andExpect(header().string(HttpHeaders.SET_COOKIE, containsString("Max-Age=0")));
 
-    verify(userService, never()).logout(anyString());
+    verify(authService, never()).logout(anyString());
   }
 
   @Test
   @DisplayName("Keycloak 세션 종료가 실패해도 쿠키는 지운다")
   void logout_KeycloakFailure_StillClears() throws Exception {
-    willThrow(new KeycloakException(KeycloakResponse.API_ERROR)).given(userService).logout("refresh-1");
+    willThrow(new KeycloakException(KeycloakResponse.API_ERROR)).given(authService).logout("refresh-1");
 
     mockMvc.perform(post("/api/auth/logout").cookie(new Cookie(RefreshTokenCookie.NAME, "refresh-1")))
       .andExpect(status().isNoContent())
@@ -124,7 +130,7 @@ class AuthControllerTokenTest {
   @Test
   @DisplayName("구글 인가 코드를 바꾸면 access token 은 본문, refresh token 은 쿠키로 준다")
   void exchangeGoogleCode_SetsCookie() throws Exception {
-    given(userService.exchangeGoogleCode("code-1", "verifier-1", "https://app.example/oauth/callback")).willReturn(TOKENS);
+    given(authService.exchangeGoogleCode("code-1", "verifier-1", "https://app.example/oauth/callback")).willReturn(TOKENS);
 
     mockMvc.perform(post("/api/auth/social/google/token").contentType(MediaType.APPLICATION_JSON)
         .content("{\"code\":\"code-1\",\"codeVerifier\":\"verifier-1\",\"redirectUri\":\"https://app.example/oauth/callback\"}"))
@@ -142,6 +148,6 @@ class AuthControllerTokenTest {
       .andExpect(status().isBadRequest())
       .andExpect(header().doesNotExist(HttpHeaders.SET_COOKIE));
 
-    verify(userService, never()).exchangeGoogleCode(anyString(), anyString(), anyString());
+    verify(authService, never()).exchangeGoogleCode(anyString(), anyString(), anyString());
   }
 }

@@ -18,6 +18,13 @@ public enum KeycloakResponse implements ErrorCode {
   // 401 Unauthorized - 토큰 갱신 실패
   TOKEN_REFRESH_FAILED("토큰 갱신에 실패했습니다. 다시 로그인해주세요.", HttpStatus.UNAUTHORIZED),
 
+  // 409 Conflict - 같은 사용자 이름(이메일)이 Keycloak 에 이미 있음
+  USER_ALREADY_EXISTS("Keycloak 에 이미 있는 사용자입니다.", HttpStatus.CONFLICT),
+
+  // 로그인 거절(틀린 비밀번호 · 잠금, 비활성 계정)
+  LOGIN_REJECTED("이메일 또는 비밀번호가 올바르지 않습니다.", HttpStatus.UNAUTHORIZED),
+  LOGIN_ACCOUNT_DISABLED("비활성화된 계정입니다.", HttpStatus.FORBIDDEN),
+
   // 400 Bad Request - 구글 로그인 인가 코드 교환 실패(만료 · 재사용 · verifier 불일치)
   CODE_EXCHANGE_FAILED("구글 로그인 처리에 실패했습니다. 다시 로그인해주세요.", HttpStatus.BAD_REQUEST);
 

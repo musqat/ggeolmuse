@@ -1,5 +1,7 @@
 package com.muscat.user.domain.account.controller;
 
+import static com.muscat.user.common.enums.type.CurrencyType.USD;
+import static com.muscat.user.common.enums.type.CurrencyType.KRW;
 import com.muscat.user.common.enums.response.AccountResponse;
 import com.muscat.user.common.exception.AccountException;
 import com.muscat.user.common.util.AuthUtil;
@@ -169,10 +171,10 @@ public class AccountController {
     IdempotencyKey key = IdempotencyKey.parse(idempotencyKey);
     Long userId = authUtil.requireUserId(jwt);
 
-    if ("KRW".equals(request.getFromCurrency()) && "USD".equals(request.getToCurrency())) {
+    if (KRW.is(request.getFromCurrency()) && USD.is(request.getToCurrency())) {
       accountService.exchangeKrwToUsd(accountId, userId, request.getOriginalAmount(),
         request.getExchangeRate(), key);
-    } else if ("USD".equals(request.getFromCurrency()) && "KRW".equals(request.getToCurrency())) {
+    } else if (USD.is(request.getFromCurrency()) && KRW.is(request.getToCurrency())) {
       accountService.exchangeUsdToKrw(accountId, userId, request.getOriginalAmount(),
         request.getExchangeRate(), key);
     } else {

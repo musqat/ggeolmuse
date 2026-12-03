@@ -16,6 +16,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 
+import com.muscat.commonlib.util.Hashes;
 import com.muscat.user.common.enums.response.KeycloakResponse;
 import com.muscat.user.common.enums.response.UserResponse;
 import com.muscat.user.common.enums.type.AuthType;
@@ -35,6 +36,12 @@ import com.muscat.user.domain.user.mapper.UserMapper;
 import com.muscat.user.domain.user.repository.EmailTokenRepository;
 import com.muscat.user.domain.user.repository.UserRepository;
 import com.muscat.user.domain.user.service.KeycloakService;
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
+import org.junit.jupiter.api.AfterEach;
+import org.mockito.ArgumentCaptor;
+import org.slf4j.LoggerFactory;
 import java.math.BigDecimal;
 import java.time.Duration;
 import java.time.Instant;
@@ -102,6 +109,9 @@ class UserServiceImplTest {
     new org.springframework.transaction.support.TransactionTemplate(
       org.mockito.Mockito.mock(org.springframework.transaction.PlatformTransactionManager.class));
 
+  @Mock
+  private com.muscat.user.domain.user.service.UserEmailService userEmailService;
+
   @InjectMocks
   private UserServiceImpl userService;
 
@@ -130,7 +140,6 @@ class UserServiceImplTest {
       .enabled(true)
       .build();
 
-    ReflectionTestUtils.setField(userService, "expiryHours", 24);
   }
 
   @Nested
@@ -149,7 +158,6 @@ class UserServiceImplTest {
       given(userMapper.createLocalUser(testEmail, testNickname, keycloakId)).willReturn(testUser);
       given(passwordEncoder.encode(rawPassword)).willReturn(encodedPassword);
       given(userRepository.save(any(User.class))).willReturn(testUser);
-      given(emailTokenRepository.save(any(EmailToken.class))).willReturn(new EmailToken());
 
       // when
       User result = userService.registerUser(testEmail, rawPassword, testNickname);
@@ -162,9 +170,7 @@ class UserServiceImplTest {
       verify(userRepository).existsByEmail(testEmail);
       verify(keycloakService).createUser(testEmail, rawPassword);
       verify(userRepository).save(any(User.class));
-      verify(emailTokenRepository).deleteByUser(testUser);
-      verify(emailTokenRepository).save(any(EmailToken.class));
-      verify(mailService).sendVerificationEmail(eq(testEmail), anyString());
+      verify(userEmailService).issueVerificationToken(testUser);
     }
 
     @Test
@@ -205,8 +211,7 @@ class UserServiceImplTest {
       // given
       given(userRepository.existsByEmail(testEmail)).willReturn(false);
       given(keycloakService.createUser(testEmail, testPassword)).willThrow(
-        org.springframework.web.client.HttpClientErrorException.create(org.springframework.http.HttpStatus.CONFLICT,
-          "Conflict", org.springframework.http.HttpHeaders.EMPTY, new byte[0], null));
+        new KeycloakException(KeycloakResponse.USER_ALREADY_EXISTS));
 
       // when & then
       assertThatThrownBy(() -> userService.registerUser(testEmail, testPassword, testNickname))
@@ -264,232 +269,6 @@ class UserServiceImplTest {
       assertThatThrownBy(() -> userService.registerUser(testEmail, testPassword, testNickname))
         .isInstanceOf(UserException.class)
         .hasMessage(UserResponse.INTERNAL_SERVER_ERROR.getMessage());
-    }
-
-    @Test
-    @DisplayName("이메일 발송 실패 시에도 사용자 등록은 성공한다")
-    void registerUser_EmailSendFailure_StillSucceeds() {
-      // given
-      String rawPassword = "password123";
-      String encodedPassword = "$2a$10$encodedPassword";
-
-      given(userRepository.existsByEmail(testEmail)).willReturn(false);
-      given(keycloakService.createUser(testEmail, rawPassword)).willReturn(keycloakId);
-      given(userMapper.createLocalUser(testEmail, testNickname, keycloakId)).willReturn(testUser);
-      given(passwordEncoder.encode(rawPassword)).willReturn(encodedPassword);
-      given(userRepository.save(any(User.class))).willReturn(testUser);
-      given(emailTokenRepository.save(any(EmailToken.class))).willReturn(new EmailToken());
-      doThrow(new RuntimeException("SMTP connection failed"))
-        .when(mailService).sendVerificationEmail(anyString(), anyString());
-
-      // when
-      User result = userService.registerUser(testEmail, rawPassword, testNickname);
-
-      // then
-      assertThat(result).isNotNull();
-      verify(userRepository).save(any(User.class));
-      verify(mailService).sendVerificationEmail(eq(testEmail), anyString());
-    }
-  }
-
-  @Nested
-  @DisplayName("로그인 테스트")
-  class LoginTests {
-
-    @Test
-    @DisplayName("정상적으로 로그인이 성공하고 access · refresh token 을 그대로 돌려준다")
-    void login_Success() {
-      // given
-      TokenResponseDto jwtToken = new TokenResponseDto("jwt.token.here", "refresh.token.here", 3600, 7200);
-      String rawPassword = "password123";
-
-      testUser.setPasswordHash("$2a$10$encodedPassword");
-      testUser.setEmailVerified(true);
-
-      given(userRepository.findByEmail(testEmail)).willReturn(Optional.of(testUser));
-      given(passwordEncoder.matches(rawPassword, testUser.getPasswordHash())).willReturn(true);
-      given(keycloakService.login(testEmail, rawPassword)).willReturn(jwtToken);
-
-      // when
-      TokenResponseDto result = userService.login(testEmail, rawPassword);
-
-      // then
-      assertThat(result).isEqualTo(jwtToken);
-      verify(userRepository).findByEmail(testEmail);
-      verify(passwordEncoder).matches(rawPassword, testUser.getPasswordHash());
-      verify(keycloakService).login(testEmail, rawPassword);
-    }
-
-    @Test
-    @DisplayName("존재하지 않는 사용자면 예외가 발생한다")
-    void login_UserNotFound_ThrowsException() {
-      // given
-      given(userRepository.findByEmail(testEmail)).willReturn(Optional.empty());
-
-      // when & then
-      assertThatThrownBy(() ->
-        userService.login(testEmail, testPassword)
-      ).isInstanceOf(AuthenticationException.class)
-        .hasMessage(UserResponse.INVALID_CREDENTIALS.getMessage());
-
-      verify(keycloakService, never()).login(anyString(), anyString());
-    }
-
-    @Test
-    @DisplayName("비밀번호가 맞아도 비활성 계정이면 로그인할 수 없다")
-    void login_Disabled_Rejected() {
-      testUser.setPasswordHash("$2a$10$encodedPassword");
-      testUser.setEmailVerified(true);
-      testUser.changeEnabledStatus(false);
-      given(userRepository.findByEmail(testEmail)).willReturn(Optional.of(testUser));
-      given(passwordEncoder.matches(testPassword, testUser.getPasswordHash())).willReturn(true);
-
-      assertThatThrownBy(() -> userService.login(testEmail, testPassword))
-        .isInstanceOf(UserException.class)
-        .hasMessage(UserResponse.ACCOUNT_DISABLED.getMessage());
-
-      verify(keycloakService, never()).login(anyString(), anyString());
-    }
-
-    @Test
-    @DisplayName("비밀번호가 맞아도 이메일 미인증이면 로그인할 수 없다")
-    void login_EmailNotVerified_ThrowsException() {
-      // given: 미인증 사용자 + 올바른 비밀번호
-      // 비밀번호 확인 뒤 미인증 안내
-      testUser.setPasswordHash("$2a$10$encodedPassword");
-      testUser.setEmailVerified(false);
-      given(userRepository.findByEmail(testEmail)).willReturn(Optional.of(testUser));
-      given(passwordEncoder.matches(testPassword, testUser.getPasswordHash())).willReturn(true);
-
-      // when & then
-      assertThatThrownBy(() ->
-        userService.login(testEmail, testPassword)
-      ).isInstanceOf(UserException.class)
-        .hasMessage(UserResponse.EMAIL_NOT_VERIFIED.getMessage());
-
-      verify(keycloakService, never()).login(anyString(), anyString());
-    }
-
-    @Test
-    @DisplayName("미인증 사용자라도 비밀번호가 틀리면 인증 실패로 응답한다(가입 여부 노출 차단)")
-    void login_EmailNotVerified_WrongPassword_HidesExistence() {
-      // given: 미인증 사용자 + 틀린 비밀번호
-      testUser.setPasswordHash("$2a$10$encodedPassword");
-      testUser.setEmailVerified(false);
-      given(userRepository.findByEmail(testEmail)).willReturn(Optional.of(testUser));
-      given(passwordEncoder.matches("wrongPassword", testUser.getPasswordHash())).willReturn(false);
-
-      // when & then: 없는 계정과 같은 INVALID_CREDENTIALS(계정 열거 방지)
-      assertThatThrownBy(() ->
-        userService.login(testEmail, "wrongPassword")
-      ).isInstanceOf(UserException.class)
-        .hasMessage(UserResponse.INVALID_CREDENTIALS.getMessage());
-
-      verify(keycloakService, never()).login(anyString(), anyString());
-    }
-
-    @Test
-    @DisplayName("비밀번호가 일치하지 않으면 예외가 발생한다")
-    void login_InvalidPassword_ThrowsException() {
-      // given
-      String wrongPassword = "wrongPassword";
-      testUser.setPasswordHash("$2a$10$encodedPassword");
-      testUser.setEmailVerified(true);
-
-      given(userRepository.findByEmail(testEmail)).willReturn(Optional.of(testUser));
-      given(passwordEncoder.matches(wrongPassword, testUser.getPasswordHash())).willReturn(false);
-
-      // when & then
-      assertThatThrownBy(() ->
-        userService.login(testEmail, wrongPassword)
-      ).isInstanceOf(UserException.class)
-        .hasMessage(UserResponse.INVALID_CREDENTIALS.getMessage());
-
-      verify(keycloakService, never()).login(anyString(), anyString());
-      verify(userRepository, never()).updateLastLoginAt(any(), any());
-    }
-
-    @Test
-    @DisplayName("로그인에 성공하면 마지막 로그인 시각을 남긴다")
-    void login_Success_RecordsLastLogin() {
-      given(userRepository.findByEmail(testEmail)).willReturn(Optional.of(testUser));
-      given(passwordEncoder.matches(testPassword, testUser.getPasswordHash())).willReturn(true);
-      given(keycloakService.login(testEmail, testPassword))
-        .willReturn(new TokenResponseDto("access", "refresh", 3600, 7200));
-
-      userService.login(testEmail, testPassword);
-
-      verify(userRepository).updateLastLoginAt(eq(testUser.getId()), any(LocalDateTime.class));
-    }
-
-    @Test
-    @DisplayName("마지막 로그인 시각을 못 남겨도 받은 토큰은 그대로 돌려준다")
-    void login_LastLoginWriteFails_StillReturnsToken() {
-      TokenResponseDto token = new TokenResponseDto("access", "refresh", 3600, 7200);
-      given(userRepository.findByEmail(testEmail)).willReturn(Optional.of(testUser));
-      given(passwordEncoder.matches(testPassword, testUser.getPasswordHash())).willReturn(true);
-      given(keycloakService.login(testEmail, testPassword)).willReturn(token);
-      willThrow(new org.springframework.dao.DataAccessResourceFailureException("db down"))
-        .given(userRepository).updateLastLoginAt(any(), any());
-
-      assertThat(userService.login(testEmail, testPassword)).isEqualTo(token);
-    }
-
-    @Test
-    @DisplayName("비밀번호가 null이면 예외가 발생한다")
-    void login_NullPassword_ThrowsException() {
-      // given
-      testUser.setPasswordHash(null);
-      testUser.setEmailVerified(true);
-
-      given(userRepository.findByEmail(testEmail)).willReturn(Optional.of(testUser));
-
-      // when & then
-      assertThatThrownBy(() ->
-        userService.login(testEmail, testPassword)
-      ).isInstanceOf(UserException.class)
-        .hasMessage(UserResponse.INVALID_CREDENTIALS.getMessage());
-    }
-  }
-
-  @Nested
-  @DisplayName("토큰 갱신 · 로그아웃 테스트")
-  class TokenSessionTests {
-
-    @Test
-    @DisplayName("갱신은 Keycloak 이 준 두 토큰을 그대로 돌려준다")
-    void refreshToken_ReturnsKeycloakTokens() {
-      TokenResponseDto tokens = new TokenResponseDto("new-access", "new-refresh", 3600, 7200);
-      given(keycloakService.refreshToken("old-refresh")).willReturn(tokens);
-
-      assertThat(userService.refreshToken("old-refresh")).isEqualTo(tokens);
-    }
-
-    @Test
-    @DisplayName("갱신이 실패하면 그 예외가 그대로 난다")
-    void refreshToken_Failure_Rethrows() {
-      given(keycloakService.refreshToken("expired"))
-        .willThrow(new KeycloakException(KeycloakResponse.TOKEN_REFRESH_FAILED));
-
-      assertThatThrownBy(() -> userService.refreshToken("expired"))
-        .isInstanceOf(KeycloakException.class);
-    }
-
-    @Test
-    @DisplayName("로그아웃은 Keycloak 세션 종료로 넘긴다")
-    void logout_DelegatesToKeycloak() {
-      userService.logout("refresh-1");
-
-      verify(keycloakService).logout("refresh-1");
-    }
-
-    @Test
-    @DisplayName("구글 인가 코드 교환은 Keycloak PKCE 교환으로 넘긴다")
-    void exchangeGoogleCode_DelegatesToKeycloak() {
-      TokenResponseDto tokens = new TokenResponseDto("a", "r", 3600, 7200);
-      given(keycloakService.exchangePkceCode("c", "v", "https://app.example/oauth/callback")).willReturn(tokens);
-
-      assertThat(userService.exchangeGoogleCode("c", "v", "https://app.example/oauth/callback")).isEqualTo(tokens);
     }
   }
 
@@ -683,8 +462,8 @@ class UserServiceImplTest {
     @DisplayName("정상적으로 계정이 삭제된다")
     void deleteAccount_Success() {
       // given
-      testUser.setPasswordHash("$2a$10$encodedPassword");
-      testUser.setAccounts(new ArrayList<>());
+      ReflectionTestUtils.setField(testUser, "passwordHash", "$2a$10$encodedPassword");
+      ReflectionTestUtils.setField(testUser, "accounts", new ArrayList<>());
 
       given(userRepository.findByKeycloakIdWithAccounts(keycloakId)).willReturn(Optional.of(testUser));
       given(passwordEncoder.matches(testPassword, testUser.getPasswordHash())).willReturn(true);
@@ -705,7 +484,7 @@ class UserServiceImplTest {
     void deleteAccount_InvalidPassword_ThrowsException() {
       // given
       String wrongPassword = "wrongPassword";
-      testUser.setPasswordHash("$2a$10$encodedPassword");
+      ReflectionTestUtils.setField(testUser, "passwordHash", "$2a$10$encodedPassword");
 
       given(userRepository.findByKeycloakIdWithAccounts(keycloakId)).willReturn(Optional.of(testUser));
       given(passwordEncoder.matches(wrongPassword, testUser.getPasswordHash())).willReturn(false);
@@ -751,7 +530,7 @@ class UserServiceImplTest {
     @Test
     @DisplayName("비밀번호 없는 사용자(구글)는 방금 로그인한 토큰이면 지운다")
     void deleteAccount_SocialUserRecentLogin_Deletes() {
-      testUser.setPasswordHash(null);
+      ReflectionTestUtils.setField(testUser, "passwordHash", null);
       given(userRepository.findByKeycloakIdWithAccounts(keycloakId)).willReturn(Optional.of(testUser));
       given(accountRepository.findByUserIdWithLock(testUser.getId())).willReturn(new ArrayList<>());
 
@@ -763,7 +542,7 @@ class UserServiceImplTest {
     @Test
     @DisplayName("비밀번호 없는 사용자(구글)는 로그인한 지 오래됐거나 시각이 없으면 다시 로그인하라고 한다")
     void deleteAccount_SocialUserStaleLogin_RequiresReauth() {
-      testUser.setPasswordHash(null);
+      ReflectionTestUtils.setField(testUser, "passwordHash", null);
       given(userRepository.findByKeycloakIdWithAccounts(keycloakId)).willReturn(Optional.of(testUser));
 
       for (Instant authTime : Arrays.asList(Instant.now().minus(Duration.ofMinutes(6)), null)) {
@@ -777,8 +556,8 @@ class UserServiceImplTest {
     @Test
     @DisplayName("탈퇴 기록은 로컬 삭제와 같은 트랜잭션에서 남기고, 정리는 커밋 뒤에 한다")
     void deleteAccount_RecordsInTransactionAndCleansUpAfter() {
-      testUser.setPasswordHash("$2a$10$encodedPassword");
-      testUser.setAccounts(new ArrayList<>());
+      ReflectionTestUtils.setField(testUser, "passwordHash", "$2a$10$encodedPassword");
+      ReflectionTestUtils.setField(testUser, "accounts", new ArrayList<>());
       given(userRepository.findByKeycloakIdWithAccounts(keycloakId)).willReturn(Optional.of(testUser));
       given(passwordEncoder.matches(testPassword, testUser.getPasswordHash())).willReturn(true);
       given(accountRepository.findByUserIdWithLock(testUser.getId())).willReturn(new ArrayList<>());
@@ -876,403 +655,8 @@ class UserServiceImplTest {
   }
 
   @Nested
-  @DisplayName("이메일 인증 테스트")
-  class EmailVerificationTests {
-
-    @Test
-    @DisplayName("정상적으로 이메일이 인증된다")
-    void verifyEmail_Success() {
-      // given
-      String token = UUID.randomUUID().toString();
-      EmailToken emailToken = new EmailToken();
-      emailToken.setToken(token);
-      emailToken.setUser(testUser);
-      emailToken.setExpiryDate(LocalDateTime.now().plusHours(24));
-
-      testUser.setEmailVerified(false);
-
-      given(emailTokenRepository.findByTokenWithUser(token)).willReturn(Optional.of(emailToken));
-      given(userRepository.findById(1L)).willReturn(Optional.of(testUser));
-      given(userRepository.save(testUser)).willReturn(testUser);
-
-      // when
-      User result = userService.verifyEmail(token);
-
-      // then
-      assertThat(result.isEmailVerified()).isTrue();
-      verify(keycloakService).markEmailVerified(keycloakId);
-      verify(emailTokenRepository).delete(emailToken);
-      verify(userRepository).save(testUser);
-    }
-
-    @Test
-    @DisplayName("Keycloak 에 인증 표시를 못 하면 로컬 인증 없이 실패하고 이메일 인증 토큰은 남는다")
-    void verifyEmail_KeycloakFails_KeepsToken() {
-      String token = UUID.randomUUID().toString();
-      EmailToken emailToken = new EmailToken();
-      emailToken.setToken(token);
-      emailToken.setUser(testUser);
-      emailToken.setExpiryDate(LocalDateTime.now().plusHours(24));
-      testUser.setEmailVerified(false);
-      given(emailTokenRepository.findByTokenWithUser(token)).willReturn(Optional.of(emailToken));
-      doThrow(new KeycloakException(KeycloakResponse.API_ERROR)).when(keycloakService).markEmailVerified(keycloakId);
-
-      assertThatThrownBy(() -> userService.verifyEmail(token))
-        .isInstanceOf(UserException.class)
-        .hasMessage(UserResponse.EMAIL_VERIFY_FAILED.getMessage());
-
-      assertThat(testUser.isEmailVerified()).isFalse();
-      verify(emailTokenRepository, never()).delete(any(EmailToken.class));
-      verify(userRepository, never()).save(any(User.class));
-    }
-
-    @Test
-    @DisplayName("유효하지 않은 토큰이면 예외가 발생한다")
-    void verifyEmail_InvalidToken_ThrowsException() {
-      // given
-      String invalidToken = "invalid-token";
-      given(emailTokenRepository.findByTokenWithUser(invalidToken)).willReturn(Optional.empty());
-
-      // when & then
-      assertThatThrownBy(() ->
-        userService.verifyEmail(invalidToken)
-      ).isInstanceOf(UserException.class)
-        .hasMessage(UserResponse.EMAIL_TOKEN_INVALID.getMessage());
-
-      verify(userRepository, never()).save(any(User.class));
-    }
-
-    @Test
-    @DisplayName("만료된 토큰이면 예외가 발생한다")
-    void verifyEmail_ExpiredToken_ThrowsException() {
-      // given
-      String token = UUID.randomUUID().toString();
-      EmailToken emailToken = new EmailToken();
-      emailToken.setToken(token);
-      emailToken.setUser(testUser);
-      emailToken.setExpiryDate(LocalDateTime.now().minusHours(1)); // Expired
-
-      given(emailTokenRepository.findByTokenWithUser(token)).willReturn(Optional.of(emailToken));
-
-      // when & then
-      assertThatThrownBy(() ->
-        userService.verifyEmail(token)
-      ).isInstanceOf(UserException.class)
-        .hasMessage(UserResponse.EMAIL_TOKEN_EXPIRED.getMessage());
-
-      verify(userRepository, never()).save(any(User.class));
-    }
-  }
-
-  @Nested
-  @DisplayName("이메일 재발송 테스트")
-  class ResendVerificationEmailTests {
-
-    @Test
-    @DisplayName("정상적으로 인증 이메일이 재발송된다")
-    void resendVerificationEmail_Success() {
-      // given
-      given(rateLimitService.tryAcquire(testEmail)).willReturn(true);
-      testUser.setEmailVerified(false);
-
-      given(userRepository.findByEmail(testEmail)).willReturn(Optional.of(testUser));
-      given(emailTokenRepository.save(any(EmailToken.class))).willReturn(new EmailToken());
-
-      // when
-      userService.resendVerificationEmail(testEmail);
-
-      // then
-      verify(emailTokenRepository).deleteByUser(testUser);
-      verify(emailTokenRepository).save(any(EmailToken.class));
-      verify(mailService).sendVerificationEmail(eq(testEmail), anyString());
-    }
-
-    @Test
-    @DisplayName("이미 인증된 사용자면 같은 응답으로 끝내고 메일을 보내지 않는다(인증 여부를 드러내지 않는다)")
-    void resendVerificationEmail_AlreadyVerified_SilentlyEnds() {
-      // given
-      given(rateLimitService.tryAcquire(testEmail)).willReturn(true);
-      testUser.setEmailVerified(true);
-      given(userRepository.findByEmail(testEmail)).willReturn(Optional.of(testUser));
-
-      // when
-      userService.resendVerificationEmail(testEmail);
-
-      // then
-      verify(emailTokenRepository, never()).save(any(EmailToken.class));
-      verify(mailService, never()).sendVerificationEmail(anyString(), anyString());
-    }
-
-    @Test
-    @DisplayName("없는 사용자여도 같은 응답으로 끝내고 메일을 보내지 않는다(가입 여부를 드러내지 않는다)")
-    void resendVerificationEmail_UserNotFound_SilentlyEnds() {
-      // given
-      given(rateLimitService.tryAcquire(testEmail)).willReturn(true);
-      given(userRepository.findByEmail(testEmail)).willReturn(Optional.empty());
-
-      // when
-      userService.resendVerificationEmail(testEmail);
-
-      // then
-      verify(mailService, never()).sendVerificationEmail(anyString(), anyString());
-    }
-
-    @Test
-    @DisplayName("이메일 토큰 생성 시 기존 토큰이 삭제된다")
-    void resendVerificationEmail_DeletesExistingToken() {
-      // given
-      given(rateLimitService.tryAcquire(testEmail)).willReturn(true);
-      testUser.setEmailVerified(false);
-
-      given(userRepository.findByEmail(testEmail)).willReturn(Optional.of(testUser));
-      given(emailTokenRepository.save(any(EmailToken.class))).willReturn(new EmailToken());
-
-      // when
-      userService.resendVerificationEmail(testEmail);
-
-      // then
-      verify(emailTokenRepository).deleteByUser(testUser);
-    }
-  }
-
-  @Nested
   @DisplayName("관리자 API 테스트")
   class AdminApiTests {
-
-    @Test
-    @DisplayName("모든 사용자를 페이지네이션으로 조회한다")
-    void getAllUsers_Success() {
-      // given
-      Pageable pageable = PageRequest.of(0, 10);
-      List<User> users = Arrays.asList(testUser, testUser);
-      Page<User> userPage = new PageImpl<>(users, pageable, 2);
-
-      given(userRepository.findAll(pageable)).willReturn(userPage);
-
-      // when
-      Page<User> result = userService.getAllUsers(pageable);
-
-      // then
-      assertThat(result.getContent()).hasSize(2);
-      assertThat(result.getTotalElements()).isEqualTo(2);
-      verify(userRepository).findAll(pageable);
-    }
-
-    @Test
-    @DisplayName("사용자 ID로 조회한다")
-    void findById_Success() {
-      // given
-      Long userId = 1L;
-      given(userRepository.findById(userId)).willReturn(Optional.of(testUser));
-
-      // when
-      User result = userService.findById(userId);
-
-      // then
-      assertThat(result).isNotNull();
-      assertThat(result.getId()).isEqualTo(userId);
-      verify(userRepository).findById(userId);
-    }
-
-    @Test
-    @DisplayName("존재하지 않는 ID로 조회 시 예외가 발생한다")
-    void findById_NotFound_ThrowsException() {
-      // given
-      Long userId = 999L;
-      given(userRepository.findById(userId)).willReturn(Optional.empty());
-
-      // when & then
-      assertThatThrownBy(() ->
-        userService.findById(userId)
-      ).isInstanceOf(UserException.class)
-        .hasMessage(UserResponse.USER_NOT_FOUND.getMessage());
-    }
-
-    @Test
-    @DisplayName("관리자로 승격하면 Keycloak admin 역할을 부여한 뒤 저장한다")
-    void updateUserRole_Promote_AssignsThenSaves() {
-      given(userRepository.findById(1L)).willReturn(Optional.of(testUser));
-      given(userRepository.save(testUser)).willReturn(testUser);
-
-      User result = userService.updateUserRole(1L, UserRole.ADMIN, "kc-admin");
-
-      assertThat(result.getRole()).isEqualTo(UserRole.ADMIN);
-      InOrder order = inOrder(keycloakService, userRepository);
-      order.verify(keycloakService).assignRealmRole(keycloakId, "admin");
-      order.verify(userRepository).save(testUser);
-    }
-
-    @Test
-    @DisplayName("사용자로 강등하면 admin 역할을 해제하고 세션을 종료한 뒤 저장한다")
-    void updateUserRole_Demote_RemovesLogsOutThenSaves() {
-      testUser.changeRole(UserRole.ADMIN);
-      given(userRepository.findById(1L)).willReturn(Optional.of(testUser));
-      given(userRepository.save(testUser)).willReturn(testUser);
-
-      User result = userService.updateUserRole(1L, UserRole.USER, "kc-admin");
-
-      assertThat(result.getRole()).isEqualTo(UserRole.USER);
-      InOrder order = inOrder(keycloakService, userRepository);
-      order.verify(keycloakService).removeRealmRole(keycloakId, "admin");
-      order.verify(keycloakService).logoutUserSessions(keycloakId);
-      order.verify(userRepository).save(testUser);
-    }
-
-    @Test
-    @DisplayName("Keycloak 역할 해제 실패 시 DB 역할을 바꾸지 않는다")
-    void updateUserRole_KeycloakFails_KeepsRole() {
-      testUser.changeRole(UserRole.ADMIN);
-      given(userRepository.findById(1L)).willReturn(Optional.of(testUser));
-      willThrow(new KeycloakException(KeycloakResponse.API_ERROR)).given(keycloakService).removeRealmRole(keycloakId, "admin");
-
-      assertThatThrownBy(() -> userService.updateUserRole(1L, UserRole.USER, "kc-admin"))
-        .isInstanceOf(KeycloakException.class);
-      assertThat(testUser.getRole()).isEqualTo(UserRole.ADMIN);
-      verify(keycloakService, never()).logoutUserSessions(anyString());
-      verify(userRepository, never()).save(any());
-    }
-
-    @Test
-    @DisplayName("세션 종료 실패 시 DB 역할을 바꾸지 않는다")
-    void updateUserRole_LogoutFails_KeepsRole() {
-      testUser.changeRole(UserRole.ADMIN);
-      given(userRepository.findById(1L)).willReturn(Optional.of(testUser));
-      willThrow(new KeycloakException(KeycloakResponse.API_ERROR)).given(keycloakService).logoutUserSessions(keycloakId);
-
-      assertThatThrownBy(() -> userService.updateUserRole(1L, UserRole.USER, "kc-admin"))
-        .isInstanceOf(KeycloakException.class);
-      assertThat(testUser.getRole()).isEqualTo(UserRole.ADMIN);
-      verify(userRepository, never()).save(any());
-    }
-
-    @Test
-    @DisplayName("관리자는 자기 역할을 바꿀 수 없다")
-    void updateUserRole_Self_Rejected() {
-      given(userRepository.findById(1L)).willReturn(Optional.of(testUser));
-
-      assertThatThrownBy(() -> userService.updateUserRole(1L, UserRole.USER, keycloakId))
-        .isInstanceOf(UserException.class)
-        .hasMessage(UserResponse.CANNOT_CHANGE_OWN_ROLE.getMessage());
-      verifyNoInteractions(keycloakService);
-      verify(userRepository, never()).save(any());
-    }
-
-    @Test
-    @DisplayName("사용자 활성화 상태를 변경한다")
-    void updateUserEnabled_Success() {
-      // given
-      Long userId = 1L;
-      boolean newStatus = false;
-
-      given(userRepository.findById(userId)).willReturn(Optional.of(testUser));
-      given(userRepository.save(testUser)).willReturn(testUser);
-
-      // when
-      User result = userService.updateUserEnabled(userId, newStatus);
-
-      // then
-      assertThat(result.isEnabled()).isFalse();
-      verify(keycloakService).setEnabled(keycloakId, false);
-      verify(userRepository).save(testUser);
-    }
-
-    @Test
-    @DisplayName("Keycloak 활성 상태 변경이 실패하면 로컬도 그대로 둔다")
-    void updateUserEnabled_KeycloakFailure_KeepsLocal() {
-      given(userRepository.findById(1L)).willReturn(Optional.of(testUser));
-      doThrow(new RuntimeException("keycloak down")).when(keycloakService).setEnabled(keycloakId, false);
-
-      assertThatThrownBy(() -> userService.updateUserEnabled(1L, false))
-        .isInstanceOf(UserException.class)
-        .hasMessage(UserResponse.INTERNAL_SERVER_ERROR.getMessage());
-
-      assertThat(testUser.isEnabled()).isTrue();
-      verify(userRepository, never()).save(any());
-    }
-
-    @Test
-    @DisplayName("전체 사용자 수를 조회한다")
-    void countTotalUsers_Success() {
-      // given
-      given(userRepository.count()).willReturn(100L);
-
-      // when
-      long result = userService.countTotalUsers();
-
-      // then
-      assertThat(result).isEqualTo(100L);
-      verify(userRepository).count();
-    }
-
-    @Test
-    @DisplayName("활성 사용자 수를 조회한다")
-    void countActiveUsers_Success() {
-      // given
-      given(userRepository.countByEnabled(true)).willReturn(85L);
-
-      // when
-      long result = userService.countActiveUsers();
-
-      // then
-      assertThat(result).isEqualTo(85L);
-      verify(userRepository).countByEnabled(true);
-    }
-
-    @Test
-    @DisplayName("관리자 수를 조회한다")
-    void countAdminUsers_Success() {
-      // given
-      given(userRepository.countByRole(UserRole.ADMIN)).willReturn(5L);
-
-      // when
-      long result = userService.countAdminUsers();
-
-      // then
-      assertThat(result).isEqualTo(5L);
-      verify(userRepository).countByRole(UserRole.ADMIN);
-    }
-
-    @Test
-    @DisplayName("관리자가 사용자 닉네임을 변경한다")
-    void adminUpdateNickname_Success() {
-      // given
-      Long userId = 1L;
-      String newNickname = "AdminChanged";
-
-      given(userRepository.findById(userId)).willReturn(Optional.of(testUser));
-      given(userRepository.save(testUser)).willReturn(testUser);
-
-      // when
-      User result = userService.adminUpdateNickname(userId, newNickname);
-
-      // then
-      assertThat(result.getNickname()).isEqualTo(newNickname);
-      verify(userRepository).save(testUser);
-    }
-
-    @Test
-    @DisplayName("관리자도 다른 사용자가 쓰는 닉네임으로는 바꾸지 못한다")
-    void adminUpdateNickname_TakenByOther_Rejected() {
-      given(userRepository.findById(1L)).willReturn(Optional.of(testUser));
-      given(userRepository.existsByNickname("Taken")).willReturn(true);
-
-      assertThatThrownBy(() -> userService.adminUpdateNickname(1L, "Taken"))
-        .isInstanceOf(UserException.class)
-        .hasMessage(UserResponse.NICKNAME_ALREADY_EXISTS.getMessage());
-      verify(userRepository, never()).save(any(User.class));
-    }
-
-    @Test
-    @DisplayName("관리자가 지금 닉네임 그대로 저장하면 중복으로 보지 않는다")
-    void adminUpdateNickname_SameNickname_Saves() {
-      given(userRepository.findById(1L)).willReturn(Optional.of(testUser));
-      given(userRepository.save(testUser)).willReturn(testUser);
-
-      userService.adminUpdateNickname(1L, testNickname);
-
-      verify(userRepository, never()).existsByNickname(anyString());
-      verify(userRepository).save(testUser);
-    }
 
     @Test
     @DisplayName("관리자가 사용자 비밀번호를 변경한다")
@@ -1294,42 +678,6 @@ class UserServiceImplTest {
       verify(passwordEncoder).encode(newPassword);
       verify(userRepository).save(testUser);
       verify(keycloakService).logoutUserSessions(keycloakId);
-    }
-
-    @Test
-    @DisplayName("관리자가 사용자 이메일을 강제 인증한다")
-    void adminVerifyEmail_Success() {
-      // given
-      Long userId = 1L;
-      testUser.setEmailVerified(false);
-
-      given(userRepository.findById(userId)).willReturn(Optional.of(testUser));
-      given(userRepository.save(testUser)).willReturn(testUser);
-      willDoNothing().given(emailTokenRepository).deleteByUser(testUser);
-
-      // when
-      User result = userService.adminVerifyEmail(userId);
-
-      // then
-      assertThat(result.isEmailVerified()).isTrue();
-      verify(keycloakService).markEmailVerified(keycloakId);
-      verify(emailTokenRepository).deleteByUser(testUser);
-      verify(userRepository).save(testUser);
-    }
-
-    @Test
-    @DisplayName("관리자 강제 인증도 Keycloak 에 인증 표시를 못 하면 로컬 인증 없이 실패한다")
-    void adminVerifyEmail_KeycloakFails_Throws() {
-      testUser.setEmailVerified(false);
-      given(userRepository.findById(1L)).willReturn(Optional.of(testUser));
-      doThrow(new KeycloakException(KeycloakResponse.API_ERROR)).when(keycloakService).markEmailVerified(keycloakId);
-
-      assertThatThrownBy(() -> userService.adminVerifyEmail(1L))
-        .isInstanceOf(UserException.class)
-        .hasMessage(UserResponse.EMAIL_VERIFY_FAILED.getMessage());
-
-      assertThat(testUser.isEmailVerified()).isFalse();
-      verify(userRepository, never()).save(any(User.class));
     }
 
     @Test
@@ -1459,7 +807,7 @@ class UserServiceImplTest {
     @Test
     @DisplayName("비밀번호가 없는 소셜 사용자는 대조 없이 같은 응답으로 막는다")
     void changePassword_SocialUser_Rejected() {
-      testUser.setPasswordHash(null);
+      ReflectionTestUtils.setField(testUser, "passwordHash", null);
       given(userRepository.findByKeycloakId(keycloakId)).willReturn(Optional.of(testUser));
 
       assertThatThrownBy(() -> userService.changePassword(keycloakId, "anything", "newPassw0rd!"))
@@ -1475,7 +823,7 @@ class UserServiceImplTest {
     void changePassword_KeycloakFailure_KeepsLocalHash() {
       given(userRepository.findByKeycloakId(keycloakId)).willReturn(Optional.of(testUser));
       given(passwordEncoder.matches(testPassword, "$2a$10$encodedPassword")).willReturn(true);
-      doThrow(new RuntimeException("keycloak down")).when(keycloakService).resetPassword(keycloakId, "newPassw0rd!");
+      doThrow(new KeycloakException(KeycloakResponse.API_ERROR)).when(keycloakService).resetPassword(keycloakId, "newPassw0rd!");
 
       assertThatThrownBy(() -> userService.changePassword(keycloakId, testPassword, "newPassw0rd!"))
         .isInstanceOf(UserException.class)
@@ -1488,164 +836,26 @@ class UserServiceImplTest {
   }
 
   @Nested
-  @DisplayName("비밀번호 재설정 테스트")
-  class PasswordResetTests {
-
-    @Test
-    @DisplayName("비밀번호 재설정을 요청한다")
-    void requestPasswordReset_Success() {
-      // given
-      testUser.setEmailVerified(true);
-      given(rateLimitService.tryAcquire(testEmail)).willReturn(true);
-      given(userRepository.findByEmail(testEmail)).willReturn(Optional.of(testUser));
-
-      // when
-      userService.requestPasswordReset(testEmail);
-
-      // then
-      verify(userRepository).findByEmail(testEmail);
-      verify(rateLimitService).tryAcquire(testEmail);
-    }
-
-    @Test
-    @DisplayName("이메일 미인증 사용자는 같은 응답으로 끝내고 재설정 메일을 보내지 않는다")
-    void requestPasswordReset_UnverifiedEmail_SilentlyEnds() {
-      // given
-      testUser.setEmailVerified(false);
-      given(rateLimitService.tryAcquire(testEmail)).willReturn(true);
-      given(userRepository.findByEmail(testEmail)).willReturn(Optional.of(testUser));
-
-      // when
-      userService.requestPasswordReset(testEmail);
-
-      // then
-      verify(passwordResetTokenRepository, never()).save(any(PasswordResetToken.class));
-      verify(mailService, never()).sendPasswordResetEmail(anyString(), anyString());
-    }
-
-    @Test
-    @DisplayName("Rate limit 초과 시 예외 발생")
-    void requestPasswordReset_RateLimitExceeded_ThrowsException() {
-      // given
-      given(rateLimitService.tryAcquire(testEmail)).willReturn(false);
-      given(rateLimitService.getRemainingWaitSeconds(testEmail)).willReturn(30L);
-
-      // when & then
-      assertThatThrownBy(() -> userService.requestPasswordReset(testEmail))
-        .isInstanceOf(UserException.class)
-        .hasMessage(UserResponse.RATE_LIMIT_EXCEEDED.getMessage());
-    }
-
-    @Test
-    @DisplayName("유효한 토큰으로 비밀번호를 재설정한다")
-    void resetPassword_Success() {
-      // given
-      String token = "valid-reset-token";
-      String newPassword = "newPassword123";
-
-      PasswordResetToken resetToken = new PasswordResetToken();
-      resetToken.setToken(token);
-      resetToken.setUser(testUser);
-      resetToken.setExpiryDate(LocalDateTime.now().plusMinutes(30));
-      resetToken.setUsed(false);
-
-      given(passwordResetTokenRepository.findByTokenWithUser(token)).willReturn(
-        Optional.of(resetToken));
-      given(passwordEncoder.encode(newPassword)).willReturn("$2a$10$encodedNewPassword");
-      given(passwordResetTokenRepository.save(resetToken)).willReturn(resetToken);
-      given(userRepository.save(testUser)).willReturn(testUser);
-      willDoNothing().given(keycloakService).resetPassword(keycloakId, newPassword);
-
-      // when
-      userService.resetPassword(token, newPassword);
-
-      // then
-      verify(keycloakService).resetPassword(keycloakId, newPassword);
-      verify(passwordEncoder).encode(newPassword);
-      verify(userRepository).save(testUser);
-      verify(passwordResetTokenRepository).save(resetToken);
-      verify(keycloakService).logoutUserSessions(keycloakId);
-    }
-
-    @Test
-    @DisplayName("유효하지 않은 토큰으로 재설정 시 예외 발생")
-    void resetPassword_InvalidToken_ThrowsException() {
-      // given
-      String invalidToken = "invalid-token";
-      given(passwordResetTokenRepository.findByTokenWithUser(invalidToken)).willReturn(
-        Optional.empty());
-
-      // when & then
-      assertThatThrownBy(() -> userService.resetPassword(invalidToken, "newPassword"))
-        .isInstanceOf(UserException.class)
-        .hasMessage(UserResponse.PASSWORD_RESET_TOKEN_INVALID.getMessage());
-    }
-
-    @Test
-    @DisplayName("만료된 토큰으로 재설정 시 예외 발생")
-    void resetPassword_ExpiredToken_ThrowsException() {
-      // given
-      String token = "expired-token";
-
-      PasswordResetToken resetToken = new PasswordResetToken();
-      resetToken.setToken(token);
-      resetToken.setUser(testUser);
-      resetToken.setExpiryDate(LocalDateTime.now().minusMinutes(1)); // 만료됨
-      resetToken.setUsed(false);
-
-      given(passwordResetTokenRepository.findByTokenWithUser(token)).willReturn(
-        Optional.of(resetToken));
-
-      // when & then
-      assertThatThrownBy(() -> userService.resetPassword(token, "newPassword"))
-        .isInstanceOf(UserException.class)
-        .hasMessage(UserResponse.PASSWORD_RESET_TOKEN_EXPIRED.getMessage());
-    }
-
-    @Test
-    @DisplayName("이미 사용된 토큰으로 재설정 시 예외 발생")
-    void resetPassword_UsedToken_ThrowsException() {
-      // given
-      String token = "used-token";
-
-      PasswordResetToken resetToken = new PasswordResetToken();
-      resetToken.setToken(token);
-      resetToken.setUser(testUser);
-      resetToken.setExpiryDate(LocalDateTime.now().plusMinutes(30));
-      resetToken.setUsed(true); // 이미 사용됨
-
-      given(passwordResetTokenRepository.findByTokenWithUser(token)).willReturn(
-        Optional.of(resetToken));
-
-      // when & then
-      assertThatThrownBy(() -> userService.resetPassword(token, "newPassword"))
-        .isInstanceOf(UserException.class)
-        .hasMessage(UserResponse.PASSWORD_RESET_TOKEN_EXPIRED.getMessage());
-    }
-  }
-
-  @Nested
   @DisplayName("실패 경로")
   class FailureTests {
 
     private PasswordResetToken validResetToken(String token) {
       PasswordResetToken resetToken = new PasswordResetToken();
-      resetToken.setToken(token);
-      resetToken.setUser(testUser);
-      resetToken.setExpiryDate(LocalDateTime.now().plusMinutes(30));
-      resetToken.setUsed(false);
+      ReflectionTestUtils.setField(resetToken, "token", Hashes.sha256Hex(token));
+      ReflectionTestUtils.setField(resetToken, "user", testUser);
+      ReflectionTestUtils.setField(resetToken, "expiryDate", LocalDateTime.now().plusMinutes(30));
+      ReflectionTestUtils.setField(resetToken, "used", false);
       return resetToken;
     }
 
     @Test
-    @DisplayName("가입 중 Keycloak 에서 예상하지 못한 예외가 나면 INTERNAL_SERVER_ERROR 이고 저장하지 않는다")
+    @DisplayName("가입 중 Keycloak 사용자 생성이 실패하면 그 예외가 그대로 나고 저장하지 않는다")
     void register_UnexpectedKeycloakError() {
       given(userRepository.existsByEmail(testEmail)).willReturn(false);
-      given(keycloakService.createUser(testEmail, testPassword)).willThrow(new IllegalStateException("connection reset"));
+      KeycloakException failure = new KeycloakException(KeycloakResponse.USER_CREATE_FAILED);
+      given(keycloakService.createUser(testEmail, testPassword)).willThrow(failure);
 
-      assertThatThrownBy(() -> userService.registerUser(testEmail, testPassword, testNickname))
-        .isInstanceOf(UserException.class)
-        .hasMessage(UserResponse.INTERNAL_SERVER_ERROR.getMessage());
+      assertThatThrownBy(() -> userService.registerUser(testEmail, testPassword, testNickname)).isSameAs(failure);
       verify(userRepository, never()).save(any());
     }
 
@@ -1661,31 +871,19 @@ class UserServiceImplTest {
       assertThatThrownBy(() -> userService.registerUser(testEmail, testPassword, testNickname))
         .isInstanceOf(UserException.class)
         .hasMessage(UserResponse.INTERNAL_SERVER_ERROR.getMessage());
-      verify(mailService, never()).sendVerificationEmail(anyString(), anyString());
+      verify(userEmailService, never()).issueVerificationToken(any());
     }
 
     @Test
-    @DisplayName("구글 사용자 동기화 저장이 실패하면 INTERNAL_SERVER_ERROR 다")
+    @DisplayName("구글 사용자 동기화 저장이 실패하면 그 예외가 그대로 난다")
     void createUserFromKeycloak_SaveFails() {
       given(userRepository.existsByEmail(testEmail)).willReturn(false);
       given(userMapper.createLocalUser(testEmail, testNickname, keycloakId)).willReturn(testUser);
-      given(userRepository.save(testUser)).willThrow(new IllegalStateException("db down"));
+      IllegalStateException failure = new IllegalStateException("db down");
+      given(userRepository.save(testUser)).willThrow(failure);
 
       assertThatThrownBy(() -> userService.createUserFromKeycloak(keycloakId, testEmail, testNickname, true))
-        .isInstanceOf(UserException.class)
-        .hasMessage(UserResponse.INTERNAL_SERVER_ERROR.getMessage());
-    }
-
-    @Test
-    @DisplayName("비밀번호가 맞아도 Keycloak 로그인이 실패하면 그 예외가 그대로 나고 마지막 로그인을 남기지 않는다")
-    void login_KeycloakError_Rethrows() {
-      given(userRepository.findByEmail(testEmail)).willReturn(Optional.of(testUser));
-      given(passwordEncoder.matches(testPassword, testUser.getPasswordHash())).willReturn(true);
-      KeycloakException failure = new KeycloakException(KeycloakResponse.API_ERROR);
-      given(keycloakService.login(testEmail, testPassword)).willThrow(failure);
-
-      assertThatThrownBy(() -> userService.login(testEmail, testPassword)).isSameAs(failure);
-      verify(userRepository, never()).updateLastLoginAt(any(), any());
+        .isSameAs(failure);
     }
 
     @Test
@@ -1697,56 +895,6 @@ class UserServiceImplTest {
         .isInstanceOf(UserException.class)
         .hasMessage(UserResponse.USER_NOT_FOUND.getMessage());
       verify(userRepository, never()).save(any());
-    }
-
-    @Test
-    @DisplayName("인증 메일 재발송이 1분 안에 다시 오면 사용자를 찾지 않고 막는다")
-    void resendVerification_RateLimited() {
-      given(rateLimitService.tryAcquire(testEmail)).willReturn(false);
-      given(rateLimitService.getRemainingWaitSeconds(testEmail)).willReturn(42L);
-
-      assertThatThrownBy(() -> userService.resendVerificationEmail(testEmail))
-        .isInstanceOf(UserException.class)
-        .hasMessage(UserResponse.RATE_LIMIT_EXCEEDED.getMessage());
-      verify(userRepository, never()).findByEmail(anyString());
-    }
-
-    @Test
-    @DisplayName("없는 이메일로 비밀번호 재설정을 요청해도 같은 응답으로 끝내고 메일을 보내지 않는다")
-    void requestPasswordReset_UserNotFound_SilentlyEnds() {
-      given(rateLimitService.tryAcquire(testEmail)).willReturn(true);
-      given(userRepository.findByEmail(testEmail)).willReturn(Optional.empty());
-
-      userService.requestPasswordReset(testEmail);
-
-      verify(passwordResetTokenRepository, never()).save(any(PasswordResetToken.class));
-      verify(mailService, never()).sendPasswordResetEmail(anyString(), anyString());
-    }
-
-    @Test
-    @DisplayName("재설정 메일 발송이 실패해도 요청은 성공으로 끝난다(토큰은 저장된다)")
-    void requestPasswordReset_MailFails_StillSucceeds() {
-      given(rateLimitService.tryAcquire(testEmail)).willReturn(true);
-      given(userRepository.findByEmail(testEmail)).willReturn(Optional.of(testUser));
-      doThrow(new IllegalStateException("smtp down")).when(mailService).sendPasswordResetEmail(eq(testEmail), anyString());
-
-      userService.requestPasswordReset(testEmail);
-
-      verify(passwordResetTokenRepository).save(any(PasswordResetToken.class));
-    }
-
-    @Test
-    @DisplayName("Keycloak 비밀번호 재설정이 실패하면 로컬 비밀번호와 토큰을 그대로 둔다")
-    void resetPassword_KeycloakFails_KeepsLocalState() {
-      given(passwordResetTokenRepository.findByTokenWithUser("reset-token")).willReturn(Optional.of(validResetToken("reset-token")));
-      doThrow(new KeycloakException(KeycloakResponse.API_ERROR)).when(keycloakService).resetPassword(keycloakId, "N3w-pass!");
-
-      assertThatThrownBy(() -> userService.resetPassword("reset-token", "N3w-pass!"))
-        .isInstanceOf(UserException.class)
-        .hasMessage(UserResponse.PASSWORD_RESET_FAILED.getMessage());
-      assertThat(testUser.getPasswordHash()).isEqualTo("$2a$10$encodedPassword");
-      verify(userRepository, never()).save(any());
-      verify(passwordResetTokenRepository, never()).save(any());
     }
 
     @Test

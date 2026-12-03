@@ -8,6 +8,8 @@ import com.muscat.user.domain.account.entity.Account;
 import com.muscat.user.domain.account.entity.DividendSettlement;
 import com.muscat.user.domain.account.service.AccountService;
 import com.muscat.user.domain.user.entity.User;
+import com.muscat.user.domain.user.service.UserAdminService;
+import com.muscat.user.domain.user.service.UserEmailService;
 import com.muscat.user.domain.user.service.UserService;
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -52,6 +54,8 @@ public class AdminUserController {
   private static final int MAX_SETTLEMENT_PAGE_SIZE = 500;
 
   private final UserService userService;
+  private final UserAdminService userAdminService;
+  private final UserEmailService userEmailService;
   private final AccountService accountService;
 
   // 전체 사용자 목록 조회 (페이징)
@@ -70,7 +74,7 @@ public class AdminUserController {
     String property = sort[0];
 
     Pageable pageable = PageRequest.of(page, size, Sort.by(direction, property));
-    Page<User> users = userService.getAllUsers(pageable);
+    Page<User> users = userAdminService.getAllUsers(pageable);
 
     Page<UserSummary> userSummaries = users.map(UserSummary::from);
 
@@ -82,7 +86,7 @@ public class AdminUserController {
   public ResponseEntity<UserDetail> getUser(@PathVariable Long userId) {
     log.info("사용자 상세 조회: userId={}", userId);
 
-    User user = userService.findById(userId);
+    User user = userAdminService.findById(userId);
     List<Account> accounts = accountService.findAccountsByUserId(userId);
 
     UserDetail detail = UserDetail.builder()
@@ -118,7 +122,7 @@ public class AdminUserController {
 
     log.info("사용자 역할 변경: userId={}, newRole={}", userId, request.getRole());
 
-    User updatedUser = userService.updateUserRole(userId, request.getRole(), jwt.getSubject());
+    User updatedUser = userAdminService.updateUserRole(userId, request.getRole(), jwt.getSubject());
 
     return ResponseEntity.ok(UserSummary.from(updatedUser));
   }
@@ -131,7 +135,7 @@ public class AdminUserController {
 
     log.info("사용자 활성화 상태 변경: userId={}, enabled={}", userId, request.getEnabled());
 
-    User updatedUser = userService.updateUserEnabled(userId, request.getEnabled());
+    User updatedUser = userAdminService.updateUserEnabled(userId, request.getEnabled());
 
     return ResponseEntity.ok(UserSummary.from(updatedUser));
   }
@@ -151,9 +155,9 @@ public class AdminUserController {
   public ResponseEntity<UserStats> getUserStats() {
     log.info("사용자 통계 조회");
 
-    long totalUsers = userService.countTotalUsers();
-    long activeUsers = userService.countActiveUsers();
-    long adminUsers = userService.countAdminUsers();
+    long totalUsers = userAdminService.countTotalUsers();
+    long activeUsers = userAdminService.countActiveUsers();
+    long adminUsers = userAdminService.countAdminUsers();
 
     UserStats stats = UserStats.builder()
       .totalUsers(totalUsers)
@@ -173,7 +177,7 @@ public class AdminUserController {
 
     log.info("Admin이 사용자 닉네임 강제 변경: userId={}, newNickname={}", userId, request.getNickname());
 
-    User updatedUser = userService.adminUpdateNickname(userId, request.getNickname());
+    User updatedUser = userAdminService.adminUpdateNickname(userId, request.getNickname());
 
     return ResponseEntity.ok(UserSummary.from(updatedUser));
   }
@@ -196,7 +200,7 @@ public class AdminUserController {
   public ResponseEntity<UserSummary> verifyEmail(@PathVariable Long userId) {
     log.info("Admin이 사용자 이메일 강제 인증: userId={}", userId);
 
-    User updatedUser = userService.adminVerifyEmail(userId);
+    User updatedUser = userEmailService.adminVerifyEmail(userId);
 
     return ResponseEntity.ok(UserSummary.from(updatedUser));
   }
