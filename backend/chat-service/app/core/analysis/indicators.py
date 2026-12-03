@@ -66,16 +66,23 @@ def compute_indicators(bars: list[Bar]) -> IndicatorSnapshot | None:
         as_of=bars[-1].date,
         bars=len(bars),
         close=closes[-1],
-        ma={p: sma(closes, p)[-1] for p in MA_PERIODS if len(closes) >= p},
-        ema={p: ema(closes, p)[-1] for p in EMA_PERIODS if len(closes) >= p},
+        ma={p: _last(sma(closes, p)) for p in MA_PERIODS if len(closes) >= p},
+        ema={p: _last(ema(closes, p)) for p in EMA_PERIODS if len(closes) >= p},
         bollinger=bollinger(closes),
         rsi=rsi(closes),
         macd=macd(closes),
         kdj=kdj([b.high for b in bars], [b.low for b in bars], closes),
         volume=volumes[-1],
-        volume_ma={p: sma(volumes, p)[-1] for p in VOLUME_MA_PERIODS if len(volumes) >= p},
+        volume_ma={p: _last(sma(volumes, p)) for p in VOLUME_MA_PERIODS if len(volumes) >= p},
         ma_cross=ma_cross(closes),
     )
+
+
+def _last(series: list[float | None]) -> float:
+    """기간을 채운 계열의 마지막 값(호출 쪽이 길이를 먼저 확인)"""
+    value = series[-1]
+    assert value is not None
+    return value
 
 
 def sma(values: list[float], period: int) -> list[float | None]:
@@ -111,7 +118,7 @@ def bollinger(closes: list[float], period: int = 20, width: float = 2.0) -> Boll
     """중간은 단순 평균, 폭은 모표준편차(÷ period)"""
     if len(closes) < period:
         return None
-    middle = sma(closes, period)[-1]
+    middle = _last(sma(closes, period))
     deviation = sqrt(sum((c - middle) ** 2 for c in closes[-period:]) / period)
     upper = middle + width * deviation
     lower = middle - width * deviation

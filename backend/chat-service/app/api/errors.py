@@ -4,6 +4,7 @@ from __future__ import annotations
 import logging
 from datetime import datetime
 from http import HTTPStatus
+from typing import cast
 
 import redis
 from fastapi import FastAPI, Request
@@ -109,8 +110,8 @@ def register_error_handlers(app: FastAPI) -> None:
                         log_detail(exc))
         return error_response(exc, request.url.path)
 
-    async def invalid_body(request: Request, exc: RequestValidationError) -> JSONResponse:
-        fields = {str(error["loc"][-1]): error["msg"] for error in exc.errors()}
+    async def invalid_body(request: Request, exc: Exception) -> JSONResponse:
+        fields = {str(error["loc"][-1]): error["msg"] for error in cast(RequestValidationError, exc).errors()}
         return problem_response(400, "VALIDATION_ERROR", request.url.path, title="Validation Error",
                                 error_type="VALIDATION", validationErrors=fields)
 

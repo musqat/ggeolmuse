@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import date
+from itertools import pairwise
 from math import sqrt
 from statistics import stdev
 
@@ -87,5 +88,5 @@ def _drawdown(bars: list[Bar]) -> Drawdown:
 
 def _volatility(bars: list[Bar]) -> float:
     """일간 수익률 표본표준편차 × √252, %"""
-    daily = [b.close / a.close - 1 for a, b in zip(bars, bars[1:])]
+    daily = [b.close / a.close - 1 for a, b in pairwise(bars)]
     return stdev(daily) * sqrt(YEAR) * 100

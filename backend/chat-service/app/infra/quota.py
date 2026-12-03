@@ -1,8 +1,8 @@
 """Redis 하루 한도와 거절 한도(하루는 한국 날짜)"""
 from __future__ import annotations
 
+from collections.abc import Callable
 from datetime import datetime, timedelta, timezone
-from typing import Callable
 
 KST = timezone(timedelta(hours=9))
 KEY_TTL_SECONDS = 90_000  # 25시간, 날짜 키 정리용

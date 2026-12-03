@@ -1,5 +1,5 @@
 import asyncio
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from app.infra.quota import RateLimiter
 
@@ -38,10 +38,10 @@ async def test_release_returns_slot(fake_redis):
 
 async def test_release_uses_acquired_day(fake_redis):
     # 자정을 넘겨 돌려줘도 잡은 날의 칸 반환
-    clock = {"now": datetime(2026, 10, 16, 14, 59, tzinfo=timezone.utc)}
+    clock = {"now": datetime(2026, 10, 16, 14, 59, tzinfo=UTC)}
     rl = _limiter(fake_redis, now=lambda: clock["now"])
     slot = await rl.try_acquire("user1")
-    clock["now"] = datetime(2026, 10, 16, 15, 1, tzinfo=timezone.utc)
+    clock["now"] = datetime(2026, 10, 16, 15, 1, tzinfo=UTC)
     await rl.release(slot)
     assert await fake_redis.get(slot) == "0"
     assert await rl.remaining("user1") == 5
@@ -49,8 +49,8 @@ async def test_release_uses_acquired_day(fake_redis):
 
 async def test_day_is_korean_date(fake_redis):
     # UTC 15시가 한국 자정
-    before = _limiter(fake_redis, now=lambda: datetime(2026, 10, 16, 14, 59, tzinfo=timezone.utc))
-    after = _limiter(fake_redis, now=lambda: datetime(2026, 10, 16, 15, 0, tzinfo=timezone.utc))
+    before = _limiter(fake_redis, now=lambda: datetime(2026, 10, 16, 14, 59, tzinfo=UTC))
+    after = _limiter(fake_redis, now=lambda: datetime(2026, 10, 16, 15, 0, tzinfo=UTC))
     assert await before.try_acquire("user1") == "aichat:daily:user1:2026-10-16"
     assert await after.try_acquire("user1") == "aichat:daily:user1:2026-10-17"
 

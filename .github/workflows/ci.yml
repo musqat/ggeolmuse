@@ -273,6 +273,11 @@ jobs:
           cache-dependency-path: tools/go.sum
       - name: Install dependencies
         run: pip install -r requirements-dev.txt
+      # ruff 기본 규칙 · mypy(설정은 pyproject.toml)
+      - name: Lint
+        run: |
+          ruff check .
+          mypy
       - name: Test
         run: |
           coverage run -m pytest -q

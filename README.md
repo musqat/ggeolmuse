@@ -143,7 +143,8 @@ ggeolmuse/
 
 서비스 안 패키지는 두 가지다. 독립된 기능이 둘인 user-service 는 기능별(`domain/account` · `domain/user` 아래 controller · dto · entity ·
 repository · service)이고, 기능 하나를 단계로 나누는 trade · market-data · backtest 는 계층별(`api/controller`, `domain/dto` · `entity` ·
-`repository` · `service`)이다. 서비스마다 `PackageLayoutTest` 가 이 모양을 지킨다.
+`repository` · `service`)이다. 서비스마다 `PackageLayoutTest` 가 이 모양을, `LayerDependencyTest` 가 domain → infra ·
+common → domain · infra 참조 금지를 지킨다(지금 남은 위반 클래스는 줄이기만 하는 허용 목록).
 
 <img src=".github/images/infra/architecture.png" alt="서비스 구성" width="850"/>
 
@@ -171,14 +172,14 @@ repository · service)이고, 기능 하나를 단계로 나누는 trade · mark
 
 ## 테스트
 
-백엔드 **3,173 개**, 프론트 **1,773 개**, E2E **72 개**.
+백엔드 **3,182 개**, 프론트 **1,773 개**, E2E **72 개**.
 
 | 서비스 | 테스트 |
 |---|---|
-| market-data-service | 637 |
-| user-service | 518 |
+| market-data-service | 640 |
+| user-service | 521 |
 | backtest-service | 1,174 |
-| trade-service | 500 |
+| trade-service | 503 |
 | gateway-server | 50 |
 | config-server | 5 |
 | ggeolmuse-common | 82 |
@@ -188,6 +189,9 @@ repository · service)이고, 기능 하나를 단계로 나누는 trade · mark
 | E2E (Playwright) | 72 |
 
 저장소 테스트는 Flyway 로 만든 Postgres 컨테이너에서 돌아서 로컬 `mvn test` 에도 Docker 가 필요하다.
+
+자바 컴파일에는 Error Prone 기본 검사와 NullAway 가 붙어 오류면 빌드가 멈춘다. NullAway 는 `@NullMarked` 를 단 패키지(지금은 backtest 계산기)만
+보고, 빈 값이 올 수 있는 칸 · 반환은 `@Nullable` 로 적는다. import 순서와 안 쓰는 import 는 형식 검사(spotless)가 본다.
 
 E2E 는 CI 워크플로의 잡으로 `docker compose` 로 스택 전체를 띄우고 PR 과 `master` push 마다 돈다. 문서 · 운영 차트 · 인프라만 바뀐 PR 은 건너뛴다.
 시세 · 환율은 market-data 의 고정 데이터라 외부가 흔들려도 결과가 같다.

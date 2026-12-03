@@ -133,7 +133,7 @@ def test_outage_log_keeps_cause(env, caplog):
     with caplog.at_level(logging.WARNING, logger="chat"):
         env.ask(conversation_id)
 
-    line = [r.getMessage() for r in caplog.records if r.getMessage().startswith("ask ")][0]
+    line = next(r.getMessage() for r in caplog.records if r.getMessage().startswith("ask "))
     assert "outcome=error:AI_UNAVAILABLE" in line
     assert "detail=APITimeoutError" in line
 
@@ -205,7 +205,7 @@ def test_request_log_line(env, caplog):
     with caplog.at_level(logging.INFO, logger="chat"):
         env.ask(conversation_id)
 
-    line = [r.getMessage() for r in caplog.records if r.getMessage().startswith("ask ")][0]
+    line = next(r.getMessage() for r in caplog.records if r.getMessage().startswith("ask "))
     assert f"user={fingerprint('user-1')}" in line
     assert "user-1" not in line
     assert "symbol=AAPL skill=indicators outcome=answered" in line

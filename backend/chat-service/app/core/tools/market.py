@@ -1,8 +1,8 @@
 """스킬이 쓰는 시세 도구(조회 기간은 여기서)"""
 from __future__ import annotations
 
+from collections.abc import Callable
 from datetime import date, timedelta
-from typing import Callable
 
 from app.core.models import Bar, Dividend, Quote
 from app.core.ports import MarketData
