@@ -167,6 +167,22 @@ class StrategyRequestJsonTest {
   }
 
   @Test
+  @DisplayName("배당 세율을 비우거나 null 로 보내면 미국 원천징수 15%, 0 이면 떼지 않는다(전략 · 비교 · 포트폴리오 요청)")
+  void dividendTaxDefaultsToUsWithholding() throws Exception {
+    assertThat(objectMapper.readValue("{\"symbol\":\"AAPL\"}", MaCrossStrategyRequest.class).getDividendTaxRate())
+      .isEqualByComparingTo("0.15");
+    assertThat(objectMapper.readValue("{\"symbol\":\"AAPL\",\"dividendTaxRate\":null}", DcaStrategyRequest.class)
+      .getDividendTaxRate()).isEqualByComparingTo("0.15");
+    assertThat(objectMapper.readValue("{\"symbol\":\"AAPL\",\"dividendTaxRate\":0}", ConditionalStrategyRequest.class)
+      .getDividendTaxRate()).isEqualByComparingTo("0");
+    assertThat(objectMapper.readValue("{}", SymbolComparisonRequest.class).getDividendTaxRate())
+      .isEqualByComparingTo("0.15");
+    assertThat(objectMapper.readValue("{}", PortfolioRequest.class).getDividendTaxRate()).isEqualByComparingTo("0.15");
+    assertThat(objectMapper.writeValueAsString(objectMapper.readValue("{}", SimulationRequest.class)))
+      .contains("\"dividendTaxRate\":0.15");
+  }
+
+  @Test
   @DisplayName("적립식 회당 금액은 amountPerPurchase 로 저장하고 monthlyAmount 도 읽으며 주기를 비우면 매달")
   void dcaAmountAlias() throws Exception {
     DcaStrategyRequest old = objectMapper.readValue("{\"symbol\":\"AAPL\",\"monthlyAmount\":1000,\"purchaseDay\":1}",

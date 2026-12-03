@@ -96,7 +96,7 @@ class ComparisonRequestMapperTest {
   }
 
   @Test
-  @DisplayName("옵션을 비우면 수수료 · 배당세 0, 재투자 끔, 적립식 투자 간격 1")
+  @DisplayName("옵션을 비우면 수수료 0 · 배당세 15%, 재투자 끔, 적립식 투자 간격 1")
   void emptyOptions() {
     StrategyComparisonRequest request = new StrategyComparisonRequest();
     request.setSymbol("AAPL");
@@ -108,7 +108,7 @@ class ComparisonRequestMapperTest {
       chip(StrategyType.DCA));
 
     assertThat(dca.getTradingFeeRate()).isEqualByComparingTo("0");
-    assertThat(dca.getDividendTaxRate()).isEqualByComparingTo("0");
+    assertThat(dca.getDividendTaxRate()).isEqualByComparingTo("0.15");
     assertThat(dca.getReinvestDividends()).isFalse();
     assertThat(dca.getInvestmentInterval()).isEqualTo(1);
   }

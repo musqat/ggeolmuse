@@ -1,5 +1,6 @@
 package com.muscat.backtest.domain.dto.request;
 
+import com.muscat.backtest.common.constants.BacktestConstants.Money;
 import com.muscat.backtest.common.enums.type.PeriodEnd;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.DecimalMax;
@@ -35,11 +36,10 @@ public abstract class RequestOptions {
   @Builder.Default
   private BigDecimal tradingFeeRate = BigDecimal.ZERO;
 
-  @Schema(description = "배당 원천징수세율 (미국 원천징수 15% = 0.15, 미적용 시 0)", example = "0.15")
+  @Schema(description = "배당 원천징수세율 (미국 원천징수 15% = 0.15, 비우면 0.15, 떼지 않으려면 0)", example = "0.15")
   @DecimalMin(value = "0", message = "배당 세율은 0 이상 1 미만이어야 합니다")
   @DecimalMax(value = "1", inclusive = false, message = "배당 세율은 0 이상 1 미만이어야 합니다")
-  @Builder.Default
-  private BigDecimal dividendTaxRate = BigDecimal.ZERO;
+  private BigDecimal dividendTaxRate;
 
   @Schema(description = "양도소득세 계산 · 납부 여부 (결제된 해의 원화 실현 이익에서 연 250만원 공제 뒤 22% 를 다음 해 5월 1일 이후 첫 거래일에 판 돈에서 냄, 비우면 끔)", example = "true")
   private Boolean capitalGainsTax;
@@ -49,4 +49,9 @@ public abstract class RequestOptions {
 
   @Schema(description = "연말 정리 (양도세를 켰을 때만, 해마다 결제가 그해 안에 끝나는 마지막 거래일에 실현 이익을 연 250만원 공제에 맞추도록 이익 난 보유분이나 손실 난 보유분을 팔고 같은 값에 다시 삼, 비우면 끔)", example = "true")
   private Boolean yearEndHarvest;
+
+  // 비우면 미국 원천징수 15%
+  public BigDecimal getDividendTaxRate() {
+    return dividendTaxRate != null ? dividendTaxRate : Money.DEFAULT_DIVIDEND_TAX_RATE;
+  }
 }

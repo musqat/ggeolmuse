@@ -64,7 +64,7 @@ public final class ComparisonRequestMapper {
       .purchaseFxRate(request.getPurchaseFxRate())
       .currentFxRate(request.getCurrentFxRate())
       .reinvestDividends(reinvests(request))
-      .dividendTaxRate(orZero(request.getDividendTaxRate()))
+      .dividendTaxRate(request.getDividendTaxRate())
       .capitalGainsTax(request.getCapitalGainsTax())
       .periodEnd(request.getPeriodEnd());
   }
@@ -85,7 +85,7 @@ public final class ComparisonRequestMapper {
       .purchaseFxRate(request.getPurchaseFxRate())
       .currentFxRate(request.getCurrentFxRate())
       .reinvestDividends(reinvests(request))
-      .dividendTaxRate(orZero(request.getDividendTaxRate()))
+      .dividendTaxRate(request.getDividendTaxRate())
       .tradingFeeRate(orZero(request.getTradingFeeRate()))
       .capitalGainsTax(request.getCapitalGainsTax())
       .periodEnd(request.getPeriodEnd())
@@ -112,7 +112,7 @@ public final class ComparisonRequestMapper {
       .currentFxRate(request.getCurrentFxRate())
       // 익절 · 손절을 켠 칩만 재투자 끔
       .reinvestDividends(!sells && reinvests(request))
-      .dividendTaxRate(orZero(request.getDividendTaxRate()))
+      .dividendTaxRate(request.getDividendTaxRate())
       .tradingFeeRate(orZero(request.getTradingFeeRate()))
       .capitalGainsTax(request.getCapitalGainsTax())
       .periodEnd(request.getPeriodEnd())
@@ -133,7 +133,7 @@ public final class ComparisonRequestMapper {
       .currentFxRate(request.getCurrentFxRate())
       // 교차마다 전량 팔아 재투자 끔
       .reinvestDividends(false)
-      .dividendTaxRate(orZero(request.getDividendTaxRate()))
+      .dividendTaxRate(request.getDividendTaxRate())
       .tradingFeeRate(orZero(request.getTradingFeeRate()))
       .capitalGainsTax(request.getCapitalGainsTax())
       .periodEnd(request.getPeriodEnd())
@@ -155,7 +155,7 @@ public final class ComparisonRequestMapper {
       .currentFxRate(request.getCurrentFxRate())
       // 밴드 아래에서 전량 팔아 재투자 끔
       .reinvestDividends(false)
-      .dividendTaxRate(orZero(request.getDividendTaxRate()))
+      .dividendTaxRate(request.getDividendTaxRate())
       .tradingFeeRate(orZero(request.getTradingFeeRate()))
       .capitalGainsTax(request.getCapitalGainsTax())
       .periodEnd(request.getPeriodEnd())

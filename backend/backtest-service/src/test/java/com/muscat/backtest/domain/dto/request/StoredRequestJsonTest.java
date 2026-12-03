@@ -81,7 +81,7 @@ class StoredRequestJsonTest {
   }
 
   @Test
-  @DisplayName("공통 옵션 칸이 없는 JSON 은 재투자 끔 · 수수료율 0 · 원천징수 0 으로, null 로 저장한 칸은 null 로 읽음")
+  @DisplayName("공통 옵션 칸이 없는 JSON 은 재투자 끔 · 수수료율 0 · 원천징수 15% 로, null 로 저장한 칸은 null 로 읽음(원천징수는 15%)")
   void defaultsWhenMissing() throws Exception {
     for (Class<?> type : TYPES) {
       Object missing = objectMapper.readValue("{\"symbol\":\"AAPL\"}", type);
@@ -93,7 +93,8 @@ class StoredRequestJsonTest {
 
       assertThat(missingJson.get("reinvestDividends").asBoolean(true)).as(type.getSimpleName()).isFalse();
       assertThat(missingJson.get("tradingFeeRate").decimalValue()).as(type.getSimpleName()).isEqualByComparingTo("0");
-      assertThat(missingJson.get("dividendTaxRate").decimalValue()).as(type.getSimpleName()).isEqualByComparingTo("0");
+      assertThat(missingJson.get("dividendTaxRate").decimalValue()).as(type.getSimpleName()).isEqualByComparingTo("0.15");
+      assertThat(nullsJson.get("dividendTaxRate").decimalValue()).as(type.getSimpleName()).isEqualByComparingTo("0.15");
       assertThat(nullsJson.get("reinvestDividends").isNull()).as(type.getSimpleName()).isTrue();
       assertThat(nullsJson.get("tradingFeeRate").isNull()).as(type.getSimpleName()).isTrue();
     }

@@ -31,6 +31,9 @@ public final class BacktestConstants {
 
     /** 백분율 변환 계수 (100) */
     public static final BigDecimal PERCENTAGE_MULTIPLIER = BigDecimal.valueOf(100);
+
+    /** 배당 세율을 비운 요청의 미국 원천징수세율 (15%) */
+    public static final BigDecimal DEFAULT_DIVIDEND_TAX_RATE = new BigDecimal("0.15");
   }
 
   /**

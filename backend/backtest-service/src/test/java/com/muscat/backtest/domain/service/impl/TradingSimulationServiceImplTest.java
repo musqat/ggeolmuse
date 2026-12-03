@@ -76,7 +76,7 @@ class TradingSimulationServiceImplTest {
 
   @BeforeEach
   void setUp() {
-    testSimulationRequest = SimulationRequest.builder()
+    testSimulationRequest = SimulationRequest.builder().dividendTaxRate(BigDecimal.ZERO)
       .symbol(TEST_SYMBOL)
       .purchaseDate(LocalDate.of(2024, 1, 15))
       .investmentAmount(new BigDecimal("1000000"))
@@ -262,7 +262,7 @@ class TradingSimulationServiceImplTest {
     @DisplayName("배당 재투자 시 배당일 주가는 BULK(getOHLCPriceRange)로 조회해 N+1을 막는다")
     void runSimulation_DividendReinvest_UsesBulkPriceLookup() {
       // given: 배당 재투자 ON + 배당 2건
-      SimulationRequest reinvestRequest = SimulationRequest.builder()
+      SimulationRequest reinvestRequest = SimulationRequest.builder().dividendTaxRate(BigDecimal.ZERO)
         .symbol(TEST_SYMBOL)
         .purchaseDate(LocalDate.of(2024, 1, 15))
         .investmentAmount(new BigDecimal("1000000"))
@@ -353,7 +353,7 @@ class TradingSimulationServiceImplTest {
       BigDecimal manualPurchaseFxRate = new BigDecimal("1280.00");
       BigDecimal manualCurrentFxRate = new BigDecimal("1350.00");
 
-      SimulationRequest requestWithManualFxRates = SimulationRequest.builder()
+      SimulationRequest requestWithManualFxRates = SimulationRequest.builder().dividendTaxRate(BigDecimal.ZERO)
         .symbol(TEST_SYMBOL)
         .purchaseDate(LocalDate.of(2024, 1, 15))
         .investmentAmount(new BigDecimal("1000000"))
@@ -392,7 +392,7 @@ class TradingSimulationServiceImplTest {
     @DisplayName("userId가 null일 때 히스토리가 기록되지 않는다")
     void runSimulation_WithNullUserId_NoHistorySaved() {
       // given
-      SimulationRequest requestWithoutUserId = SimulationRequest.builder()
+      SimulationRequest requestWithoutUserId = SimulationRequest.builder().dividendTaxRate(BigDecimal.ZERO)
         .symbol(TEST_SYMBOL)
         .purchaseDate(LocalDate.of(2024, 1, 15))
         .investmentAmount(new BigDecimal("1000000"))
@@ -618,7 +618,7 @@ class TradingSimulationServiceImplTest {
     }
 
     private SimulationRequest request(LocalDate sale, boolean reinvest) {
-      return SimulationRequest.builder()
+      return SimulationRequest.builder().dividendTaxRate(BigDecimal.ZERO)
         .symbol(TEST_SYMBOL)
         .purchaseDate(purchaseDate)
         .saleDate(sale)
@@ -856,7 +856,7 @@ class TradingSimulationServiceImplTest {
     }
 
     private SimulationResponse run(String purchaseDate, String saleDate, String amount) {
-      return service.runSimulation(SimulationRequest.builder().symbol(TEST_SYMBOL)
+      return service.runSimulation(SimulationRequest.builder().dividendTaxRate(BigDecimal.ZERO).symbol(TEST_SYMBOL)
         .purchaseDate(LocalDate.parse(purchaseDate)).saleDate(LocalDate.parse(saleDate))
         .investmentAmount(new BigDecimal(amount)).build(), false);
     }
@@ -920,7 +920,7 @@ class TradingSimulationServiceImplTest {
 
     // 130만원 · 환율 1300 · 매수가 100 → 10주, 매도일 평가가 150
     private SimulationRequest request(boolean reinvest, String taxRate) {
-      return SimulationRequest.builder().symbol(TEST_SYMBOL).purchaseDate(purchaseDate).saleDate(saleDate)
+      return SimulationRequest.builder().dividendTaxRate(BigDecimal.ZERO).symbol(TEST_SYMBOL).purchaseDate(purchaseDate).saleDate(saleDate)
         .investmentAmount(new BigDecimal("1300000")).reinvestDividends(reinvest)
         .dividendTaxRate(new BigDecimal(taxRate)).build();
     }
@@ -1076,7 +1076,7 @@ class TradingSimulationServiceImplTest {
 
     // 130만원 · 환율 1300 · 매수가 100 → 10주(수수료 없음), 매도일 평가가 150
     private SimulationRequest request(boolean reinvest, String taxRate) {
-      return SimulationRequest.builder().symbol(TEST_SYMBOL).purchaseDate(purchaseDate).saleDate(saleDate)
+      return SimulationRequest.builder().dividendTaxRate(BigDecimal.ZERO).symbol(TEST_SYMBOL).purchaseDate(purchaseDate).saleDate(saleDate)
         .investmentAmount(new BigDecimal("1300000")).reinvestDividends(reinvest)
         .dividendTaxRate(new BigDecimal(taxRate)).build();
     }
@@ -1135,7 +1135,7 @@ class TradingSimulationServiceImplTest {
     void capitalGainsTaxWithoutSale() {
       stubSwing();
 
-      SimulationResponse response = service.runSimulation(SimulationRequest.builder().symbol(TEST_SYMBOL)
+      SimulationResponse response = service.runSimulation(SimulationRequest.builder().dividendTaxRate(BigDecimal.ZERO).symbol(TEST_SYMBOL)
         .purchaseDate(purchaseDate).saleDate(saleDate).investmentAmount(new BigDecimal("1300000"))
         .capitalGainsTax(true).build(), false);
 
@@ -1156,7 +1156,7 @@ class TradingSimulationServiceImplTest {
       given(marketDataPort.getFxRate("2024-06-16")).willReturn(new FxRateDto(sunday, new BigDecimal("1300")));
       stubSwing();
 
-      SimulationResponse response = service.runSimulation(SimulationRequest.builder().symbol(TEST_SYMBOL)
+      SimulationResponse response = service.runSimulation(SimulationRequest.builder().dividendTaxRate(BigDecimal.ZERO).symbol(TEST_SYMBOL)
         .purchaseDate(purchaseDate).saleDate(sunday).investmentAmount(new BigDecimal("13000000"))
         .tradingFeeRate(new BigDecimal("0.01")).periodEnd(PeriodEnd.SELL_AT_END).capitalGainsTax(true).build(), false);
 
@@ -1190,7 +1190,7 @@ class TradingSimulationServiceImplTest {
       given(marketDataPort.getBulkFxRates(anyList())).willReturn(Map.of(
         "2024-01-15", new BigDecimal("1300"), "2024-12-31", new BigDecimal("1300")));
 
-      SimulationResponse response = service.runSimulation(SimulationRequest.builder().symbol(TEST_SYMBOL)
+      SimulationResponse response = service.runSimulation(SimulationRequest.builder().dividendTaxRate(BigDecimal.ZERO).symbol(TEST_SYMBOL)
         .purchaseDate(purchaseDate).saleDate(december31).investmentAmount(new BigDecimal("1300000"))
         .periodEnd(PeriodEnd.SELL_AT_END).capitalGainsTax(true).build(), false);
 
@@ -1213,7 +1213,7 @@ class TradingSimulationServiceImplTest {
         candle(LocalDate.of(2022, 12, 30), "200.00"), candle(LocalDate.of(2023, 12, 26), "250.00"), candle(LocalDate.of(2023, 12, 27), "250.00"),
         candle(LocalDate.of(2023, 12, 28), "250.00"), candle(LocalDate.of(2023, 12, 29), "250.00"),
         candle(end, "260.00"));
-      SimulationRequest.SimulationRequestBuilder<?, ?> request = SimulationRequest.builder().symbol(TEST_SYMBOL)
+      SimulationRequest.SimulationRequestBuilder<?, ?> request = SimulationRequest.builder().dividendTaxRate(BigDecimal.ZERO).symbol(TEST_SYMBOL)
         .purchaseDate(bought).saleDate(end).investmentAmount(new BigDecimal("13000000"))
         .periodEnd(PeriodEnd.SELL_AT_END).capitalGainsTax(true);
 
@@ -1261,7 +1261,7 @@ class TradingSimulationServiceImplTest {
         candle(LocalDate.of(2022, 12, 30), "200.00"), candle(LocalDate.of(2023, 1, 13), "210.00"),
         candle(LocalDate.of(2023, 12, 26), "250.00"), candle(LocalDate.of(2023, 12, 27), "250.00"),
         candle(LocalDate.of(2023, 12, 28), "250.00"), candle(LocalDate.of(2023, 12, 29), "250.00"), candle(end, "260.00"));
-      SimulationRequest.SimulationRequestBuilder<?, ?> request = SimulationRequest.builder().symbol(TEST_SYMBOL)
+      SimulationRequest.SimulationRequestBuilder<?, ?> request = SimulationRequest.builder().dividendTaxRate(BigDecimal.ZERO).symbol(TEST_SYMBOL)
         .purchaseDate(bought).investmentAmount(new BigDecimal("13000000")).capitalGainsTax(true).yearEndHarvest(true);
 
       SimulationResponse held = service.runSimulation(request.saleDate(end).build(), false);
@@ -1292,7 +1292,7 @@ class TradingSimulationServiceImplTest {
         new DividendDto(TEST_SYMBOL, june, june.plusDays(5), null, BigDecimal.ONE, "USD", "test"),
         new DividendDto(TEST_SYMBOL, march, march.plusDays(5), null, BigDecimal.ONE, "USD", "test")));
 
-      SimulationResponse response = service.runSimulation(SimulationRequest.builder().symbol(TEST_SYMBOL)
+      SimulationResponse response = service.runSimulation(SimulationRequest.builder().dividendTaxRate(BigDecimal.ZERO).symbol(TEST_SYMBOL)
         .purchaseDate(bought).saleDate(end).investmentAmount(new BigDecimal("13000000"))
         .tradingFeeRate(new BigDecimal("0.01")).capitalGainsTax(true).yearEndHarvest(true).build(), false);
 
@@ -1313,7 +1313,7 @@ class TradingSimulationServiceImplTest {
       given(marketDataPort.getFxRate(anyString())).willReturn(new FxRateDto(bought, new BigDecimal("1300")));
       stubRange(candle(bought, "100.00"), candle(LocalDate.of(2021, 12, 28), "150.00"), candle(LocalDate.of(2021, 12, 29), "150.00"),
         candle(LocalDate.of(2021, 12, 30), "150.00"), candle(LocalDate.of(2021, 12, 31), "150.00"), candle(end, "160.00"));
-      SimulationRequest.SimulationRequestBuilder<?, ?> request = SimulationRequest.builder().symbol(TEST_SYMBOL)
+      SimulationRequest.SimulationRequestBuilder<?, ?> request = SimulationRequest.builder().dividendTaxRate(BigDecimal.ZERO).symbol(TEST_SYMBOL)
         .purchaseDate(bought).saleDate(end).investmentAmount(new BigDecimal("13000000"))
         .tradingFeeRate(new BigDecimal("0.01")).capitalGainsTax(true);
 
@@ -1332,7 +1332,7 @@ class TradingSimulationServiceImplTest {
     void reinvestThenSellAtEnd() {
       stubDividend();
 
-      SimulationResponse response = service.runSimulation(SimulationRequest.builder().symbol(TEST_SYMBOL)
+      SimulationResponse response = service.runSimulation(SimulationRequest.builder().dividendTaxRate(BigDecimal.ZERO).symbol(TEST_SYMBOL)
         .purchaseDate(purchaseDate).saleDate(saleDate).investmentAmount(new BigDecimal("1300000"))
         .reinvestDividends(true).periodEnd(PeriodEnd.SELL_AT_END).capitalGainsTax(true).build(), false);
 
@@ -1428,7 +1428,7 @@ class TradingSimulationServiceImplTest {
       given(marketDataPort.getFxRate("2025-06-16")).willReturn(new FxRateDto(laterSale, new BigDecimal("1100")));
       given(marketDataPort.getBulkFxRates(anyList())).willReturn(Map.of(
         "2024-03-01", new BigDecimal("1100"), "2025-06-16", new BigDecimal("1100")));
-      SimulationRequest longer = SimulationRequest.builder().symbol(TEST_SYMBOL).purchaseDate(purchaseDate)
+      SimulationRequest longer = SimulationRequest.builder().dividendTaxRate(BigDecimal.ZERO).symbol(TEST_SYMBOL).purchaseDate(purchaseDate)
         .saleDate(laterSale).investmentAmount(new BigDecimal("1300000")).reinvestDividends(false)
         .dividendTaxRate(BigDecimal.ZERO).build();
 
@@ -1446,7 +1446,7 @@ class TradingSimulationServiceImplTest {
       stubRange(candle(purchaseDate, "100.00"), candle(march, "100.00"), candle(saleDate, "100.00"));
       given(marketDataPort.getBulkFxRates(anyList())).willReturn(Map.of(
         "2024-01-15", new BigDecimal("1450"), "2024-03-01", new BigDecimal("1450"), "2024-06-14", new BigDecimal("1450")));
-      SimulationRequest manual = SimulationRequest.builder().symbol(TEST_SYMBOL).purchaseDate(purchaseDate)
+      SimulationRequest manual = SimulationRequest.builder().dividendTaxRate(BigDecimal.ZERO).symbol(TEST_SYMBOL).purchaseDate(purchaseDate)
         .saleDate(saleDate).investmentAmount(new BigDecimal("1300000")).purchaseFxRate(new BigDecimal("1300"))
         .currentFxRate(new BigDecimal("1400")).build();
 
@@ -1533,7 +1533,7 @@ class TradingSimulationServiceImplTest {
     }
 
     private SimulationResponse run(String feeRate, boolean reinvest, String taxRate) {
-      return service.runSimulation(SimulationRequest.builder()
+      return service.runSimulation(SimulationRequest.builder().dividendTaxRate(BigDecimal.ZERO)
         .symbol(TEST_SYMBOL).purchaseDate(purchaseDate).saleDate(saleDate)
         .investmentAmount(new BigDecimal("1350000"))
         .tradingFeeRate(new BigDecimal(feeRate)).reinvestDividends(reinvest).dividendTaxRate(new BigDecimal(taxRate))
@@ -1553,7 +1553,7 @@ class TradingSimulationServiceImplTest {
     }
 
     private SimulationResponse runShares(int shares, String feeRate) {
-      return service.runSimulation(SimulationRequest.builder()
+      return service.runSimulation(SimulationRequest.builder().dividendTaxRate(BigDecimal.ZERO)
         .symbol(TEST_SYMBOL).purchaseDate(purchaseDate).saleDate(saleDate)
         .sharesPerPurchase(shares)
         .tradingFeeRate(new BigDecimal(feeRate)).reinvestDividends(false).dividendTaxRate(BigDecimal.ZERO)
@@ -1620,7 +1620,7 @@ class TradingSimulationServiceImplTest {
     }
 
     private SimulationResponse runWithFx(String purchaseFx, String currentFx) {
-      return service.runSimulation(SimulationRequest.builder()
+      return service.runSimulation(SimulationRequest.builder().dividendTaxRate(BigDecimal.ZERO)
         .symbol(TEST_SYMBOL).purchaseDate(purchaseDate).saleDate(saleDate)
         .investmentAmount(new BigDecimal("1350000"))
         .tradingFeeRate(BigDecimal.ZERO).reinvestDividends(false).dividendTaxRate(BigDecimal.ZERO)
