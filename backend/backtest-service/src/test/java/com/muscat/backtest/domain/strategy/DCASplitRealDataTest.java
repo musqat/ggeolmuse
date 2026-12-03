@@ -17,17 +17,18 @@ import com.muscat.backtest.domain.model.StrategyTransaction;
 import com.muscat.backtest.domain.port.MarketDataPort;
 import com.muscat.backtest.domain.dto.market.DividendDto;
 import com.muscat.commonlib.dto.OHLCPriceDto;
+import java.time.Clock;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
 import java.util.stream.Collectors;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
@@ -46,8 +47,12 @@ class DCASplitRealDataTest {
   @Mock
   private ResponseMapper responseMapper;
 
-  @InjectMocks
   private DCAStrategy dcaStrategy;
+
+  @BeforeEach
+  void setUpStrategy() {
+    dcaStrategy = new DCAStrategy(marketDataClient, responseMapper, Clock.systemDefaultZone());
+  }
 
   private static final List<OHLCPriceDto> BARS = List.of(
     bar("2018-08-31", "56.9075", "53.7749"),

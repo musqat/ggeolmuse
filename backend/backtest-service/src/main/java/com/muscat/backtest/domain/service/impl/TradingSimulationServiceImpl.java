@@ -31,6 +31,7 @@ import com.muscat.backtest.domain.dto.market.FxRateDto;
 import com.muscat.backtest.domain.dto.market.DividendDto;
 import com.muscat.backtest.domain.dto.market.DividendHistoryDto;
 import com.muscat.commonlib.dto.OHLCPriceDto;
+import java.time.Clock;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.HashMap;
@@ -51,6 +52,7 @@ public class TradingSimulationServiceImpl implements TradingSimulationService {
   private final MarketDataPort marketDataPort;
   private final ResponseMapper responseMapper;
   private final BacktestHistoryUtils backtestHistoryUtils;
+  private final Clock clock;
 
   @Override
   public SimulationResponse runSimulation(SimulationRequest request) {
@@ -93,7 +95,7 @@ public class TradingSimulationServiceImpl implements TradingSimulationService {
   // 연말 정리를 켠 2년 이상 결과에 기간 끝에 한 번에 판 양도세와 연말 정리하고 기간 끝에 판 양도세 비교를 더함
   private void compareYearEnd(SimulationRequest request, SimulationResponse response) {
     if (!YearEndHarvest.compares(request.getCapitalGainsTax(), request.getYearEndHarvest(), request.getPurchaseDate(),
-      request.valuationDate(LocalDate.now()))) {
+      request.valuationDate(LocalDate.now(clock)))) {
       return;
     }
     BigDecimal sellAtEndTax = simulate(request.yearEndVariant(false)).getCapitalGainsTax().totalTaxKrw();
@@ -110,7 +112,7 @@ public class TradingSimulationServiceImpl implements TradingSimulationService {
     if (request.getSaleDate() != null) {
       BacktestRequestValidator.requireDateRange(request.getPurchaseDate(), request.getSaleDate());
     }
-    LocalDate today = LocalDate.now();
+    LocalDate today = LocalDate.now(clock);
     LocalDate valuationDate = request.valuationDate(today);
     boolean valuedToday = valuationDate.equals(today);
 
@@ -138,7 +140,7 @@ public class TradingSimulationServiceImpl implements TradingSimulationService {
     if (request.getCurrentFxRate() != null) {
       currentFxRate = new FxRateDto(valuationDate, request.getCurrentFxRate());
     } else if (valuedToday) {
-      currentFxRate = BacktestDataUtils.getCurrentFxRate(marketDataPort);
+      currentFxRate = BacktestDataUtils.getCurrentFxRate(marketDataPort, today);
     } else {
       currentFxRate = BacktestDataUtils.getHistoricalFxRate(marketDataPort, valuationDate);
     }
@@ -161,7 +163,8 @@ public class TradingSimulationServiceImpl implements TradingSimulationService {
                                                      Function<LocalDate, BigDecimal> fx) {
     OptimalTiming optimalTiming = calculateOptimalTiming(candles, fxRates);
 
-    SimulationResponse response = responseMapper.toSimulationResponse(context.request(), calculation, optimalTiming);
+    SimulationResponse response = responseMapper.toSimulationResponse(context.request(), calculation, optimalTiming,
+      context.valuationDate());
     // 응답의 매수일은 실제로 산 날, 투자 금액은 주식 수로 샀으면 산 날 비용
     response.setPurchaseDate(context.purchaseData().date());
     response.setInvestmentAmount(calculation.investmentKrw());

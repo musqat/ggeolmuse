@@ -81,13 +81,13 @@ public class ResponseMapper {
   }
 
   public SimulationResponse toSimulationResponse(
-    SimulationRequest request, SimulationCalculationResult calculation, OptimalTiming timing) {
+    SimulationRequest request, SimulationCalculationResult calculation, OptimalTiming timing, LocalDate currentDate) {
 
     BigDecimal remainingCash = calculation.remainingCash();
     return SimulationResponse.builder()
       .symbol(request.getSymbol())
       .purchaseDate(request.getPurchaseDate())
-      .currentDate(request.valuationDate(LocalDate.now()))
+      .currentDate(currentDate)
       .investmentAmount(request.getInvestmentAmount())
       .purchasePrice(calculation.purchasePriceUsd())
       .shares(calculation.shares().setScale(6, MoneyUtils.ROUND_MODE))

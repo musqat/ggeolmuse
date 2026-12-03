@@ -32,6 +32,7 @@ import com.muscat.backtest.domain.port.MarketDataPort;
 import com.muscat.backtest.domain.dto.market.DividendDto;
 import com.muscat.backtest.domain.dto.market.FxRateDto;
 import com.muscat.commonlib.dto.OHLCPriceDto;
+import java.time.Clock;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.Arrays;
@@ -63,7 +64,7 @@ class PortfolioEngineTest {
 
   @BeforeEach
   void setUp() {
-    engine = new PortfolioEngine(marketData);
+    engine = new PortfolioEngine(marketData, Clock.systemDefaultZone());
     lenient().when(marketData.defaultFxRate()).thenReturn(new BigDecimal("1350"));
     lenient().when(marketData.getDividendHistory(anyString(), anyString(), anyString())).thenReturn(List.of());
   }

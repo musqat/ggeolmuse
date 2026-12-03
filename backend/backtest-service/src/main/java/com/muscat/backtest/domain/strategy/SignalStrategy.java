@@ -25,6 +25,7 @@ import com.muscat.backtest.domain.model.SkippedRound;
 import com.muscat.backtest.domain.model.StrategyTransaction;
 import com.muscat.backtest.domain.port.MarketDataPort;
 import com.muscat.commonlib.dto.OHLCPriceDto;
+import java.time.Clock;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -94,11 +95,13 @@ abstract class SignalStrategy<R extends RequestOptions & SignalStrategyRequest> 
   private final MarketDataPort marketData;
   private final ResponseMapper responseMapper;
   private final Class<R> requestType;
+  private final Clock clock;
 
-  SignalStrategy(MarketDataPort marketData, ResponseMapper responseMapper, Class<R> requestType) {
+  SignalStrategy(MarketDataPort marketData, ResponseMapper responseMapper, Class<R> requestType, Clock clock) {
     this.marketData = marketData;
     this.responseMapper = responseMapper;
     this.requestType = requestType;
+    this.clock = clock;
   }
 
   // 로그 · 오류 문구의 전략 이름
@@ -133,7 +136,7 @@ abstract class SignalStrategy<R extends RequestOptions & SignalStrategyRequest> 
       log.info("{} 전략 실행 시작: {} - 신호 {} · 신호 기간 {}일, 원금 {}원",
         label(), request.getSymbol(), signalSymbol, window(request), request.getInvestmentAmount());
 
-      LocalDate today = LocalDate.now();
+      LocalDate today = LocalDate.now(clock);
       LocalDate actualEndDate = request.getEndDate().isAfter(today) ? today : request.getEndDate();
 
       CapitalGainsTaxPayer taxPayer = new CapitalGainsTaxPayer(Boolean.TRUE.equals(request.getCapitalGainsTax()));
@@ -148,7 +151,7 @@ abstract class SignalStrategy<R extends RequestOptions & SignalStrategyRequest> 
       StrategyPurchases trades = trade(request, priceMap, prices, signal, actualEndDate, taxPayer);
 
       StrategyFinalizer.Result finalized = StrategyFinalizer.run(
-        marketData, StrategyFinalizer.Settings.of(request, actualEndDate, false, false), trades.transactions(),
+        marketData, StrategyFinalizer.Settings.of(request, actualEndDate, today, false, false), trades.transactions(),
         trades.priceMap(), trades.dailyFx());
 
       log.info("{} 전략 실행 완료: {} - 거래 {}건, 수익률 {}%",

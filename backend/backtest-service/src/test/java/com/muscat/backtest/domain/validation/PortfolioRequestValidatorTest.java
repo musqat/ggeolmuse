@@ -30,6 +30,7 @@ class PortfolioRequestValidatorTest {
 
   private static final LocalDate START = LocalDate.of(2024, 1, 1);
   private static final LocalDate END = LocalDate.of(2024, 12, 31);
+  private static final LocalDate TODAY = LocalDate.of(2026, 6, 1);
 
   private static BigDecimal number(String value) {
     return value == null ? null : new BigDecimal(value);
@@ -53,7 +54,7 @@ class PortfolioRequestValidatorTest {
   }
 
   private static void assertCode(PortfolioRequest request, BacktestResponse code) {
-    assertThatThrownBy(() -> PortfolioRequestValidator.validate(request))
+    assertThatThrownBy(() -> PortfolioRequestValidator.validate(request, TODAY))
       .isInstanceOf(BacktestException.class)
       .extracting("code")
       .isEqualTo(code);
@@ -82,9 +83,9 @@ class PortfolioRequestValidatorTest {
     void accepts() {
       PortfolioAsset[] ten = IntStream.range(0, 10).mapToObj(i -> amount("S" + i, "1000")).toArray(PortfolioAsset[]::new);
 
-      assertThatCode(() -> PortfolioRequestValidator.validate(request(amount("SPY", "1000")).build()))
+      assertThatCode(() -> PortfolioRequestValidator.validate(request(amount("SPY", "1000")).build(), TODAY))
         .doesNotThrowAnyException();
-      assertThatCode(() -> PortfolioRequestValidator.validate(request(ten).build())).doesNotThrowAnyException();
+      assertThatCode(() -> PortfolioRequestValidator.validate(request(ten).build(), TODAY)).doesNotThrowAnyException();
     }
 
     @Test
@@ -132,9 +133,9 @@ class PortfolioRequestValidatorTest {
     @DisplayName("비율 방식은 총액과 줄마다 0 보다 큰 비율, 합 100 에서 0.01 안이면 통과한다")
     void weightAllocationAccepts() {
       assertThatCode(() -> PortfolioRequestValidator.validate(
-        weighted(weight("SPY", "33.33"), weight("QQQ", "33.33"), weight("TLT", "33.33")).build()))
+        weighted(weight("SPY", "33.33"), weight("QQQ", "33.33"), weight("TLT", "33.33")).build(), TODAY))
         .doesNotThrowAnyException();
-      assertThatCode(() -> PortfolioRequestValidator.validate(weighted(weight("SPY", "100.01")).build()))
+      assertThatCode(() -> PortfolioRequestValidator.validate(weighted(weight("SPY", "100.01")).build(), TODAY))
         .doesNotThrowAnyException();
     }
 
@@ -161,10 +162,10 @@ class PortfolioRequestValidatorTest {
     @Test
     @DisplayName("줄 금액 · 총액의 소수 자리가 0 뿐이면 통과한다")
     void wholeWonWithZeroDecimals() {
-      assertThatCode(() -> PortfolioRequestValidator.validate(request(amount("SPY", "1000000.00")).build()))
+      assertThatCode(() -> PortfolioRequestValidator.validate(request(amount("SPY", "1000000.00")).build(), TODAY))
         .doesNotThrowAnyException();
       assertThatCode(() -> PortfolioRequestValidator.validate(
-        weighted(weight("SPY", "100")).totalAmount(number("10000000.0")).build())).doesNotThrowAnyException();
+        weighted(weight("SPY", "100")).totalAmount(number("10000000.0")).build(), TODAY)).doesNotThrowAnyException();
     }
 
     @Test
@@ -188,8 +189,8 @@ class PortfolioRequestValidatorTest {
     @DisplayName("줄마다 익절 비율은 비우거나 0 초과, 손절 비율은 비우거나 0 초과 1 미만이면 통과한다")
     void accepts() {
       assertThatCode(() -> PortfolioRequestValidator.validate(
-        request(amount("SPY", "1000"), selling("2", "0.99")).build())).doesNotThrowAnyException();
-      assertThatCode(() -> PortfolioRequestValidator.validate(request(selling("0.01", null)).build()))
+        request(amount("SPY", "1000"), selling("2", "0.99")).build(), TODAY)).doesNotThrowAnyException();
+      assertThatCode(() -> PortfolioRequestValidator.validate(request(selling("0.01", null)).build(), TODAY))
         .doesNotThrowAnyException();
     }
 
@@ -244,16 +245,16 @@ class PortfolioRequestValidatorTest {
 
       assertCode(dca().startDate(from).frequency(DcaFrequency.DAILY).build(), BacktestResponse.TOO_MANY_ROUNDS);
       assertThatCode(() -> PortfolioRequestValidator.validate(request(amount("SPY", "100000")).startDate(from)
-        .frequency(DcaFrequency.DAILY).build())).doesNotThrowAnyException();
+        .frequency(DcaFrequency.DAILY).build(), TODAY)).doesNotThrowAnyException();
     }
 
     @Test
     @DisplayName("적립식 칸이 범위 안이면 통과하고 한 번에 사기는 적립식 칸을 보지 않는다")
     void acceptsOrIgnores() {
       assertThatCode(() -> PortfolioRequestValidator.validate(
-        dca().purchaseDay(31).investmentInterval(12).firstPurchaseDate(END).build())).doesNotThrowAnyException();
+        dca().purchaseDay(31).investmentInterval(12).firstPurchaseDate(END).build(), TODAY)).doesNotThrowAnyException();
       assertThatCode(() -> PortfolioRequestValidator.validate(request(amount("SPY", "100000")).purchaseDay(0)
-        .investmentInterval(0).firstPurchaseDate(END.plusDays(1)).build())).doesNotThrowAnyException();
+        .investmentInterval(0).firstPurchaseDate(END.plusDays(1)).build(), TODAY)).doesNotThrowAnyException();
     }
 
     @Test
@@ -262,7 +263,7 @@ class PortfolioRequestValidatorTest {
       assertCode(request(amount("SPY", "100000"), planned("QQQ", PortfolioStrategyType.DCA)).purchaseDay(32).build(),
         BacktestResponse.INVALID_PURCHASE_DAY);
       assertThatCode(() -> PortfolioRequestValidator.validate(request(planned("SPY", PortfolioStrategyType.LUMP_SUM))
-        .method(PortfolioMethod.DCA).purchaseDay(0).build())).doesNotThrowAnyException();
+        .method(PortfolioMethod.DCA).purchaseDay(0).build(), TODAY)).doesNotThrowAnyException();
     }
 
     private PortfolioAsset planned(String symbol, PortfolioStrategyType type) {
@@ -292,12 +293,12 @@ class PortfolioRequestValidatorTest {
     @DisplayName("이동평균 기간 · 밴드 기간과 비율을 비우거나 단일 전략과 같은 범위 안이면 통과한다")
     void accepts() {
       assertThatCode(() -> PortfolioRequestValidator.validate(request(amount("SPY", "1000"), signal(cross(null, null)))
-        .build())).doesNotThrowAnyException();
-      assertThatCode(() -> PortfolioRequestValidator.validate(request(signal(cross(2, 250))).build()))
+        .build(), TODAY)).doesNotThrowAnyException();
+      assertThatCode(() -> PortfolioRequestValidator.validate(request(signal(cross(2, 250))).build(), TODAY))
         .doesNotThrowAnyException();
-      assertThatCode(() -> PortfolioRequestValidator.validate(request(signal(band(null, null, null))).build()))
+      assertThatCode(() -> PortfolioRequestValidator.validate(request(signal(band(null, null, null))).build(), TODAY))
         .doesNotThrowAnyException();
-      assertThatCode(() -> PortfolioRequestValidator.validate(request(signal(band(250, "0", "0.99"))).build()))
+      assertThatCode(() -> PortfolioRequestValidator.validate(request(signal(band(250, "0", "0.99"))).build(), TODAY))
         .doesNotThrowAnyException();
     }
 
@@ -324,7 +325,7 @@ class PortfolioRequestValidatorTest {
     @DisplayName("한 번에 사기 · 적립식 줄은 이동평균 · 밴드 칸을 보지 않는다")
     void ignoresOtherLines() {
       assertThatCode(() -> PortfolioRequestValidator.validate(request(signal(new PortfolioStrategy(
-        PortfolioStrategyType.LUMP_SUM, 1, 1, 1, number("-1"), number("1"), null))).build())).doesNotThrowAnyException();
+        PortfolioStrategyType.LUMP_SUM, 1, 1, 1, number("-1"), number("1"), null))).build(), TODAY)).doesNotThrowAnyException();
     }
   }
 
@@ -348,7 +349,7 @@ class PortfolioRequestValidatorTest {
     @Test
     @DisplayName("직접 순서는 줄마다 1 ~ 줄 수의 서로 다른 순서면 통과한다")
     void customOrderAccepted() {
-      assertThatCode(() -> PortfolioRequestValidator.validate(custom(2, 3, 1))).doesNotThrowAnyException();
+      assertThatCode(() -> PortfolioRequestValidator.validate(custom(2, 3, 1), TODAY)).doesNotThrowAnyException();
     }
 
     @Test
@@ -364,9 +365,9 @@ class PortfolioRequestValidatorTest {
     @DisplayName("양도세를 끄거나 직접 순서가 아니면 판매 순서를 보지 않는다")
     void orderIgnored() {
       assertThatCode(() -> PortfolioRequestValidator.validate(request(ordered("SPY", null), ordered("QQQ", 9))
-        .capitalGainsTax(false).taxSale(PortfolioTaxSale.CUSTOM_ORDER).build())).doesNotThrowAnyException();
+        .capitalGainsTax(false).taxSale(PortfolioTaxSale.CUSTOM_ORDER).build(), TODAY)).doesNotThrowAnyException();
       assertThatCode(() -> PortfolioRequestValidator.validate(request(ordered("SPY", null), ordered("QQQ", 9))
-        .capitalGainsTax(true).taxSale(PortfolioTaxSale.LOSS_FIRST).build())).doesNotThrowAnyException();
+        .capitalGainsTax(true).taxSale(PortfolioTaxSale.LOSS_FIRST).build(), TODAY)).doesNotThrowAnyException();
     }
   }
 

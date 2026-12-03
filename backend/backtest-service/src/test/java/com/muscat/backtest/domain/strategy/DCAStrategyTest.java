@@ -32,6 +32,8 @@ import com.muscat.backtest.domain.dto.market.DividendDto;
 import com.muscat.backtest.domain.dto.market.FxRateDto;
 import com.muscat.commonlib.dto.OHLCPriceDto;
 import com.muscat.commonlib.dto.StockPriceDto;
+import java.time.ZoneId;
+import java.time.Clock;
 import java.math.BigDecimal;
 import java.time.Duration;
 import java.time.LocalDate;
@@ -43,7 +45,6 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -63,7 +64,9 @@ class DCAStrategyTest {
   @Mock
   private ResponseMapper responseMapper;
 
-  @InjectMocks
+  // 실제 오늘보다 앞선 고정 오늘
+  private static final LocalDate TODAY = LocalDate.of(2026, 6, 15);
+
   private DCAStrategy dcaStrategy;
 
   private String userId;
@@ -73,6 +76,8 @@ class DCAStrategyTest {
 
   @BeforeEach
   void setUp() {
+    dcaStrategy = new DCAStrategy(marketDataClient, responseMapper,
+      Clock.fixed(TODAY.atStartOfDay(ZoneId.systemDefault()).toInstant(), ZoneId.systemDefault()));
     userId = "test-user";
     symbol = "DCA-TEST";
     startDate = LocalDate.of(2024, 1, 1);
@@ -1152,9 +1157,9 @@ class DCAStrategyTest {
     }
 
     @Test
-    @DisplayName("종료일이 오늘 이후면 오늘까지만 조회하고 현재가로 평가한다")
+    @DisplayName("종료일이 시계의 오늘 이후면 오늘까지만 조회하고 현재가로 평가한다")
     void futureEndDate() {
-      LocalDate today = LocalDate.now();
+      LocalDate today = TODAY;
       LocalDate start = today.withDayOfMonth(1);
       DcaStrategyRequest request = base().startDate(start).endDate(today.plusMonths(3)).purchaseDay(1).build();
       given(marketDataClient.getOHLCPriceRange(symbol, start.toString(), today.toString()))
@@ -1377,7 +1382,7 @@ class DCAStrategyTest {
     @EnumSource(DcaFrequency.class)
     @DisplayName("종료일이 미래이고 첫 매수일이 오늘 뒤면 산 날 없이 매수 0회 결과를 돌려준다")
     void firstPurchaseAfterToday(DcaFrequency frequency) {
-      LocalDate today = LocalDate.now();
+      LocalDate today = TODAY;
       LocalDate start = today.minusDays(10);
       given(marketDataClient.getOHLCPriceRange(symbol, start.toString(), today.toString()))
         .willReturn(List.of(createOHLC(start, new BigDecimal("100"))));

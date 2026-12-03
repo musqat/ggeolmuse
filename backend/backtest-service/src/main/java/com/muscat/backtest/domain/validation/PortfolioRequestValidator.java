@@ -26,7 +26,7 @@ public final class PortfolioRequestValidator {
   private PortfolioRequestValidator() {}
 
   /** 기간 → 종목 줄 → 금액 · 비율 → 줄마다 익절 · 손절 · 이동평균 · 밴드 칸 → 적립식 칸(적립식 줄이 있을 때만) → 판매 순서(양도세를 켠 직접 순서만) 차례로 검사 */
-  public static void validate(PortfolioRequest request) {
+  public static void validate(PortfolioRequest request, LocalDate today) {
     BacktestRequestValidator.requireNonNull(request);
     BacktestRequestValidator.requireDateRange(request.getStartDate(), request.getEndDate());
     requireAssets(request.getAssets());
@@ -36,7 +36,7 @@ public final class PortfolioRequestValidator {
       requireSignal(request.strategyOf(asset), asset.strategy());
     });
     if (request.getAssets().stream().anyMatch(asset -> request.strategyOf(asset) == PortfolioStrategyType.DCA)) {
-      requireSchedule(request);
+      requireSchedule(request, today);
     }
     if (Boolean.TRUE.equals(request.getCapitalGainsTax())
       && PortfolioTaxSale.orNone(request.getTaxSale()) == PortfolioTaxSale.CUSTOM_ORDER) {
@@ -98,7 +98,7 @@ public final class PortfolioRequestValidator {
   }
 
   /** 투자일 1 ~ 31 · 투자 주기 1 ~ 12 · 첫 매수일 기간 안(비우면 통과) · 회차 상한 */
-  private static void requireSchedule(PortfolioRequest request) {
+  private static void requireSchedule(PortfolioRequest request, LocalDate today) {
     Integer day = request.getPurchaseDay();
     if (day != null && (day < 1 || day > 31)) {
       throw new BacktestException(BacktestResponse.INVALID_PURCHASE_DAY);
@@ -109,7 +109,7 @@ public final class PortfolioRequestValidator {
     }
     BacktestRequestValidator.requireFirstPurchaseInPeriod(request.getFirstPurchaseDate(), request.getStartDate(),
       request.getEndDate());
-    RoundLimit.requirePortfolio(request, LocalDate.now());
+    RoundLimit.requirePortfolio(request, today);
   }
 
   private static boolean positive(BigDecimal value) {

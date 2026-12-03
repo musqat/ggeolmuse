@@ -26,6 +26,7 @@ import com.muscat.backtest.domain.model.SkippedRound;
 import com.muscat.backtest.domain.model.StrategyTransaction;
 import com.muscat.backtest.domain.port.MarketDataPort;
 import com.muscat.commonlib.dto.OHLCPriceDto;
+import java.time.Clock;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -43,6 +44,7 @@ public class ConditionalPurchaseStrategy implements InvestmentStrategy {
 
   private final MarketDataPort marketData;
   private final ResponseMapper responseMapper;
+  private final Clock clock;
 
   @Override
   public StrategyType getStrategyType() {
@@ -72,7 +74,7 @@ public class ConditionalPurchaseStrategy implements InvestmentStrategy {
         request.getTotalInvestment(), request.getMaxPurchases());
 
       // 종료일이 미래인지 검증
-      LocalDate today = LocalDate.now();
+      LocalDate today = LocalDate.now(clock);
       LocalDate actualEndDate = request.getEndDate().isAfter(today) ? today : request.getEndDate();
 
       if (!actualEndDate.equals(request.getEndDate())) {
@@ -87,7 +89,7 @@ public class ConditionalPurchaseStrategy implements InvestmentStrategy {
       // 마무리(평가일 시세/환율/배당재투자/계산) — 공통 로직 위임
       StrategyFinalizer.Result finalized = StrategyFinalizer.run(
         marketData,
-        StrategyFinalizer.Settings.of(request, actualEndDate, Boolean.TRUE.equals(request.getReinvestDividends()),
+        StrategyFinalizer.Settings.of(request, actualEndDate, today, Boolean.TRUE.equals(request.getReinvestDividends()),
           !request.sells() && harvests(request)),
         transactions, purchases.priceMap(), purchases.dailyFx());
 
@@ -116,7 +118,7 @@ public class ConditionalPurchaseStrategy implements InvestmentStrategy {
     BacktestRequestValidator.requireDateRange(request.getStartDate(), request.getEndDate());
     validateLimits(request);
     validateConditionalSpecificFields(request);
-    RoundLimit.requireConditional(request, LocalDate.now());
+    RoundLimit.requireConditional(request, LocalDate.now(clock));
   }
 
   // 회당 금액 · 주식 수 가운데 하나만, 예산 · 최대 횟수는 비우거나 0 보다 큼

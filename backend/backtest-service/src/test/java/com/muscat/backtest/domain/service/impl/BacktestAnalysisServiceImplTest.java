@@ -52,6 +52,7 @@ import com.muscat.backtest.domain.strategy.DCAStrategy;
 import com.muscat.backtest.domain.strategy.InvestmentStrategy;
 import com.muscat.backtest.domain.strategy.MaBandStrategy;
 import com.muscat.backtest.domain.strategy.MaCrossStrategy;
+import java.time.Clock;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.Arrays;
@@ -114,7 +115,8 @@ class BacktestAnalysisServiceImplTest {
       strategies,
       responseMapper,
       backtestHistoryUtils,
-      portfolioEngine
+      portfolioEngine,
+      Clock.systemDefaultZone()
     );
   }
 
@@ -1104,7 +1106,7 @@ class BacktestAnalysisServiceImplTest {
     @DisplayName("등록된 전략이 없으면 STRATEGY_TYPE_MISMATCH")
     void missingStrategy() {
       BacktestAnalysisServiceImpl dcaOnly = new BacktestAnalysisServiceImpl(tradingSimulationService,
-        List.of(dcaStrategy), responseMapper, backtestHistoryUtils, portfolioEngine);
+        List.of(dcaStrategy), responseMapper, backtestHistoryUtils, portfolioEngine, Clock.systemDefaultZone());
 
       assertThatThrownBy(() -> dcaOnly.runConditionalStrategy(conditionalRequest()))
         .isInstanceOf(BacktestException.class)
@@ -1404,7 +1406,7 @@ class BacktestAnalysisServiceImplTest {
     @DisplayName("요청 타입의 전략이 등록되지 않았으면 전략 타입 불일치로 막는다")
     void runDcaStrategy_NoRegisteredStrategy_Rejected() {
       BacktestAnalysisServiceImpl onlyConditional = new BacktestAnalysisServiceImpl(tradingSimulationService,
-        List.of(conditionalPurchaseStrategy), responseMapper, backtestHistoryUtils, portfolioEngine);
+        List.of(conditionalPurchaseStrategy), responseMapper, backtestHistoryUtils, portfolioEngine, Clock.systemDefaultZone());
       DcaStrategyRequest request = DcaStrategyRequest.builder().symbol("AAPL").startDate(LocalDate.of(2023, 1, 1))
         .endDate(LocalDate.of(2024, 1, 1)).amountPerPurchase(BigDecimal.valueOf(1000)).purchaseDay(1).userId("user123").build();
 

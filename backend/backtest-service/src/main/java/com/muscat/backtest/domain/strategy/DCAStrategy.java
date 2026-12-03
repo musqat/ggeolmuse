@@ -23,6 +23,7 @@ import com.muscat.backtest.domain.model.SkippedRound;
 import com.muscat.backtest.domain.model.StrategyTransaction;
 import com.muscat.backtest.domain.port.MarketDataPort;
 import com.muscat.commonlib.dto.OHLCPriceDto;
+import java.time.Clock;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -42,6 +43,7 @@ public class DCAStrategy implements InvestmentStrategy {
 
   private final MarketDataPort marketData;
   private final ResponseMapper responseMapper;
+  private final Clock clock;
 
   @Override
   public StrategyType getStrategyType() {
@@ -66,7 +68,7 @@ public class DCAStrategy implements InvestmentStrategy {
       DcaFrequency frequency = DcaFrequency.orMonthly(request.getFrequency());
       log.info("DCA 전략 실행 시작: {} - {} 회당 {}", request.getSymbol(), frequency, request.perPurchase());
 
-      LocalDate today = LocalDate.now();
+      LocalDate today = LocalDate.now(clock);
       LocalDate actualEndDate = request.getEndDate().isAfter(today) ? today : request.getEndDate();
 
       if (!actualEndDate.equals(request.getEndDate())) {
@@ -80,7 +82,7 @@ public class DCAStrategy implements InvestmentStrategy {
       // 마무리(평가일 시세/환율/배당재투자/계산) — 공통 로직 위임
       StrategyFinalizer.Result finalized = StrategyFinalizer.run(
         marketData,
-        StrategyFinalizer.Settings.of(request, actualEndDate, Boolean.TRUE.equals(request.getReinvestDividends()),
+        StrategyFinalizer.Settings.of(request, actualEndDate, today, Boolean.TRUE.equals(request.getReinvestDividends()),
           YearEndHarvest.enabled(request.getCapitalGainsTax(), request.getYearEndHarvest())),
         transactions, purchases.priceMap(), purchases.dailyFx());
 
@@ -116,7 +118,7 @@ public class DCAStrategy implements InvestmentStrategy {
     BacktestRequestValidator.requireFirstPurchaseInPeriod(request.getFirstPurchaseDate(), request.getStartDate(),
       request.getEndDate());
     BacktestRequestValidator.requireBudget(request.getTotalInvestmentLimit());
-    RoundLimit.requireDca(request, LocalDate.now());
+    RoundLimit.requireDca(request, LocalDate.now(clock));
   }
 
   // 정기 적립식 투자 실행(쓸 시세가 없거나 계산이 실패한 회차는 사지 않고 이유를 남김)

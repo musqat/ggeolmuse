@@ -51,8 +51,8 @@ public final class BacktestDataUtils {
    * 평가일 시세(오늘 이후면 현재가, 과거면 그 날 종가)
    */
   public static StockPriceDto getPriceAt(MarketDataPort marketData, String symbol,
-                                         LocalDate date) {
-    if (!date.isBefore(LocalDate.now())) {
+                                         LocalDate date, LocalDate today) {
+    if (!date.isBefore(today)) {
       return getCurrentPrice(marketData, symbol);
     }
 
@@ -65,10 +65,10 @@ public final class BacktestDataUtils {
   /**
    * 평가일 환율(오늘 이후면 최신, 과거면 그 날 환율)
    */
-  public static FxRateDto getFxRateAt(MarketDataPort marketData, LocalDate date) {
-    return date.isBefore(LocalDate.now())
+  public static FxRateDto getFxRateAt(MarketDataPort marketData, LocalDate date, LocalDate today) {
+    return date.isBefore(today)
       ? getHistoricalFxRate(marketData, date)
-      : getCurrentFxRate(marketData);
+      : getCurrentFxRate(marketData, today);
   }
 
   /**
@@ -86,11 +86,11 @@ public final class BacktestDataUtils {
   /**
    * 현재 환율 데이터 조회 (기본값 fallback)
    */
-  public static FxRateDto getCurrentFxRate(MarketDataPort marketData) {
+  public static FxRateDto getCurrentFxRate(MarketDataPort marketData, LocalDate today) {
     var response = marketData.getLatestFxRate();
     if (response == null) {
       log.warn("현재 환율 데이터가 없어 기본값 사용: {}원", marketData.defaultFxRate());
-      return new FxRateDto(LocalDate.now(), marketData.defaultFxRate(), true);
+      return new FxRateDto(today, marketData.defaultFxRate(), true);
     }
     return response;
   }

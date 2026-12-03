@@ -31,6 +31,7 @@ import com.muscat.backtest.domain.dto.market.FxRateDto;
 import com.muscat.commonlib.dto.OHLCPriceDto;
 import com.muscat.commonlib.dto.StockPriceDto;
 
+import java.time.Clock;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -49,7 +50,6 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import com.muscat.backtest.domain.dto.response.PurchaseDayReturn;
 import org.mockito.ArgumentCaptor;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
@@ -66,7 +66,6 @@ class TradingSimulationServiceImplTest {
   @Mock
   private BacktestHistoryUtils backtestHistoryUtils;
 
-  @InjectMocks
   private TradingSimulationServiceImpl tradingSimulationService;
 
   private static final String TEST_USER_ID = "test-user@example.com";
@@ -76,6 +75,8 @@ class TradingSimulationServiceImplTest {
 
   @BeforeEach
   void setUp() {
+    tradingSimulationService = new TradingSimulationServiceImpl(marketDataPort, responseMapper, backtestHistoryUtils,
+      Clock.systemDefaultZone());
     testSimulationRequest = SimulationRequest.builder().dividendTaxRate(BigDecimal.ZERO)
       .symbol(TEST_SYMBOL)
       .purchaseDate(LocalDate.of(2024, 1, 15))
@@ -113,7 +114,7 @@ class TradingSimulationServiceImplTest {
       given(marketDataPort.getOHLCPriceRange(eq(TEST_SYMBOL), anyString(), anyString()))
         .willReturn(List.of(purchasePrice));
       given(responseMapper.toSimulationResponse(any(SimulationRequest.class), any(SimulationCalculationResult.class),
-        any(OptimalTiming.class)))
+        any(OptimalTiming.class), any(LocalDate.class)))
         .willReturn(createSimulationResponse());
 
       SimulationResponse result = tradingSimulationService.runSimulation(testSimulationRequest);
@@ -134,7 +135,7 @@ class TradingSimulationServiceImplTest {
       given(marketDataPort.getOHLCPriceRange(eq(TEST_SYMBOL), anyString(), anyString()))
         .willReturn(List.of(purchasePrice, salePrice));
       given(responseMapper.toSimulationResponse(any(SimulationRequest.class), any(SimulationCalculationResult.class),
-        any(OptimalTiming.class)))
+        any(OptimalTiming.class), any(LocalDate.class)))
         .willReturn(createSimulationResponse());
 
       SimulationResponse result = tradingSimulationService.runSimulation(pastSale);
@@ -157,7 +158,7 @@ class TradingSimulationServiceImplTest {
       given(marketDataPort.getOHLCPriceRange(eq(TEST_SYMBOL), anyString(), anyString()))
         .willReturn(List.of(purchasePrice));
       ArgumentCaptor<SimulationCalculationResult> calculation = ArgumentCaptor.forClass(SimulationCalculationResult.class);
-      given(responseMapper.toSimulationResponse(any(SimulationRequest.class), calculation.capture(), any(OptimalTiming.class)))
+      given(responseMapper.toSimulationResponse(any(SimulationRequest.class), calculation.capture(), any(OptimalTiming.class), any(LocalDate.class)))
         .willReturn(createSimulationResponse());
 
       SimulationResponse result = tradingSimulationService.runSimulation(testSimulationRequest);
@@ -205,7 +206,7 @@ class TradingSimulationServiceImplTest {
       given(marketDataPort.getOHLCPriceRange(eq(TEST_SYMBOL), anyString(), anyString()))
         .willReturn(List.of(purchasePrice));
       given(responseMapper.toSimulationResponse(any(SimulationRequest.class), any(SimulationCalculationResult.class),
-        any(OptimalTiming.class)))
+        any(OptimalTiming.class), any(LocalDate.class)))
         .willReturn(expectedResponse);
 
       // when
@@ -243,7 +244,7 @@ class TradingSimulationServiceImplTest {
       given(marketDataPort.getOHLCPriceRange(eq(TEST_SYMBOL), anyString(), anyString()))
         .willReturn(List.of(purchasePrice));
       given(responseMapper.toSimulationResponse(any(SimulationRequest.class), any(SimulationCalculationResult.class),
-        any(OptimalTiming.class)))
+        any(OptimalTiming.class), any(LocalDate.class)))
         .willReturn(expectedResponse);
 
       // when
@@ -295,7 +296,7 @@ class TradingSimulationServiceImplTest {
       given(marketDataPort.getOHLCPriceRange(eq(TEST_SYMBOL), anyString(), anyString()))
         .willReturn(List.of(purchasePrice, divDay1, divDay2));
       given(responseMapper.toSimulationResponse(any(SimulationRequest.class), any(SimulationCalculationResult.class),
-        any(OptimalTiming.class)))
+        any(OptimalTiming.class), any(LocalDate.class)))
         .willReturn(createSimulationResponse());
 
       // when
@@ -334,7 +335,7 @@ class TradingSimulationServiceImplTest {
       given(marketDataPort.getOHLCPriceRange(eq(TEST_SYMBOL), anyString(), anyString()))
         .willReturn(List.of(purchasePrice));
       given(responseMapper.toSimulationResponse(any(SimulationRequest.class), any(SimulationCalculationResult.class),
-        any(OptimalTiming.class)))
+        any(OptimalTiming.class), any(LocalDate.class)))
         .willReturn(expectedResponse);
 
       // when
@@ -375,7 +376,7 @@ class TradingSimulationServiceImplTest {
       given(marketDataPort.getOHLCPriceRange(eq(TEST_SYMBOL), anyString(), anyString()))
         .willReturn(List.of(purchasePrice));
       given(responseMapper.toSimulationResponse(any(SimulationRequest.class), any(SimulationCalculationResult.class),
-        any(OptimalTiming.class)))
+        any(OptimalTiming.class), any(LocalDate.class)))
         .willReturn(expectedResponse);
 
       // when
@@ -421,7 +422,7 @@ class TradingSimulationServiceImplTest {
       given(marketDataPort.getOHLCPriceRange(eq(TEST_SYMBOL), anyString(), anyString()))
         .willReturn(List.of(purchasePrice));
       given(responseMapper.toSimulationResponse(any(SimulationRequest.class), any(SimulationCalculationResult.class),
-        any(OptimalTiming.class)))
+        any(OptimalTiming.class), any(LocalDate.class)))
         .willReturn(expectedResponse);
 
       // when
@@ -465,7 +466,7 @@ class TradingSimulationServiceImplTest {
       given(marketDataPort.getOHLCPriceRange(eq(TEST_SYMBOL), anyString(), anyString()))
         .willReturn(range);
       given(responseMapper.toSimulationResponse(any(SimulationRequest.class), any(SimulationCalculationResult.class),
-        any(OptimalTiming.class)))
+        any(OptimalTiming.class), any(LocalDate.class)))
         .willReturn(createSimulationResponse());
 
       tradingSimulationService.runSimulation(testSimulationRequest, false);
@@ -489,7 +490,7 @@ class TradingSimulationServiceImplTest {
 
       ArgumentCaptor<OptimalTiming> timing = ArgumentCaptor.forClass(OptimalTiming.class);
       verify(responseMapper).toSimulationResponse(any(SimulationRequest.class), any(SimulationCalculationResult.class),
-        timing.capture());
+        timing.capture(), any(LocalDate.class));
 
       // then: 7/2 에 사서 7/28 에 파는 것이 제약 아래 최대 수익
       assertThat(timing.getValue().buyDate()).isEqualTo(LocalDate.parse("2026-07-02"));
@@ -509,7 +510,7 @@ class TradingSimulationServiceImplTest {
 
       ArgumentCaptor<OptimalTiming> timing = ArgumentCaptor.forClass(OptimalTiming.class);
       verify(responseMapper).toSimulationResponse(any(SimulationRequest.class), any(SimulationCalculationResult.class),
-        timing.capture());
+        timing.capture(), any(LocalDate.class));
 
       assertThat(timing.getValue().buyDate()).isEqualTo(LocalDate.parse("2025-04-08"));
       assertThat(timing.getValue().sellDate()).isEqualTo(LocalDate.parse("2026-07-28"));
@@ -527,7 +528,7 @@ class TradingSimulationServiceImplTest {
 
       ArgumentCaptor<OptimalTiming> timing = ArgumentCaptor.forClass(OptimalTiming.class);
       verify(responseMapper).toSimulationResponse(any(SimulationRequest.class), any(SimulationCalculationResult.class),
-        timing.capture());
+        timing.capture(), any(LocalDate.class));
 
       assertThat(timing.getValue().buyDate()).isEqualTo(timing.getValue().sellDate());
       assertThat(timing.getValue().returnPercent()).isEqualByComparingTo(BigDecimal.ZERO);
@@ -551,7 +552,7 @@ class TradingSimulationServiceImplTest {
 
       ArgumentCaptor<OptimalTiming> timing = ArgumentCaptor.forClass(OptimalTiming.class);
       verify(responseMapper).toSimulationResponse(any(SimulationRequest.class), any(SimulationCalculationResult.class),
-        timing.capture());
+        timing.capture(), any(LocalDate.class));
 
       assertThat(timing.getValue().buyDate()).isEqualTo(LocalDate.parse("2023-01-09"));
       assertThat(timing.getValue().sellDate()).isEqualTo(LocalDate.parse("2025-10-28"));
@@ -576,7 +577,7 @@ class TradingSimulationServiceImplTest {
 
       ArgumentCaptor<OptimalTiming> timing = ArgumentCaptor.forClass(OptimalTiming.class);
       verify(responseMapper).toSimulationResponse(any(SimulationRequest.class), any(SimulationCalculationResult.class),
-        timing.capture());
+        timing.capture(), any(LocalDate.class));
 
       assertThat(timing.getValue().buyDate()).isEqualTo(LocalDate.parse("2023-01-05"));
       // 110 / 95 - 1
@@ -596,7 +597,7 @@ class TradingSimulationServiceImplTest {
 
       ArgumentCaptor<OptimalTiming> timing = ArgumentCaptor.forClass(OptimalTiming.class);
       verify(responseMapper).toSimulationResponse(any(SimulationRequest.class), any(SimulationCalculationResult.class),
-        timing.capture());
+        timing.capture(), any(LocalDate.class));
 
       assertThat(timing.getValue().buyDate()).isEqualTo(LocalDate.parse("2026-07-02"));
       assertThat(timing.getValue().sellDate()).isEqualTo(LocalDate.parse("2026-07-28"));
@@ -613,8 +614,7 @@ class TradingSimulationServiceImplTest {
 
     @BeforeEach
     void setUpService() {
-      service = new TradingSimulationServiceImpl(
-        marketDataPort, new ResponseMapper(), backtestHistoryUtils);
+      service = new TradingSimulationServiceImpl(marketDataPort, new ResponseMapper(), backtestHistoryUtils, Clock.systemDefaultZone());
     }
 
     private SimulationRequest request(LocalDate sale, boolean reinvest) {
@@ -838,7 +838,7 @@ class TradingSimulationServiceImplTest {
 
     @BeforeEach
     void setUpService() {
-      service = new TradingSimulationServiceImpl(marketDataPort, new ResponseMapper(), backtestHistoryUtils);
+      service = new TradingSimulationServiceImpl(marketDataPort, new ResponseMapper(), backtestHistoryUtils, Clock.systemDefaultZone());
     }
 
     private void stubPrice(String date, String close) {
@@ -915,7 +915,7 @@ class TradingSimulationServiceImplTest {
 
     @BeforeEach
     void setUpService() {
-      service = new TradingSimulationServiceImpl(marketDataPort, new ResponseMapper(), backtestHistoryUtils);
+      service = new TradingSimulationServiceImpl(marketDataPort, new ResponseMapper(), backtestHistoryUtils, Clock.systemDefaultZone());
     }
 
     // 130만원 · 환율 1300 · 매수가 100 → 10주, 매도일 평가가 150
@@ -1068,7 +1068,7 @@ class TradingSimulationServiceImplTest {
 
     @BeforeEach
     void setUpService() {
-      service = new TradingSimulationServiceImpl(marketDataPort, new ResponseMapper(), backtestHistoryUtils);
+      service = new TradingSimulationServiceImpl(marketDataPort, new ResponseMapper(), backtestHistoryUtils, Clock.systemDefaultZone());
       // 수동 환율 테스트는 시장 환율을 부르지 않음
       lenient().when(marketDataPort.getFxRate("2024-01-15")).thenReturn(new FxRateDto(purchaseDate, new BigDecimal("1300")));
       lenient().when(marketDataPort.getFxRate("2024-06-14")).thenReturn(new FxRateDto(saleDate, new BigDecimal("1300")));
@@ -1517,7 +1517,7 @@ class TradingSimulationServiceImplTest {
 
     @BeforeEach
     void setUpService() {
-      service = new TradingSimulationServiceImpl(marketDataPort, new ResponseMapper(), backtestHistoryUtils);
+      service = new TradingSimulationServiceImpl(marketDataPort, new ResponseMapper(), backtestHistoryUtils, Clock.systemDefaultZone());
       // 산 날 1300 · 평가일 1350, 그 사이 날은 기간 환율 1350(setUp), 테스트마다 바꿔 쓰는 준비라 lenient
       lenient().when(marketDataPort.getOHLCPriceRange(eq(TEST_SYMBOL), anyString(), anyString()))
         .thenReturn(List.of(

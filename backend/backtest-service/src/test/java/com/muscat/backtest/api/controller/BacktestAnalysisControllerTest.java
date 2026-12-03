@@ -43,6 +43,7 @@ import com.muscat.backtest.domain.strategy.MaCrossStrategy;
 import com.muscat.backtest.infra.client.MarketDataClientWrapper;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
+import java.time.Clock;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.Collections;
@@ -474,11 +475,11 @@ class BacktestAnalysisControllerTest {
     MarketDataClientWrapper marketData = mock(MarketDataClientWrapper.class);
     ResponseMapper responseMapper = mock(ResponseMapper.class);
     given(backtestAnalysisService.runConditionalStrategy(any())).willAnswer(call ->
-      new ConditionalPurchaseStrategy(marketData, responseMapper).execute(call.getArgument(0)));
+      new ConditionalPurchaseStrategy(marketData, responseMapper, Clock.systemDefaultZone()).execute(call.getArgument(0)));
     given(backtestAnalysisService.runMaCrossStrategy(any())).willAnswer(call ->
-      new MaCrossStrategy(marketData, responseMapper).execute(call.getArgument(0)));
+      new MaCrossStrategy(marketData, responseMapper, Clock.systemDefaultZone()).execute(call.getArgument(0)));
     given(backtestAnalysisService.runMaBandStrategy(any())).willAnswer(call ->
-      new MaBandStrategy(marketData, responseMapper).execute(call.getArgument(0)));
+      new MaBandStrategy(marketData, responseMapper, Clock.systemDefaultZone()).execute(call.getArgument(0)));
   }
 
   @ParameterizedTest(name = "{0}")

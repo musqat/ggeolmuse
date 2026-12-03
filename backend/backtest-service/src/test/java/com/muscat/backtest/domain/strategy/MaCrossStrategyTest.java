@@ -34,6 +34,7 @@ import com.muscat.backtest.domain.port.MarketDataPort;
 import com.muscat.backtest.domain.dto.market.FxRateDto;
 import com.muscat.commonlib.dto.OHLCPriceDto;
 import com.muscat.commonlib.dto.StockPriceDto;
+import java.time.Clock;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -76,7 +77,7 @@ class MaCrossStrategyTest {
 
   @BeforeEach
   void setUp() {
-    strategy = new MaCrossStrategy(marketDataClient, responseMapper);
+    strategy = new MaCrossStrategy(marketDataClient, responseMapper, Clock.systemDefaultZone());
     lenient().when(marketDataClient.defaultFxRate()).thenReturn(new BigDecimal("1300"));
   }
 

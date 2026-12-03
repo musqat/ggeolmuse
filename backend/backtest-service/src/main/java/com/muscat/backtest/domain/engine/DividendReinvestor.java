@@ -34,9 +34,10 @@ public final class DividendReinvestor {
     boolean reinvestEnabled,
     BigDecimal dividendTaxRate,
     BigDecimal manualPurchaseFxRate,
-    BigDecimal currentFxRateValue) {
+    BigDecimal currentFxRateValue,
+    LocalDate today) {
     return reinvest(marketData, dividendHistory, transactions, symbol, firstPurchaseDate, reinvestEnabled,
-      dividendTaxRate, manualPurchaseFxRate, currentFxRateValue, exDate -> {});
+      dividendTaxRate, manualPurchaseFxRate, currentFxRateValue, today, exDate -> {});
   }
 
   // 배당락일 순서로 재투자, 배당마다 먼저 배당락일을 beforeDividend 에 넘김
@@ -50,6 +51,7 @@ public final class DividendReinvestor {
     BigDecimal dividendTaxRate,
     BigDecimal manualPurchaseFxRate,
     BigDecimal currentFxRateValue,
+    LocalDate today,
     Consumer<LocalDate> beforeDividend) {
 
     BigDecimal dividendsReinvested = BigDecimal.ZERO;
@@ -63,7 +65,7 @@ public final class DividendReinvestor {
 
     log.info("배당금 재투자 실행 시작: {} 개의 배당 내역", dividendHistory.getDividends().size());
 
-    List<DividendHistoryDto.DividendPayment> dividends = receivable(dividendHistory, firstPurchaseDate);
+    List<DividendHistoryDto.DividendPayment> dividends = receivable(dividendHistory, firstPurchaseDate, today);
     if (dividends.isEmpty()) {
       log.info("배당금 재투자 완료: 총 ${} 재투자", dividendsReinvested);
       return dividendsReinvested;
@@ -103,11 +105,11 @@ public final class DividendReinvestor {
 
   // 첫 매수 뒤 오늘까지 배당락일이 온 배당(배당락일 순서)
   private static List<DividendHistoryDto.DividendPayment> receivable(DividendHistoryDto dividendHistory,
-                                                                     LocalDate firstPurchaseDate) {
+                                                                     LocalDate firstPurchaseDate, LocalDate today) {
     return dividendHistory.getDividends().stream()
       .filter(dividend -> dividend.getExDate() != null)
       .filter(dividend -> BacktestCalculationUtils.receivesDividend(firstPurchaseDate, dividend.getExDate())
-        && !dividend.getExDate().isAfter(LocalDate.now()))
+        && !dividend.getExDate().isAfter(today))
       .sorted(Comparator.comparing(DividendHistoryDto.DividendPayment::getExDate))
       .toList();
   }

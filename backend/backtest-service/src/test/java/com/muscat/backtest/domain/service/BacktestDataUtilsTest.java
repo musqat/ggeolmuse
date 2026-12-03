@@ -34,6 +34,7 @@ class BacktestDataUtilsTest {
 
   private static final String SYMBOL = "AAPL";
   private static final LocalDate PAST = LocalDate.of(2024, 3, 4);
+  private static final LocalDate TODAY = LocalDate.of(2026, 6, 1);
   private static final BigDecimal DEFAULT_FX = new BigDecimal("1400");
 
   @Mock
@@ -71,7 +72,7 @@ class BacktestDataUtilsTest {
     void priceAtToday() {
       given(client.getCurrentPrice(SYMBOL)).willReturn(current("230", true));
 
-      assertThat(BacktestDataUtils.getPriceAt(client, SYMBOL, LocalDate.now()).currentPrice()).isEqualByComparingTo("230");
+      assertThat(BacktestDataUtils.getPriceAt(client, SYMBOL, TODAY, TODAY).currentPrice()).isEqualByComparingTo("230");
       verify(client, never()).getOHLCPrice(anyString(), anyString());
     }
 
@@ -80,7 +81,7 @@ class BacktestDataUtilsTest {
     void priceAtPast() {
       given(client.getOHLCPrice(SYMBOL, PAST.toString())).willReturn(ohlc(PAST, "150", true));
 
-      StockPriceDto price = BacktestDataUtils.getPriceAt(client, SYMBOL, PAST);
+      StockPriceDto price = BacktestDataUtils.getPriceAt(client, SYMBOL, PAST, TODAY);
 
       assertThat(price.currentPrice()).isEqualByComparingTo("150");
       assertThat(price.date()).isEqualTo(PAST);
@@ -96,10 +97,10 @@ class BacktestDataUtilsTest {
     @DisplayName("평가일이 과거면 평가일 환율, 오늘이면 최신 환율")
     void fxRateAt() {
       given(client.getFxRate(PAST.toString())).willReturn(new FxRateDto(PAST, new BigDecimal("1330")));
-      given(client.getLatestFxRate()).willReturn(new FxRateDto(LocalDate.now(), new BigDecimal("1380")));
+      given(client.getLatestFxRate()).willReturn(new FxRateDto(TODAY, new BigDecimal("1380")));
 
-      assertThat(BacktestDataUtils.getFxRateAt(client, PAST).rate()).isEqualByComparingTo("1330");
-      assertThat(BacktestDataUtils.getFxRateAt(client, LocalDate.now()).rate()).isEqualByComparingTo("1380");
+      assertThat(BacktestDataUtils.getFxRateAt(client, PAST, TODAY).rate()).isEqualByComparingTo("1330");
+      assertThat(BacktestDataUtils.getFxRateAt(client, TODAY, TODAY).rate()).isEqualByComparingTo("1380");
     }
 
     @Test
@@ -116,15 +117,15 @@ class BacktestDataUtilsTest {
     }
 
     @Test
-    @DisplayName("최신 환율이 비면 오늘 날짜에 설정한 기본 환율")
+    @DisplayName("최신 환율이 비면 받은 오늘 날짜에 설정한 기본 환율")
     void currentFallback() {
       given(client.getLatestFxRate()).willReturn(null);
       given(client.defaultFxRate()).willReturn(DEFAULT_FX);
 
-      FxRateDto rate = BacktestDataUtils.getCurrentFxRate(client);
+      FxRateDto rate = BacktestDataUtils.getCurrentFxRate(client, TODAY);
 
       assertThat(rate.rate()).isEqualByComparingTo(DEFAULT_FX);
-      assertThat(rate.date()).isEqualTo(LocalDate.now());
+      assertThat(rate.date()).isEqualTo(TODAY);
       assertThat(rate.defaulted()).isTrue();
     }
 

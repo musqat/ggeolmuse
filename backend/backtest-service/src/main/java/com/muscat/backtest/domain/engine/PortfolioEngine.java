@@ -22,6 +22,7 @@ import com.muscat.backtest.domain.dto.market.DividendHistoryDto;
 import com.muscat.backtest.domain.dto.market.DividendHistoryDto.DividendPayment;
 import com.muscat.backtest.domain.dto.market.FxRateDto;
 import com.muscat.commonlib.dto.OHLCPriceDto;
+import java.time.Clock;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.Comparator;
@@ -42,6 +43,7 @@ import org.springframework.stereotype.Component;
 public class PortfolioEngine {
 
   private final MarketDataPort marketData;
+  private final Clock clock;
 
   /** 받은 세후 배당(USD)과 배당락일 환율 */
   public record Dividend(String symbol, LocalDate exDate, BigDecimal amountUsd, BigDecimal fxRate) {}
@@ -60,7 +62,7 @@ public class PortfolioEngine {
 
   // 줄마다 일봉 · 회차 · 배당을 받아 줄들의 쓸 수 있는 일봉 날짜를 합친 날마다 돌리고 평가일 환율로 평가
   public Result run(PortfolioRequest request) {
-    LocalDate today = LocalDate.now();
+    LocalDate today = LocalDate.now(clock);
     LocalDate valuationDate = request.getEndDate().isAfter(today) ? today : request.getEndDate();
     log.info("포트폴리오 실행 시작: {}개 종목 · {} · {} ~ {}", request.getAssets().size(),
       PortfolioMethod.orLumpSum(request.getMethod()), request.getStartDate(), valuationDate);
@@ -72,7 +74,7 @@ public class PortfolioEngine {
       : FxRates.EMPTY;
     FxRateDto currentFx = request.getCurrentFxRate() != null
       ? new FxRateDto(valuationDate, request.getCurrentFxRate())
-      : BacktestDataUtils.getFxRateAt(marketData, valuationDate);
+      : BacktestDataUtils.getFxRateAt(marketData, valuationDate, today);
 
     Set<LocalDate> harvestDates = YearEndHarvest.enabled(request.getCapitalGainsTax(), request.getYearEndHarvest())
       ? YearEndHarvest.dates(dates, request.getStartDate(), valuationDate)
