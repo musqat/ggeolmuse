@@ -3,10 +3,9 @@ package com.muscat.backtest.domain.entity;
 import com.muscat.backtest.common.enums.type.BacktestMode;
 import com.muscat.backtest.common.enums.type.BacktestType;
 import jakarta.persistence.*;
+import java.time.LocalDateTime;
 import lombok.*;
 import org.hibernate.annotations.CreationTimestamp;
-
-import java.time.LocalDateTime;
 
 @Entity
 @Table(name = "backtest_history")

@@ -1,7 +1,8 @@
 package com.muscat.user.domain.account.dto.response;
 
-import static com.muscat.user.common.enums.type.CurrencyType.USD;
 import static com.muscat.user.common.enums.type.CurrencyType.KRW;
+import static com.muscat.user.common.enums.type.CurrencyType.USD;
+
 import com.muscat.commonlib.util.MoneyUtils;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.math.BigDecimal;

@@ -5,10 +5,9 @@ import com.muscat.backtest.common.enums.type.ComparisonType;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.Size;
+import java.util.List;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
-
-import java.util.List;
 
 @Schema(description = "종목 간 비교 분석 요청")
 @Data

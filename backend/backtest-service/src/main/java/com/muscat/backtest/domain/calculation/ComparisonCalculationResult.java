@@ -1,9 +1,9 @@
 package com.muscat.backtest.domain.calculation;
 
 import com.muscat.backtest.domain.model.ComparisonItem;
+import java.math.BigDecimal;
 import lombok.Builder;
 import lombok.Getter;
-import java.math.BigDecimal;
 
 // 비교 분석 계산 결과를 담는 값 객체
 @Getter

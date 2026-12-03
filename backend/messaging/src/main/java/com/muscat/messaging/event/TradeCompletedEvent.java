@@ -1,12 +1,11 @@
 package com.muscat.messaging.event;
 
+import java.math.BigDecimal;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
 import lombok.NoArgsConstructor;
 import lombok.experimental.SuperBuilder;
-
-import java.math.BigDecimal;
 
 // 거래 완료 이벤트 - user-service: 계좌 잔액 업데이트
 @Data

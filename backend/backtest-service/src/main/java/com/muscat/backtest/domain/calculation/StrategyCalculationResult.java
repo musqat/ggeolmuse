@@ -1,9 +1,9 @@
 package com.muscat.backtest.domain.calculation;
 
-import lombok.Builder;
-import lombok.Getter;
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import lombok.Builder;
+import lombok.Getter;
 
 // 전략 계산 결과를 담는 값 객체
 @Getter

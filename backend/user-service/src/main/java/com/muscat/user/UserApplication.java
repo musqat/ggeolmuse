@@ -1,8 +1,8 @@
 package com.muscat.user;
 
+import com.muscat.commonlib.config.KeycloakProperties;
 import com.muscat.user.config.AppProperties;
 import com.muscat.user.config.KeycloakAdminClientProperties;
-import com.muscat.commonlib.config.KeycloakProperties;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;

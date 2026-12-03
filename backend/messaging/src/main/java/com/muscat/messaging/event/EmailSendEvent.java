@@ -1,13 +1,12 @@
 package com.muscat.messaging.event;
 
+import java.io.Serializable;
+import java.util.Map;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
 import lombok.NoArgsConstructor;
 import lombok.experimental.SuperBuilder;
-
-import java.io.Serializable;
-import java.util.Map;
 
 // 이메일 발송 이벤트
 @Data

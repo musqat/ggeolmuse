@@ -29,7 +29,6 @@ import com.muscat.user.domain.account.entity.Account;
 import com.muscat.user.domain.account.service.AccountService;
 import com.muscat.user.domain.user.mapper.UserMapper;
 import java.math.BigDecimal;
-import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;

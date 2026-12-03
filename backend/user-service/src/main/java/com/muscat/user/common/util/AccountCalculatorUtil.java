@@ -1,18 +1,18 @@
 package com.muscat.user.common.util;
 
-import static com.muscat.user.common.enums.type.CurrencyType.USD;
 import static com.muscat.user.common.enums.type.CurrencyType.KRW;
-import com.muscat.user.common.enums.type.CurrencyType;
+import static com.muscat.user.common.enums.type.CurrencyType.USD;
+
 import com.muscat.commonlib.util.MoneyUtils;
 import com.muscat.user.common.enums.response.AccountResponse;
+import com.muscat.user.common.enums.type.CurrencyType;
 import com.muscat.user.common.exception.AccountException;
 import com.muscat.user.domain.account.dto.response.ExchangeCalculationResult;
 import com.muscat.user.domain.account.entity.Account;
-import lombok.extern.slf4j.Slf4j;
-import org.springframework.stereotype.Component;
-
 import java.math.BigDecimal;
 import java.util.Locale;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.stereotype.Component;
 
 // 계좌 관련 계산 로직을 담당하는 유틸리티
 @Component

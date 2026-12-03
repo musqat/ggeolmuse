@@ -14,7 +14,6 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 
-import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import com.muscat.commonlib.dto.OHLCPriceDto;
 import com.muscat.trade.common.enums.response.TradeResponse;
 import com.muscat.trade.common.enums.type.TradeStatus;
@@ -29,6 +28,7 @@ import com.muscat.trade.domain.service.StockSplitService.Split;
 import com.muscat.trade.infra.client.MarketServiceClientWrapper;
 import com.muscat.trade.infra.client.dto.DividendDto;
 import com.muscat.trade.infra.kafka.DividendReconcileProducer;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Instant;

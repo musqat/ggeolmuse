@@ -1,11 +1,11 @@
 package com.muscat.backtest.domain.dto.request;
 
-import com.muscat.backtest.common.enums.type.ExecutionTiming;
+import com.fasterxml.jackson.annotation.JsonIgnore;
+import com.fasterxml.jackson.annotation.JsonInclude;
 import com.muscat.backtest.common.constants.BacktestConstants.RequestLimit;
+import com.muscat.backtest.common.enums.type.ExecutionTiming;
 import com.muscat.backtest.common.enums.type.PeriodEnd;
 import com.muscat.backtest.common.enums.type.PriceDirection;
-import com.fasterxml.jackson.annotation.JsonInclude;
-import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.muscat.backtest.common.enums.type.StrategyType;
 import com.muscat.backtest.common.enums.type.TaxSale;
 import io.swagger.v3.oas.annotations.media.Schema;

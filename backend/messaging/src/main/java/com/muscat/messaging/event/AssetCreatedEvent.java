@@ -1,13 +1,12 @@
 package com.muscat.messaging.event;
 
+import java.io.Serializable;
+import java.time.LocalDate;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
 import lombok.NoArgsConstructor;
 import lombok.experimental.SuperBuilder;
-
-import java.io.Serializable;
-import java.time.LocalDate;
 
 // 심볼(Asset) 생성 이벤트(collectData 가 true 면 받는 쪽이 데이터 수집)
 @Data

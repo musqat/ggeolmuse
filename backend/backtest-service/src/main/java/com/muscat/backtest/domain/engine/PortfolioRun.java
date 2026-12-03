@@ -1,12 +1,8 @@
 package com.muscat.backtest.domain.engine;
 
-import com.muscat.backtest.domain.calculation.CapitalGainsTaxCalculator;
 import com.muscat.backtest.common.constants.BacktestConstants.Money;
 import com.muscat.backtest.common.constants.BacktestConstants.Portfolio;
 import com.muscat.backtest.common.constants.BacktestConstants.TransactionTrigger;
-import com.muscat.backtest.domain.engine.PortfolioEngine.Dividend;
-import com.muscat.backtest.domain.engine.PortfolioEngine.Position;
-import com.muscat.backtest.domain.engine.PortfolioEngine.Result;
 import com.muscat.backtest.common.enums.type.DcaFrequency;
 import com.muscat.backtest.common.enums.type.ExecutionTiming;
 import com.muscat.backtest.common.enums.type.PeriodEnd;
@@ -14,19 +10,23 @@ import com.muscat.backtest.common.enums.type.PortfolioRebalance;
 import com.muscat.backtest.common.enums.type.PortfolioStrategyType;
 import com.muscat.backtest.common.enums.type.TaxSale;
 import com.muscat.backtest.common.enums.type.TradeReason;
-import com.muscat.backtest.domain.calculation.BacktestCalculationUtils;
 import com.muscat.backtest.common.util.Decimals;
 import com.muscat.backtest.common.util.FxRates;
 import com.muscat.backtest.common.util.PriceLookup;
+import com.muscat.backtest.domain.calculation.BacktestCalculationUtils;
+import com.muscat.backtest.domain.calculation.CapitalGainsTaxCalculator;
+import com.muscat.backtest.domain.dto.market.DividendHistoryDto.DividendPayment;
+import com.muscat.backtest.domain.dto.market.FxRateDto;
 import com.muscat.backtest.domain.dto.request.PortfolioRequest;
 import com.muscat.backtest.domain.dto.response.DailyValue;
+import com.muscat.backtest.domain.engine.PortfolioEngine.Dividend;
+import com.muscat.backtest.domain.engine.PortfolioEngine.Position;
+import com.muscat.backtest.domain.engine.PortfolioEngine.Result;
 import com.muscat.backtest.domain.model.StrategyTransaction;
 import com.muscat.backtest.domain.strategy.SignalAction;
 import com.muscat.backtest.domain.strategy.SignalHolding;
 import com.muscat.backtest.domain.strategy.SignalOrder;
 import com.muscat.backtest.domain.strategy.TakeProfitStopLoss;
-import com.muscat.backtest.domain.dto.market.DividendHistoryDto.DividendPayment;
-import com.muscat.backtest.domain.dto.market.FxRateDto;
 import com.muscat.commonlib.dto.OHLCPriceDto;
 import com.muscat.commonlib.util.MoneyUtils;
 import java.math.BigDecimal;
@@ -34,7 +34,6 @@ import java.math.MathContext;
 import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.util.ArrayList;
-import java.util.function.Function;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -42,8 +41,9 @@ import java.util.NavigableMap;
 import java.util.NavigableSet;
 import java.util.Objects;
 import java.util.Set;
-import java.util.stream.Stream;
 import java.util.TreeSet;
+import java.util.function.Function;
+import java.util.stream.Stream;
 
 // 포트폴리오 한 번 돌리기: 현금(신호 줄 몫 포함) · 거래 기록 · 배당 · 넣은 돈 · 일별 가치를 두고 날마다 모의 매매(시세 조회 없음)
 final class PortfolioRun {

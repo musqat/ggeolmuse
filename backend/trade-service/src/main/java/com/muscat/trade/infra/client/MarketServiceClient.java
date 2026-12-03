@@ -1,9 +1,9 @@
 package com.muscat.trade.infra.client;
 
-import com.muscat.trade.infra.client.dto.DividendDto;
-import com.muscat.trade.infra.client.dto.SplitDto;
 import com.muscat.commonlib.dto.OHLCPriceDto;
 import com.muscat.commonlib.dto.StockPriceDto;
+import com.muscat.trade.infra.client.dto.DividendDto;
+import com.muscat.trade.infra.client.dto.SplitDto;
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.Map;

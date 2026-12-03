@@ -8,12 +8,12 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 
 import com.muscat.user.config.ShedLockConfig;
+import com.muscat.user.domain.user.entity.UserDeletion;
 import com.muscat.user.domain.user.repository.UserDeletionRepository;
 import com.muscat.user.infra.kafka.UserEventProducer;
 import java.time.Clock;
-import java.util.List;
 import java.time.LocalDateTime;
-import com.muscat.user.domain.user.entity.UserDeletion;
+import java.util.List;
 import javax.sql.DataSource;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;

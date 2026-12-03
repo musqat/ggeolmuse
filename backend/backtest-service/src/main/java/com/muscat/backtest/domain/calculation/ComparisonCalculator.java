@@ -1,11 +1,10 @@
 package com.muscat.backtest.domain.calculation;
 
 import com.muscat.backtest.domain.model.ComparisonItem;
-import com.muscat.backtest.domain.calculation.BacktestCalculationUtils;
-import lombok.experimental.UtilityClass;
 import java.math.BigDecimal;
 import java.util.Comparator;
 import java.util.List;
+import lombok.experimental.UtilityClass;
 
 // 비교 분석 계산을 담당하는 클래스
 @UtilityClass
