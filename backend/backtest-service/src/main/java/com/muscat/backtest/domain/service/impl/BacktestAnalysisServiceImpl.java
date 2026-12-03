@@ -19,6 +19,7 @@ import com.muscat.backtest.domain.dto.request.ConditionalStrategyRequest;
 import com.muscat.backtest.domain.dto.request.DcaStrategyRequest;
 import com.muscat.backtest.domain.dto.request.MaBandStrategyRequest;
 import com.muscat.backtest.domain.dto.request.MaCrossStrategyRequest;
+import com.muscat.backtest.domain.dto.request.PortfolioAsset;
 import com.muscat.backtest.domain.dto.request.PortfolioRequest;
 import com.muscat.backtest.domain.dto.request.SimulationRequest;
 import com.muscat.backtest.domain.dto.request.StrategyComparisonRequest;
@@ -93,6 +94,8 @@ public class BacktestAnalysisServiceImpl implements BacktestAnalysisService {
   public PortfolioResponse runPortfolio(PortfolioRequest request) {
     long startTime = System.currentTimeMillis();
     PortfolioRequestValidator.validate(request);
+    // 이동평균 · 밴드 줄의 빈 체결 시점을 정한 값으로(실행 뒤 저장하는 이력에도 그 값)
+    request.setAssets(request.getAssets().stream().map(PortfolioAsset::withResolvedTiming).toList());
     PortfolioResponse response = compareYearEnd(request, PortfolioCalculator.of(request, portfolioEngine.run(request)));
     backtestHistoryUtils.saveBacktestHistory(request.getUserId(), BacktestType.STRATEGY_SIMULATION, request);
     log.info("포트폴리오 백테스팅 완료: {}개 종목, 수익률={}%, 실행시간={}ms", request.getAssets().size(),

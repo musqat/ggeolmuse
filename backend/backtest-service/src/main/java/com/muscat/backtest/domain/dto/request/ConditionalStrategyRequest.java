@@ -1,8 +1,10 @@
 package com.muscat.backtest.domain.dto.request;
 
+import com.muscat.backtest.common.enums.type.ExecutionTiming;
 import com.muscat.backtest.common.constants.BacktestConstants.RequestLimit;
 import com.muscat.backtest.common.enums.type.PeriodEnd;
 import com.muscat.backtest.common.enums.type.PriceDirection;
+import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.muscat.backtest.common.enums.type.StrategyType;
 import com.muscat.backtest.common.enums.type.TaxSale;
@@ -82,6 +84,11 @@ public class ConditionalStrategyRequest extends RequestOptions implements Strate
 
   @Schema(description = "부분 익절 단계: 수익률이 낮은 단계부터 사이클에 한 번씩, 하루에 한 단계 보유의 팔 비율만큼 팜 (5단계까지, 비우면 안 함)")
   private List<PartialTakeProfit> partialTakeProfits;
+
+  @Schema(description = "트레일링 스탑 · 부분 익절 체결 시점 (SAME_DAY_CLOSE 닿은 날 종가, NEXT_DAY_OPEN 그다음 거래일 시가(다음 거래일이 없으면 체결 안 함), 비우면 NEXT_DAY_OPEN)", example = "NEXT_DAY_OPEN")
+  // 이 칸이 없던 저장 기록과 같은 모양이게 비면 쓰지 않음
+  @JsonInclude(JsonInclude.Include.NON_NULL)
+  private ExecutionTiming executionTiming;
 
   @Schema(description = "최대 매수 횟수 (비우면 제한 없음, 예산과 먼저 닿는 쪽에서 멈춤)", example = "10")
   @Positive(message = "최대 매수 횟수는 0보다 커야 합니다")

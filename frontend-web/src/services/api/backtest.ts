@@ -29,7 +29,7 @@ export type ExecutionTiming = 'SAME_DAY_CLOSE' | 'NEXT_DAY_OPEN';
 
 // 이동평균 교차 · 밴드의 체결 시점
 export type ExecutionTimingRequest = {
-  executionTiming?: ExecutionTiming;    // 비우면 신호 난 날 종가, 다음 거래일 시가면 마지막 거래일 신호는 체결 안 함
+  executionTiming?: ExecutionTiming;    // 비우면 다음 거래일 시가(마지막 거래일 신호는 체결 안 함)
 };
 
 // 연말 정리와 기간 끝에 한 번에 판 양도세 비교(같은 요청을 기간 끝에 판다고 보고 다시 돌린 값, KRW)
@@ -400,7 +400,7 @@ export type PortfolioAssetStrategy = {
   bandWindow?: number;                  // 밴드 평균 기간 (거래일)
   upperRate?: number;                   // 밴드 위 선 비율 (0.025 = 2.5%)
   lowerRate?: number;                   // 밴드 아래 선 비율 (0.025 = 2.5%)
-  executionTiming?: ExecutionTiming;    // 이동평균 · 밴드 줄 체결 시점 (비우면 신호 난 날 종가)
+  executionTiming?: ExecutionTiming;    // 이동평균 · 밴드 줄 체결 시점 (비우면 다음 거래일 시가)
 };
 
 // 포트폴리오 종목 줄 요청(금액 방식은 금액, 비율 방식은 비율)

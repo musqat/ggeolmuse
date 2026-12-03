@@ -12,6 +12,7 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.assertj.core.api.Assertions.tuple;
 import static org.mockito.Mockito.never;
 
+import com.muscat.backtest.common.enums.type.ExecutionTiming;
 import com.muscat.backtest.domain.calculation.StrategyCalculationResult;
 import com.muscat.backtest.common.enums.response.BacktestResponse;
 import com.muscat.backtest.common.enums.type.PeriodEnd;
@@ -911,7 +912,8 @@ class ConditionalPurchaseStrategyTest {
 
       // 회당 1000달러(환율 1300 고정) · 수수료 없음
       private ConditionalStrategyRequest.ConditionalStrategyRequestBuilder<?, ?> selling(int days, int maxPurchases) {
-        return perPurchase(days, maxPurchases).purchaseFxRate(new BigDecimal("1300"));
+        return perPurchase(days, maxPurchases).purchaseFxRate(new BigDecimal("1300"))
+          .executionTiming(ExecutionTiming.SAME_DAY_CLOSE);
       }
 
       // 첫날 · 둘째 날(10주 매수) 뒤에 이어지는 날
@@ -1483,6 +1485,34 @@ class ConditionalPurchaseStrategyTest {
             .usingElementComparator(BigDecimal::compareTo)
             .containsExactly(new BigDecimal("40"), new BigDecimal("-7"), new BigDecimal("-1.25"));
           assertThat(response.getTradeStats().trailingStopCount()).isEqualTo(3);
+        }
+
+        @Test
+        @DisplayName("체결 시점을 비우면 닿은 날 다음 일봉 시가에 팔고(닿은 날을 계획일로) 저장할 요청에 그 값을 싣는다")
+        void defaultSellsAtNextOpen() {
+          ConditionalStrategyRequest request = selling(5, 10).trailingStopRate(new BigDecimal("0.1"))
+            .executionTiming(null).build();
+          // 고점 120 에서 종가 108 로 닿고 다음 날 시가 105 에 팖
+          stubMarket(request, afterEntry(day(2, "120"), day(3, "108"), candle(4, "105", "110", "104", "109")), false);
+
+          strategy.execute(request);
+
+          assertThat(trades()).containsExactly(ENTRY, tuple("105", TEN, -1));
+          assertThat(executed().get(1).getDate()).isEqualTo(START.plusDays(3));
+          assertThat(executed().get(1).getActualDate()).isEqualTo(START.plusDays(4));
+          assertThat(request.getExecutionTiming()).isEqualTo(ExecutionTiming.NEXT_DAY_OPEN);
+        }
+
+        @Test
+        @DisplayName("다음 거래일 시가로 정했는데 닿은 날이 마지막 일봉이면 팔지 않는다")
+        void nextOpenWithoutNextDayKeeps() {
+          ConditionalStrategyRequest request = selling(4, 10).trailingStopRate(new BigDecimal("0.1"))
+            .executionTiming(ExecutionTiming.NEXT_DAY_OPEN).build();
+          stubMarket(request, afterEntry(day(2, "120"), day(3, "108")), false);
+
+          strategy.execute(request);
+
+          assertThat(trades()).containsExactly(ENTRY);
         }
 
         @Test

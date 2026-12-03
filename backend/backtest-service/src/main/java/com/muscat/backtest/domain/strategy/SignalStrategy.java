@@ -123,6 +123,8 @@ abstract class SignalStrategy<R extends RequestOptions & SignalStrategyRequest> 
 
   private StrategyResponse run(R request) {
     validate(request);
+    // 빈 체결 시점을 정한 값으로(실행 뒤 저장하는 이력에도 그 값)
+    request.setExecutionTiming(ExecutionTiming.orDefault(request.getExecutionTiming()));
 
     BacktestLogger.setStrategyContext(request.getUserId(), getStrategyType().name(), request.getSymbol());
 
@@ -158,7 +160,7 @@ abstract class SignalStrategy<R extends RequestOptions & SignalStrategyRequest> 
         ? finalized.capitalGainsTax(taxPayer.payments())
         : null);
       response.setSignalChart(signal.chart(signalSymbol, request.getStartDate()));
-      response.setExecutionTiming(ExecutionTiming.orSameDayClose(request.getExecutionTiming()));
+      response.setExecutionTiming(request.getExecutionTiming());
       response.setTradeStats(TradeStatsCalculator.of(finalized.transactions(), request.getStartDate(), actualEndDate));
       return response;
 

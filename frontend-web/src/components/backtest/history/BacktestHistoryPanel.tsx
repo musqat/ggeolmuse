@@ -19,7 +19,7 @@ const portfolioSymbols = (assets: unknown[]) =>
     .filter((symbol): symbol is string => typeof symbol === "string")
     .join(",");
 
-// 신호 난 날 종가로 체결한 이동평균 · 밴드 기록의 전략 타입 뒤 글(체결 시점이 비면 신호 난 날 종가, 포트폴리오는 그 줄 수, 아니면 빈 글)
+// 신호 난 날 종가로 체결한 이동평균 · 밴드 기록의 전략 타입 뒤 글(체결 시점이 빈 옛 기록은 신호 난 날 종가, 포트폴리오는 그 줄 수, 아니면 빈 글)
 const sameDayCloseText = (params: Record<string, unknown>, assets: unknown, signal: boolean) => {
   if (Array.isArray(assets)) {
     const count = assets.filter((asset) => {

@@ -107,6 +107,7 @@ class MaBandStrategyTest {
       .startDate(START).endDate(START.plusDays(days))
       .investmentAmount(new BigDecimal("1300000"))
       .bandWindow(3).upperRate(new BigDecimal("0.1")).lowerRate(new BigDecimal("0.1"))
+      .executionTiming(ExecutionTiming.SAME_DAY_CLOSE)
       .purchaseFxRate(new BigDecimal("1300"));
   }
 

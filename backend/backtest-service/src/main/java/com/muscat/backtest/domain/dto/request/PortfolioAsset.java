@@ -29,6 +29,13 @@ public record PortfolioAsset(
   Integer taxSaleOrder
 ) {
 
+  // 전략 줄의 빈 체결 시점을 정한 종목 줄
+  public PortfolioAsset withResolvedTiming() {
+    return strategy == null ? this
+      : new PortfolioAsset(symbol, amount, weightPercent, takeProfitRate, stopLossRate, strategy.withResolvedTiming(),
+      taxSaleOrder);
+  }
+
   // 앞뒤 공백을 뺀 대문자 종목 코드
   public String normalizedSymbol() {
     return symbol == null ? null : symbol.trim().toUpperCase(Locale.ROOT);

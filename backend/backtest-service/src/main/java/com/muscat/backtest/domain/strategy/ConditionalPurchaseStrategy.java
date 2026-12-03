@@ -1,5 +1,6 @@
 package com.muscat.backtest.domain.strategy;
 
+import com.muscat.backtest.common.enums.type.ExecutionTiming;
 import com.muscat.commonlib.exception.BusinessException;
 import com.muscat.backtest.domain.calculation.TradeStatsCalculator;
 import com.muscat.backtest.domain.engine.CapitalGainsTaxPayer;
@@ -59,6 +60,8 @@ public class ConditionalPurchaseStrategy implements InvestmentStrategy {
 
   private StrategyResponse runConditional(ConditionalStrategyRequest request) {
     validateConditionalRequest(request);
+    // 빈 체결 시점을 정한 값으로(실행 뒤 저장하는 이력에도 그 값)
+    request.setExecutionTiming(ExecutionTiming.orDefault(request.getExecutionTiming()));
 
     BacktestLogger.setStrategyContext(request.getUserId(), "CONDITIONAL", request.getSymbol());
 

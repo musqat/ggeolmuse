@@ -1,5 +1,6 @@
 package com.muscat.backtest.domain.strategy;
 
+import com.muscat.backtest.common.enums.type.ExecutionTiming;
 import com.muscat.backtest.domain.engine.CapitalGainsTaxPayer;
 import com.muscat.backtest.domain.engine.TradeLedger;
 import com.muscat.backtest.common.enums.type.PriceDirection;
@@ -22,6 +23,9 @@ final class ConditionalRun {
 
   private static final PurchaseDecision NO_BUY = new PurchaseDecision(false, null, "");
 
+  // 닿은 날(계획일)과 그날 정한 몫, 다음 일봉 시가에 팖
+  private record PartOrder(LocalDate signalDate, SaleShare exit) {}
+
   private final ConditionalStrategyRequest request;
   private final CapitalGainsTaxPayer taxPayer;
   private final Set<LocalDate> harvestDates;
@@ -32,6 +36,8 @@ final class ConditionalRun {
   private final CashFirstPurchase sizing;
   private final TakeProfitStopLoss exits;
   private final PartialExits partials;
+  private final boolean nextOpen;
+  private PartOrder partOrder;
 
   // sells: 익절 · 손절 · 트레일링 스탑 · 부분 익절 가운데 하나라도 켰는지
   ConditionalRun(ConditionalStrategyRequest request, CapitalGainsTaxPayer taxPayer, FxRates fxRates,
@@ -47,6 +53,7 @@ final class ConditionalRun {
     this.exits = TakeProfitStopLoss.of(request.getTakeProfitRate(), request.getStopLossRate());
     this.partials = PartialExits.of(request.getTrailingStopRate(), request.getTrailingSellRate(),
       request.getPartialTakeProfits());
+    this.nextOpen = ExecutionTiming.nextDayOpen(request.getExecutionTiming());
   }
 
   // 더 볼 날이 있는지(파는 규칙을 켰으면 새 돈 회차를 다 쓴 뒤에도 끝까지)
@@ -67,16 +74,19 @@ final class ConditionalRun {
     return rounds.span();
   }
 
-  // 쓸 수 있는 일봉 하루: 양도세 → 매도 규칙 → (판 날이 아니면) 조건 매수 → 연말 정리
+  // 쓸 수 있는 일봉 하루: 전날 정한 몫 시가 매도 → 양도세 → 매도 규칙 → (판 날이 아니면) 조건 매수 → 연말 정리
   void day(LocalDate date, OHLCPriceDto priceData, BigDecimal previousClose) {
     BigDecimal close = PriceLookup.effectiveClose(priceData);
+    StrategyTransaction sale = sellPartOrder(date, priceData);
     // 양도세 낼 현금이 모자라면 당일 종가에 모자란 만큼 팔고 냄(하루 매도 한 번에 세지 않고 당일 매수도 봄)
     ledger.sellAndPayTax(taxPayer, request.getTaxSale(), holding, date, close);
-    StrategyTransaction sale = sell(date, priceData, close);
+    if (sale == null) {
+      sale = sell(date, priceData, close);
+    }
     if (sale != null) {
       log.debug("조건부 매도 실행: {} - {} ({}주, 실현 손익 ${})",
         date, sale.getTrigger(), sale.getShares().negate(), sale.getRealizedProfit());
-    } else {
+    } else if (partOrder == null) {
       buyOnCondition(date, priceData, close, previousClose);
     }
     // 당일 사고팔기 뒤 연말 정리
@@ -126,10 +136,29 @@ final class ConditionalRun {
       : ledger.sell(holding, date, date, exit.price(), holding.shares(), holding.cost(), exit.trigger(), null);
   }
 
-  // 당일 종가가 트레일링 스탑이나 부분 익절에 닿으면 정한 몫을 당일 종가에 팖(아니면 null)
+  // 전날 닿은 몫을 오늘 시가에 팖(닿은 뒤 바뀐 원가는 지금 보유 기준, 없으면 null)
+  private StrategyTransaction sellPartOrder(LocalDate date, OHLCPriceDto priceData) {
+    PartOrder due = partOrder;
+    partOrder = null;
+    if (due == null || !holding.held()) {
+      return null;
+    }
+    BigDecimal open = PriceLookup.effectiveOpen(priceData);
+    SaleShare exit = due.exit().rebased(holding.shares(), holding.cost());
+    StrategyTransaction sale = ledger.sell(holding, due.signalDate(), date, open, exit.shares(), exit.cost(),
+      exit.trigger(), null);
+    partials.sold(open);
+    return sale;
+  }
+
+  // 당일 종가가 트레일링 스탑이나 부분 익절에 닿으면 정한 몫을 당일 종가에 팖(다음 거래일 시가면 주문만 걸고 null, 안 닿으면 null)
   private StrategyTransaction partialSale(LocalDate date, BigDecimal close) {
     SaleShare exit = partials.check(close, holding.shares(), holding.cost());
     if (exit == null) {
+      return null;
+    }
+    if (nextOpen) {
+      partOrder = new PartOrder(date, exit);
       return null;
     }
     StrategyTransaction sale = ledger.sell(holding, date, date, close, exit.shares(), exit.cost(), exit.trigger(),

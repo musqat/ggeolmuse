@@ -122,13 +122,14 @@ class PortfolioEngineTest {
 
   // 이동평균 교차(짧은 · 긴 기간)
   private static PortfolioStrategy cross(int shortWindow, int longWindow) {
-    return new PortfolioStrategy(PortfolioStrategyType.MA_CROSS, shortWindow, longWindow, null, null, null, null);
+    return new PortfolioStrategy(PortfolioStrategyType.MA_CROSS, shortWindow, longWindow, null, null, null,
+      ExecutionTiming.SAME_DAY_CLOSE);
   }
 
   // 이동평균 밴드(평균 기간 · 위 · 아래 비율)
   private static PortfolioStrategy band(int window, String upperRate, String lowerRate) {
     return new PortfolioStrategy(PortfolioStrategyType.MA_BAND, null, null, window, new BigDecimal(upperRate),
-      new BigDecimal(lowerRate), null);
+      new BigDecimal(lowerRate), ExecutionTiming.SAME_DAY_CLOSE);
   }
 
   // 시작일 전 3거래일 · 3월 4일 10 달러, 3월 5일 골든 크로스(12.5) · 3월 7일 데드 크로스(7.5)인 짧은 2 · 긴 3 거래일 일봉 앞부분
