@@ -238,6 +238,35 @@ infrastructure:
         limits:
           memory: 256Mi
           cpu: 1000m
+    # 계정마다 SASL/SCRAM-SHA-512 와 토픽 ACL(켜면 인증 없는 접속 · 바깥 리스너를 닫음)
+    sasl:
+      enabled: false
+      # 브로커 자신 · 토픽 작업(super user)과 지표 · 화면(읽기만)
+      adminPasswordKey: KAFKA_PASSWORD_ADMIN
+      monitorPasswordKey: KAFKA_PASSWORD_MONITOR
+      # 서비스 계정(이름 = 앱 이름): 발행 · 구독 토픽(구독 토픽의 .DLT 발행 포함) · 컨슈머 그룹 접두사, 코드와의 대조는 repocheck
+      accounts:
+        user-service:
+          passwordKey: KAFKA_PASSWORD_USER
+          groupPrefix: user-service-
+          produce: [user.account.deleted, user.deleted, user.email.send, user.trade.rejected, user.trade.settled]
+          consume: [trading.dividend.payout, trading.trade.completed, user.email.send]
+        trade-service:
+          passwordKey: KAFKA_PASSWORD_TRADE
+          groupPrefix: trade-service-
+          produce: [trading.dividend.payout, trading.dividend.reconcile, trading.trade.completed]
+          consume: [market.dividend.updated, market.split.detected, trading.dividend.reconcile, user.account.deleted, user.deleted,
+                    user.trade.rejected, user.trade.settled]
+        market-data-service:
+          passwordKey: KAFKA_PASSWORD_MARKET
+          groupPrefix: market-data-
+          produce: [market.asset.created, market.dividend.updated, market.split.detected]
+          consume: [market.asset.created]
+        backtest-service:
+          passwordKey: KAFKA_PASSWORD_BACKTEST
+          groupPrefix: backtest-service-
+          produce: []
+          consume: [user.deleted]
 
   # 브로커 · 토픽 · 소비자 그룹 지표 내보내기
   kafkaExporter:

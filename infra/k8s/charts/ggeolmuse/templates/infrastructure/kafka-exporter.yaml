@@ -49,9 +49,23 @@ spec:
         args:
         - --kafka.server={{ $.Values.global.kafka.bootstrapServers }}
         - --kafka.version={{ .kafkaVersion }}
+        {{- with $.Values.infrastructure.kafka.sasl }}
+        {{- if .enabled }}
+        # 읽기만 하는 monitor 계정(비밀번호는 env 를 인자로 펼침)
+        - --sasl.enabled
+        - --sasl.mechanism=scram-sha512
+        - --sasl.username=monitor
+        - --sasl.password=$(KAFKA_PASSWORD)
+        {{- end }}
+        {{- end }}
         ports:
         - containerPort: {{ .port }}
           name: metrics
+        {{- if $.Values.infrastructure.kafka.sasl.enabled }}
+        env:
+        - name: KAFKA_PASSWORD
+          {{- include "ggeolmuse.secretRef" (dict "Values" $.Values "key" $.Values.infrastructure.kafka.sasl.monitorPasswordKey) | nindent 10 }}
+        {{- end }}
         readinessProbe:
           tcpSocket:
             port: metrics
