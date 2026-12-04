@@ -1,4 +1,4 @@
-# Alertmanager 심장 박동 · critical 문자(웹훅 입구 · 규칙 · 알람)를 가짜 AWS 프로바이더로 확인
+# Alertmanager heartbeat · critical 문자(웹훅 입구 · 규칙 · 알람)를 가짜 AWS 프로바이더로 확인
 mock_provider "aws" {
   mock_data "aws_caller_identity" {
     defaults = { account_id = "123456789012" }
@@ -65,7 +65,7 @@ run "webhook_routes_put_events" {
 
   assert {
     condition     = toset(keys(aws_apigatewayv2_route.alertmanager)) == toset(["heartbeat", "critical"])
-    error_message = "심장 박동 · critical 두 경로"
+    error_message = "heartbeat · critical 두 경로"
   }
 
   assert {
@@ -110,12 +110,12 @@ run "heartbeat_alarm_only_checked_periods" {
       "m1 AWS/Events Invocations ggeolmuse-uptime-check-auth Sum 300",
       "m2 AWS/Events Invocations ggeolmuse-alertmanager-heartbeat Sum 300",
     ])
-    error_message = "사이트 확인 규칙 호출 수와 심장 박동 규칙 호출 수를 5분 합으로"
+    error_message = "사이트 확인 규칙 호출 수와 heartbeat 규칙 호출 수를 5분 합으로"
   }
 
   assert {
     condition     = [for q in aws_cloudwatch_metric_alarm.heartbeat[0].metric_query : q.expression if q.return_data == true] == ["IF(m1 > 0, FILL(m2, 0))"]
-    error_message = "사이트 확인이 있었던 구간에만 심장 박동 수(없으면 0)가 값으로 나옴"
+    error_message = "사이트 확인이 있었던 구간에만 heartbeat 수(없으면 0)가 값으로 나옴"
   }
 
   assert {
@@ -126,7 +126,7 @@ run "heartbeat_alarm_only_checked_periods" {
       aws_cloudwatch_metric_alarm.heartbeat[0].datapoints_to_alarm == 2 &&
       aws_cloudwatch_metric_alarm.heartbeat[0].treat_missing_data == "ignore"
     )
-    error_message = "가동 시간에 10분 연속 심장 박동이 없으면 알람"
+    error_message = "가동 시간에 10분 연속 heartbeat 가 없으면 알람"
   }
 
   assert {

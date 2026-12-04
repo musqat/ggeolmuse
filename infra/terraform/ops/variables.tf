@@ -370,10 +370,10 @@ variable "uptime_check_urls" {
   }
 }
 
-# Alertmanager 심장 박동 · critical 문자 (heartbeat.tf)
+# Alertmanager heartbeat · critical 문자 (heartbeat.tf)
 
 variable "alertmanager_webhook_token" {
-  description = "Alertmanager 웹훅 입구의 경로 토큰(openssl rand -hex 16). 비우거나 사이트 확인이 없으면 입구 · 심장 박동 알람을 만들지 않는다"
+  description = "Alertmanager 웹훅 입구의 경로 토큰(openssl rand -hex 16). 비우거나 사이트 확인이 없으면 입구 · heartbeat 알람을 만들지 않는다"
   type        = string
   default     = ""
   sensitive   = true
@@ -385,7 +385,7 @@ variable "alertmanager_webhook_token" {
 }
 
 variable "critical_sms_number" {
-  description = "critical 알림 · 심장 박동 끊김을 문자로 받을 번호(+82 로 시작하는 국제 형식). 값이 없으면 구독을 만들지 않는다"
+  description = "critical 알림 · heartbeat 끊김을 문자로 받을 번호(+82 로 시작하는 국제 형식). 값이 없으면 구독을 만들지 않는다"
   type        = string
   default     = ""
   sensitive   = true

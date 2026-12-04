@@ -47,6 +47,12 @@
 - 워커 하나가 멈추면 레플리카 둘인 앱은 남은 워커의 하나로 받고, 멈춘 워커에 있던 레플리카는 그 워커가 돌아오면 거기에 다시 뜬다. Redis 같은 한 대짜리
   Deployment 는 1분 뒤 남은 워커로 옮기고, Kafka 같은 한 대짜리 StatefulSet 은 그 워커가 돌아올 때까지 기다린다
 - 노드 셋이 같이 켜질 때 자바 앱 기동이 겹쳐, 자바 앱 기동 검사는 10분까지 기다린다
+- 컨테이너마다 준비 · 생존 검사를 두고, 레플리카 둘 이상인 디플로이먼트마다 PDB 를 둔다(CI 가 운영 렌더로 확인)
+- 이미지는 노드에 있으면 다시 받지 않는다. Docker Hub 는 Secrets Manager 의 읽기 전용 토큰(`DOCKERHUB_USERNAME` · `DOCKERHUB_TOKEN`)으로
+  만든 pull secret `dockerhub` 로 받고, 서드파티 이미지는 digest 로 고정한다. 앱 이미지 태그는 릴리스마다 새 버전이다
+- Keycloak 은 늘리지 않고 한 대씩 교체하고, 파드당 DB 연결은 8 까지다. Keycloak 버전을 올리는 PR 은 `infrastructure.keycloak.strategy` 를
+  `Recreate` 로 바꿔 DB 마이그레이션이 옛 파드와 겹치지 않게 한다
+- ArgoCD 는 Application 의 동기화 실패 · Degraded 를 운영 슬랙으로 알린다(웹훅은 ArgoCD 네임스페이스의 ExternalSecret)
 - 평일 19시 중지 · 스팟 회수로 노드가 꺼질 때 kubelet 이 파드를 60초 안에 먼저 정리한다(뒤 20초는 시스템 중요 파드 몫)
 - 컨트롤 플레인이 멈춰도 떠 있는 파드는 계속 돈다. 배포 · 변경만 멈춘다
 - etcd 는 백업하지 않는다. 컨트롤 플레인을 잃으면 클러스터를 새로 만들고 RDS · git · Secrets Manager 에서 상태를 다시 받는다
@@ -60,7 +66,8 @@ kind 3노드(`kind/`)로 같은 구성을 로컬에 띄워 노드 분산 · Netw
 앱 이미지는 Docker Hub 의 운영 태그를 받는다. 비우는 워커는 Kafka 데이터가 없는 쪽이다(노드 디스크라 Kafka 는 옮겨 가지 못함).
 
 CI 의 `kind.yml` 이 차트 · `kind/` · 부품 · 버전이 바뀐 PR 과 매일 03:00 에 `up.sh` · `check.sh` 를 그대로 돌린다. 이때
-`KIND_PRELOAD=1` 로 차트 이미지를 로그인한 호스트 docker 로 받아 노드에 넣는다(노드가 익명으로 받는 횟수 제한 회피).
+`KIND_PRELOAD=1` 로 앱 이미지를 로그인한 호스트 docker 로 받아 노드에 넣고, digest 로 고정한 이미지는 `DOCKERHUB_USERNAME` ·
+`DOCKERHUB_TOKEN` 으로 만든 pull secret 으로 노드가 받는다(노드가 익명으로 받는 횟수 제한 회피).
 렌더한 매니페스트(기본 · 운영 · kind 값, ArgoCD 묶음, 부품)는 PR 마다 `kubeconform.sh` 가 쿠버네티스 · CRD 스키마로 검사한다.
 
 kind 에서만 다른 값(`values-kind.yaml`)

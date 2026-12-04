@@ -25,6 +25,11 @@
   주소별 CloudWatch 알람이 ALARM 이 되고 슬랙에 실패 · 복구 한 줄씩, SNS 이메일(`alarm_email`)로도 온다. 알람은 확인이 있었던 5분 구간만
   세어 노드가 꺼진 시간에는 상태가 그대로고 알림도 없다(실패한 채 꺼지면 다음 날 첫 확인이 성공할 때 복구 한 줄). 일정이 이벤트를 넣지
   못하면 그룹 알람이 SNS 로 온다. 주소는 `uptime_check_urls`, `slack_webhook_url` 이 비면 만들지 않는다
+- HTTP API + EventBridge 규칙: Alertmanager 웹훅 입구(`heartbeat.tf`). Alertmanager 가 늘 울리는 Watchdog 을 1분마다 보내고, 사이트 확인이
+  도는 5분 구간에 10분 연속 오지 않으면 알람이 SNS 이메일 · 문자 토픽(`ggeolmuse-critical`)으로, 슬랙에 끊김 · 복구 한 줄씩 온다. critical
+  알림은 같은 입구를 거쳐 문자 토픽으로 간다. 입구 경로는 `alertmanager_webhook_token` 아래라 apply 뒤 `alertmanager_webhook_urls` 출력의
+  두 주소를 Secrets Manager 의 `ALERTMANAGER_HEARTBEAT_URL` · `ALERTMANAGER_CRITICAL_URL` 에 넣는다. 입구는 초당 1건으로 막고, 문자 번호는
+  `critical_sms_number`(비면 구독 없음). 토큰이나 사이트 확인이 없으면 만들지 않는다
 
 k8s 클러스터(노드 셋 · 보안 그룹 · 노드 역할)는 이 루트에 없다. 상태를 따로 둔 [`infra/terraform/cluster`](../cluster) 루트에 있다([infra/k8s/README.md](../../k8s/README.md)).
 

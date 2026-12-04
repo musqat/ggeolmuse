@@ -1,6 +1,6 @@
 # Alertmanager 바깥 확인(늘 울리는 Watchdog 을 1분마다 웹훅으로 받아 셈)과 critical 문자
 # 웹훅 입구는 HTTP API → EventBridge, 주소는 토큰 경로라 Secrets Manager 에만(출력 alertmanager_webhook_urls)
-# 사이트 확인이 도는 5분 구간에 10분 연속 심장 박동이 없으면 이메일 · 문자 · 슬랙
+# 사이트 확인이 도는 5분 구간에 10분 연속 heartbeat 가 없으면 이메일 · 문자 · 슬랙
 
 locals {
   # 토큰이 있는지만 민감 표시를 벗김(for_each 키는 경로 이름)
@@ -11,12 +11,12 @@ locals {
   heartbeat_gate_rule = local.heartbeat_enabled ? values(aws_cloudwatch_event_rule.uptime)[0].name : ""
 
   heartbeat_notices = local.heartbeat_enabled ? {
-    down = { state = ["ALARM"], previous = ["OK", "INSUFFICIENT_DATA"], text = "Alertmanager 심장 박동 끊김 · 클러스터 안 알림이 멈췄을 수 있음" }
-    up   = { state = ["OK"], previous = ["ALARM"], text = "Alertmanager 심장 박동 복구" }
+    down = { state = ["ALARM"], previous = ["OK", "INSUFFICIENT_DATA"], text = "Alertmanager heartbeat 끊김 · 클러스터 안 알림이 멈췄을 수 있음" }
+    up   = { state = ["OK"], previous = ["ALARM"], text = "Alertmanager heartbeat 복구" }
   } : {}
 }
 
-# critical 알림 · 심장 박동 끊김을 받는 문자 토픽
+# critical 알림 · heartbeat 끊김을 받는 문자 토픽
 resource "aws_sns_topic" "critical" {
   name = "${var.project_name}-critical"
 
@@ -162,7 +162,7 @@ resource "aws_apigatewayv2_stage" "alertmanager" {
   }
 }
 
-# 심장 박동 규칙의 대상(호출 수가 알람의 값, 하루만 보관)
+# heartbeat 규칙의 대상(호출 수가 알람의 값, 하루만 보관)
 resource "aws_cloudwatch_log_group" "heartbeat" {
   count = local.heartbeat_enabled ? 1 : 0
 
@@ -197,7 +197,7 @@ resource "aws_cloudwatch_event_rule" "alertmanager_heartbeat" {
   count = local.heartbeat_enabled ? 1 : 0
 
   name        = "${var.project_name}-alertmanager-heartbeat"
-  description = "Alertmanager Watchdog 심장 박동"
+  description = "Alertmanager Watchdog heartbeat"
 
   event_pattern = jsonencode({
     source        = [local.heartbeat_source]
@@ -255,17 +255,17 @@ resource "aws_cloudwatch_event_target" "alertmanager_critical" {
   }
 }
 
-# 사이트 확인이 있었던 5분 구간만 값(구간 안 심장 박동 수, 없으면 0), 확인이 없는 시간은 상태 그대로
+# 사이트 확인이 있었던 5분 구간만 값(구간 안 heartbeat 수, 없으면 0), 확인이 없는 시간은 상태 그대로
 resource "aws_cloudwatch_metric_alarm" "heartbeat" {
   count = local.heartbeat_enabled ? 1 : 0
 
   alarm_name        = "${var.project_name}-alertmanager-heartbeat"
-  alarm_description = "Alertmanager 심장 박동 끊김(Prometheus · Alertmanager 멈춤이나 슬랙 전달 경로 장애)"
+  alarm_description = "Alertmanager heartbeat 끊김(Prometheus · Alertmanager 멈춤이나 슬랙 전달 경로 장애)"
 
   metric_query {
     id          = "e1"
     expression  = "IF(m1 > 0, FILL(m2, 0))"
-    label       = "심장 박동 수"
+    label       = "heartbeat 수"
     return_data = true
   }
 
@@ -308,12 +308,12 @@ resource "aws_cloudwatch_metric_alarm" "heartbeat" {
   }
 }
 
-# 심장 박동 알람의 상태 변화 → 기존 슬랙 API Destination(클러스터 안 슬랙 경로와 따로)
+# heartbeat 알람의 상태 변화 → 기존 슬랙 API Destination(클러스터 안 슬랙 경로와 따로)
 resource "aws_cloudwatch_event_rule" "heartbeat_notice" {
   for_each = local.heartbeat_notices
 
   name        = "${var.project_name}-heartbeat-notice-${each.key}"
-  description = "심장 박동 알람 ${join(" · ", each.value.state)}"
+  description = "heartbeat 알람 ${join(" · ", each.value.state)}"
 
   event_pattern = jsonencode({
     source        = ["aws.cloudwatch"]

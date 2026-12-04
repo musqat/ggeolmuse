@@ -1,6 +1,6 @@
 {{- if .Values.monitoring.slack.enabled }}
 # Slack 알림 라우팅(알림마다 대응 문서 링크), 반복은 critical 1시간 · 나머지 4시간, 웹훅은 ggeolmuse-secrets 의 SLACK_WEBHOOK_URL
-# heartbeat 를 켜면 Watchdog 을 1분마다 바깥 심장 박동 입구로, critical 은 문자 입구로도(주소는 ggeolmuse-secrets 의 ALERTMANAGER_*_URL)
+# heartbeat 를 켜면 Watchdog 을 1분마다 바깥 heartbeat 입구로, critical 은 문자 입구로도(주소는 ggeolmuse-secrets 의 ALERTMANAGER_*_URL)
 apiVersion: monitoring.coreos.com/v1alpha1
 kind: AlertmanagerConfig
 metadata:
@@ -26,7 +26,7 @@ spec:
         groupInterval: 1m
         repeatInterval: 1m
       {{- end }}
-      # 차트 보조 알림(늘 울리는 Watchdog · info 억제용 InfoInhibitor), 받는 곳 없음
+      # 차트 보조 알림(heartbeat 를 끄면 Watchdog · info 억제용 InfoInhibitor), 받는 곳 없음
       - receiver: "null"
         matchers:
           - name: alertname
