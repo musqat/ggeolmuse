@@ -23,13 +23,20 @@ probe() {
   kubectl run "np-$1" --rm -i --restart=Never --quiet --image=curlimages/curl:8.11.1 --labels="$2" -- \
     curl -s -o /dev/null -w '%{http_code}' --max-time 3 "$3" 2>/dev/null | tr -dc '0-9'
 }
-for target in user-service=http://user-service:8080/ keycloak=http://keycloak:8080/auth/realms/master; do
+user_url=http://user-service:8080/
+keycloak_url=http://keycloak:8080/auth/realms/master
+for target in user-service="$user_url" keycloak="$keycloak_url"; do
   name="${target%%=*}"; url="${target#*=}"
   c="$(probe "deny-$name" role=probe "$url")"
   [ "${c:-000}" = 000 ] && ok "레이블 없는 파드 → $name 막힘" || bad "레이블 없는 파드 → $name $c"
-  c="$(probe "allow-$name" tier=business-service "$url")"
-  [ "${c:-000}" != 000 ] && ok "업무 서비스 레이블 파드 → $name $c" || bad "업무 서비스 레이블 파드 → $name 막힘"
 done
+# user-service 는 호출 쌍(trade · market-data)만 받음
+c="$(probe allow-user-service app=trade-service,tier=business-service "$user_url")"
+[ "${c:-000}" != 000 ] && ok "trade-service 레이블 파드 → user-service $c" || bad "trade-service 레이블 파드 → user-service 막힘"
+c="$(probe deny-user-service-pair app=backtest-service,tier=business-service "$user_url")"
+[ "${c:-000}" = 000 ] && ok "backtest-service 레이블 파드 → user-service 막힘" || bad "backtest-service 레이블 파드 → user-service $c"
+c="$(probe allow-keycloak tier=business-service "$keycloak_url")"
+[ "${c:-000}" != 000 ] && ok "업무 서비스 레이블 파드 → keycloak $c" || bad "업무 서비스 레이블 파드 → keycloak 막힘"
 
 echo "== 게이트웨이 응답(Envoy 노드 포트)"
 c="$(code /)"; [ "$c" = 200 ] && ok "/ $c" || bad "/ $c"
