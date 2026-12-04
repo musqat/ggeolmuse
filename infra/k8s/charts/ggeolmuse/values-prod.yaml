@@ -85,6 +85,8 @@ infrastructure:
       logSegmentBytes: "536870912"
       # EBS(ext4) 볼륨 맨 위 lost+found 를 파티션으로 읽지 않는 볼륨 안 하위 폴더
       logDirs: /var/lib/kafka/data/logs
+    sasl:
+      enabled: true
     storage:
       data: 10Gi
       storageClassName: gp3

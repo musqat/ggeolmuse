@@ -117,6 +117,10 @@ spec:
               - key: {{ $key }}
                 path: {{ $path }}
               {{- end }}
+              {{- with include "ggeolmuse.kafkaPasswordKey" (dict "Values" $.Values "name" $svc.name) }}
+              - key: {{ . }}
+                path: KAFKA_PASSWORD
+              {{- end }}
         {{- end }}
 {{- end }}
 
@@ -133,6 +137,14 @@ keycloakClientEnv(공개 주소 · 클라이언트 ID) · env
           value: {{ $svc.service.port | quote }}
         - name: SPRING_APPLICATION_NAME
           value: {{ $svc.name | quote }}
+        {{- with include "ggeolmuse.kafkaPasswordKey" (dict "Values" .Values "name" $svc.name) }}
+        - name: KAFKA_USERNAME
+          value: {{ $svc.name | quote }}
+        {{- if not (include "ggeolmuse.secretFiles" $) }}
+        - name: KAFKA_PASSWORD
+          {{- include "ggeolmuse.secretRef" (dict "Values" $.Values "key" .) | nindent 10 }}
+        {{- end }}
+        {{- end }}
         {{- include "ggeolmuse.springEnv" . | nindent 8 }}
         {{- if not (include "ggeolmuse.secretFiles" .) }}
         {{- range $svc.extraSecrets }}

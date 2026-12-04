@@ -57,7 +57,8 @@ ArgoCD — master 의 infra/k8s/charts/ggeolmuse 를 자동 동기화(지운 리
 
 운영 시크릿은 Secrets Manager `ggeolmuse/production` 을 External Secrets 가 `ggeolmuse-secrets` 로 내려준다. 시크릿을 쓰는 파드는
 그중 자기 키만 `/etc/secrets` 파일로 받고 환경변수로는 받지 않는다. Tunnel 자격은 `ggeolmuse/cloudflared` 를 `cloudflared-credentials` 로
-받는다. 앱 파드는 NetworkPolicy 로 노드 IAM 역할(인스턴스 메타데이터)에 닿지 않고, AWS 를 직접 부르는 `db-backup` 만 예외다.
+받는다. 노드 IAM 역할(인스턴스 메타데이터)에는 클러스터 전체 파드가 닿지 않고(Calico 정책, `infra/k8s/addons/imds-deny.yaml`),
+External Secrets · kube-system 과 AWS 를 직접 부르는 `db-backup` 만 예외다.
 
 ## DB 백업
 

@@ -2,6 +2,7 @@ package com.muscat.user.config;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.muscat.messaging.kafka.KafkaConnection;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.lang.reflect.Method;
 import java.util.ArrayList;
@@ -19,6 +20,8 @@ import org.springframework.test.util.ReflectionTestUtils;
 
 @DisplayName("Kafka 클라이언트 지표")
 class KafkaClientMetricsTest {
+
+  private static final KafkaConnection LOCAL_KAFKA = new KafkaConnection("localhost:9092", "", "");
 
   private final SimpleMeterRegistry meterRegistry = new SimpleMeterRegistry();
 
@@ -55,14 +58,12 @@ class KafkaClientMetricsTest {
   }
 
   private KafkaProducerConfig producerConfig() {
-    KafkaProducerConfig config = new KafkaProducerConfig(meterRegistry);
-    ReflectionTestUtils.setField(config, "bootstrapServers", "localhost:9092");
+    KafkaProducerConfig config = new KafkaProducerConfig(meterRegistry, LOCAL_KAFKA);
     return config;
   }
 
   private KafkaConsumerConfig consumerConfig() {
-    KafkaConsumerConfig config = new KafkaConsumerConfig(meterRegistry);
-    ReflectionTestUtils.setField(config, "bootstrapServers", "localhost:9092");
+    KafkaConsumerConfig config = new KafkaConsumerConfig(meterRegistry, LOCAL_KAFKA);
     ReflectionTestUtils.setField(config, "applicationName", "user-service");
     return config;
   }

@@ -17,8 +17,10 @@ k8s_schemas=2bfaff3898a7a4fa4e4760da3d2656211c9b4c71
 crd_schemas=89c736bdde38b5fecd0f8436ec5f3aa3679a3b86
 
 cd "$root/tools"
+# Calico 의 crd.projectcalico.org 자원은 스키마 저장소에 없어 건너뜀(addons/imds-deny.yaml 은 bootstrap_test.sh 가 봄)
 go tool kubeconform -strict -summary -output text \
   -kubernetes-version "$KUBERNETES_VERSION" \
+  -skip crd.projectcalico.org/v1/Tier,crd.projectcalico.org/v1/GlobalNetworkPolicy \
   -schema-location "https://raw.githubusercontent.com/yannh/kubernetes-json-schema/$k8s_schemas/{{.NormalizedKubernetesVersion}}-standalone{{.StrictSuffix}}/{{.ResourceKind}}{{.KindSuffix}}.json" \
   -schema-location "https://raw.githubusercontent.com/datreeio/CRDs-catalog/$crd_schemas/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json" \
   "${files[@]}"

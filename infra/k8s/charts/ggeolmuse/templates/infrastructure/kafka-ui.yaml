@@ -53,6 +53,17 @@ spec:
               value: "{{ .Values.infrastructure.kafkaUi.env.bootstrapServers }}"
             - name: KAFKA_CLUSTERS_0_ZOOKEEPER
               value: "{{ .Values.infrastructure.kafkaUi.env.zookeeper }}"
+            {{- if .Values.infrastructure.kafka.sasl.enabled }}
+            # 읽기만 하는 monitor 계정(JAAS 의 비밀번호는 앱이 env 자리 표시로 채움)
+            - name: KAFKA_PASSWORD
+              {{- include "ggeolmuse.secretRef" (dict "Values" .Values "key" .Values.infrastructure.kafka.sasl.monitorPasswordKey) | nindent 14 }}
+            - name: KAFKA_CLUSTERS_0_PROPERTIES_SECURITY_PROTOCOL
+              value: SASL_PLAINTEXT
+            - name: KAFKA_CLUSTERS_0_PROPERTIES_SASL_MECHANISM
+              value: SCRAM-SHA-512
+            - name: KAFKA_CLUSTERS_0_PROPERTIES_SASL_JAAS_CONFIG
+              value: 'org.apache.kafka.common.security.scram.ScramLoginModule required username="monitor" password="${KAFKA_PASSWORD}";'
+            {{- end }}
             # 토픽 · 메시지 변경 막음(DLT 를 다시 넣을 때만 값으로 끔)
             - name: KAFKA_CLUSTERS_0_READONLY
               value: {{ .Values.infrastructure.kafkaUi.readOnly | quote }}

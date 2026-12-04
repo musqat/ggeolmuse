@@ -1,7 +1,6 @@
 package com.muscat.messaging.kafka;
 
 import io.micrometer.core.instrument.MeterRegistry;
-import java.util.HashMap;
 import java.util.Map;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.kafka.clients.consumer.ConsumerConfig;
@@ -37,9 +36,8 @@ public final class KafkaFactories {
   }
 
   // 문자열 키 · JSON 값, acks=all · 재시도 3 · 멱등 전송(압축 · 배치 값은 서비스가 더함)
-  public static Map<String, Object> producerProps(String bootstrapServers) {
-    Map<String, Object> props = new HashMap<>();
-    props.put(ProducerConfig.BOOTSTRAP_SERVERS_CONFIG, bootstrapServers);
+  public static Map<String, Object> producerProps(KafkaConnection connection) {
+    Map<String, Object> props = connection.props();
     props.put(ProducerConfig.KEY_SERIALIZER_CLASS_CONFIG, StringSerializer.class);
     props.put(ProducerConfig.VALUE_SERIALIZER_CLASS_CONFIG, JacksonJsonSerializer.class);
     props.put(ProducerConfig.ACKS_CONFIG, "all");
@@ -49,9 +47,8 @@ public final class KafkaFactories {
   }
 
   // 수동 커밋 · earliest(값은 타입 헤더 없이 type 으로 읽고, 못 읽으면 리스너 대신 에러 핸들러로)
-  public static Map<String, Object> jsonConsumerProps(String bootstrapServers, String groupId, Class<?> type) {
-    Map<String, Object> props = new HashMap<>();
-    props.put(ConsumerConfig.BOOTSTRAP_SERVERS_CONFIG, bootstrapServers);
+  public static Map<String, Object> jsonConsumerProps(KafkaConnection connection, String groupId, Class<?> type) {
+    Map<String, Object> props = connection.props();
     props.put(ConsumerConfig.GROUP_ID_CONFIG, groupId);
     props.put(ConsumerConfig.ENABLE_AUTO_COMMIT_CONFIG, false);
     props.put(ConsumerConfig.AUTO_OFFSET_RESET_CONFIG, "earliest");
@@ -81,8 +78,8 @@ public final class KafkaFactories {
   }
 
   public static <V> ConsumerFactory<String, V> jsonConsumerFactory(
-    String bootstrapServers, String groupId, Class<V> type, MeterRegistry meterRegistry) {
-    return consumerFactory(jsonConsumerProps(bootstrapServers, groupId, type), meterRegistry);
+    KafkaConnection connection, String groupId, Class<V> type, MeterRegistry meterRegistry) {
+    return consumerFactory(jsonConsumerProps(connection, groupId, type), meterRegistry);
   }
 
   // 처리가 끝난 뒤 리스너가 직접 커밋하는 컨테이너
@@ -97,9 +94,8 @@ public final class KafkaFactories {
   }
 
   // 재시도로 못 살린 메시지를 .DLT 토픽에 넣는 템플릿
-  public static KafkaTemplate<String, Object> dltTemplate(String bootstrapServers, MeterRegistry meterRegistry) {
-    Map<String, Object> props = new HashMap<>();
-    props.put(ProducerConfig.BOOTSTRAP_SERVERS_CONFIG, bootstrapServers);
+  public static KafkaTemplate<String, Object> dltTemplate(KafkaConnection connection, MeterRegistry meterRegistry) {
+    Map<String, Object> props = connection.props();
     props.put(ProducerConfig.KEY_SERIALIZER_CLASS_CONFIG, StringSerializer.class);
     props.put(ProducerConfig.VALUE_SERIALIZER_CLASS_CONFIG, JacksonJsonSerializer.class);
     props.put(ProducerConfig.ACKS_CONFIG, "all");

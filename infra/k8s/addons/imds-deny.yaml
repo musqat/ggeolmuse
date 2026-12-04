@@ -1,0 +1,27 @@
+# 인스턴스 메타데이터(노드 역할 자격)로 가는 파드 통신 차단, External Secrets · kube-system(EBS CSI) · 앱의 db-backup(S3 업로드)만 예외
+# 쿠버네티스 NetworkPolicy 보다 앞 tier 에서 막고 나머지는 다음 tier(앱 차트의 NetworkPolicy)로 넘김
+# Calico API 서버를 두지 않아 crd.projectcalico.org 로 씀(정책 이름은 tier 이름으로 시작)
+apiVersion: crd.projectcalico.org/v1
+kind: Tier
+metadata:
+  name: security
+spec:
+  order: 100
+---
+apiVersion: crd.projectcalico.org/v1
+kind: GlobalNetworkPolicy
+metadata:
+  name: security.deny-instance-metadata
+spec:
+  tier: security
+  order: 10
+  selector: app != 'db-backup'
+  namespaceSelector: projectcalico.org/name not in {"external-secrets", "kube-system"}
+  types:
+    - Egress
+  egress:
+    - action: Deny
+      destination:
+        nets:
+          - 169.254.169.254/32
+    - action: Pass

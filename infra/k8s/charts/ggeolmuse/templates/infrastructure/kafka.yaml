@@ -1,4 +1,5 @@
 {{- if .Values.infrastructure.kafka.enabled }}
+{{- $sasl := .Values.infrastructure.kafka.sasl.enabled }}
 ---
 apiVersion: v1
 kind: Service
@@ -16,6 +17,7 @@ spec:
   selector:
     app: kafka
   clusterIP: None
+{{- if not $sasl }}
 ---
 apiVersion: v1
 kind: Service
@@ -33,6 +35,7 @@ spec:
       nodePort: {{ .Values.infrastructure.kafka.service.external.nodePort }}
   selector:
     app: kafka
+{{- end }}
 ---
 apiVersion: apps/v1
 kind: StatefulSet
@@ -57,26 +60,97 @@ spec:
       {{- with include "ggeolmuse.imagePullSecrets" $ }}
       {{- . | nindent 6 }}
       {{- end }}
+      {{- if $sasl }}
+      # 계정마다 SCRAM 자격을 ZooKeeper 에(브로커 기동 전, 비밀번호가 바뀌면 같이 바꿈)
+      initContainers:
+        - name: scram-users
+          image: {{ .Values.infrastructure.kafka.image }}
+          imagePullPolicy: {{ .Values.global.imagePullPolicy }}
+          command:
+            - bash
+            - -c
+            - |
+              set -eu
+              umask 077
+              ZK={{ .Values.infrastructure.kafka.env.zookeeperConnect }}
+              users='admin:{{ .Values.infrastructure.kafka.sasl.adminPasswordKey }} monitor:{{ .Values.infrastructure.kafka.sasl.monitorPasswordKey }}{{ range $name, $a := .Values.infrastructure.kafka.sasl.accounts }} {{ $name }}:{{ $a.passwordKey }}{{ end }}'
+              for pair in $users; do
+                name=${pair%%:*}
+                # 설정 파일은 괄호 없이 한 줄, 실패 메시지가 값을 되찍어 출력은 모두 버림
+                printf 'SCRAM-SHA-512=iterations=8192,password=%s\n' "$(cat "/etc/secrets/${pair#*:}")" > /tmp/scram.properties
+                until kafka-configs --zookeeper "$ZK" --alter --entity-type users --entity-name "$name" \
+                  --add-config-file /tmp/scram.properties > /dev/null 2>&1; do
+                  echo "SCRAM 계정 $name 넣기 실패 · 5초 뒤 다시(ZooKeeper 대기)"
+                  sleep 5
+                done
+                echo "SCRAM 계정 $name"
+              done
+              rm -f /tmp/scram.properties
+          env:
+            - name: KAFKA_HEAP_OPTS
+              value: "-Xmx128m"
+          resources:
+            {{- toYaml .Values.infrastructure.kafka.topicsInit.resources | nindent 12 }}
+          securityContext:
+            {{- include "ggeolmuse.securityContext" . | nindent 12 }}
+          volumeMounts:
+            - name: kafka-passwords
+              mountPath: /etc/secrets
+              readOnly: true
+            {{- include "ggeolmuse.confluentWritableMounts" . | nindent 12 }}
+      {{- end }}
       containers:
         - name: kafka
           image: {{ .Values.infrastructure.kafka.image }}
           imagePullPolicy: {{ .Values.global.imagePullPolicy }}
+          {{- if $sasl }}
+          # 브로커 사이 접속 계정(admin)의 JAAS 를 비밀번호 파일로 만든 뒤 이미지 기동 스크립트
+          command:
+            - bash
+            - -c
+            - |
+              KAFKA_LISTENER_NAME_INTERNAL_SCRAM___SHA___512_SASL_JAAS_CONFIG="org.apache.kafka.common.security.scram.ScramLoginModule required username=\"admin\" password=\"$(cat /etc/secrets/{{ .Values.infrastructure.kafka.sasl.adminPasswordKey }})\";"
+              export KAFKA_LISTENER_NAME_INTERNAL_SCRAM___SHA___512_SASL_JAAS_CONFIG
+              exec /etc/confluent/docker/run
+          {{- end }}
           ports:
             - containerPort: {{ .Values.infrastructure.kafka.ports.internal }}
               name: internal
+            {{- if not $sasl }}
             - containerPort: {{ .Values.infrastructure.kafka.ports.external }}
               name: external
+            {{- end }}
           env:
             - name: KAFKA_BROKER_ID
               value: "{{ .Values.infrastructure.kafka.env.brokerId }}"
             - name: KAFKA_ZOOKEEPER_CONNECT
               value: "{{ .Values.infrastructure.kafka.env.zookeeperConnect }}"
+            {{- if $sasl }}
+            # 클러스터 안 리스너 하나, 계정 인증 · ACL(없으면 거부), admin 만 모든 권한
+            - name: KAFKA_LISTENERS
+              value: "INTERNAL://0.0.0.0:{{ .Values.infrastructure.kafka.ports.internal }}"
+            - name: KAFKA_ADVERTISED_LISTENERS
+              value: "INTERNAL://kafka-0.kafka.default.svc.cluster.local:{{ .Values.infrastructure.kafka.ports.internal }}"
+            - name: KAFKA_LISTENER_SECURITY_PROTOCOL_MAP
+              value: "INTERNAL:SASL_PLAINTEXT"
+            - name: KAFKA_SASL_ENABLED_MECHANISMS
+              value: SCRAM-SHA-512
+            - name: KAFKA_SASL_MECHANISM_INTER_BROKER_PROTOCOL
+              value: SCRAM-SHA-512
+            - name: KAFKA_AUTHORIZER_CLASS_NAME
+              value: kafka.security.authorizer.AclAuthorizer
+            - name: KAFKA_SUPER_USERS
+              value: "User:admin"
+            - name: KAFKA_ALLOW_EVERYONE_IF_NO_ACL_FOUND
+              value: "false"
+            {{- else }}
             - name: KAFKA_LISTENERS
               value: "INTERNAL://0.0.0.0:{{ .Values.infrastructure.kafka.ports.internal }},OUTSIDE://0.0.0.0:{{ .Values.infrastructure.kafka.ports.external }}"
             - name: KAFKA_ADVERTISED_LISTENERS
               value: "INTERNAL://kafka-0.kafka.default.svc.cluster.local:{{ .Values.infrastructure.kafka.ports.internal }},OUTSIDE://localhost:{{ .Values.infrastructure.kafka.service.external.nodePort }}"
             - name: KAFKA_LISTENER_SECURITY_PROTOCOL_MAP
               value: "INTERNAL:PLAINTEXT,OUTSIDE:PLAINTEXT"
+            {{- end }}
             - name: KAFKA_INTER_BROKER_LISTENER_NAME
               value: "INTERNAL"
             - name: KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR
@@ -109,6 +183,11 @@ spec:
             - name: kafka-data
               mountPath: /var/lib/kafka/data
             {{- include "ggeolmuse.confluentWritableMounts" . | nindent 12 }}
+            {{- if $sasl }}
+            - name: kafka-passwords
+              mountPath: /etc/secrets
+              readOnly: true
+            {{- end }}
           readinessProbe:
             tcpSocket:
               port: {{ .Values.infrastructure.kafka.ports.internal }}
@@ -127,6 +206,16 @@ spec:
         - name: var-lib-kafka
           emptyDir: {}
         {{- include "ggeolmuse.confluentWritableVolumes" . | nindent 8 }}
+        {{- if $sasl }}
+        - name: kafka-passwords
+          secret:
+            secretName: {{ .Values.secrets.name }}
+            items:
+              {{- range splitList " " (include "ggeolmuse.kafkaPasswordKeys" .) }}
+              - key: {{ . }}
+                path: {{ . }}
+              {{- end }}
+        {{- end }}
   volumeClaimTemplates:
     - metadata:
         name: kafka-data

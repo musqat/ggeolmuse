@@ -6,6 +6,8 @@ import com.muscat.messaging.event.StockSplitEvent;
 import com.muscat.messaging.event.TradeRejectedEvent;
 import com.muscat.messaging.event.TradeSettledEvent;
 import com.muscat.messaging.event.UserDeletedEvent;
+import com.muscat.messaging.kafka.KafkaConnection;
+import com.muscat.messaging.kafka.KafkaConnectionConfig;
 import com.muscat.messaging.kafka.KafkaFactories;
 import com.muscat.trade.domain.event.DividendReconcileRequest;
 import io.micrometer.core.instrument.MeterRegistry;
@@ -13,6 +15,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.context.annotation.Import;
 import org.springframework.kafka.annotation.EnableKafka;
 import org.springframework.kafka.config.ConcurrentKafkaListenerContainerFactory;
 import org.springframework.kafka.core.ConsumerFactory;
@@ -22,13 +25,13 @@ import org.springframework.kafka.listener.CommonErrorHandler;
 // Trade 서비스 Kafka 컨슈머 설정
 @EnableKafka
 @Configuration
+@Import(KafkaConnectionConfig.class)
 @RequiredArgsConstructor
 public class KafkaConsumerConfig {
 
   private final MeterRegistry meterRegistry;
+  private final KafkaConnection kafkaConnection;
 
-  @Value("${spring.kafka.bootstrap-servers}")
-  private String bootstrapServers;
 
   @Value("${spring.application.name}")
   private String applicationName;
@@ -116,11 +119,11 @@ public class KafkaConsumerConfig {
    */
   @Bean
   public KafkaTemplate<String, Object> dltKafkaTemplate() {
-    return KafkaFactories.dltTemplate(bootstrapServers, meterRegistry);
+    return KafkaFactories.dltTemplate(kafkaConnection, meterRegistry);
   }
 
   private <T> ConsumerFactory<String, T> consumerFactory(Class<T> type, String groupSuffix) {
-    return KafkaFactories.jsonConsumerFactory(bootstrapServers, applicationName + groupSuffix, type, meterRegistry);
+    return KafkaFactories.jsonConsumerFactory(kafkaConnection, applicationName + groupSuffix, type, meterRegistry);
   }
 
   private CommonErrorHandler kafkaErrorHandler() {

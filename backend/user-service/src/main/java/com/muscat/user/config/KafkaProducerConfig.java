@@ -5,26 +5,28 @@ import com.muscat.messaging.event.EmailSendEvent;
 import com.muscat.messaging.event.TradeRejectedEvent;
 import com.muscat.messaging.event.TradeSettledEvent;
 import com.muscat.messaging.event.UserDeletedEvent;
+import com.muscat.messaging.kafka.KafkaConnection;
+import com.muscat.messaging.kafka.KafkaConnectionConfig;
 import com.muscat.messaging.kafka.KafkaFactories;
 import io.micrometer.core.instrument.MeterRegistry;
 import java.util.Map;
 import lombok.RequiredArgsConstructor;
 import org.apache.kafka.clients.producer.ProducerConfig;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.context.annotation.Import;
 import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.kafka.core.ProducerFactory;
 
 // User 서비스 Kafka 프로듀서 설정
 @Configuration
+@Import(KafkaConnectionConfig.class)
 @RequiredArgsConstructor
 public class KafkaProducerConfig {
 
   private final MeterRegistry meterRegistry;
+  private final KafkaConnection kafkaConnection;
 
-  @Value("${spring.kafka.bootstrap-servers}")
-  private String bootstrapServers;
 
   @Bean
   public ProducerFactory<String, EmailSendEvent> emailEventProducerFactory() {
@@ -77,14 +79,14 @@ public class KafkaProducerConfig {
   }
 
   private Map<String, Object> gzipProps() {
-    Map<String, Object> props = KafkaFactories.producerProps(bootstrapServers);
+    Map<String, Object> props = KafkaFactories.producerProps(kafkaConnection);
     props.put(ProducerConfig.COMPRESSION_TYPE_CONFIG, "gzip");
     return props;
   }
 
   // 브로커를 못 찾으면 5초 안에 실패 (기본 60초)
   private Map<String, Object> fastFailProps() {
-    Map<String, Object> props = KafkaFactories.producerProps(bootstrapServers);
+    Map<String, Object> props = KafkaFactories.producerProps(kafkaConnection);
     props.put(ProducerConfig.MAX_BLOCK_MS_CONFIG, 5000);
     return props;
   }

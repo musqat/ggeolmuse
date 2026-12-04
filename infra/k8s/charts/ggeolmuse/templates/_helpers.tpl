@@ -39,6 +39,22 @@ app.kubernetes.io/instance: {{ .Release.Name }}
 {{- end }}
 
 {{/* ServiceAccount 이름 */}}
+{{/* 앱의 Kafka 계정 비밀번호 키(SASL 을 끄거나 계정이 없으면 빈 값), 인자: Values · name */}}
+{{- define "ggeolmuse.kafkaPasswordKey" -}}
+{{- $k := .Values.infrastructure.kafka -}}
+{{- if and $k.enabled $k.sasl.enabled -}}
+{{- with get $k.sasl.accounts .name }}{{ .passwordKey }}{{ end -}}
+{{- end -}}
+{{- end -}}
+
+{{/* Kafka 의 모든 계정 비밀번호 키(admin · monitor · 서비스) */}}
+{{- define "ggeolmuse.kafkaPasswordKeys" -}}
+{{- $s := .Values.infrastructure.kafka.sasl -}}
+{{- $keys := list $s.adminPasswordKey $s.monitorPasswordKey -}}
+{{- range $name, $a := $s.accounts }}{{ $keys = append $keys $a.passwordKey }}{{ end -}}
+{{- join " " $keys -}}
+{{- end -}}
+
 {{/* Docker Hub pull secret(global.imagePullSecret.name 을 비우면 없음) */}}
 {{- define "ggeolmuse.imagePullSecrets" -}}
 {{- with .Values.global.imagePullSecret.name -}}

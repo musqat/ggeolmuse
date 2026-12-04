@@ -37,11 +37,19 @@ spec:
               RF={{ .Values.infrastructure.kafka.replicas }}
               ALIGN={{ .Values.infrastructure.kafka.topicsInit.alignPartitions }}
 
+              CC=
+              {{- if .Values.infrastructure.kafka.sasl.enabled }}
+              # 토픽 · ACL 작업은 admin 계정(설정 파일은 이 파드의 /tmp 에만)
+              umask 077
+              printf 'security.protocol=SASL_PLAINTEXT\nsasl.mechanism=SCRAM-SHA-512\nsasl.jaas.config=org.apache.kafka.common.security.scram.ScramLoginModule required username="admin" password="%s";\n' \
+                "$(cat /etc/secrets/{{ .Values.infrastructure.kafka.sasl.adminPasswordKey }})" > /tmp/admin.properties
+              CC="--command-config /tmp/admin.properties"
+              {{- end }}
               echo "kafka 대기 30초"
               sleep 30
 
               # 토픽 전체의 현재 상태
-              kafka-topics --describe --bootstrap-server "$BS" > /tmp/current.txt 2>/dev/null || true
+              kafka-topics --describe --bootstrap-server "$BS" $CC > /tmp/current.txt 2>/dev/null || true
 
               created=0
               mismatch=0
@@ -92,7 +100,7 @@ spec:
 
                 if [ -z "$actual" ]; then
                   kafka-topics --create --if-not-exists \
-                    --bootstrap-server "$BS" \
+                    --bootstrap-server "$BS" $CC \
                     --topic "$topic" \
                     --partitions "$partitions" \
                     --replication-factor "$RF" \
@@ -111,7 +119,7 @@ spec:
                   *"retention.ms=$retention"*) ;;
                   *)
                     echo "$topic 보존 $retention 으로 맞춘다"
-                    kafka-configs --alter --bootstrap-server "$BS" \
+                    kafka-configs --alter --bootstrap-server "$BS" $CC \
                       --entity-type topics --entity-name "$topic" \
                       --add-config retention.ms="$retention" > /dev/null
                     retimed=$((retimed + 1))
@@ -124,7 +132,7 @@ spec:
                 mismatch=$((mismatch + 1))
                 if [ "$ALIGN" = "true" ]; then
                   echo "$topic 파티션 $actual -> $partitions"
-                  kafka-topics --alter --bootstrap-server "$BS" \
+                  kafka-topics --alter --bootstrap-server "$BS" $CC \
                     --topic "$topic" --partitions "$partitions"
                 else
                   echo "$topic 파티션 $actual, 선언 $partitions"
@@ -143,12 +151,51 @@ spec:
               if [ -n "$undeclared" ]; then
                 echo "선언에 없는 토픽 $(echo "$undeclared" | wc -l)개(지우지 않음):" $undeclared
               fi
+              {{- with .Values.infrastructure.kafka.sasl }}
+              {{- if .enabled }}
+
+              # 계정마다 허용(값 파일의 accounts, 더하기만 해서 다시 돌려도 같음)
+              acl() {
+                principal=$1
+                shift
+                kafka-acls --bootstrap-server "$BS" $CC --add --allow-principal "User:$principal" "$@" > /dev/null || exit 1
+              }
+              {{- range $name, $a := .accounts }}
+              {{- with $a.produce }}
+              acl {{ $name }} --operation Write{{ range . }} --topic {{ . }}{{ end }}
+              {{- end }}
+              {{- with $a.consume }}
+              acl {{ $name }} --operation Read{{ range . }} --topic {{ . }}{{ end }}
+              acl {{ $name }} --operation Write{{ range . }} --topic {{ . }}.DLT{{ end }}
+              {{- end }}
+              acl {{ $name }} --operation Read --group {{ $a.groupPrefix }} --resource-pattern-type prefixed
+              {{- end }}
+              # 지표 · 화면 계정은 읽기만
+              acl monitor --operation Describe --operation DescribeConfigs --operation Read --topic '*'
+              acl monitor --operation Describe --group '*'
+              acl monitor --operation Describe --operation DescribeConfigs --cluster
+              echo "ACL 계정 {{ len .accounts | add 1 }}"
+              {{- end }}
+              {{- end }}
           resources:
             {{- toYaml .Values.infrastructure.kafka.topicsInit.resources | nindent 12 }}
           securityContext:
             {{- include "ggeolmuse.securityContext" . | nindent 12 }}
           volumeMounts:
             {{- include "ggeolmuse.tmpVolumeMount" . | nindent 12 }}
+            {{- if .Values.infrastructure.kafka.sasl.enabled }}
+            - name: kafka-admin
+              mountPath: /etc/secrets
+              readOnly: true
+            {{- end }}
       volumes:
         {{- include "ggeolmuse.tmpVolume" . | nindent 8 }}
+        {{- if .Values.infrastructure.kafka.sasl.enabled }}
+        - name: kafka-admin
+          secret:
+            secretName: {{ .Values.secrets.name }}
+            items:
+              - key: {{ .Values.infrastructure.kafka.sasl.adminPasswordKey }}
+                path: {{ .Values.infrastructure.kafka.sasl.adminPasswordKey }}
+        {{- end }}
 {{- end }}
