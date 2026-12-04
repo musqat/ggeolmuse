@@ -36,6 +36,13 @@
 #   auth     = "https://ggeolmuse.com/auth/realms/muscathan"
 # }
 
+# 선택 —— Alertmanager 심장 박동 · critical 문자 입구의 경로 토큰(openssl rand -hex 16, 사이트 확인이 있을 때만 만듦)
+#          apply 뒤 terraform output -json alertmanager_webhook_urls 의 두 주소를 Secrets Manager 에
+# alertmanager_webhook_token = ""
+
+# 선택 —— critical 알림 · 심장 박동 끊김을 받을 문자 번호(국제 형식)
+# critical_sms_number = "+821000000000"
+
 # 선택 —— PR 의 읽기 전용 plan 역할(README 의 "PR 의 읽기 전용 plan")
 # ci_plan_role_enabled     = true
 # github_oidc_provider_arn = ""

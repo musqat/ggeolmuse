@@ -369,3 +369,29 @@ variable "uptime_check_urls" {
     error_message = "uptime_check_urls 의 이름은 소문자 · 숫자 · - 만, 주소는 https:// 로 시작하는 값만 받습니다."
   }
 }
+
+# Alertmanager 심장 박동 · critical 문자 (heartbeat.tf)
+
+variable "alertmanager_webhook_token" {
+  description = "Alertmanager 웹훅 입구의 경로 토큰(openssl rand -hex 16). 비우거나 사이트 확인이 없으면 입구 · 심장 박동 알람을 만들지 않는다"
+  type        = string
+  default     = ""
+  sensitive   = true
+
+  validation {
+    condition     = var.alertmanager_webhook_token == "" || can(regex("^[0-9a-f]{32,}$", var.alertmanager_webhook_token))
+    error_message = "alertmanager_webhook_token은 비어 있거나 소문자 16진수 32자 이상이어야 합니다."
+  }
+}
+
+variable "critical_sms_number" {
+  description = "critical 알림 · 심장 박동 끊김을 문자로 받을 번호(+82 로 시작하는 국제 형식). 값이 없으면 구독을 만들지 않는다"
+  type        = string
+  default     = ""
+  sensitive   = true
+
+  validation {
+    condition     = var.critical_sms_number == "" || can(regex("^[+][1-9][0-9]{7,14}$", var.critical_sms_number))
+    error_message = "critical_sms_number는 비어 있거나 + 로 시작하는 국제 형식 번호여야 합니다."
+  }
+}

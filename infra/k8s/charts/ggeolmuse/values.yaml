@@ -629,6 +629,9 @@ monitoring:
     # 웹훅 URL 은 ggeolmuse-secrets 의 SLACK_WEBHOOK_URL
     enabled: false
     channel: "#ggeolmuse-alerts"
+  # Watchdog 심장 박동 · critical 문자를 AWS 입구(ops terraform 의 heartbeat.tf)로, slack 과 같이 켬
+  heartbeat:
+    enabled: false
 
 # 평일 아침 기동 확인(켜기는 환경별, 슬랙 웹훅이 있는 prod 만)
 morningCheck:

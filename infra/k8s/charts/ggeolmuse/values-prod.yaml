@@ -364,3 +364,5 @@ monitoring:
   slack:
     # 웹훅 URL 은 ggeolmuse-secrets 의 SLACK_WEBHOOK_URL
     enabled: true
+  heartbeat:
+    enabled: true
