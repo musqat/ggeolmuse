@@ -1,0 +1,50 @@
+name: kind
+# 앱 차트를 kind 3노드(컨트롤 플레인 1 · 워커 2)에 올려 노드 분산 · NetworkPolicy · 게이트웨이 응답 · 워커 비우기를 확인(infra/k8s/kind)
+on:
+  # CI 가 차트 · kind · 부품이 바뀐 PR 에서 부름(ci-changes 의 kind)
+  workflow_call:
+  workflow_dispatch:
+  # 매일 03:00 KST, master 의 차트 · 운영 이미지 태그
+  schedule:
+    - cron: '0 18 * * *'
+
+permissions:
+  contents: read
+
+jobs:
+  kind:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e # v5
+
+      # versions.env 의 kind 를 받아 고정한 sha256 과 대조
+      - name: kind 받기
+        run: |
+          . infra/k8s/versions.env
+          curl -fsSLo kind "https://kind.sigs.k8s.io/dl/${KIND_VERSION}/kind-linux-amd64"
+          echo "${KIND_SHA256_LINUX_AMD64}  kind" | sha256sum -c -
+          sudo install -m 0755 kind /usr/local/bin/kind
+
+      # 익명 받기 횟수 제한(429) 회피용 읽기 전용 토큰(차트 이미지는 이 로그인으로 받아 노드에 넣음)
+      - name: Docker Hub 로그인
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      - name: 올리기
+        env:
+          KIND_PRELOAD: '1'
+        run: bash infra/k8s/kind/up.sh
+
+      - name: 확인
+        run: bash infra/k8s/kind/check.sh
+
+      - name: 실패하면 파드 · 이벤트
+        if: failure()
+        run: |
+          kubectl get nodes -o wide || true
+          kubectl get pods -A -o wide || true
+          kubectl get events -A --sort-by=.lastTimestamp | tail -60 || true

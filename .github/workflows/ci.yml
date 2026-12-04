@@ -24,6 +24,7 @@ jobs:
       frontend: ${{ steps.pick.outputs.frontend }}
       chat: ${{ steps.pick.outputs.chat }}
       e2e: ${{ steps.pick.outputs.e2e }}
+      kind: ${{ steps.pick.outputs.kind }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -795,6 +796,13 @@ jobs:
         working-directory: infra/compose
         run: docker compose down -v
 
+  # 차트 · kind · 부품이 바뀐 PR 은 kind 3노드에 올려 봄(master 는 kind.yml 의 야간 실행)
+  kind:
+    needs: changes
+    if: needs.changes.outputs.kind == 'true'
+    uses: ./.github/workflows/kind.yml
+    secrets: inherit
+
   # 모든 잡 결과 모음(머지 필수 검사, 바뀐 것이 없어 건너뛴 잡은 통과)
   ci-result:
     runs-on: ubuntu-latest
@@ -811,6 +819,7 @@ jobs:
       - tools
       - node-scripts
       - terraform
+      - kind
     if: always()
     steps:
       - name: 실패하거나 취소된 잡이 있으면 실패
