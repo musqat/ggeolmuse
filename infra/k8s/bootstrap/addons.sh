@@ -38,6 +38,7 @@ wait_for 300 crd installations.operator.tigera.io
 kubectl apply -f "$root/infra/k8s/addons/calico.yaml"
 wait_for 600 tigerastatus calico
 kubectl wait --for=condition=Available tigerastatus/calico --timeout=10m
+kubectl apply -f "$root/infra/k8s/addons/imds-deny.yaml"
 kubectl wait --for=condition=Ready nodes --all --timeout=10m
 
 echo "metrics-server ${METRICS_SERVER_CHART}"

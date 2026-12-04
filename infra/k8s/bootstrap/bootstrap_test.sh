@@ -22,4 +22,16 @@ check "sudo kubectl 줄임말 k" 'grep -q "/usr/local/bin/k" "$here/control-plan
 check "grafana-admin 은 없을 때만 만듦" 'grep -q "get secret grafana-admin" "$here/addons.sh"'
 check "EC2 이름표로 노드 레이블" 'grep -q "node-labels=ggeolmuse.io/node=" "$here/node-prep.sh"'
 
+# 인스턴스 메타데이터(노드 역할 자격) 차단은 클러스터 전체, External Secrets · kube-system(EBS CSI) · db-backup 만 예외(imds 는 check 의 eval 이 읽음)
+# shellcheck disable=SC2034
+imds="$here/../addons/imds-deny.yaml"
+check "IMDS 차단 정책이 앞 tier 에서 169.254.169.254 를 막고 나머지는 다음 tier 로" \
+  'grep -q "^  name: security$" "$imds" && grep -q "169.254.169.254/32" "$imds" && grep -q "action: Pass" "$imds"'
+check "IMDS 예외 네임스페이스는 external-secrets · kube-system 둘뿐" \
+  'grep -q "namespaceSelector: projectcalico.org/name not in {\"external-secrets\", \"kube-system\"}$" "$imds"'
+check "앱의 db-backup(노드 역할로 S3 에 올림)만 IMDS 차단에서 빠짐" \
+  'grep -q "^  selector: app != .db-backup.$" "$imds"'
+check "Calico 가 준비된 뒤 IMDS 차단을 적용" \
+  'awk "/tigerastatus\/calico/{c=NR} /imds-deny.yaml/{i=NR} END{exit !(c && i > c)}" "$here/addons.sh"'
+
 exit "$fail"
