@@ -16,7 +16,6 @@ spec:
   template:
     metadata:
       labels:
-        app: {{ .Values.services.chatService.name }}
         {{- include "ggeolmuse.serviceLabels" (dict "name" .Values.services.chatService.name "tier" .Values.services.chatService.labels.tier) | nindent 8 }}
     spec:
       securityContext:

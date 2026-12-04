@@ -20,7 +20,8 @@
 | `bootstrap/control-plane.sh` · `kubeadm-config.yaml` | 컨트롤 플레인 만들기, 워커 join 명령 출력 |
 | `bootstrap/addons.sh` | 부품 설치(Calico · metrics-server, kind 면 Envoy Gateway, AWS 면 EBS CSI · External Secrets · ArgoCD) |
 | `addons/` | Calico · GatewayClass · gp3 저장 클래스 값 |
-| `kind/` | 로컬 3노드 올리기 · 확인 · 지우기 |
+| `kind/` | 로컬 · CI 3노드 올리기 · 확인 · 지우기 |
+| `kubeconform.sh` | 렌더한 매니페스트를 쿠버네티스 · CRD 스키마로 검사(스키마 저장소 커밋 고정) |
 | `argocd/apps` · `argocd/root.yaml` | ArgoCD 가 맞추는 Application 목록(앱 · 모니터링 셋 · ArgoCD 자신, kind 는 `values-kind.yaml` 도) |
 | `charts/ggeolmuse` | 앱 Helm 차트(운영 `values-prod.yaml`, kind 는 그 위에 `values-kind.yaml`) |
 | `monitoring/` | Prometheus · Loki · Tempo 값(차트마다 하나), 알림 규칙 테스트 · 알림 대응 문서 |
@@ -56,7 +57,11 @@
 ## 로컬 kind 3노드
 
 kind 3노드(`kind/`)로 같은 구성을 로컬에 띄워 노드 분산 · NetworkPolicy · 게이트웨이 응답 · 워커 하나를 비웠을 때의 응답을 본다.
-앱 이미지는 Docker Hub 의 운영 태그를 받는다.
+앱 이미지는 Docker Hub 의 운영 태그를 받는다. 비우는 워커는 Kafka 데이터가 없는 쪽이다(노드 디스크라 Kafka 는 옮겨 가지 못함).
+
+CI 의 `kind.yml` 이 차트 · `kind/` · 부품 · 버전이 바뀐 PR 과 매일 03:00 에 `up.sh` · `check.sh` 를 그대로 돌린다. 이때
+`KIND_PRELOAD=1` 로 차트 이미지를 로그인한 호스트 docker 로 받아 노드에 넣는다(노드가 익명으로 받는 횟수 제한 회피).
+렌더한 매니페스트(기본 · 운영 · kind 값, ArgoCD 묶음, 부품)는 PR 마다 `kubeconform.sh` 가 쿠버네티스 · CRD 스키마로 검사한다.
 
 kind 에서만 다른 값(`values-kind.yaml`)
 

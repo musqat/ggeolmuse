@@ -18,6 +18,23 @@ if ! kind get clusters | grep -qx "$cluster"; then
 fi
 kubectl config use-context "kind-$cluster"
 
+v="$root/infra/k8s/charts/ggeolmuse"
+# KIND_PRELOAD=1 이면 차트 이미지를 호스트 docker(로그인한 계정)로 받아 노드에 넣음(노드가 익명으로 받는 횟수 제한 회피, CI)
+# digest 로 고정한 이미지는 넣으면 containerd 이름이 어긋나 컨테이너가 안 떠서 노드가 직접 받음
+if [ "${KIND_PRELOAD:-}" = 1 ]; then
+  mapfile -t images < <(helm template ggeolmuse "$v" -f "$v/values-prod.yaml" -f "$v/values-kind.yaml" \
+    | sed -nE 's/^[[:space:]]+(- )?image:[[:space:]]*"?([^"[:space:]]+)"?.*/\2/p' | grep -v '@' | sort -u)
+  platform="linux/$(docker version -f '{{.Server.Arch}}')"
+  for image in "${images[@]}"; do
+    docker pull -q --platform "$platform" "$image" >/dev/null
+  done
+  # 한 플랫폼만 묶음(여러 플랫폼 목록을 그대로 넘기면 containerd 저장소의 docker 에서 빠진 층으로 실패)
+  archive="$(mktemp)"
+  docker save --platform "$platform" -o "$archive" "${images[@]}"
+  kind load image-archive --name "$cluster" "$archive"
+  rm -f "$archive"
+fi
+
 bash "$root/infra/k8s/bootstrap/addons.sh" kind
 
 # 테스트용 값(화면 · 로그에 찍지 않음)
@@ -66,7 +83,6 @@ fi
 kubectl apply -f "$here/postgres.yaml"
 kubectl rollout status deployment/postgres --timeout=5m
 
-v="$root/infra/k8s/charts/ggeolmuse"
 helm upgrade --install ggeolmuse "$v" \
   -f "$v/values-prod.yaml" -f "$v/values-kind.yaml" \
   --wait --timeout 30m

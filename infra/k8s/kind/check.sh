@@ -36,9 +36,17 @@ c="$(code /)"; [ "$c" = 200 ] && ok "/ $c" || bad "/ $c"
 c="$(code /api/market/price/AAPL)"; [ "$c" != 000 ] && [ "$c" -lt 500 ] && ok "/api/market/price/AAPL $c" || bad "/api/market/price/AAPL $c"
 
 echo "== 워커 하나 비우기(PDB 로 앱이 남는지)"
-worker="$(kubectl get pods -l app=gateway-server -o jsonpath='{.items[0].spec.nodeName}')"
+# Kafka 데이터가 없는 워커(노드 디스크 볼륨이라 Kafka 를 옮기면 그 노드가 돌아올 때까지 안 뜨고, 그 사이 새 파드가 PDB 를 막음)
+kafka_node="$(kubectl get pod kafka-0 -o jsonpath='{.spec.nodeName}')"
+worker="$(kubectl get nodes -l '!node-role.kubernetes.io/control-plane' -o name | sed 's#^node/##' | grep -vx "$kafka_node" | head -1)"
 log="$(mktemp)"
-( while :; do [ "$(code /)" = 200 ] || echo x; sleep 1; done ) > "$log" &
+# 연결 실패(000)는 바로 한 번 더 물어 둘 다 실패면 셈(호스트 포트 넘김의 일시 끊김), 응답 코드가 온 실패는 바로 셈
+( while :; do
+    c="$(code /)"
+    [ "$c" = 000 ] && c="$(code /)"
+    [ "$c" = 200 ] || echo "$(date +%T) $c"
+    sleep 1
+  done ) > "$log" &
 watcher=$!
 kubectl drain "$worker" --ignore-daemonsets --delete-emptydir-data --timeout=10m >/dev/null
 for a in "${apps[@]}"; do
@@ -46,8 +54,9 @@ for a in "${apps[@]}"; do
   [ "${ready:-0}" -ge 1 ] && ok "$worker 비운 뒤 $a 준비 ${ready}" || bad "$worker 비운 뒤 $a 준비 ${ready:-0}"
 done
 kill "$watcher" 2>/dev/null
-errors="$(grep -c x "$log")"; rm -f "$log"
-[ "$errors" -eq 0 ] && ok "비우는 동안 / 실패 0" || bad "비우는 동안 / 실패 $errors"
+errors="$(grep -c . "$log")"
+[ "$errors" -eq 0 ] && ok "비우는 동안 / 실패 0" || bad "비우는 동안 / 실패 $errors($(tr '\n' ' ' < "$log"))"
+rm -f "$log"
 kubectl uncordon "$worker" >/dev/null
 echo "($worker 다시 받음. 노드 디스크 볼륨을 쓰는 Kafka · Zookeeper 는 그 노드로 돌아와야 뜸)"
 

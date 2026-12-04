@@ -24,6 +24,7 @@ jobs:
       frontend: ${{ steps.pick.outputs.frontend }}
       chat: ${{ steps.pick.outputs.chat }}
       e2e: ${{ steps.pick.outputs.e2e }}
+      kind: ${{ steps.pick.outputs.kind }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -349,6 +350,14 @@ jobs:
       - name: 운영 값으로 렌더
         run: helm template ggeolmuse infra/k8s/charts/ggeolmuse -f infra/k8s/charts/ggeolmuse/values-prod.yaml > rendered-k8s.yaml
 
+      # 기본 · 운영 · kind 값 렌더와 ArgoCD 묶음 · 부품 매니페스트를 쿠버네티스 · CRD 스키마로 검사(없는 칸 · 타입 · 키 중복)
+      - name: kubeconform 매니페스트 검사
+        run: |
+          helm template ggeolmuse infra/k8s/charts/ggeolmuse > rendered-default.yaml
+          helm template ggeolmuse infra/k8s/charts/ggeolmuse -f infra/k8s/charts/ggeolmuse/values-prod.yaml             -f infra/k8s/charts/ggeolmuse/values-kind.yaml > rendered-kind.yaml
+          helm template apps infra/k8s/argocd/apps > rendered-argocd-apps.yaml
+          bash infra/k8s/kubeconform.sh rendered-default.yaml rendered-k8s.yaml rendered-kind.yaml rendered-argocd-apps.yaml             infra/k8s/argocd/root.yaml infra/k8s/kind/postgres.yaml infra/k8s/addons/*.yaml
+
       # EBS(ext4) 볼륨 맨 위 lost+found 를 피하는 Kafka 데이터 하위 폴더 확인
       - name: 멀티 노드 Kafka 데이터 폴더
         run: |
@@ -576,7 +585,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - name: shellcheck · 테스트
         run: |
-          shellcheck -x -P SCRIPTDIR -S warning infra/k8s/bootstrap/*.sh infra/k8s/kind/*.sh
+          shellcheck -x -P SCRIPTDIR -S warning infra/k8s/bootstrap/*.sh infra/k8s/kind/*.sh infra/k8s/kubeconform.sh
           bash infra/k8s/bootstrap/bootstrap_test.sh
 
   # terraform 형식 · 문법 · 가짜 프로바이더 테스트(AWS 에 닿지 않음, 운영 루트와 멀티 노드 루트)
@@ -787,6 +796,13 @@ jobs:
         working-directory: infra/compose
         run: docker compose down -v
 
+  # 차트 · kind · 부품이 바뀐 PR 은 kind 3노드에 올려 봄(master 는 kind.yml 의 야간 실행)
+  kind:
+    needs: changes
+    if: needs.changes.outputs.kind == 'true'
+    uses: ./.github/workflows/kind.yml
+    secrets: inherit
+
   # 모든 잡 결과 모음(머지 필수 검사, 바뀐 것이 없어 건너뛴 잡은 통과)
   ci-result:
     runs-on: ubuntu-latest
@@ -803,6 +819,7 @@ jobs:
       - tools
       - node-scripts
       - terraform
+      - kind
     if: always()
     steps:
       - name: 실패하거나 취소된 잡이 있으면 실패

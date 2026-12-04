@@ -129,3 +129,30 @@ func TestChangedFiles(t *testing.T) {
 		t.Fatalf("고른 것 %+v", got)
 	}
 }
+
+// kind 3노드 올려 보기는 PR 에서 차트 · kind · 부품 · 그 워크플로가 바뀔 때만(push 는 야간 실행이 맡음)
+func TestKindCheck(t *testing.T) {
+	cases := []struct {
+		name  string
+		push  bool
+		files []string
+		want  bool
+	}{
+		{"push: 안 함", true, nil, false},
+		{"앱 차트 값: 함", false, []string{"infra/k8s/charts/ggeolmuse/values-prod.yaml"}, true},
+		{"차트 템플릿: 함", false, []string{"infra/k8s/charts/ggeolmuse/templates/pdb.yaml"}, true},
+		{"kind 스크립트: 함", false, []string{"infra/k8s/kind/check.sh"}, true},
+		{"부품 설치 · 매니페스트 · 버전: 함", false, []string{"infra/k8s/bootstrap/addons.sh", "infra/k8s/addons/calico.yaml", "infra/k8s/versions.env"}, true},
+		{"kind 워크플로: 함", false, []string{".github/workflows/kind.yml"}, true},
+		{"ArgoCD 묶음 · 모니터링 값: 안 함", false, []string{"infra/k8s/argocd/apps/values.yaml", "infra/k8s/monitoring/prometheus-values.yaml"}, false},
+		{"CI 설정 · 서비스 코드: 안 함", false, []string{".github/workflows/ci.yml", "backend/user-service/A.java"}, false},
+		{"노드 부트스트랩: 안 함", false, []string{"infra/k8s/bootstrap/kubeadm-config.yaml"}, false},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			if got := kindCheck(c.push, c.files); got != c.want {
+				t.Fatalf("kind %t, 기대 %t", got, c.want)
+			}
+		})
+	}
+}
