@@ -1,5 +1,6 @@
 {{- if .Values.monitoring.slack.enabled }}
 # Slack 알림 라우팅(알림마다 대응 문서 링크), 반복은 critical 1시간 · 나머지 4시간, 웹훅은 ggeolmuse-secrets 의 SLACK_WEBHOOK_URL
+# heartbeat 를 켜면 Watchdog 을 1분마다 바깥 heartbeat 입구로, critical 은 문자 입구로도(주소는 ggeolmuse-secrets 의 ALERTMANAGER_*_URL)
 apiVersion: monitoring.coreos.com/v1alpha1
 kind: AlertmanagerConfig
 metadata:
@@ -15,7 +16,17 @@ spec:
     groupInterval: 5m
     repeatInterval: 4h
     routes:
-      # 차트 보조 알림(늘 울리는 Watchdog · info 억제용 InfoInhibitor), 받는 곳 없음
+      {{- if .Values.monitoring.heartbeat.enabled }}
+      # 늘 울리는 Watchdog(끊기면 AWS 알람)
+      - receiver: heartbeat
+        matchers:
+          - name: alertname
+            value: Watchdog
+        groupWait: 0s
+        groupInterval: 1m
+        repeatInterval: 1m
+      {{- end }}
+      # 차트 보조 알림(heartbeat 를 끄면 Watchdog · info 억제용 InfoInhibitor), 받는 곳 없음
       - receiver: "null"
         matchers:
           - name: alertname
@@ -33,6 +44,14 @@ spec:
         repeatInterval: 1h
   receivers:
     - name: "null"
+    {{- if .Values.monitoring.heartbeat.enabled }}
+    - name: heartbeat
+      webhookConfigs:
+        - urlSecret:
+            name: ggeolmuse-secrets
+            key: ALERTMANAGER_HEARTBEAT_URL
+          sendResolved: false
+    {{- end }}
     - name: slack-critical
       slackConfigs:
         - apiURL:
@@ -48,6 +67,14 @@ spec:
             {{ `{{ .Annotations.description }}` }}
             {{ `{{ if .Annotations.runbook_url }}<{{ .Annotations.runbook_url }}|대응 문서>{{ end }}` }}
             {{ `{{ end }}` }}
+      {{- if .Values.monitoring.heartbeat.enabled }}
+      # 울릴 때만 문자
+      webhookConfigs:
+        - urlSecret:
+            name: ggeolmuse-secrets
+            key: ALERTMANAGER_CRITICAL_URL
+          sendResolved: false
+      {{- end }}
     - name: slack-warning
       slackConfigs:
         - apiURL:

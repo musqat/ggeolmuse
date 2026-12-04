@@ -1,6 +1,8 @@
 # 운영 값(kubeadm 멀티 노드 클러스터, 나머지는 values.yaml 에서 deep merge)
 # CPU 요청은 쉴 때 사용량(파드당 10 ~ 40m)에 여유를 둔 값, 기동 때 몰리는 CPU 는 한도까지 씀(워커 하나가 멈추면 Kafka 같은 하나짜리가 옮겨 갈 자리)
 global:
+  imagePullSecret:
+    name: dockerhub
   domain: ggeolmuse.com
   authDomain: ggeolmuse.com
   springProfiles: prod
@@ -361,4 +363,6 @@ monitoring:
     enabled: true
   slack:
     # 웹훅 URL 은 ggeolmuse-secrets 의 SLACK_WEBHOOK_URL
+    enabled: true
+  heartbeat:
     enabled: true

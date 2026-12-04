@@ -372,12 +372,20 @@ jobs:
             --show-only templates/infrastructure/kafka-exporter.yaml | grep -A1 'initContainers:' | grep -q 'name: wait-for-kafka' \
             || { echo "::error::kafka-exporter 에 Kafka 를 기다리는 init 컨테이너(wait-for-kafka)가 없음"; exit 1; }
 
-      # 노드 하나를 잃어도 로그인이 이어지는 Keycloak 두 대와 캐시 클러스터 포트 확인
+      # 노드 하나를 잃어도 로그인이 이어지는 Keycloak 두 대 · 한 대씩 교체 · DB 연결 상한과 캐시 클러스터 포트 확인
       - name: 멀티 노드 Keycloak
         run: |
           helm template ggeolmuse infra/k8s/charts/ggeolmuse -f infra/k8s/charts/ggeolmuse/values-prod.yaml \
-            --show-only templates/infrastructure/keycloak.yaml | grep -q '^  replicas: 2$' \
-            || { echo "::error::운영 Keycloak 이 두 대가 아님"; exit 1; }
+            --show-only templates/infrastructure/keycloak.yaml > rendered-keycloak.yaml
+          grep -q '^  replicas: 2$' rendered-keycloak.yaml || { echo "::error::운영 Keycloak 이 두 대가 아님"; exit 1; }
+          grep -A4 '^  strategy:' rendered-keycloak.yaml | grep -q 'maxSurge: 0$' \
+            || { echo "::error::운영 Keycloak 이 한 대씩(늘리지 않고) 교체하지 않음"; exit 1; }
+          pool=$(grep -A1 'name: KC_DB_POOL_MAX_SIZE$' rendered-keycloak.yaml | awk -F'"' '/value:/{print $2}')
+          echo "Keycloak 파드당 DB 연결 상한 ${pool:-없음}"
+          if [ -z "$pool" ] || [ "$pool" -gt 10 ]; then
+            echo "::error::Keycloak DB 연결 상한이 없거나 10 을 넘음(두 대 · 앱 풀 합과 RDS 연결 알람 기준)"
+            exit 1
+          fi
           helm template ggeolmuse infra/k8s/charts/ggeolmuse -f infra/k8s/charts/ggeolmuse/values-prod.yaml \
             --show-only templates/networkpolicy.yaml | grep -q 'port: 7800$' \
             || { echo "::error::Keycloak 캐시 클러스터 포트(7800) 정책 없음"; exit 1; }
@@ -404,6 +412,33 @@ jobs:
           echo "앱 CPU 요청 합계 ${total}m"
           if [ "$total" -gt 1600 ]; then
             echo "::error::앱 CPU 요청 합계 ${total}m 가 상한 1600m 를 넘음"
+            exit 1
+          fi
+
+      # 파드 템플릿마다 Docker Hub pull secret(노드가 익명으로 받는 횟수 제한 회피)
+      - name: 파드마다 이미지 pull secret
+        run: |
+          pods=$(grep -cE '^ +containers:$' rendered-k8s.yaml)
+          secrets=$(grep -cE '^ +imagePullSecrets:$' rendered-k8s.yaml)
+          echo "파드 템플릿 $pods · pull secret $secrets"
+          if [ "$pods" -ne "$secrets" ]; then
+            echo "::error::pull secret 없는 파드 템플릿이 있음(ggeolmuse.imagePullSecrets)"
+            exit 1
+          fi
+
+      # 레플리카 둘 이상 Deployment 마다 같은 이름 PodDisruptionBudget(노드 비우기 · 교체 때 한 대는 남김)
+      - name: 레플리카 둘 이상 워크로드의 PDB
+        run: |
+          missing=$(awk '
+            /^---/ { flush(); k = ""; n = ""; r = 1 }
+            /^kind: / { k = $2 }
+            /^  name: / && n == "" { n = $2 }
+            /^  replicas: / { r = $2 }
+            END { flush(); for (d in multi) if (!(d in pdb)) print d }
+            function flush() { if (k == "Deployment" && r > 1) multi[n] = 1; if (k == "PodDisruptionBudget") pdb[n] = 1 }
+          ' rendered-k8s.yaml | sort)
+          if [ -n "$missing" ]; then
+            echo "::error::PodDisruptionBudget 없는 레플리카 둘 이상 Deployment: $missing"
             exit 1
           fi
 
@@ -473,7 +508,27 @@ jobs:
             done
           done
 
-      # ArgoCD 가 고정한 kube-prometheus-stack 렌더에 꺼 둔 차트 기본 알림은 없고 크래시 반복 · 배포 멈춤은 있는지, 노드 · 파드 · StatefulSet 준비 알림은 30분 기준인지, 운영 슬랙에서 info 는 받는 곳 없는지
+      # ArgoCD 차트 렌더에 동기화 실패 · Degraded 슬랙 알림과 그 웹훅을 Secrets Manager 에서 받는 ExternalSecret 이 있는지
+      - name: ArgoCD 알림 렌더 · 검사
+        run: |
+          version=$(awk '/chart: argo-cd/{f=1} f && /version:/{print $2; exit}' infra/k8s/argocd/apps/values.yaml)
+          helm template argocd argo-cd --repo https://argoproj.github.io/argo-helm --version "$version" -n argocd \
+            -f infra/k8s/argocd/values-argocd.yaml > rendered-argocd.yaml
+          cm=$(awk '/^kind: ConfigMap$/{k=1} k && /^  name: argocd-notifications-cm$/{p=1} /^---/{k=0; p=0} p' rendered-argocd.yaml)
+          for want in 'trigger.on-sync-failed:' 'trigger.on-health-degraded:' 'service.webhook.slack:' '- on-sync-failed' '- on-health-degraded'; do
+            grep -qF -- "$want" <<<"$cm" || { echo "::error::argocd-notifications-cm 에 $want 없음"; exit 1; }
+          done
+          es=$(awk '/^kind: ExternalSecret$/{p=1} /^---/{p=0} p' rendered-argocd.yaml)
+          if ! grep -q 'name: argocd-notifications-secret$' <<<"$es" || ! grep -q 'property: SLACK_WEBHOOK_URL$' <<<"$es"; then
+            echo "::error::argocd-notifications-secret 을 만드는 ExternalSecret 없음"
+            exit 1
+          fi
+          if awk '/^kind: Secret$/{k=1} /^---/{k=0} k' rendered-argocd.yaml | grep -q 'name: argocd-notifications-secret$'; then
+            echo "::error::차트가 빈 argocd-notifications-secret 을 만들어 ExternalSecret 과 겹침"
+            exit 1
+          fi
+
+      # ArgoCD 가 고정한 kube-prometheus-stack 렌더에 꺼 둔 차트 기본 알림은 없고 크래시 반복 · 배포 멈춤은 있는지, 노드 · 파드 · StatefulSet 준비 알림은 30분 기준인지, 운영 슬랙에서 info 는 받는 곳 없는지, Watchdog 은 바깥 heartbeat · critical 은 문자 웹훅으로도 가는지
       - name: 모니터링 차트 기본 알림 렌더 · 검사
         run: |
           version=$(awk '/chart: kube-prometheus-stack/{f=1} f && /version:/{print $2; exit}' infra/k8s/argocd/apps/values.yaml)
@@ -497,8 +552,13 @@ jobs:
             --show-only templates/monitoring/alertmanagerconfig.yaml > rendered-amc.yaml
           grep -A3 'receiver: "null"' rendered-amc.yaml | grep -q 'value: info$' \
             || { echo "::error::info 알림이 받는 곳 없는 경로로 가지 않음"; exit 1; }
-          grep -A4 'receiver: "null"' rendered-amc.yaml | grep -q 'value: Watchdog|InfoInhibitor$' \
-            || { echo "::error::Watchdog · InfoInhibitor 가 받는 곳 없는 경로로 가지 않음"; exit 1; }
+          grep -A4 'receiver: "null"' rendered-amc.yaml | grep -q 'InfoInhibitor$' \
+            || { echo "::error::InfoInhibitor 가 받는 곳 없는 경로로 가지 않음"; exit 1; }
+          grep -A6 'receiver: heartbeat$' rendered-amc.yaml | grep -q 'value: Watchdog$' \
+            || { echo "::error::Watchdog 이 바깥 heartbeat 경로로 가지 않음"; exit 1; }
+          for key in ALERTMANAGER_HEARTBEAT_URL ALERTMANAGER_CRITICAL_URL; do
+            grep -q "key: $key\$" rendered-amc.yaml || { echo "::error::Alertmanager 웹훅 $key 없음"; exit 1; }
+          done
 
       # 아침 기동 확인 스크립트를 가짜 curl 로(Prometheus 연결 실패 뒤 대기 · 연결 안 됨 · 지표 없음 문구)
       - name: 아침 기동 확인 스크립트 테스트
@@ -517,6 +577,11 @@ jobs:
           go run ./cmd/keycloak-check ../rendered-k8s.yaml \
             ../infra/k8s/charts/ggeolmuse/config-files/keycloak-realm-template.json \
             ../infra/compose/keycloak/custom-realm.json
+
+      # 운영 렌더의 Deployment · StatefulSet 컨테이너마다 readiness · liveness 검사(tools/cmd/probe-check)
+      - name: 컨테이너 상태 검사 확인
+        working-directory: tools
+        run: go run ./cmd/probe-check ../rendered-k8s.yaml
 
       # 렌더한 이미지 태그가 Docker Hub 에 있는지(값 파일 오타 · 없는 태그, tools/cmd/image-check)
       - name: Docker Hub 이미지 태그 확인

@@ -37,6 +37,8 @@ jobs:
       - name: 올리기
         env:
           KIND_PRELOAD: '1'
+          DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+          DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
         run: bash infra/k8s/kind/up.sh
 
       - name: 확인

@@ -39,6 +39,14 @@ app.kubernetes.io/instance: {{ .Release.Name }}
 {{- end }}
 
 {{/* ServiceAccount 이름 */}}
+{{/* Docker Hub pull secret(global.imagePullSecret.name 을 비우면 없음) */}}
+{{- define "ggeolmuse.imagePullSecrets" -}}
+{{- with .Values.global.imagePullSecret.name -}}
+imagePullSecrets:
+- name: {{ . }}
+{{- end -}}
+{{- end -}}
+
 {{- define "ggeolmuse.serviceAccountName" -}}
 {{- if .Values.serviceAccount.create }}
 {{- default (include "ggeolmuse.fullname" .) .Values.serviceAccount.name }}

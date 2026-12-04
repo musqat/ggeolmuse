@@ -27,9 +27,12 @@ spec:
       labels:
         app: postgres
     spec:
+      # up.sh 가 DOCKERHUB_* 로 만든 pull secret(없으면 익명)
+      imagePullSecrets:
+        - name: dockerhub
       containers:
         - name: postgres
-          image: postgres:15-alpine
+          image: postgres:15.20-alpine@sha256:71280c83ff4f237f613c69f706729310e1ab65f70f6c06824bc53ba6b7480875
           ports:
             - containerPort: 5432
           env:

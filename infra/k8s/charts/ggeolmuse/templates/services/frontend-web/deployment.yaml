@@ -23,6 +23,9 @@ spec:
       {{- end }}
       securityContext:
         fsGroup: 10001
+      {{- with include "ggeolmuse.imagePullSecrets" $ }}
+      {{- . | nindent 6 }}
+      {{- end }}
       containers:
       - name: {{ .Values.frontend.name }}
         image: {{ include "ggeolmuse.image" (dict "Values" .Values "repository" .Values.frontend.image.repository "tag" .Values.frontend.image.tag "Chart" .Chart) }}
@@ -33,6 +36,20 @@ spec:
         {{- end }}
         ports:
         - containerPort: {{ .Values.frontend.service.targetPort }}
+        # 첫 화면(index.html)을 내주는지
+        readinessProbe:
+          httpGet:
+            path: /
+            port: {{ .Values.frontend.service.targetPort }}
+          periodSeconds: 10
+          failureThreshold: 3
+        livenessProbe:
+          httpGet:
+            path: /
+            port: {{ .Values.frontend.service.targetPort }}
+          initialDelaySeconds: 10
+          periodSeconds: 20
+          failureThreshold: 3
         env:
         - name: VITE_API_URL
           value: {{ .Values.frontend.env.apiUrl | quote }}

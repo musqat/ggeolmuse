@@ -102,6 +102,9 @@ spec:
       labels:
         app: tempo
     spec:
+      {{- with include "ggeolmuse.imagePullSecrets" $ }}
+      {{- . | nindent 6 }}
+      {{- end }}
       containers:
         - name: tempo
           image: {{ .Values.infrastructure.tempo.image }}

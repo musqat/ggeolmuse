@@ -39,6 +39,9 @@ spec:
           {{- include "ggeolmuse.securityContext" $ | nindent 10 }}
         resources:
           {{- toYaml $.Values.global.initContainer.resources | nindent 10 }}
+      {{- with include "ggeolmuse.imagePullSecrets" $ }}
+      {{- . | nindent 6 }}
+      {{- end }}
       containers:
       - name: kafka-exporter
         image: {{ .image }}
@@ -49,6 +52,15 @@ spec:
         ports:
         - containerPort: {{ .port }}
           name: metrics
+        readinessProbe:
+          tcpSocket:
+            port: metrics
+          periodSeconds: 10
+        livenessProbe:
+          tcpSocket:
+            port: metrics
+          initialDelaySeconds: 30
+          periodSeconds: 20
         resources:
           {{- toYaml .resources | nindent 10 }}
         securityContext:

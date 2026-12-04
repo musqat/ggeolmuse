@@ -36,6 +36,9 @@ spec:
     spec:
       securityContext:
         {{- include "ggeolmuse.podSecurityContext" . | nindent 8 }}
+      {{- with include "ggeolmuse.imagePullSecrets" $ }}
+      {{- . | nindent 6 }}
+      {{- end }}
       containers:
         - name: kafka-ui
           image: {{ .Values.infrastructure.kafkaUi.image }}

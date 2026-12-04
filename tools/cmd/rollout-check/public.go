@@ -18,6 +18,46 @@ const offHoursText = "지금은 운영 시간이 아닙니다"
 // smokePath 는 로그인 없이 게이트웨이 · market-data · DB 를 거치는 공개 경로
 const smokePath = "/api/market/stocks?page=0&size=1"
 
+// authPath 는 로그인 화면이 읽는 Keycloak realm 설정
+const authPath = "/auth/realms/muscathan/.well-known/openid-configuration"
+
+// frontMarker 는 빌드한 첫 화면(index.html)의 앱 자리
+const frontMarker = `id="root"`
+
+// probe 는 스모크 경로 하나와 본문 확인(문제 없으면 빈 문자열)
+type probe struct {
+	path  string
+	check func(body []byte) string
+}
+
+// smokes 는 첫 화면 · 로그인 설정 · 공개 API 순서의 스모크 경로
+var smokes = []probe{
+	{"/", func(body []byte) string {
+		if !strings.Contains(string(body), frontMarker) {
+			return "첫 화면 표지 없음"
+		}
+		return ""
+	}},
+	{authPath, func(body []byte) string {
+		var conf struct {
+			Issuer string `json:"issuer"`
+		}
+		if json.Unmarshal(body, &conf) != nil || conf.Issuer == "" {
+			return "realm 설정 없음"
+		}
+		return ""
+	}},
+	{smokePath, func(body []byte) string {
+		var page struct {
+			Content []json.RawMessage `json:"content"`
+		}
+		if json.Unmarshal(body, &page) != nil || len(page.Content) == 0 {
+			return "종목 없음"
+		}
+		return ""
+	}},
+}
+
 // public 은 ArgoCD API · 공개 주소 확인 설정
 type public struct {
 	argocd string
@@ -197,31 +237,39 @@ func (p public) offHours(ctx context.Context) bool {
 	return strings.Contains(string(body), offHoursText)
 }
 
-// smoke 는 공개 종목 목록이 200 과 한 줄 이상을 주는지
+// smoke 는 스모크 경로마다 200 과 기대한 본문을 주는지(하나라도 아니면 1)
 func (p public) smoke(ctx context.Context, w io.Writer) int {
-	url := p.site + smokePath
+	code := 0
+	for _, pr := range smokes {
+		url := p.site + pr.path
+		problem := p.fetch(ctx, url, pr.check)
+		if problem != "" {
+			fmt.Fprintf(w, "FAIL  스모크 %s · %s\n", url, problem)
+			code = 1
+			continue
+		}
+		fmt.Fprintf(w, "ok    스모크 %s · 200\n", url)
+	}
+	return code
+}
+
+// fetch 는 GET 한 번의 문제(연결 실패 · 200 아님 · 본문 확인 실패, 없으면 빈 문자열)
+func (p public) fetch(ctx context.Context, url string, check func([]byte) string) string {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
 	if err != nil {
-		fmt.Fprintln(w, "FAIL  스모크:", err)
-		return 1
+		return err.Error()
 	}
 	res, err := p.client.Do(req)
 	if err != nil {
-		fmt.Fprintln(w, "FAIL  스모크:", err)
-		return 1
+		return err.Error()
 	}
 	defer res.Body.Close()
-	var page struct {
-		Content []json.RawMessage `json:"content"`
-	}
 	if res.StatusCode != http.StatusOK {
-		fmt.Fprintf(w, "FAIL  스모크 %s · 응답 %d\n", url, res.StatusCode)
-		return 1
+		return fmt.Sprintf("응답 %d", res.StatusCode)
 	}
-	if err := json.NewDecoder(res.Body).Decode(&page); err != nil || len(page.Content) == 0 {
-		fmt.Fprintf(w, "FAIL  스모크 %s · 종목 없음\n", url)
-		return 1
+	body, err := io.ReadAll(io.LimitReader(res.Body, 1<<20))
+	if err != nil {
+		return err.Error()
 	}
-	fmt.Fprintf(w, "ok    스모크 %s · 200\n", url)
-	return 0
+	return check(body)
 }

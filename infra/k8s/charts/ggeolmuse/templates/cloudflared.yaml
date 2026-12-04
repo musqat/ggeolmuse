@@ -81,6 +81,9 @@ spec:
       {{- end }}
       securityContext:
         {{- include "ggeolmuse.podSecurityContext" . | nindent 8 }}
+      {{- with include "ggeolmuse.imagePullSecrets" $ }}
+      {{- . | nindent 6 }}
+      {{- end }}
       containers:
       - name: cloudflared
         image: {{ $cf.image }}

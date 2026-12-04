@@ -26,7 +26,7 @@ locals {
     { for name, type in var.workers : name => { role = "worker", type = type } },
   )
 
-  # 노드 공통 준비만(kubeadm init · join 은 infra/k8s/README.md 순서대로 사람이)
+  # 노드 공통 준비만(kubeadm init · join 은 infra/k8s/bootstrap 스크립트로 사람이)
   user_data = <<-EOT
     #!/bin/bash
     set -euxo pipefail

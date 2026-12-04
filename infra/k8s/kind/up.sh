@@ -20,7 +20,7 @@ kubectl config use-context "kind-$cluster"
 
 v="$root/infra/k8s/charts/ggeolmuse"
 # KIND_PRELOAD=1 이면 차트 이미지를 호스트 docker(로그인한 계정)로 받아 노드에 넣음(노드가 익명으로 받는 횟수 제한 회피, CI)
-# digest 로 고정한 이미지는 넣으면 containerd 이름이 어긋나 컨테이너가 안 떠서 노드가 직접 받음
+# digest 로 고정한 이미지는 넣으면 containerd 이름이 어긋나 컨테이너가 안 떠서 노드가 pull secret 으로 직접 받음
 if [ "${KIND_PRELOAD:-}" = 1 ]; then
   mapfile -t images < <(helm template ggeolmuse "$v" -f "$v/values-prod.yaml" -f "$v/values-kind.yaml" \
     | sed -nE 's/^[[:space:]]+(- )?image:[[:space:]]*"?([^"[:space:]]+)"?.*/\2/p' | grep -v '@' | sort -u)
@@ -36,6 +36,18 @@ if [ "${KIND_PRELOAD:-}" = 1 ]; then
 fi
 
 bash "$root/infra/k8s/bootstrap/addons.sh" kind
+
+# DOCKERHUB_USERNAME · DOCKERHUB_TOKEN 이 있으면 노드가 로그인해 받는 pull secret(운영 값의 이름 dockerhub, CI)
+if [ -n "${DOCKERHUB_USERNAME:-}" ] && [ -n "${DOCKERHUB_TOKEN:-}" ] && ! kubectl get secret dockerhub >/dev/null 2>&1; then
+  auth_file="$(mktemp)"
+  chmod 600 "$auth_file"
+  printf '{"auths":{"https://index.docker.io/v1/":{"auth":"%s"}}}' \
+    "$(printf '%s:%s' "$DOCKERHUB_USERNAME" "$DOCKERHUB_TOKEN" | base64 | tr -d '\n')" > "$auth_file"
+  kubectl create secret generic dockerhub --type=kubernetes.io/dockerconfigjson \
+    --from-file=.dockerconfigjson="$auth_file" >/dev/null
+  rm -f "$auth_file"
+  echo "dockerhub pull secret 만듦"
+fi
 
 # 테스트용 값(화면 · 로그에 찍지 않음)
 if ! kubectl get secret ggeolmuse-secrets >/dev/null 2>&1; then

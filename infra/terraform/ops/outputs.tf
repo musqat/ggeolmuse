@@ -47,3 +47,9 @@ output "ci_plan_role_arn" {
   description = "PR 읽기 전용 plan 역할 ARN(저장소 시크릿 TERRAFORM_PLAN_ROLE_ARN), ci_plan_role_enabled 꺼짐 시 빈 값"
   value       = var.ci_plan_role_enabled ? aws_iam_role.ci_plan[0].arn : ""
 }
+
+output "alertmanager_webhook_urls" {
+  description = "Alertmanager 웹훅 주소(Secrets Manager 의 ALERTMANAGER_HEARTBEAT_URL · ALERTMANAGER_CRITICAL_URL 에 넣음), 토큰이 없으면 빈 묶음"
+  value       = { for k, route in aws_apigatewayv2_route.alertmanager : k => "${aws_apigatewayv2_api.alertmanager[0].api_endpoint}/${var.alertmanager_webhook_token}/${k}" }
+  sensitive   = true
+}

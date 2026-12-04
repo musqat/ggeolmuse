@@ -21,6 +21,9 @@ spec:
       restartPolicy: OnFailure
       securityContext:
         {{- include "ggeolmuse.podSecurityContext" . | nindent 8 }}
+      {{- with include "ggeolmuse.imagePullSecrets" $ }}
+      {{- . | nindent 6 }}
+      {{- end }}
       containers:
         - name: kafka-topics-creator
           image: {{ .Values.infrastructure.kafka.image }}

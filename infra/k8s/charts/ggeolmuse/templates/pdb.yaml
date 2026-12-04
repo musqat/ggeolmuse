@@ -2,7 +2,8 @@
 {{- if .Values.global.podDisruptionBudget.enabled }}
 {{- $s := .Values.services }}
 {{- $keycloak := dict "name" "keycloak" "replicaCount" .Values.infrastructure.keycloak.replicas }}
-{{- range list .Values.configServer .Values.gatewayServer $s.userService $s.tradeService $s.marketDataService $s.backtestService $s.chatService .Values.frontend $keycloak }}
+{{- $cloudflared := dict "name" "cloudflared" "replicaCount" (ternary .Values.cloudflared.replicas 0 .Values.cloudflared.enabled) }}
+{{- range list .Values.configServer .Values.gatewayServer $s.userService $s.tradeService $s.marketDataService $s.backtestService $s.chatService .Values.frontend $keycloak $cloudflared }}
 {{- if gt (int .replicaCount) 1 }}
 ---
 apiVersion: policy/v1

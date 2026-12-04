@@ -58,6 +58,9 @@ spec:
         resources:
           {{- toYaml .Values.global.initContainer.resources | nindent 10 }}
       {{- end }}
+      {{- with include "ggeolmuse.imagePullSecrets" $ }}
+      {{- . | nindent 6 }}
+      {{- end }}
       containers:
       - name: {{ $svc.name }}
         image: {{ include "ggeolmuse.image" (dict "Values" .Values "repository" $svc.image.repository "tag" $svc.image.tag "Chart" .Chart) }}
