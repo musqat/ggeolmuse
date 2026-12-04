@@ -3,6 +3,7 @@ package com.muscat.trade.config;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.muscat.messaging.event.TradeSettledEvent;
+import com.muscat.messaging.kafka.KafkaConnection;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.nio.charset.StandardCharsets;
 import java.util.Map;
@@ -16,11 +17,12 @@ import org.springframework.test.util.ReflectionTestUtils;
 @DisplayName("정산됨 이벤트 역직렬화")
 class TradeSettledEventDeserializationTest {
 
+  private static final KafkaConnection LOCAL_KAFKA = new KafkaConnection("localhost:9092", "", "");
+
   @Test
   @DisplayName("모르는 칸이 실린 정산됨 이벤트도 읽는다")
   void ignoresUnknownField() {
-    KafkaConsumerConfig config = new KafkaConsumerConfig(new SimpleMeterRegistry());
-    ReflectionTestUtils.setField(config, "bootstrapServers", "localhost:9092");
+    KafkaConsumerConfig config = new KafkaConsumerConfig(new SimpleMeterRegistry(), LOCAL_KAFKA);
     ReflectionTestUtils.setField(config, "applicationName", "trade-service");
     Map<String, Object> props = config.tradeSettledEventConsumerFactory().getConfigurationProperties();
     byte[] json = """

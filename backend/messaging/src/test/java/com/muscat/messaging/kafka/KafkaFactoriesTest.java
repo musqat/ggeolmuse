@@ -8,7 +8,9 @@ import com.muscat.messaging.event.AssetCreatedEvent;
 import com.muscat.messaging.event.TradeCompletedEvent;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.nio.charset.StandardCharsets;
+import java.util.List;
 import java.util.Map;
+import org.apache.kafka.clients.CommonClientConfigs;
 import org.apache.kafka.clients.consumer.Consumer;
 import org.apache.kafka.clients.consumer.ConsumerConfig;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
@@ -16,6 +18,7 @@ import org.apache.kafka.clients.producer.MockProducer;
 import org.apache.kafka.clients.producer.Producer;
 import org.apache.kafka.clients.producer.ProducerConfig;
 import org.apache.kafka.clients.producer.ProducerRecord;
+import org.apache.kafka.common.config.SaslConfigs;
 import org.apache.kafka.common.serialization.Deserializer;
 import org.apache.kafka.common.serialization.StringDeserializer;
 import org.apache.kafka.common.serialization.StringSerializer;
@@ -42,11 +45,13 @@ class KafkaFactoriesTest {
   private static final String BOOTSTRAP = "kafka:9092";
   // 클라이언트를 실제로 만드는 테스트용(브로커가 없어도 만들어지고 이름이 풀리는지)
   private static final String LOCAL_BOOTSTRAP = "localhost:9092";
+  private static final KafkaConnection KAFKA = new KafkaConnection(BOOTSTRAP, "", "");
+  private static final KafkaConnection LOCAL = new KafkaConnection(LOCAL_BOOTSTRAP, "", "");
 
   @Test
   @DisplayName("프로듀서는 문자열 키 · JSON 값에 acks=all · 재시도 3 · 멱등 전송이고, 서비스가 값을 더할 수 있다")
   void producerProps() {
-    Map<String, Object> props = KafkaFactories.producerProps(BOOTSTRAP);
+    Map<String, Object> props = KafkaFactories.producerProps(KAFKA);
     props.put(ProducerConfig.COMPRESSION_TYPE_CONFIG, "gzip");
 
     assertThat(props)
@@ -60,10 +65,28 @@ class KafkaFactoriesTest {
   }
 
   @Test
+  @DisplayName("서비스 계정이 있으면 프로듀서 · 컨슈머 · DLT 템플릿 모두 SASL/SCRAM 으로 접속한다")
+  void scramConnectionReachesEveryClient() {
+    KafkaConnection scram = new KafkaConnection(BOOTSTRAP, "user-service", "s3cret");
+
+    Map<String, Object> producer = KafkaFactories.producerProps(scram);
+    Map<String, Object> consumer = KafkaFactories.jsonConsumerProps(scram, "g", TradeCompletedEvent.class);
+    Map<String, Object> dlt = KafkaFactories.dltTemplate(scram, new SimpleMeterRegistry())
+      .getProducerFactory().getConfigurationProperties();
+
+    for (Map<String, Object> props : List.of(producer, consumer, dlt)) {
+      assertThat(props)
+        .containsEntry(CommonClientConfigs.SECURITY_PROTOCOL_CONFIG, "SASL_PLAINTEXT")
+        .containsEntry(SaslConfigs.SASL_MECHANISM, "SCRAM-SHA-512")
+        .containsKey(SaslConfigs.SASL_JAAS_CONFIG);
+    }
+  }
+
+  @Test
   @DisplayName("컨슈머는 수동 커밋 · earliest 이고 값은 타입 헤더 없이 지정한 타입으로 읽는다")
   void jsonConsumerProps() {
     Map<String, Object> props =
-      KafkaFactories.jsonConsumerProps(BOOTSTRAP, "user-service-trade-consumer", TradeCompletedEvent.class);
+      KafkaFactories.jsonConsumerProps(KAFKA, "user-service-trade-consumer", TradeCompletedEvent.class);
 
     assertThat(props)
       .containsEntry(ConsumerConfig.BOOTSTRAP_SERVERS_CONFIG, BOOTSTRAP)
@@ -82,7 +105,7 @@ class KafkaFactoriesTest {
   @DisplayName("설정대로 만든 값 역직렬화기는 null 로 온 참거짓 칸을 false 로 읽는다")
   void jsonConsumerProps_ReadsNullPrimitiveAsDefault() {
     Map<String, Object> props =
-      KafkaFactories.jsonConsumerProps(BOOTSTRAP, "market-data-asset-consumer", AssetCreatedEvent.class);
+      KafkaFactories.jsonConsumerProps(KAFKA, "market-data-asset-consumer", AssetCreatedEvent.class);
     byte[] json = "{\"symbol\":\"FQA\",\"collectData\":null}".getBytes(StandardCharsets.UTF_8);
 
     try (ErrorHandlingDeserializer<Object> deserializer = new ErrorHandlingDeserializer<>()) {
@@ -99,7 +122,7 @@ class KafkaFactoriesTest {
   @DisplayName("컨슈머 팩토리 설정으로 만든 역직렬화기가 모르는 필드가 있어도 지정한 타입으로 읽는다")
   void jsonConsumerFactory_ReadsGivenType() {
     ConsumerFactory<String, TradeCompletedEvent> factory =
-      KafkaFactories.jsonConsumerFactory(BOOTSTRAP, "g", TradeCompletedEvent.class, new SimpleMeterRegistry());
+      KafkaFactories.jsonConsumerFactory(KAFKA, "g", TradeCompletedEvent.class, new SimpleMeterRegistry());
     Map<String, Object> props = factory.getConfigurationProperties();
     byte[] json = """
       {"tradeId": 7, "accountId": 20, "addedLater": true}
@@ -122,7 +145,7 @@ class KafkaFactoriesTest {
   @DisplayName("컨테이너는 수동 커밋 · 지정한 동시성 · 넘긴 에러 핸들러로 만든다")
   void manualAckContainer() {
     ConsumerFactory<String, TradeCompletedEvent> consumerFactory =
-      KafkaFactories.jsonConsumerFactory(BOOTSTRAP, "g", TradeCompletedEvent.class, new SimpleMeterRegistry());
+      KafkaFactories.jsonConsumerFactory(KAFKA, "g", TradeCompletedEvent.class, new SimpleMeterRegistry());
     CommonErrorHandler errorHandler = new DefaultErrorHandler();
 
     ConcurrentKafkaListenerContainerFactory<String, TradeCompletedEvent> factory =
@@ -139,7 +162,7 @@ class KafkaFactoriesTest {
   @Test
   @DisplayName("DLT 템플릿은 문자열 키 · JSON 값에 acks=all 로 보낸다")
   void dltTemplate() {
-    KafkaTemplate<String, Object> template = KafkaFactories.dltTemplate(BOOTSTRAP, new SimpleMeterRegistry());
+    KafkaTemplate<String, Object> template = KafkaFactories.dltTemplate(KAFKA, new SimpleMeterRegistry());
 
     assertThat(template.getProducerFactory().getConfigurationProperties())
       .containsEntry(ProducerConfig.BOOTSTRAP_SERVERS_CONFIG, BOOTSTRAP)
@@ -153,7 +176,7 @@ class KafkaFactoriesTest {
   void consumerFactory_BindsClientMetrics() {
     SimpleMeterRegistry meterRegistry = new SimpleMeterRegistry();
     ConsumerFactory<String, TradeCompletedEvent> factory = KafkaFactories.consumerFactory(
-      KafkaFactories.jsonConsumerProps(LOCAL_BOOTSTRAP, "g", TradeCompletedEvent.class), meterRegistry);
+      KafkaFactories.jsonConsumerProps(LOCAL, "g", TradeCompletedEvent.class), meterRegistry);
 
     try (Consumer<String, TradeCompletedEvent> consumer = factory.createConsumer()) {
       assertThat(meterRegistry.find("kafka.consumer.fetch.manager.records.lag.max").meters()).isNotEmpty();
@@ -165,7 +188,7 @@ class KafkaFactoriesTest {
   void jsonConsumerFactory_BindsClientMetrics() {
     SimpleMeterRegistry meterRegistry = new SimpleMeterRegistry();
     ConsumerFactory<String, TradeCompletedEvent> factory =
-      KafkaFactories.jsonConsumerFactory(LOCAL_BOOTSTRAP, "g", TradeCompletedEvent.class, meterRegistry);
+      KafkaFactories.jsonConsumerFactory(LOCAL, "g", TradeCompletedEvent.class, meterRegistry);
 
     try (Consumer<String, TradeCompletedEvent> consumer = factory.createConsumer()) {
       assertThat(meterRegistry.find("kafka.consumer.fetch.manager.records.lag.max").meters()).isNotEmpty();
@@ -177,7 +200,7 @@ class KafkaFactoriesTest {
   void producerFactory_BindsClientMetrics() {
     SimpleMeterRegistry meterRegistry = new SimpleMeterRegistry();
     DefaultKafkaProducerFactory<String, Object> factory =
-      KafkaFactories.producerFactory(KafkaFactories.producerProps(LOCAL_BOOTSTRAP), meterRegistry);
+      KafkaFactories.producerFactory(KafkaFactories.producerProps(LOCAL), meterRegistry);
 
     assertProducerMetricsBound(factory, meterRegistry);
   }
@@ -186,7 +209,7 @@ class KafkaFactoriesTest {
   @DisplayName("DLT 템플릿의 프로듀서도 전송 지표를 Micrometer 로 낸다")
   void dltTemplate_BindsClientMetrics() {
     SimpleMeterRegistry meterRegistry = new SimpleMeterRegistry();
-    KafkaTemplate<String, Object> template = KafkaFactories.dltTemplate(LOCAL_BOOTSTRAP, meterRegistry);
+    KafkaTemplate<String, Object> template = KafkaFactories.dltTemplate(LOCAL, meterRegistry);
 
     assertProducerMetricsBound((DefaultKafkaProducerFactory<String, Object>) template.getProducerFactory(),
       meterRegistry);
