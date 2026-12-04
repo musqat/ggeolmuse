@@ -42,7 +42,8 @@ class InternalAccountControllerTest {
   private static final String KEYCLOAK_ID = "kc-7";
   private static final String EXCHANGES = "/api/internal/accounts/exchanges";
   private static final RequestPostProcessor SERVICE =
-    jwt().authorities(new SimpleGrantedAuthority(ServiceSecurity.SERVICE_ROLE));
+    jwt().jwt(j -> j.claim("azp", ServiceSecurity.TRADE_CALLER))
+      .authorities(new SimpleGrantedAuthority(ServiceSecurity.SERVICE_ROLE));
 
   @Autowired
   private MockMvc mockMvc;
@@ -63,6 +64,17 @@ class InternalAccountControllerTest {
   void withoutServiceToken_Rejected() throws Exception {
     mockMvc.perform(get(EXCHANGES).param("keycloakId", KEYCLOAK_ID)).andExpect(status().isUnauthorized());
     mockMvc.perform(get(EXCHANGES).param("keycloakId", KEYCLOAK_ID).with(jwt().jwt(j -> j.subject(KEYCLOAK_ID))))
+      .andExpect(status().isForbidden());
+
+    verify(accountHistoryService, never()).getExchangeRecords(anyLong());
+  }
+
+  @Test
+  @DisplayName("환전 기록은 trade 호출자만 받는다")
+  void otherCallers_Forbidden() throws Exception {
+    mockMvc.perform(get(EXCHANGES).param("keycloakId", KEYCLOAK_ID)
+        .with(jwt().jwt(j -> j.claim("azp", ServiceSecurity.BACKTEST_CALLER))
+          .authorities(new SimpleGrantedAuthority(ServiceSecurity.SERVICE_ROLE))))
       .andExpect(status().isForbidden());
 
     verify(accountHistoryService, never()).getExchangeRecords(anyLong());

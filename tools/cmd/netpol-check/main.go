@@ -1,5 +1,5 @@
 // netpol-check 는 NetworkPolicy 에 네임스페이스 기본 거부가 있는지, 포트를 선언한 워크로드마다 여는 허용 정책이 있는지,
-// 게이트웨이에서 business 서비스의 containerPort 로 오는 트래픽을 여는지 대조한다
+// 게이트웨이에서 business 서비스의 containerPort 로 오는 트래픽을 여는지, business 서비스끼리는 호출 쌍만 열리는지 대조한다
 package main
 
 import (
@@ -141,7 +141,51 @@ func run(r io.Reader, w io.Writer) int {
 			}
 		}
 	}
+	if callCode, err := checkCallPairs(policies, business, w); err != nil {
+		fmt.Fprintln(w, "FAIL  선택자 읽기 실패:", err)
+		return 1
+	} else if callCode != 0 {
+		code = callCode
+	}
 	return code
+}
+
+// business 서비스 사이 호출 쌍(받는 서비스 → 부르는 서비스, Feign · HTTP 클라이언트가 실제로 부르는 것)
+var callPairs = map[string][]string{
+	"market-data-service": {"trade-service", "user-service", "backtest-service", "chat-service"},
+	"user-service":        {"trade-service", "market-data-service"},
+}
+
+// business 서비스끼리 열린 통신이 호출 쌍과 같은지(쌍 밖이 열리거나 쌍이 막히면 실패)
+func checkCallPairs(policies []networkingv1.NetworkPolicy, business []workload, w io.Writer) (int, error) {
+	code := 0
+	for _, dst := range business {
+		ports := containerPorts(dst)
+		for _, src := range business {
+			if src.name == dst.name {
+				continue
+			}
+			ranges, _, _, err := allowed(policies, dst.labels, func(peers []networkingv1.NetworkPolicyPeer) (bool, error) {
+				return fromGateway(peers, src.labels)
+			})
+			if err != nil {
+				return 1, err
+			}
+			open := coversAny(ranges, ports)
+			want := slices.Contains(callPairs[dst.name], src.name)
+			switch {
+			case open && !want:
+				fmt.Fprintf(w, "FAIL  %s → %s 허용(호출 쌍 밖)\n", src.name, dst.name)
+				code = 1
+			case !open && want:
+				fmt.Fprintf(w, "FAIL  %s → %s 막힘(호출 쌍)\n", src.name, dst.name)
+				code = 1
+			case open:
+				fmt.Fprintf(w, "ok    %s → %s\n", src.name, dst.name)
+			}
+		}
+	}
+	return code, nil
 }
 
 // 문서 단위로 읽어 NetworkPolicy 와 워크로드(Deployment · StatefulSet)만 고름
@@ -274,7 +318,7 @@ func allowed(policies []networkingv1.NetworkPolicy, pod map[string]string,
 	return ranges, matched, named, nil
 }
 
-// 출처가 비면 모든 출처, 다른 네임스페이스를 고르는 출처는 게이트웨이(같은 네임스페이스)가 아님
+// 출처가 비면 모든 출처, 다른 네임스페이스를 고르는 출처는 같은 네임스페이스의 파드(게이트웨이 · 서비스)가 아님
 func fromGateway(peers []networkingv1.NetworkPolicyPeer, gateway map[string]string) (bool, error) {
 	if len(peers) == 0 {
 		return true, nil

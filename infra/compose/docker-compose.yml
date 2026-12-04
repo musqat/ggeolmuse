@@ -275,7 +275,8 @@ services:
       KEYCLOAK_REALM: custom
       KEYCLOAK_SECRET: local-client-secret
       KEYCLOAK_ADMIN_CLIENT_SECRET: local-admin-secret
-      KEYCLOAK_SERVICE_CLIENT_SECRET: local-service-secret
+      KEYCLOAK_SERVICE_CLIENT_ID: ggeolmuse-service-user
+      KEYCLOAK_SERVICE_CLIENT_SECRET: local-service-user-secret
       # 시드 admin 계정 (로컬 체험용 더미)
       APP_ADMIN_EMAIL: admin@test.com
       ADMIN_PASSWORD: Admin123!
@@ -338,7 +339,8 @@ services:
       SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:9092
       KEYCLOAK_AUTH_SERVER_URL: http://keycloak:8080
       KEYCLOAK_REALM: custom
-      KEYCLOAK_SERVICE_CLIENT_SECRET: local-service-secret
+      KEYCLOAK_SERVICE_CLIENT_ID: ggeolmuse-service-trade
+      KEYCLOAK_SERVICE_CLIENT_SECRET: local-service-trade-secret
       KEYCLOAK_ISSUERS: http://localhost:8080/realms/custom,http://keycloak:8080/realms/custom
       KEYCLOAK_CLIENT_IDS: ggeolmuse-client,ggeolmuse-frontend
     healthcheck:
@@ -414,7 +416,8 @@ services:
       SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:9092
       KEYCLOAK_AUTH_SERVER_URL: http://keycloak:8080
       KEYCLOAK_REALM: custom
-      KEYCLOAK_SERVICE_CLIENT_SECRET: local-service-secret
+      KEYCLOAK_SERVICE_CLIENT_ID: ggeolmuse-service-market
+      KEYCLOAK_SERVICE_CLIENT_SECRET: local-service-market-secret
       KEYCLOAK_ISSUERS: http://localhost:8080/realms/custom,http://keycloak:8080/realms/custom
       KEYCLOAK_CLIENT_IDS: ggeolmuse-client,ggeolmuse-frontend
     healthcheck:
@@ -470,7 +473,8 @@ services:
       SPRING_CLOUD_COMPATIBILITY_VERIFIER_ENABLED: "false"
       KEYCLOAK_AUTH_SERVER_URL: http://keycloak:8080
       KEYCLOAK_REALM: custom
-      KEYCLOAK_SERVICE_CLIENT_SECRET: local-service-secret
+      KEYCLOAK_SERVICE_CLIENT_ID: ggeolmuse-service-backtest
+      KEYCLOAK_SERVICE_CLIENT_SECRET: local-service-backtest-secret
       KEYCLOAK_ISSUERS: http://localhost:8080/realms/custom,http://keycloak:8080/realms/custom
       KEYCLOAK_CLIENT_IDS: ggeolmuse-client,ggeolmuse-frontend
     healthcheck:
@@ -518,7 +522,8 @@ services:
       KEYCLOAK_ISSUERS: http://localhost:8080/realms/custom,http://keycloak:8080/realms/custom
       KEYCLOAK_CLIENT_IDS: ggeolmuse-client,ggeolmuse-frontend
       KEYCLOAK_TOKEN_URL: http://keycloak:8080/realms/custom/protocol/openid-connect/token
-      KEYCLOAK_SERVICE_CLIENT_SECRET: local-service-secret
+      KEYCLOAK_SERVICE_CLIENT_ID: ggeolmuse-service-chat
+      KEYCLOAK_SERVICE_CLIENT_SECRET: local-service-chat-secret
       OTEL_SERVICE_NAME: chat-service
       OTEL_EXPORTER_OTLP_ENDPOINT: http://tempo:4318
     depends_on:

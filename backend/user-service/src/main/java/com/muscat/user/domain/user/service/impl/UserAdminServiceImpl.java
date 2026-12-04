@@ -4,6 +4,7 @@ import com.muscat.user.common.enums.response.UserResponse;
 import com.muscat.user.common.enums.type.UserRole;
 import com.muscat.user.common.exception.KeycloakException;
 import com.muscat.user.common.exception.UserException;
+import com.muscat.user.common.util.RevokedSubjects;
 import com.muscat.user.domain.user.entity.User;
 import com.muscat.user.domain.user.repository.UserRepository;
 import com.muscat.user.domain.user.service.KeycloakService;
@@ -23,6 +24,7 @@ public class UserAdminServiceImpl implements UserAdminService {
 
   private final UserRepository userRepository;
   private final KeycloakService keycloakService;
+  private final RevokedSubjects revokedSubjects;
 
   // 관리자 권한을 정하는 Keycloak realm role
   private static final String ADMIN_REALM_ROLE = "admin";
@@ -80,7 +82,14 @@ public class UserAdminServiceImpl implements UserAdminService {
     }
 
     user.changeEnabledStatus(enabled);
-    return userRepository.save(user);
+    User saved = userRepository.save(user);
+    // 정지하면 남은 access token 도 게이트웨이에서 거부, 다시 켜면 해제
+    if (enabled) {
+      revokedSubjects.restore(user.getKeycloakId());
+    } else {
+      revokedSubjects.revoke(user.getKeycloakId());
+    }
+    return saved;
   }
 
   @Override

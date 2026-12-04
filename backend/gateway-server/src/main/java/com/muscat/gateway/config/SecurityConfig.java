@@ -2,10 +2,12 @@ package com.muscat.gateway.config;
 
 import java.util.Arrays;
 import java.util.List;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.convert.converter.Converter;
+import org.springframework.data.redis.core.ReactiveStringRedisTemplate;
 import org.springframework.http.HttpMethod;
 import org.springframework.security.authentication.AbstractAuthenticationToken;
 import org.springframework.security.config.annotation.web.reactive.EnableWebFluxSecurity;
@@ -72,7 +74,7 @@ public class SecurityConfig {
   // Protected endpoints - OAuth2 JWT 검증
   @Bean
   @org.springframework.core.annotation.Order(2)
-  public SecurityWebFilterChain protectedSecurityWebFilterChain(ServerHttpSecurity http) {
+  public SecurityWebFilterChain protectedSecurityWebFilterChain(ServerHttpSecurity http, ReactiveJwtDecoder jwtDecoder) {
     http
       .csrf(csrf -> csrf.disable())
       .cors(cors -> cors.configurationSource(corsConfigurationSource()))
@@ -100,7 +102,7 @@ public class SecurityConfig {
       )
       .oauth2ResourceServer(oauth2 -> oauth2
         .jwt(jwt -> jwt
-          .jwtDecoder(jwtDecoder())
+          .jwtDecoder(jwtDecoder)
           .jwtAuthenticationConverter(jwtAuthenticationConverter())
         )
       );
@@ -112,9 +114,12 @@ public class SecurityConfig {
    * JWT Decoder 설정
    */
   @Bean
-  public ReactiveJwtDecoder jwtDecoder() {
+  public ReactiveJwtDecoder jwtDecoder(ObjectProvider<ReactiveStringRedisTemplate> redis) {
     String jwkSetUri = keycloakUrl + "/realms/" + realm + "/protocol/openid-connect/certs";
-    return buildJwtDecoder(jwkSetUri, issuers, clientIds);
+    ReactiveJwtDecoder decoder = buildJwtDecoder(jwkSetUri, issuers, clientIds);
+    // 탈퇴 · 정지한 사용자의 남은 토큰 거부(Redis 가 없는 테스트 문맥은 검증만)
+    ReactiveStringRedisTemplate template = redis.getIfAvailable();
+    return template == null ? decoder : new RevokedTokenJwtDecoder(decoder, template);
   }
 
   // 서명 · 만료에 더해 iss · azp 가 허용 목록에 있고 이메일 인증된 사용자의 토큰만 통과

@@ -25,19 +25,6 @@ spec:
       port: {{ . }}
     {{- end }}
 
-  - from:
-    - podSelector:
-        matchExpressions:
-        - key: tier
-          operator: In
-          values:
-          - {{ .Values.networkPolicy.businessServiceTier }}
-    ports:
-    {{- range .Values.networkPolicy.ports }}
-    - protocol: TCP
-      port: {{ . }}
-    {{- end }}
-
   # monitoring
   - from:
     - namespaceSelector:
@@ -50,6 +37,36 @@ spec:
     - protocol: TCP
       port: {{ .Values.services.chatService.service.port }}
     {{- end }}
+{{- end }}
+{{- if .Values.networkPolicy.enabled }}
+{{- range $target, $callers := .Values.networkPolicy.callers }}
+---
+# 서비스 사이 호출: {{ $target }} 는 정해진 호출자 파드만 받음
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-calls-to-{{ $target }}
+  labels:
+    {{- include "ggeolmuse.labels" $ | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      app: {{ $target }}
+  policyTypes:
+    - Ingress
+  ingress:
+  - from:
+    {{- range $callers }}
+    - podSelector:
+        matchLabels:
+          app: {{ . }}
+    {{- end }}
+    ports:
+    {{- range $.Values.networkPolicy.ports }}
+    - protocol: TCP
+      port: {{ . }}
+    {{- end }}
+{{- end }}
 {{- end }}
 {{- if and .Values.networkPolicy.enabled .Values.infrastructure.redis.enabled }}
 ---

@@ -172,18 +172,18 @@ common → domain · infra 참조 금지를 지킨다(지금 남은 위반 클�
 
 ## 테스트
 
-백엔드 **3,182 개**, 프론트 **1,773 개**, E2E **72 개**.
+백엔드 **3,202 개**, 프론트 **1,773 개**, E2E **72 개**.
 
 | 서비스 | 테스트 |
 |---|---|
-| market-data-service | 640 |
-| user-service | 521 |
+| market-data-service | 641 |
+| user-service | 527 |
 | backtest-service | 1,174 |
 | trade-service | 503 |
-| gateway-server | 50 |
+| gateway-server | 53 |
 | config-server | 5 |
-| ggeolmuse-common | 82 |
-| messaging | 27 |
+| ggeolmuse-common | 87 |
+| messaging | 32 |
 | chat-service | 180 |
 | frontend-web | 1,773 |
 | E2E (Playwright) | 72 |
@@ -328,9 +328,11 @@ Kafka UI 는 그 안에서 로그인 폼을 한 번 더 거치고, 읽기 전용
 **파드 · secret** — 앱 파드는 공용 securityContext 로 비root(10001) · 읽기 전용 루트 · 권한 상승 금지 · capabilities 전부 제거로 돈다.
 secret 은 AWS Secrets Manager 에서 ExternalSecret 으로 받아 파드마다 자기 키만 `/etc/secrets` 파일로 넣는다. 환경변수에는 secret 이 없다.
 Keycloak 은 로그인 클라이언트와 사용자 관리 클라이언트(사용자 관리 권한 하나)를 나누고, 사용자 관리 클라이언트 secret 은 Keycloak 과 user-service 만 받는다.
+서비스 사이 호출은 서비스마다 따로 둔 클라이언트로 하고, 내부 경로마다 부를 수 있는 서비스를 정한다([설계 결정 0003](docs/design-decisions/0003-service-tokens.md)).
+탈퇴 · 정지한 사용자의 남은 access token 은 게이트웨이가 토큰 수명(15분) 동안 거부하고, 관리자 역할 확인은 결과를 30초 기억한다.
 노드 IAM 역할은 시크릿 둘(앱 · Origin 인증서)의 읽기만 갖고, 클러스터의 모든 파드가 인스턴스 메타데이터(노드 역할 자격증명)에 닿지 않는다
 (External Secrets · kube-system · DB 백업 작업만 예외). Kafka 는 계정마다 SCRAM 으로 접속하고 ACL 이 계정별로 쓰고 읽을 토픽을 정한다.
-네임스페이스로 들어오는 요청은 기본 거부이고, 파드마다 받을 출처 · 포트만 연다. Kafka 는 business 서비스 · Kafka UI · 토픽 초기화 Job 에서,
+네임스페이스로 들어오는 요청은 기본 거부이고, 파드마다 받을 출처 · 포트만 연다. 서비스끼리는 실제 호출 쌍만 열고, Kafka 는 business 서비스 · Kafka UI · 토픽 초기화 Job 에서,
 Keycloak · 설정 서버는 게이트웨이 · business 서비스와 인그레스 컨트롤러(Keycloak 만)에서 받는다.
 Redis 에는 비밀번호를 건다.
 

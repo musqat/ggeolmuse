@@ -1,4 +1,4 @@
-// keycloak-check 는 realm 파일의 로그인 · 사용자 관리 · 서비스 클라이언트가 가진 흐름과 역할,
+// keycloak-check 는 realm 파일의 로그인 · 사용자 관리 · 호출자별 서비스 클라이언트가 가진 흐름과 역할,
 // 렌더한 매니페스트에서 Keycloak 클라이언트 secret 을 받는 워크로드를 대조한다
 package main
 
@@ -22,24 +22,51 @@ import (
 const (
 	loginClient     = "ggeolmuse-client"
 	userAdminClient = "ggeolmuse-user-admin"
-	serviceClient   = "ggeolmuse-service"
-	realmManagement = "realm-management"
-	manageUsers     = "manage-users"
-	serviceRole     = "service"
-	keycloakName    = "keycloak"
+	// 여럿이 같이 쓰던 서비스 클라이언트(호출자별로 나눈 뒤 남으면 실패)
+	sharedServiceClient = "ggeolmuse-service"
+	realmManagement     = "realm-management"
+	manageUsers         = "manage-users"
+	serviceRole         = "service"
+	keycloakName        = "keycloak"
 )
 
-// secret 키마다 받는 워크로드(첫 워크로드는 반드시 받음, 목록 밖 워크로드가 받으면 실패)
-var secretOwners = []struct {
-	key    string
-	owners []string
+// 서비스 사이 호출의 호출자별 클라이언트 · secret 키 · 그 secret 을 받는 워크로드
+var serviceClients = []struct {
+	id, key, workload string
 }{
-	{"KEYCLOAK_SECRET", []string{"user-service"}},
-	{"KEYCLOAK_ADMIN_CLIENT_SECRET", []string{"user-service", keycloakName}},
+	{"ggeolmuse-service-trade", "KEYCLOAK_SERVICE_CLIENT_SECRET_TRADE", "trade-service"},
+	{"ggeolmuse-service-user", "KEYCLOAK_SERVICE_CLIENT_SECRET_USER", "user-service"},
+	{"ggeolmuse-service-backtest", "KEYCLOAK_SERVICE_CLIENT_SECRET_BACKTEST", "backtest-service"},
+	{"ggeolmuse-service-chat", "KEYCLOAK_SERVICE_CLIENT_SECRET_CHAT", "chat-service"},
+	{"ggeolmuse-service-market", "KEYCLOAK_SERVICE_CLIENT_SECRET_MARKET", "market-data-service"},
 }
 
+// secret 키마다 받는 워크로드(첫 워크로드는 반드시 받음, 목록 밖 워크로드가 받으면 실패)
+var secretOwners = func() []secretOwner {
+	owners := []secretOwner{
+		{"KEYCLOAK_SECRET", []string{"user-service"}},
+		{"KEYCLOAK_ADMIN_CLIENT_SECRET", []string{"user-service", keycloakName}},
+	}
+	for _, c := range serviceClients {
+		owners = append(owners, secretOwner{c.key, []string{c.workload, keycloakName}})
+	}
+	return owners
+}()
+
 // Keycloak 이 realm 을 새로 만들 때만 쓰는 클라이언트 secret(없어도 기동)
-var keycloakOptional = []string{"KEYCLOAK_SERVICE_CLIENT_SECRET", "KEYCLOAK_ADMIN_CLIENT_SECRET"}
+var keycloakOptional = func() []string {
+	keys := []string{"KEYCLOAK_ADMIN_CLIENT_SECRET"}
+	for _, c := range serviceClients {
+		keys = append(keys, c.key)
+	}
+	return keys
+}()
+
+// secret 키 하나를 받아도 되는 워크로드
+type secretOwner struct {
+	key    string
+	owners []string
+}
 
 type client struct {
 	ClientID                  string   `json:"clientId"`
@@ -160,16 +187,26 @@ func checkRealm(name string, data []byte, r *report) {
 	_, loginAccount := accounts[loginClient]
 	r.check(!loginAccount, "%s · %s 서비스 계정 사용자 없음", name, loginClient)
 
-	for _, id := range []string{userAdminClient, serviceClient} {
+	ids := []string{userAdminClient}
+	for _, sc := range serviceClients {
+		ids = append(ids, sc.id)
+	}
+	for _, id := range ids {
 		c, found := clients[id]
 		r.check(found && serviceAccountOnly(c), "%s · %s 서비스 계정만", name, id)
+	}
+	_, shared := clients[sharedServiceClient]
+	if shared {
+		r.check(false, "%s · 같이 쓰는 서비스 클라이언트 %s 가 남음", name, sharedServiceClient)
 	}
 	admin := accounts[userAdminClient]
 	r.check(len(admin.RealmRoles) == 0 && sameRoles(admin.ClientRoles, map[string][]string{realmManagement: {manageUsers}}),
 		"%s · %s 역할은 %s %s 하나", name, userAdminClient, realmManagement, manageUsers)
-	service := accounts[serviceClient]
-	r.check(slices.Equal(service.RealmRoles, []string{serviceRole}) && len(service.ClientRoles) == 0,
-		"%s · %s 역할은 realm 역할 %s 하나", name, serviceClient, serviceRole)
+	for _, sc := range serviceClients {
+		service := accounts[sc.id]
+		r.check(slices.Equal(service.RealmRoles, []string{serviceRole}) && len(service.ClientRoles) == 0,
+			"%s · %s 역할은 realm 역할 %s 하나", name, sc.id, serviceRole)
+	}
 
 	// realm-management 역할은 사용자 관리 클라이언트의 manage-users 만
 	granted := 0
@@ -196,13 +233,13 @@ func checkRealm(name string, data []byte, r *report) {
 	// realm 역할 service 는 서비스 클라이언트의 서비스 계정만
 	others := 0
 	for _, u := range rl.Users {
-		if u.ServiceAccountClientID != serviceClient && slices.Contains(u.RealmRoles, serviceRole) {
+		if !slices.Contains(ids[1:], u.ServiceAccountClientID) && slices.Contains(u.RealmRoles, serviceRole) {
 			r.check(false, "%s · %s realm 역할 %s", name, u.Username, serviceRole)
 			others++
 		}
 	}
 	if others == 0 {
-		r.check(true, "%s · realm 역할 %s 는 %s 서비스 계정만", name, serviceRole, serviceClient)
+		r.check(true, "%s · realm 역할 %s 는 호출자별 서비스 클라이언트의 서비스 계정만", name, serviceRole)
 	}
 }
 

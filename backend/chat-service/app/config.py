@@ -32,7 +32,7 @@ class Settings(BaseSettings):
 
     # market-data 내부 API 에 싣는 서비스 토큰(client_credentials)
     keycloak_token_url: str = "http://keycloak:8080/realms/muscathan/protocol/openid-connect/token"
-    keycloak_service_client_id: str = "ggeolmuse-service"
+    keycloak_service_client_id: str = "ggeolmuse-service-chat"
     keycloak_service_client_secret: str = ""
 
     daily_limit: int = 5
