@@ -53,6 +53,10 @@
 - Keycloak 은 늘리지 않고 한 대씩 교체하고, 파드당 DB 연결은 8 까지다. Keycloak 버전을 올리는 PR 은 `infrastructure.keycloak.strategy` 를
   `Recreate` 로 바꿔 DB 마이그레이션이 옛 파드와 겹치지 않게 한다
 - ArgoCD 는 Application 의 동기화 실패 · Degraded 를 운영 슬랙으로 알린다(웹훅은 ArgoCD 네임스페이스의 ExternalSecret)
+- Kafka 는 클러스터 안 리스너 하나만 SASL/SCRAM-SHA-512 로 연다. 서비스 넷 · 관리(admin) · 읽기(monitor) 계정이 따로이고, 값 파일의
+  `infrastructure.kafka.sasl.accounts` 표대로 토픽 작업이 ACL 을 맞춘다(표와 코드의 토픽은 repocheck 가 대조). 비밀번호는 Secrets Manager 의 `KAFKA_PASSWORD_*`
+- 인스턴스 메타데이터는 `addons/imds-deny.yaml` 의 Calico tier 정책이 클러스터 전체에서 막는다. 쿠버네티스 NetworkPolicy 보다 먼저 보고,
+  나머지 통신은 다음 단계(앱 차트의 NetworkPolicy)로 넘긴다
 - 평일 19시 중지 · 스팟 회수로 노드가 꺼질 때 kubelet 이 파드를 60초 안에 먼저 정리한다(뒤 20초는 시스템 중요 파드 몫)
 - 컨트롤 플레인이 멈춰도 떠 있는 파드는 계속 돈다. 배포 · 변경만 멈춘다
 - etcd 는 백업하지 않는다. 컨트롤 플레인을 잃으면 클러스터를 새로 만들고 RDS · git · Secrets Manager 에서 상태를 다시 받는다
