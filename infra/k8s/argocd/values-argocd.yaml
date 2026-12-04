@@ -60,9 +60,81 @@ applicationSet:
       cpu: 10m
       memory: 64Mi
 
-# Notifications Controller (선택사항)
+# 동기화 실패 · Degraded 를 슬랙으로(웹훅은 Secrets Manager 의 SLACK_WEBHOOK_URL, 아래 ExternalSecret)
 notifications:
-  enabled: false
+  enabled: true
+  secret:
+    create: false
+  resources:
+    limits:
+      cpu: 100m
+      memory: 128Mi
+    requests:
+      cpu: 10m
+      memory: 48Mi
+  notifiers:
+    service.webhook.slack: |
+      url: $slack-webhook-url
+      headers:
+        - name: Content-Type
+          value: application/json
+  templates:
+    template.app-sync-failed: |
+      webhook:
+        slack:
+          method: POST
+          body: |
+            {"text": {{ printf ":x: ArgoCD %s 동기화 실패(%s): %s" .app.metadata.name .app.status.operationState.phase .app.status.operationState.message | toJson }}}
+    template.app-health-degraded: |
+      webhook:
+        slack:
+          method: POST
+          body: |
+            {"text": {{ printf ":warning: ArgoCD %s 상태 Degraded" .app.metadata.name | toJson }}}
+  triggers:
+    trigger.on-sync-failed: |
+      - when: app.status.operationState != nil and app.status.operationState.phase in ['Error', 'Failed']
+        oncePer: app.status.operationState?.syncResult?.revision
+        send: [app-sync-failed]
+    trigger.on-health-degraded: |
+      - when: app.status.health.status == 'Degraded'
+        send: [app-health-degraded]
+  # 모든 Application 에 두 알림
+  subscriptions:
+    - recipients:
+        - slack
+      triggers:
+        - on-sync-failed
+        - on-health-degraded
+
+# 알림 웹훅을 Secrets Manager 에서 받는 저장소 · 시크릿(노드의 인스턴스 프로파일로 읽음)
+extraObjects:
+  - apiVersion: external-secrets.io/v1
+    kind: SecretStore
+    metadata:
+      name: aws-secrets-manager
+    spec:
+      provider:
+        aws:
+          service: SecretsManager
+          region: ap-northeast-2
+  - apiVersion: external-secrets.io/v1
+    kind: ExternalSecret
+    metadata:
+      name: argocd-notifications-secret
+    spec:
+      refreshInterval: 1h0m0s
+      secretStoreRef:
+        name: aws-secrets-manager
+        kind: SecretStore
+      target:
+        name: argocd-notifications-secret
+        creationPolicy: Owner
+      data:
+        - secretKey: slack-webhook-url
+          remoteRef:
+            key: ggeolmuse/production
+            property: SLACK_WEBHOOK_URL
 
 # Dex (OIDC 인증, 현재는 미사용)
 dex:
