@@ -37,6 +37,8 @@ func site(t *testing.T, rootStatus int, rootBody string, smokeStatus int, smokeB
 		case "/api/market/stocks?page=0&size=1":
 			w.WriteHeader(smokeStatus)
 			fmt.Fprint(w, smokeBody)
+		case authPath:
+			fmt.Fprint(w, realm)
 		default:
 			http.NotFound(w, r)
 		}
@@ -50,7 +52,13 @@ func app(sync, health string, images ...string) string {
 		sync, health, strings.Join(images, `","`))
 }
 
-const stocks = `{"content":[{"symbol":"AAPL"}],"last":false}`
+const (
+	stocks = `{"content":[{"symbol":"AAPL"}],"last":false}`
+	// 빌드한 첫 화면
+	page = `<html><body><div id="root"></div></body></html>`
+	// Keycloak realm 설정
+	realm = `{"issuer":"https://ggeolmuse.com/auth/realms/muscathan"}`
+)
 
 func check(argo, pub *httptest.Server, wait time.Duration, want map[string]string) (int, string) {
 	p := public{argocd: argo.URL, app: "ggeolmuse", token: "token", site: pub.URL, wait: wait,
@@ -72,7 +80,7 @@ func expectLines(t *testing.T, out string, lines ...string) {
 func TestRunPublicRolledOut(t *testing.T) {
 	var calls atomic.Int32
 	argo := argocd(t, &calls, app("Synced", "Healthy", "muscathan/backtest-service:1.8.11", "muscathan/user-service:1.8.0", "redis:7-alpine"))
-	pub := site(t, http.StatusOK, "<html></html>", http.StatusOK, stocks)
+	pub := site(t, http.StatusOK, page, http.StatusOK, stocks)
 
 	code, out := check(argo, pub, time.Second, map[string]string{"backtest-service": "1.8.11", "user-service": "1.8.0"})
 
@@ -83,6 +91,35 @@ func TestRunPublicRolledOut(t *testing.T) {
 		"ok    ArgoCD · Synced · Healthy",
 		"ok    backtest-service · 1.8.11",
 		"ok    user-service · 1.8.0",
+		"ok    스모크 "+pub.URL+"/ · 200",
+		"ok    스모크 "+pub.URL+authPath+" · 200",
+		"ok    스모크 "+pub.URL+"/api/market/stocks?page=0&size=1 · 200",
+	)
+}
+
+func TestRunPublicFrontAndAuthFail(t *testing.T) {
+	var calls atomic.Int32
+	argo := argocd(t, &calls, app("Synced", "Healthy", "muscathan/backtest-service:1.8.11"))
+	pub := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.RequestURI() {
+		case "/":
+			fmt.Fprint(w, "<h1>Welcome to nginx!</h1>")
+		case "/api/market/stocks?page=0&size=1":
+			fmt.Fprint(w, stocks)
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	t.Cleanup(pub.Close)
+
+	code, out := check(argo, pub, time.Second, map[string]string{"backtest-service": "1.8.11"})
+
+	if code != 1 {
+		t.Fatalf("종료 코드 %d, 기대 1\n%s", code, out)
+	}
+	expectLines(t, out,
+		"FAIL  스모크 "+pub.URL+"/ · 첫 화면 표지 없음",
+		"FAIL  스모크 "+pub.URL+authPath+" · 응답 404",
 		"ok    스모크 "+pub.URL+"/api/market/stocks?page=0&size=1 · 200",
 	)
 }
@@ -94,7 +131,7 @@ func TestRunPublicWaitsUntilNewTagHealthy(t *testing.T) {
 		app("Synced", "Progressing", "muscathan/backtest-service:1.8.11"),
 		app("Synced", "Healthy", "muscathan/backtest-service:1.8.11"),
 	)
-	pub := site(t, http.StatusOK, "<html></html>", http.StatusOK, stocks)
+	pub := site(t, http.StatusOK, page, http.StatusOK, stocks)
 
 	code, out := check(argo, pub, time.Second, map[string]string{"backtest-service": "1.8.11"})
 
@@ -107,7 +144,7 @@ func TestRunPublicWaitsUntilNewTagHealthy(t *testing.T) {
 func TestRunPublicTimesOut(t *testing.T) {
 	var calls atomic.Int32
 	argo := argocd(t, &calls, app("Synced", "Degraded", "muscathan/backtest-service:1.8.10"))
-	pub := site(t, http.StatusOK, "<html></html>", http.StatusOK, stocks)
+	pub := site(t, http.StatusOK, page, http.StatusOK, stocks)
 
 	code, out := check(argo, pub, 30*time.Millisecond, map[string]string{"backtest-service": "1.8.11", "chat-service": "1.7.0"})
 
@@ -165,7 +202,7 @@ func TestRunPublicSmokeFails(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			var calls atomic.Int32
 			argo := argocd(t, &calls, app("Synced", "Healthy", "muscathan/backtest-service:1.8.11"))
-			pub := site(t, http.StatusOK, "<html></html>", tc.status, tc.body)
+			pub := site(t, http.StatusOK, page, tc.status, tc.body)
 
 			code, out := check(argo, pub, time.Second, map[string]string{"backtest-service": "1.8.11"})
 
@@ -180,7 +217,7 @@ func TestRunPublicSmokeFails(t *testing.T) {
 func TestRunPublicRejectedToken(t *testing.T) {
 	var calls atomic.Int32
 	argo := argocd(t, &calls, app("Synced", "Healthy", "muscathan/backtest-service:1.8.11"))
-	pub := site(t, http.StatusOK, "<html></html>", http.StatusOK, stocks)
+	pub := site(t, http.StatusOK, page, http.StatusOK, stocks)
 	p := public{argocd: argo.URL, app: "ggeolmuse", token: "wrong", site: pub.URL, wait: 10 * time.Millisecond,
 		interval: 5 * time.Millisecond, client: http.DefaultClient}
 
@@ -200,7 +237,7 @@ func TestRunPublicStopsAtAccessLogin(t *testing.T) {
 		http.Redirect(w, r, "https://team.cloudflareaccess.com/cdn-cgi/access/login", http.StatusFound)
 	}))
 	t.Cleanup(argo.Close)
-	pub := site(t, http.StatusOK, "<html></html>", http.StatusOK, stocks)
+	pub := site(t, http.StatusOK, page, http.StatusOK, stocks)
 
 	code, out := check(argo, pub, time.Hour, map[string]string{"backtest-service": "1.8.11"})
 
@@ -213,7 +250,7 @@ func TestRunPublicStopsAtAccessLogin(t *testing.T) {
 func TestRunPublicStopsAtHTML(t *testing.T) {
 	var calls atomic.Int32
 	argo := argocd(t, &calls, "<!doctype html><title>Sign in</title>")
-	pub := site(t, http.StatusOK, "<html></html>", http.StatusOK, stocks)
+	pub := site(t, http.StatusOK, page, http.StatusOK, stocks)
 
 	code, out := check(argo, pub, time.Hour, map[string]string{"backtest-service": "1.8.11"})
 
@@ -234,7 +271,7 @@ func TestRunPublicSendsAccessServiceToken(t *testing.T) {
 		fmt.Fprint(w, app("Synced", "Healthy", "muscathan/backtest-service:1.8.11"))
 	}))
 	t.Cleanup(argo.Close)
-	pub := site(t, http.StatusOK, "<html></html>", http.StatusOK, stocks)
+	pub := site(t, http.StatusOK, page, http.StatusOK, stocks)
 	p := public{argocd: argo.URL, app: "ggeolmuse", token: "token", accessID: "id", accessSecret: "secret",
 		site: pub.URL, wait: time.Second, interval: 5 * time.Millisecond, client: http.DefaultClient}
 
@@ -249,7 +286,7 @@ func TestRunPublicSendsAccessServiceToken(t *testing.T) {
 func TestRunPublicPassesWhenLaterReleaseCovers(t *testing.T) {
 	var calls atomic.Int32
 	argo := argocd(t, &calls, app("Synced", "Healthy", "muscathan/backtest-service:1.8.12", "muscathan/user-service:1.8.0"))
-	pub := site(t, http.StatusOK, "<html></html>", http.StatusOK, stocks)
+	pub := site(t, http.StatusOK, page, http.StatusOK, stocks)
 	p := public{argocd: argo.URL, app: "ggeolmuse", token: "token", site: pub.URL, wait: time.Second,
 		interval: 5 * time.Millisecond, client: http.DefaultClient,
 		latest: func(context.Context) map[string]string {
@@ -268,7 +305,7 @@ func TestRunPublicPassesWhenLaterReleaseCovers(t *testing.T) {
 func TestRunPublicWaitsWhenMasterStillExpects(t *testing.T) {
 	var calls atomic.Int32
 	argo := argocd(t, &calls, app("Synced", "Healthy", "muscathan/backtest-service:1.8.10"))
-	pub := site(t, http.StatusOK, "<html></html>", http.StatusOK, stocks)
+	pub := site(t, http.StatusOK, page, http.StatusOK, stocks)
 	p := public{argocd: argo.URL, app: "ggeolmuse", token: "token", site: pub.URL, wait: 30 * time.Millisecond,
 		interval: 5 * time.Millisecond, client: http.DefaultClient,
 		latest: func(context.Context) map[string]string { return map[string]string{"backtest-service": "1.8.11"} }}
@@ -285,7 +322,7 @@ func TestRunPublicWaitsWhenMasterStillExpects(t *testing.T) {
 func TestRunPublicNeedsExpectedTags(t *testing.T) {
 	var calls atomic.Int32
 	argo := argocd(t, &calls, app("Synced", "Healthy", "muscathan/backtest-service:1.8.11"))
-	pub := site(t, http.StatusOK, "<html></html>", http.StatusOK, stocks)
+	pub := site(t, http.StatusOK, page, http.StatusOK, stocks)
 
 	code, out := check(argo, pub, time.Second, nil)
 
@@ -298,7 +335,7 @@ func TestRunPublicNeedsExpectedTags(t *testing.T) {
 func TestRunPublicStopsAtContextDeadline(t *testing.T) {
 	var calls atomic.Int32
 	argo := argocd(t, &calls, app("Synced", "Progressing", "muscathan/backtest-service:1.8.10"))
-	pub := site(t, http.StatusOK, "<html></html>", http.StatusOK, stocks)
+	pub := site(t, http.StatusOK, page, http.StatusOK, stocks)
 	p := public{argocd: argo.URL, app: "ggeolmuse", token: "token", site: pub.URL, wait: time.Hour,
 		interval: 5 * time.Millisecond, client: http.DefaultClient}
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Millisecond)

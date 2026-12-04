@@ -39,6 +39,26 @@ spec:
         {{- else }}
         command: ["redis-server", "--appendonly", "yes", "--maxmemory", {{ .Values.infrastructure.redis.maxmemory | quote }}, "--maxmemory-policy", {{ .Values.infrastructure.redis.maxmemoryPolicy | quote }}]
         {{- end }}
+        # PING 응답(비밀번호는 파일에서 읽어 환경변수로만), 멈추면 포트 검사로 재시작
+        readinessProbe:
+          exec:
+            command:
+            - sh
+            - -c
+            {{- if (include "ggeolmuse.secretFiles" .) }}
+            - REDISCLI_AUTH="$(cat /etc/secrets/REDIS_PASSWORD)" redis-cli ping | grep -q PONG
+            {{- else }}
+            - redis-cli ping | grep -q PONG
+            {{- end }}
+          periodSeconds: 10
+          timeoutSeconds: 5
+          failureThreshold: 3
+        livenessProbe:
+          tcpSocket:
+            port: {{ .Values.infrastructure.redis.port }}
+          initialDelaySeconds: 15
+          periodSeconds: 20
+          failureThreshold: 3
         resources:
           {{- toYaml .Values.infrastructure.redis.resources | nindent 10 }}
         securityContext:
@@ -61,6 +81,15 @@ spec:
         ports:
         - containerPort: {{ .port }}
           name: metrics
+        readinessProbe:
+          tcpSocket:
+            port: metrics
+          periodSeconds: 10
+        livenessProbe:
+          tcpSocket:
+            port: metrics
+          initialDelaySeconds: 10
+          periodSeconds: 20
         {{- if (include "ggeolmuse.secretFiles" $) }}
         # 이미지에 셸이 없어 비밀번호는 환경변수로
         env:

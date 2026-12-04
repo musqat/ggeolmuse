@@ -407,6 +407,22 @@ jobs:
             exit 1
           fi
 
+      # 레플리카 둘 이상 Deployment 마다 같은 이름 PodDisruptionBudget(노드 비우기 · 교체 때 한 대는 남김)
+      - name: 레플리카 둘 이상 워크로드의 PDB
+        run: |
+          missing=$(awk '
+            /^---/ { flush(); k = ""; n = ""; r = 1 }
+            /^kind: / { k = $2 }
+            /^  name: / && n == "" { n = $2 }
+            /^  replicas: / { r = $2 }
+            END { flush(); for (d in multi) if (!(d in pdb)) print d }
+            function flush() { if (k == "Deployment" && r > 1) multi[n] = 1; if (k == "PodDisruptionBudget") pdb[n] = 1 }
+          ' rendered-k8s.yaml | sort)
+          if [ -n "$missing" ]; then
+            echo "::error::PodDisruptionBudget 없는 레플리카 둘 이상 Deployment: $missing"
+            exit 1
+          fi
+
       # 교체 중 새 레플리카끼리 노드를 나누는 분산 계산(같은 ReplicaSet 파드만 셈) 확인
       - name: 멀티 노드 분산을 버전마다 계산
         run: |
@@ -517,6 +533,11 @@ jobs:
           go run ./cmd/keycloak-check ../rendered-k8s.yaml \
             ../infra/k8s/charts/ggeolmuse/config-files/keycloak-realm-template.json \
             ../infra/compose/keycloak/custom-realm.json
+
+      # 운영 렌더의 Deployment · StatefulSet 컨테이너마다 readiness · liveness 검사(tools/cmd/probe-check)
+      - name: 컨테이너 상태 검사 확인
+        working-directory: tools
+        run: go run ./cmd/probe-check ../rendered-k8s.yaml
 
       # 렌더한 이미지 태그가 Docker Hub 에 있는지(값 파일 오타 · 없는 태그, tools/cmd/image-check)
       - name: Docker Hub 이미지 태그 확인

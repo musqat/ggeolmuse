@@ -33,6 +33,20 @@ spec:
         {{- end }}
         ports:
         - containerPort: {{ .Values.frontend.service.targetPort }}
+        # 첫 화면(index.html)을 내주는지
+        readinessProbe:
+          httpGet:
+            path: /
+            port: {{ .Values.frontend.service.targetPort }}
+          periodSeconds: 10
+          failureThreshold: 3
+        livenessProbe:
+          httpGet:
+            path: /
+            port: {{ .Values.frontend.service.targetPort }}
+          initialDelaySeconds: 10
+          periodSeconds: 20
+          failureThreshold: 3
         env:
         - name: VITE_API_URL
           value: {{ .Values.frontend.env.apiUrl | quote }}
