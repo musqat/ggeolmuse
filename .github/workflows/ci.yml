@@ -372,12 +372,20 @@ jobs:
             --show-only templates/infrastructure/kafka-exporter.yaml | grep -A1 'initContainers:' | grep -q 'name: wait-for-kafka' \
             || { echo "::error::kafka-exporter 에 Kafka 를 기다리는 init 컨테이너(wait-for-kafka)가 없음"; exit 1; }
 
-      # 노드 하나를 잃어도 로그인이 이어지는 Keycloak 두 대와 캐시 클러스터 포트 확인
+      # 노드 하나를 잃어도 로그인이 이어지는 Keycloak 두 대 · 한 대씩 교체 · DB 연결 상한과 캐시 클러스터 포트 확인
       - name: 멀티 노드 Keycloak
         run: |
           helm template ggeolmuse infra/k8s/charts/ggeolmuse -f infra/k8s/charts/ggeolmuse/values-prod.yaml \
-            --show-only templates/infrastructure/keycloak.yaml | grep -q '^  replicas: 2$' \
-            || { echo "::error::운영 Keycloak 이 두 대가 아님"; exit 1; }
+            --show-only templates/infrastructure/keycloak.yaml > rendered-keycloak.yaml
+          grep -q '^  replicas: 2$' rendered-keycloak.yaml || { echo "::error::운영 Keycloak 이 두 대가 아님"; exit 1; }
+          grep -A4 '^  strategy:' rendered-keycloak.yaml | grep -q 'maxSurge: 0$' \
+            || { echo "::error::운영 Keycloak 이 한 대씩(늘리지 않고) 교체하지 않음"; exit 1; }
+          pool=$(grep -A1 'name: KC_DB_POOL_MAX_SIZE$' rendered-keycloak.yaml | awk -F'"' '/value:/{print $2}')
+          echo "Keycloak 파드당 DB 연결 상한 ${pool:-없음}"
+          if [ -z "$pool" ] || [ "$pool" -gt 10 ]; then
+            echo "::error::Keycloak DB 연결 상한이 없거나 10 을 넘음(두 대 · 앱 풀 합과 RDS 연결 알람 기준)"
+            exit 1
+          fi
           helm template ggeolmuse infra/k8s/charts/ggeolmuse -f infra/k8s/charts/ggeolmuse/values-prod.yaml \
             --show-only templates/networkpolicy.yaml | grep -q 'port: 7800$' \
             || { echo "::error::Keycloak 캐시 클러스터 포트(7800) 정책 없음"; exit 1; }

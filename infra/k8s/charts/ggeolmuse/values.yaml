@@ -153,6 +153,17 @@ infrastructure:
     image: quay.io/keycloak/keycloak:26.8.1@sha256:3f3c5f8e03c614774b4bd9173b88391fefa4153bfc010d8012d59ad825377332
     port: 8080
     replicas: 1
+    # 설정 · 값 변경은 늘리지 않고 한 대씩 교체, Keycloak 버전을 올리는 PR 은 type: Recreate 로(DB 마이그레이션이 옛 파드와 겹치지 않게)
+    strategy:
+      type: RollingUpdate
+      rollingUpdate:
+        maxSurge: 0
+        maxUnavailable: 1
+    # 파드당 DB 연결(기본 최대 100)
+    dbPool:
+      initialSize: 1
+      minSize: 1
+      maxSize: 8
     env:
       kcAdminUser: admin
       kcAdminPassword: admin

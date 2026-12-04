@@ -10,9 +10,8 @@ metadata:
     {{- include "ggeolmuse.labels" . | nindent 4 }}
 spec:
   replicas: {{ .Values.infrastructure.keycloak.replicas }}
-  # 버전을 올릴 때 DB 마이그레이션이 옛 파드와 겹치지 않게 옛 파드를 먼저 내림
   strategy:
-    type: Recreate
+    {{- toYaml .Values.infrastructure.keycloak.strategy | nindent 4 }}
   revisionHistoryLimit: {{ .Values.global.revisionHistoryLimit | default 5 }}
   selector:
     matchLabels:
@@ -70,6 +69,13 @@ spec:
         {{- if eq .Values.infrastructure.keycloak.env.kcDbVendor "postgres" }}
         - name: KC_DB_URL
           value: {{ .Values.infrastructure.keycloak.env.kcDbUrl | quote }}
+        # 파드당 DB 연결 상한(두 대 · 앱 풀 합이 RDS 연결 알람 기준 아래)
+        - name: KC_DB_POOL_INITIAL_SIZE
+          value: {{ .Values.infrastructure.keycloak.dbPool.initialSize | quote }}
+        - name: KC_DB_POOL_MIN_SIZE
+          value: {{ .Values.infrastructure.keycloak.dbPool.minSize | quote }}
+        - name: KC_DB_POOL_MAX_SIZE
+          value: {{ .Values.infrastructure.keycloak.dbPool.maxSize | quote }}
         {{- if not $secretFiles }}
         - name: KC_DB_USERNAME
           valueFrom:
