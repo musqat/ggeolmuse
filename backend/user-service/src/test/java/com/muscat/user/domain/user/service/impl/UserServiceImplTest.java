@@ -84,6 +84,9 @@ class UserServiceImplTest {
   @Mock
   private com.muscat.user.domain.user.service.UserDeletionCleaner userDeletionCleaner;
 
+  @Mock
+  private com.muscat.user.common.util.RevokedSubjects revokedSubjects;
+
   @org.mockito.Spy
   private org.springframework.transaction.support.TransactionTemplate transactionTemplate =
     new org.springframework.transaction.support.TransactionTemplate(
@@ -456,6 +459,7 @@ class UserServiceImplTest {
       verify(userRepository).delete(testUser);
       verify(userDeletionCleaner).record(keycloakId);
       verify(userDeletionCleaner).cleanUp(keycloakId);
+      verify(revokedSubjects).revoke(keycloakId);
       verify(keycloakService, never()).deleteUser(any());
     }
 
@@ -686,6 +690,7 @@ class UserServiceImplTest {
       verify(userDeletionCleaner).cleanUp(keycloakId);
       verify(keycloakService, never()).deleteUser(any());
       verify(userRepository).delete(testUser);
+      verify(revokedSubjects).revoke(testUser.getKeycloakId());
     }
   }
 

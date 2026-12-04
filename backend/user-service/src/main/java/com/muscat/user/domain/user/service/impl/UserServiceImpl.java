@@ -4,6 +4,7 @@ import com.muscat.user.common.enums.response.KeycloakResponse;
 import com.muscat.user.common.enums.response.UserResponse;
 import com.muscat.user.common.exception.KeycloakException;
 import com.muscat.user.common.exception.UserException;
+import com.muscat.user.common.util.RevokedSubjects;
 import com.muscat.user.common.validation.NicknameRule;
 import com.muscat.user.domain.account.entity.Account;
 import com.muscat.user.domain.account.repository.AccountRepository;
@@ -41,6 +42,7 @@ public class UserServiceImpl implements UserService {
   private final PasswordResetTokenRepository passwordResetTokenRepository;
   private final AccountRepository accountRepository;
   private final KeycloakService keycloakService;
+  private final RevokedSubjects revokedSubjects;
   private final PasswordEncoder passwordEncoder;
   private final UserMapper userMapper;
   private final AccountEventProducer accountEventProducer;
@@ -181,6 +183,7 @@ public class UserServiceImpl implements UserService {
 
       removeLocalUser(user);
     });
+    revokedSubjects.revoke(keycloakId);
     userDeletionCleaner.cleanUp(keycloakId);
 
     log.info("계정 삭제 완료: keycloakId={}", keycloakId);
@@ -267,6 +270,7 @@ public class UserServiceImpl implements UserService {
       removeLocalUser(found);
       return found;
     }));
+    revokedSubjects.revoke(user.getKeycloakId());
     userDeletionCleaner.cleanUp(user.getKeycloakId());
 
     log.info("사용자 강제 탈퇴 완료: {}", user.getEmail());

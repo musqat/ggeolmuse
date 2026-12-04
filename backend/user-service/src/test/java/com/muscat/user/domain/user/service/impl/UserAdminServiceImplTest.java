@@ -85,6 +85,9 @@ class UserAdminServiceImplTest {
     new org.springframework.transaction.support.TransactionTemplate(
       org.mockito.Mockito.mock(org.springframework.transaction.PlatformTransactionManager.class));
 
+  @Mock
+  private com.muscat.user.common.util.RevokedSubjects revokedSubjects;
+
   @InjectMocks
   private UserAdminServiceImpl userAdminService;
 
@@ -254,6 +257,19 @@ class UserAdminServiceImplTest {
       assertThat(result.isEnabled()).isFalse();
       verify(keycloakService).setEnabled(keycloakId, false);
       verify(userRepository).save(testUser);
+      verify(revokedSubjects).revoke(keycloakId);
+    }
+
+    @Test
+    @DisplayName("다시 활성화하면 남은 토큰 거부 목록에서 지운다")
+    void updateUserEnabled_Enable_Restores() {
+      given(userRepository.findById(1L)).willReturn(Optional.of(testUser));
+      given(userRepository.save(testUser)).willReturn(testUser);
+
+      userAdminService.updateUserEnabled(1L, true);
+
+      verify(revokedSubjects).restore(keycloakId);
+      verify(revokedSubjects, never()).revoke(any());
     }
 
     @Test
@@ -268,6 +284,7 @@ class UserAdminServiceImplTest {
 
       assertThat(testUser.isEnabled()).isTrue();
       verify(userRepository, never()).save(any());
+      verify(revokedSubjects, never()).revoke(any());
     }
 
     @Test
