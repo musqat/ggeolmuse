@@ -638,6 +638,10 @@ networkPolicy:
     - 8083
   # 네임스페이스로 들어오는 요청 기본 거부(허용 정책에 적은 출처 · 포트만 받음)
   defaultDeny: true
+  # business 서비스 사이 호출 쌍(받는 서비스: 부르는 서비스, tools/cmd/netpol-check 의 표와 같게)
+  callers:
+    market-data-service: [trade-service, user-service, backtest-service, chat-service]
+    user-service: [trade-service, market-data-service]
   # 외부 요청을 넘기는 인그레스 컨트롤러의 네임스페이스
   ingressNamespace: kube-system
   # 노드 IAM 역할(인스턴스 메타데이터)로 가는 egress 차단(역할로 S3 에 올리는 파드만 예외)

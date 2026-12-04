@@ -109,3 +109,47 @@ func TestRun(t *testing.T) {
 		})
 	}
 }
+
+// 받는 서비스를 그 호출자 파드에게만 여는 정책(출처는 app 라벨)
+func calls(target string, port string, callers ...string) string {
+	peers := make([]string, len(callers))
+	for i, c := range callers {
+		peers[i] = "{podSelector: {matchLabels: {app: " + c + "}}}"
+	}
+	return np("{app: "+target+"}", "["+strings.Join(peers, ", ")+"]", "[{port: "+port+"}]")
+}
+
+func TestCallPairs(t *testing.T) {
+	svc := func(name, port string) string {
+		return deploy(name, "{tier: business-service, app: "+name+"}", "[{name: app, ports: [{containerPort: "+port+"}]}]", "[]")
+	}
+	services := gateway + svc("user-service", "8080") + svc("trade-service", "8082") + svc("market-data-service", "8083") +
+		svc("backtest-service", "8084") + svc("chat-service", "8000")
+	fromGateway := base + np(biz, fromGw, "[{port: 8080}, {port: 8082}, {port: 8083}, {port: 8084}, {port: 8000}]")
+	market := calls("market-data-service", "8083", "trade-service", "user-service", "backtest-service", "chat-service")
+	user := calls("user-service", "8080", "trade-service", "market-data-service")
+
+	cases := []struct {
+		name  string
+		input string
+		code  int
+		want  string
+	}{
+		{"호출 쌍만 연 정책: 통과", fromGateway + market + user + services, 0, "ok    trade-service → market-data-service"},
+		{"business 끼리 전부 여는 정책: 호출 쌍 밖이 열려 실패",
+			fromGateway + market + user + np(biz, "[{podSelector: {matchLabels: {tier: business-service}}}]", "[]") + services, 1,
+			"FAIL  chat-service → user-service 허용(호출 쌍 밖)"},
+		{"호출 쌍이 막히면 실패",
+			fromGateway + market + calls("user-service", "8080", "trade-service") + services, 1,
+			"FAIL  market-data-service → user-service 막힘(호출 쌍)"},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			var out strings.Builder
+			code := run(strings.NewReader(c.input), &out)
+			if code != c.code || !strings.Contains(out.String(), c.want) {
+				t.Fatalf("종료 코드 %d(기대 %d), 출력에 %q 기대\n%s", code, c.code, c.want, out.String())
+			}
+		})
+	}
+}
