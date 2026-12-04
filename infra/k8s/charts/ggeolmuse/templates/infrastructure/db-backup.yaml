@@ -102,6 +102,9 @@ spec:
                 {{- toYaml $b.resources.dump | nindent 16 }}
               securityContext:
                 {{- include "ggeolmuse.securityContext" . | nindent 16 }}
+          {{- with include "ggeolmuse.imagePullSecrets" $ }}
+          {{- . | nindent 10 }}
+          {{- end }}
           containers:
             - name: upload
               image: {{ $b.images.upload }}

@@ -1,7 +1,11 @@
 # 공통 설정(운영 값은 values-prod.yaml, 로컬 kind 는 그 위에 values-kind.yaml)
 global:
   imageRegistry: muscathan
-  imagePullPolicy: Always
+  # 노드에 있는 이미지는 다시 받지 않음(앱 태그는 릴리스마다 새 버전, 서드파티는 digest 고정)
+  imagePullPolicy: IfNotPresent
+  # Docker Hub 를 로그인해 받는 pull secret 이름(비우면 익명), Secrets Manager 를 켜면 DOCKERHUB_USERNAME · DOCKERHUB_TOKEN 으로 만듦
+  imagePullSecret:
+    name: ""
 
   # 롤백용으로 남기는 옛 ReplicaSet 개수(k8s 기본 10)
   revisionHistoryLimit: 5
@@ -28,7 +32,7 @@ global:
 
   # config-server 를 기다리는 초기 컨테이너
   initContainer:
-    image: busybox:1.38.0
+    image: busybox:1.38.0@sha256:a46257e06c82ad85242d0d38077d0a52d9896389ca60a1a59d3463db586e5fa4
     resources:
       limits:
         cpu: 100m
@@ -124,7 +128,7 @@ cloudflared:
 infrastructure:
   redis:
     enabled: true
-    image: redis:7-alpine
+    image: redis:7.4.12-alpine@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe
     port: 6379
     # 이 크기를 넘으면 만료 시간이 있는 키(캐시)부터 오래 안 쓴 것을 지움
     maxmemory: 256mb
@@ -146,7 +150,7 @@ infrastructure:
 
   keycloak:
     enabled: true
-    image: quay.io/keycloak/keycloak:26.8.1
+    image: quay.io/keycloak/keycloak:26.8.1@sha256:3f3c5f8e03c614774b4bd9173b88391fefa4153bfc010d8012d59ad825377332
     port: 8080
     replicas: 1
     env:
@@ -164,7 +168,7 @@ infrastructure:
 
   zookeeper:
     enabled: true
-    image: confluentinc/cp-zookeeper:7.6.0
+    image: confluentinc/cp-zookeeper:7.6.0@sha256:9babd1c0beaf93189982bdbb9fe4bf194a2730298b640c057817746c19838866
     port: 2181
     replicas: 1
     env:
@@ -182,7 +186,7 @@ infrastructure:
 
   kafka:
     enabled: true
-    image: confluentinc/cp-kafka:7.6.0
+    image: confluentinc/cp-kafka:7.6.0@sha256:24cdd3a7fa89d2bed150560ebea81ff1943badfa61e51d66bb541a6b0d7fb047
     replicas: 1
     ports:
       internal: 9092
@@ -241,7 +245,7 @@ infrastructure:
 
   kafkaUi:
     enabled: true
-    image: provectuslabs/kafka-ui:v0.7.2
+    image: provectuslabs/kafka-ui:v0.7.2@sha256:8f2ff02d64b0a7a2b71b6b3b3148b85f66d00ec20ad40c30bdcd415d46d31818
     replicas: 1
     port: 8080
     # 토픽 · 메시지 바꾸기 막음(DLT 메시지를 원래 토픽에 다시 넣을 때만 false)
@@ -268,7 +272,7 @@ infrastructure:
 
   tempo:
     enabled: true
-    image: grafana/tempo:2.3.1
+    image: grafana/tempo:2.3.1@sha256:1c6fb7c74831474f82c9bde218c84b61e5269b676e6505e7dc3c1862dae9b5cc
     replicas: 1
     ports:
       otlp: 4317      # OTLP gRPC
@@ -633,7 +637,7 @@ morningCheck:
   schedule: "20 7 * * 1-5"
   timeZone: Asia/Seoul
   startingDeadlineSeconds: 1800
-  image: curlimages/curl:8.11.1
+  image: curlimages/curl:8.11.1@sha256:c1fe1679c34d9784c1b0d1e5f62ac0a79fca01fb6377cdd33e90473c6f9f9a69
   prometheusUrl: http://prometheus-kube-prometheus-prometheus.monitoring.svc.cluster.local:9090
   alertmanagerUrl: http://prometheus-kube-prometheus-alertmanager.monitoring.svc.cluster.local:9093
   sitePath: /api/market/price/AAPL
@@ -666,8 +670,8 @@ dbBackup:
   extraDatabaseNames:
     - keycloak
   images:
-    dump: postgres:15-alpine
-    upload: amazon/aws-cli:2.36.40
+    dump: postgres:15.20-alpine@sha256:71280c83ff4f237f613c69f706729310e1ab65f70f6c06824bc53ba6b7480875
+    upload: amazon/aws-cli:2.36.40@sha256:b6aeb95d19d7f5a8cae4eb814cb16739b6b2a4f2f46f427ada6a8c9a20d9881d
   resources:
     dump:
       requests:

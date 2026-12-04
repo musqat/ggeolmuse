@@ -39,6 +39,9 @@ spec:
           {{- include "ggeolmuse.securityContext" $ | nindent 10 }}
         resources:
           {{- toYaml $.Values.global.initContainer.resources | nindent 10 }}
+      {{- with include "ggeolmuse.imagePullSecrets" $ }}
+      {{- . | nindent 6 }}
+      {{- end }}
       containers:
       - name: kafka-exporter
         image: {{ .image }}

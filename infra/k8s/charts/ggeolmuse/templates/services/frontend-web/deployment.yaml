@@ -23,6 +23,9 @@ spec:
       {{- end }}
       securityContext:
         fsGroup: 10001
+      {{- with include "ggeolmuse.imagePullSecrets" $ }}
+      {{- . | nindent 6 }}
+      {{- end }}
       containers:
       - name: {{ .Values.frontend.name }}
         image: {{ include "ggeolmuse.image" (dict "Values" .Values "repository" .Values.frontend.image.repository "tag" .Values.frontend.image.tag "Chart" .Chart) }}

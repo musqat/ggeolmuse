@@ -407,6 +407,17 @@ jobs:
             exit 1
           fi
 
+      # 파드 템플릿마다 Docker Hub pull secret(노드가 익명으로 받는 횟수 제한 회피)
+      - name: 파드마다 이미지 pull secret
+        run: |
+          pods=$(grep -cE '^ +containers:$' rendered-k8s.yaml)
+          secrets=$(grep -cE '^ +imagePullSecrets:$' rendered-k8s.yaml)
+          echo "파드 템플릿 $pods · pull secret $secrets"
+          if [ "$pods" -ne "$secrets" ]; then
+            echo "::error::pull secret 없는 파드 템플릿이 있음(ggeolmuse.imagePullSecrets)"
+            exit 1
+          fi
+
       # 레플리카 둘 이상 Deployment 마다 같은 이름 PodDisruptionBudget(노드 비우기 · 교체 때 한 대는 남김)
       - name: 레플리카 둘 이상 워크로드의 PDB
         run: |

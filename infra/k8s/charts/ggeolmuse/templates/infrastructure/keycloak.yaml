@@ -40,6 +40,9 @@ spec:
         volumeMounts:
         - name: keycloak-quarkus
           mountPath: /quarkus
+      {{- with include "ggeolmuse.imagePullSecrets" $ }}
+      {{- . | nindent 6 }}
+      {{- end }}
       containers:
       - name: keycloak
         image: {{ .Values.infrastructure.keycloak.image }}

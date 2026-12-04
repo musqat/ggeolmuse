@@ -29,6 +29,9 @@ spec:
           securityContext:
             {{- include "ggeolmuse.podSecurityContext" . | nindent 12 }}
           automountServiceAccountToken: false
+          {{- with include "ggeolmuse.imagePullSecrets" $ }}
+          {{- . | nindent 10 }}
+          {{- end }}
           containers:
             - name: check
               image: {{ $m.image }}

@@ -21,6 +21,9 @@ spec:
       # emptyDir /data 에 AOF 를 쓸 수 있게 fsGroup
       securityContext:
         fsGroup: 10001
+      {{- with include "ggeolmuse.imagePullSecrets" $ }}
+      {{- . | nindent 6 }}
+      {{- end }}
       containers:
       - name: redis
         image: {{ .Values.infrastructure.redis.image }}
