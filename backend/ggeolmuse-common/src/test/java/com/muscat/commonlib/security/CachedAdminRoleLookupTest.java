@@ -3,6 +3,8 @@ package com.muscat.commonlib.security;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.muscat.commonlib.exception.BusinessException;
+import com.muscat.commonlib.exception.CommonResponse;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -85,8 +87,8 @@ class CachedAdminRoleLookupTest {
     for (int i = 0; i < 5; i++) {
       assertThatThrownBy(() -> lookup.isActiveAdmin("kc-" + calls.get())).isInstanceOf(IllegalStateException.class);
     }
-    assertThatThrownBy(() -> lookup.isActiveAdmin("kc-x")).isInstanceOf(IllegalStateException.class)
-      .hasMessageContaining("잠시 부르지 않음");
+    assertThatThrownBy(() -> lookup.isActiveAdmin("kc-x")).isInstanceOf(BusinessException.class)
+      .extracting("code").isEqualTo(CommonResponse.ADMIN_ROLE_UNAVAILABLE);
     assertThat(calls).hasValue(5);
 
     clock.advance(Duration.ofSeconds(31));

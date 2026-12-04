@@ -1,5 +1,6 @@
 package com.muscat.gateway.config;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.mock;
 
@@ -41,7 +42,8 @@ class RevokedTokenJwtDecoderTest {
   void revokedRejected() {
     given(redis.hasKey("revoked-sub:kc-1")).willReturn(Mono.just(true));
 
-    StepVerifier.create(decoder.decode("t")).expectError(BadJwtException.class).verify();
+    StepVerifier.create(decoder.decode("t")).expectErrorSatisfies(e -> assertThat(e).isInstanceOf(RevokedTokenException.class).isInstanceOf(BadJwtException.class)
+      .hasMessage("revoked token")).verify();
   }
 
   @Test

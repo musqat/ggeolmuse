@@ -1,5 +1,7 @@
 package com.muscat.commonlib.security;
 
+import com.muscat.commonlib.exception.BusinessException;
+import com.muscat.commonlib.exception.CommonResponse;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -42,7 +44,7 @@ public class CachedAdminRoleLookup implements AdminRoleLookup {
     }
     synchronized (this) {
       if (now.isBefore(openUntil)) {
-        throw new IllegalStateException("관리자 역할 조회 연속 실패로 잠시 부르지 않음");
+        throw new BusinessException(CommonResponse.ADMIN_ROLE_UNAVAILABLE);
       }
     }
     boolean admin;

@@ -2,7 +2,6 @@ package com.muscat.gateway.config;
 
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.redis.core.ReactiveStringRedisTemplate;
-import org.springframework.security.oauth2.jwt.BadJwtException;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.jwt.ReactiveJwtDecoder;
 import reactor.core.publisher.Mono;
@@ -32,7 +31,7 @@ public class RevokedTokenJwtDecoder implements ReactiveJwtDecoder {
         return Mono.just(false);
       })
       .flatMap(revoked -> Boolean.TRUE.equals(revoked)
-        ? Mono.error(new BadJwtException("탈퇴 · 정지한 사용자의 토큰"))
+        ? Mono.error(new RevokedTokenException())
         : Mono.just(jwt)));
   }
 }
