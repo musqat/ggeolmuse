@@ -73,9 +73,10 @@ class HoldingsAdminControllerTest {
   @Test
   @DisplayName("토큰에 admin 권한이 남아 있어도 user-service 가 관리자가 아니라고 하면 403 ADMIN_ROLE_REQUIRED, 서비스 호출 없음")
   void demotedAdmin_Rejected() throws Exception {
-    given(userServiceClient.getAdminRole("admin-1")).willReturn(new AdminRoleDto(false));
+    // 역할 조회 결과는 사용자마다 30초 기억하므로 앞 테스트가 관리자로 기억한 admin-1 과 다른 사용자
+    given(userServiceClient.getAdminRole("demoted-1")).willReturn(new AdminRoleDto(false));
 
-    mockMvc.perform(post(BASE + "/rebuild").with(jwt().jwt(token -> token.subject("admin-1"))
+    mockMvc.perform(post(BASE + "/rebuild").with(jwt().jwt(token -> token.subject("demoted-1"))
         .authorities(new SimpleGrantedAuthority("admin"))))
       .andExpect(status().isForbidden())
       .andExpect(jsonPath("$.errorCode").value("ADMIN_ROLE_REQUIRED"));
