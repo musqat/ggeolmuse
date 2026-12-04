@@ -1,5 +1,9 @@
 package com.muscat.user.config.security;
 
+import static com.muscat.commonlib.security.ServiceSecurity.MARKET_CALLER;
+import static com.muscat.commonlib.security.ServiceSecurity.TRADE_CALLER;
+
+import com.muscat.commonlib.security.InternalRoute;
 import com.muscat.commonlib.security.KeycloakJwtAuthenticationConverter;
 import com.muscat.commonlib.security.ServiceSecurity;
 import org.springframework.context.annotation.Bean;
@@ -59,7 +63,9 @@ public class SecurityConfig {
   @Bean
   @Order(2)
   public SecurityFilterChain internalSecurityFilterChain(HttpSecurity http) throws Exception {
-    return ServiceSecurity.internalChain(http, jwtAuthenticationConverter());
+    return ServiceSecurity.internalChain(http, jwtAuthenticationConverter(),
+      InternalRoute.of("/api/internal/users/admin-role", TRADE_CALLER, MARKET_CALLER),
+      InternalRoute.of("/api/internal/accounts/exchanges", TRADE_CALLER));
   }
 
   // 사용자 · 계좌 경로(8080)는 JWT 인증 필요

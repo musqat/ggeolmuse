@@ -41,15 +41,20 @@ class ServiceSecurityTest {
   @EnableWebSecurity
   static class SecurityChains {
 
-    // admin-token 은 realm 역할 admin, service-token 은 realm 역할 service 를 가진 토큰으로 풂
+    // admin-token 은 realm 역할 admin, service-token · chat-token 은 realm 역할 service 를 가진 trade · chat 호출자 토큰으로 풂
     @Bean
     JwtDecoder jwtDecoder() {
       return token -> Jwt.withTokenValue(token)
         .header("alg", "none")
         .subject("user-1")
+        .claim("azp", switch (token) {
+          case "service-token" -> ServiceSecurity.TRADE_CALLER;
+          case "chat-token" -> ServiceSecurity.CHAT_CALLER;
+          default -> "ggeolmuse-client";
+        })
         .claim("realm_access", Map.of("roles", switch (token) {
           case "admin-token" -> List.of("admin");
-          case "service-token" -> List.of("service");
+          case "service-token", "chat-token" -> List.of("service");
           default -> List.of();
         }))
         .build();
@@ -70,7 +75,8 @@ class ServiceSecurityTest {
     @Bean
     @Order(2)
     SecurityFilterChain internal(HttpSecurity http) throws Exception {
-      return ServiceSecurity.internalChain(http, new KeycloakJwtAuthenticationConverter());
+      return ServiceSecurity.internalChain(http, new KeycloakJwtAuthenticationConverter(),
+        InternalRoute.of("/api/internal/things/**", ServiceSecurity.TRADE_CALLER));
     }
 
     @Bean
@@ -89,7 +95,8 @@ class ServiceSecurityTest {
   @RestController
   static class Probe {
 
-    @GetMapping({"/api/admin/stats", "/api/internal/things", "/api/things", "/swagger-ui/index.html", "/actuator/health"})
+    @GetMapping({"/api/admin/stats", "/api/internal/things", "/api/internal/other", "/api/things", "/swagger-ui/index.html",
+      "/actuator/health"})
     String ok() {
       return "ok";
     }
@@ -105,6 +112,15 @@ class ServiceSecurityTest {
       .andExpect(status().isForbidden());
     mockMvc.perform(get("/api/internal/things").header("Authorization", "Bearer service-token"))
       .andExpect(status().isOk());
+  }
+
+  @Test
+  @DisplayName("내부 경로는 그 경로에 허용한 호출자의 서비스 토큰만 받고, 허용 목록에 없는 내부 경로는 막는다")
+  void internalPathAllowsListedCallersOnly() throws Exception {
+    mockMvc.perform(get("/api/internal/things").header("Authorization", "Bearer chat-token"))
+      .andExpect(status().isForbidden());
+    mockMvc.perform(get("/api/internal/other").header("Authorization", "Bearer service-token"))
+      .andExpect(status().isForbidden());
   }
 
   @Test

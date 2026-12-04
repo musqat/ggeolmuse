@@ -167,31 +167,33 @@ class ServiceJwtDecoderTest {
   }
 
   @Test
-  @DisplayName("서비스 클라이언트의 토큰은 클라이언트 허용 목록에 없고 email_verified 가 false 여도 통과한다")
+  @DisplayName("호출자 서비스 클라이언트의 토큰은 클라이언트 허용 목록에 없고 email_verified 가 false 여도 통과한다")
   void serviceClientPasses() throws Exception {
     mockMvc.perform(get("/api/things")
-        .header("Authorization", "Bearer " + token(internalIssuer(), "ggeolmuse-service", false)))
+        .header("Authorization", "Bearer " + token(internalIssuer(), ServiceSecurity.CHAT_CALLER, false)))
       .andExpect(status().isOk());
   }
 
   @Test
-  @DisplayName("서비스 클라이언트 이름은 KEYCLOAK_SERVICE_CLIENT_ID 로 바꾼다")
-  void serviceClientIdFromEnvironment() throws JOSEException {
-    JwtDecoder decoder = ServiceSecurity.keycloakJwtDecoder(environment().withProperty("KEYCLOAK_SERVICE_CLIENT_ID", "svc"));
+  @DisplayName("호출자 서비스 클라이언트 다섯은 받고 여럿이 같이 쓰던 서비스 클라이언트는 받지 않는다")
+  void callerClientsOnly() throws JOSEException {
+    JwtDecoder decoder = ServiceSecurity.keycloakJwtDecoder(environment());
 
-    assertThat(decoder.decode(token(internalIssuer(), "svc")).getSubject()).isEqualTo("user-1");
+    for (String caller : ServiceSecurity.SERVICE_CALLERS) {
+      assertThat(decoder.decode(token(internalIssuer(), caller)).getSubject()).isEqualTo("user-1");
+    }
     assertThatThrownBy(() -> decoder.decode(token(internalIssuer(), "ggeolmuse-service")))
       .isInstanceOf(JwtValidationException.class);
   }
 
   @Test
-  @DisplayName("허용 목록이 없으면 내부 주소의 realm 발급자와 로그인 클라이언트 둘 · 서비스 클라이언트만 받는다")
+  @DisplayName("허용 목록이 없으면 내부 주소의 realm 발급자와 로그인 클라이언트 둘 · 호출자 서비스 클라이언트만 받는다")
   void defaultsToInternalIssuerAndLoginClients() throws JOSEException {
     JwtDecoder decoder = ServiceSecurity.keycloakJwtDecoder(environment());
 
     assertThat(decoder.decode(token(internalIssuer(), "ggeolmuse-client")).getSubject()).isEqualTo("user-1");
     assertThat(decoder.decode(token(internalIssuer(), "ggeolmuse-frontend")).getSubject()).isEqualTo("user-1");
-    assertThat(decoder.decode(token(internalIssuer(), "ggeolmuse-service")).getSubject()).isEqualTo("user-1");
+    assertThat(decoder.decode(token(internalIssuer(), ServiceSecurity.TRADE_CALLER)).getSubject()).isEqualTo("user-1");
     assertThatThrownBy(() -> decoder.decode(token(PUBLIC_ISSUER, "ggeolmuse-client")))
       .isInstanceOf(JwtValidationException.class);
     assertThatThrownBy(() -> decoder.decode(token(internalIssuer(), "admin-cli")))

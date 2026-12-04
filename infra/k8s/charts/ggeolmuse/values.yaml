@@ -414,12 +414,15 @@ services:
       - MAIL_USERNAME
       - MAIL_PASSWORD
       - MAIL_FROM
-      - KEYCLOAK_SERVICE_CLIENT_SECRET
       - KEYCLOAK_SECRET
       - KEYCLOAK_ADMIN_CLIENT_SECRET
     # 시드 관리자 비밀번호
     secretEnv:
+      KEYCLOAK_SERVICE_CLIENT_SECRET: KEYCLOAK_SERVICE_CLIENT_SECRET_USER
       ADMIN_PASSWORD: KEYCLOAK_ADMIN_USER_PASSWORD
+    # 서비스 사이 호출의 자기 클라이언트
+    env:
+      KEYCLOAK_SERVICE_CLIENT_ID: ggeolmuse-service-user
     secretFiles:
       CONFIG_SERVER_USERNAME: CONFIG_SERVER_USERNAME
       CONFIG_SERVER_PASSWORD: CONFIG_SERVER_PASSWORD
@@ -428,7 +431,7 @@ services:
       DB_PASSWORD: DB_PASSWORD_USER
       DB_URL_USER: DB_URL_USER
       KEYCLOAK_SECRET: KEYCLOAK_SECRET
-      KEYCLOAK_SERVICE_CLIENT_SECRET: KEYCLOAK_SERVICE_CLIENT_SECRET
+      KEYCLOAK_SERVICE_CLIENT_SECRET: KEYCLOAK_SERVICE_CLIENT_SECRET_USER
       KEYCLOAK_ADMIN_CLIENT_SECRET: KEYCLOAK_ADMIN_CLIENT_SECRET
       MAIL_USERNAME: MAIL_USERNAME
       MAIL_PASSWORD: MAIL_PASSWORD
@@ -463,9 +466,13 @@ services:
       port: 8081
     labels:
       tier: business-service
-    env: {}
+    # 서비스 사이 호출의 자기 클라이언트
+    env:
+      KEYCLOAK_SERVICE_CLIENT_ID: ggeolmuse-service-trade
     extraSecrets:
-      - KEYCLOAK_SERVICE_CLIENT_SECRET
+    # 서비스 사이 호출의 자기 클라이언트 secret(dev 환경변수)
+    secretEnv:
+      KEYCLOAK_SERVICE_CLIENT_SECRET: KEYCLOAK_SERVICE_CLIENT_SECRET_TRADE
     secretFiles:
       CONFIG_SERVER_USERNAME: CONFIG_SERVER_USERNAME
       CONFIG_SERVER_PASSWORD: CONFIG_SERVER_PASSWORD
@@ -473,7 +480,7 @@ services:
       DB_USERNAME: DB_USERNAME_TRADE
       DB_PASSWORD: DB_PASSWORD_TRADE
       DB_URL_TRADE: DB_URL_TRADE
-      KEYCLOAK_SERVICE_CLIENT_SECRET: KEYCLOAK_SERVICE_CLIENT_SECRET
+      KEYCLOAK_SERVICE_CLIENT_SECRET: KEYCLOAK_SERVICE_CLIENT_SECRET_TRADE
     strategy:
       rollingUpdate:
         maxUnavailable: 0
@@ -496,7 +503,6 @@ services:
     extraSecrets:
       - KOREAEXIM_API_KEY
       - ALPHAVANTAGE_API_KEY
-      - KEYCLOAK_SERVICE_CLIENT_SECRET
     replicaCount: 1
     image:
       repository: market-data-service
@@ -505,7 +511,12 @@ services:
       port: 8083
     labels:
       tier: business-service
-    env: {}
+    # 서비스 사이 호출의 자기 클라이언트
+    env:
+      KEYCLOAK_SERVICE_CLIENT_ID: ggeolmuse-service-market
+    # 서비스 사이 호출의 자기 클라이언트 secret(dev 환경변수)
+    secretEnv:
+      KEYCLOAK_SERVICE_CLIENT_SECRET: KEYCLOAK_SERVICE_CLIENT_SECRET_MARKET
     secretFiles:
       CONFIG_SERVER_USERNAME: CONFIG_SERVER_USERNAME
       CONFIG_SERVER_PASSWORD: CONFIG_SERVER_PASSWORD
@@ -515,7 +526,7 @@ services:
       DB_URL_MARKET: DB_URL_MARKET
       KOREAEXIM_API_KEY: KOREAEXIM_API_KEY
       ALPHAVANTAGE_API_KEY: ALPHAVANTAGE_API_KEY
-      KEYCLOAK_SERVICE_CLIENT_SECRET: KEYCLOAK_SERVICE_CLIENT_SECRET
+      KEYCLOAK_SERVICE_CLIENT_SECRET: KEYCLOAK_SERVICE_CLIENT_SECRET_MARKET
     strategy:
       rollingUpdate:
         maxUnavailable: 0
@@ -544,16 +555,20 @@ services:
       port: 8082
     labels:
       tier: business-service
-    env: {}
+    # 서비스 사이 호출의 자기 클라이언트
+    env:
+      KEYCLOAK_SERVICE_CLIENT_ID: ggeolmuse-service-backtest
     extraSecrets:
-      - KEYCLOAK_SERVICE_CLIENT_SECRET
+    # 서비스 사이 호출의 자기 클라이언트 secret(dev 환경변수)
+    secretEnv:
+      KEYCLOAK_SERVICE_CLIENT_SECRET: KEYCLOAK_SERVICE_CLIENT_SECRET_BACKTEST
     secretFiles:
       CONFIG_SERVER_USERNAME: CONFIG_SERVER_USERNAME
       CONFIG_SERVER_PASSWORD: CONFIG_SERVER_PASSWORD
       DB_USERNAME: DB_USERNAME_BACKTEST
       DB_PASSWORD: DB_PASSWORD_BACKTEST
       DB_URL_BACKTEST: DB_URL_BACKTEST
-      KEYCLOAK_SERVICE_CLIENT_SECRET: KEYCLOAK_SERVICE_CLIENT_SECRET
+      KEYCLOAK_SERVICE_CLIENT_SECRET: KEYCLOAK_SERVICE_CLIENT_SECRET_BACKTEST
     probes:
       readiness:
         initialDelaySeconds: 60
@@ -578,7 +593,7 @@ services:
     secretFiles:
       OPENAI_API_KEY: OPENAI_API_KEY
       REDIS_PASSWORD: REDIS_PASSWORD
-      KEYCLOAK_SERVICE_CLIENT_SECRET: KEYCLOAK_SERVICE_CLIENT_SECRET
+      KEYCLOAK_SERVICE_CLIENT_SECRET: KEYCLOAK_SERVICE_CLIENT_SECRET_CHAT
     # /metrics 수집(ServiceMonitor · monitoring 에서 서비스 포트 접근)
     metrics:
       enabled: false

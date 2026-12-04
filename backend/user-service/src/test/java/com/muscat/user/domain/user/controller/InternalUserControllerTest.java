@@ -31,8 +31,12 @@ import org.springframework.test.web.servlet.request.RequestPostProcessor;
 class InternalUserControllerTest {
 
   private static final String ADMIN_ROLE = "/api/internal/users/admin-role";
-  private static final RequestPostProcessor SERVICE =
-    jwt().authorities(new SimpleGrantedAuthority(ServiceSecurity.SERVICE_ROLE));
+  private static final RequestPostProcessor SERVICE = caller(ServiceSecurity.TRADE_CALLER);
+
+  // 호출자 클라이언트(azp)의 서비스 토큰
+  private static RequestPostProcessor caller(String azp) {
+    return jwt().jwt(j -> j.claim("azp", azp)).authorities(new SimpleGrantedAuthority(ServiceSecurity.SERVICE_ROLE));
+  }
 
   @Autowired
   private MockMvc mockMvc;
@@ -49,6 +53,15 @@ class InternalUserControllerTest {
       .andExpect(status().isForbidden());
 
     verify(authUtil, never()).isActiveAdmin(anyString());
+  }
+
+  @Test
+  @DisplayName("관리자 역할 조회는 trade · market 호출자만 받는다")
+  void otherCallers_Forbidden() throws Exception {
+    mockMvc.perform(get(ADMIN_ROLE).param("keycloakId", "kc-1").with(caller(ServiceSecurity.MARKET_CALLER)))
+      .andExpect(status().isOk());
+    mockMvc.perform(get(ADMIN_ROLE).param("keycloakId", "kc-1").with(caller(ServiceSecurity.CHAT_CALLER)))
+      .andExpect(status().isForbidden());
   }
 
   @Test

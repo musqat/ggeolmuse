@@ -86,11 +86,71 @@
       }
     },
     {
-      "clientId": "ggeolmuse-service",
-      "name": "GGeolmuse Service-to-Service Client",
+      "clientId": "ggeolmuse-service-trade",
+      "name": "GGeolmuse Trade Service Calls",
       "enabled": true,
       "clientAuthenticatorType": "client-secret",
-      "secret": "${KEYCLOAK_SERVICE_CLIENT_SECRET}",
+      "secret": "${KEYCLOAK_SERVICE_CLIENT_SECRET_TRADE}",
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "bearerOnly": false,
+      "standardFlowEnabled": false,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": true,
+      "fullScopeAllowed": true
+    },
+    {
+      "clientId": "ggeolmuse-service-user",
+      "name": "GGeolmuse User Service Calls",
+      "enabled": true,
+      "clientAuthenticatorType": "client-secret",
+      "secret": "${KEYCLOAK_SERVICE_CLIENT_SECRET_USER}",
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "bearerOnly": false,
+      "standardFlowEnabled": false,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": true,
+      "fullScopeAllowed": true
+    },
+    {
+      "clientId": "ggeolmuse-service-backtest",
+      "name": "GGeolmuse Backtest Service Calls",
+      "enabled": true,
+      "clientAuthenticatorType": "client-secret",
+      "secret": "${KEYCLOAK_SERVICE_CLIENT_SECRET_BACKTEST}",
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "bearerOnly": false,
+      "standardFlowEnabled": false,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": true,
+      "fullScopeAllowed": true
+    },
+    {
+      "clientId": "ggeolmuse-service-chat",
+      "name": "GGeolmuse Chat Service Calls",
+      "enabled": true,
+      "clientAuthenticatorType": "client-secret",
+      "secret": "${KEYCLOAK_SERVICE_CLIENT_SECRET_CHAT}",
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "bearerOnly": false,
+      "standardFlowEnabled": false,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": true,
+      "fullScopeAllowed": true
+    },
+    {
+      "clientId": "ggeolmuse-service-market",
+      "name": "GGeolmuse Market Data Service Calls",
+      "enabled": true,
+      "clientAuthenticatorType": "client-secret",
+      "secret": "${KEYCLOAK_SERVICE_CLIENT_SECRET_MARKET}",
       "protocol": "openid-connect",
       "publicClient": false,
       "bearerOnly": false,
@@ -139,9 +199,41 @@
       }
     },
     {
-      "username": "service-account-ggeolmuse-service",
+      "username": "service-account-ggeolmuse-service-trade",
       "enabled": true,
-      "serviceAccountClientId": "ggeolmuse-service",
+      "serviceAccountClientId": "ggeolmuse-service-trade",
+      "realmRoles": [
+        "service"
+      ]
+    },
+    {
+      "username": "service-account-ggeolmuse-service-user",
+      "enabled": true,
+      "serviceAccountClientId": "ggeolmuse-service-user",
+      "realmRoles": [
+        "service"
+      ]
+    },
+    {
+      "username": "service-account-ggeolmuse-service-backtest",
+      "enabled": true,
+      "serviceAccountClientId": "ggeolmuse-service-backtest",
+      "realmRoles": [
+        "service"
+      ]
+    },
+    {
+      "username": "service-account-ggeolmuse-service-chat",
+      "enabled": true,
+      "serviceAccountClientId": "ggeolmuse-service-chat",
+      "realmRoles": [
+        "service"
+      ]
+    },
+    {
+      "username": "service-account-ggeolmuse-service-market",
+      "enabled": true,
+      "serviceAccountClientId": "ggeolmuse-service-market",
       "realmRoles": [
         "service"
       ]

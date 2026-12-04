@@ -20,8 +20,6 @@ import tools.jackson.databind.json.JsonMapper;
 // 서비스 사이 호출에 싣는 Keycloak 서비스 토큰(client_credentials, 만료 30초 전까지 재사용, 받기 실패 뒤 5초는 다시 요청 안 함)
 public class ServiceTokenProvider {
 
-  public static final String DEFAULT_CLIENT_ID = "ggeolmuse-service";
-
   private static final Duration REFRESH_MARGIN = Duration.ofSeconds(30);
 
   private static final Duration RETRY_AFTER_FAILURE = Duration.ofSeconds(5);
@@ -53,7 +51,7 @@ public class ServiceTokenProvider {
     this.clock = clock;
   }
 
-  // 토큰 주소는 KEYCLOAK_AUTH_SERVER_URL · KEYCLOAK_REALM, 클라이언트는 KEYCLOAK_SERVICE_CLIENT_ID · KEYCLOAK_SERVICE_CLIENT_SECRET
+  // 토큰 주소는 KEYCLOAK_AUTH_SERVER_URL · KEYCLOAK_REALM, 클라이언트는 서비스마다 KEYCLOAK_SERVICE_CLIENT_ID · KEYCLOAK_SERVICE_CLIENT_SECRET
   public static ServiceTokenProvider fromEnvironment(Environment environment) {
     String authServerUrl = environment.getProperty("KEYCLOAK_AUTH_SERVER_URL", "http://localhost:8080");
     String realm = environment.getProperty("KEYCLOAK_REALM", "muscathan");
@@ -66,7 +64,7 @@ public class ServiceTokenProvider {
   }
 
   static String clientId(Environment environment) {
-    return environment.getProperty("KEYCLOAK_SERVICE_CLIENT_ID", DEFAULT_CLIENT_ID);
+    return environment.getProperty("KEYCLOAK_SERVICE_CLIENT_ID", "");
   }
 
   // 새로 받기에 실패해도 만료 전이면 받아 둔 토큰

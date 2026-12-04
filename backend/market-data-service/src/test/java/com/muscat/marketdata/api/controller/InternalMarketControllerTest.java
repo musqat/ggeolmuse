@@ -5,6 +5,7 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -91,16 +92,22 @@ class InternalMarketControllerTest {
     return FxRate.builder().date(date).rate(new BigDecimal(rate)).build();
   }
 
-  private static Jwt token(String value, List<String> roles) {
-    return Jwt.withTokenValue(value).header("alg", "none").subject("sub-" + value)
+  private static Jwt token(String value, String azp, List<String> roles) {
+    return Jwt.withTokenValue(value).header("alg", "none").subject("sub-" + value).claim("azp", azp)
       .claim("realm_access", Map.of("roles", roles)).build();
   }
 
   @BeforeEach
   void serviceToken() {
-    given(jwtDecoder.decode("service-token")).willReturn(token("service-token", List.of(ServiceSecurity.SERVICE_ROLE)));
-    given(jwtDecoder.decode("user-token")).willReturn(token("user-token", List.of()));
-    given(jwtDecoder.decode("admin-token")).willReturn(token("admin-token", List.of("admin")));
+    // 기본은 backtest 호출자(시세 · 캔들 · 배당 · 환율), trade 만 부르는 경로는 trade-token
+    given(jwtDecoder.decode("service-token"))
+      .willReturn(token("service-token", ServiceSecurity.BACKTEST_CALLER, List.of(ServiceSecurity.SERVICE_ROLE)));
+    given(jwtDecoder.decode("trade-token"))
+      .willReturn(token("trade-token", ServiceSecurity.TRADE_CALLER, List.of(ServiceSecurity.SERVICE_ROLE)));
+    given(jwtDecoder.decode("chat-token"))
+      .willReturn(token("chat-token", ServiceSecurity.CHAT_CALLER, List.of(ServiceSecurity.SERVICE_ROLE)));
+    given(jwtDecoder.decode("user-token")).willReturn(token("user-token", "ggeolmuse-client", List.of()));
+    given(jwtDecoder.decode("admin-token")).willReturn(token("admin-token", "ggeolmuse-client", List.of("admin")));
     service = MockMvcBuilders.webAppContextSetup(context)
       .addFilters(securityFilter)
       .defaultRequest(get("/").header("Authorization", "Bearer service-token"))
@@ -164,7 +171,7 @@ class InternalMarketControllerTest {
     service.perform(get(BASE + "/price/AAPL"))
       .andExpect(status().isOk())
       .andExpect(jsonPath("$.currentPrice").value(230));
-    service.perform(get(BASE + "/prices").param("symbols", "aapl", "nope"))
+    service.perform(get(BASE + "/prices").param("symbols", "aapl", "nope").header("Authorization", "Bearer trade-token"))
       .andExpect(status().isOk())
       .andExpect(jsonPath("$.AAPL.currentPrice").value(230))
       .andExpect(jsonPath("$.NOPE").doesNotExist());
@@ -227,12 +234,22 @@ class InternalMarketControllerTest {
     given(candleService.getSplits("NVDA", START)).willReturn(List.of(
       new SplitDto(LocalDate.of(2024, 6, 10), new BigDecimal("10"))));
 
-    service.perform(get(BASE + "/splits/NVDA").param("startDate", "2024-01-01"))
+    service.perform(get(BASE + "/splits/NVDA").param("startDate", "2024-01-01").header("Authorization", "Bearer trade-token"))
       .andExpect(status().isOk())
       .andExpect(jsonPath("$[0].date").value("2024-06-10"))
       .andExpect(jsonPath("$[0].ratio").value(10));
-    service.perform(get(BASE + "/splits/NVDA"))
+    service.perform(get(BASE + "/splits/NVDA").header("Authorization", "Bearer trade-token"))
       .andExpect(status().isBadRequest());
+  }
+
+  @Test
+  @DisplayName("경로마다 허용한 호출자만 받는다(일괄 시세 · 분할은 trade, 환율은 chat 막음)")
+  void callerNotAllowedForPath_Forbidden() throws Exception {
+    service.perform(get(BASE + "/prices").param("symbols", "aapl")).andExpect(status().isForbidden());
+    service.perform(get(BASE + "/splits/NVDA").param("startDate", "2024-01-01")).andExpect(status().isForbidden());
+    service.perform(get(BASE + "/fx/latest").header("Authorization", "Bearer chat-token")).andExpect(status().isForbidden());
+
+    verifyNoInteractions(candleService, fxRateService, fxRateRepository);
   }
 
   @Test

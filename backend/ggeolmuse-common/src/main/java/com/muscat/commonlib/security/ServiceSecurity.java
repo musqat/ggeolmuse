@@ -6,11 +6,14 @@ import java.util.List;
 import java.util.stream.Stream;
 import org.springframework.context.ApplicationContext;
 import org.springframework.core.env.Environment;
+import org.springframework.security.authorization.AuthorizationDecision;
+import org.springframework.security.authorization.AuthorizationManager;
 import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.config.annotation.web.configurers.HeadersConfigurer.FrameOptionsConfig;
 import org.springframework.security.config.http.SessionCreationPolicy;
+import org.springframework.security.core.Authentication;
 import org.springframework.security.oauth2.core.OAuth2Error;
 import org.springframework.security.oauth2.core.OAuth2ErrorCodes;
 import org.springframework.security.oauth2.core.OAuth2TokenValidator;
@@ -21,11 +24,13 @@ import org.springframework.security.oauth2.jwt.JwtClaimValidator;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.security.oauth2.jwt.JwtValidators;
 import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
+import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
 import org.springframework.security.oauth2.server.resource.web.BearerTokenAuthenticationEntryPoint;
 import org.springframework.security.oauth2.server.resource.web.access.BearerTokenAccessDeniedHandler;
 import org.springframework.security.web.AuthenticationEntryPoint;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.access.AccessDeniedHandler;
+import org.springframework.security.web.access.intercept.RequestAuthorizationContext;
 
 // 서블릿 서비스가 같이 쓰는 보안 설정 조각(서비스는 경로 규칙만 정함)
 public final class ServiceSecurity {
@@ -38,20 +43,29 @@ public final class ServiceSecurity {
   // 서비스 토큰(서비스 클라이언트의 서비스 계정)이 가진 Keycloak realm 역할
   public static final String SERVICE_ROLE = "service";
 
+  // 서비스 사이 호출의 호출자별 클라이언트(realm 템플릿의 clientId)
+  public static final String TRADE_CALLER = "ggeolmuse-service-trade";
+  public static final String USER_CALLER = "ggeolmuse-service-user";
+  public static final String BACKTEST_CALLER = "ggeolmuse-service-backtest";
+  public static final String CHAT_CALLER = "ggeolmuse-service-chat";
+  public static final String MARKET_CALLER = "ggeolmuse-service-market";
+  public static final List<String> SERVICE_CALLERS =
+    List.of(TRADE_CALLER, USER_CALLER, BACKTEST_CALLER, CHAT_CALLER, MARKET_CALLER);
+
   // 받는 토큰의 azp 기본값(이메일 로그인 · 구글 로그인 클라이언트)
   private static final String[] LOGIN_CLIENT_IDS = {"ggeolmuse-client", "ggeolmuse-frontend"};
 
   private ServiceSecurity() {
   }
 
-  // realm JWKS 로 서명을 검사하고 iss · azp 허용 목록(keycloak.issuers · keycloak.client-ids · 서비스 클라이언트)과 이메일 인증을 보는 디코더
+  // realm JWKS 로 서명을 검사하고 iss · azp 허용 목록(keycloak.issuers · keycloak.client-ids · 호출자 서비스 클라이언트)과 이메일 인증을 보는 디코더
   public static JwtDecoder keycloakJwtDecoder(Environment environment) {
     String authServerUrl = environment.getProperty("KEYCLOAK_AUTH_SERVER_URL", "http://localhost:8080");
     String realm = environment.getProperty("KEYCLOAK_REALM", "muscathan");
     String realmUrl = authServerUrl + "/realms/" + realm;
     List<String> issuers = List.of(environment.getProperty("keycloak.issuers", String[].class, new String[]{realmUrl}));
     List<String> loginClientIds = List.of(environment.getProperty("keycloak.client-ids", String[].class, LOGIN_CLIENT_IDS));
-    List<String> clientIds = Stream.concat(loginClientIds.stream(), Stream.of(ServiceTokenProvider.clientId(environment))).toList();
+    List<String> clientIds = Stream.concat(loginClientIds.stream(), SERVICE_CALLERS.stream()).toList();
 
     NimbusJwtDecoder decoder = NimbusJwtDecoder.withJwkSetUri(realmUrl + "/protocol/openid-connect/certs").build();
     decoder.setJwtValidator(JwtValidators.createDefaultWithValidators(List.of(
@@ -106,18 +120,32 @@ public final class ServiceSecurity {
       );
   }
 
-  // /api/internal/** 는 Keycloak realm 역할 service(서비스 토큰)가 있어야 함
-  public static SecurityFilterChain internalChain(HttpSecurity http, KeycloakJwtAuthenticationConverter converter)
-    throws Exception {
+  // /api/internal/** 는 realm 역할 service 에 더해 경로마다 정한 호출자 클라이언트(azp)만, 목록에 없는 내부 경로는 막음
+  public static SecurityFilterChain internalChain(HttpSecurity http, KeycloakJwtAuthenticationConverter converter,
+                                                  InternalRoute... routes) throws Exception {
     statelessApi(http)
       .securityMatcher("/api/internal/**")
-      .authorizeHttpRequests(auth -> auth
-        .anyRequest().hasAuthority(SERVICE_ROLE)
-      )
+      .authorizeHttpRequests(auth -> {
+        for (InternalRoute route : routes) {
+          auth.requestMatchers(route.pattern()).access(calledBy(route.callers()));
+        }
+        auth.anyRequest().denyAll();
+      })
       .oauth2ResourceServer(oauth2 -> oauth2
         .jwt(jwt -> jwt.jwtAuthenticationConverter(converter))
       );
     return http.build();
+  }
+
+  // realm 역할 service 를 가진 토큰 가운데 azp 가 호출자 목록에 있는 것만
+  static AuthorizationManager<RequestAuthorizationContext> calledBy(List<String> callers) {
+    return (authentication, context) -> {
+      Authentication auth = authentication.get();
+      boolean allowed = auth instanceof JwtAuthenticationToken token
+        && auth.getAuthorities().stream().anyMatch(a -> SERVICE_ROLE.equals(a.getAuthority()))
+        && callers.contains(token.getToken().getClaimAsString("azp"));
+      return new AuthorizationDecision(allowed);
+    };
   }
 
   // /api/admin/** 는 Keycloak realm 역할 admin 이 있어야 함

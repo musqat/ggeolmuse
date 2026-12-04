@@ -1,5 +1,11 @@
 package com.muscat.marketdata.config.security;
 
+import static com.muscat.commonlib.security.ServiceSecurity.BACKTEST_CALLER;
+import static com.muscat.commonlib.security.ServiceSecurity.CHAT_CALLER;
+import static com.muscat.commonlib.security.ServiceSecurity.TRADE_CALLER;
+import static com.muscat.commonlib.security.ServiceSecurity.USER_CALLER;
+
+import com.muscat.commonlib.security.InternalRoute;
 import com.muscat.commonlib.security.KeycloakJwtAuthenticationConverter;
 import com.muscat.commonlib.security.ServiceSecurity;
 import org.springframework.context.annotation.Bean;
@@ -37,7 +43,13 @@ public class SecurityConfig {
   @Bean
   @Order(1)
   public SecurityFilterChain internalSecurityFilterChain(HttpSecurity http) throws Exception {
-    return ServiceSecurity.internalChain(http, jwtAuthenticationConverter());
+    return ServiceSecurity.internalChain(http, jwtAuthenticationConverter(),
+      InternalRoute.of("/api/internal/market/ohlc/**", TRADE_CALLER, BACKTEST_CALLER, CHAT_CALLER),
+      InternalRoute.of("/api/internal/market/dividend/**", TRADE_CALLER, BACKTEST_CALLER, CHAT_CALLER),
+      InternalRoute.of("/api/internal/market/price/**", BACKTEST_CALLER, CHAT_CALLER),
+      InternalRoute.of("/api/internal/market/prices", TRADE_CALLER),
+      InternalRoute.of("/api/internal/market/splits/**", TRADE_CALLER),
+      InternalRoute.of("/api/internal/market/fx/**", TRADE_CALLER, USER_CALLER, BACKTEST_CALLER));
   }
 
   // 애플리케이션 포트(8083)의 공개 · 인증 경로

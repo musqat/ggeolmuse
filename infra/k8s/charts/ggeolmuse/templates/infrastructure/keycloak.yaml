@@ -110,12 +110,14 @@ spec:
             secretKeyRef:
               name: {{ .Values.secrets.name }}
               key: KEYCLOAK_CLIENT_SECRET
-        - name: KEYCLOAK_SERVICE_CLIENT_SECRET
+        {{- range splitList " " (include "ggeolmuse.serviceClientSecretKeys" .) }}
+        - name: {{ . }}
           valueFrom:
             secretKeyRef:
-              name: {{ .Values.secrets.name }}
-              key: KEYCLOAK_SERVICE_CLIENT_SECRET
+              name: {{ $.Values.secrets.name }}
+              key: {{ . }}
               optional: true
+        {{- end }}
         - name: KEYCLOAK_ADMIN_CLIENT_SECRET
           valueFrom:
             secretKeyRef:
@@ -143,12 +145,16 @@ spec:
           db-password=$(v DB_PASSWORD)
           EOF
           sed -e "s/\${KEYCLOAK_CLIENT_SECRET}/$(cat /etc/secrets/KEYCLOAK_CLIENT_SECRET)/g" \
-              -e "$(sub KEYCLOAK_SERVICE_CLIENT_SECRET "$(cat /etc/keycloak-clients/KEYCLOAK_SERVICE_CLIENT_SECRET 2>/dev/null)")" \
+              {{- range splitList " " (include "ggeolmuse.serviceClientSecretKeys" .) }}
+              -e "$(sub {{ . }} "$(cat /etc/keycloak-clients/{{ . }} 2>/dev/null)")" \
+              {{- end }}
               -e "$(sub KEYCLOAK_ADMIN_CLIENT_SECRET "$(cat /etc/keycloak-clients/KEYCLOAK_ADMIN_CLIENT_SECRET 2>/dev/null)")" \
               /opt/keycloak/data/import-template/muscathan-realm.json > /opt/keycloak/data/import/muscathan-realm.json
           {{- else }}
           sed -e "s/\${KEYCLOAK_CLIENT_SECRET}/${KEYCLOAK_CLIENT_SECRET}/g" \
-              -e "$(sub KEYCLOAK_SERVICE_CLIENT_SECRET "${KEYCLOAK_SERVICE_CLIENT_SECRET:-}")" \
+              {{- range splitList " " (include "ggeolmuse.serviceClientSecretKeys" .) }}
+              -e "$(sub {{ . }} "${ {{- . -}} :-}")" \
+              {{- end }}
               -e "$(sub KEYCLOAK_ADMIN_CLIENT_SECRET "${KEYCLOAK_ADMIN_CLIENT_SECRET:-}")" \
               /opt/keycloak/data/import-template/muscathan-realm.json > /opt/keycloak/data/import/muscathan-realm.json
           {{- end }}
@@ -228,7 +234,7 @@ spec:
           secretName: {{ .Values.secrets.name }}
           optional: true
           items:
-          {{- range list "KEYCLOAK_SERVICE_CLIENT_SECRET" "KEYCLOAK_ADMIN_CLIENT_SECRET" }}
+          {{- range append (splitList " " (include "ggeolmuse.serviceClientSecretKeys" .)) "KEYCLOAK_ADMIN_CLIENT_SECRET" }}
           - key: {{ . }}
             path: {{ . }}
           {{- end }}

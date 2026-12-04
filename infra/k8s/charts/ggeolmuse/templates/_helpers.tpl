@@ -55,6 +55,11 @@ app.kubernetes.io/instance: {{ .Release.Name }}
 {{- join " " $keys -}}
 {{- end -}}
 
+{{/* 서비스 사이 호출의 호출자별 클라이언트 secret 키(realm 템플릿의 ${...} 자리) */}}
+{{- define "ggeolmuse.serviceClientSecretKeys" -}}
+KEYCLOAK_SERVICE_CLIENT_SECRET_TRADE KEYCLOAK_SERVICE_CLIENT_SECRET_USER KEYCLOAK_SERVICE_CLIENT_SECRET_BACKTEST KEYCLOAK_SERVICE_CLIENT_SECRET_CHAT KEYCLOAK_SERVICE_CLIENT_SECRET_MARKET
+{{- end -}}
+
 {{/* Docker Hub pull secret(global.imagePullSecret.name 을 비우면 없음) */}}
 {{- define "ggeolmuse.imagePullSecrets" -}}
 {{- with .Values.global.imagePullSecret.name -}}
