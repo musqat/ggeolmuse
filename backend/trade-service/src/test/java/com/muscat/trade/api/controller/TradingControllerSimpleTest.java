@@ -4,18 +4,18 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.ArgumentMatchers.same;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
+import com.muscat.commonlib.idempotency.IdempotencyKey;
 import com.muscat.trade.common.enums.response.TradeResponse;
 import com.muscat.trade.common.enums.type.PriceType;
 import com.muscat.trade.common.enums.type.TradeStatus;
 import com.muscat.trade.common.enums.type.TradeType;
 import com.muscat.trade.common.exception.TradeException;
-import com.muscat.trade.domain.dto.request.IdempotencyKey;
+import com.muscat.trade.domain.dto.OrderCommand;
 import com.muscat.trade.domain.dto.request.TradeRequestDto;
 import com.muscat.trade.domain.dto.request.TradingCapacityRequestDto;
 import com.muscat.trade.domain.dto.response.TradeResponseDto;
@@ -80,16 +80,7 @@ class TradingControllerSimpleTest {
       null
     );
 
-    when(tradingService.buyStock(
-      eq("test-user-123"),
-      eq(1L),
-      eq("AAPL"),
-      any(BigDecimal.class),
-      any(LocalDate.class),
-      eq(PriceType.CLOSE),
-      isNull(),
-      isNull()
-    )).thenReturn(expectedResponse);
+    when(tradingService.placeOrder(request.toCommand("test-user-123", TradeType.BUY, null))).thenReturn(expectedResponse);
 
     // When
     ResponseEntity<TradeResponseDto> response = tradingController.buyStock(mockJwt, request, null);
@@ -127,16 +118,7 @@ class TradingControllerSimpleTest {
       null
     );
 
-    when(tradingService.sellStock(
-      eq("test-user-123"),
-      eq(1L),
-      eq("AAPL"),
-      any(BigDecimal.class),
-      any(LocalDate.class),
-      eq(PriceType.CLOSE),
-      isNull(),
-      isNull()
-    )).thenReturn(expectedResponse);
+    when(tradingService.placeOrder(request.toCommand("test-user-123", TradeType.SELL, null))).thenReturn(expectedResponse);
 
     // When
     ResponseEntity<TradeResponseDto> response = tradingController.sellStock(mockJwt, request, null);
@@ -161,10 +143,8 @@ class TradingControllerSimpleTest {
     tradingController.buyStock(mockJwt, request, key);
     tradingController.sellStock(mockJwt, request, key);
 
-    verify(tradingService).buyStock("test-user-123", 1L, "AAPL", new BigDecimal("5"),
-      LocalDate.of(2024, 1, 15), PriceType.CLOSE, null, new IdempotencyKey(key));
-    verify(tradingService).sellStock("test-user-123", 1L, "AAPL", new BigDecimal("5"),
-      LocalDate.of(2024, 1, 15), PriceType.CLOSE, null, new IdempotencyKey(key));
+    verify(tradingService).placeOrder(new OrderCommand("test-user-123", 1L, "AAPL", new BigDecimal("5"), LocalDate.of(2024, 1, 15), PriceType.CLOSE, null, TradeType.BUY, new IdempotencyKey(key)));
+    verify(tradingService).placeOrder(new OrderCommand("test-user-123", 1L, "AAPL", new BigDecimal("5"), LocalDate.of(2024, 1, 15), PriceType.CLOSE, null, TradeType.SELL, new IdempotencyKey(key)));
   }
 
   @Test

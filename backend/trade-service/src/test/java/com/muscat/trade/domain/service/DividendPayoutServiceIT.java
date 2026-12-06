@@ -6,13 +6,13 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.given;
 
 import com.muscat.trade.common.enums.type.TradeType;
+import com.muscat.trade.domain.dto.market.DividendDto;
 import com.muscat.trade.domain.entity.DividendPayout;
 import com.muscat.trade.domain.entity.Trade;
+import com.muscat.trade.domain.port.DividendPayoutPort;
+import com.muscat.trade.domain.port.MarketDataPort;
 import com.muscat.trade.domain.repository.DividendPayoutRepository;
 import com.muscat.trade.domain.repository.TradeRepository;
-import com.muscat.trade.infra.client.MarketServiceClientWrapper;
-import com.muscat.trade.infra.client.dto.DividendDto;
-import com.muscat.trade.infra.kafka.DividendPayoutProducer;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.Comparator;
@@ -70,14 +70,14 @@ class DividendPayoutServiceIT {
   private DividendPayoutRepository dividendPayoutRepository;
 
   @MockitoBean
-  private MarketServiceClientWrapper marketServiceClientWrapper;
+  private MarketDataPort marketDataPort;
 
   @MockitoBean
-  private DividendPayoutProducer dividendPayoutProducer;
+  private DividendPayoutPort dividendPayoutPort;
 
   @BeforeEach
   void setUp() {
-    given(marketServiceClientWrapper.getDividends(eq(SYMBOL), eq("2024-01-02"), anyString())).willReturn(List.of(
+    given(marketDataPort.getDividends(eq(SYMBOL), eq("2024-01-02"), anyString())).willReturn(List.of(
       new DividendDto("2024-02-09", new BigDecimal("0.24")),
       new DividendDto("2025-05-12", new BigDecimal("0.25")),
       new DividendDto("2026-08-11", new BigDecimal("0.26"))));
@@ -124,7 +124,7 @@ class DividendPayoutServiceIT {
   @Test
   @DisplayName("주당 배당이 소수 여덟째 자리까지여도 저장한 몫과 같아 다시 계산할 때 바뀌지 않는다")
   void reconcile_EightDecimalDividend_StaysUnchanged() {
-    given(marketServiceClientWrapper.getDividends(eq(SYMBOL), eq("2024-01-02"), anyString())).willReturn(List.of(
+    given(marketDataPort.getDividends(eq(SYMBOL), eq("2024-01-02"), anyString())).willReturn(List.of(
       new DividendDto("2024-02-09", new BigDecimal("0.24666667"))));
     saveTrade(ACCOUNT_A, TradeType.BUY, LocalDate.of(2024, 1, 2));
     dividendPayoutService.reconcile(USER, ACCOUNT_A, SYMBOL);

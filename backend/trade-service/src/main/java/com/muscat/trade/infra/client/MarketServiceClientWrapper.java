@@ -4,8 +4,9 @@ import com.muscat.commonlib.dto.OHLCPriceDto;
 import com.muscat.commonlib.dto.StockPriceDto;
 import com.muscat.trade.common.enums.response.TradeResponse;
 import com.muscat.trade.common.exception.TradeException;
-import com.muscat.trade.infra.client.dto.DividendDto;
-import com.muscat.trade.infra.client.dto.SplitDto;
+import com.muscat.trade.domain.dto.market.DividendDto;
+import com.muscat.trade.domain.dto.market.SplitDto;
+import com.muscat.trade.domain.port.MarketDataPort;
 import io.github.resilience4j.circuitbreaker.annotation.CircuitBreaker;
 import io.github.resilience4j.retry.annotation.Retry;
 import java.math.BigDecimal;
@@ -20,7 +21,7 @@ import org.springframework.stereotype.Service;
 @Slf4j
 @Service
 @RequiredArgsConstructor
-public class MarketServiceClientWrapper {
+public class MarketServiceClientWrapper implements MarketDataPort {
 
   private final MarketServiceClient marketServiceClient;
 

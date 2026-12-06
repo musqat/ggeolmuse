@@ -5,6 +5,7 @@ import com.muscat.trade.domain.entity.Trade;
 import com.muscat.trade.domain.event.TradeCancelledEvent;
 import com.muscat.trade.domain.event.TradeConfirmedEvent;
 import com.muscat.trade.domain.event.TradeSavedEvent;
+import com.muscat.trade.domain.port.DividendReconcilePort;
 import java.util.concurrent.Executor;
 import java.util.concurrent.RejectedExecutionException;
 import lombok.extern.slf4j.Slf4j;
@@ -18,12 +19,12 @@ import org.springframework.transaction.event.TransactionalEventListener;
 @Component
 public class DividendReconcileTrigger {
 
-  private final DividendReconcileProducer dividendReconcileProducer;
+  private final DividendReconcilePort dividendReconcilePort;
   private final Executor executor;
 
-  public DividendReconcileTrigger(DividendReconcileProducer dividendReconcileProducer,
+  public DividendReconcileTrigger(DividendReconcilePort dividendReconcilePort,
                                   @Qualifier("applicationTaskExecutor") Executor executor) {
-    this.dividendReconcileProducer = dividendReconcileProducer;
+    this.dividendReconcilePort = dividendReconcilePort;
     this.executor = executor;
   }
 
@@ -58,7 +59,7 @@ public class DividendReconcileTrigger {
 
   private void send(String userId, Long accountId, String symbol) {
     try {
-      dividendReconcileProducer.request(userId, accountId, symbol);
+      dividendReconcilePort.request(userId, accountId, symbol);
     } catch (RuntimeException e) {
       log.warn("배당 몫 재계산 요청 실패: accountId={}, symbol={}, error={}", accountId, symbol, e.getMessage());
     }

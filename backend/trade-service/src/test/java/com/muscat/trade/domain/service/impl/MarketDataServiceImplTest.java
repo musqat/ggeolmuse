@@ -15,7 +15,7 @@ import com.muscat.trade.common.constants.TradeConstants;
 import com.muscat.trade.common.enums.type.PriceType;
 import com.muscat.trade.common.exception.TradeException;
 import com.muscat.trade.common.logging.TradeLogger;
-import com.muscat.trade.infra.client.MarketServiceClientWrapper;
+import com.muscat.trade.domain.port.MarketDataPort;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Instant;
@@ -41,7 +41,7 @@ class MarketDataServiceImplTest {
   private static final LocalDate TRADE_DATE = LocalDate.of(2024, 9, 18);
 
   @Mock
-  private MarketServiceClientWrapper marketServiceClientWrapper;
+  private MarketDataPort marketDataPort;
 
   @Mock
   private TradeLogger tradeLogger;
@@ -72,7 +72,7 @@ class MarketDataServiceImplTest {
     @Test
     @DisplayName("MANUAL 이면 범위 검증을 거친다")
     void manual_경로() {
-      given(marketServiceClientWrapper.getOHLCPrice(SYMBOL, TRADE_DATE.toString()))
+      given(marketDataPort.getOHLCPrice(SYMBOL, TRADE_DATE.toString()))
         .willReturn(ohlc(true));
 
       BigDecimal result = marketDataService.determineTradePrice(
@@ -86,7 +86,7 @@ class MarketDataServiceImplTest {
     @Test
     @DisplayName("MANUAL 이 아니면 OHLC 조회로 간다")
     void ohlc_경로() {
-      given(marketServiceClientWrapper.getOHLCPrice(SYMBOL, TRADE_DATE.toString()))
+      given(marketDataPort.getOHLCPrice(SYMBOL, TRADE_DATE.toString()))
         .willReturn(ohlc(true));
 
       BigDecimal result = marketDataService.determineTradePrice(
@@ -105,7 +105,7 @@ class MarketDataServiceImplTest {
     @CsvSource({"OPEN,216", "HIGH,222", "LOW,213", "CLOSE,220"})
     @DisplayName("가격 유형별로 해당 필드를 고른다")
     void 유형별_매핑(PriceType priceType, String expected) {
-      given(marketServiceClientWrapper.getOHLCPrice(SYMBOL, TRADE_DATE.toString()))
+      given(marketDataPort.getOHLCPrice(SYMBOL, TRADE_DATE.toString()))
         .willReturn(ohlc(true));
 
       assertThat(marketDataService.getOHLCPrice(SYMBOL, TRADE_DATE, priceType))
@@ -115,7 +115,7 @@ class MarketDataServiceImplTest {
     @Test
     @DisplayName("응답이 null 이면 시세 없음으로 막는다")
     void 응답_null() {
-      given(marketServiceClientWrapper.getOHLCPrice(SYMBOL, TRADE_DATE.toString())).willReturn(null);
+      given(marketDataPort.getOHLCPrice(SYMBOL, TRADE_DATE.toString())).willReturn(null);
 
       assertThatThrownBy(
         () -> marketDataService.getOHLCPrice(SYMBOL, TRADE_DATE, PriceType.CLOSE))
@@ -126,7 +126,7 @@ class MarketDataServiceImplTest {
     @Test
     @DisplayName("available=false 면 시세 없음으로 막는다")
     void 데이터_없음() {
-      given(marketServiceClientWrapper.getOHLCPrice(SYMBOL, TRADE_DATE.toString()))
+      given(marketDataPort.getOHLCPrice(SYMBOL, TRADE_DATE.toString()))
         .willReturn(ohlc(false));
 
       assertThatThrownBy(
@@ -138,7 +138,7 @@ class MarketDataServiceImplTest {
     @Test
     @DisplayName("고른 가격 필드가 null 이면 TradeException")
     void 가격_null() {
-      given(marketServiceClientWrapper.getOHLCPrice(SYMBOL, TRADE_DATE.toString()))
+      given(marketDataPort.getOHLCPrice(SYMBOL, TRADE_DATE.toString()))
         .willReturn(ohlcWith(null, new BigDecimal("222"), new BigDecimal("213"),
           new BigDecimal("220")));
 
@@ -150,7 +150,7 @@ class MarketDataServiceImplTest {
     @Test
     @DisplayName("MANUAL 을 직접 넘기면 지원하지 않는 유형으로 막는다")
     void manual_직접_호출() {
-      given(marketServiceClientWrapper.getOHLCPrice(SYMBOL, TRADE_DATE.toString()))
+      given(marketDataPort.getOHLCPrice(SYMBOL, TRADE_DATE.toString()))
         .willReturn(ohlc(true));
 
       assertThatThrownBy(
@@ -161,7 +161,7 @@ class MarketDataServiceImplTest {
     @Test
     @DisplayName("시세 조회가 실패해도 TradeException 하나로 나간다")
     void 시세조회_실패() {
-      given(marketServiceClientWrapper.getOHLCPrice(SYMBOL, TRADE_DATE.toString()))
+      given(marketDataPort.getOHLCPrice(SYMBOL, TRADE_DATE.toString()))
         .willThrow(new IllegalStateException("connection refused"));
 
       assertThatThrownBy(
@@ -174,7 +174,7 @@ class MarketDataServiceImplTest {
     @Test
     @DisplayName("성공하면 성공 로그를 남긴다")
     void 성공_로그() {
-      given(marketServiceClientWrapper.getOHLCPrice(SYMBOL, TRADE_DATE.toString()))
+      given(marketDataPort.getOHLCPrice(SYMBOL, TRADE_DATE.toString()))
         .willReturn(ohlc(true));
 
       marketDataService.getOHLCPrice(SYMBOL, TRADE_DATE, PriceType.HIGH);
@@ -186,7 +186,7 @@ class MarketDataServiceImplTest {
     @Test
     @DisplayName("실패하면 실패 로그를 남긴다")
     void 실패_로그() {
-      given(marketServiceClientWrapper.getOHLCPrice(SYMBOL, TRADE_DATE.toString())).willReturn(null);
+      given(marketDataPort.getOHLCPrice(SYMBOL, TRADE_DATE.toString())).willReturn(null);
 
       assertThatThrownBy(
         () -> marketDataService.getOHLCPrice(SYMBOL, TRADE_DATE, PriceType.CLOSE))
@@ -204,7 +204,7 @@ class MarketDataServiceImplTest {
     @Test
     @DisplayName("범위 안이면 입력값을 그대로 돌려준다")
     void 범위_안() {
-      given(marketServiceClientWrapper.getOHLCPrice(SYMBOL, TRADE_DATE.toString()))
+      given(marketDataPort.getOHLCPrice(SYMBOL, TRADE_DATE.toString()))
         .willReturn(ohlc(true));
 
       assertThat(marketDataService.validateManualPrice(SYMBOL, TRADE_DATE, new BigDecimal("218")))
@@ -214,7 +214,7 @@ class MarketDataServiceImplTest {
     @Test
     @DisplayName("저가·고가 경계는 통과시킨다")
     void 경계_포함() {
-      given(marketServiceClientWrapper.getOHLCPrice(SYMBOL, TRADE_DATE.toString()))
+      given(marketDataPort.getOHLCPrice(SYMBOL, TRADE_DATE.toString()))
         .willReturn(ohlc(true));
 
       // 경계 포함(막으면 종가와 고가가 같은 날 주문 불가)
@@ -227,7 +227,7 @@ class MarketDataServiceImplTest {
     @Test
     @DisplayName("저가보다 낮으면 입력 가격 범위 오류로 막는다")
     void 저가_미만() {
-      given(marketServiceClientWrapper.getOHLCPrice(SYMBOL, TRADE_DATE.toString()))
+      given(marketDataPort.getOHLCPrice(SYMBOL, TRADE_DATE.toString()))
         .willReturn(ohlc(true));
 
       assertThatThrownBy(() ->
@@ -239,7 +239,7 @@ class MarketDataServiceImplTest {
     @Test
     @DisplayName("고가보다 높으면 입력 가격 범위 오류로 막는다")
     void 고가_초과() {
-      given(marketServiceClientWrapper.getOHLCPrice(SYMBOL, TRADE_DATE.toString()))
+      given(marketDataPort.getOHLCPrice(SYMBOL, TRADE_DATE.toString()))
         .willReturn(ohlc(true));
 
       assertThatThrownBy(() ->
@@ -251,7 +251,7 @@ class MarketDataServiceImplTest {
     @Test
     @DisplayName("고가·저가가 null 이면 막는다")
     void 고저가_null() {
-      given(marketServiceClientWrapper.getOHLCPrice(SYMBOL, TRADE_DATE.toString()))
+      given(marketDataPort.getOHLCPrice(SYMBOL, TRADE_DATE.toString()))
         .willReturn(ohlcWith(new BigDecimal("216"), null, null, new BigDecimal("220")));
 
       assertThatThrownBy(() ->
@@ -262,7 +262,7 @@ class MarketDataServiceImplTest {
     @Test
     @DisplayName("응답이 없거나 available=false 면 시세 없음으로 막는다")
     void 데이터_없음() {
-      given(marketServiceClientWrapper.getOHLCPrice(SYMBOL, TRADE_DATE.toString()))
+      given(marketDataPort.getOHLCPrice(SYMBOL, TRADE_DATE.toString()))
         .willReturn(ohlc(false));
 
       assertThatThrownBy(() ->
@@ -274,7 +274,7 @@ class MarketDataServiceImplTest {
     @Test
     @DisplayName("시세 조회가 실패해도 TradeException")
     void 시세조회_실패() {
-      given(marketServiceClientWrapper.getOHLCPrice(SYMBOL, TRADE_DATE.toString()))
+      given(marketDataPort.getOHLCPrice(SYMBOL, TRADE_DATE.toString()))
         .willThrow(new IllegalStateException("timeout"));
 
       assertThatThrownBy(() ->
@@ -285,7 +285,7 @@ class MarketDataServiceImplTest {
     @Test
     @DisplayName("검증 로그는 MANUAL_VALIDATION 이름으로 남는다")
     void 로그_이름() {
-      given(marketServiceClientWrapper.getOHLCPrice(SYMBOL, TRADE_DATE.toString()))
+      given(marketDataPort.getOHLCPrice(SYMBOL, TRADE_DATE.toString()))
         .willReturn(ohlc(true));
 
       marketDataService.validateManualPrice(SYMBOL, TRADE_DATE, new BigDecimal("218"));
@@ -296,7 +296,7 @@ class MarketDataServiceImplTest {
     @Test
     @DisplayName("범위를 벗어나면 실패 로그에 입력값과 범위를 담는다")
     void 범위_이탈_로그() {
-      given(marketServiceClientWrapper.getOHLCPrice(SYMBOL, TRADE_DATE.toString()))
+      given(marketDataPort.getOHLCPrice(SYMBOL, TRADE_DATE.toString()))
         .willReturn(ohlc(true));
 
       assertThatThrownBy(() ->
@@ -318,17 +318,17 @@ class MarketDataServiceImplTest {
 
     @BeforeEach
     void setUp() {
-      service = new MarketDataServiceImpl(marketServiceClientWrapper, tradeLogger, clock);
+      service = new MarketDataServiceImpl(marketDataPort, tradeLogger, clock);
     }
 
     private void price(String symbol, String date, boolean available) {
-      given(marketServiceClientWrapper.getOHLCPrice(symbol, date)).willReturn(ohlc(available));
+      given(marketDataPort.getOHLCPrice(symbol, date)).willReturn(ohlc(available));
     }
 
     // 기준 종목이 그 날 뒤(미국 동부 오늘까지)에 시세가 있는지
     private void referenceAfter(String date, boolean collected) {
       LocalDate next = LocalDate.parse(date).plusDays(1);
-      given(marketServiceClientWrapper.getOHLCPriceRange(TradeConstants.MARKET_REFERENCE_SYMBOL, next.toString(), "2026-11-18"))
+      given(marketDataPort.getOHLCPriceRange(TradeConstants.MARKET_REFERENCE_SYMBOL, next.toString(), "2026-11-18"))
         .willReturn(collected
           ? List.of(new OHLCPriceDto(TradeConstants.MARKET_REFERENCE_SYMBOL, next, BigDecimal.ONE, BigDecimal.ONE,
             BigDecimal.ONE, BigDecimal.ONE, BigDecimal.ONE, 1L, "USD", true))
@@ -341,7 +341,7 @@ class MarketDataServiceImplTest {
       assertThatThrownBy(() -> service.resolveTradeDate(SYMBOL, LocalDate.of(2026, 11, 19)))
         .isInstanceOf(TradeException.class)
         .hasFieldOrPropertyWithValue("errorCode", "FUTURE_DATE_NOT_ALLOWED");
-      verify(marketServiceClientWrapper, never()).getOHLCPrice(anyString(), anyString());
+      verify(marketDataPort, never()).getOHLCPrice(anyString(), anyString());
     }
 
     @Test
@@ -358,7 +358,7 @@ class MarketDataServiceImplTest {
       price(SYMBOL, "2024-09-18", true);
 
       assertThat(service.resolveTradeDate(SYMBOL, LocalDate.of(2024, 9, 18))).isEqualTo("2024-09-18");
-      verify(marketServiceClientWrapper, never()).getOHLCPrice(eq(TradeConstants.MARKET_REFERENCE_SYMBOL), anyString());
+      verify(marketDataPort, never()).getOHLCPrice(eq(TradeConstants.MARKET_REFERENCE_SYMBOL), anyString());
     }
 
     @ParameterizedTest(name = "{0} → {1}")
@@ -415,7 +415,7 @@ class MarketDataServiceImplTest {
       assertThatThrownBy(() -> service.resolveTradeDate(SYMBOL, LocalDate.of(2026, 11, 14)))
         .isInstanceOf(TradeException.class)
         .hasFieldOrPropertyWithValue("errorCode", "PRICE_DATA_UNAVAILABLE");
-      verify(marketServiceClientWrapper, never()).getOHLCPrice(SYMBOL, "2026-11-12");
+      verify(marketDataPort, never()).getOHLCPrice(SYMBOL, "2026-11-12");
     }
 
     @Test
@@ -427,7 +427,7 @@ class MarketDataServiceImplTest {
       assertThatThrownBy(() -> service.resolveTradeDate(SYMBOL, LocalDate.of(2026, 11, 18)))
         .isInstanceOf(TradeException.class)
         .hasFieldOrPropertyWithValue("errorCode", "PRICE_DATA_UNAVAILABLE");
-      verify(marketServiceClientWrapper, never()).getOHLCPriceRange(anyString(), anyString(), anyString());
+      verify(marketDataPort, never()).getOHLCPriceRange(anyString(), anyString(), anyString());
     }
 
     @Test

@@ -79,7 +79,7 @@ class UserServiceImplTest {
   private com.muscat.user.common.util.RateLimitService rateLimitService;
 
   @Mock
-  private com.muscat.user.infra.kafka.AccountEventProducer accountEventProducer;
+  private com.muscat.user.domain.account.port.AccountEventPort accountEventPort;
 
   @Mock
   private com.muscat.user.domain.user.service.UserDeletionCleaner userDeletionCleaner;
@@ -493,8 +493,8 @@ class UserServiceImplTest {
 
       userService.deleteAccount(keycloakId, testPassword, null);
 
-      verify(accountEventProducer).publishAccountDeleted(first, "회원 탈퇴");
-      verify(accountEventProducer).publishAccountDeleted(second, "회원 탈퇴");
+      verify(accountEventPort).publishAccountDeleted(first, "회원 탈퇴");
+      verify(accountEventPort).publishAccountDeleted(second, "회원 탈퇴");
       verify(accountRepository).deleteAll(Arrays.asList(first, second));
       verify(passwordResetTokenRepository).deleteByUser(testUser);
       verify(userRepository).delete(testUser);
@@ -685,7 +685,7 @@ class UserServiceImplTest {
       verify(emailTokenRepository).deleteByUser(testUser);
       verify(passwordResetTokenRepository).deleteByUser(testUser);
       verify(accountRepository).findByUserIdWithLock(userId);
-      verify(accountEventProducer).publishAccountDeleted(account, "회원 탈퇴");
+      verify(accountEventPort).publishAccountDeleted(account, "회원 탈퇴");
       verify(userDeletionCleaner).record(keycloakId);
       verify(userDeletionCleaner).cleanUp(keycloakId);
       verify(keycloakService, never()).deleteUser(any());

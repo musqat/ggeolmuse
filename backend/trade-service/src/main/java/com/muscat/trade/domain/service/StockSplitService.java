@@ -8,10 +8,10 @@ import com.muscat.trade.common.exception.TradeException;
 import com.muscat.trade.domain.dto.TradePosition;
 import com.muscat.trade.domain.entity.StockSplit;
 import com.muscat.trade.domain.entity.Trade;
+import com.muscat.trade.domain.port.DividendReconcilePort;
+import com.muscat.trade.domain.port.MarketDataPort;
 import com.muscat.trade.domain.repository.StockSplitRepository;
 import com.muscat.trade.domain.repository.TradeRepository;
-import com.muscat.trade.infra.client.MarketServiceClientWrapper;
-import com.muscat.trade.infra.kafka.DividendReconcileProducer;
 import io.micrometer.core.instrument.MeterRegistry;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -45,9 +45,9 @@ public class StockSplitService {
 
   private final TradeRepository tradeRepository;
   private final StockSplitRepository stockSplitRepository;
-  private final MarketServiceClientWrapper marketServiceClientWrapper;
+  private final MarketDataPort marketDataPort;
   private final HoldingsRebuilder holdingsRebuilder;
-  private final DividendReconcileProducer dividendReconcileProducer;
+  private final DividendReconcilePort dividendReconcilePort;
   private final TransactionTemplate transactionTemplate;
   private final Clock clock;
   // 분할 전후를 못 가린 체결 수(사유: 시세 없음 · 체결가가 어느 쪽에도 안 맞음)
@@ -185,7 +185,7 @@ public class StockSplitService {
     if (first.isEmpty()) {
       return Map.of();
     }
-    return marketServiceClientWrapper.getOHLCPriceRange(symbol, first.get().getTradeDate().toString(),
+    return marketDataPort.getOHLCPriceRange(symbol, first.get().getTradeDate().toString(),
         splitDate.minusDays(1).toString()).stream()
       .filter(candle -> candle.date() != null && candle.closePrice() != null)
       .collect(Collectors.toMap(OHLCPriceDto::date, StockSplitService::rangeOf, (a, b) -> a));
@@ -198,7 +198,7 @@ public class StockSplitService {
 
   private boolean requestDividendReconcile(TradePosition position) {
     try {
-      dividendReconcileProducer.request(position.userId(), position.accountId(), position.symbol());
+      dividendReconcilePort.request(position.userId(), position.accountId(), position.symbol());
       return true;
     } catch (RuntimeException e) {
       log.warn("분할 뒤 배당 몫 재계산 요청 실패: accountId={}, symbol={}, error={}",

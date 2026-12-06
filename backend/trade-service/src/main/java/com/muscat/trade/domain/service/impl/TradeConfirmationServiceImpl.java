@@ -48,7 +48,7 @@ public class TradeConfirmationServiceImpl implements TradeConfirmationService {
     trade.complete();
     holdingsRebuilder.rebuild(trade.getUserId(), trade.getAccountId(), trade.getSymbol(), false);
     eventPublisher.publishEvent(new TradeConfirmedEvent(trade.getUserId(), trade.getAccountId(), trade.getSymbol()));
-    tradeMetrics.recordCompleted(trade);
+    tradeMetrics.recordCompleted(trade.getTradeType(), trade.getTotalAmount());
     log.info("정산된 매수 완료: tradeId={}", trade.getId());
   }
 }

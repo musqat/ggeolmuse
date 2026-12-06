@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.muscat.trade.common.enums.type.TradeStatus;
 import com.muscat.trade.common.enums.type.TradeType;
+import com.muscat.trade.domain.dto.account.ExchangeRecordDto;
 import com.muscat.trade.domain.dto.response.DividendStatsResponse;
 import com.muscat.trade.domain.dto.response.DividendStatsResponse.MonthlyDividend;
 import com.muscat.trade.domain.dto.response.DividendStatsResponse.Payout;
@@ -30,7 +31,6 @@ import com.muscat.trade.domain.service.PortfolioStatsCalculator.Replay;
 import com.muscat.trade.domain.service.PortfolioStatsCalculator.SellResult;
 import com.muscat.trade.domain.service.PortfolioStatsCalculator.SymbolTotals;
 import com.muscat.trade.domain.service.ProfitFlowCalculator.DailyProfit;
-import com.muscat.trade.infra.client.dto.ExchangeRecordDto;
 import java.math.BigDecimal;
 import java.time.DayOfWeek;
 import java.time.LocalDate;

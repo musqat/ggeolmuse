@@ -1,9 +1,9 @@
 package com.muscat.trade.domain.service;
 
+import com.muscat.trade.domain.port.MarketDataPort;
 import com.muscat.trade.domain.repository.TradeRepository;
 import com.muscat.trade.domain.service.StockSplitService.Outcome;
 import com.muscat.trade.domain.service.StockSplitService.Split;
-import com.muscat.trade.infra.client.MarketServiceClientWrapper;
 import io.micrometer.core.instrument.MeterRegistry;
 import java.time.Clock;
 import java.time.Duration;
@@ -33,7 +33,7 @@ public class StockSplitBackfillService {
   private static final Duration ADMIN_LOCK_AT_MOST = Duration.ofMinutes(30);
 
   private final TradeRepository tradeRepository;
-  private final MarketServiceClientWrapper marketServiceClientWrapper;
+  private final MarketDataPort marketDataPort;
   private final StockSplitService stockSplitService;
   private final Executor executor;
   private final Clock clock;
@@ -43,11 +43,11 @@ public class StockSplitBackfillService {
   private volatile Result last;
 
   public StockSplitBackfillService(TradeRepository tradeRepository,
-                                   MarketServiceClientWrapper marketServiceClientWrapper, StockSplitService stockSplitService,
+                                   MarketDataPort marketDataPort, StockSplitService stockSplitService,
                                    @Qualifier("applicationTaskExecutor") Executor executor, Clock clock, MeterRegistry meterRegistry,
                                    LockProvider lockProvider) {
     this.tradeRepository = tradeRepository;
-    this.marketServiceClientWrapper = marketServiceClientWrapper;
+    this.marketDataPort = marketDataPort;
     this.stockSplitService = stockSplitService;
     this.executor = executor;
     this.clock = clock;
@@ -116,7 +116,7 @@ public class StockSplitBackfillService {
     for (Map.Entry<String, LocalDate> entry : firstTradeDates.entrySet()) {
       String symbol = entry.getKey();
       try {
-        List<Split> splits = marketServiceClientWrapper.getSplits(symbol, entry.getValue().plusDays(1).toString())
+        List<Split> splits = marketDataPort.getSplits(symbol, entry.getValue().plusDays(1).toString())
           .stream()
           .map(split -> new Split(LocalDate.parse(split.date()), split.ratio()))
           .toList();

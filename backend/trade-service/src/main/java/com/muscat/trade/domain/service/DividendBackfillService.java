@@ -2,17 +2,17 @@ package com.muscat.trade.domain.service;
 
 import com.muscat.trade.common.enums.type.TradeStatus;
 import com.muscat.trade.domain.dto.TradePosition;
+import com.muscat.trade.domain.dto.account.DividendSettlementDto;
+import com.muscat.trade.domain.dto.account.DividendSettlementPageDto;
+import com.muscat.trade.domain.dto.market.DividendDto;
 import com.muscat.trade.domain.dto.response.PayoutDiffResponse;
 import com.muscat.trade.domain.entity.Trade;
 import com.muscat.trade.domain.event.DividendReconcileRequest;
+import com.muscat.trade.domain.port.AccountPort;
+import com.muscat.trade.domain.port.DividendReconcilePort;
+import com.muscat.trade.domain.port.MarketDataPort;
 import com.muscat.trade.domain.repository.DividendPayoutRepository;
 import com.muscat.trade.domain.repository.TradeRepository;
-import com.muscat.trade.infra.client.MarketServiceClientWrapper;
-import com.muscat.trade.infra.client.UserServiceClient;
-import com.muscat.trade.infra.client.dto.DividendDto;
-import com.muscat.trade.infra.client.dto.DividendSettlementDto;
-import com.muscat.trade.infra.client.dto.DividendSettlementPageDto;
-import com.muscat.trade.infra.kafka.DividendReconcileProducer;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -38,9 +38,9 @@ public class DividendBackfillService {
 
   private final TradeRepository tradeRepository;
   private final DividendPayoutRepository dividendPayoutRepository;
-  private final MarketServiceClientWrapper marketServiceClientWrapper;
-  private final UserServiceClient userServiceClient;
-  private final DividendReconcileProducer dividendReconcileProducer;
+  private final MarketDataPort marketDataPort;
+  private final AccountPort accountPort;
+  private final DividendReconcilePort dividendReconcilePort;
 
   // 자리마다 다시 보내기 재계산 요청(그 자리의 정산된 배당락일 포함)
   public int requestAll() {
@@ -72,7 +72,7 @@ public class DividendBackfillService {
       positions.add(new TradePosition(userId, key.accountId(), key.symbol()));
     }
 
-    positions.forEach(p -> dividendReconcileProducer.request(new DividendReconcileRequest(p.userId(), p.accountId(),
+    positions.forEach(p -> dividendReconcilePort.request(new DividendReconcileRequest(p.userId(), p.accountId(),
       p.symbol(), true, settledExDates.getOrDefault(new AccountSymbol(p.accountId(), p.symbol()), List.of()))));
     log.info("배당 몫 백필 요청: {} 자리", positions.size());
     return positions.size();
@@ -122,7 +122,7 @@ public class DividendBackfillService {
   private List<DividendSettlementDto> allSettlements() {
     List<DividendSettlementDto> settlements = new ArrayList<>();
     for (int page = 0; ; page++) {
-      DividendSettlementPageDto slice = userServiceClient.getDividendSettlements(page, SETTLEMENT_PAGE_SIZE);
+      DividendSettlementPageDto slice = accountPort.getDividendSettlements(page, SETTLEMENT_PAGE_SIZE);
       settlements.addAll(slice.content());
       if (slice.last() || slice.content().isEmpty()) {
         return settlements;
@@ -145,7 +145,7 @@ public class DividendBackfillService {
     Map<String, List<DividendDto>> dividends = new HashMap<>();
     String today = LocalDate.now().toString();
     firstTradeDate.forEach((symbol, from) ->
-      dividends.put(symbol, marketServiceClientWrapper.getDividends(symbol, from.toString(), today)));
+      dividends.put(symbol, marketDataPort.getDividends(symbol, from.toString(), today)));
     return dividends;
   }
 

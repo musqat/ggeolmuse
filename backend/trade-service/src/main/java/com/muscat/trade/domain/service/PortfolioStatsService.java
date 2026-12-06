@@ -4,6 +4,7 @@ import com.muscat.trade.common.enums.type.FlowPeriod;
 import com.muscat.trade.common.enums.type.TradeStatus;
 import com.muscat.trade.common.exception.TradeException;
 import com.muscat.trade.config.TradeProperties;
+import com.muscat.trade.domain.dto.account.ExchangeRecordDto;
 import com.muscat.trade.domain.dto.response.DividendStatsResponse;
 import com.muscat.trade.domain.dto.response.FxStatsResponse;
 import com.muscat.trade.domain.dto.response.MarketComparisonResponse;
@@ -13,13 +14,12 @@ import com.muscat.trade.domain.dto.response.SymbolContributionResponse;
 import com.muscat.trade.domain.dto.response.TradingHabitsResponse;
 import com.muscat.trade.domain.entity.DividendPayout;
 import com.muscat.trade.domain.entity.Trade;
+import com.muscat.trade.domain.port.AccountPort;
 import com.muscat.trade.domain.service.PortfolioStatsCalculator.AccountFlow;
 import com.muscat.trade.domain.service.PortfolioStatsCalculator.Replay;
 import com.muscat.trade.domain.service.PortfolioStatsCalculator.SellResult;
 import com.muscat.trade.domain.service.PortfolioStatsCalculator.SymbolTotals;
 import com.muscat.trade.domain.service.PortfolioStatsReader.AccountActivity;
-import com.muscat.trade.infra.client.UserServiceClientWrapper;
-import com.muscat.trade.infra.client.dto.ExchangeRecordDto;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.LocalDate;
@@ -43,7 +43,7 @@ public class PortfolioStatsService {
 
   private final PortfolioStatsReader portfolioStatsReader;
   private final ProfitFlowService profitFlowService;
-  private final UserServiceClientWrapper userServiceClientWrapper;
+  private final AccountPort accountPort;
   private final TradeProperties tradeProperties;
   private final Clock clock;
 
@@ -115,7 +115,7 @@ public class PortfolioStatsService {
   // 환전한 원금의 환율 효과(기간 끝 − 기간 시작 전날), accountId 는 계좌 ID 또는 all
   public FxStatsResponse fx(String userId, String accountId, FlowPeriod period) {
     Long account = portfolioStatsReader.account(userId, accountId);
-    List<ExchangeRecordDto> exchanges = userServiceClientWrapper.getExchangeRecords(userId).stream()
+    List<ExchangeRecordDto> exchanges = accountPort.getExchangeRecords(userId).stream()
       .filter(exchange -> account == null || account.equals(exchange.accountId()))
       .toList();
     LocalDate today = LocalDate.now(clock);

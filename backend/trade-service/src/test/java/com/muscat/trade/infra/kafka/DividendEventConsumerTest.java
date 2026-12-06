@@ -16,6 +16,7 @@ import com.muscat.trade.common.enums.response.TradeResponse;
 import com.muscat.trade.common.enums.type.TradeStatus;
 import com.muscat.trade.common.exception.TradeException;
 import com.muscat.trade.domain.dto.TradePosition;
+import com.muscat.trade.domain.port.DividendReconcilePort;
 import com.muscat.trade.domain.repository.TradeRepository;
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -39,7 +40,7 @@ class DividendEventConsumerTest {
   private TradeRepository tradeRepository;
 
   @Mock
-  private DividendReconcileProducer dividendReconcileProducer;
+  private DividendReconcilePort dividendReconcilePort;
 
   @Mock
   private Acknowledgment acknowledgment;
@@ -76,9 +77,9 @@ class DividendEventConsumerTest {
 
     consume();
 
-    verify(dividendReconcileProducer).request("user-1", 20L, SYMBOL);
-    verify(dividendReconcileProducer).request("user-2", 21L, SYMBOL);
-    verify(dividendReconcileProducer, times(2)).request(anyString(), anyLong(), anyString());
+    verify(dividendReconcilePort).request("user-1", 20L, SYMBOL);
+    verify(dividendReconcilePort).request("user-2", 21L, SYMBOL);
+    verify(dividendReconcilePort, times(2)).request(anyString(), anyLong(), anyString());
     verify(acknowledgment).acknowledge();
   }
 
@@ -89,7 +90,7 @@ class DividendEventConsumerTest {
 
     consume();
 
-    verifyNoInteractions(dividendReconcileProducer);
+    verifyNoInteractions(dividendReconcilePort);
     verify(acknowledgment).acknowledge();
   }
 
@@ -98,12 +99,12 @@ class DividendEventConsumerTest {
   void oneRequestFails_OthersStillRequested() {
     tradedBeforeExDate(position("user-1", 20L), position("user-2", 21L));
     willThrow(new TradeException(TradeResponse.EVENT_PUBLISH_FAILED))
-      .given(dividendReconcileProducer).request("user-1", 20L, SYMBOL);
+      .given(dividendReconcilePort).request("user-1", 20L, SYMBOL);
 
     assertThatThrownBy(this::consume)
       .isInstanceOf(TradeException.class)
       .hasFieldOrPropertyWithValue("errorCode", "DIVIDEND_PAYMENT_FAILED");
-    verify(dividendReconcileProducer).request(eq("user-2"), eq(21L), eq(SYMBOL));
+    verify(dividendReconcilePort).request(eq("user-2"), eq(21L), eq(SYMBOL));
     verify(acknowledgment, never()).acknowledge();
   }
 }

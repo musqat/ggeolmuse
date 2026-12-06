@@ -16,12 +16,12 @@ import com.muscat.trade.common.logging.TradeLogger;
 import com.muscat.trade.config.TradeProperties;
 import com.muscat.trade.domain.entity.Holdings;
 import com.muscat.trade.domain.entity.Trade;
+import com.muscat.trade.domain.port.DividendReconcilePort;
+import com.muscat.trade.domain.port.MarketDataPort;
 import com.muscat.trade.domain.repository.HoldingsRepository;
 import com.muscat.trade.domain.repository.StockSplitRepository;
 import com.muscat.trade.domain.repository.TradeRepository;
 import com.muscat.trade.domain.service.StockSplitService.Split;
-import com.muscat.trade.infra.client.MarketServiceClientWrapper;
-import com.muscat.trade.infra.kafka.DividendReconcileProducer;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.math.BigDecimal;
@@ -94,10 +94,10 @@ class StockSplitServiceIT {
   private TradeLogger tradeLogger;
 
   @MockitoBean
-  private MarketServiceClientWrapper marketServiceClientWrapper;
+  private MarketDataPort marketDataPort;
 
   @MockitoBean
-  private DividendReconcileProducer dividendReconcileProducer;
+  private DividendReconcilePort dividendReconcilePort;
 
   @Autowired
   private StockSplitService stockSplitService;
@@ -150,7 +150,7 @@ class StockSplitServiceIT {
     Trade pastDate = completed(31L, TradeType.BUY, "8", "101.00", LocalDate.of(2024, 6, 4));
     holdings(30L, "13", "288.46", "3750.00");
     holdings(31L, "8", "101.00", "808.00");
-    given(marketServiceClientWrapper.getOHLCPriceRange(SYMBOL, "2024-06-03", "2024-06-09")).willReturn(List.of(
+    given(marketDataPort.getOHLCPriceRange(SYMBOL, "2024-06-03", "2024-06-09")).willReturn(List.of(
       close(LocalDate.of(2024, 6, 3), "100.00"), close(LocalDate.of(2024, 6, 4), "100.50"),
       close(LocalDate.of(2024, 6, 5), "101.00")));
 
@@ -174,14 +174,14 @@ class StockSplitServiceIT {
     assertThat(tradeRepository.findById(sell.getId()).orElseThrow().getQuantity()).isEqualByComparingTo("8");
     assertThat(tradeRepository.findById(pastDate.getId()).orElseThrow().getSplitRatio()).isNull();
 
-    verify(dividendReconcileProducer).request("user-1", 30L, SYMBOL);
-    verify(dividendReconcileProducer, never()).request("user-1", 31L, SYMBOL);
+    verify(dividendReconcilePort).request("user-1", 30L, SYMBOL);
+    verify(dividendReconcilePort, never()).request("user-1", 31L, SYMBOL);
 
     assertThat(stockSplitService.apply(SYMBOL, List.of(new Split(SPLIT_DATE, RATIO))).adjusted()).isZero();
     assertThat(holdingsOf(30L).getTotalQuantity()).isEqualByComparingTo("37");
     assertThat(tradeRepository.findById(buy.getId()).orElseThrow().getQuantity()).isEqualByComparingTo("40");
     assertThat(stockSplitRepository.findAll()).singleElement()
       .satisfies(split -> assertThat(split.getAdjustedTrades()).isEqualTo(2));
-    verify(dividendReconcileProducer, times(1)).request(anyString(), anyLong(), anyString());
+    verify(dividendReconcilePort, times(1)).request(anyString(), anyLong(), anyString());
   }
 }

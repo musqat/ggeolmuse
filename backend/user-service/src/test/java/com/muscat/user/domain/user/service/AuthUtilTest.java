@@ -1,4 +1,4 @@
-package com.muscat.user.common.util;
+package com.muscat.user.domain.user.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;

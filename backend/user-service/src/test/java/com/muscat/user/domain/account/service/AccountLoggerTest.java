@@ -1,4 +1,4 @@
-package com.muscat.user.common.logging;
+package com.muscat.user.domain.account.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -13,11 +13,11 @@ import org.slf4j.MDC;
 
 // 거래 로그의 MDC 값이 다음 요청 로그에 안 묻는지(요청 스레드는 재사용)
 @DisplayName("거래 · 감사 로그의 MDC 정리")
-class UserLoggerTest {
+class AccountLoggerTest {
 
   private static final List<String> TX_KEYS = List.of("txType", "accountId", "txId", "txStatus");
 
-  private final UserLogger userLogger = new UserLogger();
+  private final AccountLogger accountLogger = new AccountLogger();
 
   @AfterEach
   void clear() {
@@ -37,16 +37,16 @@ class UserLoggerTest {
     ExchangeCalculationResult result = ExchangeCalculationResult.ofKrwToUsd(new BigDecimal("13000"), new BigDecimal("1300"));
 
     List<Runnable> calls = List.of(
-      () -> userLogger.logAccountCreation(7L, 3L, "100-1", BigDecimal.ZERO),
-      () -> userLogger.logKrwDeposit(3L, new BigDecimal("50000"), "ref-1"),
-      () -> userLogger.logExchangeStart(3L, "KRW", "USD", new BigDecimal("13000"), new BigDecimal("1300")),
-      () -> userLogger.logExchangeComplete(3L, result, account, "ref-2"),
-      () -> userLogger.logExchangeFailure(3L, "KRW", "USD", new BigDecimal("13000"), "잔액 부족",
+      () -> accountLogger.logAccountCreation(7L, 3L, "100-1", BigDecimal.ZERO),
+      () -> accountLogger.logKrwDeposit(3L, new BigDecimal("50000"), "ref-1"),
+      () -> accountLogger.logExchangeStart(3L, "KRW", "USD", new BigDecimal("13000"), new BigDecimal("1300")),
+      () -> accountLogger.logExchangeComplete(3L, result, account, "ref-2"),
+      () -> accountLogger.logExchangeFailure(3L, "KRW", "USD", new BigDecimal("13000"), "잔액 부족",
         new IllegalStateException("잔액 부족")),
-      () -> userLogger.logInsufficientBalance(3L, "KRW", new BigDecimal("200000"), new BigDecimal("150000")),
-      () -> userLogger.logAbnormalExchangeRate(new BigDecimal("1"), "환전"),
-      () -> userLogger.logLargeTransaction(3L, "KRW_DEPOSIT", new BigDecimal("100000000"), "KRW"),
-      () -> userLogger.logExchangeRateFallback(new BigDecimal("1300"), "시세 서비스 응답 없음"));
+      () -> accountLogger.logInsufficientBalance(3L, "KRW", new BigDecimal("200000"), new BigDecimal("150000")),
+      () -> accountLogger.logAbnormalExchangeRate(new BigDecimal("1"), "환전"),
+      () -> accountLogger.logLargeTransaction(3L, "KRW_DEPOSIT", new BigDecimal("100000000"), "KRW"),
+      () -> accountLogger.logExchangeRateFallback(new BigDecimal("1300"), "시세 서비스 응답 없음"));
 
     for (Runnable call : calls) {
       call.run();
@@ -58,7 +58,7 @@ class UserLoggerTest {
   @Test
   @DisplayName("환전이 시작 로그 뒤에 실패해도(완료 로그 없음) 거래 MDC 가 남지 않는다")
   void exchangeStartThenFailure_LeavesNoMdc() {
-    userLogger.logExchangeStart(3L, "KRW", "USD", new BigDecimal("13000"), new BigDecimal("1300"));
+    accountLogger.logExchangeStart(3L, "KRW", "USD", new BigDecimal("13000"), new BigDecimal("1300"));
 
     // 잔액 부족 등으로 완료 로그 없이 끝난 요청(같은 스레드의 다음 요청에 값이 안 묻는지)
     assertTxKeysCleared();

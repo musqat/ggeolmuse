@@ -3,12 +3,11 @@ package com.muscat.user.domain.account.controller;
 import static com.muscat.user.common.enums.type.CurrencyType.KRW;
 import static com.muscat.user.common.enums.type.CurrencyType.USD;
 
+import com.muscat.commonlib.idempotency.IdempotencyKey;
 import com.muscat.user.common.enums.response.AccountResponse;
 import com.muscat.user.common.exception.AccountException;
-import com.muscat.user.common.util.AuthUtil;
 import com.muscat.user.domain.account.dto.request.CreateAccountRequestDto;
 import com.muscat.user.domain.account.dto.request.ExchangeRequestDto;
-import com.muscat.user.domain.account.dto.request.IdempotencyKey;
 import com.muscat.user.domain.account.dto.request.KrwDepositRequestDto;
 import com.muscat.user.domain.account.dto.response.AccountResponseDto;
 import com.muscat.user.domain.account.dto.response.AccountSummaryDto;
@@ -17,6 +16,7 @@ import com.muscat.user.domain.account.dto.response.ExchangeRateRangeDto;
 import com.muscat.user.domain.account.entity.Account;
 import com.muscat.user.domain.account.service.AccountService;
 import com.muscat.user.domain.user.mapper.UserMapper;
+import com.muscat.user.domain.user.service.AuthUtil;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
@@ -143,7 +143,7 @@ public class AccountController {
     @RequestHeader(name = IdempotencyKey.HEADER, required = false) String idempotencyKey,
     @Parameter(hidden = true) @AuthenticationPrincipal Jwt jwt) {
 
-    IdempotencyKey key = IdempotencyKey.parse(idempotencyKey);
+    IdempotencyKey key = IdempotencyKey.parse(idempotencyKey, () -> new AccountException(AccountResponse.INVALID_IDEMPOTENCY_KEY));
     Long userId = authUtil.requireUserId(jwt);
     accountService.depositKrw(accountId, userId, request.getKrwAmount(), key);
 
@@ -169,7 +169,7 @@ public class AccountController {
     @RequestHeader(name = IdempotencyKey.HEADER, required = false) String idempotencyKey,
     @Parameter(hidden = true) @AuthenticationPrincipal Jwt jwt) {
 
-    IdempotencyKey key = IdempotencyKey.parse(idempotencyKey);
+    IdempotencyKey key = IdempotencyKey.parse(idempotencyKey, () -> new AccountException(AccountResponse.INVALID_IDEMPOTENCY_KEY));
     Long userId = authUtil.requireUserId(jwt);
 
     if (KRW.is(request.getFromCurrency()) && USD.is(request.getToCurrency())) {

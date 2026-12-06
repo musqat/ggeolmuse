@@ -4,6 +4,7 @@ import static java.math.BigDecimal.ZERO;
 
 import com.muscat.trade.common.enums.type.TradeStatus;
 import com.muscat.trade.common.enums.type.TradeType;
+import com.muscat.trade.domain.dto.account.ExchangeRecordDto;
 import com.muscat.trade.domain.dto.response.DividendStatsResponse;
 import com.muscat.trade.domain.dto.response.DividendStatsResponse.MonthlyDividend;
 import com.muscat.trade.domain.dto.response.DividendStatsResponse.Payout;
@@ -26,7 +27,6 @@ import com.muscat.trade.domain.dto.response.TradingHabitsResponse.WeekdayTrades;
 import com.muscat.trade.domain.entity.DividendPayout;
 import com.muscat.trade.domain.entity.Holdings;
 import com.muscat.trade.domain.entity.Trade;
-import com.muscat.trade.infra.client.dto.ExchangeRecordDto;
 import java.math.BigDecimal;
 import java.math.MathContext;
 import java.math.RoundingMode;

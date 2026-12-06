@@ -9,12 +9,12 @@ import com.muscat.trade.domain.dto.response.HoldingResponseDto;
 import com.muscat.trade.domain.dto.response.PortfolioSummary;
 import com.muscat.trade.domain.entity.Holdings;
 import com.muscat.trade.domain.entity.Trade;
+import com.muscat.trade.domain.port.MarketDataPort;
 import com.muscat.trade.domain.repository.HoldingsRepository;
 import com.muscat.trade.domain.repository.TradeRepository;
 import com.muscat.trade.domain.service.DividendEntitlement;
 import com.muscat.trade.domain.service.DividendPayoutService;
 import com.muscat.trade.domain.service.HoldingsService;
-import com.muscat.trade.infra.client.MarketServiceClientWrapper;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDate;
@@ -37,7 +37,7 @@ public class HoldingsServiceImpl implements HoldingsService {
 
   private final HoldingsRepository holdingsRepository;
   private final TradeLogger tradeLogger;
-  private final MarketServiceClientWrapper marketServiceClientWrapper;
+  private final MarketDataPort marketDataPort;
   private final DividendPayoutService dividendPayoutService;
   private final TradeRepository tradeRepository;
 
@@ -122,7 +122,7 @@ public class HoldingsServiceImpl implements HoldingsService {
     Map<String, BigDecimal> currentPrices = new HashMap<>();
     if (!symbols.isEmpty()) {
       try {
-        Map<String, StockPriceDto> prices = marketServiceClientWrapper.getCurrentPrices(symbols);
+        Map<String, StockPriceDto> prices = marketDataPort.getCurrentPrices(symbols);
         if (prices != null) {
           prices.forEach((symbol, priceDto) -> {
             if (priceDto != null && priceDto.currentPrice() != null) {

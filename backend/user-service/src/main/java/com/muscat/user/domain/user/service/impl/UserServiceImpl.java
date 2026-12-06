@@ -7,6 +7,7 @@ import com.muscat.user.common.exception.UserException;
 import com.muscat.user.common.util.RevokedSubjects;
 import com.muscat.user.common.validation.NicknameRule;
 import com.muscat.user.domain.account.entity.Account;
+import com.muscat.user.domain.account.port.AccountEventPort;
 import com.muscat.user.domain.account.repository.AccountRepository;
 import com.muscat.user.domain.user.dto.request.UpdateProfileRequestDto;
 import com.muscat.user.domain.user.entity.User;
@@ -18,7 +19,6 @@ import com.muscat.user.domain.user.service.KeycloakService;
 import com.muscat.user.domain.user.service.UserDeletionCleaner;
 import com.muscat.user.domain.user.service.UserEmailService;
 import com.muscat.user.domain.user.service.UserService;
-import com.muscat.user.infra.kafka.AccountEventProducer;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
@@ -45,7 +45,7 @@ public class UserServiceImpl implements UserService {
   private final RevokedSubjects revokedSubjects;
   private final PasswordEncoder passwordEncoder;
   private final UserMapper userMapper;
-  private final AccountEventProducer accountEventProducer;
+  private final AccountEventPort accountEventPort;
   private final TransactionTemplate transactionTemplate;
   private final UserDeletionCleaner userDeletionCleaner;
   private final UserEmailService userEmailService;
@@ -283,7 +283,7 @@ public class UserServiceImpl implements UserService {
 
     // 계좌는 행 잠금 뒤 다시 읽은 지금 버전으로 지움
     List<Account> accounts = accountRepository.findByUserIdWithLock(user.getId());
-    accounts.forEach(account -> accountEventProducer.publishAccountDeleted(account, "회원 탈퇴"));
+    accounts.forEach(account -> accountEventPort.publishAccountDeleted(account, "회원 탈퇴"));
     accountRepository.deleteAll(accounts);
     log.debug("사용자 계좌 삭제: userId={}, 계좌수={}", user.getId(), accounts.size());
 

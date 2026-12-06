@@ -1,8 +1,8 @@
 package com.muscat.trade.domain.service;
 
+import com.muscat.commonlib.idempotency.IdempotencyKey;
 import com.muscat.trade.common.enums.response.TradeResponse;
 import com.muscat.trade.common.exception.TradeException;
-import com.muscat.trade.domain.dto.request.IdempotencyKey;
 import com.muscat.trade.domain.entity.IdempotencyRecord;
 import com.muscat.trade.domain.entity.Trade;
 import com.muscat.trade.domain.repository.IdempotencyRecordRepository;

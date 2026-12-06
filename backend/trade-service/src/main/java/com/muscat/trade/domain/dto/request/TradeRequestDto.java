@@ -2,8 +2,11 @@ package com.muscat.trade.domain.dto.request;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.muscat.commonlib.constants.CommonConstants;
+import com.muscat.commonlib.idempotency.IdempotencyKey;
 import com.muscat.trade.common.constants.TradeConstants;
 import com.muscat.trade.common.enums.type.PriceType;
+import com.muscat.trade.common.enums.type.TradeType;
+import com.muscat.trade.domain.dto.OrderCommand;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.DecimalMin;
@@ -57,5 +60,11 @@ public class TradeRequestDto {
   @AssertTrue(message = "직접입력 가격은 필수입니다")
   public boolean isManualPriceValid() {
     return priceType != PriceType.MANUAL || manualPrice != null;
+  }
+
+  // 검증을 통과한 요청의 주문 명령(계좌 ID 는 형식 검증을 거친 숫자)
+  public OrderCommand toCommand(String userId, TradeType tradeType, IdempotencyKey key) {
+    return new OrderCommand(userId, Long.valueOf(accountId), symbol, quantity, tradeDate, priceType, manualPrice,
+      tradeType, key);
   }
 }

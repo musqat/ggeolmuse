@@ -8,6 +8,7 @@ import static org.mockito.BDDMockito.willAnswer;
 
 import com.muscat.commonlib.util.Hashes;
 import com.muscat.user.config.mail.MailService;
+import com.muscat.user.domain.account.port.AccountEventPort;
 import com.muscat.user.domain.user.entity.EmailToken;
 import com.muscat.user.domain.user.entity.PasswordResetToken;
 import com.muscat.user.domain.user.entity.User;
@@ -19,7 +20,6 @@ import com.muscat.user.domain.user.service.KeycloakService;
 import com.muscat.user.domain.user.service.UserAdminService;
 import com.muscat.user.domain.user.service.UserEmailService;
 import com.muscat.user.domain.user.service.UserService;
-import com.muscat.user.infra.kafka.AccountEventProducer;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
@@ -73,7 +73,7 @@ class UserServiceTransactionTest {
   private KeycloakService keycloakService;
 
   @MockitoBean
-  private AccountEventProducer accountEventProducer;
+  private AccountEventPort accountEventPort;
 
   @MockitoBean
   private MailService mailService;

@@ -23,11 +23,11 @@ import com.muscat.trade.domain.dto.response.ProfitFlowResponse.ProfitPoint;
 import com.muscat.trade.domain.entity.AccountProfitDaily;
 import com.muscat.trade.domain.entity.DividendPayout;
 import com.muscat.trade.domain.entity.Trade;
+import com.muscat.trade.domain.port.MarketDataPort;
 import com.muscat.trade.domain.repository.AccountProfitDailyRepository;
 import com.muscat.trade.domain.repository.DividendPayoutRepository;
 import com.muscat.trade.domain.repository.TradeRepository;
 import com.muscat.trade.domain.service.ProfitFlowCalculator.DailyProfit;
-import com.muscat.trade.infra.client.MarketServiceClientWrapper;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Instant;
@@ -47,6 +47,7 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.Captor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.test.util.ReflectionTestUtils;
 
 @ExtendWith(MockitoExtension.class)
 @DisplayName("계좌 수익 흐름 조회 · 저장")
@@ -73,7 +74,7 @@ class ProfitFlowServiceTest {
   private AccountProfitStore accountProfitStore;
 
   @Mock
-  private MarketServiceClientWrapper marketServiceClientWrapper;
+  private MarketDataPort marketDataPort;
 
   @Captor
   private ArgumentCaptor<List<AccountProfitDaily>> rows;
@@ -86,7 +87,7 @@ class ProfitFlowServiceTest {
   void setUp() {
     Clock clock = Clock.fixed(Instant.parse("2024-01-31T01:00:00Z"), ZoneId.of("Asia/Seoul"));
     service = new ProfitFlowService(
-      new PortfolioStatsReader(tradeRepository, dividendPayoutRepository, marketServiceClientWrapper),
+      new PortfolioStatsReader(tradeRepository, dividendPayoutRepository, marketDataPort),
       accountProfitDailyRepository, accountProfitStore, new TradeProperties(), clock);
   }
 
@@ -146,7 +147,7 @@ class ProfitFlowServiceTest {
   }
 
   private void fxEverywhere(String rate) {
-    given(marketServiceClientWrapper.getBulkFxRates(anyList())).willAnswer(invocation -> {
+    given(marketDataPort.getBulkFxRates(anyList())).willAnswer(invocation -> {
       Map<String, BigDecimal> rates = new LinkedHashMap<>();
       List<String> dates = invocation.getArgument(0);
       dates.forEach(date -> rates.put(date, new BigDecimal(rate)));
@@ -166,9 +167,9 @@ class ProfitFlowServiceTest {
       payout(ACCOUNT, D2, "1.00", NOW), payout(99L, D2, "50.00", NOW)));
     given(accountProfitDailyRepository.findByUserIdAndAccountIdOrderByTradeDateAsc(USER, ACCOUNT))
       .willReturn(List.of());
-    given(marketServiceClientWrapper.getOHLCPriceRange("AAPL", "2023-12-19", "2024-01-31")).willReturn(List.of(
+    given(marketDataPort.getOHLCPriceRange("AAPL", "2023-12-19", "2024-01-31")).willReturn(List.of(
       candle("AAPL", D1, "101.00"), candle("AAPL", D2, "105.00"), candle("AAPL", D3, null)));
-    given(marketServiceClientWrapper.getBulkFxRates(List.of("2024-01-02", "2024-01-03")))
+    given(marketDataPort.getBulkFxRates(List.of("2024-01-02", "2024-01-03")))
       .willReturn(Map.of("2024-01-02", new BigDecimal("1300"), "2024-01-03", new BigDecimal("1310")));
 
     ProfitFlowResponse response = service.flow(USER, "20", FlowPeriod.ALL);
@@ -198,7 +199,7 @@ class ProfitFlowServiceTest {
     given(accountProfitDailyRepository.findByUserIdAndAccountIdOrderByTradeDateAsc(USER, ACCOUNT))
       .willReturn(storedTenDays());
     LocalDate from = LocalDate.of(2024, 1, 5);
-    given(marketServiceClientWrapper.getOHLCPriceRange("AAPL", "2023-12-22", "2024-01-31")).willReturn(List.of(
+    given(marketDataPort.getOHLCPriceRange("AAPL", "2023-12-22", "2024-01-31")).willReturn(List.of(
       candle("AAPL", D3, "100.00"), candle("AAPL", from, "101.00"), candle("AAPL", LocalDate.of(2024, 1, 12), "102.00")));
     fxEverywhere("1");
 
@@ -227,12 +228,12 @@ class ProfitFlowServiceTest {
     given(accountProfitDailyRepository.findByUserIdAndAccountIdOrderByTradeDateAsc(USER, ACCOUNT))
       .willReturn(storedTenDays());
     LocalDate from = LocalDate.of(2024, 1, 5);
-    given(marketServiceClientWrapper.getOHLCPriceRange("AAPL", "2023-12-22", "2024-01-31"))
+    given(marketDataPort.getOHLCPriceRange("AAPL", "2023-12-22", "2024-01-31"))
       .willReturn(List.of(candle("AAPL", from, "100.00")));
-    given(marketServiceClientWrapper.getOHLCPriceRange("XYZ", "2023-12-22", "2024-01-31")).willReturn(List.of());
-    given(marketServiceClientWrapper.getOHLCPriceRange("XYZ", "2023-11-01", "2023-12-21")).willReturn(List.of(
+    given(marketDataPort.getOHLCPriceRange("XYZ", "2023-12-22", "2024-01-31")).willReturn(List.of());
+    given(marketDataPort.getOHLCPriceRange("XYZ", "2023-11-01", "2023-12-21")).willReturn(List.of(
       candle("XYZ", halted, "100.00"), candle("XYZ", LocalDate.of(2023, 12, 1), "120.00")));
-    given(marketServiceClientWrapper.getOHLCPriceRange(eq("OLD"), anyString(), anyString())).willReturn(List.of());
+    given(marketDataPort.getOHLCPriceRange(eq("OLD"), anyString(), anyString())).willReturn(List.of());
     fxEverywhere("1");
 
     ProfitFlowResponse response = service.flow(USER, "20", FlowPeriod.ALL);
@@ -248,14 +249,14 @@ class ProfitFlowServiceTest {
     given(dividendPayoutRepository.findByUserId(USER)).willReturn(payouts);
     given(accountProfitDailyRepository.findByUserIdAndAccountIdOrderByTradeDateAsc(USER, ACCOUNT))
       .willReturn(storedTenDays());
-    given(marketServiceClientWrapper.getOHLCPriceRange(eq("AAPL"), anyString(), eq("2024-01-31")))
+    given(marketDataPort.getOHLCPriceRange(eq("AAPL"), anyString(), eq("2024-01-31")))
       .willReturn(List.of(candle("AAPL", D1, "100.00")));
     fxEverywhere("1");
 
     service.flow(USER, "20", FlowPeriod.ALL);
 
     verify(accountProfitStore).replaceFrom(eq(ACCOUNT), eq(expected), any());
-    verify(marketServiceClientWrapper).getOHLCPriceRange("AAPL", expected.minusDays(14).toString(), "2024-01-31");
+    verify(marketDataPort).getOHLCPriceRange("AAPL", expected.minusDays(14).toString(), "2024-01-31");
   }
 
   @Test
@@ -312,7 +313,7 @@ class ProfitFlowServiceTest {
     given(dividendPayoutRepository.findByUserId(USER)).willReturn(List.of());
     given(accountProfitDailyRepository.findByUserIdAndAccountIdOrderByTradeDateAsc(USER, ACCOUNT))
       .willReturn(storedTenDays());
-    given(marketServiceClientWrapper.getOHLCPriceRange("AAPL", "2023-12-21", "2024-01-31"))
+    given(marketDataPort.getOHLCPriceRange("AAPL", "2023-12-21", "2024-01-31"))
       .willReturn(List.of(candle("AAPL", D3, "100.00")));
     fxEverywhere("1");
 
@@ -331,7 +332,7 @@ class ProfitFlowServiceTest {
     given(dividendPayoutRepository.findByUserId(USER)).willReturn(List.of());
     given(accountProfitDailyRepository.findByUserIdAndAccountIdOrderByTradeDateAsc(USER, ACCOUNT))
       .willReturn(List.of());
-    given(marketServiceClientWrapper.getOHLCPriceRange("AAPL", "2023-12-19", "2024-01-31")).willReturn(List.of(
+    given(marketDataPort.getOHLCPriceRange("AAPL", "2023-12-19", "2024-01-31")).willReturn(List.of(
       candle("AAPL", D1, "100.00"), candle("AAPL", D2, "101.00"), candle("AAPL", D3, "102.00")));
     fxEverywhere("1");
 
@@ -355,7 +356,7 @@ class ProfitFlowServiceTest {
 
     assertThat(response.points()).isEmpty();
     verify(accountProfitStore).replaceFrom(ACCOUNT, D1, List.of());
-    verifyNoInteractions(marketServiceClientWrapper);
+    verifyNoInteractions(marketDataPort);
   }
 
   @Test
@@ -368,20 +369,20 @@ class ProfitFlowServiceTest {
       .willReturn(List.of());
 
     assertThat(service.flow(USER, "20", FlowPeriod.ALL).points()).isEmpty();
-    verifyNoInteractions(accountProfitStore, marketServiceClientWrapper);
+    verifyNoInteractions(accountProfitStore, marketDataPort);
   }
 
   @Test
   @DisplayName("체결 테이블의 계좌 주인이 다르면 계좌 접근 거부로 예외가 나고 시세 · 저장은 하지 않는다")
   void flow_OtherUsersAccount_AccessDenied() {
     Trade others = trade(ACCOUNT, TradeType.BUY, "AAPL", "1", "100.00", "0.00", D1, TradeStatus.COMPLETED, NOW);
-    others.setUserId("user-2");
+    ReflectionTestUtils.setField(others, "userId", "user-2");
     given(tradeRepository.findFirstByAccountIdOrderByIdAsc(ACCOUNT)).willReturn(Optional.of(others));
 
     assertThatThrownBy(() -> service.flow(USER, "20", FlowPeriod.ALL))
       .isInstanceOf(TradeException.class)
       .hasFieldOrPropertyWithValue("errorCode", TradeResponse.ACCOUNT_ACCESS_DENIED.name());
-    verifyNoInteractions(accountProfitStore, marketServiceClientWrapper);
+    verifyNoInteractions(accountProfitStore, marketDataPort);
   }
 
   @Test
@@ -416,9 +417,9 @@ class ProfitFlowServiceTest {
     given(dividendPayoutRepository.findByUserId(USER)).willReturn(List.of());
     given(accountProfitDailyRepository.findByUserIdAndAccountIdOrderByTradeDateAsc(eq(USER), any()))
       .willReturn(List.of());
-    given(marketServiceClientWrapper.getOHLCPriceRange("AAPL", "2023-12-19", "2024-01-31")).willReturn(List.of(
+    given(marketDataPort.getOHLCPriceRange("AAPL", "2023-12-19", "2024-01-31")).willReturn(List.of(
       candle("AAPL", D1, "100.00"), candle("AAPL", D3, "110.00")));
-    given(marketServiceClientWrapper.getOHLCPriceRange("MSFT", "2023-12-20", "2024-01-31")).willReturn(List.of(
+    given(marketDataPort.getOHLCPriceRange("MSFT", "2023-12-20", "2024-01-31")).willReturn(List.of(
       candle("MSFT", D2, "55.00")));
     fxEverywhere("1");
 
@@ -439,7 +440,7 @@ class ProfitFlowServiceTest {
     given(dividendPayoutRepository.findByUserId(USER)).willReturn(List.of());
     given(accountProfitDailyRepository.findByUserIdAndAccountIdOrderByTradeDateAsc(USER, ACCOUNT))
       .willReturn(List.of());
-    given(marketServiceClientWrapper.getOHLCPriceRange("AAPL", "2023-11-17", "2024-01-31")).willReturn(List.of(
+    given(marketDataPort.getOHLCPriceRange("AAPL", "2023-11-17", "2024-01-31")).willReturn(List.of(
       candle("AAPL", december, "130.00"), candle("AAPL", LocalDate.of(2023, 12, 31), "90.00"),
       candle("AAPL", LocalDate.of(2024, 1, 1), "110.00")));
     fxEverywhere("1");
@@ -457,7 +458,7 @@ class ProfitFlowServiceTest {
     given(dividendPayoutRepository.findByUserId(USER)).willReturn(List.of());
     given(accountProfitDailyRepository.findByUserIdAndAccountIdOrderByTradeDateAsc(USER, ACCOUNT))
       .willReturn(List.of());
-    given(marketServiceClientWrapper.getOHLCPriceRange(anyString(), anyString(), anyString()))
+    given(marketDataPort.getOHLCPriceRange(anyString(), anyString(), anyString()))
       .willThrow(new TradeException(TradeResponse.MARKET_DATA_SERVICE_ERROR));
 
     assertThatThrownBy(() -> service.flow(USER, "20", FlowPeriod.ALL))

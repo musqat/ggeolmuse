@@ -1,10 +1,8 @@
 package com.muscat.trade.domain.entity;
 
+import com.muscat.commonlib.idempotency.IdempotencyRecordBase;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
-import jakarta.persistence.GeneratedValue;
-import jakarta.persistence.GenerationType;
-import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import jakarta.persistence.UniqueConstraint;
 import java.time.LocalDateTime;
@@ -18,34 +16,21 @@ import lombok.NoArgsConstructor;
   name = "uk_idempotency_keys_user_key", columnNames = {"user_id", "idempotency_key"}))
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
-public class IdempotencyRecord {
-
-  @Id
-  @GeneratedValue(strategy = GenerationType.IDENTITY)
-  private Long id;
+public class IdempotencyRecord extends IdempotencyRecordBase {
 
   @Column(name = "user_id", nullable = false)
   private String userId;
 
-  @Column(name = "idempotency_key", nullable = false, length = 64)
-  private String idempotencyKey;
-
-  @Column(nullable = false, length = 64)
-  private String fingerprint;
-
   @Column(name = "trade_id")
   private Long tradeId; // 같은 트랜잭션에서 체결을 저장한 뒤 채움
 
-  @Column(nullable = false)
-  private LocalDateTime createdAt;
+  private IdempotencyRecord(String userId, String idempotencyKey, String fingerprint, LocalDateTime createdAt) {
+    super(idempotencyKey, fingerprint, createdAt);
+    this.userId = userId;
+  }
 
   public static IdempotencyRecord of(String userId, String idempotencyKey, String fingerprint, LocalDateTime createdAt) {
-    IdempotencyRecord record = new IdempotencyRecord();
-    record.userId = userId;
-    record.idempotencyKey = idempotencyKey;
-    record.fingerprint = fingerprint;
-    record.createdAt = createdAt;
-    return record;
+    return new IdempotencyRecord(userId, idempotencyKey, fingerprint, createdAt);
   }
 
   public void attachTrade(Long tradeId) {

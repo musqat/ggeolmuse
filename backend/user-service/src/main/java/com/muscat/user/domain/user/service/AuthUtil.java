@@ -1,4 +1,4 @@
-package com.muscat.user.common.util;
+package com.muscat.user.domain.user.service;
 
 
 import com.muscat.user.common.enums.response.UserResponse;

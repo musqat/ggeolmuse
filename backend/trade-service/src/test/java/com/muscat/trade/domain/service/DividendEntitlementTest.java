@@ -10,6 +10,7 @@ import java.time.LocalDate;
 import java.util.List;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.springframework.test.util.ReflectionTestUtils;
 
 @DisplayName("배당 받을 수량 (배당락일 전날 보유)")
 class DividendEntitlementTest {
@@ -71,9 +72,9 @@ class DividendEntitlementTest {
   void remainingByBuy_Fifo() {
     LocalDate day = EX.minusDays(4);
     Trade later = lot(2, 10, TradeType.BUY, "10", day);
-    later.setExecutedAt(day.atTime(10, 0));
+    ReflectionTestUtils.setField(later, "executedAt", day.atTime(10, 0));
     Trade earlier = lot(1, 10, TradeType.BUY, "10", day);
-    earlier.setExecutedAt(day.atTime(9, 0));
+    ReflectionTestUtils.setField(earlier, "executedAt", day.atTime(9, 0));
     // 같은 날 두 매수는 체결 시각 순서(입력 순서는 일부러 뒤집음)
     List<Trade> trades = List.of(later, earlier,
       lot(3, 10, TradeType.SELL, "5", EX.minusDays(1)),

@@ -9,6 +9,7 @@ import static org.mockito.BDDMockito.willAnswer;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 
+import com.muscat.commonlib.idempotency.IdempotencyKey;
 import com.muscat.messaging.event.TradeRejectedEvent;
 import com.muscat.messaging.event.TradeSettledEvent;
 import com.muscat.trade.common.enums.response.TradeResponse;
@@ -17,10 +18,12 @@ import com.muscat.trade.common.enums.type.TradeStatus;
 import com.muscat.trade.common.enums.type.TradeType;
 import com.muscat.trade.common.exception.NotEnoughHoldingsException;
 import com.muscat.trade.common.exception.TradeException;
-import com.muscat.trade.domain.dto.request.IdempotencyKey;
+import com.muscat.trade.domain.dto.OrderCommand;
+import com.muscat.trade.domain.dto.account.AccountBalanceDto;
 import com.muscat.trade.domain.dto.response.TradeResponseDto;
 import com.muscat.trade.domain.entity.Holdings;
 import com.muscat.trade.domain.entity.Trade;
+import com.muscat.trade.domain.port.AccountPort;
 import com.muscat.trade.domain.repository.HoldingsRepository;
 import com.muscat.trade.domain.repository.IdempotencyRecordRepository;
 import com.muscat.trade.domain.repository.TradeRepository;
@@ -30,8 +33,6 @@ import com.muscat.trade.domain.service.PortfolioStatsCalculator;
 import com.muscat.trade.domain.service.PortfolioStatsCalculator.SymbolTotals;
 import com.muscat.trade.domain.service.TradeCancellationService;
 import com.muscat.trade.domain.service.TradeConfirmationService;
-import com.muscat.trade.infra.client.UserServiceClientWrapper;
-import com.muscat.trade.infra.client.dto.AccountBalanceDto;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.EntityManagerFactory;
 import java.math.BigDecimal;
@@ -113,7 +114,7 @@ class TradingServiceIT {
   private IdempotencyGuard idempotencyGuard;
 
   @MockitoBean
-  private UserServiceClientWrapper userServiceClientWrapper;
+  private AccountPort accountPort;
 
   @MockitoBean
   private MarketDataService marketDataService;
@@ -139,7 +140,7 @@ class TradingServiceIT {
     given(marketDataService.resolveTradeDate(any(), any())).willAnswer(invocation -> invocation.getArgument(1));
     given(marketDataService.determineTradePrice(eq(TEST_SYMBOL), any(LocalDate.class),
       any(PriceType.class), any())).willReturn(STOCK_PRICE);
-    given(userServiceClientWrapper.getAccountBalance(any(Long.class)))
+    given(accountPort.getAccountBalance(any(Long.class)))
       .willReturn(testAccountBalance);
   }
 
@@ -151,8 +152,7 @@ class TradingServiceIT {
   }
 
   private TradeResponseDto buy(String symbol, String quantity) {
-    return tradingService.buyStock(TEST_USER_ID, TEST_ACCOUNT_ID, symbol,
-      new BigDecimal(quantity), LocalDate.now(), PriceType.CLOSE, null);
+    return tradingService.placeOrder(new OrderCommand(TEST_USER_ID, TEST_ACCOUNT_ID, symbol, new BigDecimal(quantity), LocalDate.now(), PriceType.CLOSE, null, TradeType.BUY, null));
   }
 
   // 정산됨 이벤트를 받은 것처럼 완료
@@ -255,8 +255,7 @@ class TradingServiceIT {
       buy(TEST_SYMBOL, "10");
       long tradesCountBefore = tradeRepository.count();
 
-      assertThatThrownBy(() -> tradingService.sellStock(TEST_USER_ID, TEST_ACCOUNT_ID, TEST_SYMBOL,
-        new BigDecimal("10"), LocalDate.now(), PriceType.CLOSE, null))
+      assertThatThrownBy(() -> tradingService.placeOrder(new OrderCommand(TEST_USER_ID, TEST_ACCOUNT_ID, TEST_SYMBOL, new BigDecimal("10"), LocalDate.now(), PriceType.CLOSE, null, TradeType.SELL, null)))
         .isInstanceOf(NotEnoughHoldingsException.class);
       assertThat(tradeRepository.count()).isEqualTo(tradesCountBefore);
     }
@@ -308,8 +307,7 @@ class TradingServiceIT {
         any(PriceType.class), any())).willReturn(new BigDecimal("200.00"));
       TradeResponseDto pending = buy(TEST_SYMBOL, "10");
 
-      tradingService.sellStock(TEST_USER_ID, TEST_ACCOUNT_ID, TEST_SYMBOL,
-        new BigDecimal("10"), LocalDate.now(), PriceType.CLOSE, null);
+      tradingService.placeOrder(new OrderCommand(TEST_USER_ID, TEST_ACCOUNT_ID, TEST_SYMBOL, new BigDecimal("10"), LocalDate.now(), PriceType.CLOSE, null, TradeType.SELL, null));
       settle(pending.id());
 
       assertThat(holdingsRepository.findByUserIdAndAccountIdAndSymbol(TEST_USER_ID, TEST_ACCOUNT_ID, TEST_SYMBOL)).get()
@@ -331,9 +329,7 @@ class TradingServiceIT {
       buyAndSettle(TEST_SYMBOL, "20");
 
       // when - 매도
-      TradeResponseDto response = tradingService.sellStock(
-        TEST_USER_ID, TEST_ACCOUNT_ID, TEST_SYMBOL,
-        new BigDecimal("10"), LocalDate.now(), PriceType.CLOSE, null);
+      TradeResponseDto response = tradingService.placeOrder(new OrderCommand(TEST_USER_ID, TEST_ACCOUNT_ID, TEST_SYMBOL, new BigDecimal("10"), LocalDate.now(), PriceType.CLOSE, null, TradeType.SELL, null));
 
       // then
       assertThat(response).isNotNull();
@@ -359,8 +355,7 @@ class TradingServiceIT {
       buyAndSettle(TEST_SYMBOL, "10");
 
       // when - 전량 매도
-      tradingService.sellStock(TEST_USER_ID, TEST_ACCOUNT_ID, TEST_SYMBOL,
-        new BigDecimal("10"), LocalDate.now(), PriceType.CLOSE, null);
+      tradingService.placeOrder(new OrderCommand(TEST_USER_ID, TEST_ACCOUNT_ID, TEST_SYMBOL, new BigDecimal("10"), LocalDate.now(), PriceType.CLOSE, null, TradeType.SELL, null));
 
       // then - Holdings가 삭제되었는지 확인
       Optional<Holdings> holdings = holdingsRepository.findByUserIdAndAccountIdAndSymbol(
@@ -387,8 +382,7 @@ class TradingServiceIT {
 
       // when & then - 10개 매도 시도 (보유 수량 5개보다 많음)
       assertThatThrownBy(() ->
-        tradingService.sellStock(TEST_USER_ID, TEST_ACCOUNT_ID, TEST_SYMBOL,
-          new BigDecimal("10"), LocalDate.now(), PriceType.CLOSE, null))
+        tradingService.placeOrder(new OrderCommand(TEST_USER_ID, TEST_ACCOUNT_ID, TEST_SYMBOL, new BigDecimal("10"), LocalDate.now(), PriceType.CLOSE, null, TradeType.SELL, null)))
         .isInstanceOf(NotEnoughHoldingsException.class);
 
       // Holdings가 변경되지 않았는지 확인 (rollback)
@@ -410,8 +404,7 @@ class TradingServiceIT {
 
       // when & then
       assertThatThrownBy(() ->
-        tradingService.sellStock(TEST_USER_ID, TEST_ACCOUNT_ID, "MSFT",
-          new BigDecimal("10"), LocalDate.now(), PriceType.CLOSE, null))
+        tradingService.placeOrder(new OrderCommand(TEST_USER_ID, TEST_ACCOUNT_ID, "MSFT", new BigDecimal("10"), LocalDate.now(), PriceType.CLOSE, null, TradeType.SELL, null)))
         .isInstanceOf(NotEnoughHoldingsException.class);
     }
   }
@@ -440,8 +433,7 @@ class TradingServiceIT {
       assertThat(holdings2.get().getTotalQuantity()).isEqualByComparingTo("15");
 
       // 3. 부분 매도 (7주)
-      tradingService.sellStock(TEST_USER_ID, TEST_ACCOUNT_ID, TEST_SYMBOL,
-        new BigDecimal("7"), LocalDate.now(), PriceType.CLOSE, null);
+      tradingService.placeOrder(new OrderCommand(TEST_USER_ID, TEST_ACCOUNT_ID, TEST_SYMBOL, new BigDecimal("7"), LocalDate.now(), PriceType.CLOSE, null, TradeType.SELL, null));
 
       Optional<Holdings> holdings3 = holdingsRepository.findByUserIdAndAccountIdAndSymbol(
         TEST_USER_ID, TEST_ACCOUNT_ID, TEST_SYMBOL);
@@ -449,8 +441,7 @@ class TradingServiceIT {
       assertThat(holdings3.get().getTotalQuantity()).isEqualByComparingTo("8");
 
       // 4. 전량 매도 (8주)
-      tradingService.sellStock(TEST_USER_ID, TEST_ACCOUNT_ID, TEST_SYMBOL,
-        new BigDecimal("8"), LocalDate.now(), PriceType.CLOSE, null);
+      tradingService.placeOrder(new OrderCommand(TEST_USER_ID, TEST_ACCOUNT_ID, TEST_SYMBOL, new BigDecimal("8"), LocalDate.now(), PriceType.CLOSE, null, TradeType.SELL, null));
 
       Optional<Holdings> holdings4 = holdingsRepository.findByUserIdAndAccountIdAndSymbol(
         TEST_USER_ID, TEST_ACCOUNT_ID, TEST_SYMBOL);
@@ -512,14 +503,13 @@ class TradingServiceIT {
           inTransaction.add(TransactionSynchronizationManager.isActualTransactionActive());
           return STOCK_PRICE;
         });
-      given(userServiceClientWrapper.getAccountBalance(any(Long.class)))
+      given(accountPort.getAccountBalance(any(Long.class)))
         .willAnswer(invocation -> {
           inTransaction.add(TransactionSynchronizationManager.isActualTransactionActive());
           return testAccountBalance;
         });
 
-      TradeResponseDto response = tradingService.buyStock(
-        TEST_USER_ID, TEST_ACCOUNT_ID, TEST_SYMBOL, new BigDecimal("10"), LocalDate.now(), PriceType.CLOSE, null);
+      TradeResponseDto response = tradingService.placeOrder(new OrderCommand(TEST_USER_ID, TEST_ACCOUNT_ID, TEST_SYMBOL, new BigDecimal("10"), LocalDate.now(), PriceType.CLOSE, null, TradeType.BUY, null));
 
       assertThat(inTransaction).hasSize(2).containsOnly(false);
       assertThat(tradeRepository.findById(response.id())).get()
@@ -534,13 +524,11 @@ class TradingServiceIT {
     private static final LocalDate DAY1 = LocalDate.of(2026, 10, 1);
 
     private void buyOnAndSettle(LocalDate date, String quantity) {
-      settle(tradingService.buyStock(TEST_USER_ID, TEST_ACCOUNT_ID, TEST_SYMBOL, new BigDecimal(quantity), date,
-        PriceType.CLOSE, null).id());
+      settle(tradingService.placeOrder(new OrderCommand(TEST_USER_ID, TEST_ACCOUNT_ID, TEST_SYMBOL, new BigDecimal(quantity), date, PriceType.CLOSE, null, TradeType.BUY, null)).id());
     }
 
     private TradeResponseDto sellOn(LocalDate date, String quantity) {
-      return tradingService.sellStock(TEST_USER_ID, TEST_ACCOUNT_ID, TEST_SYMBOL, new BigDecimal(quantity), date,
-        PriceType.CLOSE, null);
+      return tradingService.placeOrder(new OrderCommand(TEST_USER_ID, TEST_ACCOUNT_ID, TEST_SYMBOL, new BigDecimal(quantity), date, PriceType.CLOSE, null, TradeType.SELL, null));
     }
 
     private BigDecimal holdingQuantity() {
@@ -587,14 +575,12 @@ class TradingServiceIT {
 
     private void buyAndSettleOn(LocalDate date, String quantity, String price) {
       priceAt(price);
-      settle(tradingService.buyStock(TEST_USER_ID, TEST_ACCOUNT_ID, TEST_SYMBOL, new BigDecimal(quantity), date,
-        PriceType.CLOSE, null).id());
+      settle(tradingService.placeOrder(new OrderCommand(TEST_USER_ID, TEST_ACCOUNT_ID, TEST_SYMBOL, new BigDecimal(quantity), date, PriceType.CLOSE, null, TradeType.BUY, null)).id());
     }
 
     private void sellOn(LocalDate date, String quantity, String price) {
       priceAt(price);
-      tradingService.sellStock(TEST_USER_ID, TEST_ACCOUNT_ID, TEST_SYMBOL, new BigDecimal(quantity), date,
-        PriceType.CLOSE, null);
+      tradingService.placeOrder(new OrderCommand(TEST_USER_ID, TEST_ACCOUNT_ID, TEST_SYMBOL, new BigDecimal(quantity), date, PriceType.CLOSE, null, TradeType.SELL, null));
     }
 
     private Holdings holdings() {
@@ -659,8 +645,7 @@ class TradingServiceIT {
     }
 
     private void sellNow(String quantity) {
-      tradingService.sellStock(TEST_USER_ID, TEST_ACCOUNT_ID, TEST_SYMBOL, new BigDecimal(quantity), LocalDate.now(),
-        PriceType.CLOSE, null);
+      tradingService.placeOrder(new OrderCommand(TEST_USER_ID, TEST_ACCOUNT_ID, TEST_SYMBOL, new BigDecimal(quantity), LocalDate.now(), PriceType.CLOSE, null, TradeType.SELL, null));
     }
 
     @Test
@@ -779,8 +764,7 @@ class TradingServiceIT {
     void concurrentBuys_SameKey_OneTrade() throws Exception {
       holdFirstClaimUntilBothChecked();
 
-      List<TradeResponseDto> responses = twice(() -> tradingService.buyStock(TEST_USER_ID, TEST_ACCOUNT_ID,
-        TEST_SYMBOL, new BigDecimal("10"), LocalDate.now(), PriceType.CLOSE, null, key));
+      List<TradeResponseDto> responses = twice(() -> tradingService.placeOrder(new OrderCommand(TEST_USER_ID, TEST_ACCOUNT_ID, TEST_SYMBOL, new BigDecimal("10"), LocalDate.now(), PriceType.CLOSE, null, TradeType.BUY, key)));
 
       assertThat(tradeRepository.findAll()).hasSize(1);
       assertThat(responses).extracting(TradeResponseDto::id).containsOnly(tradeRepository.findAll().get(0).getId());
@@ -794,8 +778,7 @@ class TradingServiceIT {
       buyAndSettle(TEST_SYMBOL, "10");
       holdFirstClaimUntilBothChecked();
 
-      List<TradeResponseDto> responses = twice(() -> tradingService.sellStock(TEST_USER_ID, TEST_ACCOUNT_ID,
-        TEST_SYMBOL, new BigDecimal("10"), LocalDate.now(), PriceType.CLOSE, null, key));
+      List<TradeResponseDto> responses = twice(() -> tradingService.placeOrder(new OrderCommand(TEST_USER_ID, TEST_ACCOUNT_ID, TEST_SYMBOL, new BigDecimal("10"), LocalDate.now(), PriceType.CLOSE, null, TradeType.SELL, key)));
 
       List<Trade> sells = tradeRepository.findAll().stream()
         .filter(trade -> trade.getTradeType() == TradeType.SELL).toList();

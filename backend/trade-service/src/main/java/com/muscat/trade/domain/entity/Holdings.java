@@ -15,7 +15,6 @@ import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
-import lombok.Setter;
 import org.hibernate.annotations.CreationTimestamp;
 import org.hibernate.annotations.UpdateTimestamp;
 
@@ -28,7 +27,6 @@ import org.hibernate.annotations.UpdateTimestamp;
     @Index(name = "idx_holdings_account_symbol", columnList = "accountId, symbol")
   })
 @Getter
-@Setter
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder

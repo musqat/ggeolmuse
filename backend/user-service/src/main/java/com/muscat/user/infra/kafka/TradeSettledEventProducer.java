@@ -5,6 +5,7 @@ import com.muscat.messaging.event.TradeSettledEvent;
 import com.muscat.messaging.kafka.EventPublishing;
 import com.muscat.user.common.enums.response.UserResponse;
 import com.muscat.user.common.exception.UserException;
+import com.muscat.user.domain.account.port.TradeSettledPort;
 import java.time.Duration;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -14,7 +15,7 @@ import org.springframework.stereotype.Component;
 @Slf4j
 @Component
 @RequiredArgsConstructor
-public class TradeSettledEventProducer {
+public class TradeSettledEventProducer implements TradeSettledPort {
 
   private static final String TOPIC = "user.trade.settled";
   private static final Duration SEND_TIMEOUT = Duration.ofSeconds(5);
@@ -22,6 +23,7 @@ public class TradeSettledEventProducer {
   private final KafkaTemplate<String, TradeSettledEvent> tradeSettledKafkaTemplate;
 
   // 정산됨 발행(브로커 확인 5초 대기, 못 받으면 EVENT_PUBLISH_FAILED)
+  @Override
   public void publish(TradeCompletedEvent trade) {
     TradeSettledEvent event = TradeSettledEvent.builder()
       .userId(trade.getUserId())

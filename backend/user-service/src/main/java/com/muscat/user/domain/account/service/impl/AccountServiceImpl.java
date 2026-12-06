@@ -6,6 +6,7 @@ import static com.muscat.user.common.enums.type.CurrencyType.USD;
 import com.muscat.commonlib.dto.FxRateDto;
 import com.muscat.commonlib.dto.FxRateRangeDto;
 import com.muscat.commonlib.exception.BaseException;
+import com.muscat.commonlib.idempotency.IdempotencyKey;
 import com.muscat.commonlib.util.MoneyUtils;
 import com.muscat.messaging.event.DividendPayoutEvent;
 import com.muscat.messaging.event.TradeCompletedEvent;
@@ -15,27 +16,26 @@ import com.muscat.user.common.enums.type.CurrencyType;
 import com.muscat.user.common.enums.type.TransactionType;
 import com.muscat.user.common.exception.AccountException;
 import com.muscat.user.common.exception.UserException;
-import com.muscat.user.common.logging.UserLogger;
-import com.muscat.user.common.util.AccountCalculatorUtil;
 import com.muscat.user.config.AppProperties;
 import com.muscat.user.domain.account.dto.request.CreateAccountRequestDto;
-import com.muscat.user.domain.account.dto.request.IdempotencyKey;
 import com.muscat.user.domain.account.dto.response.BalanceResponseDto;
 import com.muscat.user.domain.account.dto.response.ExchangeCalculationResult;
 import com.muscat.user.domain.account.dto.response.ExchangeRateRangeDto;
 import com.muscat.user.domain.account.entity.Account;
 import com.muscat.user.domain.account.entity.AccountHistory;
 import com.muscat.user.domain.account.entity.DividendSettlement;
+import com.muscat.user.domain.account.port.AccountEventPort;
+import com.muscat.user.domain.account.port.MarketDataPort;
 import com.muscat.user.domain.account.repository.AccountHistoryRepository;
 import com.muscat.user.domain.account.repository.AccountRepository;
 import com.muscat.user.domain.account.repository.DividendSettlementRepository;
+import com.muscat.user.domain.account.service.AccountCalculator;
 import com.muscat.user.domain.account.service.AccountHistoryService;
+import com.muscat.user.domain.account.service.AccountLogger;
 import com.muscat.user.domain.account.service.AccountService;
 import com.muscat.user.domain.account.service.IdempotencyGuard;
 import com.muscat.user.domain.user.entity.User;
 import com.muscat.user.domain.user.repository.UserRepository;
-import com.muscat.user.infra.client.MarketDataServiceClientWrapper;
-import com.muscat.user.infra.kafka.AccountEventProducer;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDate;
@@ -66,10 +66,10 @@ public class AccountServiceImpl implements AccountService {
   private final AccountHistoryRepository accountHistoryRepository;
   private final UserRepository userRepository;
   private final AccountHistoryService accountHistoryService;
-  private final AccountCalculatorUtil accountCalculator;
-  private final UserLogger userLogger;
-  private final MarketDataServiceClientWrapper marketDataServiceClientWrapper;
-  private final AccountEventProducer accountEventProducer;
+  private final AccountCalculator accountCalculator;
+  private final AccountLogger accountLogger;
+  private final MarketDataPort marketDataPort;
+  private final AccountEventPort accountEventPort;
   private final DividendSettlementRepository dividendSettlementRepository;
   private final TransactionTemplate transactionTemplate;
   private final IdempotencyGuard idempotencyGuard;
@@ -103,7 +103,7 @@ public class AccountServiceImpl implements AccountService {
 
     Account savedAccount = accountRepository.save(account);
 
-    userLogger.logAccountCreation(userId, savedAccount.getId(),
+    accountLogger.logAccountCreation(userId, savedAccount.getId(),
       savedAccount.getAccountNumber(), initialKrw);
 
     log.info("계좌 생성 완료: 사용자={}, 계좌번호={}, 초기금액={}",
@@ -138,7 +138,7 @@ public class AccountServiceImpl implements AccountService {
     // Kafka 이벤트 발행: 계좌 삭제 (trade-service에서 거래 내역/보유 자산 삭제)
     String deletionReason = String.format("사용자 요청 (KRW: %s, USD: %s)",
       account.getBalanceKrw(), account.getBalanceUsd());
-    accountEventProducer.publishAccountDeleted(account, deletionReason);
+    accountEventPort.publishAccountDeleted(account, deletionReason);
 
     // 계좌 삭제
     accountRepository.delete(account);
@@ -171,7 +171,7 @@ public class AccountServiceImpl implements AccountService {
   private void applyKrwToUsd(Long accountId, Long userId, BigDecimal krwAmount, BigDecimal exchangeRate) {
     Account account = accountRepository.findByIdAndUserIdWithLock(accountId, userId)
       .orElseThrow(() -> new AccountException(AccountResponse.ACCOUNT_NOT_FOUND));
-    userLogger.logExchangeStart(accountId, KRW.name(), USD.name(), krwAmount, exchangeRate);
+    accountLogger.logExchangeStart(accountId, KRW.name(), USD.name(), krwAmount, exchangeRate);
 
     exchangeRate = MoneyUtils.roundExchangeRate(exchangeRate);
 
@@ -180,7 +180,7 @@ public class AccountServiceImpl implements AccountService {
       accountCalculator.validateExchangeRequest(account, krwAmount, KRW.name());
     } catch (BaseException e) {
       if (INSUFFICIENT_BALANCE_CODE.equals(e.getErrorCode())) {
-        userLogger.logInsufficientBalance(accountId, KRW.name(),
+        accountLogger.logInsufficientBalance(accountId, KRW.name(),
           krwAmount, account.getBalanceKrw());
       }
       throw e;
@@ -190,7 +190,7 @@ public class AccountServiceImpl implements AccountService {
       account, krwAmount, KRW.name(), USD.name(), exchangeRate);
 
     if (krwAmount.compareTo(new BigDecimal("10000000")) > 0) {
-      userLogger.logLargeTransaction(accountId, "KRW_TO_USD", krwAmount, KRW.name());
+      accountLogger.logLargeTransaction(accountId, "KRW_TO_USD", krwAmount, KRW.name());
     }
 
     BigDecimal totalDeduction = calculation.getTotalKrwDeduction();
@@ -210,7 +210,7 @@ public class AccountServiceImpl implements AccountService {
       String.format("KRW → USD 환전 (환율: %s)", exchangeRate),
       referenceId);
 
-    userLogger.logExchangeComplete(accountId, calculation, account, referenceId);
+    accountLogger.logExchangeComplete(accountId, calculation, account, referenceId);
 
     log.info("KRW→USD 환전 완료: 계좌={}, {}, 평균환율={}",
       accountId, calculation.getSummary(), account.getAvgExchangeRate());
@@ -229,7 +229,7 @@ public class AccountServiceImpl implements AccountService {
   private void applyUsdToKrw(Long accountId, Long userId, BigDecimal usdAmount, BigDecimal exchangeRate) {
     Account account = accountRepository.findByIdAndUserIdWithLock(accountId, userId)
       .orElseThrow(() -> new AccountException(AccountResponse.ACCOUNT_NOT_FOUND));
-    userLogger.logExchangeStart(accountId, USD.name(), KRW.name(), usdAmount, exchangeRate);
+    accountLogger.logExchangeStart(accountId, USD.name(), KRW.name(), usdAmount, exchangeRate);
 
     exchangeRate = MoneyUtils.roundExchangeRate(exchangeRate);
 
@@ -237,7 +237,7 @@ public class AccountServiceImpl implements AccountService {
       accountCalculator.validateExchangeRequest(account, usdAmount, USD.name());
     } catch (BaseException e) {
       if (INSUFFICIENT_BALANCE_CODE.equals(e.getErrorCode())) {
-        userLogger.logInsufficientBalance(accountId, USD.name(),
+        accountLogger.logInsufficientBalance(accountId, USD.name(),
           usdAmount, account.getBalanceUsd());
       }
       throw e;
@@ -247,7 +247,7 @@ public class AccountServiceImpl implements AccountService {
       account, usdAmount, USD.name(), KRW.name(), exchangeRate);
 
     if (usdAmount.compareTo(new BigDecimal("10000")) > 0) {
-      userLogger.logLargeTransaction(accountId, "USD_TO_KRW", usdAmount, USD.name());
+      accountLogger.logLargeTransaction(accountId, "USD_TO_KRW", usdAmount, USD.name());
     }
 
     // 검증 + 상태 변경 + 평균환율 리셋
@@ -264,7 +264,7 @@ public class AccountServiceImpl implements AccountService {
       String.format("USD → KRW 환전 (환율: %s)", exchangeRate),
       referenceId);
 
-    userLogger.logExchangeComplete(accountId, calculation, account, referenceId);
+    accountLogger.logExchangeComplete(accountId, calculation, account, referenceId);
 
     log.info("USD→KRW 환전 완료: 계좌={}, {}",
       accountId, calculation.getSummary());
@@ -307,7 +307,7 @@ public class AccountServiceImpl implements AccountService {
     krwAmount = MoneyUtils.roundKrw(krwAmount);
 
     if (krwAmount.compareTo(new BigDecimal("50000000")) > 0) {
-      userLogger.logLargeTransaction(accountId, "KRW_DEPOSIT", krwAmount, KRW.name());
+      accountLogger.logLargeTransaction(accountId, "KRW_DEPOSIT", krwAmount, KRW.name());
     }
 
     // 검증 + 상태 변경
@@ -319,7 +319,7 @@ public class AccountServiceImpl implements AccountService {
       accountId, krwAmount, CurrencyType.KRW.name(),
       "KRW 입금", referenceId);
 
-    userLogger.logKrwDeposit(accountId, krwAmount, referenceId);
+    accountLogger.logKrwDeposit(accountId, krwAmount, referenceId);
 
     log.info("KRW 입금 완료: 계좌={}, 입금액={}", accountId, MoneyUtils.formatAmount(krwAmount, KRW.name()));
   }
@@ -371,14 +371,14 @@ public class AccountServiceImpl implements AccountService {
     }
     BigDecimal fallbackRate = appProperties.getExchangeRate().getFallbackRate();
     log.info("Fallback 환율 사용: {}", fallbackRate);
-    userLogger.logExchangeRateFallback(fallbackRate, "Market-data 서비스 연결 실패");
+    accountLogger.logExchangeRateFallback(fallbackRate, "Market-data 서비스 연결 실패");
     return MoneyUtils.roundExchangeRate(fallbackRate);
   }
 
   // market-data 의 최신 환율(못 받거나 정상 범위 밖이면 null)
   private BigDecimal latestValidRate() {
     try {
-      FxRateDto response = marketDataServiceClientWrapper.getLatestFxRate();
+      FxRateDto response = marketDataPort.getLatestFxRate();
       log.debug("Market-data 응답: response={}, rate={}",
         response,
         response != null ? response.rate() : "null");
@@ -391,7 +391,7 @@ public class AccountServiceImpl implements AccountService {
           return rate;
         }
         log.warn("비정상적인 환율 감지: {}", rate);
-        userLogger.logAbnormalExchangeRate(rate, "MarketDataService에서 조회된 환율");
+        accountLogger.logAbnormalExchangeRate(rate, "MarketDataService에서 조회된 환율");
       }
     } catch (Exception e) {
       log.warn("환율 조회 실패: {}", e.getMessage());
@@ -405,7 +405,7 @@ public class AccountServiceImpl implements AccountService {
     AppProperties.ExchangeRateSettings settings = appProperties.getExchangeRate();
     BigDecimal low = settings.getExchangeFallbackMin();
     BigDecimal high = settings.getExchangeFallbackMax();
-    FxRateRangeDto stored = marketDataServiceClientWrapper.getFxRateRange();
+    FxRateRangeDto stored = marketDataPort.getFxRateRange();
     if (stored != null && stored.min() != null && stored.max() != null) {
       low = stored.min().multiply(BigDecimal.ONE.subtract(settings.getExchangeTolerance()));
       high = stored.max().multiply(BigDecimal.ONE.add(settings.getExchangeTolerance()));

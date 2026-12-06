@@ -12,17 +12,17 @@ import static org.mockito.Mockito.verifyNoMoreInteractions;
 import com.muscat.trade.common.enums.type.TradeStatus;
 import com.muscat.trade.common.enums.type.TradeType;
 import com.muscat.trade.domain.dto.TradePosition;
+import com.muscat.trade.domain.dto.account.DividendSettlementDto;
+import com.muscat.trade.domain.dto.account.DividendSettlementPageDto;
+import com.muscat.trade.domain.dto.market.DividendDto;
 import com.muscat.trade.domain.dto.response.PayoutDiffResponse;
 import com.muscat.trade.domain.entity.Trade;
 import com.muscat.trade.domain.event.DividendReconcileRequest;
+import com.muscat.trade.domain.port.AccountPort;
+import com.muscat.trade.domain.port.DividendReconcilePort;
+import com.muscat.trade.domain.port.MarketDataPort;
 import com.muscat.trade.domain.repository.DividendPayoutRepository;
 import com.muscat.trade.domain.repository.TradeRepository;
-import com.muscat.trade.infra.client.MarketServiceClientWrapper;
-import com.muscat.trade.infra.client.UserServiceClient;
-import com.muscat.trade.infra.client.dto.DividendDto;
-import com.muscat.trade.infra.client.dto.DividendSettlementDto;
-import com.muscat.trade.infra.client.dto.DividendSettlementPageDto;
-import com.muscat.trade.infra.kafka.DividendReconcileProducer;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
@@ -47,13 +47,13 @@ class DividendBackfillServiceTest {
   private DividendPayoutRepository dividendPayoutRepository;
 
   @Mock
-  private MarketServiceClientWrapper marketServiceClientWrapper;
+  private MarketDataPort marketDataPort;
 
   @Mock
-  private UserServiceClient userServiceClient;
+  private AccountPort accountPort;
 
   @Mock
-  private DividendReconcileProducer dividendReconcileProducer;
+  private DividendReconcilePort dividendReconcilePort;
 
   @InjectMocks
   private DividendBackfillService dividendBackfillService;
@@ -70,7 +70,7 @@ class DividendBackfillServiceTest {
   }
 
   private void givenSettlements(DividendSettlementDto... settlements) {
-    given(userServiceClient.getDividendSettlements(0, 500))
+    given(accountPort.getDividendSettlements(0, 500))
       .willReturn(new DividendSettlementPageDto(List.of(settlements), true));
   }
 
@@ -86,10 +86,10 @@ class DividendBackfillServiceTest {
     int requested = dividendBackfillService.requestAll();
 
     assertThat(requested).isEqualTo(3);
-    verify(dividendReconcileProducer).request(new DividendReconcileRequest("user-1", 20L, "AAPL", true, List.of()));
-    verify(dividendReconcileProducer).request(
+    verify(dividendReconcilePort).request(new DividendReconcileRequest("user-1", 20L, "AAPL", true, List.of()));
+    verify(dividendReconcilePort).request(
       new DividendReconcileRequest("user-2", 21L, "AAPL", true, List.of(EX_DATE)));
-    verify(dividendReconcileProducer).request(new DividendReconcileRequest("user-3", 22L, "MSFT", true, List.of()));
+    verify(dividendReconcilePort).request(new DividendReconcileRequest("user-3", 22L, "MSFT", true, List.of()));
   }
 
   @Test
@@ -109,9 +109,9 @@ class DividendBackfillServiceTest {
     int requested = dividendBackfillService.requestAll();
 
     assertThat(requested).isEqualTo(1);
-    verify(dividendReconcileProducer).request(
+    verify(dividendReconcilePort).request(
       new DividendReconcileRequest("user-4", 23L, "AAPL", true, List.of(EX_DATE)));
-    verifyNoMoreInteractions(dividendReconcileProducer);
+    verifyNoMoreInteractions(dividendReconcilePort);
   }
 
   @Test
@@ -119,9 +119,9 @@ class DividendBackfillServiceTest {
   void diff_ReadsEverySettlementPage() {
     given(tradeRepository.findDistinctPositions(TradeStatus.COMPLETED)).willReturn(List.of());
     given(dividendPayoutRepository.findDistinctPositions()).willReturn(List.of());
-    given(userServiceClient.getDividendSettlements(0, 500)).willReturn(new DividendSettlementPageDto(
+    given(accountPort.getDividendSettlements(0, 500)).willReturn(new DividendSettlementPageDto(
       List.of(new DividendSettlementDto(21L, "AAPL", EX_DATE, new BigDecimal("2.04"))), false));
-    given(userServiceClient.getDividendSettlements(1, 500)).willReturn(new DividendSettlementPageDto(
+    given(accountPort.getDividendSettlements(1, 500)).willReturn(new DividendSettlementPageDto(
       List.of(new DividendSettlementDto(22L, "AAPL", EX_DATE, new BigDecimal("2.12"))), true));
 
     List<PayoutDiffResponse> diff = dividendBackfillService.diff();
@@ -141,7 +141,7 @@ class DividendBackfillServiceTest {
     givenTrades("user-2", 21L, trade("user-2", 21L, TradeType.BUY, bought));
     givenTrades("user-3", 22L, trade("user-3", 22L, TradeType.BUY, bought),
       trade("user-3", 22L, TradeType.SELL, LocalDate.of(2024, 1, 5)));
-    given(marketServiceClientWrapper.getDividends(eq("AAPL"), eq("2024-01-02"), anyString()))
+    given(marketDataPort.getDividends(eq("AAPL"), eq("2024-01-02"), anyString()))
       .willReturn(List.of(new DividendDto("2024-02-09", new BigDecimal("0.24"))));
     givenSettlements(
       new DividendSettlementDto(21L, "AAPL", EX_DATE, new BigDecimal("2.04")),
@@ -155,6 +155,6 @@ class DividendBackfillServiceTest {
       .containsExactly(
         tuple(20L, "0", "2.04", "2.04", 1),
         tuple(22L, "2.12", "0.00", "-2.12", 1));
-    verify(marketServiceClientWrapper, times(1)).getDividends(eq("AAPL"), anyString(), anyString());
+    verify(marketDataPort, times(1)).getDividends(eq("AAPL"), anyString(), anyString());
   }
 }

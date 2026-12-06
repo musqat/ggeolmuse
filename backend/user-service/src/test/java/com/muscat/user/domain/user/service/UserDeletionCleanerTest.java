@@ -10,8 +10,8 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 
 import com.muscat.user.domain.user.entity.UserDeletion;
+import com.muscat.user.domain.user.port.UserEventPort;
 import com.muscat.user.domain.user.repository.UserDeletionRepository;
-import com.muscat.user.infra.kafka.UserEventProducer;
 import java.time.Clock;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
@@ -28,7 +28,7 @@ class UserDeletionCleanerTest {
   private static final LocalDateTime NOW = LocalDateTime.of(2026, 11, 21, 9, 0);
 
   private final UserDeletionRepository repository = mock(UserDeletionRepository.class);
-  private final UserEventProducer producer = mock(UserEventProducer.class);
+  private final UserEventPort producer = mock(UserEventPort.class);
   private final KeycloakService keycloakService = mock(KeycloakService.class);
   private final UserDeletionCleaner cleaner = new UserDeletionCleaner(repository, producer, keycloakService,
     Clock.fixed(NOW.atZone(ZONE).toInstant(), ZONE), config -> Optional.of(() -> { }));

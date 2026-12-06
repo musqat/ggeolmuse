@@ -19,6 +19,7 @@ import com.muscat.trade.common.enums.type.TradeStatus;
 import com.muscat.trade.common.enums.type.TradeType;
 import com.muscat.trade.common.exception.TradeException;
 import com.muscat.trade.config.TradeProperties;
+import com.muscat.trade.domain.dto.account.ExchangeRecordDto;
 import com.muscat.trade.domain.dto.response.DividendStatsResponse;
 import com.muscat.trade.domain.dto.response.DividendStatsResponse.Payout;
 import com.muscat.trade.domain.dto.response.DividendStatsResponse.SymbolDividend;
@@ -38,12 +39,11 @@ import com.muscat.trade.domain.dto.response.TradingHabitsResponse.SymbolTrades;
 import com.muscat.trade.domain.dto.response.TradingHabitsResponse.WeekdayTrades;
 import com.muscat.trade.domain.entity.DividendPayout;
 import com.muscat.trade.domain.entity.Trade;
+import com.muscat.trade.domain.port.AccountPort;
+import com.muscat.trade.domain.port.MarketDataPort;
 import com.muscat.trade.domain.repository.DividendPayoutRepository;
 import com.muscat.trade.domain.repository.TradeRepository;
 import com.muscat.trade.domain.service.PortfolioStatsReader.AccountActivity;
-import com.muscat.trade.infra.client.MarketServiceClientWrapper;
-import com.muscat.trade.infra.client.UserServiceClientWrapper;
-import com.muscat.trade.infra.client.dto.ExchangeRecordDto;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Instant;
@@ -61,6 +61,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.test.util.ReflectionTestUtils;
 
 @ExtendWith(MockitoExtension.class)
 @DisplayName("계좌 통계 탭 · 시장 비교 조회")
@@ -78,13 +79,13 @@ class PortfolioStatsServiceTest {
   private DividendPayoutRepository dividendPayoutRepository;
 
   @Mock
-  private MarketServiceClientWrapper marketServiceClientWrapper;
+  private MarketDataPort marketDataPort;
 
   @Mock
   private ProfitFlowService profitFlowService;
 
   @Mock
-  private UserServiceClientWrapper userServiceClientWrapper;
+  private AccountPort accountPort;
 
   private PortfolioStatsService service;
 
@@ -94,8 +95,8 @@ class PortfolioStatsServiceTest {
   void setUp() {
     Clock clock = Clock.fixed(Instant.parse("2024-11-10T01:00:00Z"), ZoneId.of("Asia/Seoul"));
     service = new PortfolioStatsService(
-      new PortfolioStatsReader(tradeRepository, dividendPayoutRepository, marketServiceClientWrapper),
-      profitFlowService, userServiceClientWrapper, new TradeProperties(), clock);
+      new PortfolioStatsReader(tradeRepository, dividendPayoutRepository, marketDataPort),
+      profitFlowService, accountPort, new TradeProperties(), clock);
   }
 
   private Trade trade(long accountId, TradeType type, String symbol, String quantity, String price, String fee,
@@ -147,13 +148,13 @@ class PortfolioStatsServiceTest {
   }
 
   private void fx(Map<String, BigDecimal> rates) {
-    given(marketServiceClientWrapper.getBulkFxRates(List.copyOf(rates.keySet().stream().sorted().toList())))
+    given(marketDataPort.getBulkFxRates(List.copyOf(rates.keySet().stream().sorted().toList())))
       .willReturn(rates);
   }
 
   // 요청한 날짜 가운데 rates 에 있는 날짜만 돌려주는 일괄 환율
   private void fxByDate(Map<String, BigDecimal> rates) {
-    given(marketServiceClientWrapper.getBulkFxRates(anyList())).willAnswer(invocation -> {
+    given(marketDataPort.getBulkFxRates(anyList())).willAnswer(invocation -> {
       List<String> dates = invocation.getArgument(0);
       return dates.stream().filter(rates::containsKey).collect(Collectors.toMap(date -> date, rates::get));
     });
@@ -190,7 +191,7 @@ class PortfolioStatsServiceTest {
     given(profitFlowService.points(eq(USER), anyList(), eq(TODAY))).willReturn(List.of(
       point(LocalDate.of(2024, 10, 10), "500"), point(LocalDate.of(2024, 10, 31), "900"),
       point(CLOSE_DATE, "1200")));
-    given(marketServiceClientWrapper.getOHLCPriceRange("AAPL", "2024-10-25", "2024-11-08"))
+    given(marketDataPort.getOHLCPriceRange("AAPL", "2024-10-25", "2024-11-08"))
       .willReturn(List.of(candle("AAPL", CLOSE_DATE, "125.00")));
     fx(Map.of("2024-10-20", new BigDecimal("1350"), "2024-11-08", new BigDecimal("1400")));
 
@@ -239,7 +240,7 @@ class PortfolioStatsServiceTest {
     given(dividendPayoutRepository.findByUserId(USER)).willReturn(List.of());
     given(profitFlowService.points(eq(USER), anyList(), eq(TODAY))).willReturn(List.of(
       point(LocalDate.of(2024, 9, 30), "100"), point(soldOn, "300"), point(CLOSE_DATE, "500")));
-    given(marketServiceClientWrapper.getOHLCPriceRange("AAPL", "2024-10-25", "2024-11-08"))
+    given(marketDataPort.getOHLCPriceRange("AAPL", "2024-10-25", "2024-11-08"))
       .willReturn(List.of(candle("AAPL", CLOSE_DATE, "120.00")));
     fx(Map.of("2024-10-01", new BigDecimal("1300"), "2024-11-08", new BigDecimal("1400")));
 
@@ -272,9 +273,9 @@ class PortfolioStatsServiceTest {
       payout("AAPL", LocalDate.of(2024, 11, 1), "2.00"));
     given(profitFlowService.points(eq(USER), anyList(), eq(TODAY))).willReturn(List.of(
       point(LocalDate.of(2024, 10, 10), "5000"), point(CLOSE_DATE, "173000")));
-    given(marketServiceClientWrapper.getOHLCPriceRange("AAPL", "2024-09-26", "2024-11-08")).willReturn(List.of(
+    given(marketDataPort.getOHLCPriceRange("AAPL", "2024-09-26", "2024-11-08")).willReturn(List.of(
       candle("AAPL", LocalDate.of(2024, 10, 10), "105.00"), candle("AAPL", CLOSE_DATE, "120.00")));
-    given(marketServiceClientWrapper.getOHLCPriceRange("MSFT", "2024-10-25", "2024-11-08"))
+    given(marketDataPort.getOHLCPriceRange("MSFT", "2024-10-25", "2024-11-08"))
       .willReturn(List.of(candle("MSFT", CLOSE_DATE, "55.00")));
     fx(Map.of("2024-10-10", new BigDecimal("1300"), "2024-11-08", new BigDecimal("1400")));
 
@@ -301,7 +302,7 @@ class PortfolioStatsServiceTest {
       buy(4L, "AAPL", "1", "110.00", "0.00", LocalDate.of(2024, 9, 3))));
     given(dividendPayoutRepository.findByUserId(USER)).willReturn(List.of());
     given(profitFlowService.points(eq(USER), anyList(), eq(TODAY))).willReturn(List.of(point(CLOSE_DATE, "42000")));
-    given(marketServiceClientWrapper.getOHLCPriceRange("AAPL", "2024-10-25", "2024-11-08"))
+    given(marketDataPort.getOHLCPriceRange("AAPL", "2024-10-25", "2024-11-08"))
       .willReturn(List.of(candle("AAPL", CLOSE_DATE, "120.00")));
     fx(Map.of("2024-11-08", new BigDecimal("1400")));
 
@@ -320,7 +321,7 @@ class PortfolioStatsServiceTest {
     ownAccount(List.of(buy(ACCOUNT, "AAPL", "1", "100.00", "0.00", LocalDate.of(2024, 9, 2))));
     given(profitFlowService.points(eq(USER), anyList(), eq(TODAY))).willReturn(List.of(
       point(LocalDate.of(2024, 9, 2), "0"), point(CLOSE_DATE, "27600")));
-    given(marketServiceClientWrapper.getOHLCPriceRange(eq("AAPL"), any(), any()))
+    given(marketDataPort.getOHLCPriceRange(eq("AAPL"), any(), any()))
       .willReturn(List.of(candle("AAPL", CLOSE_DATE, "120.00")));
     fxByDate(Map.of("2024-11-08", new BigDecimal("1380"), "2024-11-10", new BigDecimal("1400")));
 
@@ -338,7 +339,7 @@ class PortfolioStatsServiceTest {
     ownAccount(List.of(buy(ACCOUNT, "AAPL", "10", "100.00", "0.00", LocalDate.of(2024, 9, 2))));
     given(profitFlowService.points(eq(USER), anyList(), eq(TODAY))).willReturn(List.of(
       point(LocalDate.of(2024, 9, 30), "13000")));
-    given(marketServiceClientWrapper.getOHLCPriceRange("AAPL", "2024-09-26", "2024-11-10"))
+    given(marketDataPort.getOHLCPriceRange("AAPL", "2024-09-26", "2024-11-10"))
       .willReturn(List.of(candle("AAPL", LocalDate.of(2024, 9, 30), "110.00")));
     fx(Map.of("2024-10-10", new BigDecimal("1300"), "2024-11-10", new BigDecimal("1400")));
 
@@ -367,7 +368,7 @@ class PortfolioStatsServiceTest {
       .usingElementComparator(BigDecimal::compareTo)
       .containsExactly(new BigDecimal("700"), new BigDecimal("2700"));
     assertThat(response.symbols()).extracting(SymbolDividend::symbol).containsExactly("KO", "AAPL");
-    verifyNoInteractions(profitFlowService, userServiceClientWrapper);
+    verifyNoInteractions(profitFlowService, accountPort);
   }
 
   @Test
@@ -395,7 +396,7 @@ class PortfolioStatsServiceTest {
   @DisplayName("환율 효과는 조회한 계좌의 환전 기록만 오늘과 기간 시작 전날 환율로 내고 체결이 없는 계좌도 낸다")
   void fx_OneAccountWithDayBeforePeriod() {
     given(tradeRepository.findFirstByAccountIdOrderByIdAsc(ACCOUNT)).willReturn(Optional.empty());
-    given(userServiceClientWrapper.getExchangeRecords(USER)).willReturn(List.of(
+    given(accountPort.getExchangeRecords(USER)).willReturn(List.of(
       krwToUsd(ACCOUNT, LocalDate.of(2024, 9, 2), "1000.00", "1300"),
       krwToUsd(4L, LocalDate.of(2024, 10, 20), "500.00", "1350"),
       krwToUsd(ACCOUNT, LocalDate.of(2024, 10, 20), "1000.00", "1350")));
@@ -416,7 +417,7 @@ class PortfolioStatsServiceTest {
   @Test
   @DisplayName("전체 계좌 · 전체 기간 환율 효과는 모든 계좌의 환전 기록을 오늘 환율 하나로 낸다")
   void fx_AllAccountsAllPeriod() {
-    given(userServiceClientWrapper.getExchangeRecords(USER)).willReturn(List.of(
+    given(accountPort.getExchangeRecords(USER)).willReturn(List.of(
       krwToUsd(ACCOUNT, LocalDate.of(2024, 9, 2), "1000.00", "1300"),
       usdToKrw(4L, LocalDate.of(2024, 11, 1), "300.00", "1380")));
     fx(Map.of("2024-11-10", new BigDecimal("1385.2")));
@@ -433,7 +434,7 @@ class PortfolioStatsServiceTest {
   @Test
   @DisplayName("환전 기록이 없으면 효과 0 · 빈 목록이고 지금 환율만 낸다")
   void fx_NoExchanges() {
-    given(userServiceClientWrapper.getExchangeRecords(USER)).willReturn(List.of());
+    given(accountPort.getExchangeRecords(USER)).willReturn(List.of());
     fx(Map.of("2024-11-10", new BigDecimal("1385.2")));
 
     FxStatsResponse response = service.fx(USER, "all", FlowPeriod.ONE_YEAR);
@@ -448,12 +449,12 @@ class PortfolioStatsServiceTest {
   @Test
   @DisplayName("환전 기록을 못 받으면 사용자 서비스 오류로 예외가 나고 시세는 부르지 않는다")
   void fx_UserServiceError() {
-    given(userServiceClientWrapper.getExchangeRecords(USER))
+    given(accountPort.getExchangeRecords(USER))
       .willThrow(new TradeException(TradeResponse.USER_SERVICE_ERROR));
 
     assertThatThrownBy(() -> service.fx(USER, "all", FlowPeriod.ALL))
       .hasFieldOrPropertyWithValue("errorCode", TradeResponse.USER_SERVICE_ERROR.name());
-    verifyNoInteractions(marketServiceClientWrapper);
+    verifyNoInteractions(marketDataPort);
   }
 
   @Test
@@ -461,7 +462,7 @@ class PortfolioStatsServiceTest {
   void fx_InvalidAccount_NoUserCall() {
     assertThatThrownBy(() -> service.fx(USER, "abc", FlowPeriod.ALL))
       .hasFieldOrPropertyWithValue("errorCode", TradeResponse.INVALID_ACCOUNT_ID.name());
-    verifyNoInteractions(userServiceClientWrapper, tradeRepository);
+    verifyNoInteractions(accountPort, tradeRepository);
   }
 
   @Test
@@ -493,7 +494,7 @@ class PortfolioStatsServiceTest {
     assertThat(aapl.buyCount()).isEqualTo(1);
     assertThat(aapl.sellCount()).isEqualTo(2);
     assertThat(aapl.amountUsd()).isEqualByComparingTo("2290.00");
-    verifyNoInteractions(marketServiceClientWrapper, profitFlowService, userServiceClientWrapper);
+    verifyNoInteractions(marketDataPort, profitFlowService, accountPort);
   }
 
   @Test
@@ -530,7 +531,7 @@ class PortfolioStatsServiceTest {
     given(profitFlowService.points(eq(USER), anyList(), eq(TODAY))).willReturn(List.of(
       point(laborDay, "0"), point(LocalDate.of(2024, 10, 9), "500"), point(LocalDate.of(2024, 10, 11), "800"),
       point(CLOSE_DATE, "900")));
-    given(marketServiceClientWrapper.getOHLCPriceRange("SPY", "2024-08-19", "2024-11-10")).willReturn(List.of(
+    given(marketDataPort.getOHLCPriceRange("SPY", "2024-08-19", "2024-11-10")).willReturn(List.of(
       candle("SPY", LocalDate.of(2024, 8, 30), "500.00"), candle("SPY", LocalDate.of(2024, 10, 11), "550.00"),
       candle("SPY", CLOSE_DATE, "600.00")));
     fx(Map.of("2024-10-09", new BigDecimal("1300"), "2024-10-11", new BigDecimal("1350"),
@@ -566,7 +567,7 @@ class PortfolioStatsServiceTest {
         ? List.of(point(first, "0"), point(CLOSE_DATE, "100"))
         : List.of(point(second, "0"), point(CLOSE_DATE, "200"));
     });
-    given(marketServiceClientWrapper.getOHLCPriceRange("SPY", "2024-08-19", "2024-11-10")).willReturn(List.of(
+    given(marketDataPort.getOHLCPriceRange("SPY", "2024-08-19", "2024-11-10")).willReturn(List.of(
       candle("SPY", first, "100.00"), candle("SPY", second, "125.00"), candle("SPY", CLOSE_DATE, "130.00")));
     fx(Map.of("2024-09-02", new BigDecimal("1300"), "2024-09-03", new BigDecimal("1310"),
       "2024-11-08", new BigDecimal("1400")));
@@ -579,7 +580,7 @@ class PortfolioStatsServiceTest {
       .containsExactly(new BigDecimal("0"), new BigDecimal("0"), new BigDecimal("47600"));
     assertThat(response.currentProfitKrw()).isEqualByComparingTo("47600");
     verify(profitFlowService, times(2)).points(eq(USER), argThat(activities -> activities.size() == 1), eq(TODAY));
-    verify(marketServiceClientWrapper, times(1)).getOHLCPriceRange(eq("SPY"), any(), any());
+    verify(marketDataPort, times(1)).getOHLCPriceRange(eq("SPY"), any(), any());
     verify(tradeRepository, never()).findFirstByAccountIdOrderByIdAsc(any());
   }
 
@@ -589,7 +590,7 @@ class PortfolioStatsServiceTest {
     ownAccount(List.of(buy(ACCOUNT, "AAPL", "1", "100.00", "0.00", LocalDate.of(2024, 9, 2))));
     given(profitFlowService.points(eq(USER), anyList(), eq(TODAY))).willReturn(List.of(
       point(LocalDate.of(2024, 9, 2), "0"), point(CLOSE_DATE, "100")));
-    given(marketServiceClientWrapper.getOHLCPriceRange("SPY", "2024-08-19", "2024-11-10"))
+    given(marketDataPort.getOHLCPriceRange("SPY", "2024-08-19", "2024-11-10"))
       .willThrow(new TradeException(TradeResponse.MARKET_DATA_SERVICE_ERROR))
       .willReturn(List.of(candle("SPY", CLOSE_DATE, "600.00")));
 
@@ -598,7 +599,7 @@ class PortfolioStatsServiceTest {
 
     assertThat(failed).isEqualTo(new MarketComparisonResponse("SPY", List.of(), BigDecimal.ZERO));
     assertThat(late).isEqualTo(new MarketComparisonResponse("SPY", List.of(), BigDecimal.ZERO));
-    verify(marketServiceClientWrapper, never()).getBulkFxRates(anyList());
+    verify(marketDataPort, never()).getBulkFxRates(anyList());
   }
 
   @Test
@@ -612,7 +613,7 @@ class PortfolioStatsServiceTest {
 
     assertThat(response.points()).isEmpty();
     assertThat(response.currentProfitKrw()).isEqualByComparingTo("0");
-    verifyNoInteractions(marketServiceClientWrapper);
+    verifyNoInteractions(marketDataPort);
   }
 
   @Test
@@ -646,14 +647,14 @@ class PortfolioStatsServiceTest {
     assertThat(habits.topSymbols()).isEmpty();
     assertThat(market.points()).isEmpty();
     assertThat(market.currentProfitKrw()).isEqualByComparingTo("0");
-    verifyNoInteractions(marketServiceClientWrapper);
+    verifyNoInteractions(marketDataPort);
   }
 
   @Test
   @DisplayName("체결 테이블의 계좌 주인이 다르면 계좌 접근 거부로 예외가 나고 수익 흐름 · 시세 · 사용자 서비스는 부르지 않는다")
   void otherUsersAccount_AccessDenied() {
     Trade others = buy(ACCOUNT, "AAPL", "1", "100.00", "0.00", LocalDate.of(2024, 9, 2));
-    others.setUserId("user-2");
+    ReflectionTestUtils.setField(others, "userId", "user-2");
     given(tradeRepository.findFirstByAccountIdOrderByIdAsc(ACCOUNT)).willReturn(Optional.of(others));
 
     assertThatThrownBy(() -> service.profit(USER, "3", FlowPeriod.ALL))
@@ -669,6 +670,6 @@ class PortfolioStatsServiceTest {
       .hasFieldOrPropertyWithValue("errorCode", TradeResponse.ACCOUNT_ACCESS_DENIED.name());
     assertThatThrownBy(() -> service.market(USER, "3", FlowPeriod.ALL))
       .hasFieldOrPropertyWithValue("errorCode", TradeResponse.ACCOUNT_ACCESS_DENIED.name());
-    verifyNoInteractions(profitFlowService, marketServiceClientWrapper, userServiceClientWrapper);
+    verifyNoInteractions(profitFlowService, marketDataPort, accountPort);
   }
 }

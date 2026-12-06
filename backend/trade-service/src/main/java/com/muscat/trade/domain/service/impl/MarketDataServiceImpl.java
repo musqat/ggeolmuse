@@ -7,8 +7,8 @@ import com.muscat.trade.common.enums.response.TradeResponse;
 import com.muscat.trade.common.enums.type.PriceType;
 import com.muscat.trade.common.exception.TradeException;
 import com.muscat.trade.common.logging.TradeLogger;
+import com.muscat.trade.domain.port.MarketDataPort;
 import com.muscat.trade.domain.service.MarketDataService;
-import com.muscat.trade.infra.client.MarketServiceClientWrapper;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.DayOfWeek;
@@ -32,7 +32,7 @@ public class MarketDataServiceImpl implements MarketDataService {
   // 주말에서 직전 거래일을 찾을 때 거슬러 보는 평일 수
   private static final int MAX_BACKTRACK_DAYS = 5;
 
-  private final MarketServiceClientWrapper marketServiceClientWrapper;
+  private final MarketDataPort marketDataPort;
   private final TradeLogger tradeLogger;
   private final Clock clock;
 
@@ -68,7 +68,7 @@ public class MarketDataServiceImpl implements MarketDataService {
       return false;
     }
     try {
-      List<OHLCPriceDto> after = marketServiceClientWrapper.getOHLCPriceRange(TradeConstants.MARKET_REFERENCE_SYMBOL,
+      List<OHLCPriceDto> after = marketDataPort.getOHLCPriceRange(TradeConstants.MARKET_REFERENCE_SYMBOL,
         date.plusDays(1).toString(), today.toString());
       return after != null && !after.isEmpty();
     } catch (TradeException e) {
@@ -160,7 +160,7 @@ public class MarketDataServiceImpl implements MarketDataService {
     log.info("시장 데이터 조회 시도: symbol={}, date={}, 용도={}", symbol, tradeDate, label);
     StockPriceDto response;
     try {
-      response = marketServiceClientWrapper.getOHLCPrice(symbol, tradeDate.toString());
+      response = marketDataPort.getOHLCPrice(symbol, tradeDate.toString());
     } catch (TradeException e) {
       throw e;
     } catch (RuntimeException e) {

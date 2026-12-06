@@ -113,31 +113,6 @@ class TradeTest {
   }
 
   @Test
-  @DisplayName("Setter로 값 변경")
-  void modifyTrade_WithSetters_Success() {
-    // Given
-    Trade trade = new Trade();
-
-    // When
-    trade.setId(3L);
-    trade.setUserId("user-789");
-    trade.setAccountId(3L);
-    trade.setSymbol("GOOGL");
-    trade.setTradeType(TradeType.BUY);
-    trade.setQuantity(new BigDecimal("20"));
-    trade.setPrice(new BigDecimal("100.00"));
-    trade.setTotalAmount(new BigDecimal("2000.00"));
-    trade.setFee(new BigDecimal("2.00"));
-    trade.setTradeDate(LocalDate.of(2024, 1, 17));
-    trade.setExecutedAt(LocalDateTime.of(2024, 1, 17, 9, 0));
-
-    // Then
-    assertThat(trade.getId()).isEqualTo(3L);
-    assertThat(trade.getUserId()).isEqualTo("user-789");
-    assertThat(trade.getSymbol()).isEqualTo("GOOGL");
-  }
-
-  @Test
   @DisplayName("Fee 기본값은 ZERO")
   void defaultFee_IsZero() {
     // When

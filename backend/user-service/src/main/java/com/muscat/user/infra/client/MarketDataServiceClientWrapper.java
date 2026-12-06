@@ -2,6 +2,7 @@ package com.muscat.user.infra.client;
 
 import com.muscat.commonlib.dto.FxRateDto;
 import com.muscat.commonlib.dto.FxRateRangeDto;
+import com.muscat.user.domain.account.port.MarketDataPort;
 import io.github.resilience4j.circuitbreaker.annotation.CircuitBreaker;
 import io.github.resilience4j.retry.annotation.Retry;
 import lombok.RequiredArgsConstructor;
@@ -12,12 +13,13 @@ import org.springframework.stereotype.Service;
 @Slf4j
 @Service
 @RequiredArgsConstructor
-public class MarketDataServiceClientWrapper {
+public class MarketDataServiceClientWrapper implements MarketDataPort {
 
   private final MarketDataServiceClient marketDataServiceClient;
 
   @CircuitBreaker(name = "marketDataService")
   @Retry(name = "marketDataService", fallbackMethod = "getLatestFxRateFallback")
+  @Override
   public FxRateDto getLatestFxRate() {
     log.debug("Calling market-data-service getLatestFxRate");
     return marketDataServiceClient.getLatestFxRate();
@@ -25,6 +27,7 @@ public class MarketDataServiceClientWrapper {
 
   @CircuitBreaker(name = "marketDataService")
   @Retry(name = "marketDataService", fallbackMethod = "getFxRateRangeFallback")
+  @Override
   public FxRateRangeDto getFxRateRange() {
     log.debug("Calling market-data-service getFxRateRange");
     return marketDataServiceClient.getFxRateRange();

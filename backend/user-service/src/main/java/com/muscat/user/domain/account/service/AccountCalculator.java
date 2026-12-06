@@ -1,4 +1,4 @@
-package com.muscat.user.common.util;
+package com.muscat.user.domain.account.service;
 
 import static com.muscat.user.common.enums.type.CurrencyType.KRW;
 import static com.muscat.user.common.enums.type.CurrencyType.USD;
@@ -17,7 +17,7 @@ import org.springframework.stereotype.Component;
 // 계좌 관련 계산 로직을 담당하는 유틸리티
 @Component
 @Slf4j
-public class AccountCalculatorUtil {
+public class AccountCalculator {
 
   // USD 잔액을 현재 환율로 KRW 환산
   public BigDecimal calculateUsdValueInKrw(Account account, BigDecimal currentExchangeRate) {
