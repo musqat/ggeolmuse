@@ -172,30 +172,32 @@ common → domain · infra 참조 금지를 지킨다(지금 남은 위반 클�
 
 ## 테스트
 
-백엔드 **3,202 개**, 프론트 **1,773 개**, E2E **72 개**.
+백엔드 **3,232 개**, 프론트 **1,773 개**, E2E **72 개**.
 
 | 서비스 | 테스트 |
 |---|---|
-| market-data-service | 641 |
+| market-data-service | 644 |
 | user-service | 527 |
-| backtest-service | 1,174 |
-| trade-service | 503 |
+| backtest-service | 1,175 |
+| trade-service | 504 |
 | gateway-server | 53 |
 | config-server | 5 |
-| ggeolmuse-common | 87 |
-| messaging | 32 |
-| chat-service | 180 |
+| ggeolmuse-common | 89 |
+| messaging | 52 |
+| chat-service | 183 |
 | frontend-web | 1,773 |
 | E2E (Playwright) | 72 |
 
 저장소 테스트는 Flyway 로 만든 Postgres 컨테이너에서 돌아서 로컬 `mvn test` 에도 Docker 가 필요하다.
+서비스 사이 JSON 은 고정 파일로 두고 주는 쪽 · 받는 쪽이 같은 파일로 확인한다(Kafka 이벤트 `backend/messaging/src/test/resources/contracts/events`,
+market-data 내부 API `backend/contracts/market-internal`).
 
 자바 컴파일에는 Error Prone 기본 검사와 NullAway 가 붙어 오류면 빌드가 멈춘다. NullAway 는 `@NullMarked` 를 단 패키지(지금은 backtest 계산기)만
 보고, 빈 값이 올 수 있는 칸 · 반환은 `@Nullable` 로 적는다. import 순서와 안 쓰는 import 는 형식 검사(spotless)가 본다.
 
 E2E 는 CI 워크플로의 잡으로 `docker compose` 로 스택 전체를 띄우고 PR 과 `master` push 마다 돈다. 문서 · 운영 차트 · 인프라만 바뀐 PR 은 건너뛴다.
 시세 · 환율은 market-data 의 고정 데이터라 외부가 흔들려도 결과가 같다.
-그래서 필수 체크로 두고, 릴리스도 같은 실행의 E2E 가 성공한 뒤 끝의 잡으로 돈다.
+그래서 필수 체크로 두고, 릴리스도 같은 실행의 E2E 가 성공한 뒤 끝의 잡으로 돈다. 같은 스택에 k6 스모크(짧은 부하)도 돌려 실패율 · 응답 시간 기준을 본다.
 
 <details>
 <summary><b>커버리지와 그 한계</b></summary>
