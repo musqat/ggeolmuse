@@ -16,6 +16,8 @@ public enum CommonResponse implements ErrorCode {
   MISSING_PARAMETER("필수 파라미터가 누락되었습니다", HttpStatus.BAD_REQUEST),
   INVALID_PARAMETER("요청 값이 올바르지 않습니다", HttpStatus.BAD_REQUEST),
   MALFORMED_REQUEST_BODY("요청 본문을 읽을 수 없습니다", HttpStatus.BAD_REQUEST),
+  UNSUPPORTED_MEDIA_TYPE("지원하지 않는 본문 형식입니다", HttpStatus.UNSUPPORTED_MEDIA_TYPE),
+  METHOD_NOT_ALLOWED("지원하지 않는 요청 메서드입니다", HttpStatus.METHOD_NOT_ALLOWED),
 
   // 금액 · 환율 검사
   INVALID_AMOUNT("금액은 0보다 커야 합니다", HttpStatus.BAD_REQUEST),
