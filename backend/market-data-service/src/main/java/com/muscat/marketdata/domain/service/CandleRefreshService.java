@@ -2,9 +2,9 @@ package com.muscat.marketdata.domain.service;
 
 import com.muscat.marketdata.domain.entity.AdminJobRun;
 import com.muscat.marketdata.domain.entity.Asset;
+import com.muscat.marketdata.domain.port.AssetEventPort;
 import com.muscat.marketdata.domain.repository.AdminJobRunRepository;
 import com.muscat.marketdata.domain.repository.AssetRepository;
-import com.muscat.marketdata.infra.kafka.AssetEventProducer;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
@@ -27,7 +27,7 @@ public class CandleRefreshService {
   private static final ZoneId NEW_YORK = ZoneId.of("America/New_York");
 
   private final AssetRepository assetRepository;
-  private final AssetEventProducer assetEventProducer;
+  private final AssetEventPort assetEventPort;
   private final AdminJobRunRepository adminJobRunRepository;
   private final CandleRefreshAllPublisher refreshAllPublisher;
 
@@ -55,7 +55,7 @@ public class CandleRefreshService {
         delisted++;
         continue;
       }
-      assetEventProducer.publishAssetCreated(asset, true, start, to, true);
+      assetEventPort.publishAssetCreated(asset, true, start, to, true);
       published++;
     }
 

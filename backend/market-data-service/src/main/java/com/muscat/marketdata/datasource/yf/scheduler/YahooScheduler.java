@@ -4,10 +4,10 @@ import com.muscat.marketdata.datasource.common.FxDataCollector;
 import com.muscat.marketdata.datasource.common.InitialCollectionCheck;
 import com.muscat.marketdata.datasource.common.MarketDataProvider.MarketCapSource;
 import com.muscat.marketdata.domain.entity.Asset;
+import com.muscat.marketdata.domain.port.AssetEventPort;
 import com.muscat.marketdata.domain.repository.AssetRepository;
 import com.muscat.marketdata.domain.repository.FxRateRepository;
 import com.muscat.marketdata.domain.service.TaskRuns;
-import com.muscat.marketdata.infra.kafka.AssetEventProducer;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.List;
@@ -28,7 +28,7 @@ public class YahooScheduler {
 
   private final AssetRepository assetRepository;
   private final FxRateRepository fxRateRepository;
-  private final AssetEventProducer assetEventProducer;
+  private final AssetEventPort assetEventPort;
   private final MarketCapSource marketCapSource;
   private final FxDataCollector fxDataCollector;
   private final InitialCollectionCheck initialCollectionCheck;
@@ -64,7 +64,7 @@ public class YahooScheduler {
     int published = 0;
     for (Asset asset : assets) {
       try {
-        assetEventProducer.publishAssetCreated(asset, true, from, today, true);
+        assetEventPort.publishAssetCreated(asset, true, from, today, true);
         published++;
       } catch (Exception e) {
         log.warn("[YF 스케줄러] 캔들 이벤트 발행 실패: symbol={}", asset.getSymbol(), e);

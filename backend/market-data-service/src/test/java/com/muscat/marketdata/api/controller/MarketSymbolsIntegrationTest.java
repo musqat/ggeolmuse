@@ -7,9 +7,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.muscat.marketdata.datasource.alphavantage.scheduler.AlphaVantageScheduler;
 import com.muscat.marketdata.domain.entity.Asset;
+import com.muscat.marketdata.domain.port.AssetEventPort;
 import com.muscat.marketdata.domain.repository.AssetRepository;
 import com.muscat.marketdata.domain.service.AssetService;
-import com.muscat.marketdata.infra.kafka.AssetEventProducer;
 import java.util.List;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -39,7 +39,7 @@ class MarketSymbolsIntegrationTest {
   private AssetService assetService;
 
   @MockitoBean
-  private AssetEventProducer assetEventProducer;
+  private AssetEventPort assetEventPort;
 
   @MockitoBean
   private AlphaVantageScheduler alphaVantageScheduler;

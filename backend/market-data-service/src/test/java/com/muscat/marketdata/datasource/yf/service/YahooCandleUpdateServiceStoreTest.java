@@ -9,9 +9,9 @@ import com.muscat.marketdata.datasource.alphavantage.scheduler.AlphaVantageSched
 import com.muscat.marketdata.datasource.common.MarketDataProvider;
 import com.muscat.marketdata.domain.dto.DividendDto;
 import com.muscat.marketdata.domain.entity.Candle;
+import com.muscat.marketdata.domain.port.AssetEventPort;
 import com.muscat.marketdata.domain.repository.CandleRepository;
 import com.muscat.marketdata.domain.repository.DividendRepository;
-import com.muscat.marketdata.infra.kafka.AssetEventProducer;
 import com.muscat.marketdata.infra.kafka.DividendEventProducer;
 import com.muscat.marketdata.infra.kafka.SplitEventProducer;
 import java.math.BigDecimal;
@@ -57,7 +57,7 @@ class YahooCandleUpdateServiceStoreTest {
   private DividendEventProducer dividendEventProducer;
 
   @MockitoBean
-  private AssetEventProducer assetEventProducer;
+  private AssetEventPort assetEventPort;
 
   @MockitoBean
   private SplitEventProducer splitEventProducer;

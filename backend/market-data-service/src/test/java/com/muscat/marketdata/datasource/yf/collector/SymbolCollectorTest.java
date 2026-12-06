@@ -14,10 +14,10 @@ import static org.mockito.Mockito.verifyNoInteractions;
 
 import com.muscat.marketdata.datasource.common.SymbolCatalog;
 import com.muscat.marketdata.domain.entity.Asset;
+import com.muscat.marketdata.domain.port.AssetEventPort;
 import com.muscat.marketdata.domain.repository.AssetRepository;
 import com.muscat.marketdata.domain.service.CandleService;
 import com.muscat.marketdata.domain.service.TaskRuns;
-import com.muscat.marketdata.infra.kafka.AssetEventProducer;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Set;
@@ -46,7 +46,7 @@ class SymbolCollectorTest {
   private AssetRepository assetRepository;
 
   @Mock
-  private AssetEventProducer assetEventProducer;
+  private AssetEventPort assetEventPort;
 
   @Mock
   private CandleService candleService;
@@ -103,7 +103,7 @@ class SymbolCollectorTest {
 
       symbolCollector.collectSymbols();
 
-      verifyNoInteractions(assetRepository, symbolCatalog, assetEventProducer);
+      verifyNoInteractions(assetRepository, symbolCatalog, assetEventPort);
     }
   }
 
@@ -120,7 +120,7 @@ class SymbolCollectorTest {
 
       symbolCollector.collectSymbols();
 
-      verify(assetEventProducer, never())
+      verify(assetEventPort, never())
         .publishAssetCreated(any(), anyBoolean(), any(), any(), anyBoolean());
       // 신규가 없으면 저장 없음
       verify(assetRepository, never()).save(any());
@@ -153,7 +153,7 @@ class SymbolCollectorTest {
       org.assertj.core.api.Assertions.assertThat(saved.getValue().getSymbol()).isEqualTo("NEWCO");
 
       // 신규 1건만(기존 종목은 기동 때 발행 안 함)
-      verify(assetEventProducer, times(1))
+      verify(assetEventPort, times(1))
         .publishAssetCreated(any(), anyBoolean(), any(), any(), anyBoolean());
     }
 
@@ -231,7 +231,7 @@ class SymbolCollectorTest {
       assertThatCode(() -> symbolCollector.collectSymbols()).doesNotThrowAnyException();
 
       verify(assetRepository, never()).save(any());
-      verify(assetEventProducer, never())
+      verify(assetEventPort, never())
         .publishAssetCreated(any(), anyBoolean(), any(), any(), anyBoolean());
     }
 
@@ -264,7 +264,7 @@ class SymbolCollectorTest {
 
       // 신규 1건만 저장하고 이벤트도 1건
       verify(assetRepository, times(1)).save(any());
-      verify(assetEventProducer, times(1))
+      verify(assetEventPort, times(1))
         .publishAssetCreated(any(), anyBoolean(), any(), any(), anyBoolean());
       // 기동 경로와 달리 count() 분기 없음
       verify(assetRepository, never()).count();
@@ -298,7 +298,7 @@ class SymbolCollectorTest {
 
       symbolCollector.collectNewlyListedDaily();
 
-      verifyNoInteractions(assetRepository, symbolCatalog, assetEventProducer, taskRuns);
+      verifyNoInteractions(assetRepository, symbolCatalog, assetEventPort, taskRuns);
     }
 
     @Test
@@ -309,7 +309,7 @@ class SymbolCollectorTest {
 
       assertThatCode(() -> symbolCollector.collectSymbols()).doesNotThrowAnyException();
 
-      verify(assetEventProducer, never())
+      verify(assetEventPort, never())
         .publishAssetCreated(any(), anyBoolean(), any(), any(), anyBoolean());
     }
 
@@ -326,7 +326,7 @@ class SymbolCollectorTest {
 
       ArgumentCaptor<LocalDate> from = ArgumentCaptor.forClass(LocalDate.class);
       ArgumentCaptor<LocalDate> to = ArgumentCaptor.forClass(LocalDate.class);
-      verify(assetEventProducer)
+      verify(assetEventPort)
         .publishAssetCreated(any(), eq(true), from.capture(), to.capture(), eq(true));
 
       LocalDate today = LocalDate.now();
@@ -513,7 +513,7 @@ class SymbolCollectorTest {
       symbolCollector.collectSymbols();
 
       verify(assetRepository, times(3)).save(any());
-      verify(assetEventProducer, times(3))
+      verify(assetEventPort, times(3))
         .publishAssetCreated(any(), eq(true), any(), any(), eq(true));
     }
 
@@ -540,7 +540,7 @@ class SymbolCollectorTest {
       symbolCollector.collectSymbols();
 
       verify(assetRepository, never()).save(any());
-      verifyNoInteractions(assetEventProducer);
+      verifyNoInteractions(assetEventPort);
     }
 
     @Test
@@ -621,7 +621,7 @@ class SymbolCollectorTest {
       assertThatCode(() -> symbolCollector.collectSymbols()).doesNotThrowAnyException();
 
       // 실패한 1건은 이벤트도 없음
-      verify(assetEventProducer, times(2))
+      verify(assetEventPort, times(2))
         .publishAssetCreated(any(), anyBoolean(), any(), any(), anyBoolean());
     }
 

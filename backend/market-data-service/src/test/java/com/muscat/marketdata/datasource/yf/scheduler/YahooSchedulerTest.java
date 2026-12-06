@@ -15,10 +15,10 @@ import com.muscat.marketdata.datasource.common.InitialCollectionCheck;
 import com.muscat.marketdata.datasource.yf.service.YahooMarketCapService;
 import com.muscat.marketdata.domain.entity.Asset;
 import com.muscat.marketdata.domain.entity.FxRate;
+import com.muscat.marketdata.domain.port.AssetEventPort;
 import com.muscat.marketdata.domain.repository.AssetRepository;
 import com.muscat.marketdata.domain.repository.FxRateRepository;
 import com.muscat.marketdata.domain.service.TaskRuns;
-import com.muscat.marketdata.infra.kafka.AssetEventProducer;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -36,7 +36,7 @@ class YahooSchedulerTest {
 
   private final AssetRepository assetRepository = mock(AssetRepository.class);
   private final FxRateRepository fxRateRepository = mock(FxRateRepository.class);
-  private final AssetEventProducer producer = mock(AssetEventProducer.class);
+  private final AssetEventPort producer = mock(AssetEventPort.class);
   private final YahooMarketCapService marketCapService = mock(YahooMarketCapService.class);
   private final FxDataCollector fxDataCollector = mock(FxDataCollector.class);
   private final SimpleMeterRegistry registry = new SimpleMeterRegistry();

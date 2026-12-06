@@ -6,8 +6,8 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import com.muscat.marketdata.common.exception.MarketDataException;
 import com.muscat.marketdata.datasource.alphavantage.scheduler.AlphaVantageScheduler;
 import com.muscat.marketdata.domain.entity.Asset;
+import com.muscat.marketdata.domain.port.AssetEventPort;
 import com.muscat.marketdata.domain.repository.AssetRepository;
-import com.muscat.marketdata.infra.kafka.AssetEventProducer;
 import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.AfterEach;
@@ -32,7 +32,7 @@ class AssetServiceIntegrationTest {
   private AssetRepository assetRepository;
 
   @MockitoBean
-  private AssetEventProducer assetEventProducer;
+  private AssetEventPort assetEventPort;
 
   @MockitoBean
   private AlphaVantageScheduler alphaVantageScheduler;

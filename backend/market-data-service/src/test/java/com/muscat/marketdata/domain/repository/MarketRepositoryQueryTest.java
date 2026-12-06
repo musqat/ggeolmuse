@@ -9,7 +9,7 @@ import com.muscat.marketdata.domain.entity.Candle;
 import com.muscat.marketdata.domain.entity.Dividend;
 import com.muscat.marketdata.domain.entity.FxRate;
 import com.muscat.marketdata.domain.model.DividendYieldRule;
-import com.muscat.marketdata.infra.kafka.AssetEventProducer;
+import com.muscat.marketdata.domain.port.AssetEventPort;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
@@ -49,7 +49,7 @@ class MarketRepositoryQueryTest {
   private FxRateRepository fxRateRepository;
 
   @MockitoBean
-  private AssetEventProducer assetEventProducer;
+  private AssetEventPort assetEventPort;
 
   @MockitoBean
   private AlphaVantageScheduler alphaVantageScheduler;

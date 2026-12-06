@@ -1,6 +1,7 @@
 package com.muscat.marketdata.infra.kafka;
 
 import com.muscat.marketdata.domain.entity.Asset;
+import com.muscat.marketdata.domain.port.AssetEventPort;
 import com.muscat.messaging.event.AssetCreatedEvent;
 import com.muscat.messaging.kafka.EventPublishing;
 import java.time.LocalDate;
@@ -13,7 +14,7 @@ import org.springframework.stereotype.Component;
 @Slf4j
 @Component
 @RequiredArgsConstructor
-public class AssetEventProducer {
+public class AssetEventProducer implements AssetEventPort {
 
   private static final String ASSET_CREATED_TOPIC = "market.asset.created";
 
@@ -22,6 +23,7 @@ public class AssetEventProducer {
   /**
    * 심볼 생성 이벤트 발행
    */
+  @Override
   public void publishAssetCreated(Asset asset, boolean collectData,
                                   LocalDate fromDate, LocalDate toDate,
                                   boolean includeDividends) {

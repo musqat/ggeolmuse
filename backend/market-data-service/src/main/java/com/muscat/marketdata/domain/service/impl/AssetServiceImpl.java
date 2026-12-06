@@ -8,10 +8,10 @@ import com.muscat.marketdata.datasource.common.MarketDataProvider.MarketCapSourc
 import com.muscat.marketdata.domain.dto.AssetSummaryDto;
 import com.muscat.marketdata.domain.entity.Asset;
 import com.muscat.marketdata.domain.entity.Candle;
+import com.muscat.marketdata.domain.port.AssetEventPort;
 import com.muscat.marketdata.domain.repository.AssetRepository;
 import com.muscat.marketdata.domain.repository.CandleRepository;
 import com.muscat.marketdata.domain.service.AssetService;
-import com.muscat.marketdata.infra.kafka.AssetEventProducer;
 import java.time.LocalDate;
 import java.util.Comparator;
 import java.util.List;
@@ -35,7 +35,7 @@ public class AssetServiceImpl implements AssetService {
 
   private final AssetRepository assetRepository;
   private final CandleRepository candleRepository;
-  private final AssetEventProducer assetEventProducer;
+  private final AssetEventPort assetEventPort;
   private final TransactionTemplate transactionTemplate;
 
   // capability 인터페이스: @ConditionalOnProperty 로 활성 provider 1개만 주입됨
@@ -52,11 +52,11 @@ public class AssetServiceImpl implements AssetService {
   public AssetServiceImpl(
     AssetRepository assetRepository,
     CandleRepository candleRepository,
-    AssetEventProducer assetEventProducer,
+    AssetEventPort assetEventPort,
     TransactionTemplate transactionTemplate) {
     this.assetRepository = assetRepository;
     this.candleRepository = candleRepository;
-    this.assetEventProducer = assetEventProducer;
+    this.assetEventPort = assetEventPort;
     this.transactionTemplate = transactionTemplate;
   }
 
@@ -145,7 +145,7 @@ public class AssetServiceImpl implements AssetService {
       log.info("종목 추가 성공: symbol={}", finalSymbol);
 
       // Kafka 이벤트 발행 (비동기 데이터 수집)
-      assetEventProducer.publishAssetCreated(
+      assetEventPort.publishAssetCreated(
         saved, collectData, fromDate, toDate, includeDividends);
       return saved;
     });

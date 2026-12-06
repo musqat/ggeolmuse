@@ -5,6 +5,7 @@ import com.muscat.marketdata.datasource.common.MarketDataProvider.DividendSource
 import com.muscat.marketdata.domain.dto.DividendDto;
 import com.muscat.marketdata.domain.entity.Candle;
 import com.muscat.marketdata.domain.entity.Dividend;
+import com.muscat.marketdata.domain.port.AssetEventPort;
 import com.muscat.marketdata.domain.repository.AssetRepository;
 import com.muscat.marketdata.domain.repository.CandleRepository;
 import com.muscat.marketdata.domain.repository.DividendRepository;
@@ -12,7 +13,6 @@ import com.muscat.marketdata.domain.service.CandleService;
 import com.muscat.marketdata.domain.service.CollectionStats;
 import com.muscat.marketdata.domain.service.DividendMerge;
 import com.muscat.marketdata.domain.service.SplitScale;
-import com.muscat.marketdata.infra.kafka.AssetEventProducer;
 import com.muscat.marketdata.infra.kafka.DividendEventProducer;
 import com.muscat.marketdata.infra.kafka.SplitEventProducer;
 import java.math.BigDecimal;
@@ -58,7 +58,7 @@ public class YahooCandleUpdateService implements com.muscat.marketdata.domain.se
 
   private final DividendEventProducer dividendEventProducer;
   private final CollectionStats collectionStats;
-  private final AssetEventProducer assetEventProducer;
+  private final AssetEventPort assetEventPort;
   private final CandleService candleService;
   private final SplitEventProducer splitEventProducer;
 
@@ -312,7 +312,7 @@ public class YahooCandleUpdateService implements com.muscat.marketdata.domain.se
   // 덮어쓰지 않아 재수집 요청이 실패해도 다음 수집에서 같은 차이가 다시 보임(주당 배당도 분할 기준으로 바뀌어 같이 받음)
   private void resyncFullHistory(String symbol, LocalDate to) {
     assetRepository.findById(symbol).ifPresent(asset ->
-      assetEventProducer.publishAssetCreated(asset, true, FULL_HISTORY_FROM, to, true));
+      assetEventPort.publishAssetCreated(asset, true, FULL_HISTORY_FROM, to, true));
     collectionStats.recordSplitResync();
     log.info("[YF-캔들저장] 분할이 보여 배당까지 전 기간을 다시 받는다: symbol={}", symbol);
   }

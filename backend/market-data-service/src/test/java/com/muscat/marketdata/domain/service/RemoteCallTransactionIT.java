@@ -13,9 +13,9 @@ import com.muscat.marketdata.datasource.yf.client.NasdaqScreenerParser;
 import com.muscat.marketdata.datasource.yf.provider.YfSymbolSource;
 import com.muscat.marketdata.domain.entity.Asset;
 import com.muscat.marketdata.domain.entity.Candle;
+import com.muscat.marketdata.domain.port.AssetEventPort;
 import com.muscat.marketdata.domain.repository.AssetRepository;
 import com.muscat.marketdata.domain.repository.CandleRepository;
-import com.muscat.marketdata.infra.kafka.AssetEventProducer;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -52,7 +52,7 @@ class RemoteCallTransactionIT {
   private NasdaqScreenerParser nasdaqParser;
 
   @MockitoBean
-  private AssetEventProducer assetEventProducer;
+  private AssetEventPort assetEventPort;
 
   @Autowired
   private AssetService assetService;

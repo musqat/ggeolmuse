@@ -5,7 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.muscat.marketdata.datasource.alphavantage.scheduler.AlphaVantageScheduler;
 import com.muscat.marketdata.domain.entity.Asset;
 import com.muscat.marketdata.domain.entity.Candle;
-import com.muscat.marketdata.infra.kafka.AssetEventProducer;
+import com.muscat.marketdata.domain.port.AssetEventPort;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
@@ -30,7 +30,7 @@ class CandleRepositorySplitTest {
   private AssetRepository assetRepository;
 
   @MockitoBean
-  private AssetEventProducer assetEventProducer;
+  private AssetEventPort assetEventPort;
 
   @MockitoBean
   private AlphaVantageScheduler alphaVantageScheduler;

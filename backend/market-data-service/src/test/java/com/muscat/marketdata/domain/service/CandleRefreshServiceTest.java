@@ -13,9 +13,9 @@ import static org.mockito.Mockito.verifyNoInteractions;
 
 import com.muscat.marketdata.domain.entity.AdminJobRun;
 import com.muscat.marketdata.domain.entity.Asset;
+import com.muscat.marketdata.domain.port.AssetEventPort;
 import com.muscat.marketdata.domain.repository.AdminJobRunRepository;
 import com.muscat.marketdata.domain.repository.AssetRepository;
-import com.muscat.marketdata.infra.kafka.AssetEventProducer;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
@@ -36,7 +36,7 @@ class CandleRefreshServiceTest {
   private static final String JOB = "candle-refresh-all";
 
   @Mock private AssetRepository assetRepository;
-  @Mock private AssetEventProducer assetEventProducer;
+  @Mock private AssetEventPort assetEventPort;
   @Mock private AdminJobRunRepository adminJobRunRepository;
   @Mock private CandleRefreshAllPublisher refreshAllPublisher;
 
@@ -61,8 +61,8 @@ class CandleRefreshServiceTest {
     assertThat(result.notFound()).containsExactly("GONE");
     assertThat(result.from()).isEqualTo(LocalDate.of(2020, 1, 1));
     assertThat(result.to()).isEqualTo(LocalDate.now(ZoneId.of("America/New_York")));
-    verify(assetEventProducer).publishAssetCreated(aapl, true, LocalDate.of(2020, 1, 1), result.to(), true);
-    verify(assetEventProducer, never()).publishAssetCreated(argThat(a -> a.getSymbol().equals("DEAD")), anyBoolean(), any(), any(), anyBoolean());
+    verify(assetEventPort).publishAssetCreated(aapl, true, LocalDate.of(2020, 1, 1), result.to(), true);
+    verify(assetEventPort, never()).publishAssetCreated(argThat(a -> a.getSymbol().equals("DEAD")), anyBoolean(), any(), any(), anyBoolean());
   }
 
   @Test
@@ -72,7 +72,7 @@ class CandleRefreshServiceTest {
 
     assertThat(result.requested()).isZero();
     assertThat(result.from()).isEqualTo(LocalDate.of(1970, 1, 1));
-    verifyNoInteractions(assetEventProducer);
+    verifyNoInteractions(assetEventPort);
   }
 
   @Test
@@ -87,7 +87,7 @@ class CandleRefreshServiceTest {
     InOrder order = inOrder(adminJobRunRepository, refreshAllPublisher);
     order.verify(adminJobRunRepository).save(run);
     order.verify(refreshAllPublisher).publish(eq(active), eq(LocalDate.of(1970, 1, 1)), any(LocalDate.class));
-    verifyNoInteractions(assetEventProducer);
+    verifyNoInteractions(assetEventPort);
     assertThat(run.getName()).isEqualTo(JOB);
     assertThat(run.getPublished()).isEqualTo(2);
     assertThat(run.getLastRunAt()).isNotNull();

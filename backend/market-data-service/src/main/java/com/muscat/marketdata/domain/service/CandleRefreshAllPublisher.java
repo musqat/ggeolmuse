@@ -1,7 +1,7 @@
 package com.muscat.marketdata.domain.service;
 
 import com.muscat.marketdata.domain.entity.Asset;
-import com.muscat.marketdata.infra.kafka.AssetEventProducer;
+import com.muscat.marketdata.domain.port.AssetEventPort;
 import java.time.LocalDate;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
@@ -15,13 +15,13 @@ import org.springframework.stereotype.Service;
 @RequiredArgsConstructor
 public class CandleRefreshAllPublisher {
 
-  private final AssetEventProducer assetEventProducer;
+  private final AssetEventPort assetEventPort;
 
   @Async
   public void publish(List<Asset> assets, LocalDate from, LocalDate to) {
     long started = System.currentTimeMillis();
     for (Asset asset : assets) {
-      assetEventProducer.publishAssetCreated(asset, true, from, to, true);
+      assetEventPort.publishAssetCreated(asset, true, from, to, true);
     }
     log.info("전체 캔들 재수집 발행 끝: {}개, {}초, from={}",
       assets.size(), (System.currentTimeMillis() - started) / 1000, from);

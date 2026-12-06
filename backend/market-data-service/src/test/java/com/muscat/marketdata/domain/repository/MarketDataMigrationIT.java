@@ -8,8 +8,8 @@ import com.muscat.marketdata.domain.entity.Asset;
 import com.muscat.marketdata.domain.entity.Candle;
 import com.muscat.marketdata.domain.entity.Dividend;
 import com.muscat.marketdata.domain.model.DividendYieldRule;
+import com.muscat.marketdata.domain.port.AssetEventPort;
 import com.muscat.marketdata.domain.service.TaskRuns;
-import com.muscat.marketdata.infra.kafka.AssetEventProducer;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.io.IOException;
 import java.math.BigDecimal;
@@ -65,7 +65,7 @@ class MarketDataMigrationIT {
   private TaskRuns taskRuns;
 
   @MockitoBean
-  private AssetEventProducer assetEventProducer;
+  private AssetEventPort assetEventPort;
 
   @MockitoBean
   private AlphaVantageScheduler alphaVantageScheduler;

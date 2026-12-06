@@ -19,9 +19,9 @@ import com.muscat.marketdata.datasource.common.MarketDataProvider.MarketCapSourc
 import com.muscat.marketdata.domain.dto.AssetSummaryDto;
 import com.muscat.marketdata.domain.entity.Asset;
 import com.muscat.marketdata.domain.entity.Candle;
+import com.muscat.marketdata.domain.port.AssetEventPort;
 import com.muscat.marketdata.domain.repository.AssetRepository;
 import com.muscat.marketdata.domain.repository.CandleRepository;
-import com.muscat.marketdata.infra.kafka.AssetEventProducer;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
@@ -62,7 +62,7 @@ class AssetServiceImplTest {
   private CandleSource candleSource;
 
   @Mock
-  private AssetEventProducer assetEventProducer;
+  private AssetEventPort assetEventPort;
 
   private AssetServiceImpl assetService;
 
@@ -84,7 +84,7 @@ class AssetServiceImplTest {
       .assetType(TEST_ASSET_TYPE)
       .build();
 
-    assetService = new AssetServiceImpl(assetRepository, candleRepository, assetEventProducer, new TransactionTemplate(mock(PlatformTransactionManager.class)));
+    assetService = new AssetServiceImpl(assetRepository, candleRepository, assetEventPort, new TransactionTemplate(mock(PlatformTransactionManager.class)));
     setField(assetService, "assetInfoSource", assetInfoSource);
     setField(assetService, "marketCapSource", marketCapSource);
     setField(assetService, "candleSource", candleSource);
@@ -131,7 +131,7 @@ class AssetServiceImplTest {
     void previewSymbol_SymbolSourceNull_ReturnsEmpty() {
       // given
       AssetServiceImpl serviceWithNullSource = new AssetServiceImpl(
-        assetRepository, candleRepository, assetEventProducer, new TransactionTemplate(mock(PlatformTransactionManager.class)));
+        assetRepository, candleRepository, assetEventPort, new TransactionTemplate(mock(PlatformTransactionManager.class)));
 
       // when
       Optional<Asset> result = serviceWithNullSource.previewSymbol(TEST_SYMBOL);
@@ -255,7 +255,7 @@ class AssetServiceImplTest {
 
       verify(assetRepository, times(2)).findById(TEST_SYMBOL);
       verify(assetRepository).save(any(Asset.class));
-      verify(assetEventProducer).publishAssetCreated(testAsset, true, fromDate, toDate, true);
+      verify(assetEventPort).publishAssetCreated(testAsset, true, fromDate, toDate, true);
     }
 
     @Test
@@ -332,7 +332,7 @@ class AssetServiceImplTest {
     void createAsset_SymbolSourceNullAndMissingInfo_ThrowsException() {
       // given
       AssetServiceImpl serviceWithNullSource = new AssetServiceImpl(
-        assetRepository, candleRepository, assetEventProducer, new TransactionTemplate(mock(PlatformTransactionManager.class)));
+        assetRepository, candleRepository, assetEventPort, new TransactionTemplate(mock(PlatformTransactionManager.class)));
 
       given(assetRepository.findById(TEST_SYMBOL)).willReturn(Optional.empty());
 

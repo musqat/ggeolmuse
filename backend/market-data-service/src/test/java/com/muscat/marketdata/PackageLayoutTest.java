@@ -49,7 +49,7 @@ class PackageLayoutTest {
     assertThat(packagesOf((reader, factory) -> true))
       .filteredOn(name -> name.startsWith(BASE + ".domain"))
       .isNotEmpty()
-      .allMatch(name -> name.matches("com\\.muscat\\.marketdata\\.domain\\.(dto|entity|mapper|model|repository|service)(\\..+)?"));
+      .allMatch(name -> name.matches("com\\.muscat\\.marketdata\\.domain\\.(dto|entity|mapper|model|port|repository|service)(\\..+)?"));
   }
 
   // 본 코드 클래스만 보고 테스트 클래스는 뺌

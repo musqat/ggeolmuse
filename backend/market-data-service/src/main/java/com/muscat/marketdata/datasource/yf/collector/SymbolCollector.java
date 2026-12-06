@@ -2,10 +2,10 @@ package com.muscat.marketdata.datasource.yf.collector;
 
 import com.muscat.marketdata.datasource.common.SymbolCatalog;
 import com.muscat.marketdata.domain.entity.Asset;
+import com.muscat.marketdata.domain.port.AssetEventPort;
 import com.muscat.marketdata.domain.repository.AssetRepository;
 import com.muscat.marketdata.domain.service.CandleService;
 import com.muscat.marketdata.domain.service.TaskRuns;
-import com.muscat.marketdata.infra.kafka.AssetEventProducer;
 import jakarta.annotation.PostConstruct;
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -37,7 +37,7 @@ public class SymbolCollector {
   // 종목 목록은 공통 카탈로그에서
   private final SymbolCatalog symbolCatalog;
   private final AssetRepository assetRepository;
-  private final AssetEventProducer assetEventProducer;
+  private final AssetEventPort assetEventPort;
   private final CandleService candleService;
   private final TaskRuns taskRuns;
 
@@ -112,7 +112,7 @@ public class SymbolCollector {
           savedCount++;
 
           // Kafka 이벤트 발행 (비동기 캔들 수집)
-          assetEventProducer.publishAssetCreated(
+          assetEventPort.publishAssetCreated(
             saved,
             true,           // collectData
             from,
@@ -199,7 +199,7 @@ public class SymbolCollector {
       for (Asset asset : newcomers) {
         try {
           Asset persisted = assetRepository.save(asset);
-          assetEventProducer.publishAssetCreated(persisted, true, from, to, true);
+          assetEventPort.publishAssetCreated(persisted, true, from, to, true);
           saved++;
         } catch (Exception e) {
           log.error("[YF-신규종목] 저장 실패: symbol={}, error={}",

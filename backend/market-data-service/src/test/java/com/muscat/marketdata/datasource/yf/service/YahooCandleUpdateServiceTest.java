@@ -14,12 +14,12 @@ import com.muscat.marketdata.datasource.common.MarketDataProvider.CandleSource;
 import com.muscat.marketdata.datasource.common.MarketDataProvider.DividendSource;
 import com.muscat.marketdata.domain.entity.Asset;
 import com.muscat.marketdata.domain.entity.Candle;
+import com.muscat.marketdata.domain.port.AssetEventPort;
 import com.muscat.marketdata.domain.repository.AssetRepository;
 import com.muscat.marketdata.domain.repository.CandleRepository;
 import com.muscat.marketdata.domain.repository.DividendRepository;
 import com.muscat.marketdata.domain.service.CandleService;
 import com.muscat.marketdata.domain.service.CollectionStats;
-import com.muscat.marketdata.infra.kafka.AssetEventProducer;
 import com.muscat.marketdata.infra.kafka.DividendEventProducer;
 import com.muscat.marketdata.infra.kafka.SplitEventProducer;
 import java.math.BigDecimal;
@@ -60,7 +60,7 @@ class YahooCandleUpdateServiceTest {
   @Mock private AssetRepository assetRepository;
   @Mock private DividendEventProducer dividendEventProducer;
   @Mock private CollectionStats collectionStats;
-  @Mock private AssetEventProducer assetEventProducer;
+  @Mock private AssetEventPort assetEventPort;
   @Mock private CandleService candleService;
   @Mock private SplitEventProducer splitEventProducer;
 
@@ -98,7 +98,7 @@ class YahooCandleUpdateServiceTest {
 
     service.saveCandles(SYMBOL, FROM, TO);
 
-    verify(assetEventProducer).publishAssetCreated(asset, true, FULL_FROM, TO, true);
+    verify(assetEventPort).publishAssetCreated(asset, true, FULL_FROM, TO, true);
     verify(collectionStats).recordSplitResync();
     verify(candleRepository, never()).saveAll(any());
     assertThat(storedD1.getClose()).isEqualByComparingTo("400");
@@ -112,7 +112,7 @@ class YahooCandleUpdateServiceTest {
 
     service.saveCandles(SYMBOL, FROM, TO);
 
-    verify(assetEventProducer).publishAssetCreated(asset, true, FULL_FROM, TO, true);
+    verify(assetEventPort).publishAssetCreated(asset, true, FULL_FROM, TO, true);
   }
 
   @Test
@@ -124,7 +124,7 @@ class YahooCandleUpdateServiceTest {
 
     service.saveCandles(SYMBOL, FROM, TO);
 
-    verify(assetEventProducer, never()).publishAssetCreated(any(), anyBoolean(), any(), any(), anyBoolean());
+    verify(assetEventPort, never()).publishAssetCreated(any(), anyBoolean(), any(), any(), anyBoolean());
     assertThat(storedD1.getClose()).isEqualByComparingTo("100");
   }
 
@@ -316,7 +316,7 @@ class YahooCandleUpdateServiceTest {
 
       service.saveCandles(SYMBOL, FROM, TO);
 
-      verify(assetEventProducer).publishAssetCreated(asset, true, FULL_FROM, TO, true);
+      verify(assetEventPort).publishAssetCreated(asset, true, FULL_FROM, TO, true);
       verify(candleRepository, never()).saveAll(any());
       verify(splitEventProducer, never()).publishSplitDetected(any(), any(), any());
     }

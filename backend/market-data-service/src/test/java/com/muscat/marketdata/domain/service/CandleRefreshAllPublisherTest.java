@@ -4,7 +4,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoMoreInteractions;
 
 import com.muscat.marketdata.domain.entity.Asset;
-import com.muscat.marketdata.infra.kafka.AssetEventProducer;
+import com.muscat.marketdata.domain.port.AssetEventPort;
 import java.time.LocalDate;
 import java.util.List;
 import org.junit.jupiter.api.DisplayName;
@@ -21,7 +21,7 @@ class CandleRefreshAllPublisherTest {
   private static final LocalDate FROM = LocalDate.of(1970, 1, 1);
   private static final LocalDate TO = LocalDate.of(2026, 9, 11);
 
-  @Mock private AssetEventProducer assetEventProducer;
+  @Mock private AssetEventPort assetEventPort;
 
   @InjectMocks private CandleRefreshAllPublisher publisher;
 
@@ -33,8 +33,8 @@ class CandleRefreshAllPublisherTest {
 
     publisher.publish(List.of(aapl, nvda), FROM, TO);
 
-    verify(assetEventProducer).publishAssetCreated(aapl, true, FROM, TO, true);
-    verify(assetEventProducer).publishAssetCreated(nvda, true, FROM, TO, true);
-    verifyNoMoreInteractions(assetEventProducer);
+    verify(assetEventPort).publishAssetCreated(aapl, true, FROM, TO, true);
+    verify(assetEventPort).publishAssetCreated(nvda, true, FROM, TO, true);
+    verifyNoMoreInteractions(assetEventPort);
   }
 }
