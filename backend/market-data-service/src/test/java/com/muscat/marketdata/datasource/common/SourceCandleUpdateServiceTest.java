@@ -19,7 +19,7 @@ import com.muscat.marketdata.domain.repository.AssetRepository;
 import com.muscat.marketdata.domain.repository.CandleRepository;
 import com.muscat.marketdata.domain.repository.DividendRepository;
 import com.muscat.marketdata.domain.service.CandleService;
-import com.muscat.marketdata.domain.service.CollectionStats;
+import com.muscat.marketdata.domain.service.support.CollectionStats;
 import com.muscat.marketdata.infra.kafka.DividendEventProducer;
 import com.muscat.marketdata.infra.kafka.SplitEventProducer;
 import java.math.BigDecimal;

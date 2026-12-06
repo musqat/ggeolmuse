@@ -8,7 +8,7 @@ import com.muscat.marketdata.domain.entity.Candle;
 import com.muscat.marketdata.domain.entity.Dividend;
 import com.muscat.marketdata.domain.model.DividendYieldRule;
 import com.muscat.marketdata.domain.port.AssetEventPort;
-import com.muscat.marketdata.domain.service.TaskRuns;
+import com.muscat.marketdata.domain.service.support.TaskRuns;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.io.IOException;
 import java.math.BigDecimal;

@@ -20,7 +20,6 @@ import com.muscat.marketdata.domain.dto.SplitDto;
 import com.muscat.marketdata.domain.dto.StockPriceDto;
 import com.muscat.marketdata.domain.entity.FxRate;
 import com.muscat.marketdata.domain.service.CandleService;
-import com.muscat.marketdata.domain.service.CurrentPriceLookup;
 import com.muscat.marketdata.domain.service.DividendService;
 import com.muscat.marketdata.domain.service.FxRateService;
 import jakarta.servlet.Filter;
@@ -35,7 +34,6 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
-import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
@@ -48,7 +46,6 @@ import org.springframework.web.context.WebApplicationContext;
 
 // 서비스 토큰(realm 역할 service)으로 부르는 내부 경로
 @WebMvcTest(InternalMarketController.class)
-@Import(CurrentPriceLookup.class)
 @ContextConfiguration(classes = {InternalMarketController.class, GlobalExceptionHandler.class, SecurityConfig.class})
 @ActiveProfiles("test")
 @DisplayName("InternalMarketController 내부 시세 API")
@@ -163,10 +160,11 @@ class InternalMarketControllerTest {
   }
 
   @Test
-  @DisplayName("현재가는 하나 · 여럿 모두 받고, 여럿일 때 실패한 종목은 뺀다")
+  @DisplayName("현재가는 하나 · 여럿 모두 받고, 여럿일 때 서비스가 돌려준 종목만 싣는다")
   void prices() throws Exception {
-    given(candleService.getCurrentPrice("AAPL")).willReturn(StockPriceDto.builder().symbol("AAPL").currentPrice(new BigDecimal("230")).build());
-    given(candleService.getCurrentPrice("NOPE")).willThrow(new IllegalStateException("no candle"));
+    StockPriceDto aapl = StockPriceDto.builder().symbol("AAPL").currentPrice(new BigDecimal("230")).build();
+    given(candleService.getCurrentPrice("AAPL")).willReturn(aapl);
+    given(candleService.getCurrentPrices(List.of("aapl", "nope"))).willReturn(Map.of("AAPL", aapl));
 
     service.perform(get(BASE + "/price/AAPL"))
       .andExpect(status().isOk())

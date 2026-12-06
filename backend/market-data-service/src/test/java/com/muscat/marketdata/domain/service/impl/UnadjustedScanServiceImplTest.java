@@ -1,4 +1,4 @@
-package com.muscat.marketdata.domain.service;
+package com.muscat.marketdata.domain.service.impl;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
@@ -7,6 +7,8 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 
 import com.muscat.marketdata.domain.repository.CandleRepository;
+import com.muscat.marketdata.domain.service.UnadjustedScanService;
+import com.muscat.marketdata.domain.service.support.AdminJobStates;
 import java.time.LocalDate;
 import java.util.List;
 import org.junit.jupiter.api.AfterEach;
@@ -21,7 +23,7 @@ import org.springframework.test.util.ReflectionTestUtils;
 
 @ExtendWith(MockitoExtension.class)
 @DisplayName("분할 종목 탐색")
-class UnadjustedScanServiceTest {
+class UnadjustedScanServiceImplTest {
 
   private static final LocalDate FROM = LocalDate.of(2026, 8, 1);
 
@@ -34,7 +36,7 @@ class UnadjustedScanServiceTest {
   @BeforeEach
   void setUp() {
     db = AdminJobStates.database();
-    service = new UnadjustedScanService(candleRepository, AdminJobStates.pod(db));
+    service = new UnadjustedScanServiceImpl(candleRepository, AdminJobStates.pod(db));
     ReflectionTestUtils.setField(service, "self", service);
   }
 
@@ -63,14 +65,14 @@ class UnadjustedScanServiceTest {
     assertThat(service.getLast().getSymbols()).containsExactly("NVDA");
     assertThat(service.isRunning()).isFalse();
 
-    AdminJobStates.pod(db).tryStart(UnadjustedScanService.JOB_NAME);
+    AdminJobStates.pod(db).tryStart(UnadjustedScanServiceImpl.JOB_NAME);
     assertThat(service.start(LocalDate.of(2020, 1, 1))).isFalse();
   }
 
   @Test
   @DisplayName("다른 파드가 돌리는 탐색은 진행 중으로 보이고 이 파드에서 시작하지 않는다")
   void otherPodRunning() {
-    AdminJobStates.pod(db).tryStart(UnadjustedScanService.JOB_NAME);
+    AdminJobStates.pod(db).tryStart(UnadjustedScanServiceImpl.JOB_NAME);
 
     assertThat(service.isRunning()).isTrue();
     assertThat(service.start(FROM)).isFalse();
@@ -81,7 +83,7 @@ class UnadjustedScanServiceTest {
   @DisplayName("다른 파드가 끝낸 탐색 결과가 이 파드에서 보인다")
   void otherPodResultVisible() {
     given(candleRepository.findSymbolsWithSplits(FROM)).willReturn(List.of("AAPL"));
-    UnadjustedScanService otherPod = new UnadjustedScanService(candleRepository, AdminJobStates.pod(db));
+    UnadjustedScanService otherPod = new UnadjustedScanServiceImpl(candleRepository, AdminJobStates.pod(db));
 
     otherPod.scan(FROM);
 

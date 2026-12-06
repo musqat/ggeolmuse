@@ -16,7 +16,7 @@ import com.muscat.marketdata.domain.entity.FxRate;
 import com.muscat.marketdata.domain.port.AssetEventPort;
 import com.muscat.marketdata.domain.repository.AssetRepository;
 import com.muscat.marketdata.domain.repository.FxRateRepository;
-import com.muscat.marketdata.domain.service.TaskRuns;
+import com.muscat.marketdata.domain.service.support.TaskRuns;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.math.BigDecimal;
 import java.time.LocalDate;

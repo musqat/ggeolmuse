@@ -1,4 +1,4 @@
-package com.muscat.marketdata.domain.service;
+package com.muscat.marketdata.domain.service.impl;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
@@ -15,7 +15,10 @@ import com.muscat.marketdata.domain.entity.AdminJobRun;
 import com.muscat.marketdata.domain.entity.FxRate;
 import com.muscat.marketdata.domain.repository.AdminJobRunRepository;
 import com.muscat.marketdata.domain.repository.FxRateRepository;
+import com.muscat.marketdata.domain.service.FxCollectionService;
 import com.muscat.marketdata.domain.service.FxCollectionService.Mode;
+import com.muscat.marketdata.domain.service.support.AdminJobState;
+import com.muscat.marketdata.domain.service.support.AdminJobStates;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -36,7 +39,7 @@ import org.springframework.test.util.ReflectionTestUtils;
 
 @ExtendWith(MockitoExtension.class)
 @DisplayName("관리자 환율 수집")
-class FxCollectionServiceTest {
+class FxCollectionServiceImplTest {
 
   private static final LocalDate START = LocalDate.of(2014, 1, 1);
 
@@ -77,7 +80,7 @@ class FxCollectionServiceTest {
     properties = new MarketDataProperties();
     properties.getFxIngest().setStartDate(START);
     db = AdminJobStates.database();
-    service = new FxCollectionService(collector, fxRateRepository, adminJobRunRepository, properties,
+    service = new FxCollectionServiceImpl(collector, fxRateRepository, adminJobRunRepository, properties,
       AdminJobStates.pod(db));
   }
 
@@ -169,7 +172,7 @@ class FxCollectionServiceTest {
     assertThat(service.start(Mode.MISSING)).isTrue();
     assertThat(service.isRunning()).isFalse();
 
-    AdminJobStates.pod(db).tryStart(FxCollectionService.JOB_NAME);
+    AdminJobStates.pod(db).tryStart(FxCollectionServiceImpl.JOB_NAME);
     assertThat(service.start(Mode.ALL)).isFalse();
   }
 
@@ -178,8 +181,8 @@ class FxCollectionServiceTest {
   void otherPodProgressVisible() {
     given(collector.missingWeekdays(START, today())).willReturn(List.of());
     AdminJobState otherPod = AdminJobStates.pod(db);
-    otherPod.tryStart(FxCollectionService.JOB_NAME);
-    otherPod.save(FxCollectionService.JOB_NAME,
+    otherPod.tryStart(FxCollectionServiceImpl.JOB_NAME);
+    otherPod.save(FxCollectionServiceImpl.JOB_NAME,
       FxCollectionService.Progress.builder().mode(Mode.ALL).total(30).processed(12).build());
 
     FxCollectionService.Status status = service.status();

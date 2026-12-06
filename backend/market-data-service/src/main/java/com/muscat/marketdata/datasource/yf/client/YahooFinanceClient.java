@@ -1,6 +1,6 @@
 package com.muscat.marketdata.datasource.yf.client;
 
-import com.muscat.marketdata.domain.service.CollectionStats;
+import com.muscat.marketdata.domain.service.support.CollectionStats;
 import java.io.BufferedReader;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;

@@ -1,6 +1,7 @@
 package com.muscat.marketdata.api.controller;
 
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.given;
@@ -21,7 +22,6 @@ import com.muscat.marketdata.domain.entity.Asset;
 import com.muscat.marketdata.domain.entity.FxRate;
 import com.muscat.marketdata.domain.service.AssetService;
 import com.muscat.marketdata.domain.service.CandleService;
-import com.muscat.marketdata.domain.service.CurrentPriceLookup;
 import com.muscat.marketdata.domain.service.FxRateService;
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -31,7 +31,6 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
-import org.springframework.context.annotation.Import;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.http.MediaType;
@@ -43,7 +42,6 @@ import org.springframework.test.web.servlet.MockMvc;
 
 // 띄울 클래스를 직접 고름(MarketDataApplication 의 @ComponentScan 이 슬라이스 필터를 덮어씀, 보안은 실제 설정)
 @WebMvcTest(MarketController.class)
-@Import(CurrentPriceLookup.class)
 @ContextConfiguration(classes = {MarketController.class, GlobalExceptionHandler.class, SecurityConfig.class})
 @ActiveProfiles("test")
 @DisplayName("MarketController 공개 시세 API")
@@ -132,7 +130,7 @@ class MarketControllerTest {
     mockMvc.perform(get(BASE + "/prices").param("symbols", symbols))
       .andExpect(status().isBadRequest());
 
-    verify(candleService, never()).getCurrentPrice(anyString());
+    verify(candleService, never()).getCurrentPrices(anyList());
   }
 
   @Test
@@ -146,10 +144,9 @@ class MarketControllerTest {
   }
 
   @Test
-  @DisplayName("여러 종목 현재가는 대문자로 바꿔 조회하고, 실패한 종목은 빼고 돌려준다")
+  @DisplayName("여러 종목 현재가는 서비스가 돌려준 종목만 싣는다")
   void currentPrices() throws Exception {
-    given(candleService.getCurrentPrice("AAPL")).willReturn(price("AAPL", "230"));
-    given(candleService.getCurrentPrice("NOPE")).willThrow(new IllegalStateException("no candle"));
+    given(candleService.getCurrentPrices(List.of("aapl", "NOPE"))).willReturn(Map.of("AAPL", price("AAPL", "230")));
 
     mockMvc.perform(get(BASE + "/prices").param("symbols", "aapl", "NOPE"))
       .andExpect(status().isOk())

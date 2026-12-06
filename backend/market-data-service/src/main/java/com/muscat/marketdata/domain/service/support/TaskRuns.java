@@ -1,4 +1,4 @@
-package com.muscat.marketdata.domain.service;
+package com.muscat.marketdata.domain.service.support;
 
 import io.micrometer.core.instrument.Gauge;
 import io.micrometer.core.instrument.MeterRegistry;

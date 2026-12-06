@@ -13,7 +13,6 @@ import com.muscat.marketdata.domain.dto.DividendDto;
 import com.muscat.marketdata.domain.dto.OHLCPriceDto;
 import com.muscat.marketdata.domain.dto.StockPriceDto;
 import com.muscat.marketdata.domain.service.CandleService;
-import com.muscat.marketdata.domain.service.CurrentPriceLookup;
 import com.muscat.marketdata.domain.service.DividendService;
 import com.muscat.marketdata.domain.service.FxRateService;
 import java.math.BigDecimal;
@@ -25,7 +24,6 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
-import org.springframework.context.annotation.Import;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.ContextConfiguration;
@@ -36,7 +34,6 @@ import org.springframework.test.web.servlet.request.RequestPostProcessor;
 
 // 내부 API 응답이 backend/contracts/market-internal 의 고정 파일과 칸 · 값까지 같은지(부르는 쪽 테스트가 같은 파일을 읽음)
 @WebMvcTest(InternalMarketController.class)
-@Import(CurrentPriceLookup.class)
 @ContextConfiguration(classes = {InternalMarketController.class, GlobalExceptionHandler.class, SecurityConfig.class})
 @ActiveProfiles("test")
 @DisplayName("market-data 내부 API 계약(주는 쪽)")

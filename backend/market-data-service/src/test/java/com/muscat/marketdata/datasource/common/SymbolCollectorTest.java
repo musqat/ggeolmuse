@@ -16,7 +16,7 @@ import com.muscat.marketdata.domain.entity.Asset;
 import com.muscat.marketdata.domain.port.AssetEventPort;
 import com.muscat.marketdata.domain.repository.AssetRepository;
 import com.muscat.marketdata.domain.service.CandleService;
-import com.muscat.marketdata.domain.service.TaskRuns;
+import com.muscat.marketdata.domain.service.support.TaskRuns;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Set;

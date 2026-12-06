@@ -1,4 +1,4 @@
-package com.muscat.marketdata.domain.service;
+package com.muscat.marketdata.domain.service.impl;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
@@ -16,6 +16,8 @@ import com.muscat.marketdata.domain.entity.Asset;
 import com.muscat.marketdata.domain.port.AssetEventPort;
 import com.muscat.marketdata.domain.repository.AdminJobRunRepository;
 import com.muscat.marketdata.domain.repository.AssetRepository;
+import com.muscat.marketdata.domain.service.CandleRefreshService;
+import com.muscat.marketdata.domain.service.support.CandleRefreshAllPublisher;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
@@ -31,7 +33,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 
 @ExtendWith(MockitoExtension.class)
 @DisplayName("관리자 캔들 재수집")
-class CandleRefreshServiceTest {
+class CandleRefreshServiceImplTest {
 
   private static final String JOB = "candle-refresh-all";
 
@@ -40,7 +42,7 @@ class CandleRefreshServiceTest {
   @Mock private AdminJobRunRepository adminJobRunRepository;
   @Mock private CandleRefreshAllPublisher refreshAllPublisher;
 
-  @InjectMocks private CandleRefreshService service;
+  @InjectMocks private CandleRefreshServiceImpl service;
 
   private static Asset asset(String symbol, boolean active) {
     return Asset.builder().symbol(symbol).name(symbol).active(active).build();

@@ -1,4 +1,4 @@
-package com.muscat.marketdata.domain.service;
+package com.muscat.marketdata.domain.service.support;
 
 import com.muscat.marketdata.domain.entity.Asset;
 import com.muscat.marketdata.domain.port.AssetEventPort;

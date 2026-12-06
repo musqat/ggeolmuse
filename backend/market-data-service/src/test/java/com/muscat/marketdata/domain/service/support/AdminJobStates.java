@@ -1,4 +1,4 @@
-package com.muscat.marketdata.domain.service;
+package com.muscat.marketdata.domain.service.support;
 
 import com.muscat.marketdata.support.ScratchPostgres;
 import javax.sql.DataSource;
@@ -7,16 +7,16 @@ import org.springframework.jdbc.datasource.embedded.EmbeddedDatabase;
 import tools.jackson.databind.ObjectMapper;
 
 // 테스트용 관리자 작업 상태: 마이그레이션 SQL 로 만든 Postgres 데이터베이스 하나에 파드마다 상태 객체 하나
-final class AdminJobStates {
+public final class AdminJobStates {
 
   private AdminJobStates() {
   }
 
-  static EmbeddedDatabase database() {
+  public static EmbeddedDatabase database() {
     return ScratchPostgres.create("classpath:db/migration/V15__Create_Admin_Job_State.sql");
   }
 
-  static AdminJobState pod(DataSource dataSource) {
+  public static AdminJobState pod(DataSource dataSource) {
     return new AdminJobState(new JdbcTemplate(dataSource), new ObjectMapper());
   }
 }

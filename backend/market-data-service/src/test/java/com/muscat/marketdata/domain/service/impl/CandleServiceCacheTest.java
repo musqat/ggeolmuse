@@ -14,7 +14,8 @@ import com.muscat.marketdata.domain.repository.AssetRepository;
 import com.muscat.marketdata.domain.repository.CandleRepository;
 import com.muscat.marketdata.domain.repository.DividendRepository;
 import com.muscat.marketdata.domain.service.CandleService;
-import com.muscat.marketdata.domain.service.DividendYieldOrder;
+import com.muscat.marketdata.domain.service.support.CurrentPriceReader;
+import com.muscat.marketdata.domain.service.support.DividendYieldOrder;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
@@ -62,10 +63,16 @@ class CandleServiceCacheTest {
     }
 
     @Bean
+    CurrentPriceReader currentPriceReader(CandleRepository candleRepository, AssetRepository assetRepository) {
+      return new CurrentPriceReader(candleRepository, assetRepository, new MarketDataProperties());
+    }
+
+    @Bean
     CandleService candleService(CandleRepository candleRepository, AssetRepository assetRepository,
-                                DividendYieldOrder dividendYieldOrder, CacheManager cacheManager) {
+                                DividendYieldOrder dividendYieldOrder, CacheManager cacheManager,
+                                CurrentPriceReader currentPriceReader) {
       return new CandleServiceImpl(candleRepository, assetRepository, mock(DividendRepository.class),
-        new MarketDataProperties(), dividendYieldOrder, cacheManager);
+        new MarketDataProperties(), dividendYieldOrder, cacheManager, currentPriceReader);
     }
   }
 

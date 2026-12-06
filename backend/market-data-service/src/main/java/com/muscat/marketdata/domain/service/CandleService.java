@@ -7,6 +7,7 @@ import com.muscat.marketdata.domain.dto.StockPriceDto;
 import java.time.LocalDate;
 import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 
@@ -31,6 +32,9 @@ public interface CandleService {
 
   // 최신 캔들과 전일 대비 변화율
   StockPriceDto getCurrentPrice(String symbol);
+
+  // 여러 종목 현재가(못 받은 종목은 빠짐)
+  Map<String, StockPriceDto> getCurrentPrices(List<String> symbols);
 
   List<OHLCPriceDto> getMultipleOHLCPrices(List<String> symbols, LocalDate startDate,
                                            LocalDate endDate);

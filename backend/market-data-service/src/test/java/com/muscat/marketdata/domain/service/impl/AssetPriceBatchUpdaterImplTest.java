@@ -1,4 +1,4 @@
-package com.muscat.marketdata.domain.service;
+package com.muscat.marketdata.domain.service.impl;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.BDDMockito.given;
@@ -8,6 +8,7 @@ import static org.mockito.Mockito.verify;
 import com.muscat.marketdata.common.enums.response.MarketDataResponse;
 import com.muscat.marketdata.common.exception.MarketDataException;
 import com.muscat.marketdata.domain.entity.Asset;
+import com.muscat.marketdata.domain.service.AssetService;
 import java.util.List;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -18,11 +19,11 @@ import org.mockito.junit.jupiter.MockitoExtension;
 
 @ExtendWith(MockitoExtension.class)
 @DisplayName("전체 종목 가격 갱신")
-class AssetPriceBatchUpdaterTest {
+class AssetPriceBatchUpdaterImplTest {
 
   @Mock private AssetService assetService;
 
-  @InjectMocks private AssetPriceBatchUpdater updater;
+  @InjectMocks private AssetPriceBatchUpdaterImpl updater;
 
   private static Asset asset(String symbol) {
     return Asset.builder().symbol(symbol).name(symbol).build();

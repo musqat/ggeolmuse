@@ -8,7 +8,6 @@ import com.muscat.marketdata.domain.dto.OHLCPriceDto;
 import com.muscat.marketdata.domain.dto.SplitDto;
 import com.muscat.marketdata.domain.dto.StockPriceDto;
 import com.muscat.marketdata.domain.service.CandleService;
-import com.muscat.marketdata.domain.service.CurrentPriceLookup;
 import com.muscat.marketdata.domain.service.DividendService;
 import com.muscat.marketdata.domain.service.FxRateService;
 import jakarta.validation.constraints.NotBlank;
@@ -47,7 +46,6 @@ public class InternalMarketController {
   private final CandleService candleService;
   private final DividendService dividendService;
   private final FxRateService fxRateService;
-  private final CurrentPriceLookup currentPriceLookup;
 
   @GetMapping("/ohlc/{symbol}")
   public ResponseEntity<OHLCPriceDto> getOHLCPrice(
@@ -99,7 +97,7 @@ public class InternalMarketController {
     @RequestParam("symbols") List<String> symbols) {
     log.debug("내부 다중 현재가 조회 요청: symbols={}", symbols);
 
-    return ResponseEntity.status(HttpStatus.OK).body(currentPriceLookup.findAll(symbols));
+    return ResponseEntity.status(HttpStatus.OK).body(candleService.getCurrentPrices(symbols));
   }
 
   @GetMapping("/fx/{date}")

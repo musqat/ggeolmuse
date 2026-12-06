@@ -1,4 +1,4 @@
-package com.muscat.marketdata.domain.service;
+package com.muscat.marketdata.domain.service.impl;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -15,6 +15,9 @@ import com.muscat.marketdata.domain.entity.Asset;
 import com.muscat.marketdata.domain.entity.Candle;
 import com.muscat.marketdata.domain.repository.AssetRepository;
 import com.muscat.marketdata.domain.repository.CandleRepository;
+import com.muscat.marketdata.domain.service.CandleService;
+import com.muscat.marketdata.domain.service.CandleUpdateService;
+import com.muscat.marketdata.domain.service.DataCollectionService;
 import com.muscat.messaging.event.AssetCreatedEvent;
 import java.time.LocalDate;
 import java.util.List;
@@ -26,7 +29,7 @@ import org.springframework.data.domain.PageRequest;
 
 // 종목 생성 이벤트 하나를 받아 캔들 · 배당 수집(실패하면 예외가 나서 ack 안 함)
 @DisplayName("종목 하나 수집")
-class DataCollectionServiceTest {
+class DataCollectionServiceImplTest {
 
   private static final LocalDate FROM = LocalDate.of(2024, 1, 1);
   private static final LocalDate TO = LocalDate.of(2024, 3, 31);
@@ -37,7 +40,7 @@ class DataCollectionServiceTest {
   private final MarketDataProperties properties = new MarketDataProperties();
   private final CandleService candleService = mock(CandleService.class);
   private final DataCollectionService service =
-    new DataCollectionService(updateService, assetRepository, candleRepository, properties, candleService);
+    new DataCollectionServiceImpl(updateService, assetRepository, candleRepository, properties, candleService);
 
   private static AssetCreatedEvent event(boolean includeDividends) {
     return AssetCreatedEvent.builder().symbol("AAPL").fromDate(FROM).toDate(TO).collectData(true)

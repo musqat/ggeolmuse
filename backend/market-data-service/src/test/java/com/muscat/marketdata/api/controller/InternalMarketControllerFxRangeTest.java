@@ -7,7 +7,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.muscat.commonlib.dto.FxRateRangeDto;
 import com.muscat.marketdata.domain.service.CandleService;
-import com.muscat.marketdata.domain.service.CurrentPriceLookup;
 import com.muscat.marketdata.domain.service.DividendService;
 import com.muscat.marketdata.domain.service.FxRateService;
 import java.math.BigDecimal;
@@ -35,9 +34,6 @@ class InternalMarketControllerFxRangeTest {
 
   @Mock
   private FxRateService fxRateService;
-
-  @Mock
-  private CurrentPriceLookup currentPriceLookup;
 
   @InjectMocks
   private InternalMarketController controller;

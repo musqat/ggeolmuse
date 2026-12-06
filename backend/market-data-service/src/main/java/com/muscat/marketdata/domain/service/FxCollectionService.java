@@ -1,56 +1,23 @@
 package com.muscat.marketdata.domain.service;
 
-import com.muscat.marketdata.config.MarketDataProperties;
-import com.muscat.marketdata.datasource.common.FxDataCollector;
-import com.muscat.marketdata.domain.entity.AdminJobRun;
-import com.muscat.marketdata.domain.entity.FxRate;
-import com.muscat.marketdata.domain.repository.AdminJobRunRepository;
-import com.muscat.marketdata.domain.repository.FxRateRepository;
+
 import java.time.LocalDate;
 import java.time.LocalDateTime;
-import java.time.ZoneId;
 import java.util.List;
-import java.util.Optional;
 import lombok.Builder;
 import lombok.Getter;
-import lombok.RequiredArgsConstructor;
 import lombok.extern.jackson.Jacksonized;
-import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.context.annotation.Lazy;
-import org.springframework.scheduling.annotation.Async;
-import org.springframework.stereotype.Service;
 
 // 관리자 환율 수집(빠진 날 채우기 · 전체 받기, 최근 날부터, 백그라운드로 하나만 실행 · 진행과 마지막 결과는 파드 사이 공유)
-@Slf4j
-@Service
-@RequiredArgsConstructor
-public class FxCollectionService {
+public interface FxCollectionService {
 
-  static final String JOB_NAME = "fx-collect";
-  // 원천이 이만큼 연속으로 값을 안 주면 멈춤(설 · 추석 연휴보다 길게)
-  static final int MAX_CONSECUTIVE_FAILURES = 10;
-  private static final int RECENT_MISSING = 10;
-  private static final ZoneId KST = ZoneId.of("Asia/Seoul");
-
-  private final FxDataCollector collector;
-  private final FxRateRepository fxRateRepository;
-  private final AdminJobRunRepository adminJobRunRepository;
-  private final MarketDataProperties properties;
-  private final AdminJobState jobState;
-
-  // self-injection(같은 빈에서 직접 부르면 @Async 프록시를 안 탐)
-  @Lazy
-  @Autowired
-  private FxCollectionService self;
-
-  public enum Mode {MISSING, ALL}
+  enum Mode {MISSING, ALL}
 
   // 진행 중이거나 마지막 실행(상태 행이 없으면 기록 테이블의 끝난 시각 · 채운 수만)
   @Getter
   @Builder(toBuilder = true)
   @Jacksonized
-  public static class Progress {
+  class Progress {
     private final Mode mode;
     private final LocalDateTime startedAt;
     private final LocalDateTime finishedAt;
@@ -63,91 +30,16 @@ public class FxCollectionService {
   }
 
   // 빈 날 수 · 최근 빈 날 · 진행
-  public record Status(int missingCount, List<LocalDate> missingDates, boolean running, Progress progress) {
+  record Status(int missingCount, List<LocalDate> missingDates, boolean running, Progress progress) {
   }
 
-  /** 이미 돌고 있으면 false */
-  public boolean start(Mode mode) {
-    if (!jobState.tryStart(JOB_NAME)) {
-      return false;
-    }
-    self.collect(mode);
-    return true;
-  }
+  boolean start(Mode mode);
 
-  @Async
-  public void collect(Mode mode) {
-    Progress current = Progress.builder().mode(mode).startedAt(LocalDateTime.now(KST)).build();
-    jobState.save(JOB_NAME, current);
-    try {
-      LocalDate today = LocalDate.now(KST);
-      LocalDate start = properties.getFxIngest().getStartDate();
-      List<LocalDate> dates = mode == Mode.MISSING
-        ? collector.missingWeekdays(start, today)
-        : FxDataCollector.weekdays(start, today);
-      current = current.toBuilder().total(dates.size()).build();
-      jobState.save(JOB_NAME, current);
-      log.info("[환율수집] 관리자 {} 시작: {}일", mode, dates.size());
+  void collect(Mode mode);
 
-      int consecutiveFailures = 0;
-      for (LocalDate date : dates.reversed()) {
-        boolean filled = fetchAndSave(date);
-        consecutiveFailures = filled ? 0 : consecutiveFailures + 1;
-        current = current.toBuilder()
-          .processed(current.getProcessed() + 1)
-          .filled(current.getFilled() + (filled ? 1 : 0))
-          .failed(current.getFailed() + (filled ? 0 : 1))
-          .lastDate(date)
-          .build();
-        if (consecutiveFailures >= MAX_CONSECUTIVE_FAILURES) {
-          current = current.toBuilder().stoppedReason(String.format(
-            "원천이 연속 %d 영업일 환율을 주지 않아 멈춤(마지막 처리일 %s)", MAX_CONSECUTIVE_FAILURES, date)).build();
-          log.warn("[환율수집] 관리자 {} 멈춤: {}", mode, current.getStoppedReason());
-          break;
-        }
-        jobState.save(JOB_NAME, current);
-      }
+  boolean isRunning();
 
-      current = current.toBuilder().finishedAt(LocalDateTime.now(KST)).build();
-      adminJobRunRepository.save(new AdminJobRun(JOB_NAME, current.getFinishedAt(), current.getFilled()));
-      log.info("[환율수집] 관리자 {} 끝: 처리 {} · 채움 {} · 실패 {}",
-        mode, current.getProcessed(), current.getFilled(), current.getFailed());
-    } catch (Exception e) {
-      log.error("[환율수집] 관리자 {} 실패", mode, e);
-      current = current.toBuilder().finishedAt(LocalDateTime.now(KST)).stoppedReason(e.getMessage()).build();
-    } finally {
-      jobState.finish(JOB_NAME, current);
-    }
-  }
+  Progress lastProgress();
 
-  // 그 날짜 환율을 받아 저장(받으면 true)
-  private boolean fetchAndSave(LocalDate date) {
-    try {
-      Optional<FxRate> rate = collector.collectSingleDate(date, true);
-      rate.ifPresent(fxRateRepository::save);
-      return rate.isPresent();
-    } catch (Exception e) {
-      log.debug("[환율수집] 못 받음: date={}, error={}", date, e.getMessage());
-      return false;
-    }
-  }
-
-  public boolean isRunning() {
-    return jobState.isRunning(JOB_NAME);
-  }
-
-  public Progress lastProgress() {
-    return jobState.detail(JOB_NAME, Progress.class).orElse(null);
-  }
-
-  public Status status() {
-    List<LocalDate> missing = collector.missingWeekdays(properties.getFxIngest().getStartDate(), LocalDate.now(KST));
-    Progress last = lastProgress();
-    if (last == null) {
-      last = adminJobRunRepository.findById(JOB_NAME)
-        .map(run -> Progress.builder().finishedAt(run.getLastRunAt()).filled(run.getPublished()).build())
-        .orElse(null);
-    }
-    return new Status(missing.size(), missing.reversed().stream().limit(RECENT_MISSING).toList(), isRunning(), last);
-  }
+  Status status();
 }

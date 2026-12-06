@@ -14,7 +14,8 @@ import com.muscat.marketdata.domain.model.DividendYieldRule;
 import com.muscat.marketdata.domain.repository.AssetRepository;
 import com.muscat.marketdata.domain.repository.CandleRepository;
 import com.muscat.marketdata.domain.repository.DividendRepository;
-import com.muscat.marketdata.domain.service.DividendYieldOrder;
+import com.muscat.marketdata.domain.service.support.CurrentPriceReader;
+import com.muscat.marketdata.domain.service.support.DividendYieldOrder;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -70,6 +71,8 @@ class CandleServiceImplTest {
 
   @BeforeEach
   void setUp() {
+    ReflectionTestUtils.setField(candleService, "currentPriceReader",
+      new CurrentPriceReader(candleRepository, assetRepository, properties));
     testCandle = Candle.builder()
       .symbol(TEST_SYMBOL)
       .date(TEST_DATE)
@@ -468,6 +471,18 @@ class CandleServiceImplTest {
       // then
       assertThat(result.isAvailable()).isTrue();
       verify(candleRepository).findLatestBySymbol("AAPL");
+    }
+
+    @Test
+    @DisplayName("여러 종목 현재가는 대문자로 바꿔 조회하고, 실패한 종목은 빼고 돌려준다")
+    void getCurrentPrices_SkipsFailedSymbols() {
+      given(candleRepository.findLatestBySymbol("AAPL")).willReturn(Optional.of(testCandle));
+      given(candleRepository.findLatestBySymbol("NOPE")).willThrow(new IllegalStateException("db down"));
+
+      Map<String, StockPriceDto> result = candleService.getCurrentPrices(List.of("aapl", "nope"));
+
+      assertThat(result).containsOnlyKeys("AAPL");
+      assertThat(result.get("AAPL").getCurrentPrice()).isEqualByComparingTo(TEST_CLOSE);
     }
   }
 
