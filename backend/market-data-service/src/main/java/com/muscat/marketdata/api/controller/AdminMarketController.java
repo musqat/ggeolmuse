@@ -23,6 +23,7 @@ import com.muscat.marketdata.domain.service.AssetService;
 import com.muscat.marketdata.domain.service.CandleRefreshService;
 import com.muscat.marketdata.domain.service.FxCollectionService;
 import com.muscat.marketdata.domain.service.UnadjustedScanService;
+import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
@@ -104,7 +105,7 @@ public class AdminMarketController {
 
   // 이름이 비면 공급원에서 채움
   @PostMapping("/assets")
-  public ResponseEntity<AssetResponse> createAsset(@RequestBody CreateAssetRequest request) {
+  public ResponseEntity<AssetResponse> createAsset(@Valid @RequestBody CreateAssetRequest request) {
     log.info("심볼 추가 요청: symbol={}, collectData={}", request.getSymbol(), request.isCollectData());
 
     Asset asset = assetService.createAsset(
@@ -127,7 +128,7 @@ public class AdminMarketController {
   @PutMapping("/assets/{symbol}")
   public ResponseEntity<AssetResponse> updateAsset(
     @PathVariable @NotBlank @Pattern(regexp = CommonConstants.SYMBOL_PATTERN) String symbol,
-    @RequestBody UpdateAssetRequest request) {
+    @Valid @RequestBody UpdateAssetRequest request) {
     log.info("종목 이름 수정 요청: symbol={}, name={}", symbol, request.getName());
 
     Asset asset = assetService.updateAssetName(symbol, request.getName());
@@ -153,7 +154,7 @@ public class AdminMarketController {
 
   // 여러 종목을 비활성으로 돌림(soft delete)
   @PostMapping("/assets/bulk-delete")
-  public ResponseEntity<BulkDeleteResponse> bulkDeleteAssets(@RequestBody BulkDeleteRequest request) {
+  public ResponseEntity<BulkDeleteResponse> bulkDeleteAssets(@Valid @RequestBody BulkDeleteRequest request) {
     int size = request.getSymbols() == null ? 0 : request.getSymbols().size();
     log.info("심볼 일괄 삭제 요청: {}개", size);
 
@@ -265,7 +266,7 @@ public class AdminMarketController {
   }
 
   @PostMapping("/candles/refresh")
-  public ResponseEntity<RefreshResponse> refreshCandles(@RequestBody RefreshRequest request) {
+  public ResponseEntity<RefreshResponse> refreshCandles(@Valid @RequestBody RefreshRequest request) {
     CandleRefreshService.RefreshResult result = candleRefreshService.refresh(request.getSymbols(), request.getFrom());
     return ResponseEntity.ok(RefreshResponse.builder()
       .requested(result.requested())

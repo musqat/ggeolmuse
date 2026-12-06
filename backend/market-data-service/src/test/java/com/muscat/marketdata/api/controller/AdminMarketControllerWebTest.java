@@ -44,6 +44,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -53,6 +54,7 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
@@ -318,6 +320,54 @@ class AdminMarketControllerWebTest {
       asAdminJson(post(BASE + "/assets/bulk-delete"), "{}")
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.requested").value(0));
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @ValueSource(strings = {
+      "{}",
+      "{\"symbol\":\"  \"}",
+      "{\"symbol\":\"AA PL\"}",
+      "{\"symbol\":\"ABCDEFGHIJKLMNOPQ\"}",
+      "{\"symbol\":\"AAPL\",\"country\":\"KORE\"}",
+      "{\"symbol\":\"AAPL\",\"currency\":\"DOLLAR\"}",
+      "{\"symbol\":\"AAPL\",\"assetType\":\"EQUITY-EQUITY-EQUITY\"}",
+      "{\"symbol\":\"AAPL\",\"fromDate\":\"2024-01-02\",\"toDate\":\"2024-01-01\"}"})
+    @DisplayName("종목 추가 본문의 종목 코드가 없거나 형식 밖이거나, 나라 · 통화 · 종류가 칸 길이를 넘거나, 기간이 거꾸로면 400 이고 서비스까지 가지 않는다")
+    void createAsset_Invalid(String body) throws Exception {
+      asAdminJson(post(BASE + "/assets"), body).andExpect(status().isBadRequest());
+
+      verifyNoInteractions(assetService);
+    }
+
+    @Test
+    @DisplayName("종목 추가 · 이름 수정의 이름이 256자를 넘으면 400 이고 서비스까지 가지 않는다")
+    void nameTooLong() throws Exception {
+      String name = "a".repeat(257);
+
+      asAdminJson(post(BASE + "/assets"), "{\"symbol\":\"AAPL\",\"name\":\"" + name + "\"}")
+        .andExpect(status().isBadRequest());
+      asAdminJson(put(BASE + "/assets/AAPL"), "{\"name\":\"" + name + "\"}").andExpect(status().isBadRequest());
+
+      verifyNoInteractions(assetService);
+    }
+
+    @Test
+    @DisplayName("일괄 삭제 · 재수집 목록에 빈 종목 코드가 있으면 400 이고 서비스까지 가지 않는다")
+    void blankSymbolInList() throws Exception {
+      asAdminJson(post(BASE + "/assets/bulk-delete"), "{\"symbols\":[\"AAPL\",null]}").andExpect(status().isBadRequest());
+      asAdminJson(post(BASE + "/candles/refresh"), "{\"symbols\":[\"AAPL\",\" \"]}").andExpect(status().isBadRequest());
+
+      verifyNoInteractions(assetService, candleRefreshService);
+    }
+
+    @Test
+    @DisplayName("재수집 종목이 한 번에 200개를 넘으면 400 이고 서비스까지 가지 않는다")
+    void refreshTooMany() throws Exception {
+      String symbols = String.join(",", Collections.nCopies(201, "\"AAPL\""));
+
+      asAdminJson(post(BASE + "/candles/refresh"), "{\"symbols\":[" + symbols + "]}").andExpect(status().isBadRequest());
+
+      verifyNoInteractions(candleRefreshService);
     }
   }
 
