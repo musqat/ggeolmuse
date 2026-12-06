@@ -1,4 +1,4 @@
-package com.muscat.user.common.logging;
+package com.muscat.user.domain.account.service;
 
 import com.muscat.user.domain.account.dto.response.ExchangeCalculationResult;
 import com.muscat.user.domain.account.entity.Account;
@@ -10,7 +10,7 @@ import org.springframework.stereotype.Component;
 
 @Component
 @Slf4j
-public class UserLogger {
+public class AccountLogger {
 
   private static final org.slf4j.Logger USER_TX_LOG = LoggerFactory.getLogger("USER_TRANSACTION");
   private static final org.slf4j.Logger USER_AUDIT_LOG = LoggerFactory.getLogger("USER_AUDIT");

@@ -9,8 +9,8 @@ import static org.mockito.Mockito.verify;
 
 import com.muscat.user.config.ShedLockConfig;
 import com.muscat.user.domain.user.entity.UserDeletion;
+import com.muscat.user.domain.user.port.UserEventPort;
 import com.muscat.user.domain.user.repository.UserDeletionRepository;
-import com.muscat.user.infra.kafka.UserEventProducer;
 import java.time.Clock;
 import java.time.LocalDateTime;
 import java.util.List;
@@ -54,7 +54,7 @@ class UserDeletionLockTest {
   private UserDeletionRepository userDeletionRepository;
 
   @MockitoBean
-  private UserEventProducer userEventProducer;
+  private UserEventPort userEventPort;
 
   @MockitoBean
   private KeycloakService keycloakService;

@@ -17,13 +17,13 @@ import com.muscat.user.domain.account.dto.request.CreateAccountRequestDto;
 import com.muscat.user.domain.account.dto.response.BalanceResponseDto;
 import com.muscat.user.domain.account.entity.Account;
 import com.muscat.user.domain.account.entity.AccountHistory;
+import com.muscat.user.domain.account.port.AccountEventPort;
+import com.muscat.user.domain.account.port.MarketDataPort;
 import com.muscat.user.domain.account.repository.AccountHistoryRepository;
 import com.muscat.user.domain.account.repository.AccountRepository;
 import com.muscat.user.domain.account.repository.IdempotencyRecordRepository;
 import com.muscat.user.domain.user.entity.User;
 import com.muscat.user.domain.user.repository.UserRepository;
-import com.muscat.user.infra.client.MarketDataServiceClientWrapper;
-import com.muscat.user.infra.kafka.AccountEventProducer;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -63,10 +63,10 @@ class AccountServiceIntegrationTest {
   private IdempotencyRecordRepository idempotencyRecordRepository;
 
   @MockitoBean
-  private MarketDataServiceClientWrapper marketDataServiceClientWrapper;
+  private MarketDataPort marketDataPort;
 
   @MockitoBean
-  private AccountEventProducer accountEventProducer;
+  private AccountEventPort accountEventPort;
 
   @Value("${app.account.initial-krw-amount:1000000}")
   private BigDecimal initialKrwAmount;
@@ -90,13 +90,13 @@ class AccountServiceIntegrationTest {
     testUser = userRepository.save(testUser);
     testUserId = testUser.getId();
 
-    // MarketDataServiceClientWrapper Mock 설정
+    // MarketDataPort Mock 설정
     FxRateDto mockFxRate = new FxRateDto(
       LocalDate.now(),
       TEST_EXCHANGE_RATE,
       "TEST_SOURCE"
     );
-    given(marketDataServiceClientWrapper.getLatestFxRate()).willReturn(mockFxRate);
+    given(marketDataPort.getLatestFxRate()).willReturn(mockFxRate);
   }
 
   @AfterEach
@@ -565,7 +565,7 @@ class AccountServiceIntegrationTest {
       willAnswer(invocation -> {
         inTransaction.add(TransactionSynchronizationManager.isActualTransactionActive());
         return new FxRateDto(LocalDate.now(), TEST_EXCHANGE_RATE, "TEST_SOURCE");
-      }).given(marketDataServiceClientWrapper).getLatestFxRate();
+      }).given(marketDataPort).getLatestFxRate();
 
       accountService.getAccountBalance(account.getId(), testUserId);
 
@@ -579,7 +579,7 @@ class AccountServiceIntegrationTest {
       willAnswer(invocation -> {
         inTransaction.add(TransactionSynchronizationManager.isActualTransactionActive());
         return null;
-      }).given(marketDataServiceClientWrapper).getFxRateRange();
+      }).given(marketDataPort).getFxRateRange();
 
       accountService.exchangeKrwToUsd(account.getId(), testUserId, new BigDecimal("100000"), TEST_EXCHANGE_RATE);
       accountService.exchangeUsdToKrw(account.getId(), testUserId, new BigDecimal("10"), TEST_EXCHANGE_RATE);
@@ -595,7 +595,7 @@ class AccountServiceIntegrationTest {
       willAnswer(invocation -> {
         inTransaction.add(TransactionSynchronizationManager.isActualTransactionActive());
         return new FxRateDto(LocalDate.now(), TEST_EXCHANGE_RATE, "TEST_SOURCE");
-      }).given(marketDataServiceClientWrapper).getLatestFxRate();
+      }).given(marketDataPort).getLatestFxRate();
 
       accountService.getCurrentExchangeRate();
 
@@ -657,7 +657,7 @@ class AccountServiceIntegrationTest {
       assertThat(accountRepository.findById(account.getId()).orElseThrow().getBalanceUsd())
         .isEqualByComparingTo(usdAfterFirst);
       assertThat(krwOf(account)).isEqualByComparingTo(initialKrwAmount.subtract(new BigDecimal("100000")));
-      verify(marketDataServiceClientWrapper, times(1)).getFxRateRange();
+      verify(marketDataPort, times(1)).getFxRateRange();
     }
 
     @Test

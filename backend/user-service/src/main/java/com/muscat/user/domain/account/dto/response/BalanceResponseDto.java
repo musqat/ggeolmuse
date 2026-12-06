@@ -1,7 +1,7 @@
 package com.muscat.user.domain.account.dto.response;
 
-import com.muscat.user.common.util.AccountCalculatorUtil;
 import com.muscat.user.domain.account.entity.Account;
+import com.muscat.user.domain.account.service.AccountCalculator;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.math.BigDecimal;
 
@@ -40,7 +40,7 @@ public record BalanceResponseDto(
 ) {
 
   public static BalanceResponseDto of(Account account, BigDecimal currentRate,
-                                      AccountCalculatorUtil calculator) {
+                                      AccountCalculator calculator) {
     return new BalanceResponseDto(
       account.getAccountName(),
       account.getAccountNumber(),

@@ -16,10 +16,10 @@ import com.muscat.user.common.enums.type.SettlementStatus;
 import com.muscat.user.common.exception.AccountException;
 import com.muscat.user.common.exception.UserException;
 import com.muscat.user.domain.account.entity.TradeSettlement;
+import com.muscat.user.domain.account.port.TradeRejectedPort;
+import com.muscat.user.domain.account.port.TradeSettledPort;
 import com.muscat.user.domain.account.repository.TradeSettlementRepository;
 import com.muscat.user.domain.account.service.AccountService;
-import com.muscat.user.infra.kafka.TradeRejectedEventProducer;
-import com.muscat.user.infra.kafka.TradeSettledEventProducer;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.Optional;
@@ -44,10 +44,10 @@ class TradeSettlementServiceImplTest {
   private TradeSettlementRepository tradeSettlementRepository;
 
   @Mock
-  private TradeRejectedEventProducer tradeRejectedEventProducer;
+  private TradeRejectedPort tradeRejectedPort;
 
   @Mock
-  private TradeSettledEventProducer tradeSettledEventProducer;
+  private TradeSettledPort tradeSettledPort;
 
   @Mock
   private PlatformTransactionManager transactionManager;
@@ -65,7 +65,7 @@ class TradeSettlementServiceImplTest {
   @BeforeEach
   void setUp() {
     service = new TradeSettlementServiceImpl(accountService, tradeSettlementRepository,
-      tradeRejectedEventProducer, tradeSettledEventProducer, transactionManager);
+      tradeRejectedPort, tradeSettledPort, transactionManager);
   }
 
   @Test
@@ -79,7 +79,7 @@ class TradeSettlementServiceImplTest {
     assertThat(saved.getValue().getTradeId()).isEqualTo(7L);
     assertThat(saved.getValue().getAccountId()).isEqualTo(20L);
     assertThat(saved.getValue().getStatus()).isEqualTo(SettlementStatus.APPLIED);
-    verify(tradeSettledEventProducer).publish(event);
+    verify(tradeSettledPort).publish(event);
   }
 
   @Test
@@ -87,10 +87,10 @@ class TradeSettlementServiceImplTest {
   void settle_NewTrade_PublishesAfterCommit() {
     service.settle(event);
 
-    InOrder order = inOrder(tradeSettlementRepository, transactionManager, tradeSettledEventProducer);
+    InOrder order = inOrder(tradeSettlementRepository, transactionManager, tradeSettledPort);
     order.verify(tradeSettlementRepository).saveAndFlush(any());
     order.verify(transactionManager).commit(any());
-    order.verify(tradeSettledEventProducer).publish(event);
+    order.verify(tradeSettledPort).publish(event);
   }
 
   @Test
@@ -103,8 +103,8 @@ class TradeSettlementServiceImplTest {
 
     verify(accountService, never()).processTradeEvent(any());
     verify(tradeSettlementRepository, never()).saveAndFlush(any());
-    verify(tradeSettledEventProducer).publish(event);
-    verify(tradeRejectedEventProducer, never()).publish(any(), any(), any());
+    verify(tradeSettledPort).publish(event);
+    verify(tradeRejectedPort, never()).publish(any(), any(), any());
   }
 
   @Test
@@ -117,9 +117,9 @@ class TradeSettlementServiceImplTest {
 
     verify(accountService, never()).processTradeEvent(any());
     verify(tradeSettlementRepository, never()).saveAndFlush(any());
-    verify(tradeRejectedEventProducer)
+    verify(tradeRejectedPort)
       .publish(event, "INSUFFICIENT_USD_BALANCE", AccountResponse.INSUFFICIENT_USD_BALANCE.getMessage());
-    verify(tradeSettledEventProducer, never()).publish(any());
+    verify(tradeSettledPort, never()).publish(any());
   }
 
   @Test
@@ -130,7 +130,7 @@ class TradeSettlementServiceImplTest {
 
     service.settle(event);
 
-    verify(tradeRejectedEventProducer).publish(event, "RETIRED_REASON", "RETIRED_REASON");
+    verify(tradeRejectedPort).publish(event, "RETIRED_REASON", "RETIRED_REASON");
   }
 
   @Test
@@ -140,22 +140,22 @@ class TradeSettlementServiceImplTest {
 
     assertThatThrownBy(() -> service.settle(event)).isInstanceOf(IllegalStateException.class);
     verify(tradeSettlementRepository, never()).saveAndFlush(any());
-    verify(tradeRejectedEventProducer, never()).publish(any(), any(), any());
-    verify(tradeSettledEventProducer, never()).publish(any());
+    verify(tradeRejectedPort, never()).publish(any(), any(), any());
+    verify(tradeSettledPort, never()).publish(any());
   }
 
   @Test
   @DisplayName("정산됨 발행이 실패해도 APPLIED 는 커밋돼 있고 예외가 나서 이벤트를 다시 받는다")
   void settle_PublishSettledFails_Throws() {
     willThrow(new UserException(UserResponse.EVENT_PUBLISH_FAILED))
-      .given(tradeSettledEventProducer).publish(event);
+      .given(tradeSettledPort).publish(event);
 
     assertThatThrownBy(() -> service.settle(event))
       .isInstanceOf(UserException.class)
       .hasFieldOrPropertyWithValue("errorCode", "EVENT_PUBLISH_FAILED");
     verify(transactionManager).commit(any());
     verify(transactionManager, never()).rollback(any());
-    verify(tradeRejectedEventProducer, never()).publish(any(), any(), any());
+    verify(tradeRejectedPort, never()).publish(any(), any(), any());
   }
 
   @Test
@@ -170,9 +170,9 @@ class TradeSettlementServiceImplTest {
     verify(tradeSettlementRepository).saveAndFlush(saved.capture());
     assertThat(saved.getValue().getStatus()).isEqualTo(SettlementStatus.REJECTED);
     assertThat(saved.getValue().getReasonCode()).isEqualTo("INSUFFICIENT_USD_BALANCE");
-    verify(tradeRejectedEventProducer)
+    verify(tradeRejectedPort)
       .publish(event, "INSUFFICIENT_USD_BALANCE", AccountResponse.INSUFFICIENT_USD_BALANCE.getMessage());
-    verify(tradeSettledEventProducer, never()).publish(any());
+    verify(tradeSettledPort, never()).publish(any());
   }
 
   @Test
@@ -183,10 +183,10 @@ class TradeSettlementServiceImplTest {
 
     service.settle(event);
 
-    InOrder order = inOrder(tradeSettlementRepository, transactionManager, tradeRejectedEventProducer);
+    InOrder order = inOrder(tradeSettlementRepository, transactionManager, tradeRejectedPort);
     order.verify(tradeSettlementRepository).saveAndFlush(any());
     order.verify(transactionManager).commit(any());
-    order.verify(tradeRejectedEventProducer).publish(any(), any(), any());
+    order.verify(tradeRejectedPort).publish(any(), any(), any());
   }
 
   @Test
@@ -196,7 +196,7 @@ class TradeSettlementServiceImplTest {
       .given(accountService).processTradeEvent(event);
 
     assertThatThrownBy(() -> service.settle(event)).isInstanceOf(AccountException.class);
-    verify(tradeRejectedEventProducer, never()).publish(any(), any(), any());
+    verify(tradeRejectedPort, never()).publish(any(), any(), any());
   }
 
   @Test
@@ -205,7 +205,7 @@ class TradeSettlementServiceImplTest {
     willThrow(new AccountException(AccountResponse.INSUFFICIENT_USD_BALANCE))
       .given(accountService).processTradeEvent(event);
     willThrow(new IllegalStateException("broker down"))
-      .given(tradeRejectedEventProducer).publish(any(), any(), any());
+      .given(tradeRejectedPort).publish(any(), any(), any());
 
     assertThatThrownBy(() -> service.settle(event)).isInstanceOf(IllegalStateException.class);
     verify(transactionManager).commit(any());

@@ -75,7 +75,7 @@ class UserAdminServiceImplTest {
   private com.muscat.user.common.util.RateLimitService rateLimitService;
 
   @Mock
-  private com.muscat.user.infra.kafka.AccountEventProducer accountEventProducer;
+  private com.muscat.user.domain.account.port.AccountEventPort accountEventPort;
 
   @Mock
   private com.muscat.user.domain.user.service.UserDeletionCleaner userDeletionCleaner;

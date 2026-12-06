@@ -1,8 +1,8 @@
 package com.muscat.user.domain.user.service;
 
 import com.muscat.user.domain.user.entity.UserDeletion;
+import com.muscat.user.domain.user.port.UserEventPort;
 import com.muscat.user.domain.user.repository.UserDeletionRepository;
-import com.muscat.user.infra.kafka.UserEventProducer;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.LocalDateTime;
@@ -36,7 +36,7 @@ public class UserDeletionCleaner {
   static final Duration CLEAN_UP_LOCK_AT_MOST = Duration.ofMinutes(5);
 
   private final UserDeletionRepository userDeletionRepository;
-  private final UserEventProducer userEventProducer;
+  private final UserEventPort userEventPort;
   private final KeycloakService keycloakService;
   private final Clock clock;
   private final LockProvider lockProvider;
@@ -103,7 +103,7 @@ public class UserDeletionCleaner {
     String keycloakId = deletion.getKeycloakId();
     if (deletion.getEventPublishedAt() == null) {
       try {
-        userEventProducer.publishUserDeleted(keycloakId);
+        userEventPort.publishUserDeleted(keycloakId);
         deletion.markEventPublished(LocalDateTime.now(clock));
       } catch (RuntimeException e) {
         log.warn("사용자 삭제 발행 실패 - 다음 정리에서 다시: keycloakId={}, error={}", keycloakId, e.getMessage());

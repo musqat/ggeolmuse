@@ -1,4 +1,4 @@
-package com.muscat.user.common.util;
+package com.muscat.user.domain.account.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -18,11 +18,11 @@ import org.mockito.InjectMocks;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 @ExtendWith(MockitoExtension.class)
-@DisplayName("AccountCalculatorUtil 단위 테스트")
-class AccountCalculatorUtilTest {
+@DisplayName("AccountCalculator 단위 테스트")
+class AccountCalculatorTest {
 
   @InjectMocks
-  private AccountCalculatorUtil accountCalculatorUtil;
+  private AccountCalculator accountCalculator;
 
   private Account testAccount;
   private BigDecimal testExchangeRate;
@@ -52,7 +52,7 @@ class AccountCalculatorUtilTest {
       BigDecimal rate = new BigDecimal("1300");
 
       // when
-      BigDecimal result = accountCalculatorUtil.calculateUsdValueInKrw(account, rate);
+      BigDecimal result = accountCalculator.calculateUsdValueInKrw(account, rate);
 
       // then
       assertThat(result).isEqualByComparingTo(new BigDecimal("1300000"));
@@ -67,7 +67,7 @@ class AccountCalculatorUtilTest {
         .build();
 
       // when
-      BigDecimal result = accountCalculatorUtil.calculateUsdValueInKrw(account, testExchangeRate);
+      BigDecimal result = accountCalculator.calculateUsdValueInKrw(account, testExchangeRate);
 
       // then
       assertThat(result).isEqualByComparingTo(BigDecimal.ZERO);
@@ -80,7 +80,7 @@ class AccountCalculatorUtilTest {
       Account account = Account.builder().build();
 
       // when
-      BigDecimal result = accountCalculatorUtil.calculateUsdValueInKrw(account, testExchangeRate);
+      BigDecimal result = accountCalculator.calculateUsdValueInKrw(account, testExchangeRate);
 
       // then
       assertThat(result).isEqualByComparingTo(BigDecimal.ZERO);
@@ -95,7 +95,7 @@ class AccountCalculatorUtilTest {
         .build();
 
       // when
-      BigDecimal result = accountCalculatorUtil.calculateUsdValueInKrw(account, null);
+      BigDecimal result = accountCalculator.calculateUsdValueInKrw(account, null);
 
       // then
       assertThat(result).isEqualByComparingTo(BigDecimal.ZERO);
@@ -117,7 +117,7 @@ class AccountCalculatorUtilTest {
       BigDecimal rate = new BigDecimal("1300");
 
       // when
-      BigDecimal result = accountCalculatorUtil.calculateTotalValueInKrw(account, rate);
+      BigDecimal result = accountCalculator.calculateTotalValueInKrw(account, rate);
 
       // then - 1,000,000 + (1,000 * 1,300) = 2,300,000
       assertThat(result).isEqualByComparingTo(new BigDecimal("2300000"));
@@ -133,7 +133,7 @@ class AccountCalculatorUtilTest {
         .build();
 
       // when
-      BigDecimal result = accountCalculatorUtil.calculateTotalValueInKrw(account, testExchangeRate);
+      BigDecimal result = accountCalculator.calculateTotalValueInKrw(account, testExchangeRate);
 
       // then
       assertThat(result).isEqualByComparingTo(new BigDecimal("1000000"));
@@ -150,7 +150,7 @@ class AccountCalculatorUtilTest {
       BigDecimal rate = new BigDecimal("1300");
 
       // when
-      BigDecimal result = accountCalculatorUtil.calculateTotalValueInKrw(account, rate);
+      BigDecimal result = accountCalculator.calculateTotalValueInKrw(account, rate);
 
       // then
       assertThat(result).isEqualByComparingTo(new BigDecimal("1300000"));
@@ -171,7 +171,7 @@ class AccountCalculatorUtilTest {
       BigDecimal amount = new BigDecimal("100000");
 
       // when & then - 예외 발생하지 않음
-      accountCalculatorUtil.validateExchangeRequest(account, amount, "KRW");
+      accountCalculator.validateExchangeRequest(account, amount, "KRW");
     }
 
     @Test
@@ -184,7 +184,7 @@ class AccountCalculatorUtilTest {
       BigDecimal amount = new BigDecimal("100");
 
       // when & then - 예외 발생하지 않음
-      accountCalculatorUtil.validateExchangeRequest(account, amount, "USD");
+      accountCalculator.validateExchangeRequest(account, amount, "USD");
     }
 
     @Test
@@ -198,7 +198,7 @@ class AccountCalculatorUtilTest {
 
       // when & then
       assertThatThrownBy(() ->
-        accountCalculatorUtil.validateExchangeRequest(account, amount, "KRW"))
+        accountCalculator.validateExchangeRequest(account, amount, "KRW"))
         .isInstanceOf(BusinessException.class)
         .hasMessageContaining("잔액");
     }
@@ -211,7 +211,7 @@ class AccountCalculatorUtilTest {
 
       // when & then
       assertThatThrownBy(() ->
-        accountCalculatorUtil.validateExchangeRequest(testAccount, negativeAmount, "KRW"))
+        accountCalculator.validateExchangeRequest(testAccount, negativeAmount, "KRW"))
         .isInstanceOf(BusinessException.class);
     }
   }
@@ -228,7 +228,7 @@ class AccountCalculatorUtilTest {
       BigDecimal rate = new BigDecimal("1300");
 
       // when
-      ExchangeCalculationResult result = accountCalculatorUtil.calculateExchangeWithCommission(
+      ExchangeCalculationResult result = accountCalculator.calculateExchangeWithCommission(
         testAccount, amount, "KRW", "USD", rate);
 
       // then
@@ -245,7 +245,7 @@ class AccountCalculatorUtilTest {
       BigDecimal rate = new BigDecimal("1300");
 
       // when
-      ExchangeCalculationResult result = accountCalculatorUtil.calculateExchangeWithCommission(
+      ExchangeCalculationResult result = accountCalculator.calculateExchangeWithCommission(
         testAccount, amount, "USD", "KRW", rate);
 
       // then
@@ -259,7 +259,7 @@ class AccountCalculatorUtilTest {
     void calculateExchange_UnsupportedDirection_ThrowsException() {
       // when & then
       assertThatThrownBy(() ->
-        accountCalculatorUtil.calculateExchangeWithCommission(
+        accountCalculator.calculateExchangeWithCommission(
           testAccount, BigDecimal.TEN, "EUR", "USD", testExchangeRate))
         .isInstanceOf(AccountException.class)
         .extracting("code").isEqualTo(AccountResponse.INVALID_CURRENCY);
@@ -284,7 +284,7 @@ class AccountCalculatorUtilTest {
       BigDecimal newRate = new BigDecimal("1400");
 
       // when
-      BigDecimal newAvgRate = accountCalculatorUtil.calculateNewAverageRate(
+      BigDecimal newAvgRate = accountCalculator.calculateNewAverageRate(
         account, newKrwAmount, newRate);
 
       // then
@@ -306,7 +306,7 @@ class AccountCalculatorUtilTest {
       BigDecimal newRate = new BigDecimal("1400");
 
       // when
-      BigDecimal newAvgRate = accountCalculatorUtil.calculateNewAverageRate(
+      BigDecimal newAvgRate = accountCalculator.calculateNewAverageRate(
         account, newKrwAmount, newRate);
 
       // then
@@ -327,7 +327,7 @@ class AccountCalculatorUtilTest {
       BigDecimal rate = new BigDecimal("1300");
 
       // when
-      BigDecimal avgRate = accountCalculatorUtil.calculateNewAverageRate(
+      BigDecimal avgRate = accountCalculator.calculateNewAverageRate(
         account, krwAmount, rate);
 
       // then
@@ -348,7 +348,7 @@ class AccountCalculatorUtilTest {
         .build();
 
       // when
-      BigDecimal balance = accountCalculatorUtil.getBalanceByCurrency(account, "KRW");
+      BigDecimal balance = accountCalculator.getBalanceByCurrency(account, "KRW");
 
       // then
       assertThat(balance).isEqualByComparingTo(new BigDecimal("1000000"));
@@ -363,7 +363,7 @@ class AccountCalculatorUtilTest {
         .build();
 
       // when
-      BigDecimal balance = accountCalculatorUtil.getBalanceByCurrency(account, "USD");
+      BigDecimal balance = accountCalculator.getBalanceByCurrency(account, "USD");
 
       // then
       assertThat(balance).isEqualByComparingTo(new BigDecimal("1000"));
@@ -378,7 +378,7 @@ class AccountCalculatorUtilTest {
         .build();
 
       // when
-      BigDecimal balance = accountCalculatorUtil.getBalanceByCurrency(account, "krw");
+      BigDecimal balance = accountCalculator.getBalanceByCurrency(account, "krw");
 
       // then
       assertThat(balance).isEqualByComparingTo(new BigDecimal("1000000"));
@@ -389,7 +389,7 @@ class AccountCalculatorUtilTest {
     void getBalanceByCurrency_UnsupportedCurrency_ThrowsException() {
       // when & then
       assertThatThrownBy(() ->
-        accountCalculatorUtil.getBalanceByCurrency(testAccount, "EUR"))
+        accountCalculator.getBalanceByCurrency(testAccount, "EUR"))
         .isInstanceOf(AccountException.class)
         .extracting("code").isEqualTo(AccountResponse.INVALID_CURRENCY);
     }
@@ -401,8 +401,8 @@ class AccountCalculatorUtilTest {
       Account account = Account.builder().build();
 
       // when
-      BigDecimal krwBalance = accountCalculatorUtil.getBalanceByCurrency(account, "KRW");
-      BigDecimal usdBalance = accountCalculatorUtil.getBalanceByCurrency(account, "USD");
+      BigDecimal krwBalance = accountCalculator.getBalanceByCurrency(account, "KRW");
+      BigDecimal usdBalance = accountCalculator.getBalanceByCurrency(account, "USD");
 
       // then
       assertThat(krwBalance).isEqualByComparingTo(BigDecimal.ZERO);

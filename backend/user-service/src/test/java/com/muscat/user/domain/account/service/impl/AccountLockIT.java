@@ -9,6 +9,8 @@ import com.muscat.messaging.event.TradeCompletedEvent;
 import com.muscat.user.common.enums.type.TransactionType;
 import com.muscat.user.domain.account.dto.request.CreateAccountRequestDto;
 import com.muscat.user.domain.account.entity.Account;
+import com.muscat.user.domain.account.port.AccountEventPort;
+import com.muscat.user.domain.account.port.MarketDataPort;
 import com.muscat.user.domain.account.repository.AccountHistoryRepository;
 import com.muscat.user.domain.account.repository.AccountRepository;
 import com.muscat.user.domain.account.repository.DividendSettlementRepository;
@@ -16,8 +18,6 @@ import com.muscat.user.domain.user.entity.User;
 import com.muscat.user.domain.user.repository.UserRepository;
 import com.muscat.user.domain.user.service.KeycloakService;
 import com.muscat.user.domain.user.service.UserService;
-import com.muscat.user.infra.client.MarketDataServiceClientWrapper;
-import com.muscat.user.infra.kafka.AccountEventProducer;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.concurrent.CountDownLatch;
@@ -80,10 +80,10 @@ class AccountLockIT {
   private JdbcTemplate jdbcTemplate;
 
   @MockitoBean
-  private MarketDataServiceClientWrapper marketDataServiceClientWrapper;
+  private MarketDataPort marketDataPort;
 
   @MockitoBean
-  private AccountEventProducer accountEventProducer;
+  private AccountEventPort accountEventPort;
 
   @MockitoBean
   private KeycloakService keycloakService;

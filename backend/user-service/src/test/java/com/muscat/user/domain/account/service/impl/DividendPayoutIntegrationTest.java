@@ -10,14 +10,14 @@ import com.muscat.user.domain.account.dto.request.CreateAccountRequestDto;
 import com.muscat.user.domain.account.entity.Account;
 import com.muscat.user.domain.account.entity.AccountHistory;
 import com.muscat.user.domain.account.entity.DividendSettlement;
+import com.muscat.user.domain.account.port.AccountEventPort;
+import com.muscat.user.domain.account.port.MarketDataPort;
+import com.muscat.user.domain.account.port.TradeRejectedPort;
 import com.muscat.user.domain.account.repository.AccountHistoryRepository;
 import com.muscat.user.domain.account.repository.AccountRepository;
 import com.muscat.user.domain.account.repository.DividendSettlementRepository;
 import com.muscat.user.domain.user.entity.User;
 import com.muscat.user.domain.user.repository.UserRepository;
-import com.muscat.user.infra.client.MarketDataServiceClientWrapper;
-import com.muscat.user.infra.kafka.AccountEventProducer;
-import com.muscat.user.infra.kafka.TradeRejectedEventProducer;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -57,13 +57,13 @@ class DividendPayoutIntegrationTest {
   private UserRepository userRepository;
 
   @MockitoBean
-  private MarketDataServiceClientWrapper marketDataServiceClientWrapper;
+  private MarketDataPort marketDataPort;
 
   @MockitoBean
-  private AccountEventProducer accountEventProducer;
+  private AccountEventPort accountEventPort;
 
   @MockitoBean
-  private TradeRejectedEventProducer tradeRejectedEventProducer;
+  private TradeRejectedPort tradeRejectedPort;
 
   private Long userId;
   private Account account;

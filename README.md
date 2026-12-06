@@ -144,7 +144,8 @@ ggeolmuse/
 서비스 안 패키지는 두 가지다. 독립된 기능이 둘인 user-service 는 기능별(`domain/account` · `domain/user` 아래 controller · dto · entity ·
 repository · service)이고, 기능 하나를 단계로 나누는 trade · market-data · backtest 는 계층별(`api/controller`, `domain/dto` · `entity` ·
 `repository` · `service`)이다. 서비스마다 `PackageLayoutTest` 가 이 모양을, `LayerDependencyTest` 가 domain → infra ·
-common → domain · infra 참조 금지를 지킨다(지금 남은 위반 클래스는 줄이기만 하는 허용 목록).
+common → domain · infra 참조 금지를 지킨다. backtest · trade · user 는 바깥 서비스 · Kafka 발행을 `domain/port` 인터페이스로 두어 예외가 없고,
+market-data 는 남은 위반 클래스를 줄이기만 하는 허용 목록으로 둔다. trade 엔티티는 공개 setter 없이 의도 메서드로만 바뀐다.
 
 <img src=".github/images/infra/architecture.png" alt="서비스 구성" width="850"/>
 
@@ -172,17 +173,17 @@ common → domain · infra 참조 금지를 지킨다(지금 남은 위반 클�
 
 ## 테스트
 
-백엔드 **3,232 개**, 프론트 **1,773 개**, E2E **72 개**.
+백엔드 **3,224 개**, 프론트 **1,773 개**, E2E **72 개**.
 
 | 서비스 | 테스트 |
 |---|---|
 | market-data-service | 644 |
-| user-service | 527 |
+| user-service | 517 |
 | backtest-service | 1,175 |
-| trade-service | 504 |
+| trade-service | 496 |
 | gateway-server | 53 |
 | config-server | 5 |
-| ggeolmuse-common | 89 |
+| ggeolmuse-common | 99 |
 | messaging | 52 |
 | chat-service | 183 |
 | frontend-web | 1,773 |

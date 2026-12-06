@@ -16,16 +16,16 @@ import com.muscat.user.common.exception.UserException;
 import com.muscat.user.domain.account.dto.request.CreateAccountRequestDto;
 import com.muscat.user.domain.account.entity.Account;
 import com.muscat.user.domain.account.entity.TradeSettlement;
+import com.muscat.user.domain.account.port.AccountEventPort;
+import com.muscat.user.domain.account.port.MarketDataPort;
+import com.muscat.user.domain.account.port.TradeRejectedPort;
+import com.muscat.user.domain.account.port.TradeSettledPort;
 import com.muscat.user.domain.account.repository.AccountHistoryRepository;
 import com.muscat.user.domain.account.repository.AccountRepository;
 import com.muscat.user.domain.account.repository.TradeSettlementRepository;
 import com.muscat.user.domain.account.service.TradeSettlementService;
 import com.muscat.user.domain.user.entity.User;
 import com.muscat.user.domain.user.repository.UserRepository;
-import com.muscat.user.infra.client.MarketDataServiceClientWrapper;
-import com.muscat.user.infra.kafka.AccountEventProducer;
-import com.muscat.user.infra.kafka.TradeRejectedEventProducer;
-import com.muscat.user.infra.kafka.TradeSettledEventProducer;
 import java.math.BigDecimal;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -61,16 +61,16 @@ class TradeSettlementIntegrationTest {
   private UserRepository userRepository;
 
   @MockitoBean
-  private MarketDataServiceClientWrapper marketDataServiceClientWrapper;
+  private MarketDataPort marketDataPort;
 
   @MockitoBean
-  private AccountEventProducer accountEventProducer;
+  private AccountEventPort accountEventPort;
 
   @MockitoBean
-  private TradeRejectedEventProducer tradeRejectedEventProducer;
+  private TradeRejectedPort tradeRejectedPort;
 
   @MockitoBean
-  private TradeSettledEventProducer tradeSettledEventProducer;
+  private TradeSettledPort tradeSettledPort;
 
   private Long userId;
   private Account account;
@@ -125,8 +125,8 @@ class TradeSettlementIntegrationTest {
     assertThat(tradeSettlementRepository.findById(101L)).get()
       .extracting(TradeSettlement::getStatus).isEqualTo(SettlementStatus.REJECTED);
     assertThat(usdBalance()).isEqualByComparingTo("0");
-    verify(tradeRejectedEventProducer).publish(any(), eq("INSUFFICIENT_USD_BALANCE"), any());
-    verify(tradeSettledEventProducer, never()).publish(any());
+    verify(tradeRejectedPort).publish(any(), eq("INSUFFICIENT_USD_BALANCE"), any());
+    verify(tradeSettledPort, never()).publish(any());
   }
 
   @Test
@@ -138,7 +138,7 @@ class TradeSettlementIntegrationTest {
 
     assertThat(tradeSettlementRepository.findById(103L)).get()
       .extracting(TradeSettlement::getStatus).isEqualTo(SettlementStatus.APPLIED);
-    verify(tradeSettledEventProducer).publish(sell);
+    verify(tradeSettledPort).publish(sell);
   }
 
   @Test
@@ -146,7 +146,7 @@ class TradeSettlementIntegrationTest {
   void settledPublishFails_KeepsAppliedAndResends() {
     TradeCompletedEvent sell = trade(104L, "SELL", "50.00");
     willThrow(new UserException(UserResponse.EVENT_PUBLISH_FAILED)).willDoNothing()
-      .given(tradeSettledEventProducer).publish(any());
+      .given(tradeSettledPort).publish(any());
 
     assertThatThrownBy(() -> tradeSettlementService.settle(sell)).isInstanceOf(UserException.class);
 
@@ -157,8 +157,8 @@ class TradeSettlementIntegrationTest {
     tradeSettlementService.settle(sell);
 
     assertThat(usdBalance()).isEqualByComparingTo("50.00");
-    verify(tradeSettledEventProducer, times(2)).publish(sell);
-    verify(tradeRejectedEventProducer, never()).publish(any(), any(), any());
+    verify(tradeSettledPort, times(2)).publish(sell);
+    verify(tradeRejectedPort, never()).publish(any(), any(), any());
   }
 
   @Test
@@ -166,7 +166,7 @@ class TradeSettlementIntegrationTest {
   void rejectedPublishFails_KeepsRejectedAndResends() {
     TradeCompletedEvent buy = trade(105L, "BUY", "100.00");
     willThrow(new UserException(UserResponse.EVENT_PUBLISH_FAILED)).willDoNothing()
-      .given(tradeRejectedEventProducer).publish(any(), any(), any());
+      .given(tradeRejectedPort).publish(any(), any(), any());
 
     assertThatThrownBy(() -> tradeSettlementService.settle(buy)).isInstanceOf(UserException.class);
 
@@ -176,8 +176,8 @@ class TradeSettlementIntegrationTest {
     tradeSettlementService.settle(buy);
 
     assertThat(usdBalance()).isEqualByComparingTo("0");
-    verify(tradeRejectedEventProducer, times(2)).publish(eq(buy), eq("INSUFFICIENT_USD_BALANCE"), any());
-    verify(tradeSettledEventProducer, never()).publish(any());
+    verify(tradeRejectedPort, times(2)).publish(eq(buy), eq("INSUFFICIENT_USD_BALANCE"), any());
+    verify(tradeSettledPort, never()).publish(any());
   }
 
   @Test
@@ -191,6 +191,6 @@ class TradeSettlementIntegrationTest {
     assertThat(usdBalance()).isEqualByComparingTo("50.00");
     assertThat(tradeSettlementRepository.findById(102L)).get()
       .extracting(TradeSettlement::getStatus).isEqualTo(SettlementStatus.APPLIED);
-    verify(tradeSettledEventProducer, times(2)).publish(sell);
+    verify(tradeSettledPort, times(2)).publish(sell);
   }
 }

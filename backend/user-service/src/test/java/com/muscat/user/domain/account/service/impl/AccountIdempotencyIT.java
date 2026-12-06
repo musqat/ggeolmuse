@@ -10,6 +10,8 @@ import static org.mockito.Mockito.verify;
 import com.muscat.commonlib.idempotency.IdempotencyKey;
 import com.muscat.user.domain.account.dto.request.CreateAccountRequestDto;
 import com.muscat.user.domain.account.entity.Account;
+import com.muscat.user.domain.account.port.AccountEventPort;
+import com.muscat.user.domain.account.port.MarketDataPort;
 import com.muscat.user.domain.account.repository.AccountHistoryRepository;
 import com.muscat.user.domain.account.repository.AccountRepository;
 import com.muscat.user.domain.account.repository.IdempotencyRecordRepository;
@@ -17,8 +19,6 @@ import com.muscat.user.domain.account.service.AccountHistoryService;
 import com.muscat.user.domain.account.service.IdempotencyGuard;
 import com.muscat.user.domain.user.entity.User;
 import com.muscat.user.domain.user.repository.UserRepository;
-import com.muscat.user.infra.client.MarketDataServiceClientWrapper;
-import com.muscat.user.infra.kafka.AccountEventProducer;
 import java.math.BigDecimal;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CountDownLatch;
@@ -80,10 +80,10 @@ class AccountIdempotencyIT {
   private IdempotencyGuard idempotencyGuard;
 
   @MockitoBean
-  private MarketDataServiceClientWrapper marketDataServiceClientWrapper;
+  private MarketDataPort marketDataPort;
 
   @MockitoBean
-  private AccountEventProducer accountEventProducer;
+  private AccountEventPort accountEventPort;
 
   @Value("${app.account.initial-krw-amount:1000000}")
   private BigDecimal initialKrwAmount;

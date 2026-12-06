@@ -5,11 +5,11 @@ import com.muscat.user.common.enums.response.AccountResponse;
 import com.muscat.user.common.enums.type.SettlementStatus;
 import com.muscat.user.common.exception.AccountException;
 import com.muscat.user.domain.account.entity.TradeSettlement;
+import com.muscat.user.domain.account.port.TradeRejectedPort;
+import com.muscat.user.domain.account.port.TradeSettledPort;
 import com.muscat.user.domain.account.repository.TradeSettlementRepository;
 import com.muscat.user.domain.account.service.AccountService;
 import com.muscat.user.domain.account.service.TradeSettlementService;
-import com.muscat.user.infra.kafka.TradeRejectedEventProducer;
-import com.muscat.user.infra.kafka.TradeSettledEventProducer;
 import java.time.LocalDateTime;
 import java.util.Arrays;
 import java.util.Objects;
@@ -25,19 +25,19 @@ public class TradeSettlementServiceImpl implements TradeSettlementService {
 
   private final AccountService accountService;
   private final TradeSettlementRepository tradeSettlementRepository;
-  private final TradeRejectedEventProducer tradeRejectedEventProducer;
-  private final TradeSettledEventProducer tradeSettledEventProducer;
+  private final TradeRejectedPort tradeRejectedPort;
+  private final TradeSettledPort tradeSettledPort;
   private final TransactionTemplate transactionTemplate;
 
   public TradeSettlementServiceImpl(AccountService accountService,
                                     TradeSettlementRepository tradeSettlementRepository,
-                                    TradeRejectedEventProducer tradeRejectedEventProducer,
-                                    TradeSettledEventProducer tradeSettledEventProducer,
+                                    TradeRejectedPort tradeRejectedPort,
+                                    TradeSettledPort tradeSettledPort,
                                     PlatformTransactionManager transactionManager) {
     this.accountService = accountService;
     this.tradeSettlementRepository = tradeSettlementRepository;
-    this.tradeRejectedEventProducer = tradeRejectedEventProducer;
-    this.tradeSettledEventProducer = tradeSettledEventProducer;
+    this.tradeRejectedPort = tradeRejectedPort;
+    this.tradeSettledPort = tradeSettledPort;
     this.transactionTemplate = new TransactionTemplate(transactionManager);
   }
 
@@ -73,9 +73,9 @@ public class TradeSettlementServiceImpl implements TradeSettlementService {
   // 커밋된 결과(정산됨 · 반영 실패) 알림(실패하면 예외가 나서 다시 받고, 다시 받은 체결은 기록된 결과만 보냄)
   private void announce(TradeCompletedEvent event, TradeSettlement outcome) {
     if (outcome.getStatus() == SettlementStatus.APPLIED) {
-      tradeSettledEventProducer.publish(event);
+      tradeSettledPort.publish(event);
     } else {
-      tradeRejectedEventProducer.publish(event, outcome.getReasonCode(), reasonMessage(outcome.getReasonCode()));
+      tradeRejectedPort.publish(event, outcome.getReasonCode(), reasonMessage(outcome.getReasonCode()));
     }
   }
 

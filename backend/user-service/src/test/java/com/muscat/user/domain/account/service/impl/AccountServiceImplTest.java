@@ -24,22 +24,22 @@ import com.muscat.messaging.event.TradeCompletedEvent;
 import com.muscat.user.common.enums.response.AccountResponse;
 import com.muscat.user.common.enums.type.TransactionType;
 import com.muscat.user.common.exception.AccountException;
-import com.muscat.user.common.logging.UserLogger;
-import com.muscat.user.common.util.AccountCalculatorUtil;
 import com.muscat.user.config.AppProperties;
 import com.muscat.user.domain.account.dto.request.CreateAccountRequestDto;
 import com.muscat.user.domain.account.dto.response.BalanceResponseDto;
 import com.muscat.user.domain.account.dto.response.ExchangeCalculationResult;
 import com.muscat.user.domain.account.entity.Account;
 import com.muscat.user.domain.account.entity.AccountHistory;
+import com.muscat.user.domain.account.port.AccountEventPort;
+import com.muscat.user.domain.account.port.MarketDataPort;
 import com.muscat.user.domain.account.repository.AccountHistoryRepository;
 import com.muscat.user.domain.account.repository.AccountRepository;
+import com.muscat.user.domain.account.service.AccountCalculator;
 import com.muscat.user.domain.account.service.AccountHistoryService;
+import com.muscat.user.domain.account.service.AccountLogger;
 import com.muscat.user.domain.account.service.IdempotencyGuard;
 import com.muscat.user.domain.user.entity.User;
 import com.muscat.user.domain.user.repository.UserRepository;
-import com.muscat.user.infra.client.MarketDataServiceClientWrapper;
-import com.muscat.user.infra.kafka.AccountEventProducer;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -81,16 +81,16 @@ class AccountServiceImplTest {
   private AccountHistoryService accountHistoryService;
 
   @Mock
-  private AccountCalculatorUtil accountCalculator;
+  private AccountCalculator accountCalculator;
 
   @Mock
-  private UserLogger userLogger;
+  private AccountLogger accountLogger;
 
   @Mock
-  private MarketDataServiceClientWrapper marketDataServiceClientWrapper;
+  private MarketDataPort marketDataPort;
 
   @Mock
-  private AccountEventProducer accountEventProducer;
+  private AccountEventPort accountEventPort;
 
   @Mock
   private com.muscat.user.domain.account.repository.DividendSettlementRepository dividendSettlementRepository;
@@ -169,7 +169,7 @@ class AccountServiceImplTest {
       assertThat(result.getBalanceUsd()).isEqualByComparingTo(BigDecimal.ZERO);
 
       verify(accountRepository).save(any(Account.class));
-      verify(userLogger).logAccountCreation(eq(userId), any(), anyString(), any(BigDecimal.class));
+      verify(accountLogger).logAccountCreation(eq(userId), any(), anyString(), any(BigDecimal.class));
     }
 
     @Test
@@ -278,7 +278,7 @@ class AccountServiceImplTest {
 
       verify(accountHistoryService).createDepositHistory(
         eq(accountId), eq(depositAmount), eq("KRW"), anyString(), anyString());
-      verify(userLogger).logKrwDeposit(eq(accountId), eq(depositAmount), anyString());
+      verify(accountLogger).logKrwDeposit(eq(accountId), eq(depositAmount), anyString());
     }
 
     @Test
@@ -418,21 +418,21 @@ class AccountServiceImplTest {
       // given
       FxRateDto fxRate = new FxRateDto(LocalDate.now(), new BigDecimal("1320.50"), "KOREAEXIM");
 
-      given(marketDataServiceClientWrapper.getLatestFxRate()).willReturn(fxRate);
+      given(marketDataPort.getLatestFxRate()).willReturn(fxRate);
 
       // when
       BigDecimal rate = accountService.getCurrentExchangeRate();
 
       // then
       assertThat(rate).isEqualByComparingTo(new BigDecimal("1320.50"));
-      verify(marketDataServiceClientWrapper).getLatestFxRate();
+      verify(marketDataPort).getLatestFxRate();
     }
 
     @Test
     @DisplayName("환율을 못 받으면 고정 환율 대신 환율 서비스 오류를 낸다")
     void getCurrentExchangeRate_Failure_Throws() {
       // given
-      given(marketDataServiceClientWrapper.getLatestFxRate())
+      given(marketDataPort.getLatestFxRate())
         .willThrow(new RuntimeException("Service unavailable"));
 
       // when & then
@@ -445,7 +445,7 @@ class AccountServiceImplTest {
     @DisplayName("시세 서비스가 환율을 비워 주면(재시도까지 실패) 환율 서비스 오류를 낸다")
     void getCurrentExchangeRate_NoRate_Throws() {
       // given
-      given(marketDataServiceClientWrapper.getLatestFxRate()).willReturn(null);
+      given(marketDataPort.getLatestFxRate()).willReturn(null);
 
       // when & then
       assertThatThrownBy(() -> accountService.getCurrentExchangeRate())
@@ -459,13 +459,13 @@ class AccountServiceImplTest {
       // given
       FxRateDto fxRate = new FxRateDto(LocalDate.now(), new BigDecimal("5000"), "KOREAEXIM"); // 비정상
 
-      given(marketDataServiceClientWrapper.getLatestFxRate()).willReturn(fxRate);
+      given(marketDataPort.getLatestFxRate()).willReturn(fxRate);
 
       // when & then
       assertThatThrownBy(() -> accountService.getCurrentExchangeRate())
         .isInstanceOf(AccountException.class)
         .hasMessage(AccountResponse.EXCHANGE_RATE_SERVICE_ERROR.getMessage());
-      verify(userLogger).logAbnormalExchangeRate(any(BigDecimal.class), anyString());
+      verify(accountLogger).logAbnormalExchangeRate(any(BigDecimal.class), anyString());
     }
 
     @Test
@@ -473,7 +473,7 @@ class AccountServiceImplTest {
     void getAccountBalance_RateFailure_UsesFallbackForDisplay() {
       // given
       given(accountRepository.findByIdAndUserId(accountId, userId)).willReturn(Optional.of(testAccount));
-      given(marketDataServiceClientWrapper.getLatestFxRate())
+      given(marketDataPort.getLatestFxRate())
         .willThrow(new RuntimeException("Service unavailable"));
 
       // when
@@ -481,7 +481,7 @@ class AccountServiceImplTest {
 
       // then
       assertThat(result).isNotNull();
-      verify(userLogger).logExchangeRateFallback(any(BigDecimal.class), anyString());
+      verify(accountLogger).logExchangeRateFallback(any(BigDecimal.class), anyString());
     }
   }
 
@@ -554,7 +554,7 @@ class AccountServiceImplTest {
     // 최저 1053.37 · 최고 1554.40 → ×0.95 · ×1.05 = 1000.70 · 1632.12 → 최저 내림 · 최고 올림으로 1000 ~ 1633
     @BeforeEach
     void storedRange() {
-      given(marketDataServiceClientWrapper.getFxRateRange()).willReturn(new FxRateRangeDto(
+      given(marketDataPort.getFxRateRange()).willReturn(new FxRateRangeDto(
         new BigDecimal("1053.37"), LocalDate.of(2018, 4, 3), new BigDecimal("1554.40"), LocalDate.of(2026, 7, 2)));
     }
 
@@ -597,7 +597,7 @@ class AccountServiceImplTest {
     @Test
     @DisplayName("범위를 못 받으면 설정의 대체 범위(1000 ~ 1650)로 본다")
     void rangeUnavailable_UsesFallbackRange() {
-      given(marketDataServiceClientWrapper.getFxRateRange()).willReturn(null);
+      given(marketDataPort.getFxRateRange()).willReturn(null);
       given(accountRepository.findByIdAndUserIdWithLock(accountId, userId)).willReturn(Optional.empty());
 
       assertThatThrownBy(() -> accountService.exchangeKrwToUsd(accountId, userId, new BigDecimal("10000"), new BigDecimal("999.99")))
@@ -737,14 +737,14 @@ class AccountServiceImplTest {
 
       given(accountRepository.findByIdAndUserId(accountId, userId))
         .willReturn(Optional.of(testAccount));
-      given(marketDataServiceClientWrapper.getLatestFxRate()).willReturn(fxRate);
+      given(marketDataPort.getLatestFxRate()).willReturn(fxRate);
 
       // when
       BalanceResponseDto result = accountService.getAccountBalance(accountId, userId);
 
       // then
       assertThat(result).isNotNull();
-      verify(marketDataServiceClientWrapper).getLatestFxRate();
+      verify(marketDataPort).getLatestFxRate();
     }
 
     @Test
@@ -1109,9 +1109,9 @@ class AccountServiceImplTest {
       assertThatThrownBy(() -> accountService.exchangeKrwToUsd(accountId, userId, amount, new BigDecimal("1300")))
         .isInstanceOf(BusinessException.class);
 
-      verify(userLogger).logInsufficientBalance(accountId, "KRW", amount, new BigDecimal("1000000"));
+      verify(accountLogger).logInsufficientBalance(accountId, "KRW", amount, new BigDecimal("1000000"));
       assertThat(testAccount.getBalanceKrw()).isEqualByComparingTo("1000000");
-      verifyNoInteractions(accountHistoryService, accountEventProducer);
+      verifyNoInteractions(accountHistoryService, accountEventPort);
     }
 
     @Test
@@ -1124,7 +1124,7 @@ class AccountServiceImplTest {
       assertThatThrownBy(() -> accountService.exchangeUsdToKrw(accountId, userId, amount, new BigDecimal("1300")))
         .isInstanceOf(BusinessException.class);
 
-      verify(userLogger).logInsufficientBalance(accountId, "USD", amount, BigDecimal.ZERO);
+      verify(accountLogger).logInsufficientBalance(accountId, "USD", amount, BigDecimal.ZERO);
       verifyNoInteractions(accountHistoryService);
     }
 
@@ -1139,7 +1139,7 @@ class AccountServiceImplTest {
       assertThatThrownBy(() -> accountService.exchangeKrwToUsd(accountId, userId, amount, new BigDecimal("1300")))
         .isInstanceOf(BusinessException.class);
 
-      verify(userLogger, never()).logInsufficientBalance(any(), any(), any(), any());
+      verify(accountLogger, never()).logInsufficientBalance(any(), any(), any(), any());
     }
 
     @Test
@@ -1160,9 +1160,9 @@ class AccountServiceImplTest {
       accountService.depositKrw(accountId, userId, new BigDecimal("10000"));
       accountService.depositKrw(accountId, userId, new BigDecimal("60000000"));
 
-      verify(userLogger).logLargeTransaction(eq(accountId), eq("KRW_DEPOSIT"),
+      verify(accountLogger).logLargeTransaction(eq(accountId), eq("KRW_DEPOSIT"),
         argThat(amount -> amount.compareTo(new BigDecimal("60000000")) == 0), eq("KRW"));
-      verify(userLogger, times(1)).logLargeTransaction(any(), any(), any(), any());
+      verify(accountLogger, times(1)).logLargeTransaction(any(), any(), any(), any());
     }
 
     @Test
@@ -1176,7 +1176,7 @@ class AccountServiceImplTest {
         .hasMessage(AccountResponse.INVALID_TRANSACTION_TYPE.getMessage());
 
       assertThat(testAccount.getBalanceUsd()).isEqualByComparingTo("100");
-      verifyNoInteractions(accountHistoryRepository, accountEventProducer);
+      verifyNoInteractions(accountHistoryRepository, accountEventPort);
     }
 
     @Test

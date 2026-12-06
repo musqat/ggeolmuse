@@ -3,6 +3,7 @@ package com.muscat.user.infra.kafka;
 import com.muscat.messaging.event.AccountDeletedEvent;
 import com.muscat.messaging.kafka.EventPublishing;
 import com.muscat.user.domain.account.entity.Account;
+import com.muscat.user.domain.account.port.AccountEventPort;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.kafka.core.KafkaTemplate;
@@ -12,12 +13,13 @@ import org.springframework.stereotype.Component;
 @Slf4j
 @Component
 @RequiredArgsConstructor
-public class AccountEventProducer {
+public class AccountEventProducer implements AccountEventPort {
 
   private static final String ACCOUNT_DELETED_TOPIC = "user.account.deleted";
 
   private final KafkaTemplate<String, AccountDeletedEvent> accountDeletedKafkaTemplate;
 
+  @Override
   public void publishAccountDeleted(Account account, String deletionReason) {
     AccountDeletedEvent event = AccountDeletedEvent.builder()
       .userId(String.valueOf(account.getUser().getId()))
