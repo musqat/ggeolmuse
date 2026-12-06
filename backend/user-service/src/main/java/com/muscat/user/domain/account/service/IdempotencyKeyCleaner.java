@@ -1,7 +1,7 @@
 package com.muscat.user.domain.account.service;
 
+import com.muscat.commonlib.idempotency.ExpiredIdempotencyKeys;
 import com.muscat.user.domain.account.repository.IdempotencyRecordRepository;
-import java.time.Duration;
 import java.time.LocalDateTime;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -16,9 +16,6 @@ import org.springframework.transaction.annotation.Transactional;
 @Slf4j
 public class IdempotencyKeyCleaner {
 
-  // 같은 키로 다시 보내 처음 결과를 받을 수 있는 시간
-  static final Duration RETENTION = Duration.ofDays(1);
-
   public static final String LOCK_NAME = "idempotency-key-cleanup";
 
   private final IdempotencyRecordRepository repository;
@@ -27,9 +24,7 @@ public class IdempotencyKeyCleaner {
   @SchedulerLock(name = LOCK_NAME, lockAtMostFor = "10m", lockAtLeastFor = "1m")
   @Transactional
   public void deleteExpired() {
-    long deleted = repository.deleteByCreatedAtBefore(LocalDateTime.now().minus(RETENTION));
-    // 지운 행의 DELETE 를 로그 전에 실행
-    repository.flush();
+    long deleted = ExpiredIdempotencyKeys.delete(repository, LocalDateTime.now());
     if (deleted > 0) {
       log.info("하루 지난 중복 요청 키 지움: {}건", deleted);
     }

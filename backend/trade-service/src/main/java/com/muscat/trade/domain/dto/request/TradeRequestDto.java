@@ -2,6 +2,7 @@ package com.muscat.trade.domain.dto.request;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.muscat.commonlib.constants.CommonConstants;
+import com.muscat.commonlib.idempotency.IdempotencyKey;
 import com.muscat.trade.common.constants.TradeConstants;
 import com.muscat.trade.common.enums.type.PriceType;
 import com.muscat.trade.common.enums.type.TradeType;

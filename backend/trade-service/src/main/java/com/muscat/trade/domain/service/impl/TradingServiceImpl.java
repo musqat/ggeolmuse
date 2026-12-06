@@ -1,5 +1,6 @@
 package com.muscat.trade.domain.service.impl;
 
+import com.muscat.commonlib.idempotency.IdempotencyKey;
 import com.muscat.commonlib.util.MoneyUtils;
 import com.muscat.trade.common.constants.TradeConstants;
 import com.muscat.trade.common.enums.response.TradeResponse;
@@ -14,7 +15,6 @@ import com.muscat.trade.common.util.SlippagePricing;
 import com.muscat.trade.config.TradeProperties;
 import com.muscat.trade.domain.dto.OrderCommand;
 import com.muscat.trade.domain.dto.account.AccountBalanceDto;
-import com.muscat.trade.domain.dto.request.IdempotencyKey;
 import com.muscat.trade.domain.dto.request.TradingCapacityRequestDto;
 import com.muscat.trade.domain.dto.response.TradeResponseDto;
 import com.muscat.trade.domain.dto.response.TradingCapacityResponseDto;

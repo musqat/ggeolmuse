@@ -15,12 +15,12 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.muscat.commonlib.idempotency.IdempotencyKey;
 import com.muscat.user.common.enums.response.AccountResponse;
 import com.muscat.user.common.exception.AccountException;
 import com.muscat.user.common.exception.GlobalExceptionHandler;
 import com.muscat.user.common.util.AuthUtil;
 import com.muscat.user.config.security.SecurityConfig;
-import com.muscat.user.domain.account.dto.request.IdempotencyKey;
 import com.muscat.user.domain.account.dto.response.AccountResponseDto;
 import com.muscat.user.domain.account.dto.response.AccountSummaryDto;
 import com.muscat.user.domain.account.dto.response.BalanceResponseDto;

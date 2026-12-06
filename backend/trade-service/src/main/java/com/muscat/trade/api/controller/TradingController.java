@@ -1,7 +1,9 @@
 package com.muscat.trade.api.controller;
 
+import com.muscat.commonlib.idempotency.IdempotencyKey;
+import com.muscat.trade.common.enums.response.TradeResponse;
 import com.muscat.trade.common.enums.type.TradeType;
-import com.muscat.trade.domain.dto.request.IdempotencyKey;
+import com.muscat.trade.common.exception.TradeException;
 import com.muscat.trade.domain.dto.request.TradeRequestDto;
 import com.muscat.trade.domain.dto.request.TradingCapacityRequestDto;
 import com.muscat.trade.domain.dto.response.TradeResponseDto;
@@ -100,7 +102,7 @@ public class TradingController {
     @Parameter(description = "중복 요청 키(하루 안의 같은 키는 처음 체결 하나)")
     @RequestHeader(name = IdempotencyKey.HEADER, required = false) String idempotencyKey) {
 
-    IdempotencyKey key = IdempotencyKey.parse(idempotencyKey);
+    IdempotencyKey key = IdempotencyKey.parse(idempotencyKey, () -> new TradeException(TradeResponse.INVALID_IDEMPOTENCY_KEY));
     String userId = jwt.getSubject();
 
     log.info("매수 요청: userId={}, accountId={}, symbol={}, quantity={}, tradeDate={}",
@@ -174,7 +176,7 @@ public class TradingController {
     @Parameter(description = "중복 요청 키(하루 안의 같은 키는 처음 체결 하나)")
     @RequestHeader(name = IdempotencyKey.HEADER, required = false) String idempotencyKey) {
 
-    IdempotencyKey key = IdempotencyKey.parse(idempotencyKey);
+    IdempotencyKey key = IdempotencyKey.parse(idempotencyKey, () -> new TradeException(TradeResponse.INVALID_IDEMPOTENCY_KEY));
     String userId = jwt.getSubject();
 
     log.info("매도 요청: userId={}, accountId={}, symbol={}, quantity={}, tradeDate={}",

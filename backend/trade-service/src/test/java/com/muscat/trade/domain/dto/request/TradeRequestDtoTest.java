@@ -2,6 +2,7 @@ package com.muscat.trade.domain.dto.request;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.muscat.commonlib.idempotency.IdempotencyKey;
 import com.muscat.trade.common.enums.type.PriceType;
 import com.muscat.trade.common.enums.type.TradeType;
 import com.muscat.trade.domain.dto.OrderCommand;

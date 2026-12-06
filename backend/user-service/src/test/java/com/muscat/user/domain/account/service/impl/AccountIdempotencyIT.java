@@ -7,8 +7,8 @@ import static org.mockito.BDDMockito.willAnswer;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 
+import com.muscat.commonlib.idempotency.IdempotencyKey;
 import com.muscat.user.domain.account.dto.request.CreateAccountRequestDto;
-import com.muscat.user.domain.account.dto.request.IdempotencyKey;
 import com.muscat.user.domain.account.entity.Account;
 import com.muscat.user.domain.account.repository.AccountHistoryRepository;
 import com.muscat.user.domain.account.repository.AccountRepository;

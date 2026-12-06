@@ -1,8 +1,8 @@
 package com.muscat.user.domain.account.service;
 
+import com.muscat.commonlib.idempotency.IdempotencyKey;
 import com.muscat.user.common.enums.response.AccountResponse;
 import com.muscat.user.common.exception.AccountException;
-import com.muscat.user.domain.account.dto.request.IdempotencyKey;
 import com.muscat.user.domain.account.entity.IdempotencyRecord;
 import com.muscat.user.domain.account.repository.IdempotencyRecordRepository;
 import java.time.LocalDateTime;

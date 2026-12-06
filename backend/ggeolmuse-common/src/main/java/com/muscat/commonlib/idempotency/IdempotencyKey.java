@@ -1,12 +1,13 @@
-package com.muscat.trade.domain.dto.request;
+package com.muscat.commonlib.idempotency;
 
 import com.muscat.commonlib.util.Hashes;
-import com.muscat.trade.common.enums.response.TradeResponse;
-import com.muscat.trade.common.exception.TradeException;
 import java.math.BigDecimal;
+import java.util.function.Supplier;
 import java.util.regex.Pattern;
 
-// 요청 헤더로 받은 중복 요청 키(하루 안에 같은 사용자 · 같은 키로 온 매수 · 매도는 처음 체결 하나)
+/**
+ * 요청 헤더로 받은 중복 요청 키(하루 안에 같은 사용자 · 같은 키로 온 요청은 한 번만 실행).
+ */
 public record IdempotencyKey(String value) {
 
   public static final String HEADER = "Idempotency-Key";
@@ -14,13 +15,13 @@ public record IdempotencyKey(String value) {
   // UUID 를 담는 1 ~ 64자 영문 · 숫자 · 하이픈
   private static final Pattern FORMAT = Pattern.compile("[A-Za-z0-9-]{1,64}");
 
-  // 헤더 값의 키(헤더가 없으면 null, 비었거나 모양이 틀리면 400)
-  public static IdempotencyKey parse(String header) {
+  // 헤더 값의 키(헤더가 없으면 null, 비었거나 모양이 틀리면 서비스의 400 예외)
+  public static IdempotencyKey parse(String header, Supplier<? extends RuntimeException> invalid) {
     if (header == null) {
       return null;
     }
     if (!FORMAT.matcher(header).matches()) {
-      throw new TradeException(TradeResponse.INVALID_IDEMPOTENCY_KEY);
+      throw invalid.get();
     }
     return new IdempotencyKey(header);
   }

@@ -1,8 +1,8 @@
 package com.muscat.trade.domain.dto;
 
+import com.muscat.commonlib.idempotency.IdempotencyKey;
 import com.muscat.trade.common.enums.type.PriceType;
 import com.muscat.trade.common.enums.type.TradeType;
-import com.muscat.trade.domain.dto.request.IdempotencyKey;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 

@@ -9,11 +9,11 @@ import static org.mockito.Mockito.verify;
 
 import com.muscat.commonlib.dto.FxRateDto;
 import com.muscat.commonlib.exception.BusinessException;
+import com.muscat.commonlib.idempotency.IdempotencyKey;
 import com.muscat.user.common.enums.response.AccountResponse;
 import com.muscat.user.common.enums.type.TransactionType;
 import com.muscat.user.common.exception.AccountException;
 import com.muscat.user.domain.account.dto.request.CreateAccountRequestDto;
-import com.muscat.user.domain.account.dto.request.IdempotencyKey;
 import com.muscat.user.domain.account.dto.response.BalanceResponseDto;
 import com.muscat.user.domain.account.entity.Account;
 import com.muscat.user.domain.account.entity.AccountHistory;
