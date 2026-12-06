@@ -1,6 +1,7 @@
 package com.muscat.trade.domain.repository;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.sql.Connection;
 import java.sql.DriverManager;
@@ -52,6 +53,37 @@ class FlywayMigrationIT {
       assertThat(lengths).containsOnly(
         java.util.Map.entry("dividend_payouts", 16), java.util.Map.entry("holdings", 16),
         java.util.Map.entry("stock_splits", 16), java.util.Map.entry("trades", 16));
+    }
+  }
+
+  @Test
+  @DisplayName("체결 수량 · 가격 · 수수료 · 종류 · 상태와 보유 수량에 검사 제약이 있고 기존 행까지 확인을 마친다, 음수 보유는 DB 가 막는다")
+  void migrate_AddsValidatedCheckConstraints() throws Exception {
+    migrate();
+
+    try (Connection connection = connect()) {
+      java.util.Map<String, Boolean> checks = new java.util.TreeMap<>();
+      try (PreparedStatement statement = connection.prepareStatement(
+        "SELECT conname, convalidated FROM pg_constraint WHERE contype = 'c' AND conrelid IN ('trades'::regclass, 'holdings'::regclass)");
+           ResultSet rows = statement.executeQuery()) {
+        while (rows.next()) {
+          checks.put(rows.getString("conname"), rows.getBoolean("convalidated"));
+        }
+      }
+      assertThat(checks).containsOnly(
+        java.util.Map.entry("ck_holdings_total_quantity_non_negative", true),
+        java.util.Map.entry("ck_trades_fee_non_negative", true),
+        java.util.Map.entry("ck_trades_price_non_negative", true),
+        java.util.Map.entry("ck_trades_quantity_positive", true),
+        java.util.Map.entry("ck_trades_status", true),
+        java.util.Map.entry("ck_trades_trade_type", true));
+
+      try (PreparedStatement insert = connection.prepareStatement(
+        "INSERT INTO holdings (user_id, account_id, symbol, total_quantity, created_at, last_updated_at) "
+          + "VALUES ('u', 1, 'AAPL', -1, now(), now())")) {
+        assertThatThrownBy(insert::executeUpdate).isInstanceOf(SQLException.class)
+          .extracting(e -> ((SQLException) e).getSQLState()).isEqualTo("23514");
+      }
     }
   }
 
