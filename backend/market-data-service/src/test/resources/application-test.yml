@@ -8,25 +8,23 @@ spring:
     compatibility-verifier:
       enabled: false
 
+  # 운영과 같은 Postgres 15 를 Testcontainers 로(스키마는 Flyway, 엔티티는 대조만)
   datasource:
-    url: jdbc:h2:mem:testdb
-    driver-class-name: org.h2.Driver
-    username: sa
-    password:
+    url: jdbc:tc:postgresql:15.20-alpine:///test
+    driver-class-name: org.testcontainers.jdbc.ContainerDatabaseDriver
 
   jpa:
     hibernate:
-      ddl-auto: create-drop
+      ddl-auto: validate
     show-sql: false
-    database-platform: org.hibernate.dialect.H2Dialect
+
+  flyway:
+    enabled: true
 
   sql:
     init:
       mode: never
 
-  h2:
-    console:
-      enabled: true
 
   # KafkaProducerConfig 가 @Value 로 읽는 주소(지연 연결이라 더미)
   kafka:
