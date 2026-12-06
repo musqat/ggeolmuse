@@ -16,6 +16,7 @@ import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -91,6 +92,10 @@ public class FxDataCollector {
 
     log.info("[환율수집] 과거데이터 시작: {} ~ {}", startDate, endDate);
 
+    if (saveBulk(startDate, endDate)) {
+      return;
+    }
+
     int totalSaved = 0;
     LocalDate currentDate = startDate;
 
@@ -109,6 +114,28 @@ public class FxDataCollector {
     }
 
     log.info("[환율수집] 과거데이터 완료: 총 {}건", totalSaved);
+  }
+
+  // 한 번에 받을 수 있는 공급원이면 기간 안 저장 안 된 날만 넣음
+  private boolean saveBulk(LocalDate startDate, LocalDate endDate) {
+    Map<LocalDate, BigDecimal> all = fxSource.fetchAll();
+    if (all.isEmpty()) {
+      return false;
+    }
+    Set<LocalDate> stored = fxRateRepository.findByDateBetween(startDate, endDate).stream()
+      .map(FxRate::getDate)
+      .collect(Collectors.toSet());
+    List<FxRate> rows = all.entrySet().stream()
+      .filter(e -> !e.getKey().isBefore(startDate) && !e.getKey().isAfter(endDate) && !stored.contains(e.getKey()))
+      .map(e -> FxRate.builder()
+        .date(e.getKey())
+        .rate(MoneyUtils.roundExchangeRate(e.getValue()))
+        .currencyPair("USD/KRW")
+        .build())
+      .toList();
+    fxRateRepository.saveAll(rows);
+    log.info("[환율수집] 과거데이터 한 번에 완료: {}건", rows.size());
+    return true;
   }
 
   // 시작일 ~ 오늘 평일 중 저장 안 된 날을 최근 날부터 최대 defaultDays 일

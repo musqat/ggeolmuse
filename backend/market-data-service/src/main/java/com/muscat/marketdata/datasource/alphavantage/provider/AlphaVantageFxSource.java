@@ -64,8 +64,9 @@ public class AlphaVantageFxSource implements MarketDataProvider.FxSource {
     return new BigDecimal(closeValue);
   }
 
-  // outputsize=full 로 20년치를 한 번에 받음(초기 수집용)
-  public Map<LocalDate, BigDecimal> fetchAllFxRates() {
+  // outputsize=full 로 20년치를 한 번에 받음(과거 채우기용)
+  @Override
+  public Map<LocalDate, BigDecimal> fetchAll() {
     log.info("=== 전체 환율 데이터 수집 시작 (outputsize=full) ===");
     rateLimiter.waitIfNeeded();
 

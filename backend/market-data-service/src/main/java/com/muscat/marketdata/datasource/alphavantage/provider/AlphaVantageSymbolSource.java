@@ -2,17 +2,12 @@ package com.muscat.marketdata.datasource.alphavantage.provider;
 
 import com.muscat.marketdata.datasource.alphavantage.client.AlphaVantageClient;
 import com.muscat.marketdata.datasource.alphavantage.client.AlphaVantageRateLimiter;
-import com.muscat.marketdata.datasource.alphavantage.dto.SymbolListingDto;
 import com.muscat.marketdata.datasource.common.AssetTypeRule;
 import com.muscat.marketdata.datasource.common.MarketDataProvider;
 import com.muscat.marketdata.domain.entity.Asset;
-import java.util.ArrayList;
-import java.util.List;
 import java.util.Map;
-import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 import tools.jackson.databind.JsonNode;
 
@@ -26,108 +21,10 @@ import tools.jackson.databind.JsonNode;
   havingValue = "alphavantage"
 )
 @RequiredArgsConstructor
-public class AlphaVantageSymbolSource implements MarketDataProvider.SymbolSource,
-  MarketDataProvider.AssetInfoSource {
+public class AlphaVantageSymbolSource implements MarketDataProvider.AssetInfoSource {
 
   private final AlphaVantageClient client;
   private final AlphaVantageRateLimiter rateLimiter;
-
-  @Value("${marketdata.symbol-listing.only-major-exchanges:true}")
-  private boolean onlyMajorExchanges;
-
-  @Value("${marketdata.symbol-listing.max-symbols:0}")
-  private int maxSymbols;
-
-  // LISTING_STATUS 전체 목록(시가총액 없음)
-  @Override
-  public List<Asset> fetchSymbols() {
-    log.info("[AV-SymbolSource] LISTING_STATUS API 호출 시작");
-
-    rateLimiter.waitIfNeeded();
-
-    try {
-      String csv = client.getCsv("LISTING_STATUS", Map.of());
-
-      List<SymbolListingDto> listings = parseCsv(csv);
-      log.info("[AV-SymbolSource] CSV 파싱 완료: 전체 {}개 종목", listings.size());
-
-      // 필터링: Active 상태, 주요 거래소만
-      List<SymbolListingDto> filtered = listings.stream()
-        .filter(SymbolListingDto::isActive)
-        .filter(dto -> dto.isStock() || dto.isETF())
-        .filter(dto -> !onlyMajorExchanges || dto.isMajorExchange())
-        .limit(maxSymbols > 0 ? maxSymbols : Integer.MAX_VALUE)
-        .collect(Collectors.toList());
-
-      long stockCount = filtered.stream().filter(SymbolListingDto::isStock).count();
-      long etfCount = filtered.stream().filter(SymbolListingDto::isETF).count();
-      log.info("[AV-SymbolSource] 필터링 완료: {}개 종목 (Stock: {}, ETF: {})",
-        filtered.size(), stockCount, etfCount);
-
-      // ETF 샘플 출력 (디버깅용)
-      filtered.stream()
-        .filter(SymbolListingDto::isETF)
-        .limit(5)
-        .forEach(dto -> log.info("[AV-SymbolSource] ETF 샘플: symbol={}, name={}, assetType={}",
-          dto.getSymbol(), dto.getName(), dto.getAssetType()));
-
-      // Asset 엔티티로 변환 (marketCap은 null - 추후 수집)
-      List<Asset> assets = filtered.stream()
-        .map(this::toAsset)
-        .collect(Collectors.toList());
-
-      log.info("[AV-SymbolSource] Asset 변환 완료: {}개", assets.size());
-      return assets;
-
-    } catch (Exception e) {
-      log.error("[AV-SymbolSource] LISTING_STATUS API 호출 실패", e);
-      return List.of();
-    }
-  }
-
-  /**
-   * CSV를 파싱하여 SymbolListingDto 리스트로 변환
-   */
-  private List<SymbolListingDto> parseCsv(String csv) {
-    List<SymbolListingDto> result = new ArrayList<>();
-    String[] lines = csv.split("\n");
-
-    for (int i = 1; i < lines.length; i++) {
-      String line = lines[i].trim();
-      if (line.isEmpty()) continue;
-
-      SymbolListingDto dto = SymbolListingDto.fromCsvLine(line);
-      if (dto != null) {
-        result.add(dto);
-      }
-    }
-
-    return result;
-  }
-
-  /**
-   * SymbolListingDto를 Asset 엔티티로 변환
-   */
-  private Asset toAsset(SymbolListingDto dto) {
-    return Asset.builder()
-      .symbol(dto.getSymbol())
-      .name(dto.getName())
-      .country(mapExchangeToCountry(dto.getExchange()))
-      .currency("USD")
-      .assetType(AssetTypeRule.resolve(dto.isETF(), dto.getName()))
-      .marketCap(null)
-      .build();
-  }
-
-  private String mapExchangeToCountry(String exchange) {
-    if (exchange == null) return "US";
-    if (exchange.equalsIgnoreCase("NYSE") ||
-      exchange.equalsIgnoreCase("NASDAQ") ||
-      exchange.equalsIgnoreCase("NYSE ARCA")) {
-      return "US";
-    }
-    return "US";  // 기본값
-  }
 
   @Override
   public Asset getAsset(String symbol) {

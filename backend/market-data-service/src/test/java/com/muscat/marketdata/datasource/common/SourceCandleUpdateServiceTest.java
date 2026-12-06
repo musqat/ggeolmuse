@@ -1,4 +1,4 @@
-package com.muscat.marketdata.datasource.yf.service;
+package com.muscat.marketdata.datasource.common;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -44,7 +44,7 @@ import org.springframework.web.client.ResourceAccessException;
 @ExtendWith(MockitoExtension.class)
 @MockitoSettings(strictness = Strictness.LENIENT)
 @DisplayName("캔들 저장 - 과거 종가 비교")
-class YahooCandleUpdateServiceTest {
+class SourceCandleUpdateServiceTest {
 
   private static final String SYMBOL = "AAPL";
   private static final LocalDate FULL_FROM = LocalDate.of(1970, 1, 1);
@@ -65,7 +65,7 @@ class YahooCandleUpdateServiceTest {
   @Mock private SplitEventProducer splitEventProducer;
 
   @InjectMocks
-  private YahooCandleUpdateService service;
+  private SourceCandleUpdateService service;
 
   private final Asset asset = Asset.builder().symbol(SYMBOL).name("Apple Inc.").build();
 

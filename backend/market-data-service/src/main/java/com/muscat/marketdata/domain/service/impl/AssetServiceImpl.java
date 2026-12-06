@@ -2,9 +2,9 @@ package com.muscat.marketdata.domain.service.impl;
 
 import com.muscat.marketdata.common.enums.response.MarketDataResponse;
 import com.muscat.marketdata.common.exception.MarketDataException;
+import com.muscat.marketdata.datasource.common.MarketCapUpdater;
 import com.muscat.marketdata.datasource.common.MarketDataProvider.AssetInfoSource;
 import com.muscat.marketdata.datasource.common.MarketDataProvider.CandleSource;
-import com.muscat.marketdata.datasource.common.MarketDataProvider.MarketCapSource;
 import com.muscat.marketdata.domain.dto.AssetSummaryDto;
 import com.muscat.marketdata.domain.entity.Asset;
 import com.muscat.marketdata.domain.entity.Candle;
@@ -38,13 +38,12 @@ public class AssetServiceImpl implements AssetService {
   private final AssetEventPort assetEventPort;
   private final TransactionTemplate transactionTemplate;
 
-  // capability 인터페이스: @ConditionalOnProperty 로 활성 provider 1개만 주입됨
-  // (yahoo → YfSymbolSource/YahooMarketCapService, alphavantage → SymbolSource/MarketCapCollectionService)
+  // 켜진 공급원의 구현 하나만 주입됨(marketdata.provider)
   @Autowired(required = false)
   private AssetInfoSource assetInfoSource;   // 단일 종목 상세 (preview/등록)
 
   @Autowired(required = false)
-  private MarketCapSource marketCapSource;   // 시가총액 갱신
+  private MarketCapUpdater marketCapUpdater;   // 시가총액 갱신
 
   @Autowired(required = false)
   private CandleSource candleSource;         // 단일 가격 갱신 (updateAssetPrice)
@@ -299,13 +298,12 @@ public class AssetServiceImpl implements AssetService {
       throw new MarketDataException(MarketDataResponse.SYMBOL_NOT_FOUND);
     }
 
-    if (marketCapSource == null) {
+    if (marketCapUpdater == null) {
       log.warn("시가총액 소스가 활성화되지 않음");
       throw new MarketDataException(MarketDataResponse.DATA_SOURCE_UNAVAILABLE);
     }
 
-    // 활성 provider(Yahoo/AlphaVantage)에 위임
-    boolean ok = marketCapSource.updateMarketCap(upperSymbol);
+    boolean ok = marketCapUpdater.updateOne(upperSymbol);
     if (!ok) {
       throw new MarketDataException(MarketDataResponse.MARKET_CAP_UNAVAILABLE);
     }
@@ -316,10 +314,10 @@ public class AssetServiceImpl implements AssetService {
   public int updateAllMarketCaps() {
     log.info("전체 종목 시가총액 일괄 업데이트 요청");
 
-    if (marketCapSource == null) {
+    if (marketCapUpdater == null) {
       throw new MarketDataException(MarketDataResponse.DATA_SOURCE_UNAVAILABLE);
     }
-    return marketCapSource.updateAllMarketCaps(assetRepository.findByActiveTrueAndAssetTypeNot(Asset.INDEX_TYPE));
+    return marketCapUpdater.updateAll(assetRepository.findByActiveTrueAndAssetTypeNot(Asset.INDEX_TYPE));
   }
 
   @Override

@@ -29,7 +29,7 @@ import com.muscat.marketdata.common.exception.GlobalExceptionHandler;
 import com.muscat.marketdata.common.exception.MarketDataException;
 import com.muscat.marketdata.config.security.AdminAccessConfig;
 import com.muscat.marketdata.config.security.SecurityConfig;
-import com.muscat.marketdata.datasource.yf.collector.SymbolCollector;
+import com.muscat.marketdata.datasource.common.SymbolCollector;
 import com.muscat.marketdata.domain.dto.AssetSummaryDto;
 import com.muscat.marketdata.domain.entity.AdminJobRun;
 import com.muscat.marketdata.domain.entity.Asset;

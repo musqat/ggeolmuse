@@ -5,7 +5,6 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import com.muscat.marketdata.datasource.alphavantage.scheduler.AlphaVantageScheduler;
 import com.muscat.marketdata.domain.entity.Asset;
 import com.muscat.marketdata.domain.port.AssetEventPort;
 import com.muscat.marketdata.domain.repository.AssetRepository;
@@ -40,9 +39,6 @@ class MarketSymbolsIntegrationTest {
 
   @MockitoBean
   private AssetEventPort assetEventPort;
-
-  @MockitoBean
-  private AlphaVantageScheduler alphaVantageScheduler;
 
   @BeforeEach
   void seed() {

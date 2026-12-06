@@ -1,4 +1,4 @@
-package com.muscat.marketdata.datasource.yf.scheduler;
+package com.muscat.marketdata.datasource.common;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
@@ -10,9 +10,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 
-import com.muscat.marketdata.datasource.common.FxDataCollector;
-import com.muscat.marketdata.datasource.common.InitialCollectionCheck;
-import com.muscat.marketdata.datasource.yf.service.YahooMarketCapService;
+import com.muscat.marketdata.datasource.common.MarketDataProvider.CandleSource;
 import com.muscat.marketdata.domain.entity.Asset;
 import com.muscat.marketdata.domain.entity.FxRate;
 import com.muscat.marketdata.domain.port.AssetEventPort;
@@ -31,17 +29,18 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.util.ReflectionTestUtils;
 
 // 초기 수집(캔들 있는 종목이 95% 미만) 중에는 캔들 · 시총 갱신 건너뜀(환율은 항상)
-@DisplayName("야후 스케줄러")
-class YahooSchedulerTest {
+@DisplayName("수집 스케줄러")
+class MarketDataSchedulerTest {
 
   private final AssetRepository assetRepository = mock(AssetRepository.class);
   private final FxRateRepository fxRateRepository = mock(FxRateRepository.class);
   private final AssetEventPort producer = mock(AssetEventPort.class);
-  private final YahooMarketCapService marketCapService = mock(YahooMarketCapService.class);
+  private final CandleSource candleSource = mock(CandleSource.class);
+  private final MarketCapUpdater marketCapService = mock(MarketCapUpdater.class);
   private final FxDataCollector fxDataCollector = mock(FxDataCollector.class);
   private final SimpleMeterRegistry registry = new SimpleMeterRegistry();
-  private final YahooScheduler scheduler = new YahooScheduler(assetRepository, fxRateRepository, producer,
-    marketCapService, fxDataCollector, new InitialCollectionCheck(assetRepository),
+  private final MarketDataScheduler scheduler = new MarketDataScheduler(assetRepository, fxRateRepository, producer,
+    candleSource, marketCapService, fxDataCollector, new InitialCollectionCheck(assetRepository),
     new TaskRuns(registry, mock(JdbcTemplate.class)));
 
   private double lastSuccess(String task) {
@@ -50,6 +49,7 @@ class YahooSchedulerTest {
 
   {
     ReflectionTestUtils.setField(scheduler, "candleLookbackDays", 30);
+    given(candleSource.coversIndexes()).willReturn(true);
   }
 
   private void collected(long total, long withCandles) {
@@ -66,7 +66,7 @@ class YahooSchedulerTest {
     scheduler.updateMarketCaps();
 
     verify(assetRepository, never()).findByActiveTrue();
-    verify(marketCapService, never()).updateAllMarketCaps(any());
+    verify(marketCapService, never()).updateAll(any());
   }
 
   @Test
@@ -85,6 +85,21 @@ class YahooSchedulerTest {
   }
 
   @Test
+  @DisplayName("지수 표기를 모르는 공급원이면 캔들 갱신에서 지수를 뺀다")
+  void candlesSkipIndexWhenSourceCannot() {
+    collected(100, 95);
+    given(candleSource.coversIndexes()).willReturn(false);
+    Asset aapl = Asset.builder().symbol("AAPL").build();
+    given(assetRepository.findByActiveTrueAndAssetTypeNot(Asset.INDEX_TYPE)).willReturn(List.of(aapl));
+    LocalDate today = LocalDate.now(ZoneId.of("America/New_York"));
+
+    scheduler.updateCandles();
+
+    verify(producer).publishAssetCreated(aapl, true, today.minusDays(30), today, true);
+    verify(assetRepository, never()).findByActiveTrue();
+  }
+
+  @Test
   @DisplayName("종목이 하나도 없거나 진행률 확인이 실패하면 갱신을 돌린다")
   void runsWhenNoAssetsOrCheckFails() {
     given(assetRepository.countByAssetTypeNot(Asset.INDEX_TYPE)).willReturn(0L).willThrow(new IllegalStateException("db down"));
@@ -93,7 +108,7 @@ class YahooSchedulerTest {
     scheduler.updateMarketCaps();
     scheduler.updateMarketCaps();
 
-    verify(marketCapService, org.mockito.Mockito.times(2)).updateAllMarketCaps(List.of());
+    verify(marketCapService, org.mockito.Mockito.times(2)).updateAll(List.of());
   }
 
   @Test
@@ -105,7 +120,7 @@ class YahooSchedulerTest {
 
     scheduler.updateMarketCaps();
 
-    verify(marketCapService).updateAllMarketCaps(stocks);
+    verify(marketCapService).updateAll(stocks);
     verify(assetRepository, never()).findByActiveTrue();
   }
 
@@ -113,7 +128,7 @@ class YahooSchedulerTest {
   @DisplayName("시총을 하나라도 갱신해야 시총 작업의 마지막 성공 시각을 남긴다")
   void marketCapSuccessNeedsUpdate() {
     collected(100, 95);
-    given(marketCapService.updateAllMarketCaps(any())).willReturn(0, 3);
+    given(marketCapService.updateAll(any())).willReturn(0, 3);
 
     scheduler.updateMarketCaps();
     assertThat(lastSuccess(TaskRuns.MARKET_CAP)).isZero();

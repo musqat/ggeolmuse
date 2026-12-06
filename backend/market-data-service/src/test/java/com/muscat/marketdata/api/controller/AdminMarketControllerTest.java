@@ -7,7 +7,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verifyNoInteractions;
 
 import com.muscat.marketdata.common.exception.MarketDataException;
-import com.muscat.marketdata.datasource.yf.collector.SymbolCollector;
+import com.muscat.marketdata.datasource.common.SymbolCollector;
 import com.muscat.marketdata.domain.service.AssetPriceBatchUpdater;
 import com.muscat.marketdata.domain.service.AssetService;
 import com.muscat.marketdata.domain.service.CandleRefreshService;

@@ -1,8 +1,6 @@
-package com.muscat.marketdata.datasource.yf.scheduler;
+package com.muscat.marketdata.datasource.common;
 
-import com.muscat.marketdata.datasource.common.FxDataCollector;
-import com.muscat.marketdata.datasource.common.InitialCollectionCheck;
-import com.muscat.marketdata.datasource.common.MarketDataProvider.MarketCapSource;
+import com.muscat.marketdata.datasource.common.MarketDataProvider.CandleSource;
 import com.muscat.marketdata.domain.entity.Asset;
 import com.muscat.marketdata.domain.port.AssetEventPort;
 import com.muscat.marketdata.domain.repository.AssetRepository;
@@ -15,21 +13,20 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import net.javacrumbs.shedlock.spring.annotation.SchedulerLock;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
-// Yahoo Finance 데이터 스케줄러(캔들 · 배당 · 시가총액 · 환율)
+// 공급원과 상관없는 수집 스케줄러(캔들 · 배당 · 시가총액 · 환율, 설정 키 yahoo.scheduler.*)
 @Slf4j
 @Component
-@ConditionalOnProperty(name = "marketdata.provider", havingValue = "yahoo")
 @RequiredArgsConstructor
-public class YahooScheduler {
+public class MarketDataScheduler {
 
   private final AssetRepository assetRepository;
   private final FxRateRepository fxRateRepository;
   private final AssetEventPort assetEventPort;
-  private final MarketCapSource marketCapSource;
+  private final CandleSource candleSource;
+  private final MarketCapUpdater marketCapUpdater;
   private final FxDataCollector fxDataCollector;
   private final InitialCollectionCheck initialCollectionCheck;
   private final TaskRuns taskRuns;
@@ -49,14 +46,17 @@ public class YahooScheduler {
   @SchedulerLock(name = "yahooUpdateCandles", lockAtMostFor = "50m", lockAtLeastFor = "1m")
   public void updateCandles() {
     if (initialCollectionCheck.inProgress()) {
-      log.info("=== [YF 스케줄러] 초기 수집 진행 중 - 캔들 업데이트 스킵 ===");
+      log.info("=== [스케줄러] 초기 수집 진행 중 - 캔들 업데이트 스킵 ===");
       return;
     }
 
-    log.info("=== [YF 스케줄러] 캔들 업데이트 시작 ===");
+    log.info("=== [스케줄러] 캔들 업데이트 시작 ===");
 
-    List<Asset> assets = assetRepository.findByActiveTrue();
-    log.info("[YF 스케줄러] 업데이트 대상 종목: {}개", assets.size());
+    // 지수 표기를 모르는 공급원이면 지수는 뺌
+    List<Asset> assets = candleSource.coversIndexes()
+      ? assetRepository.findByActiveTrue()
+      : assetRepository.findByActiveTrueAndAssetTypeNot(Asset.INDEX_TYPE);
+    log.info("[스케줄러] 업데이트 대상 종목: {}개", assets.size());
 
     LocalDate today = LocalDate.now(ZoneId.of("America/New_York"));
     LocalDate from = today.minusDays(candleLookbackDays);
@@ -67,11 +67,11 @@ public class YahooScheduler {
         assetEventPort.publishAssetCreated(asset, true, from, today, true);
         published++;
       } catch (Exception e) {
-        log.warn("[YF 스케줄러] 캔들 이벤트 발행 실패: symbol={}", asset.getSymbol(), e);
+        log.warn("[스케줄러] 캔들 이벤트 발행 실패: symbol={}", asset.getSymbol(), e);
       }
     }
 
-    log.info("=== [YF 스케줄러] 캔들 업데이트 완료: {}개 이벤트 발행 ===", published);
+    log.info("=== [스케줄러] 캔들 업데이트 완료: {}개 이벤트 발행 ===", published);
   }
 
   /**
@@ -82,19 +82,19 @@ public class YahooScheduler {
   @SchedulerLock(name = "yahooUpdateMarketCaps", lockAtMostFor = "30m", lockAtLeastFor = "5m")
   public void updateMarketCaps() {
     if (initialCollectionCheck.inProgress()) {
-      log.info("=== [YF 스케줄러] 초기 수집 진행 중 - 시가총액 업데이트 스킵 ===");
+      log.info("=== [스케줄러] 초기 수집 진행 중 - 시가총액 업데이트 스킵 ===");
       return;
     }
 
-    log.info("=== [YF 스케줄러] 시가총액 업데이트 시작 ===");
+    log.info("=== [스케줄러] 시가총액 업데이트 시작 ===");
 
     List<Asset> assets = assetRepository.findByActiveTrueAndAssetTypeNot(Asset.INDEX_TYPE);
-    int updated = marketCapSource.updateAllMarketCaps(assets);
+    int updated = marketCapUpdater.updateAll(assets);
     if (updated > 0) {
       taskRuns.succeeded(TaskRuns.MARKET_CAP);
     }
 
-    log.info("=== [YF 스케줄러] 시가총액 업데이트 완료: {}개 ===", updated);
+    log.info("=== [스케줄러] 시가총액 업데이트 완료: {}개 ===", updated);
   }
 
   /**
@@ -104,16 +104,16 @@ public class YahooScheduler {
     zone = "${yahoo.scheduler.zone:Asia/Seoul}")
   @SchedulerLock(name = "yahooUpdateFxRates", lockAtMostFor = "10m", lockAtLeastFor = "1m")
   public void updateFxRates() {
-    log.info("=== [YF 스케줄러] 환율 업데이트 시작 ===");
+    log.info("=== [스케줄러] 환율 업데이트 시작 ===");
 
     LocalDate today = LocalDate.now(KST);
     fxDataCollector.collectSingleDate(today, true).ifPresentOrElse(
       fxRate -> {
         fxRateRepository.save(fxRate);
         taskRuns.succeeded(TaskRuns.FX);
-        log.info("[YF 스케줄러] 환율 업데이트 완료: {} -> {}", fxRate.getDate(), fxRate.getRate());
+        log.info("[스케줄러] 환율 업데이트 완료: {} -> {}", fxRate.getDate(), fxRate.getRate());
       },
-      () -> log.warn("[YF 스케줄러] 환율 데이터를 가져올 수 없음: date={}", today)
+      () -> log.warn("[스케줄러] 환율 데이터를 가져올 수 없음: date={}", today)
     );
   }
 }

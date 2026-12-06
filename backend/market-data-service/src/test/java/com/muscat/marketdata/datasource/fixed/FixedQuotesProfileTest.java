@@ -63,9 +63,10 @@ class FixedQuotesProfileTest {
   }
 
   @Test
-  @DisplayName("야후 스케줄러의 시가총액 갱신도 고정 공급원을 부른다")
+  @DisplayName("스케줄러의 시가총액 갱신도 고정 공급원을 부른다")
   void schedulerUsesFixedMarketCaps() {
-    assertThat(beanFactory.getDependenciesForBean("yahooScheduler")).contains("fixedQuoteSource")
-      .doesNotContain("yahooMarketCapService");
+    assertThat(beanFactory.getDependenciesForBean("marketDataScheduler")).contains("marketCapUpdater");
+    assertThat(beanFactory.getDependenciesForBean("marketCapUpdater")).contains("fixedQuoteSource")
+      .doesNotContain("yahooMarketCapSource");
   }
 }

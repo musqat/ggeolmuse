@@ -3,7 +3,6 @@ package com.muscat.marketdata.domain.repository;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.tuple;
 
-import com.muscat.marketdata.datasource.alphavantage.scheduler.AlphaVantageScheduler;
 import com.muscat.marketdata.domain.entity.Asset;
 import com.muscat.marketdata.domain.entity.Candle;
 import com.muscat.marketdata.domain.entity.Dividend;
@@ -66,9 +65,6 @@ class MarketDataMigrationIT {
 
   @MockitoBean
   private AssetEventPort assetEventPort;
-
-  @MockitoBean
-  private AlphaVantageScheduler alphaVantageScheduler;
 
   // 마이그레이션이 넣은 지수 줄까지 테스트마다 먼저 비움
   @BeforeEach

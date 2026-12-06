@@ -3,7 +3,7 @@ package com.muscat.marketdata.api.controller;
 import com.muscat.commonlib.constants.CommonConstants;
 import com.muscat.marketdata.common.enums.response.MarketDataResponse;
 import com.muscat.marketdata.common.exception.MarketDataException;
-import com.muscat.marketdata.datasource.yf.collector.SymbolCollector;
+import com.muscat.marketdata.datasource.common.SymbolCollector;
 import com.muscat.marketdata.domain.dto.AssetSummaryDto;
 import com.muscat.marketdata.domain.dto.admin.AdminAssetDto;
 import com.muscat.marketdata.domain.dto.admin.AssetResponse;

@@ -6,8 +6,8 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.given;
 
+import com.muscat.marketdata.datasource.common.MarketCapUpdater;
 import com.muscat.marketdata.datasource.common.MarketDataProvider.CandleSource;
-import com.muscat.marketdata.datasource.common.MarketDataProvider.MarketCapSource;
 import com.muscat.marketdata.datasource.yf.client.NasdaqScreenerClient;
 import com.muscat.marketdata.datasource.yf.client.NasdaqScreenerParser;
 import com.muscat.marketdata.datasource.yf.provider.YfSymbolSource;
@@ -58,7 +58,7 @@ class RemoteCallTransactionIT {
   private AssetService assetService;
 
   @Autowired
-  private MarketCapSource marketCapSource;
+  private MarketCapUpdater marketCapUpdater;
 
   @Autowired
   private AssetRepository assetRepository;
@@ -135,7 +135,7 @@ class RemoteCallTransactionIT {
     given(nasdaqParser.parseStocks(any())).willReturn(List.of(listed));
 
     assetService.updateAssetMarketCap("AAPL");
-    marketCapSource.updateAllMarketCaps(assetRepository.findAll());
+    marketCapUpdater.updateAll(assetRepository.findAll());
 
     assertThat(txDuringCall).containsExactly(false, false, false, false);
     assertThat(assetRepository.findById("AAPL").orElseThrow().getMarketCap()).isEqualTo(3_000_000L);

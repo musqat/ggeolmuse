@@ -1,4 +1,4 @@
-package com.muscat.marketdata.datasource.yf.service;
+package com.muscat.marketdata.datasource.common;
 
 import com.muscat.marketdata.datasource.common.MarketDataProvider.CandleSource;
 import com.muscat.marketdata.datasource.common.MarketDataProvider.DividendSource;
@@ -27,7 +27,6 @@ import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.dao.DataAccessException;
 import org.springframework.kafka.KafkaException;
@@ -39,15 +38,11 @@ import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.web.client.RestClientException;
 
-// Yahoo 캔들 · 배당을 저장하고 이벤트를 발행
+// 켜진 공급원에서 받은 캔들 · 배당을 저장하고 이벤트를 발행
 @Slf4j
 @Service
-@ConditionalOnProperty(
-  name = "marketdata.provider",
-  havingValue = "yahoo"
-)
 @RequiredArgsConstructor
-public class YahooCandleUpdateService implements com.muscat.marketdata.domain.service.CandleUpdateService {
+public class SourceCandleUpdateService implements com.muscat.marketdata.domain.service.CandleUpdateService {
 
   private final CandleSource candleSource;
   private final DividendSource dividendSource;
@@ -77,7 +72,7 @@ public class YahooCandleUpdateService implements com.muscat.marketdata.domain.se
   // self-injection: saveBoth에서 proxy 통해 호출해야 REQUIRES_NEW가 실제로 적용됨
   @Lazy
   @Autowired
-  private YahooCandleUpdateService self;
+  private SourceCandleUpdateService self;
 
   // 봉(분할이 있으면 분할 기준 배당까지)을 트랜잭션 밖에서 받은 뒤 종목 하나의 저장 트랜잭션으로 넘김
   public int saveCandles(String symbol, LocalDate from, LocalDate to) {
@@ -87,7 +82,7 @@ public class YahooCandleUpdateService implements com.muscat.marketdata.domain.se
       candles = candleSource.fetchDailyAdjusted(symbol, from, to);
       if (candles == null || candles.isEmpty()) {
         collectionStats.recordSymbolEmpty();
-        log.debug("[YF-캔들저장] 데이터 없음: symbol={}", symbol);
+        log.debug("[캔들저장] 데이터 없음: symbol={}", symbol);
         return 0;
       }
       // 받은 봉에 처음 보는 분할이 있을 때만 분할 기준 배당도 받음
@@ -96,7 +91,7 @@ public class YahooCandleUpdateService implements com.muscat.marketdata.domain.se
       dividends = newSplit ? dividendSource.fetchDividends(symbol, from, to) : List.of();
     } catch (RestClientException | DataAccessException e) {
       collectionStats.recordSymbolFailed();
-      log.warn("[YF-캔들저장] 실패: symbol={}, error={}", symbol, e.getMessage());
+      log.warn("[캔들저장] 실패: symbol={}, error={}", symbol, e.getMessage());
       return 0;
     }
     return self.storeCandles(symbol, from, to, candles, dividends);
@@ -146,13 +141,13 @@ public class YahooCandleUpdateService implements com.muscat.marketdata.domain.se
         splitEventProducer.publishSplitDetected(symbol, split.getDate(), split.getSplitCoefficient()));
 
       collectionStats.recordSymbol(merged.inserted(), merged.updatedDates().size());
-      log.debug("[YF-캔들저장] 완료: symbol={}, 받음={}, 신규={}, 갱신={}",
+      log.debug("[캔들저장] 완료: symbol={}, 받음={}, 신규={}, 갱신={}",
         symbol, candles.size(), merged.inserted(), merged.updatedDates().size());
       return candles.size();
     } catch (DataAccessException | KafkaException e) {
       rollbackThisSymbol();
       collectionStats.recordSymbolFailed();
-      log.warn("[YF-캔들저장] 실패: symbol={}, error={}", symbol, e.getMessage());
+      log.warn("[캔들저장] 실패: symbol={}, error={}", symbol, e.getMessage());
       return 0;
     }
   }
@@ -163,11 +158,11 @@ public class YahooCandleUpdateService implements com.muscat.marketdata.domain.se
     try {
       dtos = dividendSource.fetchDividends(symbol, from, to);
     } catch (RestClientException e) {
-      log.warn("[YF-배당저장] 실패: symbol={}, error={}", symbol, e.getMessage());
+      log.warn("[배당저장] 실패: symbol={}, error={}", symbol, e.getMessage());
       return 0;
     }
     if (dtos == null || dtos.isEmpty()) {
-      log.debug("[YF-배당저장] 데이터 없음: symbol={}", symbol);
+      log.debug("[배당저장] 데이터 없음: symbol={}", symbol);
       return 0;
     }
     return self.storeDividends(symbol, dtos);
@@ -179,7 +174,7 @@ public class YahooCandleUpdateService implements com.muscat.marketdata.domain.se
     try {
       var rows = DividendMerge.changedRows(dividendRepository, dtos);
       if (rows.isEmpty()) {
-        log.debug("[YF-배당저장] 바뀐 배당 없음, 저장 스킵: symbol={}", symbol);
+        log.debug("[배당저장] 바뀐 배당 없음, 저장 스킵: symbol={}", symbol);
         return 0;
       }
 
@@ -189,12 +184,12 @@ public class YahooCandleUpdateService implements com.muscat.marketdata.domain.se
       // Kafka 이벤트 발행 (배치로 처리)
       dividendEventProducer.publishBatch(rows);
       collectionStats.recordDividends(rows.size());
-      log.debug("[YF-배당저장] 완료: symbol={}, count={}", symbol, rows.size());
+      log.debug("[배당저장] 완료: symbol={}, count={}", symbol, rows.size());
 
       return rows.size();
     } catch (DataAccessException | KafkaException e) {
       rollbackThisSymbol();
-      log.warn("[YF-배당저장] 실패: symbol={}, error={}", symbol, e.getMessage());
+      log.warn("[배당저장] 실패: symbol={}, error={}", symbol, e.getMessage());
       return 0;
     }
   }
@@ -210,7 +205,7 @@ public class YahooCandleUpdateService implements com.muscat.marketdata.domain.se
     return candleRepository
       .findBySymbolAndDateBetweenOrderByDateAsc(symbol, from, to)
       .stream()
-      .collect(Collectors.toMap(YahooCandleUpdateService::key, c -> c, (a, b) -> a));
+      .collect(Collectors.toMap(SourceCandleUpdateService::key, c -> c, (a, b) -> a));
   }
 
   // 없는 행만 넣고 값이 달라진 행만 고침(adjusted_close 는 배당 때마다 과거까지 바뀌어 기존 행도 봄)
@@ -313,7 +308,7 @@ public class YahooCandleUpdateService implements com.muscat.marketdata.domain.se
     assetRepository.findById(symbol).ifPresent(asset ->
       assetEventPort.publishAssetCreated(asset, true, FULL_HISTORY_FROM, to, true));
     collectionStats.recordSplitResync();
-    log.info("[YF-캔들저장] 분할이 보여 배당까지 전 기간을 다시 받는다: symbol={}", symbol);
+    log.info("[캔들저장] 분할이 보여 배당까지 전 기간을 다시 받는다: symbol={}", symbol);
   }
 
   private record Merged(int inserted, List<LocalDate> updatedDates) {}

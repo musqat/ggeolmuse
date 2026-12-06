@@ -2,7 +2,6 @@ package com.muscat.marketdata.domain.repository;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.muscat.marketdata.datasource.alphavantage.scheduler.AlphaVantageScheduler;
 import com.muscat.marketdata.domain.entity.FxRate;
 import com.muscat.marketdata.domain.port.AssetEventPort;
 import java.math.BigDecimal;
@@ -26,9 +25,6 @@ class FxRateRepositoryRangeTest {
 
   @MockitoBean
   private AssetEventPort assetEventPort;
-
-  @MockitoBean
-  private AlphaVantageScheduler alphaVantageScheduler;
 
   @BeforeEach
   void setUp() {

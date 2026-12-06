@@ -1,12 +1,10 @@
-package com.muscat.marketdata.datasource.yf.service;
+package com.muscat.marketdata.datasource.common;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.given;
 
-import com.muscat.marketdata.datasource.alphavantage.scheduler.AlphaVantageScheduler;
-import com.muscat.marketdata.datasource.common.MarketDataProvider;
 import com.muscat.marketdata.domain.dto.DividendDto;
 import com.muscat.marketdata.domain.entity.Candle;
 import com.muscat.marketdata.domain.port.AssetEventPort;
@@ -31,7 +29,7 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 @SpringBootTest
 @ActiveProfiles("test")
 @DisplayName("야후 캔들 · 배당 저장(실제 트랜잭션)")
-class YahooCandleUpdateServiceStoreTest {
+class SourceCandleUpdateServiceStoreTest {
 
   private static final LocalDate FROM = LocalDate.of(2012, 1, 1);
   private static final LocalDate TO = LocalDate.of(2026, 11, 2);
@@ -39,7 +37,7 @@ class YahooCandleUpdateServiceStoreTest {
   private static final BigDecimal TOO_LARGE = new BigDecimal("100000000000000000");
 
   @Autowired
-  private YahooCandleUpdateService service;
+  private SourceCandleUpdateService service;
 
   @Autowired
   private DividendRepository dividendRepository;
@@ -61,9 +59,6 @@ class YahooCandleUpdateServiceStoreTest {
 
   @MockitoBean
   private SplitEventProducer splitEventProducer;
-
-  @MockitoBean
-  private AlphaVantageScheduler alphaVantageScheduler;
 
   @AfterEach
   void tearDown() {

@@ -4,7 +4,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.muscat.marketdata.common.exception.MarketDataException;
-import com.muscat.marketdata.datasource.alphavantage.scheduler.AlphaVantageScheduler;
 import com.muscat.marketdata.domain.entity.Asset;
 import com.muscat.marketdata.domain.port.AssetEventPort;
 import com.muscat.marketdata.domain.repository.AssetRepository;
@@ -33,9 +32,6 @@ class AssetServiceIntegrationTest {
 
   @MockitoBean
   private AssetEventPort assetEventPort;
-
-  @MockitoBean
-  private AlphaVantageScheduler alphaVantageScheduler;
 
   private static final String TEST_SYMBOL = "AAPL";
   private static final String TEST_NAME = "Apple Inc.";

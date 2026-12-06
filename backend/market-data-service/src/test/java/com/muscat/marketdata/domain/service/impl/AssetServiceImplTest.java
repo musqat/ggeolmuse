@@ -13,9 +13,9 @@ import static org.mockito.Mockito.mock;
 import static org.springframework.test.util.ReflectionTestUtils.setField;
 
 import com.muscat.marketdata.common.exception.MarketDataException;
+import com.muscat.marketdata.datasource.common.MarketCapUpdater;
 import com.muscat.marketdata.datasource.common.MarketDataProvider.AssetInfoSource;
 import com.muscat.marketdata.datasource.common.MarketDataProvider.CandleSource;
-import com.muscat.marketdata.datasource.common.MarketDataProvider.MarketCapSource;
 import com.muscat.marketdata.domain.dto.AssetSummaryDto;
 import com.muscat.marketdata.domain.entity.Asset;
 import com.muscat.marketdata.domain.entity.Candle;
@@ -56,7 +56,7 @@ class AssetServiceImplTest {
   private AssetInfoSource assetInfoSource;
 
   @Mock
-  private MarketCapSource marketCapSource;
+  private MarketCapUpdater marketCapUpdater;
 
   @Mock
   private CandleSource candleSource;
@@ -86,7 +86,7 @@ class AssetServiceImplTest {
 
     assetService = new AssetServiceImpl(assetRepository, candleRepository, assetEventPort, new TransactionTemplate(mock(PlatformTransactionManager.class)));
     setField(assetService, "assetInfoSource", assetInfoSource);
-    setField(assetService, "marketCapSource", marketCapSource);
+    setField(assetService, "marketCapUpdater", marketCapUpdater);
     setField(assetService, "candleSource", candleSource);
   }
 
@@ -825,14 +825,14 @@ class AssetServiceImplTest {
     void updateAssetMarketCap_ExistingAsset_Success() {
       // given
       given(assetRepository.existsById(TEST_SYMBOL)).willReturn(true);
-      given(marketCapSource.updateMarketCap(TEST_SYMBOL)).willReturn(true);
+      given(marketCapUpdater.updateOne(TEST_SYMBOL)).willReturn(true);
 
       // when
       assetService.updateAssetMarketCap(TEST_SYMBOL);
 
       // then: 존재 확인 후 활성 provider에 위임
       verify(assetRepository).existsById(TEST_SYMBOL);
-      verify(marketCapSource).updateMarketCap(TEST_SYMBOL);
+      verify(marketCapUpdater).updateOne(TEST_SYMBOL);
     }
 
     @Test
@@ -896,7 +896,7 @@ class AssetServiceImplTest {
       given(assetRepository.findById(TEST_SYMBOL)).willReturn(Optional.of(testAsset));
       given(assetRepository.existsById(TEST_SYMBOL)).willReturn(true);
       setField(assetService, "candleSource", null);
-      setField(assetService, "marketCapSource", null);
+      setField(assetService, "marketCapUpdater", null);
 
       assertThatThrownBy(() -> assetService.updateAssetPrice("aapl")).isInstanceOf(MarketDataException.class)
         .hasFieldOrPropertyWithValue("errorCode", "DATA_SOURCE_UNAVAILABLE");
@@ -911,7 +911,7 @@ class AssetServiceImplTest {
     void marketCapOne() {
       given(assetRepository.existsById(TEST_SYMBOL)).willReturn(true);
       given(assetRepository.existsById("NOPE")).willReturn(false);
-      given(marketCapSource.updateMarketCap(TEST_SYMBOL)).willReturn(true, false);
+      given(marketCapUpdater.updateOne(TEST_SYMBOL)).willReturn(true, false);
 
       assetService.updateAssetMarketCap("aapl");
       assertThatThrownBy(() -> assetService.updateAssetMarketCap("aapl")).isInstanceOf(MarketDataException.class)
@@ -926,7 +926,7 @@ class AssetServiceImplTest {
     @DisplayName("전체 시총 갱신은 지수를 뺀 활성 종목을 소스에 넘기고 바꾼 수를 돌려준다")
     void marketCapAll() {
       given(assetRepository.findByActiveTrueAndAssetTypeNot(Asset.INDEX_TYPE)).willReturn(List.of(testAsset));
-      given(marketCapSource.updateAllMarketCaps(List.of(testAsset))).willReturn(1);
+      given(marketCapUpdater.updateAll(List.of(testAsset))).willReturn(1);
 
       assertThat(assetService.updateAllMarketCaps()).isEqualTo(1);
     }

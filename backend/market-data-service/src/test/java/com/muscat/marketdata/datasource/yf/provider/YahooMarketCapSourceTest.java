@@ -1,4 +1,4 @@
-package com.muscat.marketdata.datasource.yf.service;
+package com.muscat.marketdata.datasource.yf.provider;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
@@ -8,6 +8,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 
+import com.muscat.marketdata.datasource.common.MarketCapUpdater;
 import com.muscat.marketdata.datasource.yf.client.NasdaqScreenerClient;
 import com.muscat.marketdata.datasource.yf.client.NasdaqScreenerParser;
 import com.muscat.marketdata.domain.entity.Asset;
@@ -18,13 +19,13 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 // NYSE · NASDAQ 스크리너 시총으로 보유 종목의 시총 덮어쓰기(스크리너에 없는 종목은 그대로)
-@DisplayName("야후 시총 서비스")
-class YahooMarketCapServiceTest {
+@DisplayName("야후 시총")
+class YahooMarketCapSourceTest {
 
   private final NasdaqScreenerClient client = mock(NasdaqScreenerClient.class);
   private final NasdaqScreenerParser parser = mock(NasdaqScreenerParser.class);
   private final AssetRepository assetRepository = mock(AssetRepository.class);
-  private final YahooMarketCapService service = new YahooMarketCapService(client, parser, assetRepository);
+  private final MarketCapUpdater service = new MarketCapUpdater(new YahooMarketCapSource(client, parser), assetRepository);
 
   private static Asset asset(String symbol, Long marketCap) {
     return Asset.builder().symbol(symbol).marketCap(marketCap).build();
@@ -44,7 +45,7 @@ class YahooMarketCapServiceTest {
     Asset aapl = asset("AAPL", 1L);
     Asset unknown = asset("ZZZ", 5L);
 
-    int updated = service.updateAllMarketCaps(List.of(aapl, unknown, asset("NOCAP", 7L)));
+    int updated = service.updateAll(List.of(aapl, unknown, asset("NOCAP", 7L)));
 
     assertThat(updated).isEqualTo(1);
     assertThat(aapl.getMarketCap()).isEqualTo(3_000_000_000_000L);
@@ -57,7 +58,7 @@ class YahooMarketCapServiceTest {
   void screenerFailure() {
     given(client.getAllStocks(anyString(), anyString())).willThrow(new IllegalStateException("blocked"));
 
-    assertThat(service.updateAllMarketCaps(List.of(asset("AAPL", 1L)))).isZero();
+    assertThat(service.updateAll(List.of(asset("AAPL", 1L)))).isZero();
     verify(assetRepository, never()).save(any());
   }
 
@@ -68,8 +69,8 @@ class YahooMarketCapServiceTest {
     Asset jpm = asset("JPM", 1L);
     given(assetRepository.findById("JPM")).willReturn(Optional.of(jpm));
 
-    assertThat(service.updateMarketCap("jpm")).isTrue();
+    assertThat(service.updateOne("jpm")).isTrue();
     assertThat(jpm.getMarketCap()).isEqualTo(600_000_000_000L);
-    assertThat(service.updateMarketCap("zzz")).isFalse();
+    assertThat(service.updateOne("zzz")).isFalse();
   }
 }

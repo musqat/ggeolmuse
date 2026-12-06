@@ -1,6 +1,5 @@
-package com.muscat.marketdata.datasource.yf.collector;
+package com.muscat.marketdata.datasource.common;
 
-import com.muscat.marketdata.datasource.common.SymbolCatalog;
 import com.muscat.marketdata.domain.entity.Asset;
 import com.muscat.marketdata.domain.port.AssetEventPort;
 import com.muscat.marketdata.domain.repository.AssetRepository;
@@ -17,20 +16,15 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import net.javacrumbs.shedlock.spring.annotation.SchedulerLock;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
 import org.springframework.context.event.EventListener;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
-// 종목 자동 수집(이벤트 기반): 목록은 SymbolCatalog, 캔들 · 배당은 Kafka 이벤트로 Yahoo 가 채움
+// 종목 자동 수집(이벤트 기반): 목록은 SymbolCatalog, 캔들 · 배당은 Kafka 이벤트로 켜진 공급원이 채움
 @Slf4j
 @Component
-@ConditionalOnProperty(
-  name = "marketdata.provider",
-  havingValue = "yahoo"
-)
 @RequiredArgsConstructor
 public class SymbolCollector {
 
@@ -62,7 +56,7 @@ public class SymbolCollector {
   )
   public void collectSymbols() {
     if (!enabled) {
-      log.info("[YF-종목수집] 비활성화됨 (marketdata.symbol-collection.enabled=false)");
+      log.info("[종목수집] 비활성화됨 (marketdata.symbol-collection.enabled=false)");
       return;
     }
 
@@ -74,19 +68,19 @@ public class SymbolCollector {
 
     // 기존 종목이 있으면 기동 때 발행 없음(전 종목 발행은 재기동마다 3천만 행 갱신, 갱신은 캔들 스케줄러 몫)
     if (existingCount > 0) {
-      log.info("[YF-종목수집] 기존 {}개 종목 발견 - 기동 시 수집은 건너뛴다", existingCount);
+      log.info("[종목수집] 기존 {}개 종목 발견 - 기동 시 수집은 건너뛴다", existingCount);
       collectNewlyListed(from, to);
       return;
     }
 
     // 기존 심볼이 없으면 새로 로드
-    log.info("[YF-종목수집] 신규 종목 로드 시작");
+    log.info("[종목수집] 신규 종목 로드 시작");
 
     try {
       List<Asset> symbols = symbolCatalog.fetchAll();
 
       if (symbols.isEmpty()) {
-        log.warn("[YF-종목수집] 실패: 종목을 찾을 수 없음");
+        log.warn("[종목수집] 실패: 종목을 찾을 수 없음");
         return;
       }
 
@@ -97,10 +91,10 @@ public class SymbolCollector {
             (Asset a) -> a.getMarketCap() == null ? 0L : a.getMarketCap()).reversed())
           .limit(maxCollectSymbols)
           .toList();
-        log.info("[YF-종목수집] 수집 상한 적용: 시총 상위 {}개만 수집", maxCollectSymbols);
+        log.info("[종목수집] 수집 상한 적용: 시총 상위 {}개만 수집", maxCollectSymbols);
       }
 
-      log.info("[YF-종목수집] 종목 로드 완료: {}개", symbols.size());
+      log.info("[종목수집] 종목 로드 완료: {}개", symbols.size());
 
       int savedCount = 0;
       int eventCount = 0;
@@ -122,18 +116,18 @@ public class SymbolCollector {
           eventCount++;
 
           if (savedCount % 100 == 0) {
-            log.info("[YF-종목수집] 진행 중: {}/{} 저장 완료", savedCount, symbols.size());
+            log.info("[종목수집] 진행 중: {}/{} 저장 완료", savedCount, symbols.size());
           }
 
         } catch (Exception e) {
-          log.error("[YF-종목수집] 실패: symbol={}, error={}", asset.getSymbol(), e.getMessage());
+          log.error("[종목수집] 실패: symbol={}, error={}", asset.getSymbol(), e.getMessage());
         }
       }
 
-      log.info("[YF-종목수집] 완료: Asset {}개 저장, Kafka 이벤트 {}개 발행", savedCount, eventCount);
+      log.info("[종목수집] 완료: Asset {}개 저장, Kafka 이벤트 {}개 발행", savedCount, eventCount);
 
     } catch (Exception e) {
-      log.error("[YF-종목수집] 전체 실패", e);
+      log.error("[종목수집] 전체 실패", e);
     }
   }
 
@@ -143,14 +137,14 @@ public class SymbolCollector {
   @SchedulerLock(name = "yfCollectNewlyListed", lockAtMostFor = "20m", lockAtLeastFor = "1m")
   public void collectNewlyListedDaily() {
     if (!enabled) {
-      log.info("[YF-신규종목] 비활성화됨 (marketdata.symbol-collection.enabled=false)");
+      log.info("[신규종목] 비활성화됨 (marketdata.symbol-collection.enabled=false)");
       return;
     }
 
     LocalDate to = LocalDate.now();
     LocalDate from = to.minusDays(lookbackDays);
 
-    log.info("[YF-신규종목] 일일 확인 시작");
+    log.info("[신규종목] 일일 확인 시작");
     if (collectNewlyListed(from, to)) {
       taskRuns.succeeded(TaskRuns.NEW_LISTING);
     }
@@ -172,7 +166,7 @@ public class SymbolCollector {
       List<Asset> fetched = listing.assets();
 
       if (fetched.isEmpty()) {
-        log.warn("[YF-신규종목] 목록이 비어 있어 건너뛴다");
+        log.warn("[신규종목] 목록이 비어 있어 건너뛴다");
         return false;
       }
 
@@ -191,7 +185,7 @@ public class SymbolCollector {
         .toList();
 
       if (newcomers.isEmpty()) {
-        log.info("[YF-신규종목] 조회 {}개, 신규 없음", fetched.size());
+        log.info("[신규종목] 조회 {}개, 신규 없음", fetched.size());
         return true;
       }
 
@@ -202,16 +196,16 @@ public class SymbolCollector {
           assetEventPort.publishAssetCreated(persisted, true, from, to, true);
           saved++;
         } catch (Exception e) {
-          log.error("[YF-신규종목] 저장 실패: symbol={}, error={}",
+          log.error("[신규종목] 저장 실패: symbol={}, error={}",
             asset.getSymbol(), e.getMessage());
         }
       }
 
-      log.info("[YF-신규종목] 조회 {}개 중 {}개 추가", fetched.size(), saved);
+      log.info("[신규종목] 조회 {}개 중 {}개 추가", fetched.size(), saved);
       return true;
 
     } catch (Exception e) {
-      log.error("[YF-신규종목] 실패", e);
+      log.error("[신규종목] 실패", e);
       return false;
     }
   }
@@ -219,7 +213,7 @@ public class SymbolCollector {
   // 거르기 전 상장 목록에 없는 활성 종목 내림(목록 이름이 없는 관리자 추가 종목 · 지수는 둠)
   private void delistMissing(SymbolCatalog.Listing listing, List<Asset> stored) {
     if (!listing.complete()) {
-      log.info("[YF-상장폐지] 상한 · 대체 목록이라 건너뛴다");
+      log.info("[상장폐지] 상한 · 대체 목록이라 건너뛴다");
       return;
     }
 
@@ -231,7 +225,7 @@ public class SymbolCollector {
 
     // 활성 종목의 절반 미만이면 목록 조회 이상으로 보고 멈춤
     if (listed.size() < active.size() * 0.5) {
-      log.warn("[YF-상장폐지] 목록 {}개가 활성 {}개의 절반 미만이라 내리지 않는다", listed.size(), active.size());
+      log.warn("[상장폐지] 목록 {}개가 활성 {}개의 절반 미만이라 내리지 않는다", listed.size(), active.size());
       return;
     }
 
@@ -247,7 +241,7 @@ public class SymbolCollector {
     missing.forEach(a -> a.delist(today));
     assetRepository.saveAll(missing);
     candleService.evictDividendYieldOrder();
-    log.info("[YF-상장폐지] 목록에 없는 활성 종목 {}개 내림: {}", missing.size(),
+    log.info("[상장폐지] 목록에 없는 활성 종목 {}개 내림: {}", missing.size(),
       missing.stream().map(Asset::getSymbol).toList());
   }
 
@@ -269,7 +263,7 @@ public class SymbolCollector {
     }
     if (!changed.isEmpty()) {
       assetRepository.saveAll(changed);
-      log.info("[YF-신규종목] 목록 이름이 바뀐 종목 {}개(이름 · 유형 갱신 {}개)", changed.size(), renamed);
+      log.info("[신규종목] 목록 이름이 바뀐 종목 {}개(이름 · 유형 갱신 {}개)", changed.size(), renamed);
     }
   }
 }
