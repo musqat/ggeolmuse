@@ -1,0 +1,14 @@
+{
+  "eventId": "e7a3c1d2-4b5f-4c6d-8e9f-0a1b2c3d4e5f",
+  "eventType": "TRADE_REJECTED",
+  "timestamp": "2026-12-01T09:30:00",
+  "version": "1.0",
+  "traceId": "4bf92f3577b34da6a3ce929d0e0e4736",
+  "source": "user-service",
+  "userId": "kc-1",
+  "tradeId": 42,
+  "accountId": 7,
+  "reasonCode": "INSUFFICIENT_BALANCE",
+  "reasonMessage": "잔액 부족",
+  "originalEventId": "1b2c3d4e-5f60-4718-8293-a4b5c6d7e8f9"
+}
