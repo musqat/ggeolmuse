@@ -5,6 +5,7 @@ import com.muscat.marketdata.common.enums.response.MarketDataResponse;
 import com.muscat.marketdata.common.exception.MarketDataException;
 import com.muscat.marketdata.datasource.yf.collector.SymbolCollector;
 import com.muscat.marketdata.domain.dto.AssetSummaryDto;
+import com.muscat.marketdata.domain.dto.admin.AdminAssetDto;
 import com.muscat.marketdata.domain.dto.admin.AssetResponse;
 import com.muscat.marketdata.domain.dto.admin.BulkDeleteRequest;
 import com.muscat.marketdata.domain.dto.admin.BulkDeleteResponse;
@@ -62,16 +63,16 @@ public class AdminMarketController {
   private final ObjectProvider<SymbolCollector> symbolCollectorProvider;
 
   @GetMapping("/assets/search")
-  public ResponseEntity<List<Asset>> searchSymbols(@RequestParam String keyword) {
+  public ResponseEntity<List<AdminAssetDto>> searchSymbols(@RequestParam String keyword) {
     log.info("심볼 검색 요청: keyword={}", keyword);
-    List<Asset> results = assetService.searchSymbols(keyword);
-    return ResponseEntity.ok(results);
+    return ResponseEntity.ok(assetService.searchSymbols(keyword).stream().map(AdminAssetDto::from).toList());
   }
 
   @GetMapping("/assets/preview/{symbol}")
-  public ResponseEntity<Asset> previewSymbol(@PathVariable @NotBlank @Pattern(regexp = CommonConstants.SYMBOL_PATTERN) String symbol) {
+  public ResponseEntity<AdminAssetDto> previewSymbol(@PathVariable @NotBlank @Pattern(regexp = CommonConstants.SYMBOL_PATTERN) String symbol) {
     log.info("심볼 미리보기 요청: symbol={}", symbol);
     return assetService.previewSymbol(symbol)
+      .map(AdminAssetDto::from)
       .map(ResponseEntity::ok)
       .orElse(ResponseEntity.notFound().build());
   }
@@ -96,9 +97,10 @@ public class AdminMarketController {
   }
 
   @GetMapping("/assets/{symbol}")
-  public ResponseEntity<Asset> getAsset(@PathVariable @NotBlank @Pattern(regexp = CommonConstants.SYMBOL_PATTERN) String symbol) {
+  public ResponseEntity<AdminAssetDto> getAsset(@PathVariable @NotBlank @Pattern(regexp = CommonConstants.SYMBOL_PATTERN) String symbol) {
     log.info("심볼 조회: symbol={}", symbol);
     return assetService.getAsset(symbol)
+      .map(AdminAssetDto::from)
       .map(ResponseEntity::ok)
       .orElse(ResponseEntity.notFound().build());
   }

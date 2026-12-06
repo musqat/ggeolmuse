@@ -21,6 +21,7 @@ import com.muscat.marketdata.domain.entity.Asset;
 import com.muscat.marketdata.domain.entity.FxRate;
 import com.muscat.marketdata.domain.service.AssetService;
 import com.muscat.marketdata.domain.service.CandleService;
+import com.muscat.marketdata.domain.service.CurrentPriceLookup;
 import com.muscat.marketdata.domain.service.FxRateService;
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -30,6 +31,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.context.annotation.Import;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.http.MediaType;
@@ -41,6 +43,7 @@ import org.springframework.test.web.servlet.MockMvc;
 
 // 띄울 클래스를 직접 고름(MarketDataApplication 의 @ComponentScan 이 슬라이스 필터를 덮어씀, 보안은 실제 설정)
 @WebMvcTest(MarketController.class)
+@Import(CurrentPriceLookup.class)
 @ContextConfiguration(classes = {MarketController.class, GlobalExceptionHandler.class, SecurityConfig.class})
 @ActiveProfiles("test")
 @DisplayName("MarketController 공개 시세 API")

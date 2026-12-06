@@ -3,12 +3,12 @@ package com.muscat.marketdata.api.controller;
 import com.muscat.commonlib.constants.CommonConstants;
 import com.muscat.commonlib.dto.FxRateRangeDto;
 import com.muscat.marketdata.domain.dto.DividendDto;
+import com.muscat.marketdata.domain.dto.FxRateDto;
 import com.muscat.marketdata.domain.dto.OHLCPriceDto;
 import com.muscat.marketdata.domain.dto.SplitDto;
 import com.muscat.marketdata.domain.dto.StockPriceDto;
-import com.muscat.marketdata.domain.entity.FxRate;
-import com.muscat.marketdata.domain.repository.FxRateRepository;
 import com.muscat.marketdata.domain.service.CandleService;
+import com.muscat.marketdata.domain.service.CurrentPriceLookup;
 import com.muscat.marketdata.domain.service.DividendService;
 import com.muscat.marketdata.domain.service.FxRateService;
 import jakarta.validation.constraints.NotBlank;
@@ -47,7 +47,7 @@ public class InternalMarketController {
   private final CandleService candleService;
   private final DividendService dividendService;
   private final FxRateService fxRateService;
-  private final FxRateRepository fxRateRepository;
+  private final CurrentPriceLookup currentPriceLookup;
 
   @GetMapping("/ohlc/{symbol}")
   public ResponseEntity<OHLCPriceDto> getOHLCPrice(
@@ -99,35 +99,25 @@ public class InternalMarketController {
     @RequestParam("symbols") List<String> symbols) {
     log.debug("내부 다중 현재가 조회 요청: symbols={}", symbols);
 
-    Map<String, StockPriceDto> results = new HashMap<>();
-    for (String symbol : symbols) {
-      try {
-        StockPriceDto price = candleService.getCurrentPrice(symbol.toUpperCase());
-        results.put(symbol.toUpperCase(), price);
-      } catch (Exception e) {
-        log.warn("현재가 조회 실패: symbol={}, error={}", symbol, e.getMessage());
-      }
-    }
-
-    return ResponseEntity.status(HttpStatus.OK).body(results);
+    return ResponseEntity.status(HttpStatus.OK).body(currentPriceLookup.findAll(symbols));
   }
 
   @GetMapping("/fx/{date}")
-  public ResponseEntity<FxRate> getFxRate(
+  public ResponseEntity<FxRateDto> getFxRate(
     @PathVariable @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date) {
     log.debug("내부 환율 조회 요청: date={}", date);
 
-    FxRate fxRate = fxRateService.findByDate(date);
+    var fxRate = fxRateService.findByDate(date);
 
     if (fxRate == null) {
       return ResponseEntity.status(HttpStatus.NOT_FOUND).build();
     }
 
-    return ResponseEntity.status(HttpStatus.OK).body(fxRate);
+    return ResponseEntity.status(HttpStatus.OK).body(FxRateDto.from(fxRate));
   }
 
   @GetMapping("/fx/latest")
-  public ResponseEntity<FxRate> getLatestFxRate() {
+  public ResponseEntity<FxRateDto> getLatestFxRate() {
     log.debug("내부 최신 환율 조회 요청");
 
     var fxRate = fxRateService.getLatestRate();
@@ -136,19 +126,15 @@ public class InternalMarketController {
       return ResponseEntity.status(HttpStatus.NOT_FOUND).build();
     }
 
-    return ResponseEntity.status(HttpStatus.OK).body(fxRate.get());
+    return ResponseEntity.status(HttpStatus.OK).body(FxRateDto.from(fxRate.get()));
   }
 
   // 저장된 환율 전체의 최저 · 최고(user-service 의 환전 허용 범위용, 데이터가 없으면 404)
   @GetMapping("/fx/range")
   public ResponseEntity<FxRateRangeDto> getFxRateRange() {
-    var min = fxRateRepository.findFirstByOrderByRateAsc();
-    var max = fxRateRepository.findFirstByOrderByRateDesc();
-    if (min.isEmpty() || max.isEmpty()) {
-      return ResponseEntity.status(HttpStatus.NOT_FOUND).build();
-    }
-    return ResponseEntity.ok(new FxRateRangeDto(
-      min.get().getRate(), min.get().getDate(), max.get().getRate(), max.get().getDate()));
+    return fxRateService.getRange()
+      .map(ResponseEntity::ok)
+      .orElse(ResponseEntity.status(HttpStatus.NOT_FOUND).build());
   }
 
   @PostMapping("/fx/bulk")

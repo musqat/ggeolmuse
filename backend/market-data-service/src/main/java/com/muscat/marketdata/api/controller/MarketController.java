@@ -10,6 +10,7 @@ import com.muscat.marketdata.domain.dto.SymbolDto;
 import com.muscat.marketdata.domain.dto.SymbolSearchDto;
 import com.muscat.marketdata.domain.service.AssetService;
 import com.muscat.marketdata.domain.service.CandleService;
+import com.muscat.marketdata.domain.service.CurrentPriceLookup;
 import com.muscat.marketdata.domain.service.FxRateService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -57,6 +58,7 @@ import org.springframework.web.bind.annotation.RestController;
 public class MarketController {
 
   private final CandleService candleService;
+  private final CurrentPriceLookup currentPriceLookup;
   private final AssetService assetService;
   private final FxRateService fxRateService;
 
@@ -161,17 +163,7 @@ public class MarketController {
     @RequestParam("symbols") @Size(min = 1, max = 50) List<String> symbols) {
     log.debug("다중 현재가 조회 요청: symbols={}", symbols);
 
-    Map<String, StockPriceDto> results = new HashMap<>();
-    for (String symbol : symbols) {
-      try {
-        StockPriceDto price = candleService.getCurrentPrice(symbol.toUpperCase());
-        results.put(symbol.toUpperCase(), price);
-      } catch (Exception e) {
-        log.warn("현재가 조회 실패: symbol={}, error={}", symbol, e.getMessage());
-      }
-    }
-
-    return ResponseEntity.status(HttpStatus.OK).body(results);
+    return ResponseEntity.status(HttpStatus.OK).body(currentPriceLookup.findAll(symbols));
   }
 
   @Operation(

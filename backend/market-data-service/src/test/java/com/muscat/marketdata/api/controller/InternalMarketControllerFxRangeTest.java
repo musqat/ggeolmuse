@@ -5,9 +5,9 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import com.muscat.marketdata.domain.entity.FxRate;
-import com.muscat.marketdata.domain.repository.FxRateRepository;
+import com.muscat.commonlib.dto.FxRateRangeDto;
 import com.muscat.marketdata.domain.service.CandleService;
+import com.muscat.marketdata.domain.service.CurrentPriceLookup;
 import com.muscat.marketdata.domain.service.DividendService;
 import com.muscat.marketdata.domain.service.FxRateService;
 import java.math.BigDecimal;
@@ -37,7 +37,7 @@ class InternalMarketControllerFxRangeTest {
   private FxRateService fxRateService;
 
   @Mock
-  private FxRateRepository fxRateRepository;
+  private CurrentPriceLookup currentPriceLookup;
 
   @InjectMocks
   private InternalMarketController controller;
@@ -52,10 +52,8 @@ class InternalMarketControllerFxRangeTest {
   @Test
   @DisplayName("최저 · 최고 환율과 날짜를 user-service 가 읽는 모양으로 준다")
   void returnsRange() throws Exception {
-    given(fxRateRepository.findFirstByOrderByRateAsc()).willReturn(Optional.of(
-      FxRate.builder().date(LocalDate.of(2018, 4, 3)).rate(new BigDecimal("1053.37")).build()));
-    given(fxRateRepository.findFirstByOrderByRateDesc()).willReturn(Optional.of(
-      FxRate.builder().date(LocalDate.of(2026, 7, 2)).rate(new BigDecimal("1554.40")).build()));
+    given(fxRateService.getRange()).willReturn(Optional.of(new FxRateRangeDto(
+      new BigDecimal("1053.37"), LocalDate.of(2018, 4, 3), new BigDecimal("1554.40"), LocalDate.of(2026, 7, 2))));
 
     mockMvc.perform(get("/api/internal/market/fx/range"))
       .andExpect(status().isOk())
@@ -68,8 +66,7 @@ class InternalMarketControllerFxRangeTest {
   @Test
   @DisplayName("환율 데이터가 없으면 404")
   void notFoundWhenEmpty() throws Exception {
-    given(fxRateRepository.findFirstByOrderByRateAsc()).willReturn(Optional.empty());
-    given(fxRateRepository.findFirstByOrderByRateDesc()).willReturn(Optional.empty());
+    given(fxRateService.getRange()).willReturn(Optional.empty());
 
     mockMvc.perform(get("/api/internal/market/fx/range"))
       .andExpect(status().isNotFound());

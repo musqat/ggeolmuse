@@ -19,8 +19,8 @@ import com.muscat.marketdata.domain.dto.OHLCPriceDto;
 import com.muscat.marketdata.domain.dto.SplitDto;
 import com.muscat.marketdata.domain.dto.StockPriceDto;
 import com.muscat.marketdata.domain.entity.FxRate;
-import com.muscat.marketdata.domain.repository.FxRateRepository;
 import com.muscat.marketdata.domain.service.CandleService;
+import com.muscat.marketdata.domain.service.CurrentPriceLookup;
 import com.muscat.marketdata.domain.service.DividendService;
 import com.muscat.marketdata.domain.service.FxRateService;
 import jakarta.servlet.Filter;
@@ -35,6 +35,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
@@ -47,6 +48,7 @@ import org.springframework.web.context.WebApplicationContext;
 
 // 서비스 토큰(realm 역할 service)으로 부르는 내부 경로
 @WebMvcTest(InternalMarketController.class)
+@Import(CurrentPriceLookup.class)
 @ContextConfiguration(classes = {InternalMarketController.class, GlobalExceptionHandler.class, SecurityConfig.class})
 @ActiveProfiles("test")
 @DisplayName("InternalMarketController 내부 시세 API")
@@ -78,8 +80,6 @@ class InternalMarketControllerTest {
   @MockitoBean
   private FxRateService fxRateService;
 
-  @MockitoBean
-  private FxRateRepository fxRateRepository;
 
   @MockitoBean
   private JwtDecoder jwtDecoder;
@@ -249,7 +249,7 @@ class InternalMarketControllerTest {
     service.perform(get(BASE + "/splits/NVDA").param("startDate", "2024-01-01")).andExpect(status().isForbidden());
     service.perform(get(BASE + "/fx/latest").header("Authorization", "Bearer chat-token")).andExpect(status().isForbidden());
 
-    verifyNoInteractions(candleService, fxRateService, fxRateRepository);
+    verifyNoInteractions(candleService, fxRateService);
   }
 
   @Test
