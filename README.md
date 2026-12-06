@@ -175,11 +175,11 @@ market-data 의 `service` 는 인터페이스만 두고 구현은 `impl`, 서비
 
 ## 테스트
 
-백엔드 **3,216 개**, 프론트 **1,773 개**, E2E **72 개**.
+백엔드 **3,219 개**, 프론트 **1,773 개**, E2E **72 개**.
 
 | 서비스 | 테스트 |
 |---|---|
-| market-data-service | 635 |
+| market-data-service | 638 |
 | user-service | 517 |
 | backtest-service | 1,175 |
 | trade-service | 496 |
@@ -191,7 +191,8 @@ market-data 의 `service` 는 인터페이스만 두고 구현은 `impl`, 서비
 | frontend-web | 1,773 |
 | E2E (Playwright) | 72 |
 
-저장소 테스트는 Flyway 로 만든 Postgres 컨테이너에서 돌아서 로컬 `mvn test` 에도 Docker 가 필요하다.
+저장소 테스트는 Flyway 로 만든 Postgres 컨테이너에서 돌아서 로컬 `mvn test` 에도 Docker 가 필요하다. 체결 수량 · 가격 · 보유 수량 · 원화 잔액 같은
+값 범위는 애플리케이션 검사와 함께 DB 검사 제약으로도 막는다.
 서비스 사이 JSON 은 고정 파일로 두고 주는 쪽 · 받는 쪽이 같은 파일로 확인한다(Kafka 이벤트 `backend/messaging/src/test/resources/contracts/events`,
 market-data 내부 API `backend/contracts/market-internal`).
 
@@ -339,7 +340,7 @@ Keycloak 은 로그인 클라이언트와 사용자 관리 클라이언트(사�
 (External Secrets · kube-system · DB 백업 작업만 예외). Kafka 는 계정마다 SCRAM 으로 접속하고 ACL 이 계정별로 쓰고 읽을 토픽을 정한다.
 네임스페이스로 들어오는 요청은 기본 거부이고, 파드마다 받을 출처 · 포트만 연다. 서비스끼리는 실제 호출 쌍만 열고, Kafka 는 business 서비스 · Kafka UI · 토픽 초기화 Job 에서,
 Keycloak · 설정 서버는 게이트웨이 · business 서비스와 인그레스 컨트롤러(Keycloak 만)에서 받는다.
-Redis 에는 비밀번호를 건다.
+Redis 에는 비밀번호를 걸고, 쓰는 서비스는 명령 2초 · 연결 1초 시간 제한을 둔다.
 
 </details>
 
