@@ -77,6 +77,7 @@ resource "aws_iam_role" "alertmanager_ingest" {
   name        = "${var.project_name}-alertmanager-ingest-role"
   description = "Role for the Alertmanager webhook API to put events"
 
+  # 출처 조건 없음(API Gateway 연동은 출처 계정 값을 보내지 않음), 할 수 있는 일은 아래 정책의 source 조건으로 묶음
   assume_role_policy = jsonencode({
     Version = "2012-10-17"
     Statement = [
@@ -84,9 +85,6 @@ resource "aws_iam_role" "alertmanager_ingest" {
         Effect    = "Allow"
         Principal = { Service = "apigateway.amazonaws.com" }
         Action    = "sts:AssumeRole"
-        Condition = {
-          StringEquals = { "aws:SourceAccount" = data.aws_caller_identity.current.account_id }
-        }
       }
     ]
   })
