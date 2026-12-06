@@ -80,7 +80,7 @@ class TradeAccountSupportTest {
       AccountBalanceDto balance = AccountBalanceDto.builder().balanceUsd(new BigDecimal("12.50")).build();
       given(accountPort.getAccountBalance(20L)).willReturn(balance);
 
-      assertThat(tradeAccountSupport.getAccountBalance("20")).isSameAs(balance);
+      assertThat(tradeAccountSupport.getAccountBalance(20L)).isSameAs(balance);
     }
 
     @Test
@@ -88,7 +88,7 @@ class TradeAccountSupportTest {
     void nullResponse_AccountNotFound() {
       given(accountPort.getAccountBalance(20L)).willReturn(null);
 
-      assertThatThrownBy(() -> tradeAccountSupport.getAccountBalance("20"))
+      assertThatThrownBy(() -> tradeAccountSupport.getAccountBalance(20L))
         .isInstanceOf(TradeException.class)
         .hasMessage(TradeResponse.ACCOUNT_NOT_FOUND.getMessage());
     }
@@ -98,7 +98,7 @@ class TradeAccountSupportTest {
     void clientFails_UserServiceError() {
       given(accountPort.getAccountBalance(20L)).willThrow(new RuntimeException("down"));
 
-      assertThatThrownBy(() -> tradeAccountSupport.getAccountBalance("20"))
+      assertThatThrownBy(() -> tradeAccountSupport.getAccountBalance(20L))
         .isInstanceOf(TradeException.class)
         .hasMessage(TradeResponse.USER_SERVICE_ERROR.getMessage());
     }
@@ -109,7 +109,7 @@ class TradeAccountSupportTest {
       TradeException coded = new TradeException(TradeResponse.USER_SERVICE_ERROR, new RuntimeException("down"));
       given(accountPort.getAccountBalance(20L)).willThrow(coded);
 
-      assertThatThrownBy(() -> tradeAccountSupport.getAccountBalance("20")).isSameAs(coded);
+      assertThatThrownBy(() -> tradeAccountSupport.getAccountBalance(20L)).isSameAs(coded);
     }
 
     @Test
@@ -118,7 +118,7 @@ class TradeAccountSupportTest {
       given(accountPort.getAccountBalance(20L))
         .willThrow(new FeignException.NotFound("Not Found", balanceRequest(), null, Map.of()));
 
-      assertThatThrownBy(() -> tradeAccountSupport.getAccountBalance("20"))
+      assertThatThrownBy(() -> tradeAccountSupport.getAccountBalance(20L))
         .isInstanceOf(TradeException.class)
         .hasMessage(TradeResponse.ACCOUNT_NOT_FOUND.getMessage());
     }
@@ -129,7 +129,7 @@ class TradeAccountSupportTest {
       given(accountPort.getAccountBalance(20L))
         .willThrow(new FeignException.Forbidden("Forbidden", balanceRequest(), null, Map.of()));
 
-      assertThatThrownBy(() -> tradeAccountSupport.getAccountBalance("20"))
+      assertThatThrownBy(() -> tradeAccountSupport.getAccountBalance(20L))
         .isInstanceOf(TradeException.class)
         .hasMessage(TradeResponse.ACCOUNT_ACCESS_DENIED.getMessage());
     }

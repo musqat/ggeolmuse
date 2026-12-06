@@ -46,10 +46,10 @@ public class TradeAccountSupport {
   }
 
   // 계좌 잔액 조회
-  public AccountBalanceDto getAccountBalance(String accountId) {
+  public AccountBalanceDto getAccountBalance(Long accountId) {
     AccountBalanceDto response;
     try {
-      response = accountPort.getAccountBalance(Long.valueOf(accountId));
+      response = accountPort.getAccountBalance(accountId);
     } catch (FeignException.NotFound e) {
       // 404 는 서비스 오류가 아니라 계좌 없음(사용자 서비스는 남의 계좌도 404)
       throw new TradeException(TradeResponse.ACCOUNT_NOT_FOUND);

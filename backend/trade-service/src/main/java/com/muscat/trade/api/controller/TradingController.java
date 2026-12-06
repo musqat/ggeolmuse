@@ -1,5 +1,6 @@
 package com.muscat.trade.api.controller;
 
+import com.muscat.trade.common.enums.type.TradeType;
 import com.muscat.trade.domain.dto.request.IdempotencyKey;
 import com.muscat.trade.domain.dto.request.TradeRequestDto;
 import com.muscat.trade.domain.dto.request.TradingCapacityRequestDto;
@@ -106,16 +107,7 @@ public class TradingController {
       userId, request.getAccountId(), request.getSymbol(), request.getQuantity(),
       request.getTradeDate());
 
-    TradeResponseDto trade = tradingService.buyStock(
-      userId,
-      Long.valueOf(request.getAccountId()),
-      request.getSymbol(),
-      request.getQuantity(),
-      request.getTradeDate(),
-      request.getPriceType(),
-      request.getManualPrice(),
-      key
-    );
+    TradeResponseDto trade = tradingService.placeOrder(request.toCommand(userId, TradeType.BUY, key));
 
     return ResponseEntity.ok(trade);
   }
@@ -189,16 +181,7 @@ public class TradingController {
       userId, request.getAccountId(), request.getSymbol(), request.getQuantity(),
       request.getTradeDate());
 
-    TradeResponseDto trade = tradingService.sellStock(
-      userId,
-      Long.valueOf(request.getAccountId()),
-      request.getSymbol(),
-      request.getQuantity(),
-      request.getTradeDate(),
-      request.getPriceType(),
-      request.getManualPrice(),
-      key
-    );
+    TradeResponseDto trade = tradingService.placeOrder(request.toCommand(userId, TradeType.SELL, key));
 
     return ResponseEntity.ok(trade);
   }

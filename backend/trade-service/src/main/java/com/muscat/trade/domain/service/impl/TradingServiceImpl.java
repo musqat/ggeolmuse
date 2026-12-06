@@ -12,6 +12,7 @@ import com.muscat.trade.common.logging.TradeLogger;
 import com.muscat.trade.common.metrics.TradeMetrics;
 import com.muscat.trade.common.util.SlippagePricing;
 import com.muscat.trade.config.TradeProperties;
+import com.muscat.trade.domain.dto.OrderCommand;
 import com.muscat.trade.domain.dto.account.AccountBalanceDto;
 import com.muscat.trade.domain.dto.request.IdempotencyKey;
 import com.muscat.trade.domain.dto.request.TradingCapacityRequestDto;
@@ -64,18 +65,52 @@ public class TradingServiceImpl implements TradingService {
   private final IdempotencyGuard idempotencyGuard;
   private final HoldingsRebuilder holdingsRebuilder;
 
+  // 키가 있으면 끝난 주문인지 먼저 보고, 키 충돌은 먼저 끝난 체결
   @Override
-  public TradeResponseDto buyStock(String userId, Long accountId, String symbol, BigDecimal quantity,
-                                   LocalDate tradeDate, PriceType priceType, BigDecimal manualPrice, IdempotencyKey key) {
-    return executeTrade(userId, accountId, symbol, quantity, tradeDate, priceType, manualPrice,
-      TradeType.BUY, key);
-  }
+  public TradeResponseDto placeOrder(OrderCommand order) {
+    String userId = order.userId();
+    IdempotencyKey key = order.key();
+    String fingerprint = order.fingerprint();
+    if (key != null) {
+      Optional<Trade> done = idempotencyGuard.findDone(userId, key, fingerprint);
+      if (done.isPresent()) {
+        return TradeResponseDto.from(done.get());
+      }
+    }
 
-  @Override
-  public TradeResponseDto sellStock(String userId, Long accountId, String symbol, BigDecimal quantity,
-                                    LocalDate tradeDate, PriceType priceType, BigDecimal manualPrice, IdempotencyKey key) {
-    return executeTrade(userId, accountId, symbol, quantity, tradeDate, priceType, manualPrice,
-      TradeType.SELL, key);
+    log.info("{} 요청: 사용자={}, 계좌={}, 종목={}, 수량={}",
+      order.tradeType().name(), userId, order.accountId(), order.symbol(), order.quantity());
+
+    // 거래 전 검증 · 가격 · 수수료(같은 키 처음 주문이 그새 끝나 보유 · 잔액이 바뀌었으면 그 체결)
+    PreparedOrder prepared;
+    try {
+      prepared = prepareOrder(order);
+    } catch (TradeException e) {
+      Optional<Trade> done = doneByFirstRequest(userId, key, fingerprint);
+      if (done.isEmpty()) {
+        throw e;
+      }
+      return TradeResponseDto.from(done.get());
+    }
+
+    Trade savedTrade;
+    try {
+      savedTrade = executeTradeTransaction(order, prepared, fingerprint);
+    } catch (DataIntegrityViolationException e) {
+      Optional<Trade> done = doneByFirstRequest(userId, key, fingerprint);
+      if (done.isEmpty()) {
+        log.error("거래 DB 트랜잭션 실패: {}", e.getMessage(), e);
+        throw new TradeException(TradeResponse.TRANSACTION_FAILED);
+      }
+      return TradeResponseDto.from(done.get());
+    }
+
+    TradeAmounts amounts = prepared.amounts();
+    tradeLogger.logTrade(savedTrade.getId(), userId, String.valueOf(order.accountId()), order.symbol(),
+      order.tradeType(), order.quantity(), prepared.tradePrice(), amounts.fee(), amounts.total(), prepared.tradeDate());
+
+    log.info("{} 완료: 거래ID={}, 금액={}", order.tradeType().name(), savedTrade.getId(), amounts.total());
+    return TradeResponseDto.from(savedTrade);
   }
 
   @Override
@@ -105,7 +140,7 @@ public class TradingServiceImpl implements TradingService {
       userId, request.getAccountId(), request.getSymbol(), request.getTradeDate());
 
     // 계좌 잔액(USD, 계좌가 없거나 남의 계좌면 계좌 오류)
-    AccountBalanceDto balance = tradeAccountSupport.getAccountBalance(request.getAccountId());
+    AccountBalanceDto balance = tradeAccountSupport.getAccountBalance(Long.valueOf(request.getAccountId()));
     BigDecimal availableBalance = balance.getBalanceUsd();
 
     PriceType priceType = capacityPriceType(request);
@@ -142,9 +177,8 @@ public class TradingServiceImpl implements TradingService {
       userId, request.getAccountId(), request.getSymbol(), request.getTradeDate());
 
     // 수수료율 · 슬리피지율(계좌가 없거나 남의 계좌면 계좌 오류)
-    AccountBalanceDto balance = tradeAccountSupport.getAccountBalance(request.getAccountId());
-
     Long accountId = Long.valueOf(request.getAccountId());
+    AccountBalanceDto balance = tradeAccountSupport.getAccountBalance(accountId);
 
     // 현재 보유 주식 수량 조회
     Optional<Holdings> holdings = holdingsRepository.findByUserIdAndAccountIdAndSymbol(
@@ -190,79 +224,21 @@ public class TradingServiceImpl implements TradingService {
     return request.getPriceType() != null ? request.getPriceType() : PriceType.CLOSE;
   }
 
-  // 공통 거래 실행 메서드(키가 있으면 끝난 주문인지 먼저 보고, 키 충돌은 먼저 끝난 체결)
-  private TradeResponseDto executeTrade(String userId, Long accountId, String symbol,
-                                        BigDecimal quantity, LocalDate tradeDate, PriceType priceType,
-                                        BigDecimal manualPrice, TradeType tradeType, IdempotencyKey key) {
-
-    String fingerprint = IdempotencyKey.fingerprint(tradeType.name(), accountId, symbol, quantity, tradeDate,
-      priceType, manualPrice);
-    if (key != null) {
-      Optional<Trade> done = idempotencyGuard.findDone(userId, key, fingerprint);
-      if (done.isPresent()) {
-        return TradeResponseDto.from(done.get());
-      }
-    }
-
-    log.info("{} 요청: 사용자={}, 계좌={}, 종목={}, 수량={}",
-      tradeType.name(), userId, accountId, symbol, quantity);
-
-    String accountKey = String.valueOf(accountId);
-
-    // 거래 전 검증 · 가격 · 수수료(같은 키 처음 주문이 그새 끝나 보유 · 잔액이 바뀌었으면 그 체결)
-    PreparedOrder order;
-    try {
-      order = prepareOrder(userId, accountId, symbol, quantity, tradeDate, priceType, manualPrice, tradeType);
-    } catch (TradeException e) {
-      Optional<Trade> done = doneByFirstRequest(userId, key, fingerprint);
-      if (done.isEmpty()) {
-        throw e;
-      }
-      return TradeResponseDto.from(done.get());
-    }
-    BigDecimal tradePrice = order.tradePrice();
-    TradeAmounts amounts = order.amounts();
-
-    // 거래 실행
-    Trade savedTrade;
-    try {
-      savedTrade = executeTradeTransaction(userId, accountId, symbol, quantity,
-        tradePrice, amounts.total(), amounts.fee(), order.tradeDate(), tradeType, key, fingerprint);
-    } catch (DataIntegrityViolationException e) {
-      Optional<Trade> done = doneByFirstRequest(userId, key, fingerprint);
-      if (done.isEmpty()) {
-        log.error("거래 DB 트랜잭션 실패: {}", e.getMessage(), e);
-        throw new TradeException(TradeResponse.TRANSACTION_FAILED);
-      }
-      return TradeResponseDto.from(done.get());
-    }
-
-    // 거래 로그 기록
-    tradeLogger.logTrade(savedTrade.getId(), userId, accountKey, symbol,
-      tradeType, quantity, tradePrice, amounts.fee(), amounts.total(), order.tradeDate());
-
-    log.info("{} 완료: 거래ID={}, 금액={}", tradeType.name(), savedTrade.getId(), amounts.total());
-    return TradeResponseDto.from(savedTrade);
-  }
-
   // 체결할 거래일 · 체결가 · 금액(트랜잭션 전에 정함)
   private record PreparedOrder(LocalDate tradeDate, BigDecimal tradePrice, TradeAmounts amounts) {
   }
 
   // 거래 전 검증 · 거래일 확정 · 가격 결정 · 수수료 계산(매수는 잔액 확인)
-  private PreparedOrder prepareOrder(String userId, Long accountId, String symbol, BigDecimal quantity,
-                                     LocalDate requestedDate, PriceType priceType, BigDecimal manualPrice, TradeType tradeType) {
-    LocalDate tradeDate = performPreTradeValidation(userId, accountId, symbol, quantity, requestedDate, tradeType);
+  private PreparedOrder prepareOrder(OrderCommand order) {
+    LocalDate tradeDate = performPreTradeValidation(order);
 
-    BigDecimal marketPrice = marketDataService.determineTradePrice(symbol, tradeDate, priceType,
-      manualPrice);
+    BigDecimal marketPrice = marketDataService.determineTradePrice(order.symbol(), tradeDate, order.priceType(),
+      order.manualPrice());
 
-    String accountKey = String.valueOf(accountId);
-    AccountBalanceDto accountBalance = tradeAccountSupport.getAccountBalance(accountKey);
-    BigDecimal tradePrice = applySlippage(symbol, marketPrice, accountBalance, priceType,
-      tradeType);
-    TradeAmounts amounts = calculateTradeAmounts(userId, accountKey, quantity, tradePrice,
-      accountBalance, tradeType);
+    AccountBalanceDto accountBalance = tradeAccountSupport.getAccountBalance(order.accountId());
+    BigDecimal tradePrice = applySlippage(order.symbol(), marketPrice, accountBalance, order.priceType(),
+      order.tradeType());
+    TradeAmounts amounts = calculateTradeAmounts(order, tradePrice, accountBalance);
     return new PreparedOrder(tradeDate, tradePrice, amounts);
   }
 
@@ -272,14 +248,13 @@ public class TradingServiceImpl implements TradingService {
   }
 
   // 거래 전 검증(지수는 주문 불가, 매도는 확정한 거래일 보유로) 뒤 체결할 거래일
-  private LocalDate performPreTradeValidation(String userId, Long accountId, String symbol,
-                                              BigDecimal quantity, LocalDate requestedDate, TradeType tradeType) {
-    if (symbol.startsWith(TradeConstants.INDEX_SYMBOL_PREFIX)) {
+  private LocalDate performPreTradeValidation(OrderCommand order) {
+    if (order.symbol().startsWith(TradeConstants.INDEX_SYMBOL_PREFIX)) {
       throw new TradeException(TradeResponse.INDEX_NOT_TRADABLE);
     }
-    LocalDate tradeDate = marketDataService.resolveTradeDate(symbol, requestedDate);
-    if (tradeType == TradeType.SELL) {
-      validateSellEligibility(userId, accountId, symbol, quantity, tradeDate);
+    LocalDate tradeDate = marketDataService.resolveTradeDate(order.symbol(), order.tradeDate());
+    if (order.tradeType() == TradeType.SELL) {
+      validateSellEligibility(order.userId(), order.accountId(), order.symbol(), order.quantity(), tradeDate);
     }
     return tradeDate;
   }
@@ -305,11 +280,12 @@ public class TradingServiceImpl implements TradingService {
   }
 
   // 거래 금액 계산(매수는 잔액 확인)
-  private TradeAmounts calculateTradeAmounts(String userId, String accountId, BigDecimal quantity,
-                                             BigDecimal tradePrice, AccountBalanceDto accountBalance, TradeType tradeType) {
-    TradeAmounts amounts = amountsOf(quantity, tradePrice, accountBalance, tradeType);
-    if (tradeType == TradeType.BUY) {
-      tradeAccountSupport.validateBuyBalance(userId, accountId, amounts.total(), accountBalance);
+  private TradeAmounts calculateTradeAmounts(OrderCommand order, BigDecimal tradePrice,
+                                             AccountBalanceDto accountBalance) {
+    TradeAmounts amounts = amountsOf(order.quantity(), tradePrice, accountBalance, order.tradeType());
+    String accountId = String.valueOf(order.accountId());
+    if (order.tradeType() == TradeType.BUY) {
+      tradeAccountSupport.validateBuyBalance(order.userId(), accountId, amounts.total(), accountBalance);
     }
     tradeLogger.logFeeCalculation(accountId, amounts.tradeAmount(),
       accountBalance.getCommissionRate(), amounts.fee());
@@ -347,16 +323,14 @@ public class TradingServiceImpl implements TradingService {
   }
 
   // 키 넣기(트랜잭션 첫 줄) · 체결 저장 · 보유 변경
-  private Trade executeTradeTransaction(String userId, Long accountId, String symbol,
-                                        BigDecimal quantity, BigDecimal tradePrice, BigDecimal totalAmount,
-                                        BigDecimal fee, LocalDate tradeDate, TradeType tradeType, IdempotencyKey key, String fingerprint) {
-
+  private Trade executeTradeTransaction(OrderCommand order, PreparedOrder prepared, String fingerprint) {
     try {
-      log.info("거래 DB 트랜잭션 시작: userId={}, symbol={}, amount={}", userId, symbol, totalAmount);
+      log.info("거래 DB 트랜잭션 시작: userId={}, symbol={}, amount={}", order.userId(), order.symbol(),
+        prepared.amounts().total());
       Trade result = transactionTemplate.execute(status -> {
-        IdempotencyRecord claimed = key == null ? null : idempotencyGuard.claim(userId, key, fingerprint);
-        Trade saved = executeTradeDbTransaction(userId, accountId, symbol, quantity, tradePrice,
-          totalAmount, fee, tradeDate, tradeType);
+        IdempotencyRecord claimed = order.key() == null ? null
+          : idempotencyGuard.claim(order.userId(), order.key(), fingerprint);
+        Trade saved = executeTradeDbTransaction(order, prepared);
         if (claimed != null) {
           claimed.attachTrade(saved.getId());
         }
@@ -384,15 +358,18 @@ public class TradingServiceImpl implements TradingService {
   }
 
   // 체결 저장(매도만 보유에 바로 반영, 매수는 정산된 뒤 보유에 들어감)
-  private Trade executeTradeDbTransaction(String userId, Long accountId, String symbol,
-                                          BigDecimal quantity, BigDecimal tradePrice, BigDecimal totalAmount,
-                                          BigDecimal fee, LocalDate tradeDate, TradeType tradeType) {
+  private Trade executeTradeDbTransaction(OrderCommand order, PreparedOrder prepared) {
+    String userId = order.userId();
+    Long accountId = order.accountId();
+    String symbol = order.symbol();
+    TradeType tradeType = order.tradeType();
+    LocalDate tradeDate = prepared.tradeDate();
     // 매도는 보유 행 잠금 뒤 매도 가능량(뒤 날짜 누적 보유 포함)을 다시 확인(잠금 밖 사전 검사로는 동시 매도가 같은 물량을 가져감)
     if (tradeType == TradeType.SELL) {
       holdingsRepository.findByUserIdAndAccountIdAndSymbolWithLock(userId, accountId, symbol);
       BigDecimal sellable = tradeRepository.calculateSellableQuantity(userId, accountId, symbol,
         tradeDate);
-      if (sellable.compareTo(quantity) < 0) {
+      if (sellable.compareTo(order.quantity()) < 0) {
         throw new TradeException(TradeResponse.INSUFFICIENT_SELLABLE_QUANTITY);
       }
     }
@@ -402,10 +379,10 @@ public class TradingServiceImpl implements TradingService {
       .accountId(accountId)
       .symbol(symbol)
       .tradeType(tradeType)
-      .quantity(quantity)
-      .price(tradePrice)
-      .totalAmount(totalAmount)
-      .fee(fee)
+      .quantity(order.quantity())
+      .price(prepared.tradePrice())
+      .totalAmount(prepared.amounts().total())
+      .fee(prepared.amounts().fee())
       .tradeDate(tradeDate)
       .executedAt(LocalDateTime.now())
       .status(tradeType == TradeType.BUY ? TradeStatus.PENDING : TradeStatus.COMPLETED)

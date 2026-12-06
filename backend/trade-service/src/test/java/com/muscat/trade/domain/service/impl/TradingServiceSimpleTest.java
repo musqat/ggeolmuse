@@ -7,9 +7,11 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 
 import com.muscat.trade.common.enums.type.PriceType;
+import com.muscat.trade.common.enums.type.TradeType;
 import com.muscat.trade.common.exception.NotEnoughHoldingsException;
 import com.muscat.trade.common.logging.TradeLogger;
 import com.muscat.trade.config.TradeProperties;
+import com.muscat.trade.domain.dto.OrderCommand;
 import com.muscat.trade.domain.entity.Holdings;
 import com.muscat.trade.domain.entity.Trade;
 import com.muscat.trade.domain.port.AccountPort;
@@ -80,8 +82,7 @@ class TradingServiceSimpleTest {
 
     // when & then
     assertThatThrownBy(() ->
-      tradingService.sellStock(userId, accountId, symbol, quantity, tradeDate, PriceType.CLOSE,
-        null)
+      tradingService.placeOrder(new OrderCommand(userId, accountId, symbol, quantity, tradeDate, PriceType.CLOSE, null, TradeType.SELL, null))
     ).isInstanceOf(NotEnoughHoldingsException.class);
 
     verify(tradeRepository, never()).save(any(Trade.class));
@@ -111,8 +112,7 @@ class TradingServiceSimpleTest {
 
     // when & then
     assertThatThrownBy(() ->
-      tradingService.sellStock(userId, accountId, symbol, sellQuantity, tradeDate, PriceType.CLOSE,
-        null)
+      tradingService.placeOrder(new OrderCommand(userId, accountId, symbol, sellQuantity, tradeDate, PriceType.CLOSE, null, TradeType.SELL, null))
     ).isInstanceOf(NotEnoughHoldingsException.class);
 
     verify(tradeRepository, never()).save(any(Trade.class));
