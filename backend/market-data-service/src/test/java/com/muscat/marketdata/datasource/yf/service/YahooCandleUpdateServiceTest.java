@@ -192,7 +192,7 @@ class YahooCandleUpdateServiceTest {
 
   private static Candle candleWithAdjustedClose(LocalDate date, String close, String adjustedClose) {
     Candle candle = candle(date, close);
-    candle.setAdjustedClose(new BigDecimal(adjustedClose));
+    ReflectionTestUtils.setField(candle, "adjustedClose", new BigDecimal(adjustedClose));
     return candle;
   }
 
@@ -259,7 +259,7 @@ class YahooCandleUpdateServiceTest {
   @Test
   @DisplayName("저장된 최신 날짜가 받은 봉보다 뒤여도 전 기간 기록은 남긴다")
   void 최신_날짜가_더_뒤여도_기록() {
-    asset.setLatestDate(LocalDate.of(2026, 9, 11));
+    ReflectionTestUtils.setField(asset, "latestDate", LocalDate.of(2026, 9, 11));
     stub(FULL_FROM, List.of(), List.of(candle(D1, "100"), candle(D2, "101")));
 
     service.saveCandles(SYMBOL, FULL_FROM, TO);
@@ -270,7 +270,7 @@ class YahooCandleUpdateServiceTest {
 
   private static Candle split(LocalDate date, String close, String coefficient) {
     Candle candle = candle(date, close);
-    candle.setSplitCoefficient(new BigDecimal(coefficient));
+    ReflectionTestUtils.setField(candle, "splitCoefficient", new BigDecimal(coefficient));
     return candle;
   }
 
@@ -556,7 +556,7 @@ class YahooCandleUpdateServiceTest {
     @DisplayName("저장된 봉의 값이 비어 있고 새 값이 오면 고친다")
     void fillsMissingValue() {
       Candle stored = candle(D1, "100");
-      stored.setDividendAmount(null);
+      ReflectionTestUtils.setField(stored, "dividendAmount", null);
       stub(FROM, List.of(stored), List.of(candle(D1, "100")));
 
       service.saveCandles(SYMBOL, FROM, TO);

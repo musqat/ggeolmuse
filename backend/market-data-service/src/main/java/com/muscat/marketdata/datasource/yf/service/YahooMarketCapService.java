@@ -76,7 +76,7 @@ public class YahooMarketCapService implements
     for (Asset asset : assets) {
       Long marketCap = marketCapMap.get(asset.getSymbol());
       if (marketCap != null && marketCap > 0) {
-        asset.setMarketCap(marketCap);
+        asset.updateMarketCap(marketCap);
         changed.add(asset);
       }
     }
@@ -101,7 +101,7 @@ public class YahooMarketCapService implements
     }
 
     assetRepository.findById(symbol.toUpperCase()).ifPresent(asset -> {
-      asset.setMarketCap(marketCap);
+      asset.updateMarketCap(marketCap);
       assetRepository.save(asset);
       log.info("[YF-시총] 업데이트: symbol={}, marketCap={}", symbol, marketCap);
     });

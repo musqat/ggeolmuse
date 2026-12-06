@@ -6,7 +6,6 @@ import java.time.LocalDate;
 import lombok.*;
 
 @Getter
-@Setter
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder
@@ -37,4 +36,8 @@ public class Dividend {
   @Builder.Default
   private String currency = "USD";
 
+  // 공급원이 고친 주당 배당금액으로 바꿈
+  public void correctAmount(BigDecimal amount) {
+    this.amount = amount;
+  }
 }

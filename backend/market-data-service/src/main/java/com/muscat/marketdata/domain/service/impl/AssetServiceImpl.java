@@ -279,8 +279,7 @@ public class AssetServiceImpl implements AssetService {
         .max(Comparator.comparing(Candle::getDate))
         .filter(latest -> asset.getLatestDate() == null || !latest.getDate().isBefore(asset.getLatestDate()))
         .ifPresent(latest -> {
-          asset.setLatestClose(latest.getClose());
-          asset.setLatestDate(latest.getDate());
+          asset.updateLatestClose(latest.getClose(), latest.getDate());
           assetRepository.save(asset);
         });
       return saved;
@@ -336,7 +335,7 @@ public class AssetServiceImpl implements AssetService {
     Asset asset = assetRepository.findById(upperSymbol)
       .orElseThrow(() -> new MarketDataException(MarketDataResponse.SYMBOL_NOT_FOUND));
 
-    asset.setName(name.trim());
+    asset.rename(name.trim());
     Asset saved = assetRepository.save(asset);
 
     log.info("종목 이름 수정 성공: symbol={}, name={}", upperSymbol, saved.getName());
@@ -355,8 +354,7 @@ public class AssetServiceImpl implements AssetService {
       .orElseThrow(() -> new MarketDataException(MarketDataResponse.SYMBOL_NOT_FOUND));
 
     // Soft delete: active를 false로 설정하고 delistedDate 기록
-    asset.setActive(false);
-    asset.setDelistedDate(LocalDate.now());
+    asset.delist(LocalDate.now());
     assetRepository.save(asset);
 
     log.info("종목 삭제 성공 (soft delete): symbol={}, delistedDate={}",
@@ -372,8 +370,7 @@ public class AssetServiceImpl implements AssetService {
     Asset asset = assetRepository.findById(upperSymbol)
       .orElseThrow(() -> new MarketDataException(MarketDataResponse.SYMBOL_NOT_FOUND));
 
-    asset.setActive(true);
-    asset.setDelistedDate(null);
+    asset.restore();
     assetRepository.save(asset);
 
     log.info("종목 복구: symbol={}", upperSymbol);
@@ -397,8 +394,7 @@ public class AssetServiceImpl implements AssetService {
     List<Asset> assets = assetRepository.findAllById(upper);
     LocalDate now = LocalDate.now();
     for (Asset asset : assets) {
-      asset.setActive(false);
-      asset.setDelistedDate(now);
+      asset.delist(now);
     }
     assetRepository.saveAll(assets);
 

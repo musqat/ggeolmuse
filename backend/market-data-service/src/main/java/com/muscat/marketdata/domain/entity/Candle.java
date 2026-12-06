@@ -14,10 +14,8 @@ import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
-import lombok.Setter;
 
 @Getter
-@Setter
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder
@@ -72,4 +70,23 @@ public class Candle {
   @Column(name = "split_coefficient", precision = 19, scale = 8, nullable = false)
   @Builder.Default
   private BigDecimal splitCoefficient = BigDecimal.ONE;
+
+  // 수정 종가가 비면 종가로 채움
+  public void fillAdjustedCloseFromClose() {
+    if (adjustedClose == null && close != null) {
+      adjustedClose = close;
+    }
+  }
+
+  // 같은 날 새로 받은 봉의 값으로 덮어씀(종목 · 날짜 · 통화는 그대로)
+  public void overwriteValues(Candle source) {
+    this.open = source.open;
+    this.high = source.high;
+    this.low = source.low;
+    this.close = source.close;
+    this.volume = source.volume;
+    this.adjustedClose = source.adjustedClose;
+    this.dividendAmount = source.dividendAmount;
+    this.splitCoefficient = source.splitCoefficient;
+  }
 }

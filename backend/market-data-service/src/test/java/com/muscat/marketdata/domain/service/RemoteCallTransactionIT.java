@@ -130,7 +130,7 @@ class RemoteCallTransactionIT {
   void marketCap() {
     assetRepository.save(asset("AAPL"));
     Asset listed = asset("AAPL");
-    listed.setMarketCap(3_000_000L);
+    listed.updateMarketCap(3_000_000L);
     given(nasdaqClient.getAllStocks(anyString(), anyString())).willAnswer(recording("[]"));
     given(nasdaqParser.parseStocks(any())).willReturn(List.of(listed));
 

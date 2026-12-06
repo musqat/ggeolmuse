@@ -129,8 +129,7 @@ public class SymbolCollector {
       if (!latestSymbolSet.contains(existingAsset.getSymbol()) && existingAsset.getActive()
         && !Asset.INDEX_TYPE.equals(existingAsset.getAssetType())) {
         try {
-          existingAsset.setActive(false);
-          existingAsset.setDelistedDate(LocalDate.now());
+          existingAsset.delist(LocalDate.now());
           assetRepository.save(existingAsset);
           delistedCount++;
           log.info("[AV-심볼수집] 상장 폐지 처리: symbol={}", existingAsset.getSymbol());

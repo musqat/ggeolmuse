@@ -126,13 +126,12 @@ public class YahooCandleUpdateService implements com.muscat.marketdata.domain.se
         .ifPresent(latest -> assetRepository.findById(symbol).ifPresent(asset -> {
           boolean touched = false;
           if (asset.getLatestDate() == null || !latest.getDate().isBefore(asset.getLatestDate())) {
-            asset.setLatestClose(latest.getClose());
-            asset.setLatestDate(latest.getDate());
+            asset.updateLatestClose(latest.getClose(), latest.getDate());
             touched = true;
           }
           // 전 기간을 받았으면 받은 최신 봉 날짜 기록(분할 찾기가 이 날짜 뒤에 난 분할만 봄)
           if (from != null && !from.isAfter(FULL_HISTORY_FROM)) {
-            asset.setFullHistoryThrough(latest.getDate());
+            asset.markFullHistoryThrough(latest.getDate());
             touched = true;
           }
           if (touched) {
@@ -370,13 +369,6 @@ public class YahooCandleUpdateService implements com.muscat.marketdata.domain.se
   }
 
   private static void copyValues(Candle target, Candle source) {
-    target.setOpen(source.getOpen());
-    target.setHigh(source.getHigh());
-    target.setLow(source.getLow());
-    target.setClose(source.getClose());
-    target.setVolume(source.getVolume());
-    target.setAdjustedClose(source.getAdjustedClose());
-    target.setDividendAmount(source.getDividendAmount());
-    target.setSplitCoefficient(source.getSplitCoefficient());
+    target.overwriteValues(source);
   }
 }

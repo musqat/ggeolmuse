@@ -52,7 +52,7 @@ class FixedQuoteSourceTest {
   @Test
   @DisplayName("목록은 부를 때마다 새 종목 객체라 받은 쪽이 고쳐도 다음 목록은 그대로다")
   void listingReturnsFreshAssets() {
-    source.fetch().get(0).setName("바뀐 이름");
+    source.fetch().get(0).rename("바뀐 이름");
 
     assertThat(source.fetch().get(0).getName()).isEqualTo("Fixed Quote Alpha Inc.");
   }

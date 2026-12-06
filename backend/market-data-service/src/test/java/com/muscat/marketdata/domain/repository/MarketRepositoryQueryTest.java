@@ -25,6 +25,7 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.util.ReflectionTestUtils;
 
 // QueryDSL 로 조립한 조회(실제 쿼리를 H2 에 보내 정렬 · 필터 · 페이지 확인)
 @SpringBootTest
@@ -65,14 +66,14 @@ class MarketRepositoryQueryTest {
   private void asset(String symbol, String name, String type, Long marketCap, boolean active) {
     Asset asset = Asset.builder().symbol(symbol).name(name).country("US").currency("USD").assetType(type)
       .marketCap(marketCap).build();
-    asset.setActive(active);
+    ReflectionTestUtils.setField(asset, "active", active);
     assetRepository.save(asset);
   }
 
   private void yieldAsset(String symbol, String type, String latestClose, boolean active) {
     Asset asset = Asset.builder().symbol(symbol).name(symbol).country("US").currency("USD").assetType(type)
       .latestClose(latestClose == null ? null : new BigDecimal(latestClose)).build();
-    asset.setActive(active);
+    ReflectionTestUtils.setField(asset, "active", active);
     assetRepository.save(asset);
   }
 

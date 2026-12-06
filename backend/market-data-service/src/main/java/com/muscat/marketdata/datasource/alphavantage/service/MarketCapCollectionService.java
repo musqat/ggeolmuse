@@ -71,7 +71,7 @@ public class MarketCapCollectionService implements
         Long marketCap = fetchMarketCap(asset.getSymbol());
 
         if (marketCap != null) {
-          asset.setMarketCap(marketCap);
+          asset.updateMarketCap(marketCap);
           assetRepository.save(asset);
           successCount++;
         } else {
@@ -147,7 +147,7 @@ public class MarketCapCollectionService implements
     try {
       Long marketCap = fetchMarketCap(symbol);
       if (marketCap != null) {
-        asset.setMarketCap(marketCap);
+        asset.updateMarketCap(marketCap);
         assetRepository.save(asset);
         log.info("[AV-MarketCap] 업데이트 성공: symbol={}, marketCap={}",
           symbol, marketCap);
@@ -171,7 +171,7 @@ public class MarketCapCollectionService implements
       try {
         Long marketCap = fetchMarketCap(asset.getSymbol());
         if (marketCap != null && marketCap > 0) {
-          asset.setMarketCap(marketCap);
+          asset.updateMarketCap(marketCap);
           assetRepository.save(asset);
           updated++;
         }
@@ -204,7 +204,7 @@ public class MarketCapCollectionService implements
         Long marketCap = fetchMarketCap(asset.getSymbol());
 
         if (marketCap != null && marketCap > 0) {
-          asset.setMarketCap(marketCap);
+          asset.updateMarketCap(marketCap);
           assetRepository.save(asset);
           successCount++;
 

@@ -244,10 +244,7 @@ public class SymbolCollector {
     }
 
     LocalDate today = LocalDate.now();
-    missing.forEach(a -> {
-      a.setActive(false);
-      a.setDelistedDate(today);
-    });
+    missing.forEach(a -> a.delist(today));
     assetRepository.saveAll(missing);
     candleService.evictDividendYieldOrder();
     log.info("[YF-상장폐지] 목록에 없는 활성 종목 {}개 내림: {}", missing.size(),
@@ -264,11 +261,10 @@ public class SymbolCollector {
         continue;
       }
       if (asset.getSourceName() != null && asset.getSourceName().equals(asset.getName())) {
-        asset.setName(listed.getName());
-        asset.setAssetType(listed.getAssetType());
+        asset.followListing(listed.getName(), listed.getAssetType());
         renamed++;
       }
-      asset.setSourceName(listed.getName());
+      asset.recordSourceName(listed.getName());
       changed.add(asset);
     }
     if (!changed.isEmpty()) {

@@ -75,7 +75,7 @@ public class DataCollectionService {
     OptionalDouble average = recent.stream().map(Candle::getVolume).filter(Objects::nonNull)
       .mapToLong(Long::longValue).average();
     if (average.isPresent() && average.getAsDouble() < rule.getMinAverageVolume()) {
-      asset.setActive(false);
+      asset.deactivate();
       assetRepository.save(asset);
       log.info("평균 거래량이 기준 아래라 ETF 비활성: symbol={}, 평균={}", symbol, (long) average.getAsDouble());
       return true;

@@ -179,7 +179,7 @@ class SymbolCollectorTest {
     @DisplayName("관리자가 고친 이름은 두고 목록 이름만 갱신한다")
     void 손_수정_이름_보호() {
       Asset crco = listed("CRCO", "Carolco Pictures", "EQUITY");
-      crco.setName("카롤코 픽처스");
+      crco.rename("카롤코 픽처스");
       given(assetRepository.countByAssetTypeNot(Asset.INDEX_TYPE)).willReturn(1L);
       given(assetRepository.findAll()).willReturn(List.of(crco));
       given(symbolCatalog.fetchListing())
@@ -470,8 +470,7 @@ class SymbolCollectorTest {
       Asset msft = msft();
       List<Asset> gone = listedAssets(3);
       gone.forEach(a -> {
-        a.setActive(false);
-        a.setDelistedDate(EARLIER);
+        a.delist(EARLIER);
       });
       List<Asset> stored = Stream.concat(Stream.of(apple(), msft), gone.stream()).toList();
       given(assetRepository.findAll()).willReturn(stored);

@@ -35,7 +35,7 @@ public final class DividendMerge {
         changes.add(new Change(fresh, null));
       } else if (differs(stored.get().getAmount(), fresh.getAmount())) {
         BigDecimal before = stored.get().getAmount();
-        stored.get().setAmount(fresh.getAmount());
+        stored.get().correctAmount(fresh.getAmount());
         changes.add(new Change(stored.get(), before));
       }
     }

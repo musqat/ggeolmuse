@@ -17,6 +17,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.util.ReflectionTestUtils;
 
 @SpringBootTest
 @ActiveProfiles("test")
@@ -51,7 +52,7 @@ class CandleRepositorySplitTest {
     Asset asset = Asset.builder()
       .symbol(symbol).name(symbol).country("US").currency("USD").assetType("EQUITY")
       .build();
-    asset.setActive(active);
+    ReflectionTestUtils.setField(asset, "active", active);
     assetRepository.save(asset);
   }
 
@@ -105,7 +106,7 @@ class CandleRepositorySplitTest {
     Asset asset = Asset.builder()
       .symbol(symbol).name(symbol).country("US").currency("USD").assetType("EQUITY")
       .build();
-    asset.setFullHistoryThrough(fullHistoryThrough);
+    asset.markFullHistoryThrough(fullHistoryThrough);
     assetRepository.save(asset);
   }
 

@@ -666,7 +666,7 @@ class AssetServiceImplTest {
     @DisplayName("비활성 종목도 받은 최신 봉으로 최신 종가와 날짜를 바꾼다")
     void updateAssetPrice_InactiveAsset_UpdatesLatest() {
       // given
-      testAsset.setActive(false);
+      testAsset.deactivate();
       given(assetRepository.findById(TEST_SYMBOL)).willReturn(Optional.of(testAsset));
 
       Candle latest =
@@ -701,8 +701,7 @@ class AssetServiceImplTest {
     @DisplayName("받은 최신 봉이 저장된 최신 날짜보다 오래되면 최신 값을 덮어쓰지 않는다")
     void updateAssetPrice_OlderCandle_KeepsLatest() {
       // given
-      testAsset.setLatestDate(LocalDate.of(2026, 9, 14));
-      testAsset.setLatestClose(java.math.BigDecimal.valueOf(41.5));
+      testAsset.updateLatestClose(java.math.BigDecimal.valueOf(41.5), LocalDate.of(2026, 9, 14));
       given(assetRepository.findById(TEST_SYMBOL)).willReturn(Optional.of(testAsset));
 
       Candle older =
@@ -935,8 +934,7 @@ class AssetServiceImplTest {
     @Test
     @DisplayName("복구는 활성으로 돌리고 폐지일을 지우며, 없는 종목이면 종목 없음 코드로 예외가 난다")
     void restore() {
-      testAsset.setActive(false);
-      testAsset.setDelistedDate(LocalDate.of(2024, 1, 1));
+      testAsset.delist(LocalDate.of(2024, 1, 1));
       given(assetRepository.findById(TEST_SYMBOL)).willReturn(Optional.of(testAsset));
       given(assetRepository.findById("NOPE")).willReturn(Optional.empty());
 

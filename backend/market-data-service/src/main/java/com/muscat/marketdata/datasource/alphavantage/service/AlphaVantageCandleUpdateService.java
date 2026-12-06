@@ -105,8 +105,7 @@ public class AlphaVantageCandleUpdateService implements com.muscat.marketdata.do
       .ifPresent(latest -> assetRepository.findById(symbol)
         .filter(asset -> asset.getLatestDate() == null || !latest.getDate().isBefore(asset.getLatestDate()))
         .ifPresent(asset -> {
-          asset.setLatestClose(latest.getClose());
-          asset.setLatestDate(latest.getDate());
+          asset.updateLatestClose(latest.getClose(), latest.getDate());
           assetRepository.save(asset);
         }));
 

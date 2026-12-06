@@ -33,6 +33,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
+import org.springframework.test.util.ReflectionTestUtils;
 
 @ExtendWith(MockitoExtension.class)
 @DisplayName("CandleService 단위 테스트")
@@ -318,7 +319,7 @@ class CandleServiceImplTest {
     void getSplits_DateAndRatio() {
       LocalDate from = LocalDate.of(2020, 1, 1);
       Candle split = candle(LocalDate.of(2024, 6, 10), "120", "120");
-      split.setSplitCoefficient(new BigDecimal("10.00000000"));
+      ReflectionTestUtils.setField(split, "splitCoefficient", new BigDecimal("10.00000000"));
       given(candleRepository.findBySymbolAndDateGreaterThanEqualAndSplitCoefficientNotOrderByDateAsc(
         "NVDA", from, BigDecimal.ONE)).willReturn(List.of(split));
 

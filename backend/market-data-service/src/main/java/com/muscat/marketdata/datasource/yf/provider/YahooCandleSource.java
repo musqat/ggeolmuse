@@ -60,7 +60,7 @@ public class YahooCandleSource implements CandleSource {
   private void ensureAdjustedCloseNotNull(List<Candle> candles) {
     for (Candle candle : candles) {
       if (candle.getAdjustedClose() == null && candle.getClose() != null) {
-        candle.setAdjustedClose(candle.getClose());
+        candle.fillAdjustedCloseFromClose();
         log.trace("adjustedClose null 대체: symbol={}, date={}, close={}",
           candle.getSymbol(), candle.getDate(), candle.getClose());
       }
