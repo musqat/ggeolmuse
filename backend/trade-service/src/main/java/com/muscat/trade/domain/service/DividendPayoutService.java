@@ -2,13 +2,13 @@ package com.muscat.trade.domain.service;
 
 import com.muscat.trade.common.enums.type.TradeStatus;
 import com.muscat.trade.domain.dto.TradePosition;
+import com.muscat.trade.domain.dto.market.DividendDto;
 import com.muscat.trade.domain.entity.DividendPayout;
 import com.muscat.trade.domain.entity.Trade;
+import com.muscat.trade.domain.port.DividendPayoutPort;
+import com.muscat.trade.domain.port.MarketDataPort;
 import com.muscat.trade.domain.repository.DividendPayoutRepository;
 import com.muscat.trade.domain.repository.TradeRepository;
-import com.muscat.trade.infra.client.MarketServiceClientWrapper;
-import com.muscat.trade.infra.client.dto.DividendDto;
-import com.muscat.trade.infra.kafka.DividendPayoutProducer;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -34,8 +34,8 @@ public class DividendPayoutService {
 
   private final TradeRepository tradeRepository;
   private final DividendPayoutRepository dividendPayoutRepository;
-  private final MarketServiceClientWrapper marketServiceClientWrapper;
-  private final DividendPayoutProducer dividendPayoutProducer;
+  private final MarketDataPort marketDataPort;
+  private final DividendPayoutPort dividendPayoutPort;
   private final TransactionTemplate transactionTemplate;
 
   public int reconcile(String userId, Long accountId, String symbol) {
@@ -137,19 +137,19 @@ public class DividendPayoutService {
 
   private List<DividendDto> fetchDividends(String symbol, List<Trade> trades) {
     LocalDate firstTradeDate = trades.stream().map(Trade::getTradeDate).min(Comparator.naturalOrder()).orElseThrow();
-    return marketServiceClientWrapper.getDividends(symbol, firstTradeDate.toString(), LocalDate.now().toString());
+    return marketDataPort.getDividends(symbol, firstTradeDate.toString(), LocalDate.now().toString());
   }
 
   private void saveAndPublish(DividendPayout row) {
     dividendPayoutRepository.save(row);
-    dividendPayoutProducer.publish(row);
+    dividendPayoutPort.publish(row);
   }
 
   private int publishIf(boolean resend, DividendPayout row) {
     if (!resend) {
       return 0;
     }
-    dividendPayoutProducer.publish(row);
+    dividendPayoutPort.publish(row);
     return 1;
   }
 }

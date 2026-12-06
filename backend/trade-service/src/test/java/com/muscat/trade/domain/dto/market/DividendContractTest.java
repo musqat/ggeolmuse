@@ -1,4 +1,4 @@
-package com.muscat.trade.infra.client.dto;
+package com.muscat.trade.domain.dto.market;
 
 import static org.assertj.core.api.Assertions.assertThat;
 

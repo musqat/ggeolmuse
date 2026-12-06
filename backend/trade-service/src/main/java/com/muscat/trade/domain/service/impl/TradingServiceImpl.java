@@ -11,8 +11,8 @@ import com.muscat.trade.common.exception.TradeException;
 import com.muscat.trade.common.logging.TradeLogger;
 import com.muscat.trade.common.metrics.TradeMetrics;
 import com.muscat.trade.common.util.SlippagePricing;
-import com.muscat.trade.common.util.TradeUtils;
 import com.muscat.trade.config.TradeProperties;
+import com.muscat.trade.domain.dto.account.AccountBalanceDto;
 import com.muscat.trade.domain.dto.request.IdempotencyKey;
 import com.muscat.trade.domain.dto.request.TradingCapacityRequestDto;
 import com.muscat.trade.domain.dto.response.TradeResponseDto;
@@ -27,8 +27,8 @@ import com.muscat.trade.domain.service.HoldingsCalculator;
 import com.muscat.trade.domain.service.HoldingsRebuilder;
 import com.muscat.trade.domain.service.IdempotencyGuard;
 import com.muscat.trade.domain.service.MarketDataService;
+import com.muscat.trade.domain.service.TradeAccountSupport;
 import com.muscat.trade.domain.service.TradingService;
-import com.muscat.trade.infra.client.dto.AccountBalanceDto;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDate;
@@ -57,7 +57,7 @@ public class TradingServiceImpl implements TradingService {
   private final MarketDataService marketDataService;
   private final TradeLogger tradeLogger;
   private final TradeProperties tradeProperties;
-  private final TradeUtils tradeUtils;
+  private final TradeAccountSupport tradeAccountSupport;
   private final ApplicationEventPublisher eventPublisher;
   private final TransactionTemplate transactionTemplate;
   private final TradeMetrics tradeMetrics;
@@ -105,7 +105,7 @@ public class TradingServiceImpl implements TradingService {
       userId, request.getAccountId(), request.getSymbol(), request.getTradeDate());
 
     // 계좌 잔액(USD, 계좌가 없거나 남의 계좌면 계좌 오류)
-    AccountBalanceDto balance = tradeUtils.getAccountBalance(request.getAccountId());
+    AccountBalanceDto balance = tradeAccountSupport.getAccountBalance(request.getAccountId());
     BigDecimal availableBalance = balance.getBalanceUsd();
 
     PriceType priceType = capacityPriceType(request);
@@ -142,7 +142,7 @@ public class TradingServiceImpl implements TradingService {
       userId, request.getAccountId(), request.getSymbol(), request.getTradeDate());
 
     // 수수료율 · 슬리피지율(계좌가 없거나 남의 계좌면 계좌 오류)
-    AccountBalanceDto balance = tradeUtils.getAccountBalance(request.getAccountId());
+    AccountBalanceDto balance = tradeAccountSupport.getAccountBalance(request.getAccountId());
 
     Long accountId = Long.valueOf(request.getAccountId());
 
@@ -258,7 +258,7 @@ public class TradingServiceImpl implements TradingService {
       manualPrice);
 
     String accountKey = String.valueOf(accountId);
-    AccountBalanceDto accountBalance = tradeUtils.getAccountBalance(accountKey);
+    AccountBalanceDto accountBalance = tradeAccountSupport.getAccountBalance(accountKey);
     BigDecimal tradePrice = applySlippage(symbol, marketPrice, accountBalance, priceType,
       tradeType);
     TradeAmounts amounts = calculateTradeAmounts(userId, accountKey, quantity, tradePrice,
@@ -309,7 +309,7 @@ public class TradingServiceImpl implements TradingService {
                                              BigDecimal tradePrice, AccountBalanceDto accountBalance, TradeType tradeType) {
     TradeAmounts amounts = amountsOf(quantity, tradePrice, accountBalance, tradeType);
     if (tradeType == TradeType.BUY) {
-      tradeUtils.validateBuyBalance(userId, accountId, amounts.total(), accountBalance);
+      tradeAccountSupport.validateBuyBalance(userId, accountId, amounts.total(), accountBalance);
     }
     tradeLogger.logFeeCalculation(accountId, amounts.tradeAmount(),
       accountBalance.getCommissionRate(), amounts.fee());
@@ -340,7 +340,7 @@ public class TradingServiceImpl implements TradingService {
   private TradeAmounts amountsOf(BigDecimal quantity, BigDecimal tradePrice,
                                  AccountBalanceDto accountBalance, TradeType tradeType) {
     BigDecimal tradeAmount = MoneyUtils.roundUsd(MoneyUtils.multiply(quantity, tradePrice));
-    BigDecimal fee = MoneyUtils.roundUsd(tradeUtils.calculateFee(accountBalance, tradeAmount));
+    BigDecimal fee = MoneyUtils.roundUsd(tradeAccountSupport.calculateFee(accountBalance, tradeAmount));
     BigDecimal total = tradeType == TradeType.BUY
       ? MoneyUtils.add(tradeAmount, fee) : MoneyUtils.subtract(tradeAmount, fee);
     return new TradeAmounts(tradeAmount, fee, MoneyUtils.roundUsd(total));
@@ -366,7 +366,7 @@ public class TradingServiceImpl implements TradingService {
       });
       log.info("거래 DB 트랜잭션 완료: tradeId={}", result.getId());
       if (result.getStatus() == TradeStatus.COMPLETED) {
-        tradeMetrics.recordCompleted(result);
+        tradeMetrics.recordCompleted(result.getTradeType(), result.getTotalAmount());
       }
 
       return result;

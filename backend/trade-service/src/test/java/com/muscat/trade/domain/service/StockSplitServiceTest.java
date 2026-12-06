@@ -19,15 +19,15 @@ import com.muscat.trade.common.enums.response.TradeResponse;
 import com.muscat.trade.common.enums.type.TradeStatus;
 import com.muscat.trade.common.enums.type.TradeType;
 import com.muscat.trade.common.exception.TradeException;
+import com.muscat.trade.domain.dto.market.DividendDto;
 import com.muscat.trade.domain.entity.StockSplit;
 import com.muscat.trade.domain.entity.Trade;
+import com.muscat.trade.domain.port.DividendReconcilePort;
+import com.muscat.trade.domain.port.MarketDataPort;
 import com.muscat.trade.domain.repository.StockSplitRepository;
 import com.muscat.trade.domain.repository.TradeRepository;
 import com.muscat.trade.domain.service.StockSplitService.Outcome;
 import com.muscat.trade.domain.service.StockSplitService.Split;
-import com.muscat.trade.infra.client.MarketServiceClientWrapper;
-import com.muscat.trade.infra.client.dto.DividendDto;
-import com.muscat.trade.infra.kafka.DividendReconcileProducer;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.math.BigDecimal;
 import java.time.Clock;
@@ -66,13 +66,13 @@ class StockSplitServiceTest {
   private StockSplitRepository stockSplitRepository;
 
   @Mock
-  private MarketServiceClientWrapper marketServiceClientWrapper;
+  private MarketDataPort marketDataPort;
 
   @Mock
   private HoldingsRebuilder holdingsRebuilder;
 
   @Mock
-  private DividendReconcileProducer dividendReconcileProducer;
+  private DividendReconcilePort dividendReconcilePort;
 
   private StockSplitService service;
   private SimpleMeterRegistry registry;
@@ -80,8 +80,8 @@ class StockSplitServiceTest {
   @BeforeEach
   void setUp() {
     registry = new SimpleMeterRegistry();
-    service = new StockSplitService(tradeRepository, stockSplitRepository, marketServiceClientWrapper,
-      holdingsRebuilder, dividendReconcileProducer, new TransactionTemplate(mock(PlatformTransactionManager.class)),
+    service = new StockSplitService(tradeRepository, stockSplitRepository, marketDataPort,
+      holdingsRebuilder, dividendReconcilePort, new TransactionTemplate(mock(PlatformTransactionManager.class)),
       Clock.fixed(Instant.parse("2026-11-13T00:00:00Z"), ZoneId.of("Asia/Seoul")), registry);
   }
 
@@ -131,7 +131,7 @@ class StockSplitServiceTest {
 
     assertThat(service.apply(SYMBOL, invalid)).isEqualTo(new Outcome(0, 0));
 
-    verifyNoInteractions(stockSplitRepository, tradeRepository, marketServiceClientWrapper);
+    verifyNoInteractions(stockSplitRepository, tradeRepository, marketDataPort);
   }
 
   @Test
@@ -142,7 +142,7 @@ class StockSplitServiceTest {
     assertThat(service.apply(SYMBOL, List.of(new Split(FIRST_SPLIT, new BigDecimal("4"))))).isEqualTo(new Outcome(0, 0));
 
     assertThat(savedSplits(1)).extracting(StockSplit::getAdjustedTrades).containsExactly(0);
-    verifyNoInteractions(marketServiceClientWrapper, holdingsRebuilder, dividendReconcileProducer);
+    verifyNoInteractions(marketDataPort, holdingsRebuilder, dividendReconcilePort);
   }
 
   @Test
@@ -152,7 +152,7 @@ class StockSplitServiceTest {
     Trade between = buy(2L, 2L, "5", "300.00", LocalDate.of(2024, 2, 1));
     Trade alreadyScaled = buy(3L, 2L, "4", "101.00", LocalDate.of(2024, 2, 2));
     givenTrades(SECOND_SPLIT, beforeBoth, between, alreadyScaled);
-    given(marketServiceClientWrapper.getOHLCPriceRange(SYMBOL, "2024-01-02", "2024-03-09")).willReturn(List.of(
+    given(marketDataPort.getOHLCPriceRange(SYMBOL, "2024-01-02", "2024-03-09")).willReturn(List.of(
       close(LocalDate.of(2024, 1, 2), "100.00"), close(LocalDate.of(2024, 2, 1), "100.00"),
       close(LocalDate.of(2024, 2, 2), "100.00")));
 
@@ -170,8 +170,8 @@ class StockSplitServiceTest {
       .containsExactly(tuple(FIRST_SPLIT, 1), tuple(SECOND_SPLIT, 2));
     verify(holdingsRebuilder).rebuild(USER, 1L, SYMBOL, false);
     verify(holdingsRebuilder).rebuild(USER, 2L, SYMBOL, false);
-    verify(dividendReconcileProducer).request(USER, 1L, SYMBOL);
-    verify(dividendReconcileProducer).request(USER, 2L, SYMBOL);
+    verify(dividendReconcilePort).request(USER, 1L, SYMBOL);
+    verify(dividendReconcilePort).request(USER, 2L, SYMBOL);
   }
 
   @Test
@@ -179,7 +179,7 @@ class StockSplitServiceTest {
   void recordedSplit_JudgedAgain() {
     Trade trade = buy(1L, 1L, "10", "400.00", LocalDate.of(2024, 1, 2));
     givenTrades(FIRST_SPLIT, trade);
-    given(marketServiceClientWrapper.getOHLCPriceRange(SYMBOL, "2024-01-02", "2024-01-09"))
+    given(marketDataPort.getOHLCPriceRange(SYMBOL, "2024-01-02", "2024-01-09"))
       .willReturn(List.of(close(LocalDate.of(2024, 1, 2), "100.00")));
     StockSplit recorded = StockSplit.of(SYMBOL, FIRST_SPLIT, new BigDecimal("4"), 0, NOW.minusDays(1));
     given(stockSplitRepository.findBySymbolAndSplitDate(SYMBOL, FIRST_SPLIT)).willReturn(Optional.of(recorded));
@@ -197,7 +197,7 @@ class StockSplitServiceTest {
   void alreadyAdjusted_NoChange() {
     Trade trade = buy(1L, 1L, "40", "100.00", LocalDate.of(2024, 1, 2));
     givenTrades(FIRST_SPLIT, trade);
-    given(marketServiceClientWrapper.getOHLCPriceRange(SYMBOL, "2024-01-02", "2024-01-09"))
+    given(marketDataPort.getOHLCPriceRange(SYMBOL, "2024-01-02", "2024-01-09"))
       .willReturn(List.of(close(LocalDate.of(2024, 1, 2), "100.00")));
     StockSplit recorded = StockSplit.of(SYMBOL, FIRST_SPLIT, new BigDecimal("4"), 1, NOW.minusDays(1));
     given(stockSplitRepository.findBySymbolAndSplitDate(SYMBOL, FIRST_SPLIT)).willReturn(Optional.of(recorded));
@@ -207,7 +207,7 @@ class StockSplitServiceTest {
     assertThat(trade.getSplitRatio()).isNull();
     assertThat(recorded.getAdjustedTrades()).isEqualTo(1);
     assertThat(recorded.getAppliedAt()).isEqualTo(NOW.minusDays(1));
-    verifyNoInteractions(holdingsRebuilder, dividendReconcileProducer);
+    verifyNoInteractions(holdingsRebuilder, dividendReconcilePort);
   }
 
   @Test
@@ -216,7 +216,7 @@ class StockSplitServiceTest {
     Trade priced = buy(1L, 1L, "10", "400.00", LocalDate.of(2024, 1, 2));
     Trade unpriced = buy(2L, 2L, "1", "400.00", LocalDate.of(2024, 1, 3));
     givenTrades(FIRST_SPLIT, priced, unpriced);
-    given(marketServiceClientWrapper.getOHLCPriceRange(SYMBOL, "2024-01-02", "2024-01-09"))
+    given(marketDataPort.getOHLCPriceRange(SYMBOL, "2024-01-02", "2024-01-09"))
       .willReturn(List.of(close(LocalDate.of(2024, 1, 2), "100.00")));
 
     assertThatThrownBy(() -> service.apply(SYMBOL, List.of(new Split(FIRST_SPLIT, new BigDecimal("4")))))
@@ -226,7 +226,7 @@ class StockSplitServiceTest {
 
     assertThat(priced.getSplitRatio()).isNull();
     verify(stockSplitRepository, never()).save(any());
-    verifyNoInteractions(holdingsRebuilder, dividendReconcileProducer);
+    verifyNoInteractions(holdingsRebuilder, dividendReconcilePort);
   }
 
   @Test
@@ -234,7 +234,7 @@ class StockSplitServiceTest {
   void ambiguousTrade_NotAdjusted() {
     Trade ambiguous = buy(1L, 1L, "10", "101.00", LocalDate.of(2024, 1, 2));
     givenTrades(FIRST_SPLIT, ambiguous);
-    given(marketServiceClientWrapper.getOHLCPriceRange(SYMBOL, "2024-01-02", "2024-01-09"))
+    given(marketDataPort.getOHLCPriceRange(SYMBOL, "2024-01-02", "2024-01-09"))
       .willReturn(List.of(candle(LocalDate.of(2024, 1, 2), "96.00", "104.00")));
 
     assertThat(service.apply(SYMBOL, List.of(new Split(FIRST_SPLIT, new BigDecimal("1.05")))))
@@ -242,7 +242,7 @@ class StockSplitServiceTest {
 
     assertThat(ambiguous.getSplitRatio()).isNull();
     assertThat(registry.get("trade.split.unresolved").tag("reason", "ambiguous").counter().count()).isEqualTo(1);
-    verifyNoInteractions(holdingsRebuilder, dividendReconcileProducer);
+    verifyNoInteractions(holdingsRebuilder, dividendReconcilePort);
   }
 
   @Test
@@ -257,7 +257,7 @@ class StockSplitServiceTest {
     Trade sell1 = trade(6L, 2L, TradeType.SELL, "1", "10.00", day);
     Trade sell2 = trade(7L, 2L, TradeType.SELL, "1", "10.00", day);
     givenTrades(FIRST_SPLIT, buy1, buy2, buy3, sell, buy4, sell1, sell2);
-    given(marketServiceClientWrapper.getOHLCPriceRange(SYMBOL, "2024-01-02", "2024-01-09"))
+    given(marketDataPort.getOHLCPriceRange(SYMBOL, "2024-01-02", "2024-01-09"))
       .willReturn(List.of(close(day, "30.00")));
 
     service.apply(SYMBOL, List.of(new Split(FIRST_SPLIT, new BigDecimal("0.33333333"))));
@@ -275,7 +275,7 @@ class StockSplitServiceTest {
     BigDecimal before = DividendPayoutService.computeTargets(List.of(trade),
       List.of(new DividendDto(exDate.toString(), new BigDecimal("0.24")))).get(exDate).netAmount();
     givenTrades(FIRST_SPLIT, trade);
-    given(marketServiceClientWrapper.getOHLCPriceRange(SYMBOL, "2024-01-02", "2024-01-09"))
+    given(marketDataPort.getOHLCPriceRange(SYMBOL, "2024-01-02", "2024-01-09"))
       .willReturn(List.of(close(LocalDate.of(2024, 1, 2), "100.00")));
 
     service.apply(SYMBOL, List.of(new Split(FIRST_SPLIT, new BigDecimal("4"))));
@@ -295,7 +295,7 @@ class StockSplitServiceTest {
     given(tradeRepository.findBySymbolAndTradeDateBeforeOrderByIdAsc(SYMBOL, SECOND_SPLIT))
       .willReturn(List.of(rolledBack))
       .willReturn(List.of(reloaded));
-    given(marketServiceClientWrapper.getOHLCPriceRange(SYMBOL, "2024-02-01", "2024-03-09"))
+    given(marketDataPort.getOHLCPriceRange(SYMBOL, "2024-02-01", "2024-03-09"))
       .willReturn(List.of(close(LocalDate.of(2024, 2, 1), "100.00")));
     given(stockSplitRepository.save(any()))
       .willThrow(new DataIntegrityViolationException("uk_stock_splits"))
@@ -308,31 +308,31 @@ class StockSplitServiceTest {
     assertThat(outcome.adjusted()).isEqualTo(1);
     assertThat(reloaded.getQuantity()).isEqualByComparingTo("30");
     verify(tradeRepository, times(2)).findBySymbolAndTradeDateBeforeOrderByIdAsc(SYMBOL, SECOND_SPLIT);
-    verify(dividendReconcileProducer).request(USER, 1L, SYMBOL);
+    verify(dividendReconcilePort).request(USER, 1L, SYMBOL);
   }
 
   @Test
   @DisplayName("유니크 제약이 아닌 제약 위반이면(기록된 분할 없음) 예외 그대로, 재계산 요청 없음")
   void otherIntegrityViolation_Throws() {
     givenTrades(FIRST_SPLIT, buy(1L, 1L, "10", "400.00", LocalDate.of(2024, 1, 2)));
-    given(marketServiceClientWrapper.getOHLCPriceRange(SYMBOL, "2024-01-02", "2024-01-09"))
+    given(marketDataPort.getOHLCPriceRange(SYMBOL, "2024-01-02", "2024-01-09"))
       .willReturn(List.of(close(LocalDate.of(2024, 1, 2), "100.00")));
     given(stockSplitRepository.save(any())).willThrow(new DataIntegrityViolationException("numeric overflow"));
 
     assertThatThrownBy(() -> service.apply(SYMBOL, List.of(new Split(FIRST_SPLIT, new BigDecimal("4")))))
       .isInstanceOf(DataIntegrityViolationException.class);
 
-    verifyNoInteractions(dividendReconcileProducer);
+    verifyNoInteractions(dividendReconcilePort);
   }
 
   @Test
   @DisplayName("배당 몫 재계산 요청이 실패해도 맞춘 결과 그대로이고 실패 수를 돌려줌")
   void reconcileRequestFails_CountsFailure() {
     givenTrades(FIRST_SPLIT, buy(1L, 1L, "10", "400.00", LocalDate.of(2024, 1, 2)));
-    given(marketServiceClientWrapper.getOHLCPriceRange(SYMBOL, "2024-01-02", "2024-01-09"))
+    given(marketDataPort.getOHLCPriceRange(SYMBOL, "2024-01-02", "2024-01-09"))
       .willReturn(List.of(close(LocalDate.of(2024, 1, 2), "100.00")));
     willThrow(new TradeException(TradeResponse.EVENT_PUBLISH_FAILED))
-      .given(dividendReconcileProducer).request(anyString(), anyLong(), anyString());
+      .given(dividendReconcilePort).request(anyString(), anyLong(), anyString());
 
     assertThat(service.apply(SYMBOL, List.of(new Split(FIRST_SPLIT, new BigDecimal("4")))))
       .isEqualTo(new Outcome(1, 1));
@@ -344,7 +344,7 @@ class StockSplitServiceTest {
     Trade trade = buy(1L, 1L, "10", "400.00", LocalDate.of(2024, 1, 2));
     given(tradeRepository.findFirstBySymbolAndTradeDateBeforeOrderByTradeDateAsc(SYMBOL, FIRST_SPLIT))
       .willReturn(Optional.of(trade));
-    given(marketServiceClientWrapper.getOHLCPriceRange(SYMBOL, "2024-01-02", "2024-01-09"))
+    given(marketDataPort.getOHLCPriceRange(SYMBOL, "2024-01-02", "2024-01-09"))
       .willThrow(new TradeException(TradeResponse.MARKET_DATA_SERVICE_ERROR));
 
     assertThatThrownBy(() -> service.apply(SYMBOL, List.of(new Split(FIRST_SPLIT, new BigDecimal("4")))))

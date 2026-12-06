@@ -17,10 +17,12 @@ import com.muscat.trade.common.enums.type.TradeStatus;
 import com.muscat.trade.common.enums.type.TradeType;
 import com.muscat.trade.common.exception.NotEnoughHoldingsException;
 import com.muscat.trade.common.exception.TradeException;
+import com.muscat.trade.domain.dto.account.AccountBalanceDto;
 import com.muscat.trade.domain.dto.request.IdempotencyKey;
 import com.muscat.trade.domain.dto.response.TradeResponseDto;
 import com.muscat.trade.domain.entity.Holdings;
 import com.muscat.trade.domain.entity.Trade;
+import com.muscat.trade.domain.port.AccountPort;
 import com.muscat.trade.domain.repository.HoldingsRepository;
 import com.muscat.trade.domain.repository.IdempotencyRecordRepository;
 import com.muscat.trade.domain.repository.TradeRepository;
@@ -30,8 +32,6 @@ import com.muscat.trade.domain.service.PortfolioStatsCalculator;
 import com.muscat.trade.domain.service.PortfolioStatsCalculator.SymbolTotals;
 import com.muscat.trade.domain.service.TradeCancellationService;
 import com.muscat.trade.domain.service.TradeConfirmationService;
-import com.muscat.trade.infra.client.UserServiceClientWrapper;
-import com.muscat.trade.infra.client.dto.AccountBalanceDto;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.EntityManagerFactory;
 import java.math.BigDecimal;
@@ -113,7 +113,7 @@ class TradingServiceIT {
   private IdempotencyGuard idempotencyGuard;
 
   @MockitoBean
-  private UserServiceClientWrapper userServiceClientWrapper;
+  private AccountPort accountPort;
 
   @MockitoBean
   private MarketDataService marketDataService;
@@ -139,7 +139,7 @@ class TradingServiceIT {
     given(marketDataService.resolveTradeDate(any(), any())).willAnswer(invocation -> invocation.getArgument(1));
     given(marketDataService.determineTradePrice(eq(TEST_SYMBOL), any(LocalDate.class),
       any(PriceType.class), any())).willReturn(STOCK_PRICE);
-    given(userServiceClientWrapper.getAccountBalance(any(Long.class)))
+    given(accountPort.getAccountBalance(any(Long.class)))
       .willReturn(testAccountBalance);
   }
 
@@ -512,7 +512,7 @@ class TradingServiceIT {
           inTransaction.add(TransactionSynchronizationManager.isActualTransactionActive());
           return STOCK_PRICE;
         });
-      given(userServiceClientWrapper.getAccountBalance(any(Long.class)))
+      given(accountPort.getAccountBalance(any(Long.class)))
         .willAnswer(invocation -> {
           inTransaction.add(TransactionSynchronizationManager.isActualTransactionActive());
           return testAccountBalance;

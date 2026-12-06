@@ -1,12 +1,12 @@
-package com.muscat.trade.common.util;
+package com.muscat.trade.domain.service;
 
 import com.muscat.trade.common.constants.TradeConstants;
 import com.muscat.trade.common.enums.response.TradeResponse;
 import com.muscat.trade.common.exception.TradeException;
 import com.muscat.trade.common.logging.TradeLogger;
 import com.muscat.trade.config.TradeProperties;
-import com.muscat.trade.infra.client.UserServiceClientWrapper;
-import com.muscat.trade.infra.client.dto.AccountBalanceDto;
+import com.muscat.trade.domain.dto.account.AccountBalanceDto;
+import com.muscat.trade.domain.port.AccountPort;
 import feign.FeignException;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -14,12 +14,13 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 
+// 주문의 계좌 잔액 조회 · 수수료 계산 · 매수 잔액 검증
 @Component
 @RequiredArgsConstructor
 @Slf4j
-public class TradeUtils {
+public class TradeAccountSupport {
 
-  private final UserServiceClientWrapper userServiceClientWrapper;
+  private final AccountPort accountPort;
   private final TradeLogger tradeLogger;
   private final TradeProperties tradeProperties;
 
@@ -48,7 +49,7 @@ public class TradeUtils {
   public AccountBalanceDto getAccountBalance(String accountId) {
     AccountBalanceDto response;
     try {
-      response = userServiceClientWrapper.getAccountBalance(Long.valueOf(accountId));
+      response = accountPort.getAccountBalance(Long.valueOf(accountId));
     } catch (FeignException.NotFound e) {
       // 404 는 서비스 오류가 아니라 계좌 없음(사용자 서비스는 남의 계좌도 404)
       throw new TradeException(TradeResponse.ACCOUNT_NOT_FOUND);

@@ -12,13 +12,13 @@ import static org.mockito.Mockito.verifyNoInteractions;
 
 import com.muscat.trade.common.enums.response.TradeResponse;
 import com.muscat.trade.common.exception.TradeException;
+import com.muscat.trade.domain.dto.market.SplitDto;
+import com.muscat.trade.domain.port.MarketDataPort;
 import com.muscat.trade.domain.repository.TradeRepository;
 import com.muscat.trade.domain.service.StockSplitBackfillService.Result;
 import com.muscat.trade.domain.service.StockSplitBackfillService.Status;
 import com.muscat.trade.domain.service.StockSplitService.Outcome;
 import com.muscat.trade.domain.service.StockSplitService.Split;
-import com.muscat.trade.infra.client.MarketServiceClientWrapper;
-import com.muscat.trade.infra.client.dto.SplitDto;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.lang.reflect.Method;
 import java.math.BigDecimal;
@@ -53,7 +53,7 @@ class StockSplitBackfillServiceTest {
   private TradeRepository tradeRepository;
 
   @Mock
-  private MarketServiceClientWrapper marketServiceClientWrapper;
+  private MarketDataPort marketDataPort;
 
   @Mock
   private StockSplitService stockSplitService;
@@ -71,7 +71,7 @@ class StockSplitBackfillServiceTest {
   @BeforeEach
   void setUp() {
     registry = new SimpleMeterRegistry();
-    service = new StockSplitBackfillService(tradeRepository, marketServiceClientWrapper, stockSplitService,
+    service = new StockSplitBackfillService(tradeRepository, marketDataPort, stockSplitService,
       queued::add, Clock.fixed(Instant.parse("2026-11-13T03:00:00Z"), ZoneId.of("Asia/Seoul")), registry, lockProvider);
     lenient().when(lockProvider.lock(any())).thenReturn(Optional.of(simpleLock));
   }
@@ -89,10 +89,10 @@ class StockSplitBackfillServiceTest {
   void appliesSplitsAfterFirstTrade() {
     given(tradeRepository.findFirstTradeDateBySymbol()).willReturn(firstTradeDates(
       "NVDA", LocalDate.of(2024, 5, 1), "AAPL", LocalDate.of(2025, 1, 2), "TSLA", LocalDate.of(2022, 8, 1)));
-    given(marketServiceClientWrapper.getSplits("NVDA", "2024-05-02")).willReturn(List.of(
+    given(marketDataPort.getSplits("NVDA", "2024-05-02")).willReturn(List.of(
       new SplitDto("2024-06-10", new BigDecimal("10.00000000"))));
-    given(marketServiceClientWrapper.getSplits("AAPL", "2025-01-03")).willReturn(List.of());
-    given(marketServiceClientWrapper.getSplits("TSLA", "2022-08-02")).willReturn(List.of(
+    given(marketDataPort.getSplits("AAPL", "2025-01-03")).willReturn(List.of());
+    given(marketDataPort.getSplits("TSLA", "2022-08-02")).willReturn(List.of(
       new SplitDto("2022-08-25", new BigDecimal("3"))));
     given(stockSplitService.apply("NVDA", List.of(new Split(LocalDate.of(2024, 6, 10), new BigDecimal("10.00000000")))))
       .willReturn(new Outcome(4, 0));
@@ -109,9 +109,9 @@ class StockSplitBackfillServiceTest {
   void oneSymbolFails_CountsFailure() {
     given(tradeRepository.findFirstTradeDateBySymbol()).willReturn(firstTradeDates(
       "NVDA", LocalDate.of(2024, 5, 1), "TSLA", LocalDate.of(2022, 8, 1)));
-    given(marketServiceClientWrapper.getSplits("NVDA", "2024-05-02"))
+    given(marketDataPort.getSplits("NVDA", "2024-05-02"))
       .willThrow(new TradeException(TradeResponse.MARKET_DATA_SERVICE_ERROR));
-    given(marketServiceClientWrapper.getSplits("TSLA", "2022-08-02")).willReturn(List.of(
+    given(marketDataPort.getSplits("TSLA", "2022-08-02")).willReturn(List.of(
       new SplitDto("2022-08-25", new BigDecimal("3"))));
     given(stockSplitService.apply(eq("TSLA"), any())).willReturn(new Outcome(2, 0));
 
@@ -125,9 +125,9 @@ class StockSplitBackfillServiceTest {
   void reconcileFailures_Counted() {
     given(tradeRepository.findFirstTradeDateBySymbol()).willReturn(firstTradeDates(
       "NVDA", LocalDate.of(2024, 5, 1), "TSLA", LocalDate.of(2022, 8, 1)));
-    given(marketServiceClientWrapper.getSplits("NVDA", "2024-05-02")).willReturn(List.of(
+    given(marketDataPort.getSplits("NVDA", "2024-05-02")).willReturn(List.of(
       new SplitDto("2024-06-10", BigDecimal.TEN)));
-    given(marketServiceClientWrapper.getSplits("TSLA", "2022-08-02")).willReturn(List.of(
+    given(marketDataPort.getSplits("TSLA", "2022-08-02")).willReturn(List.of(
       new SplitDto("2022-08-25", new BigDecimal("3"))));
     given(stockSplitService.apply(eq("NVDA"), any())).willReturn(new Outcome(3, 2));
     given(stockSplitService.apply(eq("TSLA"), any())).willReturn(new Outcome(1, 1));

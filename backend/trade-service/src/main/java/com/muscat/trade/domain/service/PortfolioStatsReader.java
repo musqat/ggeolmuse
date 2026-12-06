@@ -5,9 +5,9 @@ import com.muscat.trade.common.enums.response.TradeResponse;
 import com.muscat.trade.common.exception.TradeException;
 import com.muscat.trade.domain.entity.DividendPayout;
 import com.muscat.trade.domain.entity.Trade;
+import com.muscat.trade.domain.port.MarketDataPort;
 import com.muscat.trade.domain.repository.DividendPayoutRepository;
 import com.muscat.trade.domain.repository.TradeRepository;
-import com.muscat.trade.infra.client.MarketServiceClientWrapper;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.Collection;
@@ -32,7 +32,7 @@ public class PortfolioStatsReader {
 
   private final TradeRepository tradeRepository;
   private final DividendPayoutRepository dividendPayoutRepository;
-  private final MarketServiceClientWrapper marketServiceClientWrapper;
+  private final MarketDataPort marketDataPort;
 
   // 계좌 하나의 모든 상태 체결과 배당 몫
   public record AccountActivity(Long accountId, List<Trade> trades, List<DividendPayout> payouts) {
@@ -104,7 +104,7 @@ public class PortfolioStatsReader {
 
   private NavigableMap<LocalDate, BigDecimal> closesBetween(String symbol, LocalDate from, LocalDate to) {
     NavigableMap<LocalDate, BigDecimal> closes = new TreeMap<>();
-    for (OHLCPriceDto candle : marketServiceClientWrapper.getOHLCPriceRange(symbol, from.toString(), to.toString())) {
+    for (OHLCPriceDto candle : marketDataPort.getOHLCPriceRange(symbol, from.toString(), to.toString())) {
       if (candle.closePrice() != null) {
         closes.put(candle.date(), candle.closePrice());
       }
@@ -118,7 +118,7 @@ public class PortfolioStatsReader {
     if (dates.isEmpty()) {
       return rates;
     }
-    marketServiceClientWrapper.getBulkFxRates(dates.stream().map(LocalDate::toString).toList())
+    marketDataPort.getBulkFxRates(dates.stream().map(LocalDate::toString).toList())
       .forEach((date, rate) -> rates.put(LocalDate.parse(date), rate));
     return rates;
   }

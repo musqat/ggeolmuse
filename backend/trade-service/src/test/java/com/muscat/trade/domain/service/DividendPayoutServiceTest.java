@@ -17,13 +17,13 @@ import com.muscat.trade.common.enums.type.TradeStatus;
 import com.muscat.trade.common.enums.type.TradeType;
 import com.muscat.trade.common.exception.TradeException;
 import com.muscat.trade.domain.dto.TradePosition;
+import com.muscat.trade.domain.dto.market.DividendDto;
 import com.muscat.trade.domain.entity.DividendPayout;
 import com.muscat.trade.domain.entity.Trade;
+import com.muscat.trade.domain.port.DividendPayoutPort;
+import com.muscat.trade.domain.port.MarketDataPort;
 import com.muscat.trade.domain.repository.DividendPayoutRepository;
 import com.muscat.trade.domain.repository.TradeRepository;
-import com.muscat.trade.infra.client.MarketServiceClientWrapper;
-import com.muscat.trade.infra.client.dto.DividendDto;
-import com.muscat.trade.infra.kafka.DividendPayoutProducer;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -61,10 +61,10 @@ class DividendPayoutServiceTest {
   private DividendPayoutRepository dividendPayoutRepository;
 
   @Mock
-  private MarketServiceClientWrapper marketServiceClientWrapper;
+  private MarketDataPort marketDataPort;
 
   @Mock
-  private DividendPayoutProducer dividendPayoutProducer;
+  private DividendPayoutPort dividendPayoutPort;
 
   @Spy
   private TransactionTemplate transactionTemplate =
@@ -102,7 +102,7 @@ class DividendPayoutServiceTest {
   }
 
   private void givenDividends() {
-    given(marketServiceClientWrapper.getDividends(eq(SYMBOL), eq("2024-01-02"), anyString())).willReturn(List.of(
+    given(marketDataPort.getDividends(eq(SYMBOL), eq("2024-01-02"), anyString())).willReturn(List.of(
       new DividendDto("2024-02-09", new BigDecimal("0.24")),
       new DividendDto("2025-05-12", new BigDecimal("0.25")),
       new DividendDto("2026-08-11", new BigDecimal("0.26"))));
@@ -110,7 +110,7 @@ class DividendPayoutServiceTest {
 
   private List<DividendPayout> published(int times) {
     ArgumentCaptor<DividendPayout> captor = ArgumentCaptor.forClass(DividendPayout.class);
-    verify(dividendPayoutProducer, times(times)).publish(captor.capture());
+    verify(dividendPayoutPort, times(times)).publish(captor.capture());
     return captor.getAllValues();
   }
 
@@ -215,7 +215,7 @@ class DividendPayoutServiceTest {
     assertThat(changed).isEqualTo(1);
     assertThat(published(1)).extracting(DividendPayout::getExDate, p -> p.getNetAmount().toPlainString())
       .containsExactly(tuple(EX_2025_05, "0.00"));
-    verifyNoInteractions(marketServiceClientWrapper);
+    verifyNoInteractions(marketDataPort);
   }
 
   @Test
@@ -247,14 +247,14 @@ class DividendPayoutServiceTest {
 
     assertThat(changed).isZero();
     verify(dividendPayoutRepository, never()).save(any());
-    verifyNoInteractions(dividendPayoutProducer);
+    verifyNoInteractions(dividendPayoutPort);
   }
 
   @Test
   @DisplayName("시세 서비스에서 배당을 못 받으면 트랜잭션을 열지 않고 몫도 건드리지 않은 채 오류가 난다")
   void reconcile_DividendFetchFails_KeepsPayouts() {
     givenTrades(trade(1, TradeType.BUY, "10", LocalDate.of(2024, 1, 2)));
-    given(marketServiceClientWrapper.getDividends(eq(SYMBOL), eq("2024-01-02"), anyString()))
+    given(marketDataPort.getDividends(eq(SYMBOL), eq("2024-01-02"), anyString()))
       .willThrow(new TradeException(TradeResponse.MARKET_DATA_SERVICE_ERROR));
 
     assertThatThrownBy(() -> dividendPayoutService.reconcile(USER, ACCOUNT, SYMBOL))
@@ -263,7 +263,7 @@ class DividendPayoutServiceTest {
     verify(transactionTemplate, never()).execute(any());
     verify(dividendPayoutRepository, never()).findByAccountIdAndSymbol(any(), any());
     verify(dividendPayoutRepository, never()).save(any());
-    verifyNoInteractions(dividendPayoutProducer);
+    verifyNoInteractions(dividendPayoutPort);
   }
 
   @Test
@@ -277,7 +277,7 @@ class DividendPayoutServiceTest {
 
     assertThat(changed).isEqualTo(2);
     assertThat(published(2)).extracting(p -> p.getNetAmount().toPlainString()).containsOnly("0.00");
-    verifyNoInteractions(marketServiceClientWrapper);
+    verifyNoInteractions(marketDataPort);
   }
 
   private void givenUserTrades(Trade... trades) {

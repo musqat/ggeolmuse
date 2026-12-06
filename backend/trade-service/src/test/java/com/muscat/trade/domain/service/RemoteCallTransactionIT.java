@@ -14,17 +14,17 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.muscat.messaging.event.DividendUpdatedEvent;
 import com.muscat.trade.common.enums.type.TradeType;
 import com.muscat.trade.common.logging.TradeLogger;
+import com.muscat.trade.domain.dto.account.DividendSettlementPageDto;
+import com.muscat.trade.domain.dto.market.DividendDto;
 import com.muscat.trade.domain.entity.Holdings;
 import com.muscat.trade.domain.entity.Trade;
+import com.muscat.trade.domain.port.AccountPort;
+import com.muscat.trade.domain.port.DividendReconcilePort;
+import com.muscat.trade.domain.port.MarketDataPort;
 import com.muscat.trade.domain.repository.DividendPayoutRepository;
 import com.muscat.trade.domain.repository.HoldingsRepository;
 import com.muscat.trade.domain.repository.TradeRepository;
-import com.muscat.trade.infra.client.MarketServiceClientWrapper;
-import com.muscat.trade.infra.client.UserServiceClient;
-import com.muscat.trade.infra.client.dto.DividendDto;
-import com.muscat.trade.infra.client.dto.DividendSettlementPageDto;
 import com.muscat.trade.infra.kafka.DividendEventConsumer;
-import com.muscat.trade.infra.kafka.DividendReconcileProducer;
 import com.zaxxer.hikari.HikariDataSource;
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -106,13 +106,13 @@ class RemoteCallTransactionIT {
   private DataSource dataSource;
 
   @MockitoBean
-  private MarketServiceClientWrapper marketServiceClientWrapper;
+  private MarketDataPort marketDataPort;
 
   @MockitoBean
-  private UserServiceClient userServiceClient;
+  private AccountPort accountPort;
 
   @MockitoBean
-  private DividendReconcileProducer dividendReconcileProducer;
+  private DividendReconcilePort dividendReconcilePort;
 
   @MockitoBean
   private TradeLogger tradeLogger;
@@ -146,7 +146,7 @@ class RemoteCallTransactionIT {
     holdingsRepository.save(Holdings.builder().userId(USER).accountId(ACCOUNT).symbol(SYMBOL)
       .totalQuantity(new BigDecimal("10")).avgPurchasePrice(new BigDecimal("150"))
       .totalInvestedAmount(new BigDecimal("1500")).build());
-    given(marketServiceClientWrapper.getCurrentPrices(anyList())).willAnswer(invocation -> record(Map.of()));
+    given(marketDataPort.getCurrentPrices(anyList())).willAnswer(invocation -> record(Map.of()));
 
     holdingsService.getPortfolio(USER, ACCOUNT);
 
@@ -157,7 +157,7 @@ class RemoteCallTransactionIT {
   @DisplayName("배당 공시를 받으면 재계산 요청을 트랜잭션 밖에서 보낸다")
   void dividendUpdated_RequestsOutsideTransaction() {
     saveBuy();
-    willAnswer(invocation -> record(null)).given(dividendReconcileProducer).request(USER, ACCOUNT, SYMBOL);
+    willAnswer(invocation -> record(null)).given(dividendReconcilePort).request(USER, ACCOUNT, SYMBOL);
 
     dividendEventConsumer.handleDividendUpdated(DividendUpdatedEvent.builder()
       .symbol(SYMBOL).exDate(LocalDate.of(2024, 2, 9)).amount(new BigDecimal("0.24")).currency("USD")
@@ -170,7 +170,7 @@ class RemoteCallTransactionIT {
   @DisplayName("배당 몫 재계산은 배당 목록을 트랜잭션 밖에서 받고 몫을 저장한다")
   void reconcile_DividendsFetchedOutsideTransaction() {
     saveBuy();
-    given(marketServiceClientWrapper.getDividends(eq(SYMBOL), anyString(), anyString()))
+    given(marketDataPort.getDividends(eq(SYMBOL), anyString(), anyString()))
       .willAnswer(invocation -> record(List.of(new DividendDto("2024-02-09", new BigDecimal("0.24")))));
 
     dividendPayoutService.reconcile(USER, ACCOUNT, SYMBOL);
@@ -184,9 +184,9 @@ class RemoteCallTransactionIT {
   @DisplayName("배당 몫 미리 보기는 user · 시세 호출을 트랜잭션 밖에서 한다")
   void payoutDiff_RemoteCallsOutsideTransaction() {
     saveBuy();
-    given(userServiceClient.getDividendSettlements(0, 500))
+    given(accountPort.getDividendSettlements(0, 500))
       .willAnswer(invocation -> record(new DividendSettlementPageDto(List.of(), true)));
-    given(marketServiceClientWrapper.getDividends(eq(SYMBOL), anyString(), anyString()))
+    given(marketDataPort.getDividends(eq(SYMBOL), anyString(), anyString()))
       .willAnswer(invocation -> record(List.of()));
 
     dividendBackfillService.diff();
@@ -201,7 +201,7 @@ class RemoteCallTransactionIT {
       .totalQuantity(new BigDecimal("10")).avgPurchasePrice(new BigDecimal("150"))
       .totalInvestedAmount(new BigDecimal("1500")).build());
     List<Integer> activeConnections = new CopyOnWriteArrayList<>();
-    given(marketServiceClientWrapper.getCurrentPrices(anyList())).willAnswer(invocation -> {
+    given(marketDataPort.getCurrentPrices(anyList())).willAnswer(invocation -> {
       activeConnections.add(dataSource.unwrap(HikariDataSource.class).getHikariPoolMXBean().getActiveConnections());
       return Map.of();
     });

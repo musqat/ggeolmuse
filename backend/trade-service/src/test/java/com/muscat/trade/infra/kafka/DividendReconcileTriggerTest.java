@@ -14,6 +14,7 @@ import com.muscat.trade.domain.entity.Trade;
 import com.muscat.trade.domain.event.TradeCancelledEvent;
 import com.muscat.trade.domain.event.TradeConfirmedEvent;
 import com.muscat.trade.domain.event.TradeSavedEvent;
+import com.muscat.trade.domain.port.DividendReconcilePort;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -25,7 +26,7 @@ import org.junit.jupiter.api.Test;
 @DisplayName("배당 몫 재계산 요청 시점")
 class DividendReconcileTriggerTest {
 
-  private final DividendReconcileProducer producer = mock(DividendReconcileProducer.class);
+  private final DividendReconcilePort producer = mock(DividendReconcilePort.class);
   private final List<Runnable> tasks = new ArrayList<>();
   private final DividendReconcileTrigger trigger = new DividendReconcileTrigger(producer, tasks::add);
 

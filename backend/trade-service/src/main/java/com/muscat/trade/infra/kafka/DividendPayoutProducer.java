@@ -5,6 +5,7 @@ import com.muscat.messaging.kafka.EventPublishing;
 import com.muscat.trade.common.enums.response.TradeResponse;
 import com.muscat.trade.common.exception.TradeException;
 import com.muscat.trade.domain.entity.DividendPayout;
+import com.muscat.trade.domain.port.DividendPayoutPort;
 import java.time.Duration;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -15,13 +16,14 @@ import org.springframework.stereotype.Component;
 @Slf4j
 @Component
 @RequiredArgsConstructor
-public class DividendPayoutProducer {
+public class DividendPayoutProducer implements DividendPayoutPort {
 
   private static final String DIVIDEND_PAYOUT_TOPIC = "trading.dividend.payout";
   private static final Duration SEND_TIMEOUT = Duration.ofSeconds(5);
 
   private final KafkaTemplate<String, DividendPayoutEvent> dividendPayoutKafkaTemplate;
 
+  @Override
   public void publish(DividendPayout payout) {
     DividendPayoutEvent event = DividendPayoutEvent.builder()
       .userId(payout.getUserId())

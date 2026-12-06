@@ -1,9 +1,9 @@
 package com.muscat.trade.infra.client;
 
-import com.muscat.trade.infra.client.dto.AccountBalanceDto;
+import com.muscat.trade.domain.dto.account.AccountBalanceDto;
+import com.muscat.trade.domain.dto.account.DividendSettlementPageDto;
+import com.muscat.trade.domain.dto.account.ExchangeRecordDto;
 import com.muscat.trade.infra.client.dto.AdminRoleDto;
-import com.muscat.trade.infra.client.dto.DividendSettlementPageDto;
-import com.muscat.trade.infra.client.dto.ExchangeRecordDto;
 import java.util.List;
 import org.springframework.cloud.openfeign.FeignClient;
 import org.springframework.web.bind.annotation.GetMapping;

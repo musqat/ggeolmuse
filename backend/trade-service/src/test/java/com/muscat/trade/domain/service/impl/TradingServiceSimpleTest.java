@@ -9,14 +9,14 @@ import static org.mockito.Mockito.verify;
 import com.muscat.trade.common.enums.type.PriceType;
 import com.muscat.trade.common.exception.NotEnoughHoldingsException;
 import com.muscat.trade.common.logging.TradeLogger;
-import com.muscat.trade.common.util.TradeUtils;
 import com.muscat.trade.config.TradeProperties;
 import com.muscat.trade.domain.entity.Holdings;
 import com.muscat.trade.domain.entity.Trade;
+import com.muscat.trade.domain.port.AccountPort;
 import com.muscat.trade.domain.repository.HoldingsRepository;
 import com.muscat.trade.domain.repository.TradeRepository;
 import com.muscat.trade.domain.service.MarketDataService;
-import com.muscat.trade.infra.client.UserServiceClient;
+import com.muscat.trade.domain.service.TradeAccountSupport;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.Optional;
@@ -39,7 +39,7 @@ class TradingServiceSimpleTest {
   private HoldingsRepository holdingsRepository;
 
   @Mock
-  private UserServiceClient userServiceClient;
+  private AccountPort accountPort;
 
   @Mock
   private MarketDataService marketDataService;
@@ -51,7 +51,7 @@ class TradingServiceSimpleTest {
   private TradeProperties tradeProperties;
 
   @Mock
-  private TradeUtils tradeUtils;
+  private TradeAccountSupport tradeAccountSupport;
 
   @InjectMocks
   private TradingServiceImpl tradingService;

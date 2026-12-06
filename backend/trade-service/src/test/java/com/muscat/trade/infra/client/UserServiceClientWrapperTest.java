@@ -7,8 +7,8 @@ import static org.mockito.Mockito.mock;
 
 import com.muscat.trade.common.enums.response.TradeResponse;
 import com.muscat.trade.common.exception.TradeException;
-import com.muscat.trade.infra.client.dto.AccountBalanceDto;
-import com.muscat.trade.infra.client.dto.ExchangeRecordDto;
+import com.muscat.trade.domain.dto.account.AccountBalanceDto;
+import com.muscat.trade.domain.dto.account.ExchangeRecordDto;
 import feign.FeignException;
 import feign.Request;
 import java.math.BigDecimal;

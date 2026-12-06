@@ -3,7 +3,6 @@ package com.muscat.trade.common.metrics;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.muscat.trade.common.enums.type.TradeType;
-import com.muscat.trade.domain.entity.Trade;
 import io.micrometer.core.instrument.DistributionSummary;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.math.BigDecimal;
@@ -18,10 +17,6 @@ class TradeMetricsTest {
   private final SimpleMeterRegistry registry = new SimpleMeterRegistry();
   private final TradeMetrics metrics = new TradeMetrics(registry);
 
-  private static Trade trade(TradeType type, String totalAmount) {
-    return Trade.builder().tradeType(type).totalAmount(new BigDecimal(totalAmount)).build();
-  }
-
   private DistributionSummary summary(String side) {
     return registry.get("trade.completed").tag("side", side).summary();
   }
@@ -29,9 +24,9 @@ class TradeMetricsTest {
   @Test
   @DisplayName("완료된 체결을 매수 · 매도로 나눠 건수와 금액(USD)을 쌓는다")
   void recordsCountAndAmountBySide() {
-    metrics.recordCompleted(trade(TradeType.BUY, "1501.50"));
-    metrics.recordCompleted(trade(TradeType.BUY, "98.50"));
-    metrics.recordCompleted(trade(TradeType.SELL, "1498.50"));
+    metrics.recordCompleted(TradeType.BUY, new BigDecimal("1501.50"));
+    metrics.recordCompleted(TradeType.BUY, new BigDecimal("98.50"));
+    metrics.recordCompleted(TradeType.SELL, new BigDecimal("1498.50"));
 
     assertThat(summary("buy").count()).isEqualTo(2);
     assertThat(summary("buy").totalAmount()).isEqualTo(1600.0);
@@ -44,7 +39,7 @@ class TradeMetricsTest {
   void recordsAfterCommit() {
     TransactionSynchronizationManager.initSynchronization();
     try {
-      metrics.recordCompleted(trade(TradeType.BUY, "1501.50"));
+      metrics.recordCompleted(TradeType.BUY, new BigDecimal("1501.50"));
 
       assertThat(registry.find("trade.completed").summary()).isNull();
 
@@ -61,7 +56,7 @@ class TradeMetricsTest {
   void skipsRolledBack() {
     TransactionSynchronizationManager.initSynchronization();
     try {
-      metrics.recordCompleted(trade(TradeType.BUY, "1501.50"));
+      metrics.recordCompleted(TradeType.BUY, new BigDecimal("1501.50"));
 
       TransactionSynchronizationManager.getSynchronizations()
         .forEach(s -> s.afterCompletion(TransactionSynchronization.STATUS_ROLLED_BACK));

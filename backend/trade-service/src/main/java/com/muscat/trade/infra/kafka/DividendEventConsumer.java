@@ -5,6 +5,7 @@ import com.muscat.trade.common.enums.response.TradeResponse;
 import com.muscat.trade.common.enums.type.TradeStatus;
 import com.muscat.trade.common.exception.TradeException;
 import com.muscat.trade.domain.dto.TradePosition;
+import com.muscat.trade.domain.port.DividendReconcilePort;
 import com.muscat.trade.domain.repository.TradeRepository;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
@@ -23,7 +24,7 @@ import org.springframework.stereotype.Component;
 public class DividendEventConsumer {
 
   private final TradeRepository tradeRepository;
-  private final DividendReconcileProducer dividendReconcileProducer;
+  private final DividendReconcilePort dividendReconcilePort;
 
   @KafkaListener(
     topics = "market.dividend.updated",
@@ -45,7 +46,7 @@ public class DividendEventConsumer {
     int failCount = 0;
     for (TradePosition position : positions) {
       try {
-        dividendReconcileProducer.request(position.userId(), position.accountId(), event.getSymbol());
+        dividendReconcilePort.request(position.userId(), position.accountId(), event.getSymbol());
       } catch (RuntimeException e) {
         failCount++;
         log.error("배당 몫 재계산 요청 실패: accountId={}, symbol={}, error={}",

@@ -20,11 +20,11 @@ import com.muscat.trade.domain.dto.response.HoldingResponseDto;
 import com.muscat.trade.domain.dto.response.PortfolioSummary;
 import com.muscat.trade.domain.entity.Holdings;
 import com.muscat.trade.domain.entity.Trade;
+import com.muscat.trade.domain.port.MarketDataPort;
 import com.muscat.trade.domain.repository.HoldingsRepository;
 import com.muscat.trade.domain.repository.PortfolioSummaryProjection;
 import com.muscat.trade.domain.repository.TradeRepository;
 import com.muscat.trade.domain.service.DividendPayoutService;
-import com.muscat.trade.infra.client.MarketServiceClientWrapper;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
@@ -48,7 +48,7 @@ class HoldingsServiceImplTest {
   @Mock
   private TradeLogger tradeLogger;
   @Mock
-  private MarketServiceClientWrapper marketServiceClientWrapper;
+  private MarketDataPort marketDataPort;
   @Mock
   private DividendPayoutService dividendPayoutService;
   @Mock
@@ -94,7 +94,7 @@ class HoldingsServiceImplTest {
       StockPriceDto priceDto = new StockPriceDto(
         TEST_SYMBOL, null, TEST_CURRENT_PRICE, null, null, null,
         null, null, null, null, null, null, null, null, "USD", true, null, null);
-      given(marketServiceClientWrapper.getCurrentPrices(List.of(TEST_SYMBOL))).willReturn(Map.of(TEST_SYMBOL, priceDto));
+      given(marketDataPort.getCurrentPrices(List.of(TEST_SYMBOL))).willReturn(Map.of(TEST_SYMBOL, priceDto));
 
       // when
       List<HoldingResponseDto> result = holdingsService.getPortfolio(TEST_USER_ID, TEST_ACCOUNT_ID);
@@ -115,7 +115,7 @@ class HoldingsServiceImplTest {
     @DisplayName("포트폴리오 줄에 지금 들고 있는 주식이 받은 배당을 싣는다")
     void getPortfolio_IncludesDividendsOnHeldShares() {
       given(holdingsRepository.findByUserIdAndAccountId(TEST_USER_ID, TEST_ACCOUNT_ID)).willReturn(List.of(testHolding));
-      given(marketServiceClientWrapper.getCurrentPrices(List.of(TEST_SYMBOL))).willReturn(Map.of());
+      given(marketDataPort.getCurrentPrices(List.of(TEST_SYMBOL))).willReturn(Map.of());
       given(dividendPayoutService.dividendsOnHeldShares(TEST_USER_ID))
         .willReturn(Map.of(new TradePosition(TEST_USER_ID, TEST_ACCOUNT_ID, TEST_SYMBOL), new BigDecimal("2.12")));
 
@@ -132,7 +132,7 @@ class HoldingsServiceImplTest {
         .totalInvestedAmount(new BigDecimal("800.00")).build();
       given(holdingsRepository.findByUserIdAndAccountId(TEST_USER_ID, TEST_ACCOUNT_ID))
         .willReturn(List.of(testHolding, msft));
-      given(marketServiceClientWrapper.getCurrentPrices(List.of(TEST_SYMBOL, "MSFT"))).willReturn(Map.of());
+      given(marketDataPort.getCurrentPrices(List.of(TEST_SYMBOL, "MSFT"))).willReturn(Map.of());
       given(tradeRepository.findByUserIdAndStatusOrderByExecutedAtAscIdAsc(TEST_USER_ID, TradeStatus.COMPLETED))
         .willReturn(List.of(
           lot(2L, TEST_SYMBOL, TradeType.BUY, "6", LocalDate.of(2024, 2, 1), "3"),
@@ -153,7 +153,7 @@ class HoldingsServiceImplTest {
         .totalInvestedAmount(new BigDecimal("800.00")).build();
       given(holdingsRepository.findByUserIdAndAccountId(TEST_USER_ID, TEST_ACCOUNT_ID))
         .willReturn(List.of(testHolding, msft));
-      given(marketServiceClientWrapper.getCurrentPrices(List.of(TEST_SYMBOL, "MSFT"))).willReturn(Map.of());
+      given(marketDataPort.getCurrentPrices(List.of(TEST_SYMBOL, "MSFT"))).willReturn(Map.of());
       given(tradeRepository.findByUserIdAndStatusOrderByExecutedAtAscIdAsc(TEST_USER_ID, TradeStatus.COMPLETED))
         .willReturn(List.of(
           lot(1L, TEST_SYMBOL, TradeType.BUY, "40", LocalDate.of(2024, 1, 2), "40"),
@@ -182,7 +182,7 @@ class HoldingsServiceImplTest {
         .totalQuantity(new BigDecimal("300")).avgPurchasePrice(new BigDecimal("33.33"))
         .totalInvestedAmount(new BigDecimal("10000.00")).build();
       given(holdingsRepository.findByUserIdAndAccountId(TEST_USER_ID, TEST_ACCOUNT_ID)).willReturn(List.of(split));
-      given(marketServiceClientWrapper.getCurrentPrices(List.of(TEST_SYMBOL)))
+      given(marketDataPort.getCurrentPrices(List.of(TEST_SYMBOL)))
         .willReturn(Map.of(TEST_SYMBOL, currentPrice(new BigDecimal("40.00"))));
 
       HoldingResponseDto dto = holdingsService.getPortfolio(TEST_USER_ID, TEST_ACCOUNT_ID).getFirst();
@@ -205,7 +205,7 @@ class HoldingsServiceImplTest {
       StockPriceDto msftPrice = new StockPriceDto(
         "MSFT", null, new BigDecimal("410.00"), null, null, null,
         null, null, null, null, null, null, null, null, "USD", true, null, null);
-      given(marketServiceClientWrapper.getCurrentPrices(List.of(TEST_SYMBOL, "MSFT")))
+      given(marketDataPort.getCurrentPrices(List.of(TEST_SYMBOL, "MSFT")))
         .willReturn(Map.of(TEST_SYMBOL, aapl, "MSFT", msftPrice));
 
       List<HoldingResponseDto> result = holdingsService.getPortfolio(TEST_USER_ID, TEST_ACCOUNT_ID);
@@ -213,7 +213,7 @@ class HoldingsServiceImplTest {
       assertThat(result).extracting(HoldingResponseDto::currentPrice)
         .usingElementComparator(BigDecimal::compareTo)
         .containsExactly(TEST_CURRENT_PRICE, new BigDecimal("410.00"));
-      verify(marketServiceClientWrapper, times(1)).getCurrentPrices(List.of(TEST_SYMBOL, "MSFT"));
+      verify(marketDataPort, times(1)).getCurrentPrices(List.of(TEST_SYMBOL, "MSFT"));
     }
 
     @Test
@@ -222,7 +222,7 @@ class HoldingsServiceImplTest {
       given(holdingsRepository.findByUserId(TEST_USER_ID)).willReturn(List.of());
 
       assertThat(holdingsService.getPortfolio(TEST_USER_ID, null)).isEmpty();
-      verify(marketServiceClientWrapper, never()).getCurrentPrices(anyList());
+      verify(marketDataPort, never()).getCurrentPrices(anyList());
     }
 
     @Test
@@ -234,7 +234,7 @@ class HoldingsServiceImplTest {
       StockPriceDto aapl = new StockPriceDto(
         TEST_SYMBOL, null, TEST_CURRENT_PRICE, null, null, null,
         null, null, null, null, null, null, null, null, "USD", true, null, null);
-      given(marketServiceClientWrapper.getCurrentPrices(List.of(TEST_SYMBOL))).willReturn(Map.of(TEST_SYMBOL, aapl));
+      given(marketDataPort.getCurrentPrices(List.of(TEST_SYMBOL))).willReturn(Map.of(TEST_SYMBOL, aapl));
 
       List<HoldingResponseDto> result = holdingsService.getPortfolio(TEST_USER_ID, null);
 
@@ -252,7 +252,7 @@ class HoldingsServiceImplTest {
       StockPriceDto priceDto = new StockPriceDto(
         TEST_SYMBOL, null, TEST_CURRENT_PRICE, null, null, null,
         null, null, null, null, null, null, null, null, "USD", true, null, null);
-      given(marketServiceClientWrapper.getCurrentPrices(List.of(TEST_SYMBOL))).willReturn(Map.of(TEST_SYMBOL, priceDto));
+      given(marketDataPort.getCurrentPrices(List.of(TEST_SYMBOL))).willReturn(Map.of(TEST_SYMBOL, priceDto));
 
       // when
       List<HoldingResponseDto> result = holdingsService.getPortfolio(TEST_USER_ID, null);
@@ -270,7 +270,7 @@ class HoldingsServiceImplTest {
       List<Holdings> holdings = List.of(testHolding);
       given(holdingsRepository.findByUserIdAndAccountId(TEST_USER_ID, TEST_ACCOUNT_ID))
         .willReturn(holdings);
-      given(marketServiceClientWrapper.getCurrentPrices(List.of(TEST_SYMBOL)))
+      given(marketDataPort.getCurrentPrices(List.of(TEST_SYMBOL)))
         .willThrow(new RuntimeException("Market service unavailable"));
 
       // when
@@ -285,7 +285,7 @@ class HoldingsServiceImplTest {
     @DisplayName("시세 응답에 현재가가 없으면 현재가 없이 돌려준다")
     void getPortfolio_PriceMissingInResponse_ReturnsWithoutPrice() {
       given(holdingsRepository.findByUserId(TEST_USER_ID)).willReturn(List.of(testHolding));
-      given(marketServiceClientWrapper.getCurrentPrices(List.of(TEST_SYMBOL)))
+      given(marketDataPort.getCurrentPrices(List.of(TEST_SYMBOL)))
         .willReturn(Map.of(TEST_SYMBOL, mock(StockPriceDto.class)));
 
       List<HoldingResponseDto> result = holdingsService.getPortfolio(TEST_USER_ID, null);
@@ -360,7 +360,7 @@ class HoldingsServiceImplTest {
         );
       given(holdingsRepository.calculatePortfolioSummary(TEST_USER_ID))
         .willReturn(projection);
-      given(marketServiceClientWrapper.getCurrentPrices(List.of(TEST_SYMBOL)))
+      given(marketDataPort.getCurrentPrices(List.of(TEST_SYMBOL)))
         .willReturn(Map.of(TEST_SYMBOL, currentPrice(TEST_CURRENT_PRICE)));
 
       // when
@@ -394,7 +394,7 @@ class HoldingsServiceImplTest {
       given(holdingsRepository.findByUserId(TEST_USER_ID)).willReturn(List.of(split));
       given(holdingsRepository.calculatePortfolioSummary(TEST_USER_ID))
         .willReturn(new PortfolioSummaryProjection(new BigDecimal("10000.00"), 1));
-      given(marketServiceClientWrapper.getCurrentPrices(List.of(TEST_SYMBOL)))
+      given(marketDataPort.getCurrentPrices(List.of(TEST_SYMBOL)))
         .willReturn(Map.of(TEST_SYMBOL, currentPrice(new BigDecimal("40.00"))));
 
       PortfolioSummary result = holdingsService.getPortfolioSummary(TEST_USER_ID);
@@ -419,7 +419,7 @@ class HoldingsServiceImplTest {
         .willReturn(projection);
 
       // 현재가 정보 없음
-      given(marketServiceClientWrapper.getCurrentPrices(List.of(TEST_SYMBOL))).willReturn(Map.of());
+      given(marketDataPort.getCurrentPrices(List.of(TEST_SYMBOL))).willReturn(Map.of());
 
       // when
       PortfolioSummary result = holdingsService.getPortfolioSummary(TEST_USER_ID);
@@ -441,7 +441,7 @@ class HoldingsServiceImplTest {
       given(holdingsRepository.findByUserId(TEST_USER_ID)).willReturn(List.of(testHolding, msft));
       given(holdingsRepository.calculatePortfolioSummary(TEST_USER_ID))
         .willReturn(new PortfolioSummaryProjection(TEST_QUANTITY.multiply(TEST_AVG_PRICE).add(new BigDecimal("2000")), 2));
-      given(marketServiceClientWrapper.getCurrentPrices(List.of(TEST_SYMBOL, "MSFT")))
+      given(marketDataPort.getCurrentPrices(List.of(TEST_SYMBOL, "MSFT")))
         .willReturn(Map.of(TEST_SYMBOL, currentPrice(TEST_CURRENT_PRICE)));
 
       PortfolioSummary result = holdingsService.getPortfolioSummary(TEST_USER_ID);
@@ -460,7 +460,7 @@ class HoldingsServiceImplTest {
       given(holdingsRepository.findByUserId(TEST_USER_ID)).willReturn(List.of(testHolding));
       given(holdingsRepository.calculatePortfolioSummary(TEST_USER_ID))
         .willReturn(new PortfolioSummaryProjection(TEST_QUANTITY.multiply(TEST_AVG_PRICE), 1));
-      given(marketServiceClientWrapper.getCurrentPrices(List.of(TEST_SYMBOL)))
+      given(marketDataPort.getCurrentPrices(List.of(TEST_SYMBOL)))
         .willReturn(Map.of(TEST_SYMBOL, currentPrice(TEST_CURRENT_PRICE)));
 
       PortfolioSummary result = holdingsService.getPortfolioSummary(TEST_USER_ID);
@@ -475,7 +475,7 @@ class HoldingsServiceImplTest {
       given(holdingsRepository.findByUserId(TEST_USER_ID)).willReturn(List.of(testHolding));
       given(holdingsRepository.calculatePortfolioSummary(TEST_USER_ID))
         .willReturn(new PortfolioSummaryProjection(TEST_QUANTITY.multiply(TEST_AVG_PRICE), 1));
-      given(marketServiceClientWrapper.getCurrentPrices(List.of(TEST_SYMBOL)))
+      given(marketDataPort.getCurrentPrices(List.of(TEST_SYMBOL)))
         .willThrow(new RuntimeException("Market service unavailable"));
 
       PortfolioSummary result = holdingsService.getPortfolioSummary(TEST_USER_ID);

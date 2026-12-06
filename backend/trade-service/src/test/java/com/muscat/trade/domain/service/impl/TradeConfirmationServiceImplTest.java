@@ -55,7 +55,7 @@ class TradeConfirmationServiceImplTest {
   private void verifyNothingDone() {
     verify(holdingsRebuilder, never()).rebuild(any(), any(), any(), anyBoolean());
     verify(eventPublisher, never()).publishEvent(any(Object.class));
-    verify(tradeMetrics, never()).recordCompleted(any());
+    verify(tradeMetrics, never()).recordCompleted(any(), any());
   }
 
   @Test
@@ -69,7 +69,7 @@ class TradeConfirmationServiceImplTest {
     assertThat(trade.getStatus()).isEqualTo(TradeStatus.COMPLETED);
     verify(holdingsRebuilder).rebuild("user-1", 20L, "AAPL", false);
     verify(eventPublisher).publishEvent(new TradeConfirmedEvent("user-1", 20L, "AAPL"));
-    verify(tradeMetrics).recordCompleted(trade);
+    verify(tradeMetrics).recordCompleted(trade.getTradeType(), trade.getTotalAmount());
   }
 
   @Test

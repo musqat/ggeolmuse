@@ -1,4 +1,4 @@
-package com.muscat.trade.infra.client.dto;
+package com.muscat.trade.domain.dto.account;
 
 import java.math.BigDecimal;
 import lombok.AllArgsConstructor;

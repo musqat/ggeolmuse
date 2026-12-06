@@ -5,7 +5,7 @@ import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.mock;
 
 import com.muscat.commonlib.dto.StockPriceDto;
-import com.muscat.trade.infra.client.dto.DividendDto;
+import com.muscat.trade.domain.dto.market.DividendDto;
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.Map;

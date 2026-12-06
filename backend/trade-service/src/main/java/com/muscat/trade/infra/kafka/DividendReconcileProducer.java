@@ -4,6 +4,7 @@ import com.muscat.messaging.kafka.EventPublishing;
 import com.muscat.trade.common.enums.response.TradeResponse;
 import com.muscat.trade.common.exception.TradeException;
 import com.muscat.trade.domain.event.DividendReconcileRequest;
+import com.muscat.trade.domain.port.DividendReconcilePort;
 import java.time.Duration;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -14,17 +15,14 @@ import org.springframework.stereotype.Component;
 @Slf4j
 @Component
 @RequiredArgsConstructor
-public class DividendReconcileProducer {
+public class DividendReconcileProducer implements DividendReconcilePort {
 
   private static final String DIVIDEND_RECONCILE_TOPIC = "trading.dividend.reconcile";
   private static final Duration SEND_TIMEOUT = Duration.ofSeconds(5);
 
   private final KafkaTemplate<String, DividendReconcileRequest> dividendReconcileKafkaTemplate;
 
-  public void request(String userId, Long accountId, String symbol) {
-    request(DividendReconcileRequest.of(userId, accountId, symbol));
-  }
-
+  @Override
   public void request(DividendReconcileRequest request) {
     EventPublishing.sendAndWait(dividendReconcileKafkaTemplate, DIVIDEND_RECONCILE_TOPIC,
       String.valueOf(request.accountId()), request, SEND_TIMEOUT,

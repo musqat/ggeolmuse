@@ -1,4 +1,4 @@
-package com.muscat.trade.common.util;
+package com.muscat.trade.domain.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
@@ -15,8 +15,8 @@ import com.muscat.trade.common.enums.response.TradeResponse;
 import com.muscat.trade.common.exception.TradeException;
 import com.muscat.trade.common.logging.TradeLogger;
 import com.muscat.trade.config.TradeProperties;
-import com.muscat.trade.infra.client.UserServiceClientWrapper;
-import com.muscat.trade.infra.client.dto.AccountBalanceDto;
+import com.muscat.trade.domain.dto.account.AccountBalanceDto;
+import com.muscat.trade.domain.port.AccountPort;
 import feign.FeignException;
 import feign.Request;
 import java.math.BigDecimal;
@@ -27,13 +27,13 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 
 @DisplayName("거래 공통 계산 · 검증")
-class TradeUtilsTest {
+class TradeAccountSupportTest {
 
   private static final BigDecimal TRADE_AMOUNT = new BigDecimal("89.80");
 
-  private final UserServiceClientWrapper userServiceClientWrapper = mock(UserServiceClientWrapper.class);
+  private final AccountPort accountPort = mock(AccountPort.class);
   private final TradeLogger tradeLogger = mock(TradeLogger.class);
-  private final TradeUtils tradeUtils = new TradeUtils(userServiceClientWrapper, tradeLogger, new TradeProperties());
+  private final TradeAccountSupport tradeAccountSupport = new TradeAccountSupport(accountPort, tradeLogger, new TradeProperties());
 
   private static AccountBalanceDto balanceWithRate(BigDecimal commissionRate) {
     return AccountBalanceDto.builder().commissionRate(commissionRate).build();
@@ -46,7 +46,7 @@ class TradeUtilsTest {
     @Test
     @DisplayName("계좌 수수료율로 계산한다")
     void calculateFee_AccountRate_UsesAccountRate() {
-      BigDecimal fee = tradeUtils.calculateFee(balanceWithRate(new BigDecimal("0.001")), TRADE_AMOUNT);
+      BigDecimal fee = tradeAccountSupport.calculateFee(balanceWithRate(new BigDecimal("0.001")), TRADE_AMOUNT);
 
       assertThat(fee).isEqualByComparingTo("0.09");
     }
@@ -54,19 +54,19 @@ class TradeUtilsTest {
     @Test
     @DisplayName("계좌 수수료율이 0 이면 수수료도 0")
     void calculateFee_ZeroRate_ReturnsZero() {
-      assertThat(tradeUtils.calculateFee(balanceWithRate(BigDecimal.ZERO), TRADE_AMOUNT)).isEqualByComparingTo("0");
+      assertThat(tradeAccountSupport.calculateFee(balanceWithRate(BigDecimal.ZERO), TRADE_AMOUNT)).isEqualByComparingTo("0");
     }
 
     @Test
     @DisplayName("계좌 수수료율이 없으면 기본 0.25% 를 쓴다")
     void calculateFee_NullRate_UsesDefaultRate() {
-      assertThat(tradeUtils.calculateFee(balanceWithRate(null), TRADE_AMOUNT)).isEqualByComparingTo("0.22");
+      assertThat(tradeAccountSupport.calculateFee(balanceWithRate(null), TRADE_AMOUNT)).isEqualByComparingTo("0.22");
     }
 
     @Test
     @DisplayName("계좌 수수료율이 음수면 기본 0.25% 를 쓴다")
     void calculateFee_NegativeRate_UsesDefaultRate() {
-      assertThat(tradeUtils.calculateFee(balanceWithRate(new BigDecimal("-0.1")), TRADE_AMOUNT)).isEqualByComparingTo("0.22");
+      assertThat(tradeAccountSupport.calculateFee(balanceWithRate(new BigDecimal("-0.1")), TRADE_AMOUNT)).isEqualByComparingTo("0.22");
     }
   }
 
@@ -78,17 +78,17 @@ class TradeUtilsTest {
     @DisplayName("사용자 서비스가 준 잔액을 돌려준다")
     void returnsBalance() {
       AccountBalanceDto balance = AccountBalanceDto.builder().balanceUsd(new BigDecimal("12.50")).build();
-      given(userServiceClientWrapper.getAccountBalance(20L)).willReturn(balance);
+      given(accountPort.getAccountBalance(20L)).willReturn(balance);
 
-      assertThat(tradeUtils.getAccountBalance("20")).isSameAs(balance);
+      assertThat(tradeAccountSupport.getAccountBalance("20")).isSameAs(balance);
     }
 
     @Test
     @DisplayName("응답이 비면 계좌 없음(404)이다. 서비스 오류로 바꾸지 않는다")
     void nullResponse_AccountNotFound() {
-      given(userServiceClientWrapper.getAccountBalance(20L)).willReturn(null);
+      given(accountPort.getAccountBalance(20L)).willReturn(null);
 
-      assertThatThrownBy(() -> tradeUtils.getAccountBalance("20"))
+      assertThatThrownBy(() -> tradeAccountSupport.getAccountBalance("20"))
         .isInstanceOf(TradeException.class)
         .hasMessage(TradeResponse.ACCOUNT_NOT_FOUND.getMessage());
     }
@@ -96,9 +96,9 @@ class TradeUtilsTest {
     @Test
     @DisplayName("호출이 실패하면 사용자 서비스 오류(502)다")
     void clientFails_UserServiceError() {
-      given(userServiceClientWrapper.getAccountBalance(20L)).willThrow(new RuntimeException("down"));
+      given(accountPort.getAccountBalance(20L)).willThrow(new RuntimeException("down"));
 
-      assertThatThrownBy(() -> tradeUtils.getAccountBalance("20"))
+      assertThatThrownBy(() -> tradeAccountSupport.getAccountBalance("20"))
         .isInstanceOf(TradeException.class)
         .hasMessage(TradeResponse.USER_SERVICE_ERROR.getMessage());
     }
@@ -107,18 +107,18 @@ class TradeUtilsTest {
     @DisplayName("대체 동작에서 오류 코드가 담긴 예외가 나면 다시 감싸지 않고 그 예외가 그대로 난다")
     void codedError_PassedThrough() {
       TradeException coded = new TradeException(TradeResponse.USER_SERVICE_ERROR, new RuntimeException("down"));
-      given(userServiceClientWrapper.getAccountBalance(20L)).willThrow(coded);
+      given(accountPort.getAccountBalance(20L)).willThrow(coded);
 
-      assertThatThrownBy(() -> tradeUtils.getAccountBalance("20")).isSameAs(coded);
+      assertThatThrownBy(() -> tradeAccountSupport.getAccountBalance("20")).isSameAs(coded);
     }
 
     @Test
     @DisplayName("사용자 서비스가 404 면 서비스 오류가 아니라 계좌 없음이다(남의 계좌도 404 로 온다)")
     void notFound_AccountNotFound() {
-      given(userServiceClientWrapper.getAccountBalance(20L))
+      given(accountPort.getAccountBalance(20L))
         .willThrow(new FeignException.NotFound("Not Found", balanceRequest(), null, Map.of()));
 
-      assertThatThrownBy(() -> tradeUtils.getAccountBalance("20"))
+      assertThatThrownBy(() -> tradeAccountSupport.getAccountBalance("20"))
         .isInstanceOf(TradeException.class)
         .hasMessage(TradeResponse.ACCOUNT_NOT_FOUND.getMessage());
     }
@@ -126,10 +126,10 @@ class TradeUtilsTest {
     @Test
     @DisplayName("사용자 서비스가 403 이면 계좌 접근 거부다")
     void forbidden_AccessDenied() {
-      given(userServiceClientWrapper.getAccountBalance(20L))
+      given(accountPort.getAccountBalance(20L))
         .willThrow(new FeignException.Forbidden("Forbidden", balanceRequest(), null, Map.of()));
 
-      assertThatThrownBy(() -> tradeUtils.getAccountBalance("20"))
+      assertThatThrownBy(() -> tradeAccountSupport.getAccountBalance("20"))
         .isInstanceOf(TradeException.class)
         .hasMessage(TradeResponse.ACCOUNT_ACCESS_DENIED.getMessage());
     }
@@ -149,7 +149,7 @@ class TradeUtilsTest {
     @Test
     @DisplayName("잔액이 모자라면 부족으로 기록하고 막는다")
     void insufficient_LogsAndThrows() {
-      assertThatThrownBy(() -> tradeUtils.validateBuyBalance("user-1", "20", new BigDecimal("100.01"), balance))
+      assertThatThrownBy(() -> tradeAccountSupport.validateBuyBalance("user-1", "20", new BigDecimal("100.01"), balance))
         .isInstanceOf(TradeException.class)
         .hasMessage(TradeResponse.INSUFFICIENT_BALANCE.getMessage());
       verify(tradeLogger).logBalanceCheck("user-1", "20", new BigDecimal("100.01"), new BigDecimal("100"), false);
@@ -158,7 +158,7 @@ class TradeUtilsTest {
     @Test
     @DisplayName("잔액이 딱 맞거나 남으면 충분으로 기록하고 통과한다")
     void sufficient_LogsAndPasses() {
-      assertThatCode(() -> tradeUtils.validateBuyBalance("user-1", "20", new BigDecimal("100"), balance))
+      assertThatCode(() -> tradeAccountSupport.validateBuyBalance("user-1", "20", new BigDecimal("100"), balance))
         .doesNotThrowAnyException();
       verify(tradeLogger).logBalanceCheck("user-1", "20", new BigDecimal("100"), new BigDecimal("100"), true);
       verify(tradeLogger, never()).logBalanceCheck(anyString(), anyString(), any(), any(), eq(false));
