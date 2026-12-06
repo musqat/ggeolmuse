@@ -138,6 +138,33 @@ func TestReleaseSummaryRunsForManualAndMergeRuns(t *testing.T) {
 	}
 }
 
+// 운영 클러스터가 꺼져 터널이 없으면(Cloudflare 530) 롤아웃 확인을 건너뛰고, 그 밖의 응답은 확인을 돌림
+func TestReleaseRolloutSkipsWhenClusterOff(t *testing.T) {
+	release := workflow(t, "release.yml")
+	mustContain(t, "release.yml rollout", job(t, release, "rollout"), "if: steps.cluster.outputs.on == 'true'")
+	script := stepRun(t, release, "rollout", "클러스터 켜짐 확인")
+	for code, want := range map[string]string{"530": "on=false", "200": "on=true", "403": "on=true", "000": "on=true"} {
+		bin := t.TempDir()
+		curl := "#!/bin/sh\nprintf '" + code + "'\n[ " + code + " = 000 ] && exit 28\nexit 0\n"
+		if err := os.WriteFile(filepath.Join(bin, "curl"), []byte(curl), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		output := filepath.Join(t.TempDir(), "output")
+		cmd := exec.Command("bash", "--noprofile", "--norc", "-e", "-o", "pipefail", "-c", script)
+		cmd.Env = append(os.Environ(), "PATH="+bin+string(os.PathListSeparator)+os.Getenv("PATH"),
+			"GITHUB_OUTPUT="+output, "GITHUB_STEP_SUMMARY="+filepath.Join(t.TempDir(), "summary.md"))
+		if out, err := cmd.CombinedOutput(); err != nil {
+			t.Errorf("응답 %s 실행 실패: %v\n%s", code, err, out)
+			continue
+		}
+		got, err := os.ReadFile(output)
+		if err != nil {
+			t.Fatal(err)
+		}
+		mustContain(t, "응답 "+code+" 출력", string(got), want)
+	}
+}
+
 func TestPRRunsOnlyReadCaches(t *testing.T) {
 	ci := workflow(t, "ci.yml")
 	if strings.Contains(ci, "uses: actions/cache@") {
@@ -209,12 +236,16 @@ func TestE2ERetriesStackStart(t *testing.T) {
 	mustContain(t, "e2e 잡", job(t, workflow(t, "ci.yml"), "e2e"), "docker compose up -d && exit 0")
 }
 
+// 토큰이 없으면 확인 단계가 실패로 끝남(확인 없이 끝난 릴리스를 성공으로 보지 않음)
 func TestRolloutFailsWithoutToken(t *testing.T) {
-	rollout := job(t, workflow(t, "release.yml"), "rollout")
-	mustContain(t, "rollout 잡", rollout, `echo "::error::환경 release 에 ARGOCD_TOKEN 없음`)
-	if strings.Contains(rollout, "확인 건너뜀") {
-		t.Error("토큰이 없으면 확인을 건너뜀")
+	script := stepRun(t, workflow(t, "release.yml"), "rollout", "롤아웃 · 스모크 확인")
+	cmd := exec.Command("bash", "--noprofile", "--norc", "-e", "-o", "pipefail", "-c", script)
+	cmd.Env = append(os.Environ(), "ARGOCD_TOKEN=", "GITHUB_STEP_SUMMARY="+filepath.Join(t.TempDir(), "summary.md"))
+	out, err := cmd.CombinedOutput()
+	if err == nil {
+		t.Fatalf("토큰 없이 확인 단계가 성공함\n%s", out)
 	}
+	mustContain(t, "토큰 없을 때 출력", string(out), "::error::환경 release 에 ARGOCD_TOKEN 없음")
 }
 
 func TestReleaseStartsOnlyFromCIOrByHand(t *testing.T) {

@@ -313,8 +313,27 @@ jobs:
           go-version-file: tools/go.mod
           cache: false
 
+      # 터널이 없으면 Cloudflare 가 530(평일 밤 · 주말에 꺼진 클러스터), 그때만 확인을 건너뛰고 켜질 때 ArgoCD 가 새 태그로 맞춤
+      - name: 클러스터 켜짐 확인
+        id: cluster
+        env:
+          CF_ACCESS_CLIENT_ID: ${{ secrets.CF_ACCESS_CLIENT_ID }}
+          CF_ACCESS_CLIENT_SECRET: ${{ secrets.CF_ACCESS_CLIENT_SECRET }}
+        run: |
+          code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 15 \
+            -H "CF-Access-Client-Id: $CF_ACCESS_CLIENT_ID" -H "CF-Access-Client-Secret: $CF_ACCESS_CLIENT_SECRET" \
+            https://argocd.ggeolmuse.com/api/version || true)
+          if [ "$code" = 530 ]; then
+            echo "on=false" >> "$GITHUB_OUTPUT"
+            echo "::notice title=롤아웃 확인 건너뜀::운영 클러스터가 꺼져 있음(Cloudflare 530), 켜지면 ArgoCD 가 새 태그로 맞춤"
+            echo "### 롤아웃 확인 건너뜀(클러스터 꺼짐, 켜지면 ArgoCD 가 새 태그로 맞춤)" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "on=true" >> "$GITHUB_OUTPUT"
+          fi
+
       # 토큰이 없으면 실패(확인 없이 끝난 릴리스를 성공으로 보지 않음)
       - name: 롤아웃 · 스모크 확인
+        if: steps.cluster.outputs.on == 'true'
         working-directory: tools
         env:
           ARGOCD_TOKEN: ${{ secrets.ARGOCD_TOKEN }}
