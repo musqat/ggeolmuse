@@ -27,6 +27,8 @@ import org.springframework.cache.annotation.EnableCaching;
 import org.springframework.cache.concurrent.ConcurrentMapCacheManager;
 import org.springframework.context.annotation.Bean;
 import org.springframework.test.context.junit.jupiter.SpringJUnitConfig;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
 // 캐시 비우기는 캐시 프록시에서만 동작해 스프링 컨텍스트로 확인
 @SpringJUnitConfig(AssetServiceCacheTest.Config.class)
@@ -57,7 +59,7 @@ class AssetServiceCacheTest {
 
     @Bean
     AssetService assetService(AssetRepository assetRepository) {
-      return new AssetServiceImpl(assetRepository, mock(CandleRepository.class), mock(AssetEventProducer.class));
+      return new AssetServiceImpl(assetRepository, mock(CandleRepository.class), mock(AssetEventProducer.class), new TransactionTemplate(mock(PlatformTransactionManager.class)));
     }
   }
 

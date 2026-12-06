@@ -49,7 +49,7 @@ class YahooMarketCapServiceTest {
     assertThat(updated).isEqualTo(1);
     assertThat(aapl.getMarketCap()).isEqualTo(3_000_000_000_000L);
     assertThat(unknown.getMarketCap()).isEqualTo(5L);
-    verify(assetRepository).save(aapl);
+    verify(assetRepository).saveAll(List.of(aapl));
   }
 
   @Test

@@ -7,7 +7,9 @@ import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.BDDMockito.never;
+import static org.mockito.BDDMockito.times;
 import static org.mockito.BDDMockito.verify;
+import static org.mockito.Mockito.mock;
 import static org.springframework.test.util.ReflectionTestUtils.setField;
 
 import com.muscat.marketdata.common.exception.MarketDataException;
@@ -36,6 +38,8 @@ import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.client.ResourceAccessException;
 
 @ExtendWith(MockitoExtension.class)
@@ -80,7 +84,7 @@ class AssetServiceImplTest {
       .assetType(TEST_ASSET_TYPE)
       .build();
 
-    assetService = new AssetServiceImpl(assetRepository, candleRepository, assetEventProducer);
+    assetService = new AssetServiceImpl(assetRepository, candleRepository, assetEventProducer, new TransactionTemplate(mock(PlatformTransactionManager.class)));
     setField(assetService, "assetInfoSource", assetInfoSource);
     setField(assetService, "marketCapSource", marketCapSource);
     setField(assetService, "candleSource", candleSource);
@@ -127,7 +131,7 @@ class AssetServiceImplTest {
     void previewSymbol_SymbolSourceNull_ReturnsEmpty() {
       // given
       AssetServiceImpl serviceWithNullSource = new AssetServiceImpl(
-        assetRepository, candleRepository, assetEventProducer);
+        assetRepository, candleRepository, assetEventProducer, new TransactionTemplate(mock(PlatformTransactionManager.class)));
 
       // when
       Optional<Asset> result = serviceWithNullSource.previewSymbol(TEST_SYMBOL);
@@ -249,7 +253,7 @@ class AssetServiceImplTest {
       assertThat(result.getSymbol()).isEqualTo(TEST_SYMBOL);
       assertThat(result.getName()).isEqualTo(TEST_NAME);
 
-      verify(assetRepository).findById(TEST_SYMBOL);
+      verify(assetRepository, times(2)).findById(TEST_SYMBOL);
       verify(assetRepository).save(any(Asset.class));
       verify(assetEventProducer).publishAssetCreated(testAsset, true, fromDate, toDate, true);
     }
@@ -302,7 +306,7 @@ class AssetServiceImplTest {
 
       // then
       assertThat(result.getSymbol()).isEqualTo("MSFT");
-      verify(assetRepository).findById("MSFT");
+      verify(assetRepository, times(2)).findById("MSFT");
     }
 
     @Test
@@ -328,7 +332,7 @@ class AssetServiceImplTest {
     void createAsset_SymbolSourceNullAndMissingInfo_ThrowsException() {
       // given
       AssetServiceImpl serviceWithNullSource = new AssetServiceImpl(
-        assetRepository, candleRepository, assetEventProducer);
+        assetRepository, candleRepository, assetEventProducer, new TransactionTemplate(mock(PlatformTransactionManager.class)));
 
       given(assetRepository.findById(TEST_SYMBOL)).willReturn(Optional.empty());
 
@@ -602,7 +606,7 @@ class AssetServiceImplTest {
       assetService.updateAssetPrice(TEST_SYMBOL);
 
       // then
-      verify(assetRepository).findById(TEST_SYMBOL);
+      verify(assetRepository, times(2)).findById(TEST_SYMBOL);
       verify(candleSource).fetchDailyAdjusted(eq(TEST_SYMBOL), any(LocalDate.class),
         any(LocalDate.class));
       verify(candleRepository).save(candle);

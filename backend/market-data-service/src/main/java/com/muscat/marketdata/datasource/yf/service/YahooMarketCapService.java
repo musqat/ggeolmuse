@@ -4,6 +4,7 @@ import com.muscat.marketdata.datasource.yf.client.NasdaqScreenerClient;
 import com.muscat.marketdata.datasource.yf.client.NasdaqScreenerParser;
 import com.muscat.marketdata.domain.entity.Asset;
 import com.muscat.marketdata.domain.repository.AssetRepository;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -11,7 +12,6 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 
 // 시가총액 일괄 업데이트: NASDAQ Screener 로 한꺼번에(Yahoo quote API 는 인증 필요)
 @Slf4j
@@ -61,8 +61,8 @@ public class YahooMarketCapService implements
   /**
    * 전체 활성 종목 시가총액 업데이트 (스케줄러용)
    */
+  // 나스닥 목록은 트랜잭션 밖에서 받고 바뀐 종목을 한 번에 저장
   @Override
-  @Transactional
   public int updateAllMarketCaps(List<Asset> assets) {
     log.info("[YF-시총] 전체 업데이트 시작: {}개 종목", assets.size());
 
@@ -72,25 +72,25 @@ public class YahooMarketCapService implements
       return 0;
     }
 
-    int updated = 0;
+    List<Asset> changed = new ArrayList<>();
     for (Asset asset : assets) {
       Long marketCap = marketCapMap.get(asset.getSymbol());
       if (marketCap != null && marketCap > 0) {
         asset.setMarketCap(marketCap);
-        assetRepository.save(asset);
-        updated++;
+        changed.add(asset);
       }
     }
+    assetRepository.saveAll(changed);
 
-    log.info("[YF-시총] 전체 업데이트 완료: {}/{}개", updated, assets.size());
-    return updated;
+    log.info("[YF-시총] 전체 업데이트 완료: {}/{}개", changed.size(), assets.size());
+    return changed.size();
   }
 
   /**
    * 단일 종목 시가총액 업데이트 (관리자 UI용)
    */
+  // 나스닥 목록은 트랜잭션 밖에서 받음
   @Override
-  @Transactional
   public boolean updateMarketCap(String symbol) {
     Map<String, Long> marketCapMap = fetchMarketCapMap();
     Long marketCap = marketCapMap.get(symbol.toUpperCase());

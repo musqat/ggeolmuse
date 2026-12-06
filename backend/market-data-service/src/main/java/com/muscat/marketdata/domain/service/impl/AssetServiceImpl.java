@@ -26,6 +26,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.client.RestClientException;
 
 @Slf4j
@@ -35,6 +36,7 @@ public class AssetServiceImpl implements AssetService {
   private final AssetRepository assetRepository;
   private final CandleRepository candleRepository;
   private final AssetEventProducer assetEventProducer;
+  private final TransactionTemplate transactionTemplate;
 
   // capability 인터페이스: @ConditionalOnProperty 로 활성 provider 1개만 주입됨
   // (yahoo → YfSymbolSource/YahooMarketCapService, alphavantage → SymbolSource/MarketCapCollectionService)
@@ -50,14 +52,16 @@ public class AssetServiceImpl implements AssetService {
   public AssetServiceImpl(
     AssetRepository assetRepository,
     CandleRepository candleRepository,
-    AssetEventProducer assetEventProducer) {
+    AssetEventProducer assetEventProducer,
+    TransactionTemplate transactionTemplate) {
     this.assetRepository = assetRepository;
     this.candleRepository = candleRepository;
     this.assetEventProducer = assetEventProducer;
+    this.transactionTemplate = transactionTemplate;
   }
 
+  // 공급원 호출뿐이라 트랜잭션 없음
   @Override
-  @Transactional(readOnly = true)
   public Optional<Asset> previewSymbol(String symbol) {
     log.debug("심볼 미리보기 요청: symbol={}", symbol);
 
@@ -93,8 +97,8 @@ public class AssetServiceImpl implements AssetService {
     return assetRepository.searchListedByKeyword(keyword.trim(), limit);
   }
 
+  // 빈 정보는 트랜잭션 밖에서 받고 저장 · 발행만 트랜잭션 안
   @Override
-  @Transactional
   public Asset createAsset(String symbol, String name, String country,
                            String currency, String assetType,
                            boolean collectData, LocalDate fromDate,
@@ -132,14 +136,19 @@ public class AssetServiceImpl implements AssetService {
       .assetType(assetType)
       .build();
 
-    Asset saved = assetRepository.save(asset);
-    log.info("종목 추가 성공: symbol={}", finalSymbol);
+    return transactionTemplate.execute(status -> {
+      // 공급원을 부르는 사이 같은 종목이 들어왔는지 다시 확인
+      if (assetRepository.findById(finalSymbol).isPresent()) {
+        throw new MarketDataException(MarketDataResponse.ASSET_ALREADY_EXISTS);
+      }
+      Asset saved = assetRepository.save(asset);
+      log.info("종목 추가 성공: symbol={}", finalSymbol);
 
-    // Kafka 이벤트 발행 (비동기 데이터 수집)
-    assetEventProducer.publishAssetCreated(
-      saved, collectData, fromDate, toDate, includeDividends);
-
-    return saved;
+      // Kafka 이벤트 발행 (비동기 데이터 수집)
+      assetEventProducer.publishAssetCreated(
+        saved, collectData, fromDate, toDate, includeDividends);
+      return saved;
+    });
   }
 
   @Override
@@ -219,8 +228,8 @@ public class AssetServiceImpl implements AssetService {
       pageable.getPageNumber(), pageable.getPageSize(), mapped);
   }
 
+  // 캔들은 트랜잭션 밖에서 받고 저장 · 최신 종가만 트랜잭션 안
   @Override
-  @Transactional
   @CacheEvict(cacheNames = "dividendYieldOrder", allEntries = true)
   public void updateAssetPrice(String symbol) {
     log.info("종목 가격 업데이트 요청: symbol={}", symbol);
@@ -228,8 +237,9 @@ public class AssetServiceImpl implements AssetService {
     String upperSymbol = symbol.toUpperCase();
 
     // Asset 존재 확인
-    Asset asset = assetRepository.findById(upperSymbol)
-      .orElseThrow(() -> new MarketDataException(MarketDataResponse.SYMBOL_NOT_FOUND));
+    if (assetRepository.findById(upperSymbol).isEmpty()) {
+      throw new MarketDataException(MarketDataResponse.SYMBOL_NOT_FOUND);
+    }
 
     if (candleSource == null) {
       log.warn("CandleSource가 활성화되지 않음");
@@ -252,30 +262,35 @@ public class AssetServiceImpl implements AssetService {
       throw new MarketDataException(MarketDataResponse.PRICE_DATA_NOT_FOUND);
     }
 
-    // 기존 데이터와 중복 확인하여 저장
-    int savedCount = 0;
-    for (Candle candle : candles) {
-      if (!candleRepository.existsBySymbolAndDate(candle.getSymbol(), candle.getDate())) {
-        candleRepository.save(candle);
-        savedCount++;
+    Integer savedCount = transactionTemplate.execute(status -> {
+      // 기존 데이터와 중복 확인하여 저장
+      int saved = 0;
+      for (Candle candle : candles) {
+        if (!candleRepository.existsBySymbolAndDate(candle.getSymbol(), candle.getDate())) {
+          candleRepository.save(candle);
+          saved++;
+        }
       }
-    }
 
-    // 받은 최신 봉으로 최신 종가 · 날짜 갱신 (비활성 종목 포함)
-    candles.stream()
-      .max(Comparator.comparing(Candle::getDate))
-      .filter(latest -> asset.getLatestDate() == null || !latest.getDate().isBefore(asset.getLatestDate()))
-      .ifPresent(latest -> {
-        asset.setLatestClose(latest.getClose());
-        asset.setLatestDate(latest.getDate());
-        assetRepository.save(asset);
-      });
+      // 받은 최신 봉으로 최신 종가 · 날짜 갱신 (비활성 종목 포함)
+      Asset asset = assetRepository.findById(upperSymbol)
+        .orElseThrow(() -> new MarketDataException(MarketDataResponse.SYMBOL_NOT_FOUND));
+      candles.stream()
+        .max(Comparator.comparing(Candle::getDate))
+        .filter(latest -> asset.getLatestDate() == null || !latest.getDate().isBefore(asset.getLatestDate()))
+        .ifPresent(latest -> {
+          asset.setLatestClose(latest.getClose());
+          asset.setLatestDate(latest.getDate());
+          assetRepository.save(asset);
+        });
+      return saved;
+    });
 
     log.info("종목 가격 업데이트 완료: symbol={}, 저장된 캔들 개수={}", upperSymbol, savedCount);
   }
 
+  // 공급원이 받아 온 뒤 저장(공급원 호출 동안 트랜잭션 없음)
   @Override
-  @Transactional
   public void updateAssetMarketCap(String symbol) {
     log.info("종목 시가총액 업데이트 요청: symbol={}", symbol);
 
