@@ -2,24 +2,19 @@ package com.muscat.marketdata.domain.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.muscat.marketdata.support.ScratchPostgres;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.embedded.EmbeddedDatabase;
-import org.springframework.jdbc.datasource.embedded.EmbeddedDatabaseBuilder;
-import org.springframework.jdbc.datasource.embedded.EmbeddedDatabaseType;
 
-// V19 로 만든 H2 표에 쓰고 읽음
+// V19 로 만든 Postgres 표에 쓰고 읽음
 @DisplayName("스케줄 작업 마지막 성공 시각")
 class TaskRunsTest {
 
-  private final EmbeddedDatabase db = new EmbeddedDatabaseBuilder()
-    .setType(EmbeddedDatabaseType.H2)
-    .generateUniqueName(true)
-    .addScript("db/migration/V19__Create_Task_Success.sql")
-    .build();
+  private final EmbeddedDatabase db = ScratchPostgres.create("db/migration/V19__Create_Task_Success.sql");
   private final JdbcTemplate jdbc = new JdbcTemplate(db);
   private final SimpleMeterRegistry registry = new SimpleMeterRegistry();
   private final TaskRuns runs = new TaskRuns(registry, jdbc);

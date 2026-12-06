@@ -818,6 +818,13 @@ jobs:
         working-directory: tests/e2e
         run: npx playwright test
 
+      # 같은 스택에 k6 스모크(고정 시세 종목 셋, VU 1명 15초, 실패율 1% · p95 1초 기준)
+      - name: k6 스모크
+        run: |
+          docker run --rm --network host -v "$PWD/tests/k6:/k6:ro" -e BASE_URL=http://localhost:8070 \
+            -e SYMBOLS=FQA,FQB,SPY -e DURATION=15s \
+            grafana/k6:1.8.3@sha256:2cd9cd09e4119340a122aaf06f30cf3009c19db23b87954909fba0d3eda58e08 run --quiet /k6/smoke.js
+
       - uses: azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e # v5
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
         with:

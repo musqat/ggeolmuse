@@ -16,24 +16,18 @@ spring:
     compatibility-verifier:
       enabled: false
 
-  # 테스트용 데이터소스
+  # 운영과 같은 Postgres 15 를 Testcontainers 로(스키마는 Flyway, 엔티티는 대조만)
   datasource:
-    url: jdbc:h2:mem:testdb
-    driver-class-name: org.h2.Driver
-    username: sa
-    password:
+    url: jdbc:tc:postgresql:15.20-alpine:///test
+    driver-class-name: org.testcontainers.jdbc.ContainerDatabaseDriver
 
-  # JPA 설정
   jpa:
     hibernate:
-      ddl-auto: create-drop
+      ddl-auto: validate
     show-sql: false
-    database-platform: org.hibernate.dialect.H2Dialect
 
-  # H2 Console (테스트용)
-  h2:
-    console:
-      enabled: true
+  flyway:
+    enabled: true
 
   # Kafka 설정 (테스트용) - 비활성화
   kafka:

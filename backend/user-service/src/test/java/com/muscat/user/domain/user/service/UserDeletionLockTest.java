@@ -20,11 +20,13 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Bean;
+import org.springframework.core.io.ClassPathResource;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.jdbc.datasource.embedded.EmbeddedDatabaseBuilder;
-import org.springframework.jdbc.datasource.embedded.EmbeddedDatabaseType;
+import org.springframework.jdbc.datasource.SimpleDriverDataSource;
+import org.springframework.jdbc.datasource.init.ResourceDatabasePopulator;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.context.junit.jupiter.SpringJUnitConfig;
+import org.testcontainers.jdbc.ContainerDatabaseDriver;
 
 // 잠금 테이블 마이그레이션 · ShedLock 설정 · 탈퇴 정리를 같이 띄운 잠금 동작
 @SpringJUnitConfig(classes = {ShedLockConfig.class, UserDeletionCleaner.class, UserDeletionLockTest.Beans.class})
@@ -36,8 +38,10 @@ class UserDeletionLockTest {
 
     @Bean
     DataSource dataSource() {
-      return new EmbeddedDatabaseBuilder().setType(EmbeddedDatabaseType.H2).generateUniqueName(true)
-        .addScript("classpath:db/migration/V14__Create_Shedlock.sql").build();
+      DataSource dataSource = new SimpleDriverDataSource(new ContainerDatabaseDriver(),
+        "jdbc:tc:postgresql:15.20-alpine:///shedlock?TC_DAEMON=true");
+      new ResourceDatabasePopulator(new ClassPathResource("db/migration/V14__Create_Shedlock.sql")).execute(dataSource);
+      return dataSource;
     }
 
     @Bean
@@ -67,21 +71,25 @@ class UserDeletionLockTest {
   @BeforeEach
   void setUp() {
     jdbc = new JdbcTemplate(dataSource);
-    jdbc.update("UPDATE shedlock SET lock_until = DATEADD('DAY', -1, CURRENT_TIMESTAMP), locked_by = 'expired'");
-    jdbc.update("MERGE INTO shedlock (name, lock_until, locked_at, locked_by) KEY (name) "
-      + "VALUES (?, DATEADD('DAY', -1, CURRENT_TIMESTAMP), CURRENT_TIMESTAMP, ?)", UserDeletionCleaner.LOCK_NAME, "expired");
+    jdbc.update("UPDATE shedlock SET lock_until = CURRENT_TIMESTAMP - INTERVAL '1 day', locked_by = 'expired'");
+    upsertLock(UserDeletionCleaner.LOCK_NAME, "- INTERVAL '1 day'", "expired");
   }
 
   private void holdLockOnOtherPod() {
-    jdbc.update("UPDATE shedlock SET lock_until = DATEADD('DAY', 1, CURRENT_TIMESTAMP), locked_by = ? WHERE name = ?",
+    jdbc.update("UPDATE shedlock SET lock_until = CURRENT_TIMESTAMP + INTERVAL '1 day', locked_by = ? WHERE name = ?",
       "other-pod", UserDeletionCleaner.LOCK_NAME);
   }
 
   // 다른 파드가 그 사용자 칸의 정리 잠금을 가짐
   private void holdUserLockOnOtherPod(String keycloakId) {
-    jdbc.update("MERGE INTO shedlock (name, lock_until, locked_at, locked_by) KEY (name) "
-        + "VALUES (?, DATEADD('DAY', 1, CURRENT_TIMESTAMP), CURRENT_TIMESTAMP, ?)",
-      UserDeletionCleaner.userLockName(keycloakId), "other-pod");
+    upsertLock(UserDeletionCleaner.userLockName(keycloakId), "+ INTERVAL '1 day'", "other-pod");
+  }
+
+  // 잠금 행을 넣거나 바꿈(만료 시각은 DB 현재 시각 기준)
+  private void upsertLock(String name, String untilOffset, String lockedBy) {
+    jdbc.update("INSERT INTO shedlock (name, lock_until, locked_at, locked_by) "
+      + "VALUES (?, CURRENT_TIMESTAMP " + untilOffset + ", CURRENT_TIMESTAMP, ?) "
+      + "ON CONFLICT (name) DO UPDATE SET lock_until = EXCLUDED.lock_until, locked_by = EXCLUDED.locked_by", name, lockedBy);
   }
 
   @Test

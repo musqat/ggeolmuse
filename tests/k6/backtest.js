@@ -43,8 +43,8 @@ export function setup() {
   if (res.status !== 200) {
     throw new Error(`로그인 실패: ${res.status} ${res.body}`);
   }
-  // 이 API 는 JSON 이 아니라 토큰 문자열 그대로
-  return { token: res.body.trim() };
+  // 본문은 { accessToken, expiresIn }(refresh token 은 쿠키)
+  return { token: res.json('accessToken') };
 }
 
 function authHeaders(token) {

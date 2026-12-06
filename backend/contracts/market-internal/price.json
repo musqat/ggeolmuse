@@ -1,0 +1,15 @@
+{
+  "symbol": "AAPL",
+  "name": "Apple Inc.",
+  "currentPrice": 230.12,
+  "previousClose": 228.47,
+  "changePercent": 0.72,
+  "volume": 51234000,
+  "date": "2026-11-30",
+  "currency": "USD",
+  "available": true,
+  "active": true,
+  "marketCap": 3500000000000,
+  "assetType": "STOCK",
+  "dividendYieldPercent": 0.45
+}
