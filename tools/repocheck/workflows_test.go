@@ -2,6 +2,7 @@ package repocheck
 
 import (
 	"os"
+	"os/exec"
 	"path/filepath"
 	"regexp"
 	"slices"
@@ -87,6 +88,54 @@ func TestReleaseOnlyWhenTheMergedPRCheckedAService(t *testing.T) {
 	mustContain(t, "release 잡", job(t, ci, "release"),
 		"needs.release-check.outputs.release == 'true'", "pr: ${{ needs.release-check.outputs.pr }}")
 	mustContain(t, "release.yml", workflow(t, "release.yml"), "    inputs:\n      pr:")
+}
+
+// master push 에서 건너뛴 앞 잡(kind)이 있어도 ci-result · E2E 결과로 릴리스 판단
+func TestReleaseIsNotSkippedBySkippedUpstreamJobs(t *testing.T) {
+	mustContain(t, "release 잡", job(t, workflow(t, "ci.yml"), "release"), "if: ${{ !cancelled() && ")
+}
+
+// 잡 하나의 단계 run 스크립트
+func stepRun(t *testing.T, wf, jobName, stepName string) string {
+	t.Helper()
+	var parsed struct {
+		Jobs map[string]struct {
+			Steps []struct {
+				Name string `json:"name"`
+				Run  string `json:"run"`
+			} `json:"steps"`
+		} `json:"jobs"`
+	}
+	if err := yaml.Unmarshal([]byte(wf), &parsed); err != nil {
+		t.Fatal(err)
+	}
+	for _, step := range parsed.Jobs[jobName].Steps {
+		if step.Name == stepName {
+			return step.Run
+		}
+	}
+	t.Fatalf("잡 %s 에 단계 %s 없음", jobName, stepName)
+	return ""
+}
+
+// 릴리스 계획 요약이 수동 실행 · 머지 실행 모두 끝까지 돌고 실행 방식을 적음
+func TestReleaseSummaryRunsForManualAndMergeRuns(t *testing.T) {
+	script := stepRun(t, workflow(t, "release.yml"), "plan", "릴리스 계획 요약")
+	for event, want := range map[string]string{"workflow_dispatch": "(수동 실행)", "push": "(머지 #580)"} {
+		summary := filepath.Join(t.TempDir(), "summary.md")
+		cmd := exec.Command("bash", "--noprofile", "--norc", "-e", "-o", "pipefail", "-c", script)
+		cmd.Env = append(os.Environ(), "GITHUB_EVENT_NAME="+event, "GITHUB_STEP_SUMMARY="+summary, "SHA=5d2e0785c47f", "PR=580",
+			`SERVICES=["user-service"]`, `TAGS={"user-service":"3.0.6"}`, "HELD=[]", "UNCHANGED=[]")
+		if out, err := cmd.CombinedOutput(); err != nil {
+			t.Errorf("%s 실행 실패: %v\n%s", event, err, out)
+			continue
+		}
+		got, err := os.ReadFile(summary)
+		if err != nil {
+			t.Fatal(err)
+		}
+		mustContain(t, event+" 요약", string(got), want, "user-service 3.0.6")
+	}
 }
 
 func TestPRRunsOnlyReadCaches(t *testing.T) {
