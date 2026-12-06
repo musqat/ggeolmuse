@@ -61,6 +61,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.test.util.ReflectionTestUtils;
 
 @ExtendWith(MockitoExtension.class)
 @DisplayName("계좌 통계 탭 · 시장 비교 조회")
@@ -653,7 +654,7 @@ class PortfolioStatsServiceTest {
   @DisplayName("체결 테이블의 계좌 주인이 다르면 계좌 접근 거부로 예외가 나고 수익 흐름 · 시세 · 사용자 서비스는 부르지 않는다")
   void otherUsersAccount_AccessDenied() {
     Trade others = buy(ACCOUNT, "AAPL", "1", "100.00", "0.00", LocalDate.of(2024, 9, 2));
-    others.setUserId("user-2");
+    ReflectionTestUtils.setField(others, "userId", "user-2");
     given(tradeRepository.findFirstByAccountIdOrderByIdAsc(ACCOUNT)).willReturn(Optional.of(others));
 
     assertThatThrownBy(() -> service.profit(USER, "3", FlowPeriod.ALL))

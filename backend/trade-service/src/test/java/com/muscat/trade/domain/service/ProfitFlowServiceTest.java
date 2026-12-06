@@ -47,6 +47,7 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.Captor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.test.util.ReflectionTestUtils;
 
 @ExtendWith(MockitoExtension.class)
 @DisplayName("계좌 수익 흐름 조회 · 저장")
@@ -375,7 +376,7 @@ class ProfitFlowServiceTest {
   @DisplayName("체결 테이블의 계좌 주인이 다르면 계좌 접근 거부로 예외가 나고 시세 · 저장은 하지 않는다")
   void flow_OtherUsersAccount_AccessDenied() {
     Trade others = trade(ACCOUNT, TradeType.BUY, "AAPL", "1", "100.00", "0.00", D1, TradeStatus.COMPLETED, NOW);
-    others.setUserId("user-2");
+    ReflectionTestUtils.setField(others, "userId", "user-2");
     given(tradeRepository.findFirstByAccountIdOrderByIdAsc(ACCOUNT)).willReturn(Optional.of(others));
 
     assertThatThrownBy(() -> service.flow(USER, "20", FlowPeriod.ALL))

@@ -22,6 +22,7 @@ import java.util.List;
 import java.util.concurrent.RejectedExecutionException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.springframework.test.util.ReflectionTestUtils;
 
 @DisplayName("배당 몫 재계산 요청 시점")
 class DividendReconcileTriggerTest {
@@ -53,7 +54,7 @@ class DividendReconcileTriggerTest {
   @DisplayName("대기 매수 저장은 보유가 그대로라 재계산을 요청하지 않는다")
   void onTradeSaved_PendingBuy_NoRequest() {
     Trade pending = trade();
-    pending.setStatus(TradeStatus.PENDING);
+    ReflectionTestUtils.setField(pending, "status", TradeStatus.PENDING);
 
     trigger.onTradeSaved(new TradeSavedEvent(pending));
 
