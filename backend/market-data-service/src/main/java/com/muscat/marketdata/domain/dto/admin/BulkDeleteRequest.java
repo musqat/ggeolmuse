@@ -1,5 +1,6 @@
 package com.muscat.marketdata.domain.dto.admin;
 
+import jakarta.validation.constraints.NotBlank;
 import java.util.List;
 import lombok.AllArgsConstructor;
 import lombok.Data;
@@ -10,5 +11,5 @@ import lombok.NoArgsConstructor;
 @NoArgsConstructor
 @AllArgsConstructor
 public class BulkDeleteRequest {
-  private List<String> symbols;
+  private List<@NotBlank String> symbols;
 }

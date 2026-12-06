@@ -161,17 +161,7 @@ public class MarketController {
     @RequestParam("symbols") @Size(min = 1, max = 50) List<String> symbols) {
     log.debug("다중 현재가 조회 요청: symbols={}", symbols);
 
-    Map<String, StockPriceDto> results = new HashMap<>();
-    for (String symbol : symbols) {
-      try {
-        StockPriceDto price = candleService.getCurrentPrice(symbol.toUpperCase());
-        results.put(symbol.toUpperCase(), price);
-      } catch (Exception e) {
-        log.warn("현재가 조회 실패: symbol={}, error={}", symbol, e.getMessage());
-      }
-    }
-
-    return ResponseEntity.status(HttpStatus.OK).body(results);
+    return ResponseEntity.status(HttpStatus.OK).body(candleService.getCurrentPrices(symbols));
   }
 
   @Operation(

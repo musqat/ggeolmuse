@@ -14,7 +14,8 @@ import com.muscat.marketdata.domain.model.DividendYieldRule;
 import com.muscat.marketdata.domain.repository.AssetRepository;
 import com.muscat.marketdata.domain.repository.CandleRepository;
 import com.muscat.marketdata.domain.repository.DividendRepository;
-import com.muscat.marketdata.domain.service.DividendYieldOrder;
+import com.muscat.marketdata.domain.service.support.CurrentPriceReader;
+import com.muscat.marketdata.domain.service.support.DividendYieldOrder;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -33,6 +34,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
+import org.springframework.test.util.ReflectionTestUtils;
 
 @ExtendWith(MockitoExtension.class)
 @DisplayName("CandleService 단위 테스트")
@@ -69,6 +71,8 @@ class CandleServiceImplTest {
 
   @BeforeEach
   void setUp() {
+    ReflectionTestUtils.setField(candleService, "currentPriceReader",
+      new CurrentPriceReader(candleRepository, assetRepository, properties));
     testCandle = Candle.builder()
       .symbol(TEST_SYMBOL)
       .date(TEST_DATE)
@@ -318,7 +322,7 @@ class CandleServiceImplTest {
     void getSplits_DateAndRatio() {
       LocalDate from = LocalDate.of(2020, 1, 1);
       Candle split = candle(LocalDate.of(2024, 6, 10), "120", "120");
-      split.setSplitCoefficient(new BigDecimal("10.00000000"));
+      ReflectionTestUtils.setField(split, "splitCoefficient", new BigDecimal("10.00000000"));
       given(candleRepository.findBySymbolAndDateGreaterThanEqualAndSplitCoefficientNotOrderByDateAsc(
         "NVDA", from, BigDecimal.ONE)).willReturn(List.of(split));
 
@@ -467,6 +471,18 @@ class CandleServiceImplTest {
       // then
       assertThat(result.isAvailable()).isTrue();
       verify(candleRepository).findLatestBySymbol("AAPL");
+    }
+
+    @Test
+    @DisplayName("여러 종목 현재가는 대문자로 바꿔 조회하고, 실패한 종목은 빼고 돌려준다")
+    void getCurrentPrices_SkipsFailedSymbols() {
+      given(candleRepository.findLatestBySymbol("AAPL")).willReturn(Optional.of(testCandle));
+      given(candleRepository.findLatestBySymbol("NOPE")).willThrow(new IllegalStateException("db down"));
+
+      Map<String, StockPriceDto> result = candleService.getCurrentPrices(List.of("aapl", "nope"));
+
+      assertThat(result).containsOnlyKeys("AAPL");
+      assertThat(result.get("AAPL").getCurrentPrice()).isEqualByComparingTo(TEST_CLOSE);
     }
   }
 

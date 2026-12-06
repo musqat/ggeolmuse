@@ -1,6 +1,7 @@
 package com.muscat.marketdata.api.controller;
 
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.given;
@@ -129,7 +130,7 @@ class MarketControllerTest {
     mockMvc.perform(get(BASE + "/prices").param("symbols", symbols))
       .andExpect(status().isBadRequest());
 
-    verify(candleService, never()).getCurrentPrice(anyString());
+    verify(candleService, never()).getCurrentPrices(anyList());
   }
 
   @Test
@@ -143,10 +144,9 @@ class MarketControllerTest {
   }
 
   @Test
-  @DisplayName("여러 종목 현재가는 대문자로 바꿔 조회하고, 실패한 종목은 빼고 돌려준다")
+  @DisplayName("여러 종목 현재가는 서비스가 돌려준 종목만 싣는다")
   void currentPrices() throws Exception {
-    given(candleService.getCurrentPrice("AAPL")).willReturn(price("AAPL", "230"));
-    given(candleService.getCurrentPrice("NOPE")).willThrow(new IllegalStateException("no candle"));
+    given(candleService.getCurrentPrices(List.of("aapl", "NOPE"))).willReturn(Map.of("AAPL", price("AAPL", "230")));
 
     mockMvc.perform(get(BASE + "/prices").param("symbols", "aapl", "NOPE"))
       .andExpect(status().isOk())

@@ -3,8 +3,9 @@ package com.muscat.marketdata.api.controller;
 import com.muscat.commonlib.constants.CommonConstants;
 import com.muscat.marketdata.common.enums.response.MarketDataResponse;
 import com.muscat.marketdata.common.exception.MarketDataException;
-import com.muscat.marketdata.datasource.yf.collector.SymbolCollector;
+import com.muscat.marketdata.datasource.common.SymbolCollector;
 import com.muscat.marketdata.domain.dto.AssetSummaryDto;
+import com.muscat.marketdata.domain.dto.admin.AdminAssetDto;
 import com.muscat.marketdata.domain.dto.admin.AssetResponse;
 import com.muscat.marketdata.domain.dto.admin.BulkDeleteRequest;
 import com.muscat.marketdata.domain.dto.admin.BulkDeleteResponse;
@@ -23,6 +24,7 @@ import com.muscat.marketdata.domain.service.AssetService;
 import com.muscat.marketdata.domain.service.CandleRefreshService;
 import com.muscat.marketdata.domain.service.FxCollectionService;
 import com.muscat.marketdata.domain.service.UnadjustedScanService;
+import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
@@ -61,16 +63,16 @@ public class AdminMarketController {
   private final ObjectProvider<SymbolCollector> symbolCollectorProvider;
 
   @GetMapping("/assets/search")
-  public ResponseEntity<List<Asset>> searchSymbols(@RequestParam String keyword) {
+  public ResponseEntity<List<AdminAssetDto>> searchSymbols(@RequestParam String keyword) {
     log.info("심볼 검색 요청: keyword={}", keyword);
-    List<Asset> results = assetService.searchSymbols(keyword);
-    return ResponseEntity.ok(results);
+    return ResponseEntity.ok(assetService.searchSymbols(keyword).stream().map(AdminAssetDto::from).toList());
   }
 
   @GetMapping("/assets/preview/{symbol}")
-  public ResponseEntity<Asset> previewSymbol(@PathVariable @NotBlank @Pattern(regexp = CommonConstants.SYMBOL_PATTERN) String symbol) {
+  public ResponseEntity<AdminAssetDto> previewSymbol(@PathVariable @NotBlank @Pattern(regexp = CommonConstants.SYMBOL_PATTERN) String symbol) {
     log.info("심볼 미리보기 요청: symbol={}", symbol);
     return assetService.previewSymbol(symbol)
+      .map(AdminAssetDto::from)
       .map(ResponseEntity::ok)
       .orElse(ResponseEntity.notFound().build());
   }
@@ -95,16 +97,17 @@ public class AdminMarketController {
   }
 
   @GetMapping("/assets/{symbol}")
-  public ResponseEntity<Asset> getAsset(@PathVariable @NotBlank @Pattern(regexp = CommonConstants.SYMBOL_PATTERN) String symbol) {
+  public ResponseEntity<AdminAssetDto> getAsset(@PathVariable @NotBlank @Pattern(regexp = CommonConstants.SYMBOL_PATTERN) String symbol) {
     log.info("심볼 조회: symbol={}", symbol);
     return assetService.getAsset(symbol)
+      .map(AdminAssetDto::from)
       .map(ResponseEntity::ok)
       .orElse(ResponseEntity.notFound().build());
   }
 
   // 이름이 비면 공급원에서 채움
   @PostMapping("/assets")
-  public ResponseEntity<AssetResponse> createAsset(@RequestBody CreateAssetRequest request) {
+  public ResponseEntity<AssetResponse> createAsset(@Valid @RequestBody CreateAssetRequest request) {
     log.info("심볼 추가 요청: symbol={}, collectData={}", request.getSymbol(), request.isCollectData());
 
     Asset asset = assetService.createAsset(
@@ -127,7 +130,7 @@ public class AdminMarketController {
   @PutMapping("/assets/{symbol}")
   public ResponseEntity<AssetResponse> updateAsset(
     @PathVariable @NotBlank @Pattern(regexp = CommonConstants.SYMBOL_PATTERN) String symbol,
-    @RequestBody UpdateAssetRequest request) {
+    @Valid @RequestBody UpdateAssetRequest request) {
     log.info("종목 이름 수정 요청: symbol={}, name={}", symbol, request.getName());
 
     Asset asset = assetService.updateAssetName(symbol, request.getName());
@@ -153,7 +156,7 @@ public class AdminMarketController {
 
   // 여러 종목을 비활성으로 돌림(soft delete)
   @PostMapping("/assets/bulk-delete")
-  public ResponseEntity<BulkDeleteResponse> bulkDeleteAssets(@RequestBody BulkDeleteRequest request) {
+  public ResponseEntity<BulkDeleteResponse> bulkDeleteAssets(@Valid @RequestBody BulkDeleteRequest request) {
     int size = request.getSymbols() == null ? 0 : request.getSymbols().size();
     log.info("심볼 일괄 삭제 요청: {}개", size);
 
@@ -265,7 +268,7 @@ public class AdminMarketController {
   }
 
   @PostMapping("/candles/refresh")
-  public ResponseEntity<RefreshResponse> refreshCandles(@RequestBody RefreshRequest request) {
+  public ResponseEntity<RefreshResponse> refreshCandles(@Valid @RequestBody RefreshRequest request) {
     CandleRefreshService.RefreshResult result = candleRefreshService.refresh(request.getSymbols(), request.getFrom());
     return ResponseEntity.ok(RefreshResponse.builder()
       .requested(result.requested())

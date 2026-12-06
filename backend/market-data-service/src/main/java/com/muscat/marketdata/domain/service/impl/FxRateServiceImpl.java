@@ -1,5 +1,6 @@
 package com.muscat.marketdata.domain.service.impl;
 
+import com.muscat.commonlib.dto.FxRateRangeDto;
 import com.muscat.marketdata.domain.entity.FxRate;
 import com.muscat.marketdata.domain.repository.FxRateRepository;
 import com.muscat.marketdata.domain.service.FxRateService;
@@ -75,4 +76,13 @@ public class FxRateServiceImpl implements FxRateService {
     return Optional.empty();
   }
 
+  @Override
+  public Optional<FxRateRangeDto> getRange() {
+    Optional<FxRate> min = fxRateRepository.findFirstByOrderByRateAsc();
+    Optional<FxRate> max = fxRateRepository.findFirstByOrderByRateDesc();
+    if (min.isEmpty() || max.isEmpty()) {
+      return Optional.empty();
+    }
+    return Optional.of(new FxRateRangeDto(min.get().getRate(), min.get().getDate(), max.get().getRate(), max.get().getDate()));
+  }
 }

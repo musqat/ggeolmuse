@@ -22,7 +22,6 @@ import java.util.Map;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
-import org.springframework.test.util.ReflectionTestUtils;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
@@ -151,61 +150,16 @@ class AlphaVantageSourcesTest {
     void allDays() {
       given(client.get(anyString(), anyMap())).willReturn(json(FX), json("{}"));
 
-      assertThat(source.fetchAllFxRates()).containsOnlyKeys(LocalDate.of(2024, 3, 5));
-      assertThat(source.fetchAllFxRates()).isEmpty();
+      assertThat(source.fetchAll()).containsOnlyKeys(LocalDate.of(2024, 3, 5));
+      assertThat(source.fetchAll()).isEmpty();
     }
   }
 
   @Nested
-  @DisplayName("종목 목록 · 종목 정보")
+  @DisplayName("종목 정보")
   class SymbolTests {
 
     private final AlphaVantageSymbolSource source = new AlphaVantageSymbolSource(client, limiter);
-
-    private static final String LISTING = """
-      symbol,name,exchange,assetType,ipoDate,delistingDate,status
-      AAPL,Apple Inc,NASDAQ,Stock,1980-12-12,null,Active
-      SPY,SPDR S&P 500 ETF Trust,NYSE ARCA,ETF,1993-01-22,null,Active
-      OTCX,Otc Co,OTC,Stock,2010-01-01,null,Active
-      GONE,Gone Corp,NYSE,Stock,2001-01-01,2020-01-01,Delisted
-      WARR,Some Warrant,NYSE,Warrant,2021-01-01,null,Active
-      SHORT,row
-
-      MSFT,Microsoft Corp,NASDAQ,Stock,1986-03-13,null,Active
-      """;
-
-    private void configure(boolean onlyMajor, int max) {
-      ReflectionTestUtils.setField(source, "onlyMajorExchanges", onlyMajor);
-      ReflectionTestUtils.setField(source, "maxSymbols", max);
-    }
-
-    @Test
-    @DisplayName("상장 중인 주식 · ETF 중 주요 거래소만 종목으로 바꾼다")
-    void filtersMajorListings() {
-      configure(true, 0);
-      given(client.getCsv("LISTING_STATUS", Map.of())).willReturn(LISTING);
-
-      assertThat(source.fetchSymbols()).extracting(Asset::getSymbol, Asset::getAssetType)
-        .containsExactly(tuple("AAPL", "EQUITY"), tuple("SPY", "ETF"), tuple("MSFT", "EQUITY"));
-    }
-
-    @Test
-    @DisplayName("주요 거래소 조건을 끄면 다른 거래소도 넣고, 최대 수를 주면 그만큼만 쓴다")
-    void allExchangesWithLimit() {
-      configure(false, 3);
-      given(client.getCsv("LISTING_STATUS", Map.of())).willReturn(LISTING);
-
-      assertThat(source.fetchSymbols()).extracting(Asset::getSymbol).containsExactly("AAPL", "SPY", "OTCX");
-    }
-
-    @Test
-    @DisplayName("목록 호출이 실패하면 빈 목록")
-    void listingFailure() {
-      configure(true, 0);
-      given(client.getCsv("LISTING_STATUS", Map.of())).willThrow(new AlphaVantageException(MarketDataResponse.ALPHA_VANTAGE_RATE_LIMITED));
-
-      assertThat(source.fetchSymbols()).isEmpty();
-    }
 
     @Test
     @DisplayName("종목 정보는 국가를 두 글자로 · 자산 유형을 EQUITY/ETF 로 바꾸고, 시총이 숫자가 아니면 비운다")

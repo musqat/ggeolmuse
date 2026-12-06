@@ -12,7 +12,6 @@ import com.muscat.marketdata.config.security.SecurityConfig;
 import com.muscat.marketdata.domain.dto.DividendDto;
 import com.muscat.marketdata.domain.dto.OHLCPriceDto;
 import com.muscat.marketdata.domain.dto.StockPriceDto;
-import com.muscat.marketdata.domain.repository.FxRateRepository;
 import com.muscat.marketdata.domain.service.CandleService;
 import com.muscat.marketdata.domain.service.DividendService;
 import com.muscat.marketdata.domain.service.FxRateService;
@@ -56,8 +55,6 @@ class InternalMarketContractTest {
   @MockitoBean
   private FxRateService fxRateService;
 
-  @MockitoBean
-  private FxRateRepository fxRateRepository;
 
   @MockitoBean
   private org.springframework.security.oauth2.jwt.JwtDecoder jwtDecoder;

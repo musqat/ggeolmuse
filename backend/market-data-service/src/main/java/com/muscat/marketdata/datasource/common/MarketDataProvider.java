@@ -6,6 +6,7 @@ import com.muscat.marketdata.domain.entity.Candle;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 // 데이터 공급원 이름과 공급원별 소스 인터페이스
@@ -20,6 +21,11 @@ public final class MarketDataProvider {
   public interface CandleSource {
 
     List<Candle> fetchDailyAdjusted(String symbol, LocalDate from, LocalDate to);
+
+    // 지수 표기(^GSPC 등)도 받는지
+    default boolean coversIndexes() {
+      return true;
+    }
   }
 
   /**
@@ -28,14 +34,6 @@ public final class MarketDataProvider {
   public interface DividendSource {
 
     List<DividendDto> fetchDividends(String symbol, LocalDate from, LocalDate to);
-  }
-
-  /**
-   * 심볼 소스 (전체 종목 리스트)
-   */
-  public interface SymbolSource {
-
-    List<Asset> fetchSymbols();
   }
 
   // 상장 종목 목록(isCapped 는 상한으로 목록 앞부분만 받는지)
@@ -51,10 +49,9 @@ public final class MarketDataProvider {
     Asset getAsset(String symbol);
   }
 
-  // 시가총액(AlphaVantage 는 종목마다 OVERVIEW, Yahoo 는 NASDAQ Screener 로 한꺼번에)
+  // 종목별 시가총액(찾은 종목만, AlphaVantage 는 종목마다 OVERVIEW, Yahoo 는 NASDAQ Screener 로 한꺼번에)
   public interface MarketCapSource {
-    int updateAllMarketCaps(List<Asset> assets);
-    boolean updateMarketCap(String symbol);
+    Map<String, Long> fetchMarketCaps(List<String> symbols);
   }
 
   /**
@@ -63,6 +60,11 @@ public final class MarketDataProvider {
   public interface FxSource {
 
     Optional<BigDecimal> fetchFx(LocalDate date);
+
+    // 전 기간을 한 번에 받을 수 있는 공급원만 채움(비면 날짜마다 받음)
+    default Map<LocalDate, BigDecimal> fetchAll() {
+      return Map.of();
+    }
   }
 
 }

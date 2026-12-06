@@ -7,19 +7,21 @@ import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.BDDMockito.never;
+import static org.mockito.BDDMockito.times;
 import static org.mockito.BDDMockito.verify;
+import static org.mockito.Mockito.mock;
 import static org.springframework.test.util.ReflectionTestUtils.setField;
 
 import com.muscat.marketdata.common.exception.MarketDataException;
+import com.muscat.marketdata.datasource.common.MarketCapUpdater;
 import com.muscat.marketdata.datasource.common.MarketDataProvider.AssetInfoSource;
 import com.muscat.marketdata.datasource.common.MarketDataProvider.CandleSource;
-import com.muscat.marketdata.datasource.common.MarketDataProvider.MarketCapSource;
 import com.muscat.marketdata.domain.dto.AssetSummaryDto;
 import com.muscat.marketdata.domain.entity.Asset;
 import com.muscat.marketdata.domain.entity.Candle;
+import com.muscat.marketdata.domain.port.AssetEventPort;
 import com.muscat.marketdata.domain.repository.AssetRepository;
 import com.muscat.marketdata.domain.repository.CandleRepository;
-import com.muscat.marketdata.infra.kafka.AssetEventProducer;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
@@ -36,6 +38,8 @@ import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.client.ResourceAccessException;
 
 @ExtendWith(MockitoExtension.class)
@@ -52,13 +56,13 @@ class AssetServiceImplTest {
   private AssetInfoSource assetInfoSource;
 
   @Mock
-  private MarketCapSource marketCapSource;
+  private MarketCapUpdater marketCapUpdater;
 
   @Mock
   private CandleSource candleSource;
 
   @Mock
-  private AssetEventProducer assetEventProducer;
+  private AssetEventPort assetEventPort;
 
   private AssetServiceImpl assetService;
 
@@ -80,9 +84,9 @@ class AssetServiceImplTest {
       .assetType(TEST_ASSET_TYPE)
       .build();
 
-    assetService = new AssetServiceImpl(assetRepository, candleRepository, assetEventProducer);
+    assetService = new AssetServiceImpl(assetRepository, candleRepository, assetEventPort, new TransactionTemplate(mock(PlatformTransactionManager.class)));
     setField(assetService, "assetInfoSource", assetInfoSource);
-    setField(assetService, "marketCapSource", marketCapSource);
+    setField(assetService, "marketCapUpdater", marketCapUpdater);
     setField(assetService, "candleSource", candleSource);
   }
 
@@ -127,7 +131,7 @@ class AssetServiceImplTest {
     void previewSymbol_SymbolSourceNull_ReturnsEmpty() {
       // given
       AssetServiceImpl serviceWithNullSource = new AssetServiceImpl(
-        assetRepository, candleRepository, assetEventProducer);
+        assetRepository, candleRepository, assetEventPort, new TransactionTemplate(mock(PlatformTransactionManager.class)));
 
       // when
       Optional<Asset> result = serviceWithNullSource.previewSymbol(TEST_SYMBOL);
@@ -249,9 +253,9 @@ class AssetServiceImplTest {
       assertThat(result.getSymbol()).isEqualTo(TEST_SYMBOL);
       assertThat(result.getName()).isEqualTo(TEST_NAME);
 
-      verify(assetRepository).findById(TEST_SYMBOL);
+      verify(assetRepository, times(2)).findById(TEST_SYMBOL);
       verify(assetRepository).save(any(Asset.class));
-      verify(assetEventProducer).publishAssetCreated(testAsset, true, fromDate, toDate, true);
+      verify(assetEventPort).publishAssetCreated(testAsset, true, fromDate, toDate, true);
     }
 
     @Test
@@ -302,7 +306,7 @@ class AssetServiceImplTest {
 
       // then
       assertThat(result.getSymbol()).isEqualTo("MSFT");
-      verify(assetRepository).findById("MSFT");
+      verify(assetRepository, times(2)).findById("MSFT");
     }
 
     @Test
@@ -328,7 +332,7 @@ class AssetServiceImplTest {
     void createAsset_SymbolSourceNullAndMissingInfo_ThrowsException() {
       // given
       AssetServiceImpl serviceWithNullSource = new AssetServiceImpl(
-        assetRepository, candleRepository, assetEventProducer);
+        assetRepository, candleRepository, assetEventPort, new TransactionTemplate(mock(PlatformTransactionManager.class)));
 
       given(assetRepository.findById(TEST_SYMBOL)).willReturn(Optional.empty());
 
@@ -602,7 +606,7 @@ class AssetServiceImplTest {
       assetService.updateAssetPrice(TEST_SYMBOL);
 
       // then
-      verify(assetRepository).findById(TEST_SYMBOL);
+      verify(assetRepository, times(2)).findById(TEST_SYMBOL);
       verify(candleSource).fetchDailyAdjusted(eq(TEST_SYMBOL), any(LocalDate.class),
         any(LocalDate.class));
       verify(candleRepository).save(candle);
@@ -662,7 +666,7 @@ class AssetServiceImplTest {
     @DisplayName("비활성 종목도 받은 최신 봉으로 최신 종가와 날짜를 바꾼다")
     void updateAssetPrice_InactiveAsset_UpdatesLatest() {
       // given
-      testAsset.setActive(false);
+      testAsset.deactivate();
       given(assetRepository.findById(TEST_SYMBOL)).willReturn(Optional.of(testAsset));
 
       Candle latest =
@@ -697,8 +701,7 @@ class AssetServiceImplTest {
     @DisplayName("받은 최신 봉이 저장된 최신 날짜보다 오래되면 최신 값을 덮어쓰지 않는다")
     void updateAssetPrice_OlderCandle_KeepsLatest() {
       // given
-      testAsset.setLatestDate(LocalDate.of(2026, 9, 14));
-      testAsset.setLatestClose(java.math.BigDecimal.valueOf(41.5));
+      testAsset.updateLatestClose(java.math.BigDecimal.valueOf(41.5), LocalDate.of(2026, 9, 14));
       given(assetRepository.findById(TEST_SYMBOL)).willReturn(Optional.of(testAsset));
 
       Candle older =
@@ -822,14 +825,14 @@ class AssetServiceImplTest {
     void updateAssetMarketCap_ExistingAsset_Success() {
       // given
       given(assetRepository.existsById(TEST_SYMBOL)).willReturn(true);
-      given(marketCapSource.updateMarketCap(TEST_SYMBOL)).willReturn(true);
+      given(marketCapUpdater.updateOne(TEST_SYMBOL)).willReturn(true);
 
       // when
       assetService.updateAssetMarketCap(TEST_SYMBOL);
 
       // then: 존재 확인 후 활성 provider에 위임
       verify(assetRepository).existsById(TEST_SYMBOL);
-      verify(marketCapSource).updateMarketCap(TEST_SYMBOL);
+      verify(marketCapUpdater).updateOne(TEST_SYMBOL);
     }
 
     @Test
@@ -893,7 +896,7 @@ class AssetServiceImplTest {
       given(assetRepository.findById(TEST_SYMBOL)).willReturn(Optional.of(testAsset));
       given(assetRepository.existsById(TEST_SYMBOL)).willReturn(true);
       setField(assetService, "candleSource", null);
-      setField(assetService, "marketCapSource", null);
+      setField(assetService, "marketCapUpdater", null);
 
       assertThatThrownBy(() -> assetService.updateAssetPrice("aapl")).isInstanceOf(MarketDataException.class)
         .hasFieldOrPropertyWithValue("errorCode", "DATA_SOURCE_UNAVAILABLE");
@@ -908,7 +911,7 @@ class AssetServiceImplTest {
     void marketCapOne() {
       given(assetRepository.existsById(TEST_SYMBOL)).willReturn(true);
       given(assetRepository.existsById("NOPE")).willReturn(false);
-      given(marketCapSource.updateMarketCap(TEST_SYMBOL)).willReturn(true, false);
+      given(marketCapUpdater.updateOne(TEST_SYMBOL)).willReturn(true, false);
 
       assetService.updateAssetMarketCap("aapl");
       assertThatThrownBy(() -> assetService.updateAssetMarketCap("aapl")).isInstanceOf(MarketDataException.class)
@@ -923,7 +926,7 @@ class AssetServiceImplTest {
     @DisplayName("전체 시총 갱신은 지수를 뺀 활성 종목을 소스에 넘기고 바꾼 수를 돌려준다")
     void marketCapAll() {
       given(assetRepository.findByActiveTrueAndAssetTypeNot(Asset.INDEX_TYPE)).willReturn(List.of(testAsset));
-      given(marketCapSource.updateAllMarketCaps(List.of(testAsset))).willReturn(1);
+      given(marketCapUpdater.updateAll(List.of(testAsset))).willReturn(1);
 
       assertThat(assetService.updateAllMarketCaps()).isEqualTo(1);
     }
@@ -931,8 +934,7 @@ class AssetServiceImplTest {
     @Test
     @DisplayName("복구는 활성으로 돌리고 폐지일을 지우며, 없는 종목이면 종목 없음 코드로 예외가 난다")
     void restore() {
-      testAsset.setActive(false);
-      testAsset.setDelistedDate(LocalDate.of(2024, 1, 1));
+      testAsset.delist(LocalDate.of(2024, 1, 1));
       given(assetRepository.findById(TEST_SYMBOL)).willReturn(Optional.of(testAsset));
       given(assetRepository.findById("NOPE")).willReturn(Optional.empty());
 

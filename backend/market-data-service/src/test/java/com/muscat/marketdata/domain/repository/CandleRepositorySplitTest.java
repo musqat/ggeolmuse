@@ -2,10 +2,9 @@ package com.muscat.marketdata.domain.repository;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.muscat.marketdata.datasource.alphavantage.scheduler.AlphaVantageScheduler;
 import com.muscat.marketdata.domain.entity.Asset;
 import com.muscat.marketdata.domain.entity.Candle;
-import com.muscat.marketdata.infra.kafka.AssetEventProducer;
+import com.muscat.marketdata.domain.port.AssetEventPort;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
@@ -17,6 +16,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.util.ReflectionTestUtils;
 
 @SpringBootTest
 @ActiveProfiles("test")
@@ -30,10 +30,7 @@ class CandleRepositorySplitTest {
   private AssetRepository assetRepository;
 
   @MockitoBean
-  private AssetEventProducer assetEventProducer;
-
-  @MockitoBean
-  private AlphaVantageScheduler alphaVantageScheduler;
+  private AssetEventPort assetEventPort;
 
   @BeforeEach
   void setUp() {
@@ -51,7 +48,7 @@ class CandleRepositorySplitTest {
     Asset asset = Asset.builder()
       .symbol(symbol).name(symbol).country("US").currency("USD").assetType("EQUITY")
       .build();
-    asset.setActive(active);
+    ReflectionTestUtils.setField(asset, "active", active);
     assetRepository.save(asset);
   }
 
@@ -105,7 +102,7 @@ class CandleRepositorySplitTest {
     Asset asset = Asset.builder()
       .symbol(symbol).name(symbol).country("US").currency("USD").assetType("EQUITY")
       .build();
-    asset.setFullHistoryThrough(fullHistoryThrough);
+    asset.markFullHistoryThrough(fullHistoryThrough);
     assetRepository.save(asset);
   }
 

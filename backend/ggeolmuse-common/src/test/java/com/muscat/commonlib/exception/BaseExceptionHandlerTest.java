@@ -9,6 +9,7 @@ import jakarta.validation.ValidatorFactory;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import java.lang.reflect.Method;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import org.junit.jupiter.api.DisplayName;
@@ -21,7 +22,9 @@ import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.core.MethodParameter;
 import org.springframework.data.core.PropertyReferenceException;
 import org.springframework.data.core.TypeInformation;
+import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
@@ -30,6 +33,8 @@ import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.validation.BeanPropertyBindingResult;
 import org.springframework.validation.FieldError;
 import org.springframework.validation.ObjectError;
+import org.springframework.web.HttpMediaTypeNotSupportedException;
+import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -150,6 +155,8 @@ class BaseExceptionHandlerTest {
       new MissingServletRequestParameterException("startDate", "LocalDate"), "handleMissingParameterException",
       new MethodArgumentTypeMismatchException("abc", Long.class, "accountId", parameter, null), "handleTypeMismatch",
       new HttpMessageNotReadableException("JSON parse error", new MockHttpInputMessage(new byte[0])), "handleNotReadable",
+      new HttpMediaTypeNotSupportedException(MediaType.TEXT_PLAIN, List.of(MediaType.APPLICATION_JSON)), "handleUnsupportedMediaType",
+      new HttpRequestMethodNotSupportedException("PATCH", List.of("GET", "POST")), "handleMethodNotSupported",
       sortPropertyMissing(), "handleSortProperty",
       invalid(new FieldError("requestDto", "quantity", "수량은 0보다 커야 합니다")), "handleValidationException",
       new IllegalStateException("원인"), "handleGeneralException"
@@ -280,6 +287,24 @@ class BaseExceptionHandlerTest {
     assertThat(unreadable.getBody()).isNotNull();
     assertThat(unreadable.getBody().getDetail()).isEqualTo("요청 본문을 읽을 수 없습니다");
     assertThat(unreadable.getBody().getProperties()).containsEntry("errorCode", "MALFORMED_REQUEST_BODY");
+  }
+
+  @Test
+  @DisplayName("지원하지 않는 본문 형식은 415 와 받는 형식(Accept), 지원하지 않는 메서드는 405 와 받는 메서드(Allow)를 준다")
+  void unsupportedMediaTypeAndMethod() {
+    ResponseEntity<ProblemDetail> media = handler.handleUnsupportedMediaType(
+      new HttpMediaTypeNotSupportedException(MediaType.TEXT_PLAIN, List.of(MediaType.APPLICATION_JSON)), request);
+    ResponseEntity<ProblemDetail> method = handler.handleMethodNotSupported(
+      new HttpRequestMethodNotSupportedException("PATCH", List.of("GET", "POST")), request);
+
+    assertThat(media.getStatusCode()).isEqualTo(HttpStatus.UNSUPPORTED_MEDIA_TYPE);
+    assertThat(media.getHeaders().getAccept()).containsExactly(MediaType.APPLICATION_JSON);
+    assertThat(media.getBody()).isNotNull();
+    assertThat(media.getBody().getProperties()).containsEntry("errorCode", "UNSUPPORTED_MEDIA_TYPE");
+    assertThat(method.getStatusCode()).isEqualTo(HttpStatus.METHOD_NOT_ALLOWED);
+    assertThat(method.getHeaders().getAllow()).containsExactlyInAnyOrder(HttpMethod.GET, HttpMethod.POST);
+    assertThat(method.getBody()).isNotNull();
+    assertThat(method.getBody().getProperties()).containsEntry("errorCode", "METHOD_NOT_ALLOWED");
   }
 
   @Test

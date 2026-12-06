@@ -19,7 +19,6 @@ import com.muscat.marketdata.domain.dto.OHLCPriceDto;
 import com.muscat.marketdata.domain.dto.SplitDto;
 import com.muscat.marketdata.domain.dto.StockPriceDto;
 import com.muscat.marketdata.domain.entity.FxRate;
-import com.muscat.marketdata.domain.repository.FxRateRepository;
 import com.muscat.marketdata.domain.service.CandleService;
 import com.muscat.marketdata.domain.service.DividendService;
 import com.muscat.marketdata.domain.service.FxRateService;
@@ -78,8 +77,6 @@ class InternalMarketControllerTest {
   @MockitoBean
   private FxRateService fxRateService;
 
-  @MockitoBean
-  private FxRateRepository fxRateRepository;
 
   @MockitoBean
   private JwtDecoder jwtDecoder;
@@ -163,10 +160,11 @@ class InternalMarketControllerTest {
   }
 
   @Test
-  @DisplayName("현재가는 하나 · 여럿 모두 받고, 여럿일 때 실패한 종목은 뺀다")
+  @DisplayName("현재가는 하나 · 여럿 모두 받고, 여럿일 때 서비스가 돌려준 종목만 싣는다")
   void prices() throws Exception {
-    given(candleService.getCurrentPrice("AAPL")).willReturn(StockPriceDto.builder().symbol("AAPL").currentPrice(new BigDecimal("230")).build());
-    given(candleService.getCurrentPrice("NOPE")).willThrow(new IllegalStateException("no candle"));
+    StockPriceDto aapl = StockPriceDto.builder().symbol("AAPL").currentPrice(new BigDecimal("230")).build();
+    given(candleService.getCurrentPrice("AAPL")).willReturn(aapl);
+    given(candleService.getCurrentPrices(List.of("aapl", "nope"))).willReturn(Map.of("AAPL", aapl));
 
     service.perform(get(BASE + "/price/AAPL"))
       .andExpect(status().isOk())
@@ -249,7 +247,7 @@ class InternalMarketControllerTest {
     service.perform(get(BASE + "/splits/NVDA").param("startDate", "2024-01-01")).andExpect(status().isForbidden());
     service.perform(get(BASE + "/fx/latest").header("Authorization", "Bearer chat-token")).andExpect(status().isForbidden());
 
-    verifyNoInteractions(candleService, fxRateService, fxRateRepository);
+    verifyNoInteractions(candleService, fxRateService);
   }
 
   @Test

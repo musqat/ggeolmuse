@@ -33,6 +33,12 @@ public class AlphaVantageCandleSource implements MarketDataProvider.CandleSource
   private final AlphaVantageClient client;
   private final AlphaVantageRateLimiter rateLimiter;
 
+  // AlphaVantage 는 지수 표기(^GSPC 등)를 모름
+  @Override
+  public boolean coversIndexes() {
+    return false;
+  }
+
   @Override
   public List<Candle> fetchDailyAdjusted(String symbol, LocalDate from, LocalDate to) {
     rateLimiter.waitIfNeeded();

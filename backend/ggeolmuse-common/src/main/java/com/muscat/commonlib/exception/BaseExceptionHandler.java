@@ -12,10 +12,13 @@ import java.util.Map;
 import java.util.stream.Collectors;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.core.PropertyReferenceException;
+import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.web.HttpMediaTypeNotSupportedException;
+import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -160,6 +163,42 @@ public class BaseExceptionHandler {
       Map.of("errorType", ErrorType.VALIDATION.name())
     );
     return ResponseEntity.badRequest().body(problem);
+  }
+
+  // 지원하지 않는 본문 형식(받는 형식은 Accept 헤더로)
+  @ExceptionHandler(HttpMediaTypeNotSupportedException.class)
+  public ResponseEntity<ProblemDetail> handleUnsupportedMediaType(
+    HttpMediaTypeNotSupportedException ex, HttpServletRequest request) {
+    log.warn("[UNSUPPORTED MEDIA TYPE] {}", ex.getContentType());
+
+    ProblemDetail problem = ProblemDetailUtils.createProblem(
+      CommonResponse.UNSUPPORTED_MEDIA_TYPE,
+      request.getRequestURI(),
+      "Unsupported Media Type",
+      Map.of("errorType", ErrorType.VALIDATION.name())
+    );
+    return ResponseEntity.status(HttpStatus.UNSUPPORTED_MEDIA_TYPE)
+      .headers(headers -> headers.setAccept(ex.getSupportedMediaTypes()))
+      .body(problem);
+  }
+
+  // 지원하지 않는 요청 메서드(받는 메서드는 Allow 헤더로)
+  @ExceptionHandler(HttpRequestMethodNotSupportedException.class)
+  public ResponseEntity<ProblemDetail> handleMethodNotSupported(
+    HttpRequestMethodNotSupportedException ex, HttpServletRequest request) {
+    log.warn("[METHOD NOT ALLOWED] {}", ex.getMethod());
+
+    ProblemDetail problem = ProblemDetailUtils.createProblem(
+      CommonResponse.METHOD_NOT_ALLOWED,
+      request.getRequestURI(),
+      "Method Not Allowed",
+      Map.of("errorType", ErrorType.VALIDATION.name())
+    );
+    ResponseEntity.BodyBuilder builder = ResponseEntity.status(HttpStatus.METHOD_NOT_ALLOWED);
+    if (ex.getSupportedHttpMethods() != null) {
+      builder.allow(ex.getSupportedHttpMethods().toArray(HttpMethod[]::new));
+    }
+    return builder.body(problem);
   }
 
   // 예상하지 못한 예외의 500 응답(예외 내용은 로그에만)

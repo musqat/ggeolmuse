@@ -7,6 +7,7 @@ import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 
+import com.muscat.commonlib.dto.FxRateRangeDto;
 import com.muscat.marketdata.domain.entity.FxRate;
 import com.muscat.marketdata.domain.repository.FxRateRepository;
 import java.math.BigDecimal;
@@ -30,6 +31,19 @@ class FxRateServiceImplTest {
 
   private static FxRate rate(LocalDate date, String value) {
     return FxRate.builder().date(date).rate(new BigDecimal(value)).build();
+  }
+
+  @Test
+  @DisplayName("범위는 저장된 환율 전체의 최저 · 최고와 그 날짜, 데이터가 없으면 빈 값")
+  void range() {
+    given(repository.findFirstByOrderByRateAsc()).willReturn(Optional.of(rate(LocalDate.of(2018, 4, 3), "1053.37")),
+      Optional.empty());
+    given(repository.findFirstByOrderByRateDesc()).willReturn(Optional.of(rate(LocalDate.of(2026, 7, 2), "1554.40")),
+      Optional.empty());
+
+    assertThat(service.getRange()).contains(new FxRateRangeDto(new BigDecimal("1053.37"), LocalDate.of(2018, 4, 3),
+      new BigDecimal("1554.40"), LocalDate.of(2026, 7, 2)));
+    assertThat(service.getRange()).isEmpty();
   }
 
   @Test

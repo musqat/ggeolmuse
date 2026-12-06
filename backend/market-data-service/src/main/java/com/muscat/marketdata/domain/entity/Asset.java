@@ -6,7 +6,6 @@ import java.time.LocalDate;
 import lombok.*;
 
 @Getter
-@Setter
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder
@@ -59,4 +58,50 @@ public class Asset {
   // 상장 목록이 준 이름(V12, 손으로 고친 이름과 구분)
   @Column(name = "source_name", length = 256)
   private String sourceName;
+
+  // 상장폐지(상장 여부를 끄고 폐지일을 남김)
+  public void delist(LocalDate date) {
+    this.active = false;
+    this.delistedDate = date;
+  }
+
+  // 거래량 기준 등으로 비활성(폐지일은 그대로)
+  public void deactivate() {
+    this.active = false;
+  }
+
+  // 다시 상장(폐지일을 지움)
+  public void restore() {
+    this.active = true;
+    this.delistedDate = null;
+  }
+
+  public void rename(String name) {
+    this.name = name;
+  }
+
+  // 공급원 목록의 이름 · 종류를 따름
+  public void followListing(String name, String assetType) {
+    this.name = name;
+    this.assetType = assetType;
+  }
+
+  // 공급원이 준 이름(관리자가 바꾼 이름과 가르는 기준)
+  public void recordSourceName(String sourceName) {
+    this.sourceName = sourceName;
+  }
+
+  public void updateLatestClose(BigDecimal close, LocalDate date) {
+    this.latestClose = close;
+    this.latestDate = date;
+  }
+
+  // 전 기간 일봉을 받은 마지막 봉 날짜
+  public void markFullHistoryThrough(LocalDate date) {
+    this.fullHistoryThrough = date;
+  }
+
+  public void updateMarketCap(Long marketCap) {
+    this.marketCap = marketCap;
+  }
 }

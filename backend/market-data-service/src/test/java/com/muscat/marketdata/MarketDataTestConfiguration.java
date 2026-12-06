@@ -1,8 +1,7 @@
 package com.muscat.marketdata;
 
-import com.muscat.marketdata.datasource.alphavantage.provider.AlphaVantageCandleSource;
+import com.muscat.marketdata.datasource.common.MarketDataProvider.CandleSource;
 import com.muscat.marketdata.datasource.common.MarketDataProvider.DividendSource;
-import com.muscat.marketdata.datasource.common.MarketDataProvider.SymbolSource;
 import com.muscat.marketdata.datasource.fixed.FixedQuoteSource;
 import org.mockito.Mockito;
 import org.springframework.boot.test.context.TestConfiguration;
@@ -17,14 +16,8 @@ public class MarketDataTestConfiguration {
 
   @Bean
   @Primary
-  public SymbolSource mockSymbolSource() {
-    return Mockito.mock(SymbolSource.class);
-  }
-
-  @Bean
-  @Primary
-  public AlphaVantageCandleSource mockCandleSource() {
-    return Mockito.mock(AlphaVantageCandleSource.class);
+  public CandleSource mockCandleSource() {
+    return Mockito.mock(CandleSource.class);
   }
 
   @Bean

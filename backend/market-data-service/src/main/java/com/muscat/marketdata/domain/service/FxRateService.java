@@ -1,5 +1,6 @@
 package com.muscat.marketdata.domain.service;
 
+import com.muscat.commonlib.dto.FxRateRangeDto;
 import com.muscat.marketdata.domain.entity.FxRate;
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -23,5 +24,8 @@ public interface FxRateService {
 
   // 없으면 API 에서 받아옴
   Optional<FxRate> getLatestRate();
+
+  // 저장된 환율 전체의 최저 · 최고(데이터가 없으면 빈 값)
+  Optional<FxRateRangeDto> getRange();
 
 }

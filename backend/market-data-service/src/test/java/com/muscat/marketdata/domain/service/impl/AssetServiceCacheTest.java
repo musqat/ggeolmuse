@@ -10,10 +10,10 @@ import static org.mockito.Mockito.reset;
 import com.muscat.marketdata.datasource.common.MarketDataProvider.CandleSource;
 import com.muscat.marketdata.domain.entity.Asset;
 import com.muscat.marketdata.domain.entity.Candle;
+import com.muscat.marketdata.domain.port.AssetEventPort;
 import com.muscat.marketdata.domain.repository.AssetRepository;
 import com.muscat.marketdata.domain.repository.CandleRepository;
 import com.muscat.marketdata.domain.service.AssetService;
-import com.muscat.marketdata.infra.kafka.AssetEventProducer;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
@@ -27,6 +27,8 @@ import org.springframework.cache.annotation.EnableCaching;
 import org.springframework.cache.concurrent.ConcurrentMapCacheManager;
 import org.springframework.context.annotation.Bean;
 import org.springframework.test.context.junit.jupiter.SpringJUnitConfig;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
 // 캐시 비우기는 캐시 프록시에서만 동작해 스프링 컨텍스트로 확인
 @SpringJUnitConfig(AssetServiceCacheTest.Config.class)
@@ -57,7 +59,7 @@ class AssetServiceCacheTest {
 
     @Bean
     AssetService assetService(AssetRepository assetRepository) {
-      return new AssetServiceImpl(assetRepository, mock(CandleRepository.class), mock(AssetEventProducer.class));
+      return new AssetServiceImpl(assetRepository, mock(CandleRepository.class), mock(AssetEventPort.class), new TransactionTemplate(mock(PlatformTransactionManager.class)));
     }
   }
 

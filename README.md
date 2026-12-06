@@ -96,7 +96,7 @@ Feign 은 답이 있어야 다음 줄이 진행되는 조회에 쓰고 Kafka 는
 | **Config Server** | 설정 저장소를 읽어 서비스에 내려줌 |
 | **User Service** | Keycloak 로그인(이메일 · 구글), 가입과 이메일 인증, 계좌 · 입금 · 환전, 체결 · 배당 정산, 탈퇴 |
 | **Trade Service** | 모의 매매(날짜를 골라 그날 가격으로 체결, 주말은 직전 거래일, 평일 휴장 · 미국 동부 오늘보다 뒤는 거절), 보유 · 배당 · 주식 분할 반영, 포트폴리오 통계 |
-| **Market Data Service** | 상장 목록(Alpha Vantage), 일봉(Yahoo Finance · Alpha Vantage 전환), S&P 500 · 나스닥 100 지수, 환율(한국수출입은행), 배당 · 분할 수집 |
+| **Market Data Service** | 상장 목록(Alpha Vantage), 일봉 · 배당 · 시가총액(Yahoo Finance · NASDAQ Screener, 설정으로 Alpha Vantage 전환), S&P 500 · 나스닥 100 지수, 환율(한국수출입은행), 배당 · 분할 수집 |
 | **Backtest Service** | 위 기능 목록의 전략 여덟 가지 시뮬레이션 |
 | **Chat Service** | AI 종목 대화(FastAPI) — [구조와 흐름](backend/chat-service/README.md) |
 
@@ -144,8 +144,10 @@ ggeolmuse/
 서비스 안 패키지는 두 가지다. 독립된 기능이 둘인 user-service 는 기능별(`domain/account` · `domain/user` 아래 controller · dto · entity ·
 repository · service)이고, 기능 하나를 단계로 나누는 trade · market-data · backtest 는 계층별(`api/controller`, `domain/dto` · `entity` ·
 `repository` · `service`)이다. 서비스마다 `PackageLayoutTest` 가 이 모양을, `LayerDependencyTest` 가 domain → infra ·
-common → domain · infra 참조 금지를 지킨다. backtest · trade · user 는 바깥 서비스 · Kafka 발행을 `domain/port` 인터페이스로 두어 예외가 없고,
-market-data 는 남은 위반 클래스를 줄이기만 하는 허용 목록으로 둔다. trade 엔티티는 공개 setter 없이 의도 메서드로만 바뀐다.
+common → domain · infra 참조 금지를 지킨다. 네 서비스 모두 바깥 서비스 · Kafka 발행을 `domain/port` 인터페이스로 두어 예외가 없다.
+trade · market-data 엔티티는 공개 setter 없이 의도 메서드로만 바뀌고, market-data 컨트롤러는 엔티티를 응답으로 내거나 리포지토리를 부르지 않는다.
+market-data 의 `service` 는 인터페이스만 두고 구현은 `impl`, 서비스 안에서만 쓰는 도우미는 `support` 에 둔다. 수집 스케줄 · 저장은
+공급원과 상관없는 흐름 하나이고, 야후 · Alpha Vantage 패키지는 데이터를 받는 구현만 둔다(`ProviderFlowTest`).
 
 <img src=".github/images/infra/architecture.png" alt="서비스 구성" width="850"/>
 
@@ -173,17 +175,17 @@ market-data 는 남은 위반 클래스를 줄이기만 하는 허용 목록으�
 
 ## 테스트
 
-백엔드 **3,224 개**, 프론트 **1,773 개**, E2E **72 개**.
+백엔드 **3,216 개**, 프론트 **1,773 개**, E2E **72 개**.
 
 | 서비스 | 테스트 |
 |---|---|
-| market-data-service | 644 |
+| market-data-service | 635 |
 | user-service | 517 |
 | backtest-service | 1,175 |
 | trade-service | 496 |
 | gateway-server | 53 |
 | config-server | 5 |
-| ggeolmuse-common | 99 |
+| ggeolmuse-common | 100 |
 | messaging | 52 |
 | chat-service | 183 |
 | frontend-web | 1,773 |
