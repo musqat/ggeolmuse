@@ -87,6 +87,10 @@ class SourceCandleUpdateServiceTest {
   private void stub(LocalDate from, List<Candle> stored, List<Candle> fetched) {
     given(candleRepository.findBySymbolAndDateBetweenOrderByDateAsc(SYMBOL, from, TO)).willReturn(stored);
     given(candleSource.fetchDailyAdjusted(SYMBOL, from, TO)).willReturn(fetched);
+    given(candleRepository.insertIgnoringExisting(any())).willAnswer(invocation -> {
+      List<?> rows = invocation.getArgument(0);
+      return rows == null ? 0 : rows.size();
+    });
   }
 
   @Test
@@ -100,7 +104,7 @@ class SourceCandleUpdateServiceTest {
 
     verify(assetEventPort).publishAssetCreated(asset, true, FULL_FROM, TO, true);
     verify(collectionStats).recordSplitResync();
-    verify(candleRepository, never()).saveAll(any());
+    verify(candleRepository, never()).insertIgnoringExisting(any());
     assertThat(storedD1.getClose()).isEqualByComparingTo("400");
   }
 
@@ -148,7 +152,7 @@ class SourceCandleUpdateServiceTest {
 
     service.saveCandles(SYMBOL, FROM, TO);
 
-    verify(candleRepository).saveAll(any());
+    verify(candleRepository).insertIgnoringExisting(any());
     verify(collectionStats, never()).recordSplitResync();
   }
 
@@ -317,7 +321,7 @@ class SourceCandleUpdateServiceTest {
       service.saveCandles(SYMBOL, FROM, TO);
 
       verify(assetEventPort).publishAssetCreated(asset, true, FULL_FROM, TO, true);
-      verify(candleRepository, never()).saveAll(any());
+      verify(candleRepository, never()).insertIgnoringExisting(any());
       verify(splitEventProducer, never()).publishSplitDetected(any(), any(), any());
     }
 
@@ -325,7 +329,7 @@ class SourceCandleUpdateServiceTest {
     @DisplayName("저장이 실패하면 이벤트 없음")
     void 저장_실패면_이벤트_없음() {
       stub(FULL_FROM, List.of(), List.of(split(D2, "101", "4")));
-      given(candleRepository.saveAll(any())).willThrow(new DataAccessResourceFailureException("db down"));
+      given(candleRepository.insertIgnoringExisting(any())).willThrow(new DataAccessResourceFailureException("db down"));
 
       assertThat(service.saveCandles(SYMBOL, FULL_FROM, TO)).isZero();
 
@@ -337,7 +341,7 @@ class SourceCandleUpdateServiceTest {
     @DisplayName("저장 중 DB · Kafka 밖의 오류는 실패로 세지 않고 그대로 던진다")
     void 저장_중_코드_오류는_던짐() {
       stub(FULL_FROM, List.of(), List.of(split(D2, "101", "4")));
-      given(candleRepository.saveAll(any())).willThrow(new IllegalStateException("bug"));
+      given(candleRepository.insertIgnoringExisting(any())).willThrow(new IllegalStateException("bug"));
 
       assertThatThrownBy(() -> service.saveCandles(SYMBOL, FULL_FROM, TO))
         .isInstanceOf(IllegalStateException.class);

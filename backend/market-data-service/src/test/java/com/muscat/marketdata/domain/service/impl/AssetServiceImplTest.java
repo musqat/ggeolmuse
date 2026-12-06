@@ -599,8 +599,7 @@ class AssetServiceImplTest {
       given(candleSource.fetchDailyAdjusted(eq(TEST_SYMBOL), any(LocalDate.class),
         any(LocalDate.class)))
         .willReturn(List.of(candle));
-      given(candleRepository.existsBySymbolAndDate(TEST_SYMBOL, candle.getDate()))
-        .willReturn(false);
+      given(candleRepository.insertIgnoringExisting(List.of(candle))).willReturn(1);
 
       // when
       assetService.updateAssetPrice(TEST_SYMBOL);
@@ -609,7 +608,7 @@ class AssetServiceImplTest {
       verify(assetRepository, times(2)).findById(TEST_SYMBOL);
       verify(candleSource).fetchDailyAdjusted(eq(TEST_SYMBOL), any(LocalDate.class),
         any(LocalDate.class));
-      verify(candleRepository).save(candle);
+      verify(candleRepository).insertIgnoringExisting(List.of(candle));
     }
 
     @Test
@@ -642,7 +641,7 @@ class AssetServiceImplTest {
         .hasFieldOrPropertyWithValue("errorCode", "PRICE_DATA_NOT_FOUND")
         .hasMessage("가격 데이터를 찾을 수 없습니다");
 
-      verify(candleRepository, never()).save(any());
+      verify(candleRepository, never()).insertIgnoringExisting(any());
     }
 
     @Test
@@ -659,7 +658,7 @@ class AssetServiceImplTest {
         .isInstanceOf(MarketDataException.class)
         .hasFieldOrPropertyWithValue("errorCode", "DATA_SOURCE_FAILED");
 
-      verify(candleRepository, never()).save(any());
+      verify(candleRepository, never()).insertIgnoringExisting(any());
     }
 
     @Test
@@ -685,8 +684,7 @@ class AssetServiceImplTest {
       given(candleSource.fetchDailyAdjusted(eq(TEST_SYMBOL), any(LocalDate.class),
         any(LocalDate.class)))
         .willReturn(List.of(latest, older));
-      given(candleRepository.existsBySymbolAndDate(eq(TEST_SYMBOL), any(LocalDate.class)))
-        .willReturn(false);
+      given(candleRepository.insertIgnoringExisting(any())).willReturn(2);
 
       // when
       assetService.updateAssetPrice(TEST_SYMBOL);
@@ -714,8 +712,7 @@ class AssetServiceImplTest {
       given(candleSource.fetchDailyAdjusted(eq(TEST_SYMBOL), any(LocalDate.class),
         any(LocalDate.class)))
         .willReturn(List.of(older));
-      given(candleRepository.existsBySymbolAndDate(TEST_SYMBOL, older.getDate()))
-        .willReturn(true);
+      given(candleRepository.insertIgnoringExisting(any())).willReturn(0);
 
       // when
       assetService.updateAssetPrice(TEST_SYMBOL);

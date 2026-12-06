@@ -16,6 +16,9 @@ public interface CandleRepositoryCustom {
   // 특정 날짜 이전의 최신 캔들 조회
   Optional<Candle> findLatestBySymbolBeforeDate(String symbol, LocalDate date);
 
+  // 없는 봉만 한 번에 넣음(종목 · 날짜 · 통화가 같은 행이 있으면 건너뜀), 넣은 수
+  int insertIgnoringExisting(List<Candle> candles);
+
   // 활성 종목 중 시작일 이후 분할 계수가 기록된 종목(이름순)
   List<String> findSymbolsWithSplits(LocalDate from);
 }

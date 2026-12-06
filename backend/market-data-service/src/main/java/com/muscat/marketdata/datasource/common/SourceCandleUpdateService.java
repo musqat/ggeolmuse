@@ -223,11 +223,9 @@ public class SourceCandleUpdateService implements com.muscat.marketdata.domain.s
       }
     }
 
-    if (!inserts.isEmpty()) {
-      candleRepository.saveAll(inserts);
-    }
+    int inserted = inserts.isEmpty() ? 0 : candleRepository.insertIgnoringExisting(inserts);
 
-    return new Merged(inserts.size(), updatedDates);
+    return new Merged(inserted, updatedDates);
   }
 
   // 기존 데이터와 겹치는 날짜 중 가장 이른 날의 종가 비교(분할이 나면 과거 종가가 전부 분할 기준으로 바뀜)
