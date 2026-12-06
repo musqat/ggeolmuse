@@ -87,6 +87,16 @@ resource "aws_iam_role_policy" "ci_plan" {
           "logs:ListTagsLogGroup",
         ]
         Resource = "*"
+      },
+      # HTTP API(heartbeat 입구)만, API 키 값은 못 읽게
+      {
+        Sid    = "HttpApis"
+        Effect = "Allow"
+        Action = "apigateway:GET"
+        Resource = [
+          "arn:aws:apigateway:${var.aws_region}::/apis",
+          "arn:aws:apigateway:${var.aws_region}::/apis/*",
+        ]
       }
     ]
   })

@@ -91,6 +91,20 @@ run "webhook_routes_put_events" {
   }
 }
 
+run "ingest_role_trusts_api_gateway_without_source_condition" {
+  command = plan
+
+  assert {
+    condition     = jsondecode(aws_iam_role.alertmanager_ingest[0].assume_role_policy).Statement[0].Principal.Service == "apigateway.amazonaws.com"
+    error_message = "입구 역할은 API Gateway 가 맡음"
+  }
+
+  assert {
+    condition     = !can(jsondecode(aws_iam_role.alertmanager_ingest[0].assume_role_policy).Statement[0].Condition)
+    error_message = "입구 역할 신뢰 정책에 출처 조건 없음(API Gateway 연동은 출처 계정 값을 보내지 않음)"
+  }
+}
+
 run "heartbeat_alarm_only_checked_periods" {
   command = apply
 

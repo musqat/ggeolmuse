@@ -96,10 +96,20 @@ run "ci_plan_role" {
     condition = alltrue([
       for s in jsondecode(aws_iam_role_policy.ci_plan[0].policy).Statement : alltrue([
         for a in flatten([s.Action]) :
-        can(regex(":(Describe|Get|List)", a))
+        can(regex(":(Describe|Get|List)", a)) || a == "apigateway:GET"
       ])
     ])
     error_message = "읽기 아닌 동작이 있음"
+  }
+  assert {
+    condition = anytrue([
+      for s in jsondecode(aws_iam_role_policy.ci_plan[0].policy).Statement :
+      s.Action == "apigateway:GET" && toset(flatten([s.Resource])) == toset([
+        "arn:aws:apigateway:ap-northeast-2::/apis",
+        "arn:aws:apigateway:ap-northeast-2::/apis/*",
+      ])
+    ])
+    error_message = "heartbeat 입구(HTTP API)를 읽지 못하거나 API 키까지 읽음"
   }
   assert {
     condition = anytrue([
