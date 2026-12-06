@@ -256,6 +256,21 @@ class MarketControllerTest {
   }
 
   @Test
+  @DisplayName("여러 종목 기간 시세는 종목 수 × 일수가 4만을 넘으면 400 이고 서비스를 부르지 않는다(한 종목 100년은 받음)")
+  void multipleTooLarge() throws Exception {
+    String[] fifty = java.util.stream.IntStream.range(0, 50).mapToObj(i -> "S" + i).toArray(String[]::new);
+    given(candleService.getMultipleOHLCPrices(any(), any(), any())).willReturn(List.of());
+
+    mockMvc.perform(get(BASE + "/ohlc/multiple").param("symbols", fifty).param("startDate", "2024-01-01").param("endDate", "2026-12-31"))
+      .andExpect(status().isBadRequest())
+      .andExpect(jsonPath("$.errorCode").value("OHLC_RANGE_TOO_LARGE"));
+    verify(candleService, never()).getMultipleOHLCPrices(any(), any(), any());
+
+    mockMvc.perform(get(BASE + "/ohlc/multiple").param("symbols", "AAPL").param("startDate", "2000-01-01").param("endDate", "2100-01-01"))
+      .andExpect(status().isOk());
+  }
+
+  @Test
   @DisplayName("여러 종목 기간 시세의 시작일과 종료일이 같으면 그 하루를 조회한다")
   void multipleSingleDay() throws Exception {
     LocalDate day = LocalDate.of(2024, 3, 4);
