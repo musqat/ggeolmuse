@@ -1,0 +1,11 @@
+[
+  {
+    "symbol": "AAPL",
+    "exDate": "2026-11-10",
+    "paymentDate": "2026-11-13",
+    "recordDate": "2026-11-10",
+    "amount": 0.26,
+    "currency": "USD",
+    "source": "Yahoo"
+  }
+]

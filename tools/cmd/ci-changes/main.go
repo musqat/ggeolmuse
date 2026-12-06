@@ -19,10 +19,11 @@ var javaServices = []string{"config-server", "gateway-server", "user-service", "
 var everything = []string{".github/workflows/ci.yml", ".github/actions/", "tools/cmd/ci-changes/", ".mvn/"}
 
 // 바뀌면 자바 서비스 전부
-var sharedJava = []string{"backend/ggeolmuse-bom/", "backend/ggeolmuse-common/", "backend/messaging/", "backend/pom.xml", "backend/lombok.config"}
+var sharedJava = []string{"backend/ggeolmuse-bom/", "backend/ggeolmuse-common/", "backend/messaging/", "backend/pom.xml", "backend/lombok.config",
+	"backend/contracts/"}
 
 // 바뀌면 채팅 테스트 · 이미지(chat-service · chat-coverage)
-var chatPaths = []string{"backend/chat-service/", "tools/cmd/chat-coverage/"}
+var chatPaths = []string{"backend/chat-service/", "tools/cmd/chat-coverage/", "backend/contracts/"}
 
 // E2E 스택(docker-compose)에 들어가지 않는 문서 · 운영 차트 · 인프라 · 검사 도구 · 루트 설정 파일(위 전부 빌드 경로는 제외)
 var noE2E = []string{"docs/", "infra/k8s/", "infra/terraform/", "infra/cloudflare/", ".github/", "tools/",

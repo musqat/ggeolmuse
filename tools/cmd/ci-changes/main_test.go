@@ -32,6 +32,7 @@ func TestPick(t *testing.T) {
 		{"ci-changes 명령: 전부", false, []string{"tools/cmd/ci-changes/main.go"}, changes{javaServices, true, true, true, true}},
 		{"릴리스 워크플로: 없음", false, []string{".github/workflows/release.yml"}, changes{[]string{}, false, false, false, false}},
 		{"lombok 설정: 자바 전부", false, []string{"backend/lombok.config"}, changes{javaServices, false, false, false, true}},
+		{"내부 API 계약 파일: 자바 전부 · 채팅", false, []string{"backend/contracts/market-internal/price.json"}, changes{javaServices, false, true, false, true}},
 		{"프론트 파일: 프론트", false, []string{"frontend-web/src/App.tsx"}, changes{[]string{}, true, false, false, true}},
 		{"채팅 파일: 채팅", false, []string{"backend/chat-service/app/main.py"}, changes{[]string{}, false, true, false, true}},
 		{"채팅 커버리지 명령: 채팅", false, []string{"tools/cmd/chat-coverage/main.go"}, changes{[]string{}, false, true, false, false}},
