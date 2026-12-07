@@ -213,7 +213,7 @@ services:
   marketDataService:
     replicaCount: 2
     image:
-      tag: "3.1.0"
+      tag: "3.1.1"
     env:
       TZ: "Asia/Seoul"
       # 마켓 데이터 설정
@@ -284,7 +284,7 @@ services:
 frontend:
   replicaCount: 2
   image:
-    tag: "3.1.0"
+    tag: "3.1.1"
   env:
     apiUrl: https://ggeolmuse.com/api
     keycloakUrl: https://ggeolmuse.com/auth
