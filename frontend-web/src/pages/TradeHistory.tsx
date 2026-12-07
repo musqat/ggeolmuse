@@ -2,12 +2,10 @@ import React from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useAuth } from '../hooks/useAuth';
 import { PageSpinner } from '../components/common/Spinner';
-import { tradeApi, type TransactionHistoryItem } from '../services/api';
 import { accountListQuery } from '../hooks/useAccounts';
 import { TradeHistoryList } from '../components/trading/history/TradeHistoryList';
-import { historyRefetchInterval } from '../components/trading/history/tradeHistory';
+import { tradeHistoryQuery } from '../hooks/tradeQueries';
 import { LoadError } from '../components/common/LoadError';
-import { staleTimes } from '@services/queryKeys';
 
 const TradeHistory: React.FC = () => {
   const { isAuthenticated } = useAuth();
@@ -17,16 +15,7 @@ const TradeHistory: React.FC = () => {
     isLoading: loading,
     error,
     refetch
-  } = useQuery({
-    queryKey: ['trade', 'history'],
-    queryFn: async (): Promise<TransactionHistoryItem[]> => {
-      const response = await tradeApi.history();
-      return response.data || [];
-    },
-    enabled: isAuthenticated,
-    staleTime: staleTimes.recent,
-    refetchInterval: (query) => historyRefetchInterval(query.state.data),
-  });
+  } = useQuery({ ...tradeHistoryQuery, enabled: isAuthenticated });
 
   // 계좌 목록(계좌 필터 · 계좌 이름)
   const { data: accounts = [] } = useQuery({ ...accountListQuery, enabled: isAuthenticated });

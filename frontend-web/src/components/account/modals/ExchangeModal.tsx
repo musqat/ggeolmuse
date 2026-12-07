@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { NumberInput } from '@/components/common/NumberInput';
 import { useQuery } from '@tanstack/react-query';
 import { addAmount } from '@/utils/amount';
 import { Modal } from '@/components/common/Modal';
@@ -181,12 +182,12 @@ const ExchangeModal: React.FC<ExchangeModalProps> = ({
           <label htmlFor="exchange-amount" className="block text-sm font-medium text-tx-1 mb-2">
             환전 금액 ({exchangeFromCurrency})
           </label>
-          <input
+          <NumberInput
             id="exchange-amount"
-            type="number"
             value={exchangeAmount}
-            onChange={(e) => setExchangeAmount(e.target.value)}
+            onChange={setExchangeAmount}
             placeholder={`환전할 ${exchangeFromCurrency} 금액`}
+            showKoreanHint={exchangeFromCurrency === 'KRW'}
             className="w-full border border-line-strong rounded-md px-3 py-2 focus:ring-2 focus:ring-brand focus:border-brand"
           />
 

@@ -1,9 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { stockApi } from '../services/api';
-import { queryKeys, staleTimes } from '../services/queryKeys';
-import { convertOHLCToCandlestick, type CandlestickChartData } from '../types/ohlc';
+import { type CandlestickChartData } from '../types/ohlc';
 import { getDateRangeForTimeframe, getTodayString, subtractDays, type Timeframe } from '../utils/dateUtils';
+import { ohlcCandlesQuery } from './stockQueries';
 
 const NO_CANDLES: CandlestickChartData[] = [];
 
@@ -34,15 +33,8 @@ export const useTradingChart = ({ symbol, timeframe, customStartDate, customEndD
   );
 
   const { data: chartData = NO_CANDLES, isLoading: loading } = useQuery({
-    queryKey: queryKeys.stock.ohlc(symbol, dateRange),
-    queryFn: async () => {
-      if (!dateRange) return [];
-
-      const response = await stockApi.getOHLCData(symbol, dateRange.startDate, dateRange.endDate);
-      return Array.isArray(response.data) ? convertOHLCToCandlestick(response.data) : [];
-    },
+    ...ohlcCandlesQuery(symbol, dateRange?.startDate ?? '', dateRange?.endDate ?? ''),
     enabled: !!symbol && !!dateRange,
-    staleTime: staleTimes.chart,
   });
 
   // 새로 받은 차트의 마지막 거래일로 거래일을 옮김
@@ -86,14 +78,7 @@ export const useTradingChart = ({ symbol, timeframe, customStartDate, customEndD
       setTradeDateNotice(closedNotice(date));
       return;
     }
-    const candles = await queryClient.fetchQuery({
-      queryKey: queryKeys.stock.ohlc(symbol, { startDate: date, endDate: date }),
-      queryFn: async () => {
-        const response = await stockApi.getOHLCData(symbol, date, date);
-        return Array.isArray(response.data) ? convertOHLCToCandlestick(response.data) : [];
-      },
-      staleTime: staleTimes.chart,
-    });
+    const candles = await queryClient.fetchQuery(ohlcCandlesQuery(symbol, date, date));
     const candle = candles.find((d) => d.time === date);
     if (!candle) {
       setTradeDateNotice(closedNotice(date));

@@ -2,6 +2,7 @@ import React from 'react';
 import { formatNumberWithCommas, parseNumberFromFormatted, formatToKoreanWon, formatReadableWon } from '../../utils/format';
 
 interface NumberInputProps {
+  id?: string;
   value: string;
   onChange: (value: string) => void;
   placeholder?: string;
@@ -15,6 +16,7 @@ interface NumberInputProps {
 }
 
 export const NumberInput: React.FC<NumberInputProps> = ({
+  id,
   value,
   onChange,
   placeholder = '0',
@@ -70,6 +72,7 @@ export const NumberInput: React.FC<NumberInputProps> = ({
     return (
       <>
         <input
+          id={id}
           type="text"
           inputMode="decimal"
           value={displayValue}
@@ -91,7 +94,9 @@ export const NumberInput: React.FC<NumberInputProps> = ({
   return (
     <div>
       <input
+        id={id}
         type="text"
+        inputMode="decimal"
         value={displayValue}
         onChange={handleChange}
         onBlur={handleBlur}

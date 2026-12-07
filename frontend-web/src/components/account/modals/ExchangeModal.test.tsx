@@ -164,7 +164,7 @@ describe('ExchangeModal 실패', () => {
 
     expect(onSubmit).toHaveBeenCalledWith({ fromCurrency: 'KRW', toCurrency: 'USD', originalAmount: 100000, exchangeRate: 1339.2 })
     expect(screen.getByRole('heading', { name: '환전' })).toBeInTheDocument()
-    expect(screen.getByPlaceholderText('환전할 KRW 금액')).toHaveValue(100000)
+    expect(screen.getByPlaceholderText('환전할 KRW 금액')).toHaveValue('100,000')
     expect(onClose).not.toHaveBeenCalled()
   })
 })

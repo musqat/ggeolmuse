@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { AxiosError, AxiosHeaders } from 'axios'
 import { notify } from '@/components/common/notify'
 import { listenForChunkLoadErrors, listenForClientErrors, reportClientError } from './clientErrors'
 
@@ -55,6 +56,19 @@ describe('reportClientError', () => {
     expect(String(url).startsWith('/client-error?')).toBe(true)
     expect(Object.fromEntries(params)).toEqual({ src: 'render', msg: '보유 표 오류', path: '/portfolio' })
     expect(init).toEqual({ method: 'GET', keepalive: true, credentials: 'omit' })
+  })
+
+  it('서버가 traceId 를 준 요청 오류면 수집에 trace 로 함께 보낸다', () => {
+    vi.stubEnv('DEV', false)
+    const config = { headers: new AxiosHeaders() }
+    const error = new AxiosError('Request failed with status code 500', 'ERR_BAD_RESPONSE', config, null, {
+      status: 500, statusText: '', headers: {}, config, data: { traceId: '4bf92f3577b34da6' },
+    })
+
+    reportClientError(error, 'unhandledrejection')
+
+    const params = new URL(String(sent.mock.calls[0][0]), 'http://localhost').searchParams
+    expect(params.get('trace')).toBe('4bf92f3577b34da6')
   })
 
   it('수집으로 보내는 메시지는 300자까지만', () => {

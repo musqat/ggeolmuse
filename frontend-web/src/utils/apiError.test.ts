@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { AxiosError, AxiosHeaders } from 'axios'
-import { getApiErrorCode, getApiErrorMessage, getApiErrorStatus, getServerMessage } from './apiError'
+import { getApiErrorCode, getApiErrorMessage, getApiErrorStatus, getApiErrorTraceId, getServerMessage } from './apiError'
 
 /** axios 오류 생성(isAxiosError 가 참이 되게 AxiosError 인스턴스) */
 function axiosErrorWith(status: number, data: unknown, message = 'Request failed') {
@@ -29,14 +29,30 @@ describe('getApiErrorMessage', () => {
     expect(getApiErrorMessage(err, '기본값')).toBe('매수일이 매도일보다 뒤입니다')
   })
 
-  it('본문의 message 는 안 읽고 axios 자신의 message 로 떨어진다', () => {
-    const err = axiosErrorWith(400, { message: '이름은 비워둘 수 없습니다' })
-    expect(getApiErrorMessage(err, '기본값')).toBe('Request failed')
+  it('서버 문구가 없으면 axios 의 영어 문구 대신 기본값을 쓴다', () => {
+    expect(getApiErrorMessage(axiosErrorWith(400, { message: '이름은 비워둘 수 없습니다' }), '기본값')).toBe('기본값')
+    expect(getApiErrorMessage(axiosErrorWith(500, {}, 'Request failed with status code 500'), '기본값')).toBe('기본값')
   })
 
-  it('본문이 비면 axios 자신의 message 로 떨어진다', () => {
-    const err = axiosErrorWith(500, {}, 'Network Error')
-    expect(getApiErrorMessage(err, '기본값')).toBe('Network Error')
+  it('응답이 없으면(연결 실패 · 시간 초과) 연결 안내를 쓴다', () => {
+    const config = { headers: new AxiosHeaders() }
+    expect(getApiErrorMessage(new AxiosError('Network Error', 'ERR_NETWORK', config), '기본값'))
+      .toBe('서버에 연결하지 못했습니다. 네트워크를 확인하고 다시 시도해 주세요')
+    expect(getApiErrorMessage(new AxiosError('timeout of 30000ms exceeded', 'ECONNABORTED', config), '기본값'))
+      .toBe('응답이 늦어 요청을 멈췄습니다. 잠시 뒤 다시 시도해 주세요')
+  })
+
+  it('502 · 503 · 504 는 운영 시간 안내를 쓴다', () => {
+    for (const status of [502, 503, 504]) {
+      expect(getApiErrorMessage(axiosErrorWith(status, '<html>bad gateway</html>'), '기본값'))
+        .toBe('서비스가 잠시 응답하지 않습니다. 평일 07:30 ~ 19:00(KST)에만 열려 있습니다')
+    }
+  })
+
+  it('5xx 에 traceId 가 있으면 문구 끝에 문의 코드(앞 8자리)를 붙인다', () => {
+    const err = axiosErrorWith(500, { detail: '서비스에 문제가 발생했습니다', traceId: '4bf92f3577b34da6a3ce929d0e0e4736' })
+    expect(getApiErrorMessage(err, '기본값')).toBe('서비스에 문제가 발생했습니다 (문의 코드 4bf92f35)')
+    expect(getApiErrorMessage(axiosErrorWith(409, { detail: '이미 있음', traceId: 'abc' }), '기본값')).toBe('이미 있음')
   })
 
   it('axios 오류가 아닌 Error 는 그 message 를 쓴다', () => {
@@ -77,5 +93,13 @@ describe('getApiErrorStatus', () => {
     // 상태가 없으면 undefined(로그인 화면이 401 · 403 을 갈라 써서 0 같은 값은 오판)
     expect(getApiErrorStatus(new Error('boom'))).toBeUndefined()
     expect(getApiErrorStatus('문자열')).toBeUndefined()
+  })
+})
+
+describe('getApiErrorTraceId', () => {
+  it('본문의 traceId 를 주고 없으면 비운다', () => {
+    expect(getApiErrorTraceId(axiosErrorWith(500, { traceId: 'abc123' }))).toBe('abc123')
+    expect(getApiErrorTraceId(axiosErrorWith(500, 'html'))).toBeUndefined()
+    expect(getApiErrorTraceId(new Error('x'))).toBeUndefined()
   })
 })

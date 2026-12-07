@@ -1,5 +1,6 @@
 import type { RootOptions } from 'react-dom/client';
 import { notify } from '@/components/common/notify';
+import { getApiErrorTraceId } from './apiError';
 
 type ErrorSource = 'render' | 'error' | 'unhandledrejection';
 
@@ -21,8 +22,8 @@ const COLLECT_MESSAGE_MAX = 300;
 
 const messageOf = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
-// 운영 수집으로 출처 · 메시지 · 경로(쿼리는 빼고)를 한 번 보냄(실패는 무시)
-function collect(source: ErrorSource, message: string) {
+// 운영 수집으로 출처 · 메시지 · 경로(쿼리는 빼고) · 서버 traceId 를 한 번 보냄(실패는 무시)
+function collect(source: ErrorSource, message: string, traceId?: string) {
   const key = `${source}:${message}`;
   if (collected.has(key)) return;
   collected.add(key);
@@ -30,6 +31,7 @@ function collect(source: ErrorSource, message: string) {
     src: source,
     msg: message.slice(0, COLLECT_MESSAGE_MAX),
     path: window.location.pathname,
+    ...(traceId ? { trace: traceId } : {}),
   });
   fetch(`${COLLECT_PATH}?${params}`, { method: 'GET', keepalive: true, credentials: 'omit' }).catch(() => {});
 }
@@ -38,7 +40,7 @@ function collect(source: ErrorSource, message: string) {
 export function reportClientError(error: unknown, source: ErrorSource, detail?: string) {
   console.error(SOURCE_LABEL[source], error, ...(detail ? [detail] : []));
   if (!import.meta.env.DEV) {
-    collect(source, messageOf(error));
+    collect(source, messageOf(error), getApiErrorTraceId(error));
     return;
   }
   const message = `${SOURCE_LABEL[source]}: ${messageOf(error)}`;

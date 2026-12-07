@@ -5,11 +5,10 @@ import { TrendingUp, Search, Menu, LogOut, User } from 'lucide-react';
 import { useAuth } from '../../hooks/useAuth';
 import { useAuthModal } from '../../hooks/useAuthModal';
 import { useAccountData } from '../../hooks/useAccountData';
-import { stockApi } from '../../services/api';
 import SearchModal from './SearchModal';
 import ThemeToggle from './ThemeToggle';
 import { formatKrw } from '../../utils/format';
-import { staleTimes } from '@services/queryKeys';
+import { supportedSymbolsQuery } from '../../hooks/stockQueries';
 
 const Header: React.FC = () => {
   const { isAuthenticated, user, logout } = useAuth();
@@ -28,16 +27,7 @@ const Header: React.FC = () => {
     { name: '계좌', href: '/account' },
   ];
 
-  // 차트 · 백테스트 · 거래 화면과 같은 키(캐시 공유)
-  const { data: supportedSymbols = [] } = useQuery({
-    queryKey: ['stock', 'symbols'],
-    queryFn: async () => {
-      const response = await stockApi.getAllSymbols();
-      return (Array.isArray(response.data) ? response.data : [])
-        .map((a) => String(a.symbol).toUpperCase());
-    },
-    staleTime: staleTimes.reference,
-  });
+  const { data: supportedSymbols = [] } = useQuery(supportedSymbolsQuery);
 
   const { cashKrw, loading: isLoadingAssets } = useAccountData(isAuthenticated);
 

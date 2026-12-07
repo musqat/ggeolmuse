@@ -1,10 +1,10 @@
 import React, { useId, useRef, useState } from 'react';
+import { NumberInput } from '@/components/common/NumberInput';
 import { useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { useAuth } from '../hooks/useAuth';
 import TradeHistoryTab from '../components/trading/TradeHistoryTab';
 import TradingCapacityPanel from '../components/trading/TradingCapacityPanel';
-import { stockApi } from '../services/api';
 
 import type { Timeframe } from '@/utils/dateUtils';
 import type { PriceType } from '@/utils/priceUtils';
@@ -22,7 +22,7 @@ import OrderSummaryPanel from '@/components/trading/OrderSummaryPanel';
 import StockSelectionPanel from '@/components/trading/StockSelectionPanel';
 import TradingChartSection from '@/components/trading/TradingChartSection';
 import { SOLID_BUTTON } from '@/styles/buttons';
-import { staleTimes } from '@services/queryKeys';
+import { supportedSymbolsQuery } from '../hooks/stockQueries';
 
 const TABS = [
   { key: 'order', label: '주문' },
@@ -51,16 +51,7 @@ const Trading: React.FC = () => {
 
   const { accounts, selectedAccountId, setSelectedAccountId } = useAccounts(isAuthenticated);
 
-  const { data: supportedSymbols = ['AAPL', 'MSFT', 'NVDA', 'GOOGL', 'TSLA'] } = useQuery({
-    queryKey: ['stock', 'symbols'],
-    queryFn: async () => {
-      const symbolsResponse = await stockApi.getAllSymbols();
-      const allSymbols = (Array.isArray(symbolsResponse.data) ? symbolsResponse.data : [])
-        .map((a) => String(a.symbol).toUpperCase());
-      return allSymbols;
-    },
-    staleTime: staleTimes.reference,
-  });
+  const { data: supportedSymbols = ['AAPL', 'MSFT', 'NVDA', 'GOOGL', 'TSLA'] } = useQuery(supportedSymbolsQuery);
 
   const {
     chartData,
@@ -228,13 +219,12 @@ const Trading: React.FC = () => {
 
             <div className="mb-4">
               <label htmlFor={`${id}-quantity`} className="block text-sm font-medium text-tx-1 mb-2">수량</label>
-              <input
+              <NumberInput
                 id={`${id}-quantity`}
-                type="number"
                 value={quantity}
-                onChange={(e) => setQuantity(e.target.value)}
+                onChange={setQuantity}
+                showKoreanHint={false}
                 className="w-full border border-line-strong rounded-md px-3 py-2 focus:ring-2 focus:ring-brand focus:border-brand"
-                min="1"
               />
 
             <TradingCapacityPanel

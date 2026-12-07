@@ -24,7 +24,7 @@ describe('DepositModal', () => {
     await userEvent.click(screen.getByRole('button', { name: '+₩10만' }))
     await userEvent.click(screen.getByRole('button', { name: '+₩10만' }))
 
-    expect(amountInput()).toHaveValue(200000)
+    expect(amountInput()).toHaveValue('200,000')
   })
 
   it('입금하면 금액을 넘기고 닫는다', async () => {
@@ -45,7 +45,7 @@ describe('DepositModal', () => {
 
     expect(onSubmit).toHaveBeenCalledWith(50000)
     expect(screen.getByRole('heading', { name: 'KRW 입금' })).toBeInTheDocument()
-    expect(amountInput()).toHaveValue(50000)
+    expect(amountInput()).toHaveValue('50,000')
     expect(onClose).not.toHaveBeenCalled()
   })
 })

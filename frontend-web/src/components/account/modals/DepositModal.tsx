@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { NumberInput } from '@/components/common/NumberInput';
 import { Modal } from '@/components/common/Modal';
 import { addAmount } from '@/utils/amount';
 import { notify } from '@/components/common/notify';
@@ -68,11 +69,10 @@ const DepositModal: React.FC<DepositModalProps> = ({
       <div className="space-y-4">
         <div>
           <label htmlFor="deposit-amount" className="block text-sm font-medium text-tx-1 mb-2">입금 금액 (KRW)</label>
-          <input
+          <NumberInput
             id="deposit-amount"
-            type="number"
             value={depositAmount}
-            onChange={(e) => setDepositAmount(e.target.value)}
+            onChange={setDepositAmount}
             placeholder="입금할 금액을 입력하세요"
             className="w-full border border-line-strong rounded-md px-3 py-2 focus:ring-2 focus:ring-brand focus:border-brand"
           />
