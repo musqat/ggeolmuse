@@ -40,3 +40,10 @@ async def test_answer_strips_markdown_but_keeps_bold():
 
 def test_strip_markdown_keeps_plain_text():
     assert strip_markdown("RSI 는 **중립**입니다") == "RSI 는 **중립**입니다"
+
+
+def test_rules_use_only_our_numbers():
+    # 사용자가 말한 숫자는 가정으로도 쓰지 않고, 자료에 없으면 확인할 수 없다고 한 뒤 방향만
+    assert "사용자가 말한 숫자" in ANSWER_RULES
+    assert "확인할 수 없습니다" in ANSWER_RULES
+    assert "앞 답의 숫자" in ANSWER_RULES

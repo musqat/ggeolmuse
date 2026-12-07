@@ -65,6 +65,7 @@ function renderModal() {
 async function openAndStart() {
   const view = renderModal()
   await userEvent.click(screen.getByRole('button', { name: '채팅 열기' }))
+  await userEvent.click(screen.getByRole('button', { name: '주식 검색' }))
   await userEvent.type(screen.getByPlaceholderText(SYMBOL_INPUT), 'aapl{Enter}')
   return view
 }
@@ -79,12 +80,25 @@ beforeEach(() => {
 })
 
 describe('AiChatModal', () => {
-  it('AI 종목 분석 대화 상자로 열려 입력 칸에 포커스, Esc 로 닫으면 연 단추로 포커스 복귀', async () => {
+  it('처음에는 입력 칸 대신 주식 검색 · 백테스트 추천 버튼을 보이고 추천은 아직 막아 둔다', async () => {
     renderModal()
     await userEvent.click(screen.getByRole('button', { name: '채팅 열기' }))
 
-    expect(screen.getByRole('dialog', { name: 'AI 종목 분석' })).toHaveAttribute('aria-modal', 'true')
+    expect(screen.queryByRole('textbox')).toBeNull()
+    expect(screen.getByRole('button', { name: '백테스트 추천' })).toBeDisabled()
+
+    await userEvent.click(screen.getByRole('button', { name: '주식 검색' }))
+
+    expect(screen.getByText('어떤 주식이 궁금하세요?')).toBeInTheDocument()
     expect(screen.getByRole('textbox', { name: '종목 코드' })).toHaveFocus()
+  })
+
+  it('AI 대화 상자로 열려 첫 버튼에 포커스, Esc 로 닫으면 연 단추로 포커스 복귀', async () => {
+    renderModal()
+    await userEvent.click(screen.getByRole('button', { name: '채팅 열기' }))
+
+    expect(screen.getByRole('dialog', { name: 'AI 대화' })).toHaveAttribute('aria-modal', 'true')
+    expect(screen.getByRole('button', { name: '주식 검색' })).toHaveFocus()
     await userEvent.keyboard('{Escape}')
 
     expect(screen.queryByRole('dialog')).toBeNull()
@@ -167,7 +181,7 @@ describe('AiChatModal', () => {
     expect(startConversation).not.toHaveBeenCalled()
   })
 
-  it('5시간이 지난 대화는 종목 입력부터 다시 묻는다', async () => {
+  it('5시간이 지난 대화는 처음 버튼부터 다시 보인다', async () => {
     localStorage.setItem('ggeolmuse_ai_chat', JSON.stringify({
       conversationId: 'c-AAPL', symbol: 'AAPL', name: 'Apple Inc.', turns: [{ role: 'ai', text: '이전 답' }],
       updatedAt: Date.now() - 6 * HOUR,
@@ -176,7 +190,7 @@ describe('AiChatModal', () => {
 
     await userEvent.click(screen.getByRole('button', { name: '채팅 열기' }))
 
-    expect(screen.getByPlaceholderText(SYMBOL_INPUT)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '주식 검색' })).toBeInTheDocument()
     expect(screen.queryByText('이전 답')).not.toBeInTheDocument()
   })
 
@@ -212,7 +226,7 @@ describe('AiChatModal', () => {
     auth.isAuthenticated = false
     view.rerender(tree())
 
-    expect(await screen.findByText('로그인하면 AI 종목 분석을 받아볼 수 있어요.')).toBeInTheDocument()
+    expect(await screen.findByText('로그인하면 AI 대화을 받아볼 수 있어요.')).toBeInTheDocument()
     expect(localStorage.getItem('ggeolmuse_ai_chat')).toBeNull()
   })
 
@@ -361,6 +375,7 @@ describe('AiChatModal', () => {
     startConversation.mockResolvedValueOnce(started('AAPL', 'Apple Inc.'))
     renderModal()
     await userEvent.click(screen.getByRole('button', { name: '채팅 열기' }))
+    await userEvent.click(screen.getByRole('button', { name: '주식 검색' }))
     expect(screen.getByPlaceholderText(SYMBOL_INPUT)).toHaveAttribute('maxlength', '16')
 
     await userEvent.type(screen.getByPlaceholderText(SYMBOL_INPUT), 'aapl{Enter}')

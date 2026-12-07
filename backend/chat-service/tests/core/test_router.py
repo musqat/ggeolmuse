@@ -66,3 +66,20 @@ async def test_previous_question_stays_out_of_system_message():
     system = model.chosen[0][0]
     assert system["role"] == "system"
     assert injected not in system["content"]
+
+
+async def test_advice_and_prediction_reasons_pass_through():
+    for reason in ("advice", "prediction"):
+        router, _ = _router(f'{{"skill": null, "reason": "{reason}"}}')
+        decision = await router.decide(CONVERSATION, "지금 사도 돼?")
+        assert (decision.skill, decision.reason) == (None, reason)
+
+
+async def test_prompt_blocks_only_advice_prediction_and_unrelated():
+    router, model = _router('{"skill": "trend"}')
+    await router.decide(CONVERSATION, "금리는 어때?")
+
+    system = model.chosen[0][0]["content"]
+    assert '"reason": "advice"' in system
+    assert '"reason": "prediction"' in system
+    assert "금리 · 환율" in system

@@ -51,7 +51,10 @@ const AiChatModal: React.FC<AiChatModalProps> = ({ onRequireLogin }) => {
   const [remaining, setRemaining] = useState<number | null>(null);
   const [error, setError] = useState('');
   const [expanded, setExpanded] = useState(false);
+  // 처음 버튼에서 주식 검색을 골랐는지(대화가 있으면 이미 고른 것)
+  const [stockChosen, setStockChosen] = useState(() => session !== null);
   const bodyRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
   const rootRef = useRef<HTMLDivElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
   const toastHostRef = useRef<HTMLDivElement>(null);
@@ -68,6 +71,7 @@ const AiChatModal: React.FC<AiChatModalProps> = ({ onRequireLogin }) => {
   useEffect(() => {
     if (!authLoading && !isAuthenticated) {
       setSession(null);
+      setStockChosen(false);
       setRemaining(null);
       setError('');
     }
@@ -87,6 +91,11 @@ const AiChatModal: React.FC<AiChatModalProps> = ({ onRequireLogin }) => {
       stale = true;
     };
   }, [isOpen, isAuthenticated, remaining]);
+
+  // 주식 검색을 고르면 종목 입력 칸으로
+  useEffect(() => {
+    if (stockChosen) inputRef.current?.focus();
+  }, [stockChosen]);
 
   // 새 메시지 시 맨 아래로 스크롤
   useEffect(() => {
@@ -158,6 +167,8 @@ const AiChatModal: React.FC<AiChatModalProps> = ({ onRequireLogin }) => {
 
   if (!isOpen) return null;
 
+  const showInput = session !== null || stockChosen;
+
   const handleSend = () => {
     const text = input;
     setInput('');
@@ -187,7 +198,7 @@ const AiChatModal: React.FC<AiChatModalProps> = ({ onRequireLogin }) => {
       >
         {/* 헤더 */}
         <div className="flex items-center justify-between p-4 border-b border-line">
-          <h2 id={titleId} className="font-bold text-tx-1">AI 종목 분석</h2>
+          <h2 id={titleId} className="font-bold text-tx-1">AI 대화</h2>
           <div className="flex items-center gap-1">
             <button
               onClick={() => setExpanded((v) => !v)}
@@ -223,7 +234,7 @@ const AiChatModal: React.FC<AiChatModalProps> = ({ onRequireLogin }) => {
         <div ref={bodyRef} className="flex-1 overflow-y-auto p-4 space-y-3">
           {!isAuthenticated ? (
             <div className="text-center py-10">
-              <p className="text-tx-2 mb-4">로그인하면 AI 종목 분석을 받아볼 수 있어요.</p>
+              <p className="text-tx-2 mb-4">로그인하면 AI 대화을 받아볼 수 있어요.</p>
               <button
                 onClick={onRequireLogin}
                 className="bg-brand text-brand-ink px-4 py-2 rounded-lg hover:bg-brand-dark"
@@ -231,15 +242,37 @@ const AiChatModal: React.FC<AiChatModalProps> = ({ onRequireLogin }) => {
                 로그인하기
               </button>
             </div>
+          ) : !showInput ? (
+            <div className="py-6 text-center">
+              <p className="text-tx-1 mb-4">무엇을 해 볼까요?</p>
+              <div className="flex justify-center gap-2">
+                <button
+                  onClick={() => setStockChosen(true)}
+                  data-autofocus
+                  className="bg-brand text-brand-ink px-4 py-2 rounded-lg hover:bg-brand-dark"
+                >
+                  주식 검색
+                </button>
+                <button
+                  disabled
+                  className="px-4 py-2 border border-line-strong text-tx-1 rounded-lg disabled:opacity-50"
+                >
+                  백테스트 추천
+                </button>
+              </div>
+              <p className="mt-2 text-xs text-tx-3">백테스트 추천은 준비 중입니다.</p>
+            </div>
           ) : !session || session.turns.length === 0 ? (
             <div className="text-xs text-tx-3 leading-relaxed">
+              {!session && <p className="text-sm text-tx-1 mb-2">어떤 주식이 궁금하세요?</p>}
               <p className="mb-2">
                 {session
-                  ? `${session.symbol}의 기술 지표, 주가 추이, 배당을 물어보세요.`
-                  : '종목을 정하면 그 종목의 기술 지표, 주가 추이, 배당을 물어볼 수 있습니다.'}
+                  ? `${session.symbol}의 지표 · 추이 · 배당, 회사 이야기, 금리 · 환율 같은 시장 이야기를 물어보세요.`
+                  : '종목을 정하면 그 종목 이야기와 금리 · 환율 같은 시장 이야기를 물어볼 수 있습니다.'}
               </p>
               <ul className="list-disc pl-4 space-y-1">
                 <li>한 번에 한 종목만 다룹니다 (예: AAPL)</li>
+                <li>사도 되는지 · 앞으로의 주가는 답하지 않습니다</li>
                 <li>투자 자문/권유가 아닙니다</li>
                 <li>실적·뉴스는 반영하지 않습니다</li>
                 <li>과거 데이터 기반이며 미래 수익을 보장하지 않습니다</li>
@@ -274,13 +307,14 @@ const AiChatModal: React.FC<AiChatModalProps> = ({ onRequireLogin }) => {
         </div>
 
         {/* 입력 */}
-        {isAuthenticated && (
+        {isAuthenticated && showInput && (
           <div className="p-3 border-t border-line">
             {remaining !== null && (
               <div className="text-xs text-tx-3 mb-2">오늘 남은 횟수: {remaining}회</div>
             )}
             <div className="flex gap-2">
               <input
+                ref={inputRef}
                 aria-label={session ? '질문' : '종목 코드'}
                 value={input}
                 onChange={(e) => setInput(e.target.value)}

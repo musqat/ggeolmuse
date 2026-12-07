@@ -12,6 +12,7 @@ import com.muscat.marketdata.config.security.SecurityConfig;
 import com.muscat.marketdata.domain.dto.DividendDto;
 import com.muscat.marketdata.domain.dto.OHLCPriceDto;
 import com.muscat.marketdata.domain.dto.StockPriceDto;
+import com.muscat.marketdata.domain.entity.FxRate;
 import com.muscat.marketdata.domain.service.CandleService;
 import com.muscat.marketdata.domain.service.DividendService;
 import com.muscat.marketdata.domain.service.FxRateService;
@@ -20,6 +21,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Optional;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -100,6 +102,17 @@ class InternalMarketContractTest {
     mockMvc.perform(get("/api/internal/market/dividend/AAPL").with(BACKTEST))
       .andExpect(status().isOk())
       .andExpect(content().json(contract("dividend.json"), JsonCompareMode.STRICT));
+  }
+
+  @Test
+  @DisplayName("최신 환율 응답은 fx.json 과 같다")
+  void fx() throws Exception {
+    given(fxRateService.getLatestRate()).willReturn(Optional.of(FxRate.builder()
+      .date(LocalDate.of(2026, 11, 30)).rate(new BigDecimal("1468.5")).currencyPair("USD/KRW").build()));
+
+    mockMvc.perform(get("/api/internal/market/fx/latest").with(BACKTEST))
+      .andExpect(status().isOk())
+      .andExpect(content().json(contract("fx.json"), JsonCompareMode.STRICT));
   }
 
   private static OHLCPriceDto candle(LocalDate date, String open, String high, String low, String close, long volume) {

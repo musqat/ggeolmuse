@@ -92,7 +92,7 @@ def test_ask_rejection_keeps_quota(env):
     conversation_id = env.start().json()["conversation_id"]
     body = env.ask(conversation_id, "날씨 어때?").json()
     assert (body["rejected"], body["remaining"]) == ("off_topic", 5)
-    assert body["answer"] == "AAPL의 지표, 주가 추이, 배당에 대해 물어봐 주세요."
+    assert body["answer"] == "AAPL 이야기나 금리 · 환율 같은 시장 이야기를 물어봐 주세요."
 
 
 def test_ask_unknown_conversation_is_404(env):

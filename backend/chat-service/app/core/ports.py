@@ -4,7 +4,7 @@ from __future__ import annotations
 from datetime import date
 from typing import Protocol
 
-from app.core.models import Bar, Completion, Conversation, Dividend, Quote, Turn
+from app.core.models import Bar, Completion, Conversation, Dividend, FxRate, Quote, Turn
 
 
 class MarketData(Protocol):
@@ -13,6 +13,8 @@ class MarketData(Protocol):
     async def bars(self, symbol: str, start: date, end: date) -> list[Bar]: ...
 
     async def dividends(self, symbol: str, start: date, end: date) -> list[Dividend]: ...
+
+    async def fx(self, day: date | None) -> FxRate | None: ...
 
 
 class LanguageModel(Protocol):

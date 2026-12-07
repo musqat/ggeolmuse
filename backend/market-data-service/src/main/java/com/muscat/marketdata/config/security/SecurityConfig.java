@@ -49,7 +49,7 @@ public class SecurityConfig {
       InternalRoute.of("/api/internal/market/price/**", BACKTEST_CALLER, CHAT_CALLER),
       InternalRoute.of("/api/internal/market/prices", TRADE_CALLER),
       InternalRoute.of("/api/internal/market/splits/**", TRADE_CALLER),
-      InternalRoute.of("/api/internal/market/fx/**", TRADE_CALLER, USER_CALLER, BACKTEST_CALLER));
+      InternalRoute.of("/api/internal/market/fx/**", TRADE_CALLER, USER_CALLER, BACKTEST_CALLER, CHAT_CALLER));
   }
 
   // 애플리케이션 포트(8083)의 공개 · 인증 경로
