@@ -5,7 +5,6 @@ import com.muscat.user.domain.user.dto.request.DeleteAccountRequestDto;
 import com.muscat.user.domain.user.dto.request.UpdateProfileRequestDto;
 import com.muscat.user.domain.user.dto.response.UserResponseDto;
 import com.muscat.user.domain.user.entity.User;
-import com.muscat.user.domain.user.mapper.UserMapper;
 import com.muscat.user.domain.user.service.UserService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -35,7 +34,6 @@ import org.springframework.web.bind.annotation.RestController;
 public class UserController {
 
   private final UserService userService;
-  private final UserMapper userMapper;
 
   @Operation(summary = "내 프로필 조회", description = "로그인한 사용자의 프로필 정보를 조회합니다")
   @ApiResponses(value = {
@@ -51,7 +49,7 @@ public class UserController {
     User user = userService.getOrCreateProfile(jwt.getSubject(), email, nickname(jwt, email),
       Boolean.TRUE.equals(jwt.getClaimAsBoolean("email_verified")));
 
-    UserResponseDto userDto = userMapper.toResponseDto(user);
+    UserResponseDto userDto = UserResponseDto.from(user);
 
     return ResponseEntity.ok(userDto);
   }
@@ -70,7 +68,7 @@ public class UserController {
 
     String keycloakId = jwt.getSubject();
     User updatedUser = userService.updateProfile(keycloakId, request);
-    UserResponseDto userDto = userMapper.toResponseDto(updatedUser);
+    UserResponseDto userDto = UserResponseDto.from(updatedUser);
 
     log.info("프로필 수정 완료: keycloakId={}", keycloakId);
     return ResponseEntity.ok(userDto);

@@ -6,6 +6,7 @@ import static com.muscat.user.common.enums.type.CurrencyType.USD;
 import com.muscat.commonlib.idempotency.IdempotencyKey;
 import com.muscat.user.common.enums.response.AccountResponse;
 import com.muscat.user.common.exception.AccountException;
+import com.muscat.user.config.security.AuthUtil;
 import com.muscat.user.domain.account.dto.request.CreateAccountRequestDto;
 import com.muscat.user.domain.account.dto.request.ExchangeRequestDto;
 import com.muscat.user.domain.account.dto.request.KrwDepositRequestDto;
@@ -15,8 +16,6 @@ import com.muscat.user.domain.account.dto.response.BalanceResponseDto;
 import com.muscat.user.domain.account.dto.response.ExchangeRateRangeDto;
 import com.muscat.user.domain.account.entity.Account;
 import com.muscat.user.domain.account.service.AccountService;
-import com.muscat.user.domain.user.mapper.UserMapper;
-import com.muscat.user.domain.user.service.AuthUtil;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
@@ -50,7 +49,6 @@ public class AccountController {
 
   private final AccountService accountService;
   private final AuthUtil authUtil;
-  private final UserMapper userMapper;
 
   @Operation(summary = "계좌 생성", description = "새로운 계좌를 생성합니다")
   @ApiResponses(value = {
@@ -68,7 +66,7 @@ public class AccountController {
 
     log.info("계좌 생성 요청: 사용자={}, 계좌명={}", userId, request.getAccountName());
 
-    AccountResponseDto accountDto = userMapper.toAccountResponseDto(account);
+    AccountResponseDto accountDto = AccountResponseDto.from(account);
     return ResponseEntity.status(201).body(accountDto);
   }
 
@@ -84,7 +82,7 @@ public class AccountController {
     Long userId = authUtil.requireUserId(jwt);
     List<Account> accounts = accountService.getUserAccounts(userId);
     List<AccountSummaryDto> accountDtos = accounts.stream()
-      .map(userMapper::toAccountSummaryDto)
+      .map(AccountSummaryDto::from)
       .toList();
 
     return ResponseEntity.ok(accountDtos);

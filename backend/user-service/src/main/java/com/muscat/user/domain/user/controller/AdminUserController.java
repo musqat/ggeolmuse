@@ -1,4 +1,4 @@
-package com.muscat.user.api.controller;
+package com.muscat.user.domain.user.controller;
 
 import com.muscat.commonlib.constants.CommonConstants;
 import com.muscat.user.common.enums.type.UserRole;

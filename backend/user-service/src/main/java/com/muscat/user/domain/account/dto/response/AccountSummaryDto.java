@@ -1,5 +1,6 @@
 package com.muscat.user.domain.account.dto.response;
 
+import com.muscat.user.domain.account.entity.Account;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
@@ -28,4 +29,15 @@ public record AccountSummaryDto(
   LocalDateTime createdAt     // 생성일
 ) {
 
+  public static AccountSummaryDto from(Account account) {
+    return new AccountSummaryDto(
+      account.getId(),
+      account.getAccountName(),
+      account.getAccountNumber(),
+      account.getCommissionRate(),
+      account.getBalanceUsd(),
+      account.getBalanceKrw(),
+      account.getCreatedAt()
+    );
+  }
 }

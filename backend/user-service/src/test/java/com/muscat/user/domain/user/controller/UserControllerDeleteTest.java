@@ -9,7 +9,6 @@ import com.muscat.user.common.enums.response.UserResponse;
 import com.muscat.user.common.exception.GlobalExceptionHandler;
 import com.muscat.user.common.exception.UserException;
 import com.muscat.user.domain.user.dto.request.DeleteAccountRequestDto;
-import com.muscat.user.domain.user.mapper.UserMapper;
 import com.muscat.user.domain.user.service.UserService;
 import java.time.Instant;
 import java.util.UUID;
@@ -36,8 +35,6 @@ class UserControllerDeleteTest {
   @Mock
   private UserService userService;
 
-  @Mock
-  private UserMapper userMapper;
 
   private MockMvc mockMvc;
 
@@ -46,7 +43,7 @@ class UserControllerDeleteTest {
 
   @BeforeEach
   void setUp() {
-    mockMvc = MockMvcBuilders.standaloneSetup(new UserController(userService, userMapper))
+    mockMvc = MockMvcBuilders.standaloneSetup(new UserController(userService))
       .setCustomArgumentResolvers(new AuthenticationPrincipalArgumentResolver())
       .setControllerAdvice(new GlobalExceptionHandler())
       .build();

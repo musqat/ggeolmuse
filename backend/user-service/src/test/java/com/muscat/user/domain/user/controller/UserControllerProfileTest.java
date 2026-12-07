@@ -2,12 +2,10 @@ package com.muscat.user.domain.user.controller;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.BDDMockito.given;
-import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 
 import com.muscat.user.domain.user.dto.response.UserResponseDto;
 import com.muscat.user.domain.user.entity.User;
-import com.muscat.user.domain.user.mapper.UserMapper;
 import com.muscat.user.domain.user.service.UserService;
 import java.time.Instant;
 import java.util.function.Consumer;
@@ -27,8 +25,6 @@ class UserControllerProfileTest {
   @Mock
   private UserService userService;
 
-  @Mock
-  private UserMapper userMapper;
 
   private UserController controller;
 
@@ -41,22 +37,20 @@ class UserControllerProfileTest {
 
   @BeforeEach
   void setUp() {
-    controller = new UserController(userService, userMapper);
+    controller = new UserController(userService);
   }
 
   @Test
   @DisplayName("토큰의 sub · email · 이름 · 이메일 인증 여부로 내 프로필을 찾거나 만든다")
   void getMyProfile_PassesSubjectEmailNickname() {
     User user = User.builder().email("g@example.local").build();
-    UserResponseDto dto = mock(UserResponseDto.class);
     given(userService.getOrCreateProfile("kc-1", "g@example.local", "구글 사용자", true)).willReturn(user);
-    given(userMapper.toResponseDto(user)).willReturn(dto);
 
     ResponseEntity<UserResponseDto> res =
       controller.getMyProfile(jwt(b -> b.claim("email", "g@example.local").claim("name", "구글 사용자")
         .claim("email_verified", true)));
 
-    assertThat(res.getBody()).isSameAs(dto);
+    assertThat(res.getBody().email()).isEqualTo("g@example.local");
   }
 
   @Test

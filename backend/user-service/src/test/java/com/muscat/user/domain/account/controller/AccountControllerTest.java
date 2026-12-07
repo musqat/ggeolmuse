@@ -19,17 +19,13 @@ import com.muscat.commonlib.idempotency.IdempotencyKey;
 import com.muscat.user.common.enums.response.AccountResponse;
 import com.muscat.user.common.exception.AccountException;
 import com.muscat.user.common.exception.GlobalExceptionHandler;
+import com.muscat.user.config.security.AuthUtil;
 import com.muscat.user.config.security.SecurityConfig;
-import com.muscat.user.domain.account.dto.response.AccountResponseDto;
-import com.muscat.user.domain.account.dto.response.AccountSummaryDto;
 import com.muscat.user.domain.account.dto.response.BalanceResponseDto;
 import com.muscat.user.domain.account.dto.response.ExchangeRateRangeDto;
 import com.muscat.user.domain.account.entity.Account;
 import com.muscat.user.domain.account.service.AccountService;
-import com.muscat.user.domain.user.mapper.UserMapper;
-import com.muscat.user.domain.user.service.AuthUtil;
 import java.math.BigDecimal;
-import java.time.LocalDateTime;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -64,8 +60,6 @@ class AccountControllerTest {
   @MockitoBean
   private AuthUtil authUtil;
 
-  @MockitoBean
-  private UserMapper userMapper;
 
   @BeforeEach
   void setUp() {
@@ -93,10 +87,9 @@ class AccountControllerTest {
   @Test
   @DisplayName("계좌 생성은 토큰의 사용자로 만들고 201 과 계좌 정보를 돌려준다")
   void createAccount_Created() throws Exception {
-    Account account = Account.builder().id(ACCOUNT_ID).build();
+    Account account = Account.builder().id(ACCOUNT_ID).accountName("연습").accountNumber("100-1")
+      .commissionRate(new BigDecimal("0.001")).balanceUsd(new BigDecimal("12.50")).balanceKrw(new BigDecimal("50000")).build();
     given(accountService.createAccount(eq(USER_ID), any())).willReturn(account);
-    given(userMapper.toAccountResponseDto(account)).willReturn(new AccountResponseDto(ACCOUNT_ID, "연습", "100-1",
-      LocalDateTime.of(2026, 10, 1, 9, 0), BigDecimal.ZERO, BigDecimal.ZERO, null, null, new BigDecimal("0.001"), null));
 
     mockMvc.perform(json(post(BASE), """
         {"accountName":"연습","commissionRate":0.001}
@@ -126,10 +119,9 @@ class AccountControllerTest {
   @Test
   @DisplayName("계좌 목록은 사용자의 계좌를 요약으로 돌려준다")
   void getUserAccounts_Ok() throws Exception {
-    Account account = Account.builder().id(ACCOUNT_ID).build();
+    Account account = Account.builder().id(ACCOUNT_ID).accountName("연습").accountNumber("100-1")
+      .commissionRate(new BigDecimal("0.001")).balanceUsd(new BigDecimal("12.50")).balanceKrw(new BigDecimal("50000")).build();
     given(accountService.getUserAccounts(USER_ID)).willReturn(List.of(account));
-    given(userMapper.toAccountSummaryDto(account)).willReturn(new AccountSummaryDto(ACCOUNT_ID, "연습", "100-1",
-      new BigDecimal("0.001"), new BigDecimal("12.50"), new BigDecimal("50000"), LocalDateTime.of(2026, 10, 1, 9, 0)));
 
     mockMvc.perform(get(BASE).with(jwt()))
       .andExpect(status().isOk())

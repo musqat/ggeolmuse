@@ -23,7 +23,6 @@ import com.muscat.user.domain.account.repository.AccountRepository;
 import com.muscat.user.domain.user.dto.response.TokenResponseDto;
 import com.muscat.user.domain.user.entity.PasswordResetToken;
 import com.muscat.user.domain.user.entity.User;
-import com.muscat.user.domain.user.mapper.UserMapper;
 import com.muscat.user.domain.user.repository.EmailTokenRepository;
 import com.muscat.user.domain.user.repository.UserRepository;
 import com.muscat.user.domain.user.service.KeycloakService;
@@ -65,8 +64,6 @@ class AuthServiceImplTest {
   @Mock
   private PasswordEncoder passwordEncoder;
 
-  @Mock
-  private UserMapper userMapper;
 
   @Mock
   private com.muscat.user.common.util.RateLimitService rateLimitService;
@@ -75,7 +72,7 @@ class AuthServiceImplTest {
   private com.muscat.user.domain.account.port.AccountEventPort accountEventPort;
 
   @Mock
-  private com.muscat.user.domain.user.service.UserDeletionCleaner userDeletionCleaner;
+  private com.muscat.user.domain.user.service.support.UserDeletionCleaner userDeletionCleaner;
 
   @org.mockito.Spy
   private org.springframework.transaction.support.TransactionTemplate transactionTemplate =

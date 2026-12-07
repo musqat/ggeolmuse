@@ -1,6 +1,5 @@
 package com.muscat.user.config.security;
 
-import com.muscat.user.domain.user.service.AuthUtil;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;

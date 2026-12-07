@@ -12,14 +12,13 @@ import com.muscat.user.domain.account.repository.AccountRepository;
 import com.muscat.user.domain.account.service.AccountService;
 import com.muscat.user.domain.user.dto.request.UpdateProfileRequestDto;
 import com.muscat.user.domain.user.entity.User;
-import com.muscat.user.domain.user.mapper.UserMapper;
 import com.muscat.user.domain.user.repository.EmailTokenRepository;
 import com.muscat.user.domain.user.repository.PasswordResetTokenRepository;
 import com.muscat.user.domain.user.repository.UserRepository;
 import com.muscat.user.domain.user.service.KeycloakService;
-import com.muscat.user.domain.user.service.UserDeletionCleaner;
 import com.muscat.user.domain.user.service.UserEmailService;
 import com.muscat.user.domain.user.service.UserService;
+import com.muscat.user.domain.user.service.support.UserDeletionCleaner;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
@@ -45,7 +44,6 @@ public class UserServiceImpl implements UserService {
   private final KeycloakService keycloakService;
   private final RevokedSubjects revokedSubjects;
   private final PasswordEncoder passwordEncoder;
-  private final UserMapper userMapper;
   private final AccountEventPort accountEventPort;
   private final TransactionTemplate transactionTemplate;
   private final UserDeletionCleaner userDeletionCleaner;
@@ -81,7 +79,7 @@ public class UserServiceImpl implements UserService {
 
     try {
       User savedUser = Objects.requireNonNull(transactionTemplate.execute(status -> {
-        User user = userMapper.createLocalUser(email, nickname, keycloakId);
+        User user = User.createLocal(email, nickname, keycloakId);
         user.changePassword(passwordEncoder.encode(password));
         User saved = userRepository.save(user);
         userEmailService.issueVerificationToken(saved);
@@ -128,7 +126,7 @@ public class UserServiceImpl implements UserService {
       throw new UserException(UserResponse.EMAIL_ALREADY_EXISTS);
     }
 
-    User user = userMapper.createLocalUser(email, availableNickname(nickname), keycloakId);
+    User user = User.createLocal(email, availableNickname(nickname), keycloakId);
     // email_verified 클레임이 참일 때만 인증 상태(비밀번호는 비워 둠)
     if (emailVerified) {
       user.verifyEmail();

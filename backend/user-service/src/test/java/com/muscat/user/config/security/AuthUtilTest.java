@@ -1,4 +1,4 @@
-package com.muscat.user.domain.user.service;
+package com.muscat.user.config.security;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -20,13 +20,12 @@ import java.util.function.Consumer;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.security.oauth2.jwt.Jwt;
-import org.springframework.security.oauth2.jwt.JwtDecoder;
 
 @DisplayName("토큰 · Keycloak ID 로 사용자 id 찾기")
 class AuthUtilTest {
 
   private final UserRepository userRepository = mock(UserRepository.class);
-  private final AuthUtil authUtil = new AuthUtil(userRepository, mock(JwtDecoder.class));
+  private final AuthUtil authUtil = new AuthUtil(userRepository);
 
   private static Jwt jwt(Consumer<Jwt.Builder> claims) {
     Jwt.Builder builder = Jwt.withTokenValue("t").header("alg", "none").subject("kc-1")

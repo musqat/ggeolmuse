@@ -2,7 +2,7 @@ package com.muscat.user.common.validation;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.muscat.user.api.controller.AdminUserController;
+import com.muscat.user.domain.user.controller.AdminUserController;
 import com.muscat.user.domain.user.dto.request.ChangePasswordRequestDto;
 import com.muscat.user.domain.user.dto.request.RegisterRequestDto;
 import com.muscat.user.domain.user.dto.request.ResetPasswordRequestDto;

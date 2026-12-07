@@ -10,7 +10,6 @@ import com.muscat.user.common.enums.type.UserRole;
 import com.muscat.user.common.exception.UserException;
 import com.muscat.user.domain.user.entity.User;
 import com.muscat.user.domain.user.repository.UserRepository;
-import com.muscat.user.domain.user.service.AuthUtil;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
@@ -22,14 +21,13 @@ import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.oauth2.jwt.Jwt;
-import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
 
 @DisplayName("관리자 API 들이기")
 class AdminAccessConfigTest {
 
   private final UserRepository userRepository = mock(UserRepository.class);
-  private final AdminAccessConfig config = new AdminAccessConfig(new AuthUtil(userRepository, mock(JwtDecoder.class)));
+  private final AdminAccessConfig config = new AdminAccessConfig(new AuthUtil(userRepository));
 
   @AfterEach
   void clearContext() {

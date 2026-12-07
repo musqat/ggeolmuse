@@ -1,6 +1,7 @@
 package com.muscat.user.domain.user.dto.response;
 
 import com.muscat.user.common.enums.type.UserRole;
+import com.muscat.user.domain.user.entity.User;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.time.LocalDateTime;
 
@@ -32,4 +33,16 @@ public record UserResponseDto(
   boolean hasPassword
 ) {
 
+  public static UserResponseDto from(User user) {
+    return new UserResponseDto(
+      user.getId(),
+      user.getEmail(),
+      user.getNickname(),
+      user.getRole(),
+      user.getCreatedAt(),
+      user.getProvider().toString(),
+      user.isEmailVerified(),
+      user.getPasswordHash() != null
+    );
+  }
 }

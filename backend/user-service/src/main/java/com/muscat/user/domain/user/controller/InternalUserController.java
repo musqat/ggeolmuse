@@ -1,7 +1,7 @@
 package com.muscat.user.domain.user.controller;
 
+import com.muscat.user.config.security.AuthUtil;
 import com.muscat.user.domain.user.dto.response.AdminRoleResponseDto;
-import com.muscat.user.domain.user.service.AuthUtil;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;

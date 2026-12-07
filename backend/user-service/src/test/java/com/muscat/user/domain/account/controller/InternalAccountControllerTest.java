@@ -12,10 +12,10 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.muscat.commonlib.security.ServiceSecurity;
 import com.muscat.user.common.exception.GlobalExceptionHandler;
+import com.muscat.user.config.security.AuthUtil;
 import com.muscat.user.config.security.SecurityConfig;
 import com.muscat.user.domain.account.dto.response.ExchangeRecordDto;
 import com.muscat.user.domain.account.service.AccountHistoryService;
-import com.muscat.user.domain.user.service.AuthUtil;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;

@@ -1,4 +1,4 @@
-package com.muscat.user.domain.account.service;
+package com.muscat.user.domain.account.service.support;
 
 import com.muscat.commonlib.idempotency.ExpiredIdempotencyKeys;
 import com.muscat.user.domain.account.repository.IdempotencyRecordRepository;

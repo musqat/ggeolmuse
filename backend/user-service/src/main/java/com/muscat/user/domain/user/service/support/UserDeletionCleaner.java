@@ -1,8 +1,9 @@
-package com.muscat.user.domain.user.service;
+package com.muscat.user.domain.user.service.support;
 
 import com.muscat.user.domain.user.entity.UserDeletion;
 import com.muscat.user.domain.user.port.UserEventPort;
 import com.muscat.user.domain.user.repository.UserDeletionRepository;
+import com.muscat.user.domain.user.service.KeycloakService;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.LocalDateTime;
@@ -72,17 +73,19 @@ public class UserDeletionCleaner {
     }
   }
 
-  // 남은 단계 다시 하기(바로 정리 중인 칸은 건너뜀) · 끝난 지 하루 지난 기록 지우기
+  // 남은 단계 다시 하기(바로 정리 중인 칸은 건너뜀, 잠근 뒤 기록을 다시 읽어 그사이 끝난 것은 건너뜀) · 끝난 지 하루 지난 기록 지우기
   @Scheduled(fixedDelayString = "PT1M", initialDelayString = "PT1M")
   @SchedulerLock(name = LOCK_NAME, lockAtMostFor = "5m", lockAtLeastFor = "10s")
   public void retryPending() {
-    for (UserDeletion deletion : userDeletionRepository.findByEventPublishedAtIsNullOrKeycloakDeletedAtIsNull()) {
-      Optional<SimpleLock> lock = lockUser(deletion.getKeycloakId());
+    for (UserDeletion pending : userDeletionRepository.findByEventPublishedAtIsNullOrKeycloakDeletedAtIsNull()) {
+      Optional<SimpleLock> lock = lockUser(pending.getKeycloakId());
       if (lock.isEmpty()) {
         continue;
       }
       try {
-        process(deletion);
+        userDeletionRepository.findById(pending.getKeycloakId())
+          .filter(deletion -> !deletion.isDone())
+          .ifPresent(this::process);
       } finally {
         lock.get().unlock();
       }

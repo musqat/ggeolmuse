@@ -1,4 +1,4 @@
-package com.muscat.user.domain.user.service;
+package com.muscat.user.domain.user.service.support;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
@@ -12,6 +12,7 @@ import static org.mockito.Mockito.verify;
 import com.muscat.user.domain.user.entity.UserDeletion;
 import com.muscat.user.domain.user.port.UserEventPort;
 import com.muscat.user.domain.user.repository.UserDeletionRepository;
+import com.muscat.user.domain.user.service.KeycloakService;
 import java.time.Clock;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
@@ -98,6 +99,7 @@ class UserDeletionCleanerTest {
     UserDeletion published = UserDeletion.of("kc-1", NOW.minusHours(1));
     published.markEventPublished(NOW.minusHours(1));
     given(repository.findByEventPublishedAtIsNullOrKeycloakDeletedAtIsNull()).willReturn(List.of(published));
+    given(repository.findById("kc-1")).willReturn(Optional.of(published));
 
     cleaner.retryPending();
 
@@ -105,5 +107,21 @@ class UserDeletionCleanerTest {
     verify(keycloakService).deleteUser("kc-1");
     assertThat(published.isDone()).isTrue();
     verify(repository).deleteByEventPublishedAtIsNotNullAndKeycloakDeletedAtBefore(NOW.minusDays(1));
+  }
+
+  @Test
+  @DisplayName("다시 정리는 잠금을 잡은 뒤 기록을 다시 읽어, 그사이 바로 정리가 끝낸 탈퇴는 다시 하지 않는다")
+  void retryPending_SkipsDeletionFinishedWhileWaiting() {
+    UserDeletion stale = UserDeletion.of("kc-1", NOW.minusMinutes(1));
+    UserDeletion done = UserDeletion.of("kc-1", NOW.minusMinutes(1));
+    done.markEventPublished(NOW);
+    done.markKeycloakDeleted(NOW);
+    given(repository.findByEventPublishedAtIsNullOrKeycloakDeletedAtIsNull()).willReturn(List.of(stale));
+    given(repository.findById("kc-1")).willReturn(Optional.of(done));
+
+    cleaner.retryPending();
+
+    verify(producer, never()).publishUserDeleted(any());
+    verify(keycloakService, never()).deleteUser(any());
   }
 }

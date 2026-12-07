@@ -1,4 +1,4 @@
-package com.muscat.user.domain.user.service;
+package com.muscat.user.domain.user.service.support;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
@@ -11,6 +11,7 @@ import com.muscat.user.config.ShedLockConfig;
 import com.muscat.user.domain.user.entity.UserDeletion;
 import com.muscat.user.domain.user.port.UserEventPort;
 import com.muscat.user.domain.user.repository.UserDeletionRepository;
+import com.muscat.user.domain.user.service.KeycloakService;
 import java.time.Clock;
 import java.time.LocalDateTime;
 import java.util.List;

@@ -1,4 +1,4 @@
-package com.muscat.user.domain.user.service;
+package com.muscat.user.config.security;
 
 
 import com.muscat.user.common.enums.response.UserResponse;
@@ -8,18 +8,15 @@ import com.muscat.user.common.exception.UserException;
 import com.muscat.user.domain.user.entity.User;
 import com.muscat.user.domain.user.repository.UserRepository;
 import org.springframework.security.oauth2.jwt.Jwt;
-import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.stereotype.Component;
 
 @Component
 public class AuthUtil {
 
   private final UserRepository userRepository;
-  private final JwtDecoder jwtDecoder;
 
-  public AuthUtil(UserRepository userRepository, JwtDecoder jwtDecoder) {
+  public AuthUtil(UserRepository userRepository) {
     this.userRepository = userRepository;
-    this.jwtDecoder = jwtDecoder;
   }
 
   // 토큰 sub(Keycloak ID)로 찾은 사용자 id

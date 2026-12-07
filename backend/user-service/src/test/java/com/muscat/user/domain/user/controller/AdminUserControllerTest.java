@@ -1,4 +1,4 @@
-package com.muscat.user.api.controller;
+package com.muscat.user.domain.user.controller;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
@@ -22,12 +22,12 @@ import com.muscat.user.common.enums.type.UserRole;
 import com.muscat.user.common.exception.GlobalExceptionHandler;
 import com.muscat.user.common.exception.UserException;
 import com.muscat.user.config.security.AdminAccessConfig;
+import com.muscat.user.config.security.AuthUtil;
 import com.muscat.user.config.security.SecurityConfig;
 import com.muscat.user.domain.account.entity.Account;
 import com.muscat.user.domain.account.entity.DividendSettlement;
 import com.muscat.user.domain.account.service.AccountService;
 import com.muscat.user.domain.user.entity.User;
-import com.muscat.user.domain.user.service.AuthUtil;
 import com.muscat.user.domain.user.service.UserAdminService;
 import com.muscat.user.domain.user.service.UserEmailService;
 import com.muscat.user.domain.user.service.UserService;

@@ -1,4 +1,4 @@
-package com.muscat.user.domain.account.service;
+package com.muscat.user.domain.account.service.support;
 
 import com.muscat.commonlib.idempotency.IdempotencyKey;
 import com.muscat.user.common.enums.response.AccountResponse;
