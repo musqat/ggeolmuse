@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter } from 'react-router-dom'
 import Backtest from './Backtest'
+import { settingsFromRequest } from '@components/backtest/history/requestSettings'
 import { backtestApi, stockApi } from '../services/api'
 import { saveLocalBacktestHistory } from '../utils/localBacktestHistory'
 import { dismissToast, notify, readToasts } from '@/components/common/notify'
@@ -1980,5 +1981,28 @@ describe('Backtest 페이지 직전 설정 · 설정 초기화', () => {
     expect(await screen.findByText('결과: dca')).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: '설정 초기화' }))
     expect(screen.queryByText('결과: dca')).toBeNull()
+  })
+})
+
+describe('Backtest 페이지 기록 설정 불러오기', () => {
+  it('기록에서 넘긴 설정으로 모드 · 값을 채우고, 실행하면 기록과 같은 요청을 보낸다', async () => {
+    const request = {
+      symbol: 'MSFT', startDate: '2024-01-02', endDate: '2024-06-28', investmentAmount: 3000000, shortWindow: 10, longWindow: 50,
+      executionTiming: 'NEXT_DAY_OPEN', ...common, reinvestDividends: false,
+    }
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    render(
+      <QueryClientProvider client={client}>
+        <MemoryRouter initialEntries={[{ pathname: '/backtest', state: { settings: settingsFromRequest('MA_CROSS', JSON.stringify(request)) } }]}>
+          <Backtest />
+          <Notifications />
+        </MemoryRouter>
+      </QueryClientProvider>
+    )
+
+    expect(await screen.findByText('기록의 설정을 불러옴')).toBeInTheDocument()
+    expect(modes().getByRole('radio', { name: '이동평균 교차' })).toHaveAttribute('aria-checked', 'true')
+    await runBacktest()
+    expect(backtestApi.runMaCrossStrategy).toHaveBeenCalledWith(request)
   })
 })

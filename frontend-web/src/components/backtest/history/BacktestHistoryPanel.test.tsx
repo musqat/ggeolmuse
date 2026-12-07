@@ -1,5 +1,6 @@
 import { describe, it, expect, vi } from 'vitest'
 import { render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { BacktestHistoryPanel } from './BacktestHistoryPanel'
 
 function renderPanel(overrides = {}) {
@@ -204,5 +205,24 @@ describe('BacktestHistoryPanel', () => {
     expect(screen.queryByText('적립식')).toBeNull()
     expect(screen.getByText('SPY,QQQ')).toBeInTheDocument()
     expect(screen.getByText('(2020-01-01 ~ 2024-12-31)')).toBeInTheDocument()
+  })
+
+  it('모드가 남은 기록은 설정 불러오기로 되돌린 설정을 넘기고, 모드가 없는 옛 기록에는 단추가 없다', async () => {
+    const record = (backtestId: string, backtestMode: string | undefined) => ({
+      backtestId,
+      userId: 'u',
+      backtestType: 'STRATEGY_SIMULATION' as const,
+      backtestMode,
+      requestParams: JSON.stringify({ symbol: 'AAPL', startDate: '2024-01-02', endDate: '2024-06-28', investmentAmount: 3000000, shortWindow: 10, longWindow: 50 }),
+      fxRateMode: 'auto' as const,
+      createdAt: '2026-10-23T09:00:00',
+    })
+    const onLoadSettings = vi.fn()
+    renderPanel({ historyData: [record('1', 'MA_CROSS'), record('2', undefined)], historyTotalPages: 1, onLoadSettings })
+
+    const buttons = screen.getAllByRole('button', { name: '설정 불러오기' })
+    expect(buttons).toHaveLength(1)
+    await userEvent.click(buttons[0])
+    expect(onLoadSettings).toHaveBeenCalledWith(expect.objectContaining({ mode: 'ma-cross', symbol: 'AAPL' }))
   })
 })

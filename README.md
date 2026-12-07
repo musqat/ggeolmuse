@@ -175,7 +175,7 @@ trade · market-data 엔티티는 공개 setter 없이 의도 메서드로만 �
 
 ## 테스트
 
-백엔드 **3,230 개**, 프론트 **1,797 개**, E2E **72 개**.
+백엔드 **3,230 개**, 프론트 **1,808 개**, E2E **72 개**.
 
 | 서비스 | 테스트 |
 |---|---|
@@ -188,7 +188,7 @@ trade · market-data 엔티티는 공개 setter 없이 의도 메서드로만 �
 | ggeolmuse-common | 100 |
 | messaging | 52 |
 | chat-service | 193 |
-| frontend-web | 1,797 |
+| frontend-web | 1,808 |
 | E2E (Playwright) | 72 |
 
 저장소 테스트는 Flyway 로 만든 Postgres 컨테이너에서 돌아서 로컬 `mvn test` 에도 Docker 가 필요하다. 체결 수량 · 가격 · 보유 수량 · 원화 잔액 같은
