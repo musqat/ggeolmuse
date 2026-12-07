@@ -8,10 +8,11 @@ import { ChartHeader } from '../components/charts/stock/ChartHeader';
 import { ChartPeriodBar } from '../components/charts/stock/ChartPeriodBar';
 import { useChartRange } from '../components/charts/stock/useChartRange';
 import { priceSummary } from '../components/charts/stock/priceSummary';
-import { convertOHLCToCandlestick, type CandlestickChartData } from '../types/ohlc';
+import { type CandlestickChartData } from '../types/ohlc';
 import { useAiChat } from '../hooks/useAiChat';
 import { Spinner } from '../components/common/Spinner';
 import { staleTimes } from '@services/queryKeys';
+import { ohlcCandlesQuery, supportedSymbolsQuery } from '../hooks/stockQueries';
 
 // 데이터가 없을 때 넘기는 빈 배열(렌더마다 새 배열이 되지 않게 하나)
 const NO_CANDLES: CandlestickChartData[] = [];
@@ -33,16 +34,7 @@ const Charts: React.FC = () => {
     useChartRange();
   const ready = range.status === 'ready' ? range : null;
 
-  const { data: supportedSymbols = ['AAPL', 'MSFT', 'NVDA', 'GOOGL', 'TSLA'] } = useQuery({
-    queryKey: ['stock', 'symbols'],
-    queryFn: async () => {
-      const response = await stockApi.getAllSymbols();
-      const symbols = (Array.isArray(response.data) ? response.data : [])
-        .map((a) => String(a.symbol).toUpperCase());
-      return symbols;
-    },
-    staleTime: staleTimes.reference,
-  });
+  const { data: supportedSymbols = ['AAPL', 'MSFT', 'NVDA', 'GOOGL', 'TSLA'] } = useQuery(supportedSymbolsQuery);
 
   // 차트 데이터(받은 배열을 그대로 넘겨 렌더마다 다시 그리지 않음)
   const {
@@ -50,14 +42,8 @@ const Charts: React.FC = () => {
     isLoading: loading,
     error: apiError
   } = useQuery({
-    queryKey: ['stock', 'ohlc', symbol, ready?.startDate, ready?.endDate],
-    queryFn: async () => {
-      // enabled 가 막아 여기서는 symbol · 기간이 늘 있음
-      const response = await stockApi.getOHLCData(symbol!, ready!.startDate, ready!.endDate);
-      return convertOHLCToCandlestick(response.data || []);
-    },
+    ...ohlcCandlesQuery(symbol ?? '', ready?.startDate ?? '', ready?.endDate ?? ''),
     enabled: !!symbol && !!ready,
-    staleTime: staleTimes.chart,
     // 같은 종목에서 기간만 바꾸면 새 데이터까지 이전 차트 유지(켜 둔 지표가 남음)
     placeholderData: (previous, previousQuery) =>
       previousQuery?.queryKey[2] === symbol ? previous : undefined,
