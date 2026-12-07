@@ -124,9 +124,9 @@ func TestTemplate(t *testing.T) {
 	}
 	// 요약에 닫히지 않은 <!-- 를 적어도 칸 주석의 --> 와 이어지지 않음
 	edited := strings.Replace(strings.ReplaceAll(string(raw), "\r\n", "\n"), "## 요약\n", "## 요약\n - 줄 끝 `<!--` 는 버전 아님\n", 1)
-	all, _, err := parsePicks(strings.ReplaceAll(edited, "- [ ] ", "- [x] "))
-	if err != nil {
-		t.Fatalf("모두 체크: %v", err)
+	all, _, force, err := parsePicksForce(strings.ReplaceAll(edited, "- [ ] ", "- [x] "))
+	if err != nil || !force {
+		t.Fatalf("모두 체크: 강제 %v · 오류 %v", force, err)
 	}
 	if got := slices.Sorted(maps.Keys(all)); !slices.Equal(got, slices.Sorted(slices.Values(services))) {
 		t.Fatalf("칸의 서비스 %v, 기대 %v", got, services)
@@ -204,5 +204,21 @@ func TestWantsRelease(t *testing.T) {
 				t.Fatalf("릴리스 %t, 기대 %t", got, c.want)
 			}
 		})
+	}
+}
+
+// 빌드할 서비스 칸의 "바뀌지 않아도 다시 빌드" 체크는 서비스가 아니라 강제 선택
+func TestParsePicksForce(t *testing.T) {
+	body := "## 빌드할 서비스\n- [x] user-service 3.1.0\n- [x] 바뀌지 않아도 다시 빌드(버전을 한꺼번에 맞출 때)\n"
+	picks, found, force, err := parsePicksForce(body)
+	if err != nil || !found || !force || !maps.Equal(picks, map[string]string{"user-service": "3.1.0"}) {
+		t.Fatalf("고른 서비스 %v · 칸 %v · 강제 %v · 오류 %v", picks, found, force, err)
+	}
+	_, _, force, err = parsePicksForce(strings.Replace(body, "- [x] 바뀌지", "- [ ] 바뀌지", 1))
+	if err != nil || force {
+		t.Fatalf("체크 안 한 강제 칸: 강제 %v · 오류 %v", force, err)
+	}
+	if wantsRelease("## 빌드할 서비스\n- [x] 바뀌지 않아도 다시 빌드\n") {
+		t.Fatal("서비스 없이 강제만 체크했는데 릴리스함")
 	}
 }

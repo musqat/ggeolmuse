@@ -28,3 +28,4 @@
 - [ ] backtest-service
 - [ ] chat-service
 - [ ] frontend-web
+- [ ] 전체 다시 빌드

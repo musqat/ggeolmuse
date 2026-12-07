@@ -1,6 +1,6 @@
 name: 릴리스
 
-# master push 의 CI(검사 · E2E)가 끝에서 부르면 머지한 PR 의 빌드할 서비스 칸에서 체크한 서비스(수동 실행은 입력한 서비스) 가운데 운영 배포 이후 바뀐 것만 빌드 · 푸시하고 운영 태그를 커밋(ArgoCD 반영), 끝에 롤아웃 · 스모크 요청 확인
+# master push 의 CI(검사 · E2E)가 끝에서 부르면 머지한 PR 의 빌드할 서비스 칸에서 체크한 서비스(수동 실행은 입력한 서비스) 가운데 운영 배포 이후 바뀐 것만(강제 칸을 체크하거나 수동 실행에서 켜면 바뀌지 않아도) 빌드 · 푸시하고 운영 태그를 커밋(ArgoCD 반영), 끝에 롤아웃 · 스모크 요청 확인
 on:
   workflow_call:
     inputs:
@@ -47,6 +47,7 @@ jobs:
       services: ${{ steps.plan.outputs.services || '[]' }}
       tags: ${{ steps.plan.outputs.tags || '{}' }}
       sha: ${{ steps.plan.outputs.sha }}
+      force: ${{ steps.plan.outputs.force || 'false' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -112,7 +113,7 @@ jobs:
           HELD: ${{ steps.plan.outputs.held }}
           UNCHANGED: ${{ steps.plan.outputs.unchanged }}
           PR: ${{ inputs.pr }}
-          FORCE: ${{ inputs.force }}
+          FORCE: ${{ steps.plan.outputs.force }}
         run: |
           # JSON 목록 · 객체를 쉼표 목록으로(비면 없음)
           plain() { local v; v=$(printf '%s' "$1" | tr -d '[]{}"' | sed 's/:/ /g; s/,/, /g'); printf '%s' "${v:-없음}"; }
@@ -242,7 +243,7 @@ jobs:
       TAGS: ${{ needs.plan.outputs.tags }}
       SERVICES: ${{ needs.plan.outputs.services }}
       PR: ${{ inputs.pr }}
-      FORCE: ${{ inputs.force }}
+      FORCE: ${{ needs.plan.outputs.force }}
     # 푸시한 태그 커밋과 태그를 바꾼 서비스(바꿀 서비스가 없으면 빈 값)
     outputs:
       commit: ${{ steps.tag.outputs.commit }}

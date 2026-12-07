@@ -60,16 +60,17 @@ func main() {
 	}
 	if *body != "" || picksSet {
 		var picks map[string]string
+		bodyForce := false
 		var err error
 		if *body != "" {
-			picks, err = readBody(*body, os.Stderr)
+			picks, bodyForce, err = readBody(*body, os.Stderr)
 		} else {
 			picks, err = parseList(*list)
 		}
 		if err != nil {
 			fail(err)
 		}
-		p, err := planPicksFromGit(*head, *rev, picks, *force)
+		p, err := planPicksFromGit(*head, *rev, picks, *force || bodyForce)
 		if err != nil {
 			fail(err)
 		}

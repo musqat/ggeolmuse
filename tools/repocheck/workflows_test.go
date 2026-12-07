@@ -332,6 +332,9 @@ func TestManualReleaseForceReachesBothPlans(t *testing.T) {
 		}
 	}
 	mustContain(t, "release.yml deploy", stepRun(t, wf, "deploy", "운영 태그 커밋"), `-tags "$TAGS" "${force_flag[@]}"`)
+	// PR 본문의 강제 체크도 계획 잡 출력으로 배포 직전 다시 고르기에 넘김
+	mustContain(t, "release.yml plan 출력", job(t, wf, "plan"), "force: ${{ steps.plan.outputs.force")
+	mustContain(t, "release.yml deploy 환경", job(t, wf, "deploy"), "FORCE: ${{ needs.plan.outputs.force }}")
 
 	summary := filepath.Join(t.TempDir(), "summary.md")
 	cmd := exec.Command("bash", "--noprofile", "--norc", "-e", "-o", "pipefail", "-c", stepRun(t, wf, "plan", "릴리스 계획 요약"))

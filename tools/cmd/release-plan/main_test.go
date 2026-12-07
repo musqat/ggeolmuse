@@ -182,8 +182,8 @@ func TestPlanPicksForce(t *testing.T) {
 		tags: map[string]string{"user-service": "1.8.0", "frontend-web": "1.8.0"},
 		held: []string{"chat-service"}, unchanged: []string{"trade-service"}}
 	if !slices.Equal(got.services, want.services) || !maps.Equal(got.tags, want.tags) ||
-		!slices.Equal(got.held, want.held) || !slices.Equal(got.unchanged, want.unchanged) {
-		t.Fatalf("계획 %+v, 기대 %+v", got, want)
+		!slices.Equal(got.held, want.held) || !slices.Equal(got.unchanged, want.unchanged) || !got.force {
+		t.Fatalf("계획 %+v, 기대 %+v(강제)", got, want)
 	}
 	if _, err := planPicks(entries, "0123456789abcdef", repo, map[string]string{"frontend-web": "1.7.0"}, true); err == nil {
 		t.Fatal("강제여도 이전 최고 버전 이하인데 오류 없음")
@@ -216,7 +216,7 @@ func TestWritePlanEmpty(t *testing.T) {
 	}
 	var out strings.Builder
 	writePlan(&out, p)
-	want := "services=[]\ntags={}\nheld=[\"user-service\",\"chat-service\"]\nunchanged=[]\n"
+	want := "services=[]\ntags={}\nheld=[\"user-service\",\"chat-service\"]\nunchanged=[]\nforce=false\n"
 	if out.String() != want {
 		t.Fatalf("출력 %q, 기대 %q", out.String(), want)
 	}
@@ -226,12 +226,13 @@ func TestWritePlan(t *testing.T) {
 	var out strings.Builder
 	writePlan(&out, releasePlan{
 		services: []string{"user-service", "frontend-web"}, tags: map[string]string{"user-service": "1.8.0", "frontend-web": "0123456"},
-		held: []string{"chat-service"}, unchanged: []string{},
+		held: []string{"chat-service"}, unchanged: []string{}, force: true,
 	})
 	want := "services=[\"user-service\",\"frontend-web\"]\n" +
 		"tags={\"frontend-web\":\"0123456\",\"user-service\":\"1.8.0\"}\n" +
 		"held=[\"chat-service\"]\n" +
-		"unchanged=[]\n"
+		"unchanged=[]\n" +
+		"force=true\n"
 	if out.String() != want {
 		t.Fatalf("출력 %q, 기대 %q", out.String(), want)
 	}
@@ -389,13 +390,13 @@ func TestGitRepo(t *testing.T) {
 	// 본문 파일로 고른 계획: 운영 커밋(built) 뒤의 user-service 변경 · 칸 없는 본문은 안내만
 	t.Chdir(dir)
 	pickBody := filepath.Join(t.TempDir(), "pick.md")
-	if err := os.WriteFile(pickBody, []byte("## 빌드할 서비스\n- [x] user-service\n"), 0o644); err != nil {
+	if err := os.WriteFile(pickBody, []byte("## 빌드할 서비스\n- [x] user-service\n- [x] 바뀌지 않아도 다시 빌드\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	var notes strings.Builder
-	picks, err := readBody(pickBody, &notes)
-	if err != nil {
-		t.Fatal(err)
+	picks, force, err := readBody(pickBody, &notes)
+	if err != nil || !force {
+		t.Fatalf("본문의 강제 체크 %v, %v", force, err)
 	}
 	p, err := planPicksFromGit("HEAD", "HEAD", picks, false)
 	if err != nil {
@@ -408,7 +409,7 @@ func TestGitRepo(t *testing.T) {
 	if err := os.WriteFile(oldBody, []byte("## 요약\n - 옛 PR\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	picks, err = readBody(oldBody, &notes)
+	picks, _, err = readBody(oldBody, &notes)
 	if err != nil || len(picks) != 0 || !strings.Contains(notes.String(), "빌드할 서비스 칸 없음") {
 		t.Fatalf("칸 없는 본문 %v, %v, 안내 %q", picks, err, notes.String())
 	}

@@ -32,8 +32,28 @@ var versionPattern = regexp.MustCompile(`^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[
 // 운영 태그의 버전(앞자리 0 도 받음)
 var deployedVersion = regexp.MustCompile(`^[0-9]+\.[0-9]+\.[0-9]+$`)
 
+// 빌드할 서비스 칸에서 서비스 대신 강제 선택을 뜻하는 체크 칸 글(뒤에 설명을 붙여도 됨)
+const forceText = "바뀌지 않아도 다시 빌드"
+
 // parsePicks 는 빌드할 서비스 칸에서 체크한 서비스와 버전, 칸이 있었는지
 func parsePicks(body string) (map[string]string, bool, error) {
+	picks, found, _, err := parsePicksForce(body)
+	return picks, found, err
+}
+
+// parsePicksForce 는 parsePicks 와 같고 강제 칸을 체크했는지도 줌
+func parsePicksForce(body string) (map[string]string, bool, bool, error) {
+	picks, found, err := parseSection(body)
+	if err != nil {
+		return nil, false, false, err
+	}
+	_, force := picks[forceText]
+	delete(picks, forceText)
+	return picks, found, force, nil
+}
+
+// parseSection 은 빌드할 서비스 칸의 체크한 줄(강제 칸은 forceText 키로)
+func parseSection(body string) (map[string]string, bool, error) {
 	picks := map[string]string{}
 	found, inSection, inComment, inList, commentQuote, fenceTitle := false, false, false, false, false, false
 	fence, commentCol := "", 0
@@ -91,7 +111,10 @@ func parsePicks(body string) (map[string]string, bool, error) {
 			return nil, false, fmt.Errorf("체크 칸은 [x] 나 [ ] 만: %q", line)
 		}
 		svc, version := m[2], strings.TrimSpace(m[3])
-		if !slices.Contains(services, svc) {
+		if strings.HasPrefix(svc+" "+version, forceText) {
+			svc, version = forceText, ""
+		}
+		if svc != forceText && !slices.Contains(services, svc) {
 			return nil, false, fmt.Errorf("모르는 서비스 %q(쓸 수 있는 서비스: %s)", svc, strings.Join(services, " · "))
 		}
 		if version != "" && !versionPattern.MatchString(version) {
