@@ -1,6 +1,11 @@
 spring:
   application:
     name: user-service
+  # Redis 명령 · 연결 시간 제한
+  data:
+    redis:
+      timeout: 2s
+      connect-timeout: 1s
   # null primitive 칸은 기본값 · 응답 칸은 선언 순서
   jackson:
     deserialization:

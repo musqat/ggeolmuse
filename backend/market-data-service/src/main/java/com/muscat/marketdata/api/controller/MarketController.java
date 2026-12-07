@@ -27,6 +27,7 @@ import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.temporal.ChronoUnit;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -55,6 +56,9 @@ import org.springframework.web.bind.annotation.RestController;
 @RequiredArgsConstructor
 @Tag(name = "시장 데이터", description = "공개 시장 데이터 API - 주식 시세, OHLC 데이터, 배당 정보, 환율 조회 (인증 선택적)")
 public class MarketController {
+
+  // 여러 종목 기간 시세 한 번의 종목 수 × 일수 상한(한 종목은 100년 남짓)
+  private static final long MAX_SYMBOL_DAYS = 40_000;
 
   private final CandleService candleService;
   private final AssetService assetService;
@@ -287,6 +291,9 @@ public class MarketController {
     log.debug("다중 OHLC 조회 요청: symbols={}, startDate={}, endDate={}", symbols, startDate, endDate);
     if (startDate.isAfter(endDate)) {
       throw new MarketDataException(MarketDataResponse.INVALID_DATE_RANGE);
+    }
+    if (symbols.size() * (ChronoUnit.DAYS.between(startDate, endDate) + 1) > MAX_SYMBOL_DAYS) {
+      throw new MarketDataException(MarketDataResponse.OHLC_RANGE_TOO_LARGE);
     }
 
     List<OHLCPriceDto> result = candleService.getMultipleOHLCPrices(symbols, startDate, endDate);

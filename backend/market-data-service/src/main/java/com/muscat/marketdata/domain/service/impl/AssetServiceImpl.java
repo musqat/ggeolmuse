@@ -262,14 +262,8 @@ public class AssetServiceImpl implements AssetService {
     }
 
     Integer savedCount = transactionTemplate.execute(status -> {
-      // 기존 데이터와 중복 확인하여 저장
-      int saved = 0;
-      for (Candle candle : candles) {
-        if (!candleRepository.existsBySymbolAndDate(candle.getSymbol(), candle.getDate())) {
-          candleRepository.save(candle);
-          saved++;
-        }
-      }
+      // 없는 날만 한 번에 넣음
+      int saved = candleRepository.insertIgnoringExisting(candles);
 
       // 받은 최신 봉으로 최신 종가 · 날짜 갱신 (비활성 종목 포함)
       Asset asset = assetRepository.findById(upperSymbol)

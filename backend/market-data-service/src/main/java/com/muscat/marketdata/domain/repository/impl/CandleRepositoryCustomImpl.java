@@ -12,18 +12,55 @@ import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 import lombok.RequiredArgsConstructor;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 
 @Repository
 @RequiredArgsConstructor
 public class CandleRepositoryCustomImpl implements CandleRepositoryCustom {
 
+  private static final QCandle candle = QCandle.candle;
+  private static final QAsset asset = QAsset.asset;
+
+  // 이미 있는 (종목, 날짜, 통화) 행은 DB 가 건너뛰는 묶음 넣기
+  private static final String INSERT_IGNORING_EXISTING = """
+    INSERT INTO candle (symbol, date, currency, open, high, low, close, volume,
+                        adjusted_close, dividend_amount, split_coefficient)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    ON CONFLICT (symbol, date, currency) DO NOTHING
+    """;
+
+  // 한 번에 보내는 행 수
+  private static final int BATCH_SIZE = 500;
+
   private final JPAQueryFactory queryFactory;
+  private final JdbcTemplate jdbcTemplate;
 
   @PersistenceContext
   private EntityManager entityManager;
-  private static final QCandle candle = QCandle.candle;
-  private static final QAsset asset = QAsset.asset;
+
+  @Override
+  public int insertIgnoringExisting(List<Candle> candles) {
+    int inserted = 0;
+    for (int[] batch : jdbcTemplate.batchUpdate(INSERT_IGNORING_EXISTING, candles, BATCH_SIZE, (ps, c) -> {
+      ps.setString(1, c.getSymbol());
+      ps.setObject(2, c.getDate());
+      ps.setString(3, c.getCurrency());
+      ps.setBigDecimal(4, c.getOpen());
+      ps.setBigDecimal(5, c.getHigh());
+      ps.setBigDecimal(6, c.getLow());
+      ps.setBigDecimal(7, c.getClose());
+      ps.setObject(8, c.getVolume());
+      ps.setBigDecimal(9, c.getAdjustedClose());
+      ps.setBigDecimal(10, c.getDividendAmount());
+      ps.setBigDecimal(11, c.getSplitCoefficient());
+    })) {
+      for (int count : batch) {
+        inserted += Math.max(count, 0);
+      }
+    }
+    return inserted;
+  }
 
   @Override
   public List<Candle> findBySymbolsAndDateRange(List<String> symbols, LocalDate startDate, LocalDate endDate) {
