@@ -96,7 +96,7 @@ run "ci_plan_role" {
     condition = alltrue([
       for s in jsondecode(aws_iam_role_policy.ci_plan[0].policy).Statement : alltrue([
         for a in flatten([s.Action]) :
-        can(regex(":(Describe|Get|List)", a)) || a == "apigateway:GET"
+        can(regex(":(Describe|Get|List|View)", a)) || a == "apigateway:GET"
       ])
     ])
     error_message = "읽기 아닌 동작이 있음"

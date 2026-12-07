@@ -86,6 +86,8 @@ resource "aws_iam_role_policy" "ci_plan" {
           "logs:Describe*",
           "logs:ListTagsForResource",
           "logs:ListTagsLogGroup",
+          "budgets:ViewBudget",
+          "budgets:ListTagsForResource",
         ]
         Resource = "*"
       },
