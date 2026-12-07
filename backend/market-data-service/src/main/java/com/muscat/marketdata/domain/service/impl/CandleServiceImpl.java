@@ -158,22 +158,6 @@ public class CandleServiceImpl implements CandleService {
   }
 
   @Override
-  public List<OHLCPriceDto> getMultipleOHLCPrices(List<String> symbols, LocalDate startDate,
-                                                  LocalDate endDate) {
-    log.debug("다중 OHLC 조회 요청: symbols={}, startDate={}, endDate={}", symbols, startDate, endDate);
-
-    // 종목코드 대문자 변환 및 범위 조회
-    List<String> upperSymbols = symbols.stream().map(String::toUpperCase).toList();
-    List<Candle> candles = candleRepository.findBySymbolsAndDateRange(upperSymbols, startDate,
-      endDate);
-
-    List<OHLCPriceDto> result = toOhlc(candles);
-
-    log.debug("다중 OHLC 조회 성공: count={}", result.size());
-    return result;
-  }
-
-  @Override
   public Page<StockPriceDto> getAllStocksWithPrices(
     Pageable pageable,
     String direction,

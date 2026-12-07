@@ -17,9 +17,7 @@ import com.muscat.user.common.enums.response.UserResponse;
 import com.muscat.user.common.exception.GlobalExceptionHandler;
 import com.muscat.user.common.exception.UserException;
 import com.muscat.user.config.security.SecurityConfig;
-import com.muscat.user.domain.user.dto.response.UserResponseDto;
 import com.muscat.user.domain.user.entity.User;
-import com.muscat.user.domain.user.mapper.UserMapper;
 import com.muscat.user.domain.user.service.UserService;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -45,8 +43,6 @@ class UserControllerRequestTest {
   @MockitoBean
   private UserService userService;
 
-  @MockitoBean
-  private UserMapper userMapper;
 
   private static RequestPostProcessor me() {
     return jwt().jwt(j -> j.subject("kc-1").claim("email", "user@example.com"));
@@ -72,8 +68,6 @@ class UserControllerRequestTest {
   void updateProfile_UsesTokenSubject() throws Exception {
     User updated = User.builder().email("user@example.com").nickname("새이름").build();
     given(userService.updateProfile(eq("kc-1"), any())).willReturn(updated);
-    UserResponseDto dto = new UserResponseDto(1L, "user@example.com", "새이름", null, null, "LOCAL", true, true);
-    given(userMapper.toResponseDto(updated)).willReturn(dto);
 
     mockMvc.perform(json("/api/users/me", """
         {"nickname":"새이름"}

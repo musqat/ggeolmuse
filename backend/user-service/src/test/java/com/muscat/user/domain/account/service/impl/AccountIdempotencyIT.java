@@ -16,7 +16,7 @@ import com.muscat.user.domain.account.repository.AccountHistoryRepository;
 import com.muscat.user.domain.account.repository.AccountRepository;
 import com.muscat.user.domain.account.repository.IdempotencyRecordRepository;
 import com.muscat.user.domain.account.service.AccountHistoryService;
-import com.muscat.user.domain.account.service.IdempotencyGuard;
+import com.muscat.user.domain.account.service.support.IdempotencyGuard;
 import com.muscat.user.domain.user.entity.User;
 import com.muscat.user.domain.user.repository.UserRepository;
 import java.math.BigDecimal;

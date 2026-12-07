@@ -57,8 +57,8 @@ import org.springframework.web.bind.annotation.RestController;
 @Tag(name = "시장 데이터", description = "공개 시장 데이터 API - 주식 시세, OHLC 데이터, 배당 정보, 환율 조회 (인증 선택적)")
 public class MarketController {
 
-  // 기간 시세 한 번의 종목 수 × 일수 상한(한 종목은 100년 남짓)
-  private static final long MAX_SYMBOL_DAYS = 40_000;
+  // 기간 시세 한 번의 일수 상한(100년 남짓)
+  private static final long MAX_DAYS = 40_000;
 
   private final CandleService candleService;
   private final AssetService assetService;
@@ -127,7 +127,7 @@ public class MarketController {
     @Parameter(description = "종료 날짜", example = "2024-12-31", required = true)
     @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate endDate) {
     log.debug("기간 OHLC 조회 요청: symbol={}, startDate={}, endDate={}", symbol, startDate, endDate);
-    checkRange(1, startDate, endDate);
+    checkRange(startDate, endDate);
 
     List<OHLCPriceDto> result = candleService.getOHLCPriceRange(symbol, startDate, endDate);
 
@@ -296,46 +296,12 @@ public class MarketController {
     return ResponseEntity.status(HttpStatus.OK).body(stocks);
   }
 
-  @Operation(
-    summary = "다중 종목 OHLC 데이터 조회",
-    description = "여러 종목의 지정 기간 OHLC 데이터를 일괄 조회합니다"
-  )
-  @ApiResponses(value = {
-    @ApiResponse(
-      responseCode = "200",
-      description = "다중 OHLC 데이터 조회 성공",
-      content = @Content(
-        mediaType = "application/json",
-        schema = @Schema(implementation = OHLCPriceDto.class)
-      )
-    ),
-    @ApiResponse(
-      responseCode = "400",
-      description = "잘못된 요청 (종목 수 초과 또는 잘못된 날짜 범위)"
-    )
-  })
-  @GetMapping("/ohlc/multiple")
-  public ResponseEntity<List<OHLCPriceDto>> getMultipleOHLCPrices(
-    @Parameter(description = "종목 코드 목록 (1-50개)", example = "[\"AAPL\", \"MSFT\", \"GOOGL\"]", required = true)
-    @RequestParam @Size(min = 1, max = 50) List<@Pattern(regexp = CommonConstants.SYMBOL_PATTERN) String> symbols,
-    @Parameter(description = "시작 날짜", example = "2024-01-01", required = true)
-    @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate startDate,
-    @Parameter(description = "종료 날짜", example = "2024-12-31", required = true)
-    @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate endDate) {
-    log.debug("다중 OHLC 조회 요청: symbols={}, startDate={}, endDate={}", symbols, startDate, endDate);
-    checkRange(symbols.size(), startDate, endDate);
-
-    List<OHLCPriceDto> result = candleService.getMultipleOHLCPrices(symbols, startDate, endDate);
-
-    return ResponseEntity.status(HttpStatus.OK).body(result);
-  }
-
-  // 시작일이 종료일보다 늦거나 종목 수 × 일수가 상한을 넘으면 400
-  private static void checkRange(int symbols, LocalDate startDate, LocalDate endDate) {
+  // 시작일이 종료일보다 늦거나 일수가 상한을 넘으면 400
+  private static void checkRange(LocalDate startDate, LocalDate endDate) {
     if (startDate.isAfter(endDate)) {
       throw new MarketDataException(MarketDataResponse.INVALID_DATE_RANGE);
     }
-    if (symbols * (ChronoUnit.DAYS.between(startDate, endDate) + 1) > MAX_SYMBOL_DAYS) {
+    if (ChronoUnit.DAYS.between(startDate, endDate) + 1 > MAX_DAYS) {
       throw new MarketDataException(MarketDataResponse.OHLC_RANGE_TOO_LARGE);
     }
   }

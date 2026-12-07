@@ -1,6 +1,6 @@
 package com.muscat.trade.domain.entity;
 
-import com.muscat.trade.domain.service.DividendAmounts;
+import com.muscat.trade.domain.service.support.DividendAmounts;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;

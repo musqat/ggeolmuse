@@ -1,5 +1,6 @@
 package com.muscat.user.domain.account.dto.response;
 
+import com.muscat.user.domain.account.entity.Account;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
@@ -41,4 +42,18 @@ public record AccountResponseDto(
   BigDecimal slippageRate          // 슬리피지율
 ) {
 
+  public static AccountResponseDto from(Account account) {
+    return new AccountResponseDto(
+      account.getId(),
+      account.getAccountName(),
+      account.getAccountNumber(),
+      account.getCreatedAt(),
+      account.getBalanceKrw(),
+      account.getBalanceUsd(),
+      account.getAvgExchangeRate(),
+      account.getTotalExchangedKrw(),
+      account.getCommissionRate(),
+      account.getSlippageRate()
+    );
+  }
 }

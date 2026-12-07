@@ -311,20 +311,6 @@ class MarketRepositoryQueryTest {
   class CandleQueries {
 
     @Test
-    @DisplayName("여러 종목 기간 조회는 종목 · 날짜순이고 기간 양 끝을 넣는다")
-    void bySymbolsAndRange() {
-      candle("MSFT", D2, "0");
-      candle("AAPL", D3, "0");
-      candle("AAPL", D1, "0");
-      candle("AAPL", LocalDate.of(2024, 3, 6), "0");
-      candle("NVDA", D2, "0");
-
-      assertThat(candleRepository.findBySymbolsAndDateRange(List.of("AAPL", "MSFT"), D1, D3))
-        .extracting(Candle::getSymbol, Candle::getDate)
-        .containsExactly(tuple("AAPL", D1), tuple("AAPL", D3), tuple("MSFT", D2));
-    }
-
-    @Test
     @DisplayName("최신 캔들 · 어떤 날 이전의 최신 캔들")
     void latestAndRecent() {
       candle("AAPL", D1, "0");

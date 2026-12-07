@@ -11,8 +11,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.muscat.commonlib.security.ServiceSecurity;
 import com.muscat.user.common.exception.GlobalExceptionHandler;
+import com.muscat.user.config.security.AuthUtil;
 import com.muscat.user.config.security.SecurityConfig;
-import com.muscat.user.domain.user.service.AuthUtil;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;

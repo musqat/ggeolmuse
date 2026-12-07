@@ -9,6 +9,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.AnnotatedBeanDefinition;
 import org.springframework.context.annotation.ClassPathScanningCandidateComponentProvider;
+import org.springframework.core.type.AnnotationMetadata;
 import org.springframework.core.type.filter.AnnotationTypeFilter;
 import org.springframework.core.type.filter.AssignableTypeFilter;
 import org.springframework.core.type.filter.TypeFilter;
@@ -52,8 +53,25 @@ class PackageLayoutTest {
       .allMatch(name -> name.matches("com\\.muscat\\.backtest\\.domain\\.(analysis|calculation|dto|engine|entity|mapper|model|port|repository|service|strategy|validation)(\\..+)?"));
   }
 
+  @Test
+  @DisplayName("domain.service 바로 아래는 인터페이스만 두고 구현은 impl(이름 끝 Impl) · 도우미는 support 에 둔다")
+  void serviceLayout() {
+    String service = BASE + ".domain.service";
+    List<AnnotationMetadata> classes = scan((reader, factory) -> true).stream()
+      .filter(metadata -> !metadata.hasEnclosingClass() && packageOf(metadata.getClassName()).startsWith(service))
+      .toList();
+    assertThat(classes)
+      .filteredOn(metadata -> packageOf(metadata.getClassName()).equals(service))
+      .isNotEmpty()
+      .allMatch(AnnotationMetadata::isInterface, "인터페이스");
+    assertThat(classes)
+      .filteredOn(metadata -> !packageOf(metadata.getClassName()).equals(service))
+      .allMatch(metadata -> packageOf(metadata.getClassName()).equals(service + ".support")
+        || packageOf(metadata.getClassName()).equals(service + ".impl") && metadata.getClassName().endsWith("Impl"), "impl 의 Impl 또는 support");
+  }
+
   // 본 코드 클래스만 보고 테스트 클래스는 뺌
-  private static List<String> packagesOf(TypeFilter filter) {
+  private static List<AnnotationMetadata> scan(TypeFilter filter) {
     ClassPathScanningCandidateComponentProvider scanner = new ClassPathScanningCandidateComponentProvider(false) {
       @Override
       protected boolean isCandidateComponent(AnnotatedBeanDefinition definition) {
@@ -63,9 +81,15 @@ class PackageLayoutTest {
     scanner.addIncludeFilter(filter);
     return scanner.findCandidateComponents(BASE).stream()
       .filter(definition -> !definition.getResourceDescription().contains("test-classes"))
-      .map(definition -> definition.getBeanClassName())
-      .map(name -> name.substring(0, name.lastIndexOf('.')))
-      .distinct()
+      .map(definition -> ((AnnotatedBeanDefinition) definition).getMetadata())
       .toList();
+  }
+
+  private static List<String> packagesOf(TypeFilter filter) {
+    return scan(filter).stream().map(metadata -> packageOf(metadata.getClassName())).distinct().toList();
+  }
+
+  private static String packageOf(String className) {
+    return className.substring(0, className.lastIndexOf('.'));
   }
 }

@@ -35,7 +35,7 @@
 ## 코드
 
 - 탈퇴 · 기록: [UserServiceImpl.java](../../backend/user-service/src/main/java/com/muscat/user/domain/user/service/impl/UserServiceImpl.java) ·
-  [UserDeletionCleaner.java](../../backend/user-service/src/main/java/com/muscat/user/domain/user/service/UserDeletionCleaner.java) ·
+  [UserDeletionCleaner.java](../../backend/user-service/src/main/java/com/muscat/user/domain/user/service/support/UserDeletionCleaner.java) ·
   [V13__Create_User_Deletions.sql](../../backend/user-service/src/main/resources/db/migration/V13__Create_User_Deletions.sql)
 - 받는 쪽: [trade 의 UserDeletedEventConsumer.java](../../backend/trade-service/src/main/java/com/muscat/trade/infra/kafka/UserDeletedEventConsumer.java) ·
   [backtest 의 UserDeletedEventConsumer.java](../../backend/backtest-service/src/main/java/com/muscat/backtest/infra/kafka/UserDeletedEventConsumer.java)

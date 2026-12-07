@@ -4,11 +4,13 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.BDDMockito.willDoNothing;
 import static org.mockito.BDDMockito.willThrow;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 
 import com.muscat.commonlib.util.Hashes;
@@ -24,7 +26,6 @@ import com.muscat.user.domain.account.repository.AccountRepository;
 import com.muscat.user.domain.user.dto.request.UpdateProfileRequestDto;
 import com.muscat.user.domain.user.entity.PasswordResetToken;
 import com.muscat.user.domain.user.entity.User;
-import com.muscat.user.domain.user.mapper.UserMapper;
 import com.muscat.user.domain.user.repository.EmailTokenRepository;
 import com.muscat.user.domain.user.repository.UserRepository;
 import com.muscat.user.domain.user.service.KeycloakService;
@@ -72,8 +73,6 @@ class UserServiceImplTest {
   @Mock
   private PasswordEncoder passwordEncoder;
 
-  @Mock
-  private UserMapper userMapper;
 
   @Mock
   private com.muscat.user.common.util.RateLimitService rateLimitService;
@@ -82,7 +81,7 @@ class UserServiceImplTest {
   private com.muscat.user.domain.account.port.AccountEventPort accountEventPort;
 
   @Mock
-  private com.muscat.user.domain.user.service.UserDeletionCleaner userDeletionCleaner;
+  private com.muscat.user.domain.user.service.support.UserDeletionCleaner userDeletionCleaner;
 
   @Mock
   private com.muscat.user.common.util.RevokedSubjects revokedSubjects;
@@ -141,7 +140,6 @@ class UserServiceImplTest {
 
       given(userRepository.existsByEmail(testEmail)).willReturn(false);
       given(keycloakService.createUser(testEmail, rawPassword)).willReturn(keycloakId);
-      given(userMapper.createLocalUser(testEmail, testNickname, keycloakId)).willReturn(testUser);
       given(passwordEncoder.encode(rawPassword)).willReturn(encodedPassword);
       given(userRepository.save(any(User.class))).willReturn(testUser);
 
@@ -228,7 +226,6 @@ class UserServiceImplTest {
       // given
       given(userRepository.existsByEmail(testEmail)).willReturn(false);
       given(keycloakService.createUser(testEmail, testPassword)).willReturn(keycloakId);
-      given(userMapper.createLocalUser(testEmail, testNickname, keycloakId)).willReturn(testUser);
       given(passwordEncoder.encode(testPassword)).willReturn("$2a$10$encodedPassword");
       given(userRepository.save(any(User.class)))
         .willThrow(new org.springframework.dao.DataAccessResourceFailureException("DB 연결 실패"));
@@ -246,7 +243,6 @@ class UserServiceImplTest {
       // given
       given(userRepository.existsByEmail(testEmail)).willReturn(false);
       given(keycloakService.createUser(testEmail, testPassword)).willReturn(keycloakId);
-      given(userMapper.createLocalUser(testEmail, testNickname, keycloakId)).willReturn(testUser);
       given(passwordEncoder.encode(testPassword)).willReturn("$2a$10$encodedPassword");
       given(userRepository.save(any(User.class)))
         .willThrow(new org.springframework.dao.DataAccessResourceFailureException("DB 연결 실패"));
@@ -283,8 +279,7 @@ class UserServiceImplTest {
       User created = User.builder().id(2L).keycloakId(keycloakId).email(testEmail).nickname(testNickname).build();
       given(userRepository.findByKeycloakId(keycloakId)).willReturn(Optional.empty());
       given(userRepository.existsByEmail(testEmail)).willReturn(false);
-      given(userMapper.createLocalUser(testEmail, testNickname, keycloakId)).willReturn(created);
-      given(userRepository.save(created)).willReturn(created);
+      given(userRepository.save(any(User.class))).willAnswer(invocation -> invocation.getArgument(0));
 
       User result = userService.getOrCreateProfile(keycloakId, testEmail, testNickname, true);
 
@@ -292,7 +287,7 @@ class UserServiceImplTest {
       assertThat(result.getEmail()).isEqualTo(testEmail);
       assertThat(result.getNickname()).isEqualTo(testNickname);
       assertThat(result.isEmailVerified()).isTrue();
-      verify(userRepository).save(created);
+      verify(userRepository).save(any(User.class));
     }
 
     @Test
@@ -305,7 +300,6 @@ class UserServiceImplTest {
         .isInstanceOf(UserException.class)
         .hasMessage(UserResponse.USER_NOT_FOUND.getMessage());
       verify(userRepository, never()).save(any());
-      verify(userMapper, never()).createLocalUser(any(), any(), any());
     }
 
     @Test
@@ -314,8 +308,7 @@ class UserServiceImplTest {
       User created = User.builder().id(2L).keycloakId(keycloakId).email(testEmail).nickname(testNickname).build();
       given(userRepository.findByKeycloakId(keycloakId)).willReturn(Optional.empty());
       given(userRepository.existsByEmail(testEmail)).willReturn(false);
-      given(userMapper.createLocalUser(testEmail, testNickname, keycloakId)).willReturn(created);
-      given(userRepository.save(created)).willReturn(created);
+      given(userRepository.save(any(User.class))).willAnswer(invocation -> invocation.getArgument(0));
 
       User result = userService.getOrCreateProfile(keycloakId, testEmail, testNickname, false);
 
@@ -328,13 +321,11 @@ class UserServiceImplTest {
       User created = User.builder().id(2L).keycloakId(keycloakId).email(testEmail).nickname("HongGildong").build();
       given(userRepository.findByKeycloakId(keycloakId)).willReturn(Optional.empty());
       given(userRepository.existsByEmail(testEmail)).willReturn(false);
-      given(userMapper.createLocalUser(testEmail, "HongGildong", keycloakId)).willReturn(created);
-      given(userRepository.save(created)).willReturn(created);
+      given(userRepository.save(any(User.class))).willAnswer(invocation -> invocation.getArgument(0));
 
       userService.getOrCreateProfile(keycloakId, testEmail, "Hong Gildong!", true);
 
-      verify(userMapper).createLocalUser(testEmail, "HongGildong", keycloakId);
-      verify(userMapper, never()).createLocalUser(testEmail, "Hong Gildong!", keycloakId);
+      verify(userRepository).save(argThat(user -> "HongGildong".equals(user.getNickname())));
     }
 
     @Test
@@ -344,13 +335,12 @@ class UserServiceImplTest {
       given(userRepository.findByKeycloakId(keycloakId)).willReturn(Optional.empty());
       given(userRepository.existsByEmail(testEmail)).willReturn(false);
       given(userRepository.existsByNickname("홍길동")).willReturn(true);
-      given(userMapper.createLocalUser(testEmail, null, keycloakId)).willReturn(created);
-      given(userRepository.save(created)).willReturn(created);
+      given(userRepository.save(any(User.class))).willAnswer(invocation -> invocation.getArgument(0));
 
       User result = userService.getOrCreateProfile(keycloakId, testEmail, "홍길동", true);
 
       assertThat(result.getNickname()).isNull();
-      verify(userMapper).createLocalUser(testEmail, null, keycloakId);
+      verify(userRepository).save(argThat(user -> user.getNickname() == null));
     }
 
     @Test
@@ -359,12 +349,11 @@ class UserServiceImplTest {
       User created = User.builder().id(2L).keycloakId(keycloakId).email(testEmail).build();
       given(userRepository.findByKeycloakId(keycloakId)).willReturn(Optional.empty());
       given(userRepository.existsByEmail(testEmail)).willReturn(false);
-      given(userMapper.createLocalUser(testEmail, null, keycloakId)).willReturn(created);
-      given(userRepository.save(created)).willReturn(created);
+      given(userRepository.save(any(User.class))).willAnswer(invocation -> invocation.getArgument(0));
 
       userService.getOrCreateProfile(keycloakId, testEmail, "J!", true);
 
-      verify(userMapper).createLocalUser(testEmail, null, keycloakId);
+      verify(userRepository).save(argThat(user -> user.getNickname() == null));
     }
 
     @Test
@@ -378,7 +367,7 @@ class UserServiceImplTest {
 
       assertThat(result.getEmail()).isEqualTo(NEW_EMAIL);
       verify(userRepository).save(testUser);
-      verify(userMapper, never()).createLocalUser(anyString(), anyString(), anyString());
+      verify(userRepository, times(1)).save(any(User.class));
     }
 
     @Test
@@ -719,7 +708,6 @@ class UserServiceImplTest {
         .build();
 
       given(userRepository.existsByEmail(email)).willReturn(false);
-      given(userMapper.createLocalUser(email, nickname, keycloakId)).willReturn(oauthUser);
       given(userRepository.save(any(User.class))).willReturn(oauthUser);
 
       // when
@@ -855,9 +843,8 @@ class UserServiceImplTest {
     void register_LocalSaveFails() {
       given(userRepository.existsByEmail(testEmail)).willReturn(false);
       given(keycloakService.createUser(testEmail, testPassword)).willReturn(keycloakId);
-      given(userMapper.createLocalUser(testEmail, testNickname, keycloakId)).willReturn(testUser);
       given(passwordEncoder.encode(testPassword)).willReturn("$2a$10$encoded");
-      given(userRepository.save(testUser)).willThrow(new IllegalStateException("db down"));
+      given(userRepository.save(any(User.class))).willThrow(new IllegalStateException("db down"));
 
       assertThatThrownBy(() -> userService.registerUser(testEmail, testPassword, testNickname))
         .isInstanceOf(UserException.class)
@@ -869,9 +856,8 @@ class UserServiceImplTest {
     @DisplayName("구글 사용자 동기화 저장이 실패하면 그 예외가 그대로 난다")
     void createUserFromKeycloak_SaveFails() {
       given(userRepository.existsByEmail(testEmail)).willReturn(false);
-      given(userMapper.createLocalUser(testEmail, testNickname, keycloakId)).willReturn(testUser);
       IllegalStateException failure = new IllegalStateException("db down");
-      given(userRepository.save(testUser)).willThrow(failure);
+      given(userRepository.save(any(User.class))).willThrow(failure);
 
       assertThatThrownBy(() -> userService.createUserFromKeycloak(keycloakId, testEmail, testNickname, true))
         .isSameAs(failure);

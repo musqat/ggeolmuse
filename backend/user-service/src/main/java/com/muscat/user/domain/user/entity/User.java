@@ -77,6 +77,16 @@ public class User {
   @Builder.Default
   private List<Account> accounts = new ArrayList<>();
 
+  // 로컬 회원가입 사용자(LOCAL · 이메일 미인증)
+  public static User createLocal(String email, String nickname, String keycloakId) {
+    return User.builder()
+      .email(email)
+      .nickname(nickname)
+      .keycloakId(keycloakId)
+      .provider(AuthType.LOCAL)
+      .emailVerified(false)
+      .build();
+  }
 
   // 비밀번호 변경
   public void changePassword(String encodedPassword) {

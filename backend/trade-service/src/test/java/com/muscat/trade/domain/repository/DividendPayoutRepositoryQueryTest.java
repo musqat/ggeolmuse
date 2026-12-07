@@ -6,7 +6,7 @@ import static org.assertj.core.groups.Tuple.tuple;
 import com.muscat.jpatest.TradePostgresJpaTest;
 import com.muscat.trade.domain.dto.TradePosition;
 import com.muscat.trade.domain.entity.DividendPayout;
-import com.muscat.trade.domain.service.DividendAmounts;
+import com.muscat.trade.domain.service.support.DividendAmounts;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;

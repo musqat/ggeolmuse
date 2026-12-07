@@ -4,9 +4,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.muscat.commonlib.exception.BusinessException;
 import com.muscat.commonlib.exception.CommonResponse;
-import com.muscat.user.api.controller.AdminUserController;
 import com.muscat.user.common.enums.response.UserResponse;
 import com.muscat.user.domain.account.controller.AccountController;
+import com.muscat.user.domain.user.controller.AdminUserController;
 import com.muscat.user.domain.user.controller.AuthController;
 import com.muscat.user.domain.user.controller.UserController;
 import java.util.List;

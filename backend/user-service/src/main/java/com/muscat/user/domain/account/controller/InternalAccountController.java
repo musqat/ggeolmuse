@@ -1,8 +1,8 @@
 package com.muscat.user.domain.account.controller;
 
+import com.muscat.user.config.security.AuthUtil;
 import com.muscat.user.domain.account.dto.response.ExchangeRecordDto;
 import com.muscat.user.domain.account.service.AccountHistoryService;
-import com.muscat.user.domain.user.service.AuthUtil;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;

@@ -1,6 +1,6 @@
 package com.muscat.trade.domain.entity;
 
-import com.muscat.trade.domain.service.ProfitFlowCalculator.DailyProfit;
+import com.muscat.trade.domain.service.support.ProfitFlowCalculator.DailyProfit;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
