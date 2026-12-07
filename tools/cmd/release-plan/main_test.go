@@ -390,7 +390,7 @@ func TestGitRepo(t *testing.T) {
 	// 본문 파일로 고른 계획: 운영 커밋(built) 뒤의 user-service 변경 · 칸 없는 본문은 안내만
 	t.Chdir(dir)
 	pickBody := filepath.Join(t.TempDir(), "pick.md")
-	if err := os.WriteFile(pickBody, []byte("## 빌드할 서비스\n- [x] user-service\n- [x] 바뀌지 않아도 다시 빌드\n"), 0o644); err != nil {
+	if err := os.WriteFile(pickBody, []byte("## 빌드할 서비스\n- [x] 전체 다시 빌드\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	var notes strings.Builder
