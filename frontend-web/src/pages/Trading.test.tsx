@@ -85,7 +85,7 @@ describe('Trading 주문', () => {
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ['portfolio'] })
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ['account'] })
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ['accounts'] }, { cancelRefetch: false })
-    expect(screen.getByRole('spinbutton')).toHaveValue(1)
+    expect(screen.getByLabelText('수량')).toHaveValue('1')
   })
 
   it('주문 요청이 끝나기 전에는 매수 버튼을 다시 눌러도 한 번만 보내고 버튼을 막는다', async () => {
@@ -294,7 +294,7 @@ describe('Trading 주문', () => {
     await waitForChart()
 
     expect(screen.getByLabelText('계좌')).toHaveValue('3')
-    expect(screen.getByLabelText('수량')).toHaveValue(10)
+    expect(screen.getByLabelText('수량')).toHaveValue('10')
     expect(screen.getByRole('button', { name: /^거래일 / })).toBeInTheDocument()
     fireEvent.change(screen.getByLabelText('주문 유형'), { target: { value: 'limit' } })
     expect(await screen.findByLabelText(/^지정가/)).toHaveAttribute('placeholder', '0.00')

@@ -175,7 +175,7 @@ market-data 의 `service` 는 인터페이스만 두고 구현은 `impl`, 서비
 
 ## 테스트
 
-백엔드 **3,219 개**, 프론트 **1,773 개**, E2E **72 개**.
+백엔드 **3,219 개**, 프론트 **1,782 개**, E2E **72 개**.
 
 | 서비스 | 테스트 |
 |---|---|
@@ -188,7 +188,7 @@ market-data 의 `service` 는 인터페이스만 두고 구현은 `impl`, 서비
 | ggeolmuse-common | 100 |
 | messaging | 52 |
 | chat-service | 183 |
-| frontend-web | 1,773 |
+| frontend-web | 1,782 |
 | E2E (Playwright) | 72 |
 
 저장소 테스트는 Flyway 로 만든 Postgres 컨테이너에서 돌아서 로컬 `mvn test` 에도 Docker 가 필요하다. 체결 수량 · 가격 · 보유 수량 · 원화 잔액 같은

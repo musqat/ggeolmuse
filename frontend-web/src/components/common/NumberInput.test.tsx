@@ -122,3 +122,18 @@ describe('NumberInput inline', () => {
     expect(input).toHaveAttribute('aria-describedby', 'amount-error')
   })
 })
+
+describe('NumberInput 라벨 · 키보드', () => {
+  it('id 를 받아 라벨과 이어지고 상자형도 숫자 키보드(decimal)를 띄운다', () => {
+    render(
+      <>
+        <label htmlFor="amount">입금 금액</label>
+        <NumberInput id="amount" value="1000" onChange={() => {}} />
+      </>
+    )
+
+    const input = screen.getByLabelText('입금 금액')
+    expect(input).toHaveValue('1,000')
+    expect(input).toHaveAttribute('inputmode', 'decimal')
+  })
+})

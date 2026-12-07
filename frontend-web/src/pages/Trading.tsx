@@ -1,4 +1,5 @@
 import React, { useId, useRef, useState } from 'react';
+import { NumberInput } from '@/components/common/NumberInput';
 import { useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { useAuth } from '../hooks/useAuth';
@@ -218,13 +219,12 @@ const Trading: React.FC = () => {
 
             <div className="mb-4">
               <label htmlFor={`${id}-quantity`} className="block text-sm font-medium text-tx-1 mb-2">수량</label>
-              <input
+              <NumberInput
                 id={`${id}-quantity`}
-                type="number"
                 value={quantity}
-                onChange={(e) => setQuantity(e.target.value)}
+                onChange={setQuantity}
+                showKoreanHint={false}
                 className="w-full border border-line-strong rounded-md px-3 py-2 focus:ring-2 focus:ring-brand focus:border-brand"
-                min="1"
               />
 
             <TradingCapacityPanel
