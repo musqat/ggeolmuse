@@ -32,7 +32,11 @@ func main() {
 	tags := flag.String("tags", "", "서비스별 태그(JSON 객체)")
 	list := flag.String("picks", "", "수동 실행 때 배포할 서비스와 버전(쉼표로 구분)")
 	checked := flag.String("checked", "", "머지한 PR 본문 파일(체크한 서비스가 있으면 release=true 만 출력)")
+	force := flag.Bool("force", false, "고른 서비스를 바뀌지 않아도 다시 빌드(-picks · -only 와만)")
 	flag.Parse()
+	if *force && (*checked != "" || *body != "" || *head == "") {
+		fail(fmt.Errorf("-force 는 -picks · -only 와만 쓸 수 있음"))
+	}
 	if *checked != "" {
 		raw, err := os.ReadFile(*checked)
 		if err != nil {
@@ -65,14 +69,14 @@ func main() {
 		if err != nil {
 			fail(err)
 		}
-		p, err := planPicksFromGit(*head, *rev, picks)
+		p, err := planPicksFromGit(*head, *rev, picks, *force)
 		if err != nil {
 			fail(err)
 		}
 		writePlan(os.Stdout, p)
 		return
 	}
-	picked, err := planFromGit(*head, *rev, *only, *tags)
+	picked, err := planFromGit(*head, *rev, *only, *tags, *force)
 	if err != nil {
 		fail(err)
 	}
@@ -102,7 +106,7 @@ func openRepo(rev string) (gitRepo, map[string]values.Entry, error) {
 	return r, entries, nil
 }
 
-func planFromGit(head, rev, only, tags string) ([]string, error) {
+func planFromGit(head, rev, only, tags string, force bool) ([]string, error) {
 	r, entries, err := openRepo(rev)
 	if err != nil {
 		return nil, err
@@ -119,12 +123,12 @@ func planFromGit(head, rev, only, tags string) ([]string, error) {
 			return nil, fmt.Errorf("-tags 는 JSON 객체: %w", err)
 		}
 	}
-	return planStill(entries, head, r, onlyList, tagMap)
+	return planStill(entries, head, r, onlyList, tagMap, force)
 }
 
 // planStill 은 운영 배포 이후 바뀐 서비스, 버전이 이전 최고 버전 이하면 오류
-func planStill(entries map[string]values.Entry, head string, r repo, only []string, tags map[string]string) ([]string, error) {
-	picked, err := plan(entries, head, r, only)
+func planStill(entries map[string]values.Entry, head string, r repo, only []string, tags map[string]string, force bool) ([]string, error) {
+	picked, err := plan(entries, head, r, only, force)
 	if err != nil {
 		return nil, err
 	}
@@ -142,8 +146,8 @@ type repo interface {
 	highestVersions() (map[string]string, error)
 }
 
-// 운영 배포 이후 바뀐 서비스(모르는 태그는 다시 빌드, 더 새 커밋이 배포된 서비스는 건너뜀)
-func plan(entries map[string]values.Entry, head string, r repo, only []string) ([]string, error) {
+// 운영 배포 이후 바뀐 서비스(모르는 태그는 다시 빌드, 더 새 커밋이 배포된 서비스는 건너뜀, 강제면 바뀌지 않아도 고름)
+func plan(entries map[string]values.Entry, head string, r repo, only []string, force bool) ([]string, error) {
 	picked := []string{}
 	for _, svc := range services {
 		if len(only) > 0 && !slices.Contains(only, svc) {
@@ -159,6 +163,10 @@ func plan(entries map[string]values.Entry, head string, r repo, only []string) (
 			continue
 		}
 		if !r.isAncestor(base, head) {
+			continue
+		}
+		if force {
+			picked = append(picked, svc)
 			continue
 		}
 		files, err := r.changed(base, head)
