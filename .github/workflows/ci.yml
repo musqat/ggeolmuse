@@ -937,8 +937,9 @@ jobs:
   release:
     needs: [ci-result, e2e, release-check]
     if: ${{ !cancelled() && github.event_name == 'push' && needs.ci-result.result == 'success' && needs.e2e.result == 'success' && needs.release-check.outputs.release == 'true' }}
+    # GitHub Release 를 만드는 잡이 contents: write
     permissions:
-      contents: read
+      contents: write
       pull-requests: read
       actions: read
     uses: ./.github/workflows/release.yml

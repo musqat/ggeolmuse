@@ -265,3 +265,10 @@ func TestReleaseAndWeeklyScansRequireReport(t *testing.T) {
 	action := readRepoFile(t, ".github/actions/trivy-image-scan/action.yml")
 	mustContain(t, "trivy-image-scan", action, "require-report:", "inputs.require-report")
 }
+
+// 배포한 서비스마다 GitHub Release(태그 <서비스>-<버전>)를 만드는 잡이 쓰기 권한으로 배포 뒤에 돌고, CI 가 그 권한을 넘김
+func TestReleasePublishesGitHubRelease(t *testing.T) {
+	mustContain(t, "release.yml github-release", job(t, workflow(t, "release.yml"), "github-release"),
+		"needs: [plan, deploy]", "contents: write", `gh release create "$name"`, `--target "$SHA"`)
+	mustContain(t, "ci.yml release", job(t, workflow(t, "ci.yml"), "release"), "contents: write")
+}

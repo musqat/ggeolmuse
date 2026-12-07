@@ -294,6 +294,35 @@ jobs:
           echo "master 에 푸시 실패"
           exit 1
 
+  # 배포한 서비스마다 GitHub Release(태그 <서비스>-<버전>, 대상은 릴리스한 커밋, 이미 있으면 건너뜀)
+  github-release:
+    needs: [plan, deploy]
+    if: needs.deploy.outputs.services != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      SHA: ${{ needs.plan.outputs.sha }}
+      TAGS: ${{ needs.plan.outputs.tags }}
+      SERVICES: ${{ needs.deploy.outputs.services }}
+      PR: ${{ inputs.pr }}
+    steps:
+      - name: 태그 · 릴리스 만들기
+        run: |
+          for s in $(jq -r '.[]' <<<"$SERVICES"); do
+            tag=$(jq -r --arg s "$s" '.[$s]' <<<"$TAGS")
+            name="$s-$tag"
+            if gh release view "$name" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+              echo "$name 은 이미 있음"
+              continue
+            fi
+            gh release create "$name" -R "$GITHUB_REPOSITORY" --target "$SHA" --title "$s $tag" \
+              --notes "커밋 ${SHA::7}${PR:+ · PR #$PR}"
+            echo "- $name" >> "$GITHUB_STEP_SUMMARY"
+          done
+
   # 태그 커밋의 ArgoCD 반영 · 상태와 공개 주소 스모크 요청 확인(운영 시간 밖이면 건너뜀)
   rollout:
     needs: deploy
