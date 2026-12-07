@@ -56,13 +56,12 @@ test.describe('공개 시장 데이터', () => {
     const api = await request.newContext();
     const { symbol } = await pickSymbol(api);
 
-    const res = await api.get(`${API_URL}/market/ohlc/multiple`, {
-      params: { symbols: symbol, startDate: '2000-01-01', endDate: '2100-01-01' },
+    const res = await api.get(`${API_URL}/market/ohlc/${encodeURIComponent(symbol)}/range`, {
+      params: { startDate: '2000-01-01', endDate: '2100-01-01' },
     });
     expect(res.status()).toBe(200);
 
-    const body = await res.json();
-    const rows = Array.isArray(body) ? body : (Object.values(body)[0] as Array<{ date: string }>);
+    const rows: Array<{ date: string; openPrice: number; closePrice: number }> = await res.json();
     // 날짜 정렬(차트가 정렬을 믿고 그려 뒤섞이면 선이 갈지자)
     const dates = rows.map((r) => r.date);
     expect(dates, '날짜가 오름차순이 아니다').toEqual([...dates].sort());

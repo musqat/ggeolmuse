@@ -53,14 +53,13 @@ export async function priceRange(
   api: APIRequestContext,
   symbol: string
 ): Promise<{ start: string; end: string }> {
-  const res = await api.get(`${API_URL}/market/ohlc/multiple`, {
-    params: { symbols: symbol, startDate: '2000-01-01', endDate: '2100-01-01' },
+  const res = await api.get(`${API_URL}/market/ohlc/${encodeURIComponent(symbol)}/range`, {
+    params: { startDate: '2000-01-01', endDate: '2100-01-01' },
   });
   if (!res.ok()) throw new Error(`OHLC 조회 실패: ${res.status()}`);
 
-  const body = await res.json();
-  const rows = Array.isArray(body) ? body : (Object.values(body)[0] as Array<{ date: string }>);
-  const dates = (rows ?? []).map((r) => r.date).sort();
+  const rows: Array<{ date: string }> = await res.json();
+  const dates = rows.map((r) => r.date).sort();
   if (dates.length < 30) throw new Error(`시세가 ${dates.length}건뿐이다. 백테스트를 돌릴 수 없다.`);
 
   // 안쪽으로 며칠(첫날 · 마지막날을 그대로 쓰면 휴장일 보정에 걸림)
