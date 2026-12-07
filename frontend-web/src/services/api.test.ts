@@ -87,8 +87,18 @@ describe('api 요청 인터셉터', () => {
     expect(calls[0].auth).toBe('Bearer A1')
   })
 
+  it('한 종목 기간 시세는 종목을 주소에 넣고 기간만 쿼리로 보내며 토큰을 싣지 않는다', async () => {
+    localStorage.setItem('accessToken', 'A1')
+    const { api, calls } = await setup({ 'GET /market/ohlc/%5EGSPC/range': [{ status: 200, data: [] }] })
+
+    await api.stockApi.getOHLCData('^GSPC', '2024-01-01', '2024-03-31')
+
+    expect(calls[0].params).toEqual({ startDate: '2024-01-01', endDate: '2024-03-31' })
+    expect(calls[0].auth).toBeUndefined()
+  })
+
   it.each([
-    ['대화 시작', (chat: typeof import('./aiChatApi')) => chat.aiChatApi.startConversation('AAPL'), 'POST /chat/conversations'],
+    ['대화 시작',(chat: typeof import('./aiChatApi')) => chat.aiChatApi.startConversation('AAPL'), 'POST /chat/conversations'],
     ['질문', (chat: typeof import('./aiChatApi')) => chat.aiChatApi.ask('c1', '안녕'), 'POST /chat'],
     ['남은 횟수', (chat: typeof import('./aiChatApi')) => chat.aiChatApi.quota(), 'GET /chat/quota'],
   ])('AI 채팅 %s 요청은 그 경로로 토큰을 실어 보낸다', async (_name, call, key) => {

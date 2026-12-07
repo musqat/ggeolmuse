@@ -51,10 +51,10 @@ export const stockApi = {
       params: { page, size, assetType, sort }
     }),
 
-  // 특정 종목의 OHLC 데이터 조회
-  getOHLCData: (symbol: string, startDate?: string, endDate?: string) =>
-    apiClient.get<OHLCData[]>(`/market/ohlc/multiple`, {
-      params: { symbols: [symbol], startDate, endDate }
+  // 한 종목의 기간 일봉(날짜 오름차순)
+  getOHLCData: (symbol: string, startDate: string, endDate: string) =>
+    apiClient.get<OHLCData[]>(`/market/ohlc/${encodeURIComponent(symbol)}/range`, {
+      params: { startDate, endDate }
     }),
 
   // Bulk 환율 조회 (여러 날짜 한 번에) - Public API
