@@ -169,6 +169,16 @@ class MarketDataMigrationIT {
   }
 
   @Test
+  @DisplayName("V20 은 미국 국채 10년물 금리를 지수로 한 번만 넣는다")
+  void treasuryYieldIndexAdded() throws IOException {
+    jdbcTemplate.execute(migration("V20__Add_Treasury_Yield_Index.sql"));
+    jdbcTemplate.execute(migration("V20__Add_Treasury_Yield_Index.sql"));
+
+    assertThat(assetRepository.findAll()).extracting(Asset::getSymbol, Asset::getAssetType, Asset::getActive)
+      .containsExactly(tuple("^TNX", Asset.INDEX_TYPE, true));
+  }
+
+  @Test
   @DisplayName("V10 은 이름이 펀드인데 주식으로 든 종목만 ETF 로 바꾸고, Netflix 처럼 낱말 안에 든 etf 는 그대로 둔다")
   void fundAssetTypesFixed() throws IOException {
     assetRepository.save(typedAsset("YBST", "GraniteShares YieldBoost Single Stock Universe ETF", "EQUITY"));

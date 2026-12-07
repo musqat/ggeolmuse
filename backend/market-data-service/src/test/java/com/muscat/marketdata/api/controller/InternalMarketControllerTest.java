@@ -241,11 +241,20 @@ class InternalMarketControllerTest {
   }
 
   @Test
-  @DisplayName("경로마다 허용한 호출자만 받는다(일괄 시세 · 분할은 trade, 환율은 chat 막음)")
+  @DisplayName("AI 대화도 날짜 · 최신 환율을 읽는다(금리 · 환율 질문의 자료)")
+  void chatReadsFx() throws Exception {
+    given(fxRateService.getLatestRate()).willReturn(Optional.of(fx(END, "1330")));
+
+    service.perform(get(BASE + "/fx/latest").header("Authorization", "Bearer chat-token"))
+      .andExpect(status().isOk())
+      .andExpect(jsonPath("$.rate").value(1330));
+  }
+
+  @Test
+  @DisplayName("경로마다 허용한 호출자만 받는다(일괄 시세 · 분할은 trade)")
   void callerNotAllowedForPath_Forbidden() throws Exception {
     service.perform(get(BASE + "/prices").param("symbols", "aapl")).andExpect(status().isForbidden());
     service.perform(get(BASE + "/splits/NVDA").param("startDate", "2024-01-01")).andExpect(status().isForbidden());
-    service.perform(get(BASE + "/fx/latest").header("Authorization", "Bearer chat-token")).andExpect(status().isForbidden());
 
     verifyNoInteractions(candleService, fxRateService);
   }
