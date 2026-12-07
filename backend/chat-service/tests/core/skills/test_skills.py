@@ -5,6 +5,8 @@ from app.core.models import Dividend, Quote
 from app.core.skills import build_skills
 from app.core.skills.dividend import DividendSkill
 from app.core.skills.indicators import IndicatorsSkill
+from app.core.skills.market import MarketSkill
+from app.core.skills.overview import OverviewSkill
 from app.core.skills.trend import TrendSkill
 from app.core.tools.market import MarketTools
 from tests.core.fakes import TODAY, FakeMarket, line_bars, make_bars
@@ -101,12 +103,44 @@ async def test_dividend_skill_notes_changed_base():
     assert evidence.lines[-1] == "금액 기준이 바뀐 것으로 보여 증감은 계산하지 않음"
 
 
-def test_build_skills_names():
-    assert [s.name for s in build_skills(400, 3)] == ["indicators", "trend", "dividend"]
-
 
 def test_dividend_guide_forbids_payment_wording_with_example():
     guide = DividendSkill.guide
     assert "'지급' 이라는 말은 쓰지 않는다" in guide
     assert "최근 배당락일은 2026-08-10, 주당 0.27 USD입니다" in guide
     assert "지급일" not in guide
+
+
+async def test_market_skill_lists_rate_indexes_and_fx():
+    market = FakeMarket()
+    market.bar_rows["^TNX"] = line_bars([4.0] * 399 + [4.4])
+    market.bar_rows["^GSPC"] = line_bars([5000.0] * 253 + [5500.0])
+    market.fx_rows = {TODAY: 1400.0, TODAY - timedelta(days=365): 1300.0}
+    evidence = await MarketSkill(lookback_days=400).gather("AAPL", _tools(market))
+
+    text = "\n".join(evidence.lines)
+    assert "미국 국채 10년물 금리 4.40%" in text
+    assert "1년 전 4.00%" in text
+    assert "S&P 500" in text and "1년 +10.0%" in text
+    assert "원/달러 환율 1400.00원" in text and "1년 전 1300.00원" in text
+    assert "자료 없음: 나스닥 100" in text
+
+
+async def test_market_skill_without_any_data_is_none():
+    assert await MarketSkill(lookback_days=400).gather("AAPL", _tools(FakeMarket())) is None
+
+
+async def test_overview_skill_names_company_and_reads_trend():
+    market = FakeMarket()
+    market.bar_rows["AAPL"] = line_bars([100.0] * 253 + [110.0])
+    evidence = await OverviewSkill(lookback_days=400).gather("AAPL", _tools(market))
+
+    text = "\n".join(evidence.lines)
+    assert "회사 이름 Apple Inc." in text
+    assert "1년 +10.0%" in text
+    assert "숫자" in OverviewSkill.guide
+
+
+def test_build_skills_adds_market_and_overview():
+    names = [s.name for s in build_skills(400, 3)]
+    assert names == ["indicators", "trend", "dividend", "overview", "market"]

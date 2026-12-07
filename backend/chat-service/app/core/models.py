@@ -35,6 +35,13 @@ class Dividend:
 
 
 @dataclass(frozen=True)
+class FxRate:
+    """원/달러 환율 한 날"""
+    date: date
+    rate: float
+
+
+@dataclass(frozen=True)
 class Evidence:
     """답변기에 넘기는 자료(lines 는 프롬프트에 한 줄씩)"""
     lines: tuple[str, ...]

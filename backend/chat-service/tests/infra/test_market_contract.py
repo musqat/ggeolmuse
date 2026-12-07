@@ -47,3 +47,13 @@ async def test_dividend_contract(market):
         return_value=httpx.Response(200, json=contract("dividend.json")))
     rows = await market.dividends("AAPL", date(2026, 1, 1), date(2026, 12, 31))
     assert [(d.ex_date, d.amount, d.currency) for d in rows] == [(date(2026, 11, 10), 0.26, "USD")]
+
+
+@respx.mock
+async def test_fx_contract(market):
+    respx.get(f"{BASE}/api/internal/market/fx/latest").mock(return_value=httpx.Response(200, json=contract("fx.json")))
+    respx.get(f"{BASE}/api/internal/market/fx/2025-11-28").mock(return_value=httpx.Response(404))
+
+    latest = await market.fx(None)
+    assert (latest.date, latest.rate) == (date(2026, 11, 30), 1468.5)
+    assert await market.fx(date(2025, 11, 28)) is None

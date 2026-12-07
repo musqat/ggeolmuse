@@ -5,7 +5,7 @@ import uuid
 from dataclasses import replace
 from datetime import date, timedelta
 
-from app.core.models import Bar, Completion, Conversation, Dividend, Evidence, Quote, Turn
+from app.core.models import Bar, Completion, Conversation, Dividend, Evidence, FxRate, Quote, Turn
 
 TODAY = date(2026, 10, 16)
 
@@ -47,6 +47,7 @@ class FakeMarket:
         }
         self.bar_rows: dict[str, list[Bar]] = {"AAPL": make_bars()}
         self.dividend_rows: dict[str, list[Dividend]] = {}
+        self.fx_rows: dict[date, float] = {}
         self.error: Exception | None = None
         self.calls: list[tuple] = []
 
@@ -67,6 +68,14 @@ class FakeMarket:
         if self.error:
             raise self.error
         return self.dividend_rows.get(symbol, [])
+
+    async def fx(self, day):
+        self.calls.append(("fx", day))
+        if self.error:
+            raise self.error
+        if day is None:
+            day = max(self.fx_rows, default=None)
+        return FxRate(date=day, rate=self.fx_rows[day]) if day in self.fx_rows else None
 
 
 class FakeModel:

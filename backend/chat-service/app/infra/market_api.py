@@ -6,7 +6,7 @@ from datetime import date
 
 import httpx
 
-from app.core.models import Bar, Dividend, MarketUnavailable, Quote
+from app.core.models import Bar, Dividend, FxRate, MarketUnavailable, Quote
 
 
 class MarketClient:
@@ -45,6 +45,13 @@ class MarketClient:
             if row.get("exDate") and row.get("amount") is not None
         ]
         return sorted(rows, key=lambda d: d.ex_date)
+
+    async def fx(self, day: date | None) -> FxRate | None:
+        """그 날 환율(None 이면 최신), 없으면 None"""
+        data = await self._get(f"/api/internal/market/fx/{day.isoformat() if day else 'latest'}")
+        if not data or data.get("rate") is None:
+            return None
+        return FxRate(date=date.fromisoformat(data["date"]), rate=float(data["rate"]))
 
     async def _get(self, path: str, params: dict | None = None):
         """404 면 None(그 밖의 4xx · 5xx · 시간 초과 · 연결 실패는 MarketUnavailable)"""
