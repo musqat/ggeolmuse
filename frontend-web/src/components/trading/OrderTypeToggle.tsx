@@ -14,7 +14,7 @@ const OrderTypeToggle: React.FC<OrderTypeToggleProps> = ({ orderType, setOrderTy
         onClick={() => setOrderType('buy')}
         className={`flex-1 py-2 rounded-md font-medium transition-colors ${
           orderType === 'buy'
-            ? `${SOLID_FILL.confirm} shadow-sm`
+            ? `${SOLID_FILL.buy} shadow-sm`
             : 'text-tx-2'
         }`}
       >
@@ -24,7 +24,7 @@ const OrderTypeToggle: React.FC<OrderTypeToggleProps> = ({ orderType, setOrderTy
         onClick={() => setOrderType('sell')}
         className={`flex-1 py-2 rounded-md font-medium transition-colors ${
           orderType === 'sell'
-            ? `${SOLID_FILL.danger} shadow-sm`
+            ? `${SOLID_FILL.sell} shadow-sm`
             : 'text-tx-2'
         }`}
       >

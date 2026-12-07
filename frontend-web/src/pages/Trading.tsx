@@ -1,4 +1,6 @@
 import React, { useId, useRef, useState } from 'react';
+import { notify } from '@/components/common/notify';
+import { formatUsd } from '@/utils/format';
 import { NumberInput } from '@/components/common/NumberInput';
 import { useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
@@ -83,7 +85,18 @@ const Trading: React.FC = () => {
     navigate(`/charts/${selectedStock}`);
   };
 
+  // 종목 · 수량 · 거래일 · 기준가 · 예상 금액을 확인받은 뒤 주문
   const handleSubmitOrder = async () => {
+    const side = orderType === 'buy' ? '매수' : '매도';
+    const confirmed = await notify.confirm(
+      `${selectedStock} ${Number(quantity)}주 ${side}
+거래일 ${tradeDate}
+기준가 ${formatUsd(currentPrice)}
+` +
+        `예상 금액 ${formatUsd(totalAmount)}(슬리피지 · 수수료 별도)`,
+      { title: '주문 확인', confirmText: side },
+    );
+    if (!confirmed) return;
     if (await order.submit()) {
       // 주문 성공 후 초기화
       setQuantity('1');
@@ -251,8 +264,8 @@ const Trading: React.FC = () => {
               disabled={order.submitting || !selectedStock || !quantity || !selectedAccountId || (priceType === 'limit' && !limitPrice)}
               className={`w-full py-3 px-4 rounded-md font-medium transition-colors ${
                 orderType === 'buy'
-                  ? SOLID_BUTTON.confirm
-                  : SOLID_BUTTON.danger
+                  ? SOLID_BUTTON.buy
+                  : SOLID_BUTTON.sell
               } disabled:opacity-50 disabled:cursor-not-allowed`}
             >
               {orderType === 'buy' ? '매수' : '매도'}
