@@ -14,7 +14,7 @@ import com.muscat.trade.common.metrics.TradeMetrics;
 import com.muscat.trade.domain.entity.Trade;
 import com.muscat.trade.domain.event.TradeConfirmedEvent;
 import com.muscat.trade.domain.repository.TradeRepository;
-import com.muscat.trade.domain.service.HoldingsRebuilder;
+import com.muscat.trade.domain.service.support.HoldingsRebuilder;
 import java.time.LocalDateTime;
 import java.util.Optional;
 import org.junit.jupiter.api.DisplayName;

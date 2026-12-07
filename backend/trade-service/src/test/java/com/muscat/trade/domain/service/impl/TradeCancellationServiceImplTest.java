@@ -12,7 +12,7 @@ import com.muscat.trade.common.enums.type.TradeStatus;
 import com.muscat.trade.domain.entity.Trade;
 import com.muscat.trade.domain.event.TradeCancelledEvent;
 import com.muscat.trade.domain.repository.TradeRepository;
-import com.muscat.trade.domain.service.HoldingsRebuilder;
+import com.muscat.trade.domain.service.support.HoldingsRebuilder;
 import java.time.LocalDateTime;
 import java.util.Optional;
 import org.junit.jupiter.api.DisplayName;

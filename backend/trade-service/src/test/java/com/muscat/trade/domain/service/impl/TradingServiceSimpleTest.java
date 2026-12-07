@@ -18,7 +18,7 @@ import com.muscat.trade.domain.port.AccountPort;
 import com.muscat.trade.domain.repository.HoldingsRepository;
 import com.muscat.trade.domain.repository.TradeRepository;
 import com.muscat.trade.domain.service.MarketDataService;
-import com.muscat.trade.domain.service.TradeAccountSupport;
+import com.muscat.trade.domain.service.support.TradeAccountSupport;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.Optional;
