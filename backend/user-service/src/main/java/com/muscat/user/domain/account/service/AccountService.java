@@ -9,6 +9,7 @@ import com.muscat.user.domain.account.dto.response.BalanceResponseDto;
 import com.muscat.user.domain.account.dto.response.ExchangeRateRangeDto;
 import com.muscat.user.domain.account.entity.Account;
 import com.muscat.user.domain.account.entity.DividendSettlement;
+import com.muscat.user.domain.user.entity.User;
 import java.math.BigDecimal;
 import java.util.List;
 import org.springframework.data.domain.Page;
@@ -17,6 +18,9 @@ public interface AccountService {
 
   // 계좌 생성
   Account createAccount(Long userId, CreateAccountRequestDto request);
+
+  // 가입한 사용자의 기본 계좌(초기 원화 · 기본 수수료율 · 슬리피지율, 가입 트랜잭션 안에서 부름)
+  Account createDefaultAccount(User user);
 
   // 사용자의 모든 계좌 조회
   List<Account> getUserAccounts(Long userId);

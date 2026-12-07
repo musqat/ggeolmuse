@@ -37,6 +37,12 @@ public class Account {
 
   public static final BigDecimal DEFAULT_SLIPPAGE_RATE = new BigDecimal("0.001");
 
+  // 가입 때 만드는 기본 계좌의 수수료율(0.25%)
+  public static final BigDecimal DEFAULT_COMMISSION_RATE = new BigDecimal("0.0025");
+
+  // 가입 때 만드는 기본 계좌 이름
+  public static final String DEFAULT_ACCOUNT_NAME = "기본 계좌";
+
   // 두 환전 누계의 비율과 평균 환율이 어긋났다고 보는 차이(1%)
   private static final BigDecimal TOTALS_TOLERANCE = new BigDecimal("0.01");
 

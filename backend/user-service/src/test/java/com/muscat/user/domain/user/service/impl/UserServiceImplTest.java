@@ -95,6 +95,9 @@ class UserServiceImplTest {
   @Mock
   private com.muscat.user.domain.user.service.UserEmailService userEmailService;
 
+  @Mock
+  private com.muscat.user.domain.account.service.AccountService accountService;
+
   @InjectMocks
   private UserServiceImpl userService;
 
@@ -154,6 +157,8 @@ class UserServiceImplTest {
       verify(keycloakService).createUser(testEmail, rawPassword);
       verify(userRepository).save(any(User.class));
       verify(userEmailService).issueVerificationToken(testUser);
+      // 가입하면 바로 주문할 수 있게 기본 계좌(가상 원화)를 같이 만듦
+      verify(accountService).createDefaultAccount(testUser);
     }
 
     @Test
@@ -725,6 +730,7 @@ class UserServiceImplTest {
       assertThat(result.getEmail()).isEqualTo(email);
       assertThat(result.getKeycloakId()).isEqualTo(keycloakId);
       verify(userRepository).save(any(User.class));
+      verify(accountService).createDefaultAccount(oauthUser);
     }
 
     @Test

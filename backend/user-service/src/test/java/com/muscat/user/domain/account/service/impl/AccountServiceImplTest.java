@@ -173,6 +173,21 @@ class AccountServiceImplTest {
     }
 
     @Test
+    @DisplayName("가입 때 만드는 기본 계좌는 이름 '기본 계좌' · 초기 원화 · 기본 수수료율 · 슬리피지율이다")
+    void createDefaultAccount() {
+      given(accountRepository.save(any(Account.class))).willAnswer(invocation -> invocation.getArgument(0));
+
+      Account result = accountService.createDefaultAccount(testUser);
+
+      assertThat(result.getUser()).isSameAs(testUser);
+      assertThat(result.getAccountName()).isEqualTo("기본 계좌");
+      assertThat(result.getBalanceKrw()).isEqualByComparingTo(new BigDecimal("1000000"));
+      assertThat(result.getCommissionRate()).isEqualByComparingTo(Account.DEFAULT_COMMISSION_RATE);
+      assertThat(result.getSlippageRate()).isEqualByComparingTo(Account.DEFAULT_SLIPPAGE_RATE);
+      verify(userRepository, never()).findById(any());
+    }
+
+    @Test
     @DisplayName("요청의 슬리피지율로 계좌를 만든다")
     void createAccount_WithSlippageRate_UsesRequestedRate() {
       // given

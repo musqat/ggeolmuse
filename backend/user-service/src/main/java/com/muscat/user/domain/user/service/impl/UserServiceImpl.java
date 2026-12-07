@@ -9,6 +9,7 @@ import com.muscat.user.common.validation.NicknameRule;
 import com.muscat.user.domain.account.entity.Account;
 import com.muscat.user.domain.account.port.AccountEventPort;
 import com.muscat.user.domain.account.repository.AccountRepository;
+import com.muscat.user.domain.account.service.AccountService;
 import com.muscat.user.domain.user.dto.request.UpdateProfileRequestDto;
 import com.muscat.user.domain.user.entity.User;
 import com.muscat.user.domain.user.mapper.UserMapper;
@@ -49,6 +50,7 @@ public class UserServiceImpl implements UserService {
   private final TransactionTemplate transactionTemplate;
   private final UserDeletionCleaner userDeletionCleaner;
   private final UserEmailService userEmailService;
+  private final AccountService accountService;
 
   // 비밀번호 없는 사용자(구글)의 탈퇴 허용 로그인 시간(훔친 access token 만으로는 탈퇴 불가)
   private static final Duration REAUTH_WINDOW = Duration.ofMinutes(5);
@@ -83,6 +85,7 @@ public class UserServiceImpl implements UserService {
         user.changePassword(passwordEncoder.encode(password));
         User saved = userRepository.save(user);
         userEmailService.issueVerificationToken(saved);
+        accountService.createDefaultAccount(saved);
         return saved;
       }));
 
@@ -132,6 +135,7 @@ public class UserServiceImpl implements UserService {
     }
 
     User savedUser = userRepository.save(user);
+    accountService.createDefaultAccount(savedUser);
     log.info("Keycloak OAuth 사용자 동기화 완료: {}", email);
     return savedUser;
   }
