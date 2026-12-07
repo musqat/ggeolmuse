@@ -4,6 +4,10 @@ import com.muscat.commonlib.security.ServiceTokenProvider;
 import feign.Logger;
 import feign.RequestInterceptor;
 import feign.Retryer;
+import feign.codec.DefaultErrorDecoder;
+import feign.codec.ErrorDecoder;
+import io.micrometer.core.instrument.Counter;
+import io.micrometer.core.instrument.MeterRegistry;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -32,6 +36,25 @@ public class FeignConfig {
   @Bean
   public ServiceTokenProvider serviceTokenProvider(Environment environment) {
     return ServiceTokenProvider.fromEnvironment(environment);
+  }
+
+  // 내부 경로가 401 · 403 으로 거부한 호출 수(서비스 클라이언트 역할 · 호출 쌍 어긋남 알림용, 기동 때 0 으로 둠)
+  @Bean
+  public ErrorDecoder errorDecoder(MeterRegistry registry) {
+    Counter unauthorized = rejected(registry, 401);
+    Counter forbidden = rejected(registry, 403);
+    ErrorDecoder delegate = new DefaultErrorDecoder();
+    return (methodKey, response) -> {
+      int status = response.status();
+      if ((status == 401 || status == 403) && response.request().url().contains(INTERNAL_PATH)) {
+        (status == 401 ? unauthorized : forbidden).increment();
+      }
+      return delegate.decode(methodKey, response);
+    };
+  }
+
+  private static Counter rejected(MeterRegistry registry, int status) {
+    return Counter.builder("internal.call.rejected").tag("status", String.valueOf(status)).register(registry);
   }
 
   // 내부 경로는 서비스 토큰(못 받으면 보내지 않고 그 오류), 나머지 경로는 요청한 사용자의 토큰

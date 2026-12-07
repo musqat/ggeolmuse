@@ -300,3 +300,14 @@ func TestTerraformPlanRunsWeeklyForDrift(t *testing.T) {
 		}
 	}
 }
+
+// 서비스 이미지 빌드(CI · 릴리스)는 받기가 한 번 실패해도 같은 빌드를 한 번 더 함
+func TestServiceImageBuildsRetryOnce(t *testing.T) {
+	for _, c := range []struct{ file, job string }{{"ci.yml", "build-services"}, {"release.yml", "build"}} {
+		body := job(t, workflow(t, c.file), c.job)
+		mustContain(t, c.file+" "+c.job, body, "id: image", "continue-on-error: true", "if: steps.image.outcome == 'failure'")
+		if strings.Count(body, "uses: docker/build-push-action@") != 2 {
+			t.Errorf("%s %s 에 이미지 빌드가 두 번(처음 · 다시) 없음", c.file, c.job)
+		}
+	}
+}

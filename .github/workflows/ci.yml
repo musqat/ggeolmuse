@@ -166,6 +166,9 @@ jobs:
 
       # Docker 레이어를 Actions 캐시로 재사용(러너가 매번 새 머신)
       - name: Build Docker Image for ${{ matrix.service }}
+        id: image
+        # 받기가 한 번 실패해도(Maven Central · Docker Hub) 아래 단계가 같은 빌드를 한 번 더
+        continue-on-error: true
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7
         with:
           context: .
@@ -175,6 +178,18 @@ jobs:
           build-args: PATCH_DATE=${{ steps.patch-date.outputs.date }}
           cache-from: type=gha,scope=${{ matrix.service }}
           # 캐시 쓰기는 master push 만
+          cache-to: ${{ github.event_name == 'push' && format('type=gha,mode=max,scope={0}', matrix.service) || '' }}
+
+      - name: Build Docker Image for ${{ matrix.service }} (다시)
+        if: steps.image.outcome == 'failure'
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7
+        with:
+          context: .
+          file: backend/${{ matrix.service }}/Dockerfile
+          tags: ${{ matrix.service }}:ci-${{ github.sha }}
+          load: true
+          build-args: PATCH_DATE=${{ steps.patch-date.outputs.date }}
+          cache-from: type=gha,scope=${{ matrix.service }}
           cache-to: ${{ github.event_name == 'push' && format('type=gha,mode=max,scope={0}', matrix.service) || '' }}
 
       # 고친 버전이 나온 CRITICAL 이면 실패(설치 · DB 받기 실패는 경고만)
