@@ -115,6 +115,13 @@ config-server 401 이 5분 넘게 이어진다. 클라이언트와 config-server
 기대하는 (서비스, 서킷 이름) 지표가 15분 넘게 없다. 설정 리포의 `resilience4j.circuitbreaker.instances` 이름과
 코드의 `@CircuitBreaker(name = ...)` 가 다를 때다. 둘을 맞춘다.
 
+### InternalCallRejected
+
+서비스가 다른 서비스의 내부 경로(`/api/internal/**`)를 부르다 401 · 403 으로 5분 넘게 거부당한다(`internal_call_rejected_total`).
+대부분 Keycloak 서비스 클라이언트(`ggeolmuse-service-*`)의 Service accounts roles 에 realm 역할 `service` 가 없을 때다. 알림의 `job` 이
+부르는 쪽이니 그 클라이언트의 역할을 확인하고, 넣었으면 그 서비스를 다시 띄워 새 토큰을 받게 한다. 역할이 있으면 받는 쪽
+`SecurityConfig` 의 경로별 호출자 목록을 본다(호출 쌍 NetworkPolicy 에 막히면 403 이 아니라 연결 시간 초과다).
+
 ## 체결 잔액 반영
 
 ### KafkaDeadLetter

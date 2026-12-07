@@ -41,7 +41,7 @@ Grafana CPU 패널이 `No data` 가 되고 차트 내장 알림(KubePodCrashLoop
 
 ## 알림
 
-`infra/k8s/charts/ggeolmuse/templates/monitoring/prometheusrule.yaml` 에 알림 25개 · 기록 규칙 12개. ggeolmuse 차트
+`infra/k8s/charts/ggeolmuse/templates/monitoring/prometheusrule.yaml` 에 알림 26개 · 기록 규칙 12개. ggeolmuse 차트
 안에 있어 ArgoCD 가 배포한다. 알림마다 뜻 · 볼 곳 · 할 일은 [RUNBOOK.md](RUNBOOK.md) 에 있고, 슬랙 알림의 `runbook_url` 이
 그 문서의 알림 이름 제목을 가리킨다.
 
@@ -53,7 +53,7 @@ Grafana CPU 패널이 `No data` 가 되고 차트 내장 알림(KubePodCrashLoop
 | slo-recording | 창(5분 · 30분 · 1시간 · 6시간)별 5xx 비율 · 1초 넘은 비율 · 요청 수 |
 | slo | AvailabilityBurnFast, AvailabilityBurnSlow, LatencyBurnFast, LatencyBurnSlow |
 | config-server | ConfigServerDown, ConfigServerHighLatency, ConfigServerUnauthorized |
-| resilience | CircuitBreakerOpen, CircuitBreakerMissing |
+| resilience | CircuitBreakerOpen, CircuitBreakerMissing, InternalCallRejected |
 | trade-settlement | KafkaDeadLetter, KafkaConsumerLag, KafkaCollectionLag, TradeEventsUnpublished, TradeBuysPending, TradeCancelNeedsReview |
 | market-data | CandleCollectionMissing, MarketDataTaskMissing |
 
