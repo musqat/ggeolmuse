@@ -32,8 +32,37 @@ var versionPattern = regexp.MustCompile(`^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[
 // 운영 태그의 버전(앞자리 0 도 받음)
 var deployedVersion = regexp.MustCompile(`^[0-9]+\.[0-9]+\.[0-9]+$`)
 
+// 빌드할 서비스 칸에서 여덟 서비스 모두를 뒤에 적은 버전으로 강제 빌드하는 체크 칸 글
+const allText = "전체 다시 빌드"
+
 // parsePicks 는 빌드할 서비스 칸에서 체크한 서비스와 버전, 칸이 있었는지
 func parsePicks(body string) (map[string]string, bool, error) {
+	picks, found, _, err := parsePicksForce(body)
+	return picks, found, err
+}
+
+// parsePicksForce 는 parsePicks 와 같고 전체 다시 빌드를 체크했는지도 줌(체크하면 모든 서비스를 그 버전으로)
+func parsePicksForce(body string) (map[string]string, bool, bool, error) {
+	picks, found, err := parseSection(body)
+	if err != nil {
+		return nil, false, false, err
+	}
+	version, all := picks[allText]
+	if !all {
+		return picks, found, false, nil
+	}
+	delete(picks, allText)
+	if len(picks) > 0 {
+		return nil, false, false, fmt.Errorf("전체 다시 빌드와 서비스 줄을 같이 체크함(하나만 체크할 것)")
+	}
+	for _, svc := range services {
+		picks[svc] = version
+	}
+	return picks, found, true, nil
+}
+
+// parseSection 은 빌드할 서비스 칸의 체크한 줄(전체 다시 빌드는 allText 키로)
+func parseSection(body string) (map[string]string, bool, error) {
 	picks := map[string]string{}
 	found, inSection, inComment, inList, commentQuote, fenceTitle := false, false, false, false, false, false
 	fence, commentCol := "", 0
@@ -91,7 +120,10 @@ func parsePicks(body string) (map[string]string, bool, error) {
 			return nil, false, fmt.Errorf("체크 칸은 [x] 나 [ ] 만: %q", line)
 		}
 		svc, version := m[2], strings.TrimSpace(m[3])
-		if !slices.Contains(services, svc) {
+		if text := svc + " " + version; strings.HasPrefix(text, allText) {
+			svc, version = allText, strings.TrimSpace(strings.TrimPrefix(text, allText))
+		}
+		if svc != allText && !slices.Contains(services, svc) {
 			return nil, false, fmt.Errorf("모르는 서비스 %q(쓸 수 있는 서비스: %s)", svc, strings.Join(services, " · "))
 		}
 		if version != "" && !versionPattern.MatchString(version) {

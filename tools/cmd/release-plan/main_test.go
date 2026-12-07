@@ -111,7 +111,7 @@ func TestPlanPicks(t *testing.T) {
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			got, err := planPicks(entries, head, repo, c.picks)
+			got, err := planPicks(entries, head, repo, c.picks, false)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -126,14 +126,14 @@ func TestPlanPicks(t *testing.T) {
 func TestPlanPicksVersionFloor(t *testing.T) {
 	entries, repo := planFixture()
 	for _, version := range []string{"1.7.0", "1.6.9"} {
-		_, err := planPicks(entries, "0123456789abcdef", repo, map[string]string{"user-service": version})
+		_, err := planPicks(entries, "0123456789abcdef", repo, map[string]string{"user-service": version}, false)
 		if err == nil || !strings.Contains(err.Error(), "이전 최고 버전 1.7.0") {
 			t.Fatalf("%s: 오류 %v, 기대 이전 최고 버전 1.7.0", version, err)
 		}
 	}
 	noHistory, _ := planFixture()
 	repo.highest = map[string]string{}
-	if _, err := planPicks(noHistory, "0123456789abcdef", repo, map[string]string{"user-service": "0.1.0"}); err != nil {
+	if _, err := planPicks(noHistory, "0123456789abcdef", repo, map[string]string{"user-service": "0.1.0"}, false); err != nil {
 		t.Fatalf("이력에 버전이 없으면 하한 없음: %v", err)
 	}
 }
@@ -158,21 +158,51 @@ func TestCheckFloors(t *testing.T) {
 func TestPlanStill(t *testing.T) {
 	entries, repo := planFixture()
 	only := []string{"user-service", "frontend-web"}
-	if _, err := planStill(entries, "head", repo, only, map[string]string{"user-service": "1.7.0"}); err == nil {
+	if _, err := planStill(entries, "head", repo, only, map[string]string{"user-service": "1.7.0"}, false); err == nil {
 		t.Fatal("가장 높은 버전 이하인데 오류 없음")
 	}
-	got, err := planStill(entries, "head", repo, only, map[string]string{"user-service": "1.8.0", "frontend-web": "1.0.0"})
+	got, err := planStill(entries, "head", repo, only, map[string]string{"user-service": "1.8.0", "frontend-web": "1.0.0"}, false)
 	if err != nil || !slices.Equal(got, []string{"user-service"}) {
 		t.Fatalf("고른 서비스 %v · 오류 %v, 기대 [user-service]", got, err)
 	}
-	if got, err := planStill(entries, "head", repo, only, nil); err != nil || !slices.Equal(got, []string{"user-service"}) {
+	if got, err := planStill(entries, "head", repo, only, nil, false); err != nil || !slices.Equal(got, []string{"user-service"}) {
 		t.Fatalf("태그 없이 고른 서비스 %v · 오류 %v", got, err)
+	}
+}
+
+// 강제: 안 바뀐 frontend 도 배포, 더 새 커밋이 나간 trade 는 건너뜀, 체크 안 한 chat 은 보류
+func TestPlanPicksForce(t *testing.T) {
+	entries, repo := planFixture()
+	picks := map[string]string{"user-service": "1.8.0", "trade-service": "1.8.0", "frontend-web": "1.8.0"}
+	got, err := planPicks(entries, "0123456789abcdef", repo, picks, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := releasePlan{services: []string{"user-service", "frontend-web"},
+		tags: map[string]string{"user-service": "1.8.0", "frontend-web": "1.8.0"},
+		held: []string{"chat-service"}, unchanged: []string{"trade-service"}}
+	if !slices.Equal(got.services, want.services) || !maps.Equal(got.tags, want.tags) ||
+		!slices.Equal(got.held, want.held) || !slices.Equal(got.unchanged, want.unchanged) || !got.force {
+		t.Fatalf("계획 %+v, 기대 %+v(강제)", got, want)
+	}
+	if _, err := planPicks(entries, "0123456789abcdef", repo, map[string]string{"frontend-web": "1.7.0"}, true); err == nil {
+		t.Fatal("강제여도 이전 최고 버전 이하인데 오류 없음")
+	}
+}
+
+// 배포 직전 다시 볼 때도 강제면 안 바뀐 서비스를 남김
+func TestPlanStillForce(t *testing.T) {
+	entries, repo := planFixture()
+	only := []string{"user-service", "trade-service", "frontend-web"}
+	got, err := planStill(entries, "head", repo, only, map[string]string{"user-service": "1.8.0", "frontend-web": "1.8.0"}, true)
+	if err != nil || !slices.Equal(got, []string{"user-service", "frontend-web"}) {
+		t.Fatalf("고른 서비스 %v · 오류 %v, 기대 [user-service frontend-web]", got, err)
 	}
 }
 
 func TestPlanPicksHeadMustBeCommit(t *testing.T) {
 	entries, repo := planFixture()
-	_, err := planPicks(entries, "origin/master", repo, map[string]string{"user-service": ""})
+	_, err := planPicks(entries, "origin/master", repo, map[string]string{"user-service": ""}, false)
 	if err == nil || !strings.Contains(err.Error(), "커밋 SHA") {
 		t.Fatalf("오류 %v, 기대에 커밋 SHA", err)
 	}
@@ -180,13 +210,13 @@ func TestPlanPicksHeadMustBeCommit(t *testing.T) {
 
 func TestWritePlanEmpty(t *testing.T) {
 	entries, repo := planFixture()
-	p, err := planPicks(entries, "0123456789abcdef", repo, map[string]string{})
+	p, err := planPicks(entries, "0123456789abcdef", repo, map[string]string{}, false)
 	if err != nil {
 		t.Fatal(err)
 	}
 	var out strings.Builder
 	writePlan(&out, p)
-	want := "services=[]\ntags={}\nheld=[\"user-service\",\"chat-service\"]\nunchanged=[]\n"
+	want := "services=[]\ntags={}\nheld=[\"user-service\",\"chat-service\"]\nunchanged=[]\nforce=false\n"
 	if out.String() != want {
 		t.Fatalf("출력 %q, 기대 %q", out.String(), want)
 	}
@@ -196,12 +226,13 @@ func TestWritePlan(t *testing.T) {
 	var out strings.Builder
 	writePlan(&out, releasePlan{
 		services: []string{"user-service", "frontend-web"}, tags: map[string]string{"user-service": "1.8.0", "frontend-web": "0123456"},
-		held: []string{"chat-service"}, unchanged: []string{},
+		held: []string{"chat-service"}, unchanged: []string{}, force: true,
 	})
 	want := "services=[\"user-service\",\"frontend-web\"]\n" +
 		"tags={\"frontend-web\":\"0123456\",\"user-service\":\"1.8.0\"}\n" +
 		"held=[\"chat-service\"]\n" +
-		"unchanged=[]\n"
+		"unchanged=[]\n" +
+		"force=true\n"
 	if out.String() != want {
 		t.Fatalf("출력 %q, 기대 %q", out.String(), want)
 	}
@@ -216,15 +247,18 @@ func TestPlan(t *testing.T) {
 		entries map[string]values.Entry
 		only    []string
 		want    []string
+		force   bool
 	}{
 		// trade 는 더 새 커밋이 나감, frontend 는 문서만
-		{"운영 태그부터 바뀐 것만", entries, nil, []string{"user-service", "chat-service"}},
-		{"only 로 좁힘", entries, []string{"user-service", "trade-service"}, []string{"user-service"}},
-		{"모르는 태그는 다시 빌드", unknown, []string{"gateway-server"}, []string{"gateway-server"}},
+		{"운영 태그부터 바뀐 것만", entries, nil, []string{"user-service", "chat-service"}, false},
+		{"only 로 좁힘", entries, []string{"user-service", "trade-service"}, []string{"user-service"}, false},
+		{"모르는 태그는 다시 빌드", unknown, []string{"gateway-server"}, []string{"gateway-server"}, false},
+		{"강제: 더 새 커밋이 나간 trade 만 빼고 전부", entries, nil,
+			[]string{"config-server", "gateway-server", "user-service", "market-data-service", "backtest-service", "chat-service", "frontend-web"}, true},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			got, err := plan(c.entries, "head", repo, c.only)
+			got, err := plan(c.entries, "head", repo, c.only, c.force)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -356,15 +390,15 @@ func TestGitRepo(t *testing.T) {
 	// 본문 파일로 고른 계획: 운영 커밋(built) 뒤의 user-service 변경 · 칸 없는 본문은 안내만
 	t.Chdir(dir)
 	pickBody := filepath.Join(t.TempDir(), "pick.md")
-	if err := os.WriteFile(pickBody, []byte("## 빌드할 서비스\n- [x] user-service\n"), 0o644); err != nil {
+	if err := os.WriteFile(pickBody, []byte("## 빌드할 서비스\n- [x] 전체 다시 빌드\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	var notes strings.Builder
-	picks, err := readBody(pickBody, &notes)
-	if err != nil {
-		t.Fatal(err)
+	picks, force, err := readBody(pickBody, &notes)
+	if err != nil || !force {
+		t.Fatalf("본문의 강제 체크 %v, %v", force, err)
 	}
-	p, err := planPicksFromGit("HEAD", "HEAD", picks)
+	p, err := planPicksFromGit("HEAD", "HEAD", picks, false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -375,7 +409,7 @@ func TestGitRepo(t *testing.T) {
 	if err := os.WriteFile(oldBody, []byte("## 요약\n - 옛 PR\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	picks, err = readBody(oldBody, &notes)
+	picks, _, err = readBody(oldBody, &notes)
 	if err != nil || len(picks) != 0 || !strings.Contains(notes.String(), "빌드할 서비스 칸 없음") {
 		t.Fatalf("칸 없는 본문 %v, %v, 안내 %q", picks, err, notes.String())
 	}
@@ -384,7 +418,7 @@ func TestGitRepo(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if p, err = planPicksFromGit("HEAD", "HEAD", picks); err != nil || !slices.Equal(p.services, []string{"user-service"}) {
+	if p, err = planPicksFromGit("HEAD", "HEAD", picks, false); err != nil || !slices.Equal(p.services, []string{"user-service"}) {
 		t.Fatalf("목록으로 고른 계획 %+v, %v", p, err)
 	}
 

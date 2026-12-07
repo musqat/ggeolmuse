@@ -1,6 +1,6 @@
 name: 릴리스
 
-# master push 의 CI(검사 · E2E)가 끝에서 부르면 머지한 PR 의 빌드할 서비스 칸에서 체크한 서비스(수동 실행은 입력한 서비스) 가운데 운영 배포 이후 바뀐 것만 빌드 · 푸시하고 운영 태그를 커밋(ArgoCD 반영), 끝에 롤아웃 · 스모크 요청 확인
+# master push 의 CI(검사 · E2E)가 끝에서 부르면 머지한 PR 의 빌드할 서비스 칸에서 체크한 서비스(수동 실행은 입력한 서비스) 가운데 운영 배포 이후 바뀐 것만(전체 다시 빌드를 체크하면 여덟 서비스 모두, 수동 실행에서 강제를 켜면 고른 서비스를 바뀌지 않아도) 빌드 · 푸시하고 운영 태그를 커밋(ArgoCD 반영), 끝에 롤아웃 · 스모크 요청 확인
 on:
   workflow_call:
     inputs:
@@ -8,13 +8,18 @@ on:
         description: '머지한 PR 번호(요약용)'
         type: string
         required: false
-  # 수동 실행(master 에서만): CI 가 성공한 가장 최근 master 커밋에서, 입력한 서비스 가운데 운영 배포 이후 바뀐 것만
+  # 수동 실행(master 에서만): CI 가 성공한 가장 최근 master 커밋에서, 입력한 서비스 가운데 운영 배포 이후 바뀐 것만(강제면 바뀌지 않아도)
   workflow_dispatch:
     inputs:
       picks:
         description: '빌드할 서비스와 버전을 쉼표로 구분(예: backtest-service 1.8.0, frontend-web), 버전을 비우면 커밋 SHA 7자리'
         required: true
         type: string
+      force:
+        description: '바뀌지 않은 서비스도 다시 빌드(서비스 버전을 한꺼번에 맞출 때, 더 새 커밋이 배포된 서비스는 뺌)'
+        required: false
+        type: boolean
+        default: false
 
 # 머지마다 따로 병렬 실행(서로의 대기 실행을 취소하지 않음), 같은 커밋의 다시 실행은 하나씩 차례로, 수동 실행은 실행마다 따로
 concurrency:
@@ -42,6 +47,7 @@ jobs:
       services: ${{ steps.plan.outputs.services || '[]' }}
       tags: ${{ steps.plan.outputs.tags || '{}' }}
       sha: ${{ steps.plan.outputs.sha }}
+      force: ${{ steps.plan.outputs.force || 'false' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -87,9 +93,12 @@ jobs:
         working-directory: tools
         env:
           PICKS: ${{ inputs.picks }}
+          FORCE: ${{ inputs.force }}
         run: |
+          force_flag=()
+          if [ "$FORCE" = true ]; then force_flag=(-force); fi
           if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ]; then
-            go run ./cmd/release-plan -head "$SHA" -rev origin/master -picks "$PICKS" | tee "$RUNNER_TEMP/plan.txt"
+            go run ./cmd/release-plan -head "$SHA" -rev origin/master -picks "$PICKS" "${force_flag[@]}" | tee "$RUNNER_TEMP/plan.txt"
           else
             go run ./cmd/release-plan -head "$SHA" -rev origin/master -body "$RUNNER_TEMP/pr-body.md" | tee "$RUNNER_TEMP/plan.txt"
           fi
@@ -104,10 +113,12 @@ jobs:
           HELD: ${{ steps.plan.outputs.held }}
           UNCHANGED: ${{ steps.plan.outputs.unchanged }}
           PR: ${{ inputs.pr }}
+          FORCE: ${{ steps.plan.outputs.force }}
         run: |
           # JSON 목록 · 객체를 쉼표 목록으로(비면 없음)
           plain() { local v; v=$(printf '%s' "$1" | tr -d '[]{}"' | sed 's/:/ /g; s/,/, /g'); printf '%s' "${v:-없음}"; }
           if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ]; then how="수동 실행"; else how="머지 #${PR}"; fi
+          if [ "$FORCE" = true ]; then how="$how · 강제"; fi
           {
             echo "### 릴리스 계획 ${SHA::7} ($how)"
             echo "- 빌드할 서비스: $(plain "$SERVICES")"
@@ -232,6 +243,7 @@ jobs:
       TAGS: ${{ needs.plan.outputs.tags }}
       SERVICES: ${{ needs.plan.outputs.services }}
       PR: ${{ inputs.pr }}
+      FORCE: ${{ needs.plan.outputs.force }}
     # 푸시한 태그 커밋과 태그를 바꾼 서비스(바꿀 서비스가 없으면 빈 값)
     outputs:
       commit: ${{ steps.tag.outputs.commit }}
@@ -270,10 +282,12 @@ jobs:
           # config-server 가 읽을 설정 리포 커밋(main 끝, 못 읽으면 운영 값 그대로)
           config=$(git ls-remote https://github.com/musqat/ggeolmuse-config.git refs/heads/main | cut -f1)
           [ -n "$config" ] || echo "::warning title=설정 리포::main 끝 커밋을 못 읽어 config-server 커밋을 그대로 둠"
+          force_flag=()
+          if [ "$FORCE" = true ]; then force_flag=(-force); fi
           for i in 1 2 3 4 5; do
             git fetch -q origin master
             git reset -q --hard origin/master
-            still=$(cd tools && go run ./cmd/release-plan -head "$SHA" -rev HEAD -only "$SERVICES" -tags "$TAGS" | sed -n 's/^services=//p')
+            still=$(cd tools && go run ./cmd/release-plan -head "$SHA" -rev HEAD -only "$SERVICES" -tags "$TAGS" "${force_flag[@]}" | sed -n 's/^services=//p')
             if [ "$still" = "[]" ]; then
               echo "### 릴리스 ${SHA::7} — 바꿀 서비스 없음(더 새 커밋이 이미 배포됨)" >> "$GITHUB_STEP_SUMMARY"
               exit 0

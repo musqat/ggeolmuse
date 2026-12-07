@@ -311,3 +311,41 @@ func TestServiceImageBuildsRetryOnce(t *testing.T) {
 		}
 	}
 }
+
+// 직접 실행의 강제 선택이 계획 · 배포 직전 다시 고르기에 -force 로 넘어가고 요약에 적힘
+func TestManualReleaseForceReachesBothPlans(t *testing.T) {
+	wf := workflow(t, "release.yml")
+	mustContain(t, "release.yml 입력", wf, "\n      force:\n", "type: boolean")
+	// go 대신 받은 인자를 찍는 함수
+	script := "go() { echo \"args: $*\"; }\n" + stepRun(t, wf, "plan", "빌드할 서비스 고르기")
+	for force, want := range map[string]bool{"true": true, "false": false, "": false} {
+		tmp := t.TempDir()
+		cmd := exec.Command("bash", "--noprofile", "--norc", "-e", "-o", "pipefail", "-c", script)
+		cmd.Env = append(os.Environ(), "GITHUB_EVENT_NAME=workflow_dispatch", "SHA=5d2e0785c47f", "PICKS=user-service 3.1.0",
+			"FORCE="+force, "RUNNER_TEMP="+tmp, "GITHUB_OUTPUT="+filepath.Join(tmp, "out"))
+		out, err := cmd.CombinedOutput()
+		if err != nil {
+			t.Fatalf("FORCE=%q 실행 실패: %v\n%s", force, err, out)
+		}
+		if got := strings.Contains(string(out), " -force"); got != want {
+			t.Errorf("FORCE=%q 에서 -force 넘김 %t, 기대 %t\n%s", force, got, want, out)
+		}
+	}
+	mustContain(t, "release.yml deploy", stepRun(t, wf, "deploy", "운영 태그 커밋"), `-tags "$TAGS" "${force_flag[@]}"`)
+	// PR 본문의 강제 체크도 계획 잡 출력으로 배포 직전 다시 고르기에 넘김
+	mustContain(t, "release.yml plan 출력", job(t, wf, "plan"), "force: ${{ steps.plan.outputs.force")
+	mustContain(t, "release.yml deploy 환경", job(t, wf, "deploy"), "FORCE: ${{ needs.plan.outputs.force }}")
+
+	summary := filepath.Join(t.TempDir(), "summary.md")
+	cmd := exec.Command("bash", "--noprofile", "--norc", "-e", "-o", "pipefail", "-c", stepRun(t, wf, "plan", "릴리스 계획 요약"))
+	cmd.Env = append(os.Environ(), "GITHUB_EVENT_NAME=workflow_dispatch", "GITHUB_STEP_SUMMARY="+summary, "SHA=5d2e0785c47f", "FORCE=true",
+		`SERVICES=["user-service"]`, `TAGS={"user-service":"3.1.0"}`, "HELD=[]", "UNCHANGED=[]")
+	if out, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("요약 실행 실패: %v\n%s", err, out)
+	}
+	got, err := os.ReadFile(summary)
+	if err != nil {
+		t.Fatal(err)
+	}
+	mustContain(t, "강제 요약", string(got), "(수동 실행 · 강제)")
+}

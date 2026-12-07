@@ -22,22 +22,29 @@ type releasePlan struct {
 	tags      map[string]string
 	held      []string
 	unchanged []string
+	force     bool
 }
 
-// planPicks 는 운영 배포 이후 바뀌었고 체크한 서비스만 배포, 버전이 이전 최고 버전 이하면 오류
-func planPicks(entries map[string]values.Entry, head string, r repo, picks map[string]string) (releasePlan, error) {
+// planPicks 는 운영 배포 이후 바뀌었고 체크한 서비스만 배포(강제면 더 새 커밋이 배포된 서비스만 뺌), 버전이 이전 최고 버전 이하면 오류
+func planPicks(entries map[string]values.Entry, head string, r repo, picks map[string]string, force bool) (releasePlan, error) {
 	if !commitSHA.MatchString(head) {
 		return releasePlan{}, fmt.Errorf("-head 는 커밋 SHA(받은 값 %q)", head)
 	}
-	changed, err := plan(entries, head, r, nil)
+	changed, err := plan(entries, head, r, nil, false)
 	if err != nil {
 		return releasePlan{}, err
 	}
-	p := releasePlan{services: []string{}, tags: map[string]string{}, held: []string{}, unchanged: []string{}}
+	deployable := changed
+	if force {
+		if deployable, err = plan(entries, head, r, nil, true); err != nil {
+			return releasePlan{}, err
+		}
+	}
+	p := releasePlan{services: []string{}, tags: map[string]string{}, held: []string{}, unchanged: []string{}, force: force}
 	for _, svc := range services {
 		_, picked := picks[svc]
 		switch {
-		case picked && slices.Contains(changed, svc):
+		case picked && slices.Contains(deployable, svc):
 			p.services = append(p.services, svc)
 		case slices.Contains(changed, svc):
 			p.held = append(p.held, svc)
@@ -82,23 +89,23 @@ func checkFloors(r repo, svcs []string, tags map[string]string) error {
 }
 
 // readBody 는 PR 본문 파일의 빌드할 서비스 칸(없으면 안내만)
-func readBody(bodyPath string, notes io.Writer) (map[string]string, error) {
+func readBody(bodyPath string, notes io.Writer) (map[string]string, bool, error) {
 	raw, err := os.ReadFile(bodyPath)
 	if err != nil {
-		return nil, fmt.Errorf("PR 본문 파일 못 읽음: %w", err)
+		return nil, false, fmt.Errorf("PR 본문 파일 못 읽음: %w", err)
 	}
-	picks, found, err := parsePicks(string(raw))
+	picks, found, force, err := parsePicksForce(string(raw))
 	if err != nil {
-		return nil, err
+		return nil, false, err
 	}
 	if !found {
 		fmt.Fprintln(notes, "빌드할 서비스 칸 없음, 배포할 서비스 없음")
 	}
-	return picks, nil
+	return picks, force, nil
 }
 
 // planPicksFromGit 은 고른 서비스로 만든 릴리스 계획
-func planPicksFromGit(head, rev string, picks map[string]string) (releasePlan, error) {
+func planPicksFromGit(head, rev string, picks map[string]string, force bool) (releasePlan, error) {
 	r, entries, err := openRepo(rev)
 	if err != nil {
 		return releasePlan{}, err
@@ -107,7 +114,7 @@ func planPicksFromGit(head, rev string, picks map[string]string) (releasePlan, e
 	if err != nil {
 		return releasePlan{}, err
 	}
-	return planPicks(entries, commit, r, picks)
+	return planPicks(entries, commit, r, picks, force)
 }
 
 // 브랜치 · 태그 이름도 받는 커밋 SHA(40자리)
@@ -124,7 +131,7 @@ func writePlan(w io.Writer, p releasePlan) {
 	for _, kv := range []struct {
 		key string
 		val any
-	}{{"services", p.services}, {"tags", p.tags}, {"held", p.held}, {"unchanged", p.unchanged}} {
+	}{{"services", p.services}, {"tags", p.tags}, {"held", p.held}, {"unchanged", p.unchanged}, {"force", p.force}} {
 		b, _ := json.Marshal(kv.val)
 		fmt.Fprintf(w, "%s=%s\n", kv.key, b)
 	}
