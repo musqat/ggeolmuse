@@ -306,6 +306,18 @@ spec:
             description: '{{ `{{ $labels.job }}` }} 에 {{ `{{ $labels.name }}` }} 서킷 메트릭 없음 · 15분 지속 · 설정 instances 이름과 @CircuitBreaker 이름 불일치 의심'
             runbook_url: "{{ .Values.monitoring.prometheusRule.runbookUrl }}#circuitbreakermissing"
 
+        - alert: InternalCallRejected
+          # 내부 경로가 서비스 토큰을 401 · 403 으로 거부(Keycloak 서비스 클라이언트의 service 역할 누락 · 경로별 호출자 목록 어긋남)
+          expr: sum by (job) (increase(internal_call_rejected_total[5m])) > 0
+          for: 5m
+          labels:
+            severity: critical
+            category: resilience
+          annotations:
+            summary: "내부 호출 거부: {{ `{{ $labels.job }}` }}"
+            description: '{{ `{{ $labels.job }}` }} 의 내부 호출이 401 · 403 으로 거부됨 · 5분 지속 · 5분에 {{ `{{ $value | printf "%.0f" }}` }}회 · Keycloak 서비스 클라이언트 역할 · 호출 쌍 확인'
+            runbook_url: "{{ .Values.monitoring.prometheusRule.runbookUrl }}#internalcallrejected"
+
     # 체결 잔액 반영
     - name: trade-settlement
       interval: 30s
