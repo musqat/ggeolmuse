@@ -41,7 +41,7 @@ class MailServiceTest {
   void verificationEmail() {
     mailService.sendVerificationEmail("user@example.com", "verify-token");
 
-    assertThat(sentContent("VERIFICATION")).contains("https://example.com/api/auth/verify-email?token=verify-token");
+    assertThat(sentContent("VERIFICATION")).contains("https://example.com/verify-email?token=verify-token");
   }
 
   @Test

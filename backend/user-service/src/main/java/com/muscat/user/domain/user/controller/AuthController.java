@@ -2,13 +2,13 @@ package com.muscat.user.domain.user.controller;
 
 import com.muscat.user.common.enums.response.KeycloakResponse;
 import com.muscat.user.common.exception.KeycloakException;
-import com.muscat.user.common.exception.UserException;
 import com.muscat.user.domain.user.dto.request.ForgotPasswordRequestDto;
 import com.muscat.user.domain.user.dto.request.GoogleTokenRequestDto;
 import com.muscat.user.domain.user.dto.request.LoginRequestDto;
 import com.muscat.user.domain.user.dto.request.RegisterRequestDto;
 import com.muscat.user.domain.user.dto.request.ResendRequestDto;
 import com.muscat.user.domain.user.dto.request.ResetPasswordRequestDto;
+import com.muscat.user.domain.user.dto.request.VerifyEmailRequestDto;
 import com.muscat.user.domain.user.dto.response.AccessTokenResponseDto;
 import com.muscat.user.domain.user.dto.response.TokenResponseDto;
 import com.muscat.user.domain.user.entity.User;
@@ -24,9 +24,14 @@ import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import java.net.URI;
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.CookieValue;
@@ -36,7 +41,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
-import org.springframework.web.util.HtmlUtils;
+import org.springframework.web.util.UriComponentsBuilder;
 
 @RestController
 @RequestMapping("/api/auth")
@@ -49,6 +54,10 @@ public class AuthController {
   private final AuthService authService;
   private final UserEmailService userEmailService;
   private final RefreshTokenCookie refreshTokenCookie;
+
+  // 메일 링크가 가리키는 사이트 주소(프론트)
+  @Value("${app.mail.verification.base-url:http://localhost:8090}")
+  private String siteBaseUrl;
 
   @Operation(
     summary = "사용자 회원가입",
@@ -112,69 +121,27 @@ public class AuthController {
 
   @Operation(
     summary = "이메일 인증",
-    description = "회원가입 후 발송된 이메일의 인증 토큰으로 계정을 활성화합니다"
+    description = "회원가입 후 발송된 이메일의 인증 토큰으로 계정을 활성화합니다(프론트 인증 화면이 부름)"
   )
   @ApiResponses(value = {
-    @ApiResponse(
-      responseCode = "200",
-      description = "이메일 인증 성공",
-      content = @Content(
-        mediaType = "text/html",
-        examples = @ExampleObject(
-          value = "<html><body><h2>이메일 인증이 완료되었습니다</h2></body></html>"
-        )
-      )
-    ),
-    @ApiResponse(
-      responseCode = "400",
-      description = "잘못된 토큰 · 만료된 토큰 또는 Keycloak 이메일 인증 표시 실패",
-      content = @Content(
-        mediaType = "text/html",
-        examples = @ExampleObject(
-          value = "<html><body><h2>인증에 실패했습니다</h2></body></html>"
-        )
-      )
-    )
+    @ApiResponse(responseCode = "204", description = "이메일 인증 성공"),
+    @ApiResponse(responseCode = "400", description = "잘못된 토큰 · 만료된 토큰 또는 Keycloak 이메일 인증 표시 실패")
   })
+  @PostMapping("/verify-email")
+  public ResponseEntity<Void> verifyEmail(@Valid @RequestBody VerifyEmailRequestDto request) {
+    User user = userEmailService.verifyEmail(request.token());
+    log.info("이메일 인증 완료: {}", user.getEmail());
+    return ResponseEntity.noContent().build();
+  }
+
+  // 이미 보낸 메일의 옛 링크(API 주소)를 프론트 인증 화면으로
+  @Operation(summary = "옛 이메일 인증 링크", description = "토큰을 실어 프론트 인증 화면으로 보냅니다")
+  @ApiResponse(responseCode = "302", description = "프론트 인증 화면으로 이동")
   @GetMapping("/verify-email")
-  public ResponseEntity<String> verifyEmail(
-    @Parameter(description = "이메일 인증 토큰", required = true, example = "eyJhbGciOiJIUzI1NiJ9...")
-    @RequestParam String token) {
-    try {
-      User user = userEmailService.verifyEmail(token);
-      log.info("이메일 인증 완료: {}", user.getEmail());
-
-      String successHtml = """
-        <html>
-        <head><meta charset="UTF-8"><title>인증 완료</title></head>
-        <body style="font-family: Arial; text-align: center; margin-top: 100px;">
-          <h2>이메일 인증이 완료되었습니다</h2>
-          <p>계정이 활성화되었습니다.</p>
-        </body>
-        </html>
-        """;
-
-      return ResponseEntity.ok()
-        .header("Content-Type", "text/html; charset=UTF-8")
-        .body(successHtml);
-
-    } catch (UserException e) {
-      log.warn("이메일 인증 실패: {}", e.getMessage());
-
-      String errorHtml = """
-        <html>
-        <head><meta charset="UTF-8"><title>인증 실패</title></head>
-        <body style="font-family: Arial; text-align: center; margin-top: 100px;">
-          <h2>인증에 실패했습니다</h2>
-          <p>%s</p>
-        </body>
-        </html>
-        """.formatted(HtmlUtils.htmlEscape(e.getCode().getMessage()));
-
-      return ResponseEntity.badRequest()
-        .header("Content-Type", "text/html; charset=UTF-8")
-        .body(errorHtml);
-    }
+  public ResponseEntity<Void> verifyEmailLink(@RequestParam String token) {
+    URI target = UriComponentsBuilder.fromUriString(siteBaseUrl).path("/verify-email")
+      .queryParam("token", URLEncoder.encode(token, StandardCharsets.UTF_8)).build(true).toUri();
+    return ResponseEntity.status(HttpStatus.FOUND).location(target).build();
   }
 
   @Operation(
