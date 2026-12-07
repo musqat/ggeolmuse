@@ -3,6 +3,8 @@ import { RotateCcw, Clock } from 'lucide-react';
 import type { BacktestHistoryDto } from '../../../services/api';
 import { formatSavedDate } from '../shared/backtestDisplay';
 import { HISTORY_MODE_LABEL } from './historyMode';
+import { settingsFromRequest } from './requestSettings';
+import type { SettingsSnapshot } from '../settings/snapshot';
 
 interface BacktestHistoryPanelProps {
   historyData: BacktestHistoryDto[];
@@ -11,6 +13,8 @@ interface BacktestHistoryPanelProps {
   historyPage: number;
   setHistoryPage: (page: number) => void;
   historyTotalPages: number;
+  // 기록의 설정을 백테스트 화면에 채우기(없으면 단추 칸 없음)
+  onLoadSettings?: (settings: SettingsSnapshot) => void;
 }
 
 // 포트폴리오 요청 줄의 종목(종목 칸이 글인 줄만)
@@ -41,6 +45,7 @@ export const BacktestHistoryPanel: React.FC<BacktestHistoryPanelProps> = ({
   historyPage,
   setHistoryPage,
   historyTotalPages,
+  onLoadSettings,
 }) => {
   return (
     <div className="bg-surface rounded-xl shadow-sm border border-line/50 p-6 mb-6">
@@ -77,6 +82,11 @@ export const BacktestHistoryPanel: React.FC<BacktestHistoryPanelProps> = ({
                   <th className="px-4 py-3 text-left text-xs font-medium text-tx-2 uppercase tracking-wider">
                     종목 및 기간
                   </th>
+                  {onLoadSettings && (
+                    <th className="px-4 py-3 text-left text-xs font-medium text-tx-2 uppercase tracking-wider">
+                      <span className="sr-only">설정</span>
+                    </th>
+                  )}
                 </tr>
               </thead>
               <tbody className="bg-surface divide-y divide-line">
@@ -139,6 +149,10 @@ export const BacktestHistoryPanel: React.FC<BacktestHistoryPanelProps> = ({
                   ) {
                     backtestTypeLabel = "투자 분석";
                   }
+                  // 모드가 남은 기록만 화면 설정으로 되돌림
+                  const settings = onLoadSettings && history.backtestMode
+                    ? settingsFromRequest(history.backtestMode, history.requestParams)
+                    : null;
                   backtestTypeLabel += sameDayCloseText(params, assets,
                     backtestTypeLabel === "이동평균 교차" || backtestTypeLabel === "이동평균 밴드");
 
@@ -193,6 +207,19 @@ export const BacktestHistoryPanel: React.FC<BacktestHistoryPanelProps> = ({
                           </span>
                         )}
                       </td>
+                      {onLoadSettings && (
+                        <td className="px-4 py-3 whitespace-nowrap text-sm">
+                          {settings && (
+                            <button
+                              type="button"
+                              onClick={() => onLoadSettings(settings)}
+                              className="rounded-btn border border-line-strong px-2 py-1 text-xs text-brand hover:bg-hover"
+                            >
+                              설정 불러오기
+                            </button>
+                          )}
+                        </td>
+                      )}
                     </tr>
                   );
                 })}

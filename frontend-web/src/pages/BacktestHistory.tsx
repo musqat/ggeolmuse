@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { useAuth } from "../hooks/useAuth";
 import { backtestApi } from "../services/api";
 import type { BacktestHistoryDto } from "../services/api";
@@ -11,6 +11,7 @@ import { BacktestHistoryPanel } from "@components/backtest/history/BacktestHisto
 const BacktestHistory: React.FC = () => {
   const { isAuthenticated, user } = useAuth();
   const [historyPage, setHistoryPage] = useState(0);
+  const navigate = useNavigate();
 
   const { data: historyResponse, isLoading: historyLoading } = useQuery({
     queryKey: ["backtest", "history", user?.email, historyPage],
@@ -40,6 +41,7 @@ const BacktestHistory: React.FC = () => {
         historyPage={historyPage}
         setHistoryPage={setHistoryPage}
         historyTotalPages={historyTotalPages}
+        onLoadSettings={(settings) => navigate("/backtest", { state: { settings } })}
       />
     </div>
   );

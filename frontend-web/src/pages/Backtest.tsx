@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { BarChart3, Play, ExternalLink, History, RotateCcw } from "lucide-react";
-import { Link } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../hooks/useAuth";
 import { stockApi } from "../services/api";
 import type { BacktestMode } from "@components/backtest/shared/backtestDisplay";
@@ -165,6 +165,19 @@ const Backtest: React.FC = () => {
     apply(settings);
     offerUndo("직전 설정을 불러옴", before);
   };
+
+  // 기록 화면에서 넘긴 설정은 한 번만 채우고 주소의 상태를 비움(새로고침해도 다시 채우지 않음)
+  const location = useLocation();
+  const navigate = useNavigate();
+  useEffect(() => {
+    const fromHistory = parseSnapshot(JSON.stringify((location.state as { settings?: unknown } | null)?.settings ?? null));
+    if (!fromHistory) return;
+    const before = snapshot();
+    apply(fromHistory);
+    offerUndo("기록의 설정을 불러옴", before);
+    navigate(location.pathname, { replace: true, state: null });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const resetSettings = () => {
     const before = pendingUndo() ?? snapshot();
