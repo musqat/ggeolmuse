@@ -9,6 +9,7 @@ import { NicknameRequiredPrompt } from './components/auth/NicknameRequiredPrompt
 import { Spinner } from './components/common/Spinner';
 import { ErrorBoundary } from './components/common/ErrorBoundary';
 import Header from '@components/common/Header';
+import SiteFooter from '@components/common/SiteFooter';
 import Footer from '@components/layout/Footer';
 import AiChatButton from '@components/chat/AiChatButton';
 import AdminLayout from '@components/layout/AdminLayout';
@@ -48,6 +49,9 @@ const TradeHistory = lazy(() => import('./pages/TradeHistory'));
 const OAuthCallback = lazy(() => import('./pages/OAuthCallback'));
 const Unauthorized = lazy(() => import('./pages/Unauthorized'));
 const PasswordReset = lazy(() => import('./pages/PasswordReset'));
+const EmailVerification = lazy(() => import('./pages/EmailVerification'));
+const Terms = lazy(() => import('./pages/Legal').then((m) => ({ default: m.Terms })));
+const Privacy = lazy(() => import('./pages/Legal').then((m) => ({ default: m.Privacy })));
 const AdminMarket = lazy(() => import('./pages/admin/AdminMarket'));
 const AdminUsers = lazy(() => import('./pages/admin/AdminUsers'));
 
@@ -82,6 +86,9 @@ function App() {
                           <Route path="/charts/:symbol" element={<Charts />} />
                           <Route path="/oauth/callback" element={<OAuthCallback />} />
                           <Route path="/reset-password" element={<PasswordReset />} />
+                          <Route path="/verify-email" element={<EmailVerification />} />
+                          <Route path="/terms" element={<Terms />} />
+                          <Route path="/privacy" element={<Privacy />} />
                           <Route path="/unauthorized" element={<Unauthorized />} />
                           <Route path="*" element={<Navigate to="/" replace />} />
 
@@ -109,6 +116,7 @@ function App() {
                       </Suspense>
                     </PageErrorBoundary>
                   </main>
+                  <SiteFooter />
                   <Footer />
                   <AiChatButton />
                 </div>

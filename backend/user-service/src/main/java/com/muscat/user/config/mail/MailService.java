@@ -25,7 +25,7 @@ public class MailService {
   // 이메일 인증 메일 발송 (Kafka 이벤트 발행)
   public void sendVerificationEmail(String toEmail, String token) {
     try {
-      String verificationUrl = baseUrl + "/api/auth/verify-email?token=" + token;
+      String verificationUrl = baseUrl + "/verify-email?token=" + token;
       String htmlContent = createEmailTemplate(verificationUrl);
 
       // Kafka를 통해 이메일 발송 이벤트 발행 (비동기)

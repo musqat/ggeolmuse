@@ -6,7 +6,8 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.muscat.user.common.enums.response.UserResponse;
@@ -17,7 +18,6 @@ import com.muscat.user.domain.user.entity.User;
 import com.muscat.user.domain.user.service.AuthService;
 import com.muscat.user.domain.user.service.UserEmailService;
 import com.muscat.user.domain.user.service.UserService;
-import org.hamcrest.Matchers;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -86,34 +86,33 @@ class AuthControllerRequestTest {
   }
 
   @Test
-  @DisplayName("이메일 인증은 성공하면 200, 토큰이 틀리면 400 으로 HTML 을 돌려준다")
-  void verifyEmail_Html() throws Exception {
+  @DisplayName("이메일 인증은 본문의 토큰으로 하고 성공하면 204, 토큰이 틀리면 공통 오류 응답 400 이다")
+  void verifyEmail_Json() throws Exception {
     given(userEmailService.verifyEmail("good")).willReturn(User.builder().email("user@example.com").build());
     given(userEmailService.verifyEmail("bad")).willThrow(new UserException(UserResponse.EMAIL_TOKEN_INVALID));
 
-    mockMvc.perform(get(BASE + "/verify-email").param("token", "good"))
-      .andExpect(status().isOk())
-      .andExpect(content().contentTypeCompatibleWith(MediaType.TEXT_HTML))
-      .andExpect(content().string(Matchers.containsString("이메일 인증이 완료되었습니다")));
-    mockMvc.perform(get(BASE + "/verify-email").param("token", "bad"))
+    mockMvc.perform(json("/verify-email", """
+        {"token":"good"}
+        """))
+      .andExpect(status().isNoContent());
+    mockMvc.perform(json("/verify-email", """
+        {"token":"bad"}
+        """))
       .andExpect(status().isBadRequest())
-      .andExpect(content().string(Matchers.containsString("인증에 실패했습니다")));
+      .andExpect(jsonPath("$.errorCode").value("EMAIL_TOKEN_INVALID"));
+    mockMvc.perform(json("/verify-email", """
+        {"token":" "}
+        """))
+      .andExpect(status().isBadRequest());
   }
 
   @Test
-  @DisplayName("이메일 인증 실패 페이지는 예외 문구 대신 응답 코드의 문구를 넣는다")
-  void verifyEmail_UsesCodeMessage() throws Exception {
-    given(userEmailService.verifyEmail("bad")).willThrow(new UserException(UserResponse.EMAIL_TOKEN_INVALID) {
-      @Override
-      public String getMessage() {
-        return "<script>alert(1)</script>";
-      }
-    });
-
-    mockMvc.perform(get(BASE + "/verify-email").param("token", "bad"))
-      .andExpect(status().isBadRequest())
-      .andExpect(content().string(Matchers.containsString(UserResponse.EMAIL_TOKEN_INVALID.getMessage())))
-      .andExpect(content().string(Matchers.not(Matchers.containsString("script"))));
+  @DisplayName("이미 보낸 메일의 옛 인증 링크는 토큰을 그대로 실어 프론트 인증 화면으로 보낸다")
+  void verifyEmail_OldLinkRedirects() throws Exception {
+    mockMvc.perform(get(BASE + "/verify-email").param("token", "a+b/c="))
+      .andExpect(status().isFound())
+      .andExpect(header().string("Location", "http://localhost:8090/verify-email?token=a%2Bb%2Fc%3D"));
+    verify(userEmailService, never()).verifyEmail(anyString());
   }
 
   @Test

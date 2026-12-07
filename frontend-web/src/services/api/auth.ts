@@ -68,6 +68,10 @@ export const authApi = {
   register: (userData: RegisterRequest) =>
     apiClient.post<void>('/auth/register', userData),
 
+  // 메일 링크의 토큰으로 이메일 인증
+  verifyEmail: (token: string) =>
+    apiClient.post<void>('/auth/verify-email', { token }),
+
   // 인증 이메일 재발송
   resendVerification: (data: ResendVerificationRequest) =>
     apiClient.post<void>('/auth/resend-verification', data),

@@ -94,7 +94,7 @@ Feign 은 답이 있어야 다음 줄이 진행되는 조회에 쓰고 Kafka 는
 |---|---|
 | **Gateway Server** | 라우팅, JWT 검증(발급자 · 발급 클라이언트 허용 목록), 경로별 요청 상한, 서킷 브레이커, CORS |
 | **Config Server** | 설정 저장소를 읽어 서비스에 내려줌 |
-| **User Service** | Keycloak 로그인(이메일 · 구글), 가입과 이메일 인증, 계좌 · 입금 · 환전, 체결 · 배당 정산, 탈퇴 |
+| **User Service** | Keycloak 로그인(이메일 · 구글), 가입(가상 원화가 든 기본 계좌를 같이 만듦)과 이메일 인증, 계좌 · 입금 · 환전, 체결 · 배당 정산, 탈퇴 |
 | **Trade Service** | 모의 매매(날짜를 골라 그날 가격으로 체결, 주말은 직전 거래일, 평일 휴장 · 미국 동부 오늘보다 뒤는 거절), 보유 · 배당 · 주식 분할 반영, 포트폴리오 통계 |
 | **Market Data Service** | 상장 목록(Alpha Vantage), 일봉 · 배당 · 시가총액(Yahoo Finance · NASDAQ Screener, 설정으로 Alpha Vantage 전환), S&P 500 · 나스닥 100 지수, 환율(한국수출입은행), 배당 · 분할 수집 |
 | **Backtest Service** | 위 기능 목록의 전략 여덟 가지 시뮬레이션 |
@@ -175,12 +175,12 @@ market-data 의 `service` 는 인터페이스만 두고 구현은 `impl`, 서비
 
 ## 테스트
 
-백엔드 **3,219 개**, 프론트 **1,782 개**, E2E **72 개**.
+백엔드 **3,220 개**, 프론트 **1,792 개**, E2E **72 개**.
 
 | 서비스 | 테스트 |
 |---|---|
 | market-data-service | 638 |
-| user-service | 517 |
+| user-service | 518 |
 | backtest-service | 1,175 |
 | trade-service | 496 |
 | gateway-server | 53 |
@@ -188,7 +188,7 @@ market-data 의 `service` 는 인터페이스만 두고 구현은 `impl`, 서비
 | ggeolmuse-common | 100 |
 | messaging | 52 |
 | chat-service | 183 |
-| frontend-web | 1,782 |
+| frontend-web | 1,792 |
 | E2E (Playwright) | 72 |
 
 저장소 테스트는 Flyway 로 만든 Postgres 컨테이너에서 돌아서 로컬 `mvn test` 에도 Docker 가 필요하다. 체결 수량 · 가격 · 보유 수량 · 원화 잔액 같은

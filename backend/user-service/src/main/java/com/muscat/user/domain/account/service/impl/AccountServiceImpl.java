@@ -87,18 +87,30 @@ public class AccountServiceImpl implements AccountService {
       throw new AccountException(AccountResponse.DUPLICATE_ACCOUNT_NAME);
     }
 
+    return saveNewAccount(user, request.getAccountName(), request.getCommissionRate(),
+      request.getSlippageRate() != null ? request.getSlippageRate() : Account.DEFAULT_SLIPPAGE_RATE);
+  }
+
+  @Override
+  @Transactional
+  public Account createDefaultAccount(User user) {
+    return saveNewAccount(user, Account.DEFAULT_ACCOUNT_NAME, Account.DEFAULT_COMMISSION_RATE, Account.DEFAULT_SLIPPAGE_RATE);
+  }
+
+  // 초기 원화를 넣은 새 계좌 저장
+  private Account saveNewAccount(User user, String accountName, BigDecimal commissionRate, BigDecimal slippageRate) {
+    Long userId = user.getId();
     BigDecimal initialKrw = appProperties.getAccount().getInitialKrwAmount();
     Account account = Account.builder()
       .user(user)
       .accountNumber(generateUniqueAccountNumber())
-      .accountName(request.getAccountName())
+      .accountName(accountName)
       .balanceKrw(MoneyUtils.roundKrw(initialKrw))
       .balanceUsd(BigDecimal.ZERO)
       .totalExchangedKrw(BigDecimal.ZERO)
       .avgExchangeRate(BigDecimal.ZERO)
-      .commissionRate(request.getCommissionRate())
-      .slippageRate(request.getSlippageRate() != null
-        ? request.getSlippageRate() : Account.DEFAULT_SLIPPAGE_RATE)
+      .commissionRate(commissionRate)
+      .slippageRate(slippageRate)
       .build();
 
     Account savedAccount = accountRepository.save(account);

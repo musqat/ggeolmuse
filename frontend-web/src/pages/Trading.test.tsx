@@ -59,12 +59,15 @@ const setLimitPrice = async (price: string) => {
   fireEvent.change(await screen.findByPlaceholderText('0.00'), { target: { value: price } })
 }
 
+let confirmSpy: ReturnType<typeof vi.spyOn>
+
 beforeEach(() => {
   vi.clearAllMocks()
   vi.mocked(stockApi.getAllSymbols).mockResolvedValue({ data: [{ symbol: 'aapl' }, { symbol: 'msft' }] } as never)
   vi.mocked(stockApi.getOHLCData).mockResolvedValue({ data: OHLC } as never)
   alertSpy = vi.spyOn(notify, 'success').mockImplementation(() => {})
   errorSpy = vi.spyOn(notify, 'error').mockImplementation(() => {})
+  confirmSpy = vi.spyOn(notify, 'confirm').mockResolvedValue(true)
 })
 afterEach(() => vi.restoreAllMocks())
 
@@ -86,6 +89,32 @@ describe('Trading 주문', () => {
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ['account'] })
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ['accounts'] }, { cancelRefetch: false })
     expect(screen.getByLabelText('수량')).toHaveValue('1')
+  })
+
+  it('주문 전에 종목 · 수량 · 거래일 · 기준가 · 예상 금액을 확인받고, 취소하면 보내지 않는다', async () => {
+    confirmSpy.mockResolvedValueOnce(false)
+    renderPage()
+    await waitForChart()
+
+    await userEvent.click(submitButton())
+
+    await waitFor(() => expect(confirmSpy).toHaveBeenCalledOnce())
+    const [message] = confirmSpy.mock.calls[0] as [string]
+    expect(message).toContain('AAPL 10주 매수')
+    expect(message).toContain('2026-10-09')
+    expect(message).toMatch(/기준가 \$/)
+    expect(message).toMatch(/예상 금액 \$/)
+    expect(tradeApi.buy).not.toHaveBeenCalled()
+  })
+
+  it('매수는 빨강 · 매도는 파랑으로 토글과 주문 버튼 색이 거래 내역 표시와 같다', async () => {
+    renderPage()
+    await waitForChart()
+
+    expect(submitButton().className).toContain('bg-red-600')
+    await userEvent.click(screen.getAllByRole('button', { name: '매도' })[0])
+    expect(screen.getAllByRole('button', { name: '매도' }).every((b) => !b.className.includes('bg-green'))).toBe(true)
+    expect(screen.getAllByRole('button', { name: '매도' }).some((b) => b.className.includes('bg-blue-600'))).toBe(true)
   })
 
   it('주문 요청이 끝나기 전에는 매수 버튼을 다시 눌러도 한 번만 보내고 버튼을 막는다', async () => {
