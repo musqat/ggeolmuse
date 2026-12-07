@@ -186,3 +186,10 @@ def _raise(error):
     async def gather(symbol, tools):
         raise error
     return gather
+
+
+def test_rejections_cover_advice_and_prediction():
+    from app.core.messages import REJECTIONS
+
+    assert {"advice", "prediction", "off_topic", "other_symbol", "insufficient_data"} <= set(REJECTIONS)
+    assert "금리" in REJECTIONS["off_topic"]

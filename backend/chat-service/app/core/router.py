@@ -8,7 +8,7 @@ from app.core.models import Conversation
 from app.core.ports import LanguageModel
 from app.core.skills.base import Skill
 
-REASONS = ("other_symbol", "off_topic")
+REASONS = ("other_symbol", "advice", "prediction", "off_topic")
 
 
 @dataclass(frozen=True)
@@ -38,8 +38,12 @@ class Router:
             f"스킬 목록:\n{skills}\n{previous}\n"
             '질문에 맞는 스킬 하나를 골라 JSON 으로만 답하라: {"skill": "<이름>"}\n'
             "\"왜?\" \"더 자세히\" 처럼 이어 묻는 질문은 직전 스킬을 고른다.\n"
+            "종목 이야기는 회사 설명 · 흐름 읽기까지 넓게 받고, 금리 · 환율 · 지수 같은 시장 이야기도 받는다.\n"
             f'{conversation.symbol} 이 아닌 다른 종목을 물으면 {{"skill": null, "reason": "other_symbol"}}\n'
-            '시세 · 지표 · 배당과 관계없는 질문이면 {"skill": null, "reason": "off_topic"}'
+            "막는 것은 셋뿐이다.\n"
+            '- 사도 되는지 · 팔지 같은 투자 권유를 바라면 {"skill": null, "reason": "advice"}\n'
+            '- 앞으로 오를지 · 얼마가 될지 같은 주가 예측을 바라면 {"skill": null, "reason": "prediction"}\n'
+            '- 주식 · 시장과 관계없는 이야기면 {"skill": null, "reason": "off_topic"}'
         )
         # 직전 질문은 사용자 글이라 시스템 메시지 밖의 앞 대화로
         history = [
