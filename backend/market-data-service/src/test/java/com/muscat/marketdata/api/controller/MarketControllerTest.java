@@ -271,51 +271,23 @@ class MarketControllerTest {
   }
 
   @Test
-  @DisplayName("여러 종목 기간 시세는 종목과 기간을 넘긴다")
-  void multiple() throws Exception {
-    LocalDate start = LocalDate.of(2024, 1, 1);
-    LocalDate end = LocalDate.of(2024, 3, 31);
-    given(candleService.getMultipleOHLCPrices(List.of("AAPL", "MSFT"), start, end)).willReturn(List.of(candle("MSFT", "400")));
-
-    mockMvc.perform(get(BASE + "/ohlc/multiple").param("symbols", "AAPL", "MSFT").param("startDate", "2024-01-01").param("endDate", "2024-03-31"))
-      .andExpect(status().isOk())
-      .andExpect(jsonPath("$[0].symbol").value("MSFT"));
-  }
-
-  @Test
-  @DisplayName("여러 종목 기간 시세의 시작일이 종료일보다 늦으면 400 이고 서비스를 부르지 않는다")
-  void multipleStartAfterEnd() throws Exception {
-    mockMvc.perform(get(BASE + "/ohlc/multiple").param("symbols", "AAPL").param("startDate", "2024-03-31").param("endDate", "2024-01-01"))
-      .andExpect(status().isBadRequest())
-      .andExpect(jsonPath("$.detail").value("유효하지 않은 날짜 범위입니다"));
-
-    verify(candleService, never()).getMultipleOHLCPrices(any(), any(), any());
-  }
-
-  @Test
-  @DisplayName("여러 종목 기간 시세는 종목 수 × 일수가 4만을 넘으면 400 이고 서비스를 부르지 않는다(한 종목 100년은 받음)")
-  void multipleTooLarge() throws Exception {
-    String[] fifty = java.util.stream.IntStream.range(0, 50).mapToObj(i -> "S" + i).toArray(String[]::new);
-    given(candleService.getMultipleOHLCPrices(any(), any(), any())).willReturn(List.of());
-
-    mockMvc.perform(get(BASE + "/ohlc/multiple").param("symbols", fifty).param("startDate", "2024-01-01").param("endDate", "2026-12-31"))
-      .andExpect(status().isBadRequest())
-      .andExpect(jsonPath("$.errorCode").value("OHLC_RANGE_TOO_LARGE"));
-    verify(candleService, never()).getMultipleOHLCPrices(any(), any(), any());
-
-    mockMvc.perform(get(BASE + "/ohlc/multiple").param("symbols", "AAPL").param("startDate", "2000-01-01").param("endDate", "2100-01-01"))
-      .andExpect(status().isOk());
-  }
-
-  @Test
-  @DisplayName("여러 종목 기간 시세의 시작일과 종료일이 같으면 그 하루를 조회한다")
-  void multipleSingleDay() throws Exception {
+  @DisplayName("한 종목 기간 시세의 시작일과 종료일이 같으면 그 하루를 조회한다")
+  void rangeSingleDay() throws Exception {
     LocalDate day = LocalDate.of(2024, 3, 4);
-    given(candleService.getMultipleOHLCPrices(List.of("AAPL"), day, day)).willReturn(List.of(candle("AAPL", "175.1")));
+    given(candleService.getOHLCPriceRange("AAPL", day, day)).willReturn(List.of(candle("AAPL", "175.1")));
 
-    mockMvc.perform(get(BASE + "/ohlc/multiple").param("symbols", "AAPL").param("startDate", "2024-03-04").param("endDate", "2024-03-04"))
+    mockMvc.perform(get(BASE + "/ohlc/AAPL/range").param("startDate", "2024-03-04").param("endDate", "2024-03-04"))
       .andExpect(status().isOk())
       .andExpect(jsonPath("$[0].closePrice").value(175.1));
+  }
+
+  @Test
+  @DisplayName("여러 종목 기간 시세 주소는 없어 시세를 조회하지 않는다")
+  void multipleRemoved() throws Exception {
+    mockMvc.perform(get(BASE + "/ohlc/multiple").param("symbols", "AAPL", "MSFT").param("startDate", "2024-01-01").param("endDate", "2024-03-31"))
+      .andExpect(status().is4xxClientError());
+
+    verifyNoInteractions(candleService);
   }
 
   @Test

@@ -63,16 +63,6 @@ public class CandleRepositoryCustomImpl implements CandleRepositoryCustom {
   }
 
   @Override
-  public List<Candle> findBySymbolsAndDateRange(List<String> symbols, LocalDate startDate, LocalDate endDate) {
-    return queryFactory
-      .selectFrom(candle)
-      .where(candle.symbol.in(symbols)
-        .and(candle.date.between(startDate, endDate)))
-      .orderBy(candle.symbol.asc(), candle.date.asc())
-      .fetch();
-  }
-
-  @Override
   public Optional<Candle> findLatestBySymbol(String symbol) {
     Candle result = queryFactory
       .selectFrom(candle)

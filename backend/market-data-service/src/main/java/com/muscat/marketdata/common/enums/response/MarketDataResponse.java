@@ -11,7 +11,7 @@ public enum MarketDataResponse implements ErrorCode {
 
   // 클라이언트 오류
   INVALID_DATE_RANGE("유효하지 않은 날짜 범위입니다", HttpStatus.BAD_REQUEST),
-  OHLC_RANGE_TOO_LARGE("한 번에 조회할 수 있는 종목 수 × 기간을 넘었습니다", HttpStatus.BAD_REQUEST),
+  OHLC_RANGE_TOO_LARGE("한 번에 조회할 수 있는 기간을 넘었습니다", HttpStatus.BAD_REQUEST),
   INVALID_SORT("유효하지 않은 정렬 기준입니다", HttpStatus.BAD_REQUEST),
   ASSET_NAME_REQUIRED("종목 이름이 비어 있습니다", HttpStatus.BAD_REQUEST),
   ASSET_ALREADY_EXISTS("이미 등록된 종목입니다", HttpStatus.CONFLICT),
