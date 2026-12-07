@@ -26,6 +26,9 @@
 # 선택 —— 알람 수신 이메일(수신함의 확인 링크를 누른 뒤부터 받음)
 # alarm_email = "you@example.com"
 
+# 선택 —— 월 비용 예산(USD, 실제 80% · 예측 100% 를 넘으면 위 알람 이메일로, 0 이면 만들지 않음)
+# monthly_budget_usd = 60
+
 # 선택 —— EC2 종료 알림 · 사이트 확인 알림을 받을 슬랙 웹훅(비우면 둘 다 만들지 않음, 알람 채널과 같으면 ggeolmuse-secrets 의 SLACK_WEBHOOK_URL)
 # slack_webhook_url = "https://hooks.slack.com/services/..."
 

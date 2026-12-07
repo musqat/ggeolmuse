@@ -32,7 +32,8 @@ resource "aws_iam_role" "ci_plan" {
         Condition = {
           StringEquals = {
             "${local.github_oidc}:aud" = "sts.amazonaws.com"
-            "${local.github_oidc}:sub" = "repo:${var.github_repository}:pull_request"
+            # PR 의 plan 과 master 의 주간 drift plan
+            "${local.github_oidc}:sub" = ["repo:${var.github_repository}:pull_request", "repo:${var.github_repository}:ref:refs/heads/master"]
           }
         }
       }
@@ -85,6 +86,8 @@ resource "aws_iam_role_policy" "ci_plan" {
           "logs:Describe*",
           "logs:ListTagsForResource",
           "logs:ListTagsLogGroup",
+          "budgets:ViewBudget",
+          "budgets:ListTagsForResource",
         ]
         Resource = "*"
       },

@@ -1,0 +1,123 @@
+name: 되돌리기
+# 서비스 하나의 운영 이미지 태그를 이미 Hub 에 있는 이전 태그로 바꾸는 봇 커밋 뒤 롤아웃 · 스모크 확인(직접 실행할 때만 시작)
+on:
+  workflow_dispatch:
+    inputs:
+      service:
+        description: 되돌릴 서비스
+        required: true
+        type: choice
+        options:
+          - user-service
+          - trade-service
+          - market-data-service
+          - backtest-service
+          - gateway-server
+          - config-server
+          - chat-service
+          - frontend-web
+      tag:
+        description: 돌아갈 이미지 태그(Hub 에 있는 것)
+        required: true
+        type: string
+
+concurrency:
+  group: release-rollback
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  rollback:
+    if: github.ref == 'refs/heads/master'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # 배포 키 시크릿이 있는 환경(배포 브랜치 master 만)
+    environment: release
+    env:
+      SERVICE: ${{ inputs.service }}
+      TAG: ${{ inputs.tag }}
+    outputs:
+      commit: ${{ steps.tag.outputs.commit }}
+    steps:
+      - name: 입력 확인
+        env:
+          KEY_SET: ${{ secrets.RELEASE_DEPLOY_KEY != '' }}
+        run: |
+          if ! [[ "$TAG" =~ ^[A-Za-z0-9._-]{1,64}$ ]]; then
+            echo "::error::태그 모양이 아님: $TAG"
+            exit 1
+          fi
+          if [ "$KEY_SET" != true ]; then
+            echo "::error::환경 release 에 RELEASE_DEPLOY_KEY 없음"
+            exit 1
+          fi
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: master
+          ssh-key: ${{ secrets.RELEASE_DEPLOY_KEY }}
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
+        with:
+          go-version-file: tools/go.mod
+          cache: false
+      - uses: azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e # v5
+
+      # Hub 이미지 레이블의 빌드 커밋으로 봇 커밋 제목을 만들고, 렌더 결과에 새 태그가 있는지 본 뒤 푸시
+      - name: 운영 태그 되돌리기
+        id: tag
+        run: |
+          built=$(docker buildx imagetools inspect "muscathan/$SERVICE:$TAG" --format '{{ index .Image.Config.Labels "org.opencontainers.image.revision" }}')
+          if [ -z "$built" ]; then
+            echo "::error::muscathan/$SERVICE:$TAG 이 Hub 에 없거나 빌드 커밋 레이블이 없음"
+            exit 1
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          tags=$(jq -cn --arg s "$SERVICE" --arg t "$TAG" '{($s): $t}')
+          subject=$(cd tools && go run ./cmd/set-image-tag -tags "$tags" -built "$built" ../infra/k8s/charts/ggeolmuse/values-prod.yaml "$SERVICE" | sed -n 's/^subject=//p')
+          if git diff --quiet; then
+            echo "### 되돌리기 — $SERVICE 는 이미 $TAG" >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          helm template ggeolmuse infra/k8s/charts/ggeolmuse -f infra/k8s/charts/ggeolmuse/values-prod.yaml \
+            | grep -q "image: muscathan/$SERVICE:$TAG" || { echo "렌더 결과에 $TAG 없음"; exit 1; }
+          git commit -qam "${subject/chore(release)/chore(rollback)}" -m "[skip ci]"
+          git push -q origin HEAD:master
+          echo "### 되돌리기 — ${subject/chore(release)/chore(rollback)}" >> "$GITHUB_STEP_SUMMARY"
+          echo "commit=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+  # 되돌린 커밋의 ArgoCD 반영 · 상태와 공개 주소 스모크 요청 확인
+  rollout:
+    needs: rollback
+    if: needs.rollback.outputs.commit != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: release
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ needs.rollback.outputs.commit }}
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
+        with:
+          go-version-file: tools/go.mod
+          cache: false
+      - name: 롤아웃 · 스모크 확인
+        working-directory: tools
+        env:
+          SERVICE: ${{ inputs.service }}
+          ARGOCD_TOKEN: ${{ secrets.ARGOCD_TOKEN }}
+          CF_ACCESS_CLIENT_ID: ${{ secrets.CF_ACCESS_CLIENT_ID }}
+          CF_ACCESS_CLIENT_SECRET: ${{ secrets.CF_ACCESS_CLIENT_SECRET }}
+        run: |
+          if [ -z "$ARGOCD_TOKEN" ]; then
+            echo "::error::환경 release 에 ARGOCD_TOKEN 없음"
+            exit 1
+          fi
+          go run ./cmd/rollout-check -values ../infra/k8s/charts/ggeolmuse/values-prod.yaml -only "$SERVICE" \
+            -argocd https://argocd.ggeolmuse.com -site https://ggeolmuse.com -wait 20m | tee -a "$GITHUB_STEP_SUMMARY"

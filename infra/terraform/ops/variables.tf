@@ -395,3 +395,14 @@ variable "critical_sms_number" {
     error_message = "critical_sms_number는 비어 있거나 + 로 시작하는 국제 형식 번호여야 합니다."
   }
 }
+
+variable "monthly_budget_usd" {
+  description = "월 비용 예산(USD). 0 이면 예산을 만들지 않는다"
+  type        = number
+  default     = 0
+
+  validation {
+    condition     = var.monthly_budget_usd >= 0
+    error_message = "monthly_budget_usd 는 0 이상입니다."
+  }
+}

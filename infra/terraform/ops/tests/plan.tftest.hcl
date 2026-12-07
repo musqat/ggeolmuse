@@ -88,15 +88,15 @@ run "ci_plan_role" {
   assert {
     condition = jsondecode(aws_iam_role.ci_plan[0].assume_role_policy).Statement[0].Condition.StringEquals == {
       "token.actions.githubusercontent.com:aud" = "sts.amazonaws.com"
-      "token.actions.githubusercontent.com:sub" = "repo:musqat/ggeolmuse:pull_request"
+      "token.actions.githubusercontent.com:sub" = ["repo:musqat/ggeolmuse:pull_request", "repo:musqat/ggeolmuse:ref:refs/heads/master"]
     }
-    error_message = "이 저장소의 PR 실행만 역할을 맡게 하지 않음"
+    error_message = "이 저장소의 PR 실행과 master 의 주간 plan 만 역할을 맡게 하지 않음"
   }
   assert {
     condition = alltrue([
       for s in jsondecode(aws_iam_role_policy.ci_plan[0].policy).Statement : alltrue([
         for a in flatten([s.Action]) :
-        can(regex(":(Describe|Get|List)", a)) || a == "apigateway:GET"
+        can(regex(":(Describe|Get|List|View)", a)) || a == "apigateway:GET"
       ])
     ])
     error_message = "읽기 아닌 동작이 있음"

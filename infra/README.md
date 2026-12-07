@@ -47,6 +47,10 @@ PR — GitHub Actions: 서비스 빌드 · 테스트 · 커버리지 최소치, 
 ArgoCD — master 의 infra/k8s/charts/ggeolmuse 를 자동 동기화(지운 리소스는 지우고, 손으로 바꾼 것은 되돌림) → kubeadm 클러스터
 ```
 
+되돌리기는 Actions 의 '되돌리기' 워크플로에서 서비스 · Hub 에 있는 이전 태그를 고르면 같은 봇 커밋 · 롤아웃 확인으로 돈다.
+운영 terraform(`infra/terraform/ops`)은 PR 마다와 월요일 아침에 읽기 전용 plan 을 돌려, 주간 plan 에서 실제 상태가 코드와 다르면 실패로 알린다.
+월 비용 예산(`monthly_budget_usd`)을 두면 실제 80% · 예측 100% 를 넘을 때 알람 이메일로 받는다.
+
 ## 값 파일과 시크릿
 
 | 파일 | 담는 것 |
