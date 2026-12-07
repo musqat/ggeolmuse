@@ -1,4 +1,4 @@
-package com.muscat.backtest.domain.service;
+package com.muscat.backtest.domain.service.support;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;

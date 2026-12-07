@@ -6,10 +6,8 @@ import com.muscat.backtest.domain.calculation.BacktestCalculationUtils;
 import com.muscat.backtest.domain.calculation.ComparisonCalculationResult;
 import com.muscat.backtest.domain.calculation.StrategyCalculationResult;
 import com.muscat.backtest.domain.dto.request.BaseComparisonRequest;
-import com.muscat.backtest.domain.dto.request.ConditionalStrategyRequest;
-import com.muscat.backtest.domain.dto.request.DcaStrategyRequest;
-import com.muscat.backtest.domain.dto.request.SignalStrategyRequest;
 import com.muscat.backtest.domain.dto.request.SimulationRequest;
+import com.muscat.backtest.domain.dto.request.StrategyRequest;
 import com.muscat.backtest.domain.dto.response.ComparisonResponse;
 import com.muscat.backtest.domain.dto.response.DailyValue;
 import com.muscat.backtest.domain.dto.response.SimulationResponse;
@@ -29,30 +27,9 @@ import org.springframework.stereotype.Component;
 @Component
 public class ResponseMapper {
 
+  // 전략 응답(유형 · 종목 · 기간은 요청에서)
   public StrategyResponse toStrategyResponse(
-    DcaStrategyRequest request,
-    List<StrategyTransaction> transactions,
-    StrategyCalculationResult calculation,
-    StockPriceDto currentPrice,
-    List<SkippedRound> skippedRounds) {
-
-    return buildStrategyResponse(StrategyType.DCA, request.getSymbol(), request.getStartDate(),
-      request.getEndDate(), transactions, calculation, currentPrice, skippedRounds);
-  }
-
-  public StrategyResponse toStrategyResponse(
-    ConditionalStrategyRequest request,
-    List<StrategyTransaction> transactions,
-    StrategyCalculationResult calculation,
-    StockPriceDto currentPrice,
-    List<SkippedRound> skippedRounds) {
-
-    return buildStrategyResponse(StrategyType.CONDITIONAL_PURCHASE, request.getSymbol(),
-      request.getStartDate(), request.getEndDate(), transactions, calculation, currentPrice, skippedRounds);
-  }
-
-  public StrategyResponse toStrategyResponse(
-    SignalStrategyRequest request,
+    StrategyRequest request,
     List<StrategyTransaction> transactions,
     StrategyCalculationResult calculation,
     StockPriceDto currentPrice,

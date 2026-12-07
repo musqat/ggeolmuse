@@ -17,7 +17,7 @@ import com.muscat.backtest.domain.dto.request.PortfolioRequest;
 import com.muscat.backtest.domain.dto.request.PortfolioStrategy;
 import com.muscat.backtest.domain.model.StrategyTransaction;
 import com.muscat.backtest.domain.port.MarketDataPort;
-import com.muscat.backtest.domain.service.BacktestDataUtils;
+import com.muscat.backtest.domain.service.support.BacktestDataUtils;
 import com.muscat.backtest.domain.strategy.DcaSchedule;
 import com.muscat.backtest.domain.strategy.SignalHolding;
 import com.muscat.backtest.domain.strategy.TakeProfitStopLoss;
