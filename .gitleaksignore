@@ -12,3 +12,4 @@ c63775ae4c59ac6d070db9e0d0c6a3def1823403:backend/ggeolmuse-common/src/test/java/
 
 # 테스트용 heartbeat 입구 경로 토큰(가짜 AWS 프로바이더)
 0fa26d46e8802fce8144e40cd34771148f1f4c59:infra/terraform/ops/tests/heartbeat.tftest.hcl:generic-api-key:60
+8746d6fc7358bab1767dd99cb12be81a940eebaf:infra/terraform/ops/tests/budgets.tftest.hcl:generic-api-key:60
