@@ -1,16 +1,38 @@
 import { isAxiosError } from 'axios';
 
-// catch 에서 서버 오류 문구 · 코드 꺼내기(ProblemDetail 의 detail · errorCode)
+// catch 에서 서버 오류 문구 · 코드 꺼내기(ProblemDetail 의 detail · errorCode · traceId)
 
 interface ServerErrorBody {
   detail?: string;
   errorCode?: string;
+  traceId?: string;
 }
 
-/** 서버가 준 메시지(없으면 fallback) */
+const NETWORK_MESSAGE = '서버에 연결하지 못했습니다. 네트워크를 확인하고 다시 시도해 주세요';
+const TIMEOUT_MESSAGE = '응답이 늦어 요청을 멈췄습니다. 잠시 뒤 다시 시도해 주세요';
+const UNAVAILABLE_MESSAGE = '서비스가 잠시 응답하지 않습니다. 평일 07:30 ~ 19:00(KST)에만 열려 있습니다';
+
+// 문의 코드로 보이는 traceId 앞자리 수
+const TRACE_PREFIX = 8;
+
+function bodyOf(error: unknown): ServerErrorBody | undefined {
+  if (!isAxiosError<ServerErrorBody>(error)) return undefined;
+  const body = error.response?.data;
+  return typeof body === 'object' && body !== null ? body : undefined;
+}
+
+/** 서버가 준 메시지(없으면 응답 상태로 정한 한글 안내, 그것도 없으면 fallback), 5xx 는 문의 코드를 붙임 */
 export function getApiErrorMessage(error: unknown, fallback: string): string {
   if (isAxiosError<ServerErrorBody>(error)) {
-    return error.response?.data?.detail || error.message || fallback;
+    const status = error.response?.status;
+    const message = bodyOf(error)?.detail
+      || (!error.response ? (error.code === 'ECONNABORTED' ? TIMEOUT_MESSAGE : NETWORK_MESSAGE) : undefined)
+      || (status === 502 || status === 503 || status === 504 ? UNAVAILABLE_MESSAGE : undefined)
+      || fallback;
+    const traceId = getApiErrorTraceId(error);
+    return status !== undefined && status >= 500 && traceId
+      ? `${message} (문의 코드 ${traceId.slice(0, TRACE_PREFIX)})`
+      : message;
   }
   if (error instanceof Error) {
     return error.message || fallback;
@@ -20,15 +42,17 @@ export function getApiErrorMessage(error: unknown, fallback: string): string {
 
 /** 서버가 준 문구(detail)만(없으면 undefined, axios 자체 문구는 안 씀) */
 export function getServerMessage(error: unknown): string | undefined {
-  if (!isAxiosError<ServerErrorBody>(error)) return undefined;
-  return error.response?.data?.detail || undefined;
+  return bodyOf(error)?.detail || undefined;
 }
 
 /** 서버가 준 오류 코드(ProblemDetail 의 errorCode, 없으면 undefined) */
 export function getApiErrorCode(error: unknown): string | undefined {
-  if (!isAxiosError<ServerErrorBody>(error)) return undefined;
-  const body = error.response?.data;
-  return typeof body === 'object' && body !== null ? body.errorCode : undefined;
+  return bodyOf(error)?.errorCode;
+}
+
+/** 서버가 준 traceId(로그 · 트레이스를 찾는 값, 없으면 undefined) */
+export function getApiErrorTraceId(error: unknown): string | undefined {
+  return bodyOf(error)?.traceId || undefined;
 }
 
 /** HTTP 상태 코드(axios 오류가 아니거나 응답이 없으면 undefined) */
