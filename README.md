@@ -146,7 +146,7 @@ repository · service)이고, 기능 하나를 단계로 나누는 trade · mark
 `repository` · `service`)이다. 서비스마다 `PackageLayoutTest` 가 이 모양을, `LayerDependencyTest` 가 domain → infra ·
 common → domain · infra 참조 금지를 지킨다. 네 서비스 모두 바깥 서비스 · Kafka 발행을 `domain/port` 인터페이스로 두어 예외가 없다.
 trade · market-data 엔티티는 공개 setter 없이 의도 메서드로만 바뀌고, market-data 컨트롤러는 엔티티를 응답으로 내거나 리포지토리를 부르지 않는다.
-market-data 의 `service` 는 인터페이스만 두고 구현은 `impl`, 서비스 안에서만 쓰는 도우미는 `support` 에 둔다. 수집 스케줄 · 저장은
+네 서비스 모두 `service` 바로 아래는 인터페이스만 두고 구현은 `impl`, 서비스 안에서만 쓰는 도우미는 `support` 에 둔다. market-data 의 수집 스케줄 · 저장은
 공급원과 상관없는 흐름 하나이고, 야후 · Alpha Vantage 패키지는 데이터를 받는 구현만 둔다(`ProviderFlowTest`).
 
 <img src=".github/images/infra/architecture.png" alt="서비스 구성" width="850"/>

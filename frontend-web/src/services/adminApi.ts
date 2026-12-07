@@ -258,6 +258,14 @@ export interface UserDetail {
   accounts: AccountSummary[];
 }
 
+export const tradeAdminApi = {
+  // 배당 몫 전체 재계산(체결 · 몫 · 넣은 배당이 있는 계좌 · 종목마다 다시 계산 요청, 요청한 자리 수)
+  reconcileDividends: async (): Promise<{ requested: number }> => {
+    const { data } = await api.post<{ requested: number }>('/admin/trade/dividends/reconcile');
+    return data;
+  },
+};
+
 export const userAdminApi = {
   getUsers: async (page = 0, size = 20, sort = 'createdAt,desc'): Promise<PageResponse<UserSummary>> => {
     const { data } = await api.get<PageResponse<UserSummary>>('/admin/users', {

@@ -5,6 +5,7 @@ import AssetListSection from '@components/admin/AssetListSection';
 import AddAssetModal from '@components/admin/AddAssetModal';
 import CandleRefreshSection from '@components/admin/CandleRefreshSection';
 import FxCollectSection from '@components/admin/FxCollectSection';
+import DividendReconcileSection from '@components/admin/DividendReconcileSection';
 
 export default function AdminMarket() {
   const market = useAdminMarket();
@@ -41,6 +42,9 @@ export default function AdminMarket() {
 
         {/* 환율 빠진 날 */}
         <FxCollectSection />
+
+        {/* 배당 몫 전체 재계산 */}
+        <DividendReconcileSection />
 
         {/* 보유 종목 검색 (DB) */}
         <div className="bg-surface rounded-lg shadow-md p-4 mb-6">

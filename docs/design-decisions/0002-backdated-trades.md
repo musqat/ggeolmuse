@@ -38,7 +38,7 @@
   [PriceType.java](../../backend/trade-service/src/main/java/com/muscat/trade/common/enums/type/PriceType.java)
 - 날짜 판단 · 직접 입력 범위: [MarketDataServiceImpl.java](../../backend/trade-service/src/main/java/com/muscat/trade/domain/service/impl/MarketDataServiceImpl.java)
 - 매도 가능량: [TradingServiceImpl.java](../../backend/trade-service/src/main/java/com/muscat/trade/domain/service/impl/TradingServiceImpl.java)
-- 보유 다시 쌓기 · 분할 · 배당 몫: [HoldingsRebuilder.java](../../backend/trade-service/src/main/java/com/muscat/trade/domain/service/HoldingsRebuilder.java) ·
-  [StockSplitService.java](../../backend/trade-service/src/main/java/com/muscat/trade/domain/service/StockSplitService.java) ·
-  [DividendEntitlement.java](../../backend/trade-service/src/main/java/com/muscat/trade/domain/service/DividendEntitlement.java)
+- 보유 다시 쌓기 · 분할 · 배당 몫: [HoldingsRebuilder.java](../../backend/trade-service/src/main/java/com/muscat/trade/domain/service/support/HoldingsRebuilder.java) ·
+  [StockSplitServiceImpl.java](../../backend/trade-service/src/main/java/com/muscat/trade/domain/service/impl/StockSplitServiceImpl.java) ·
+  [DividendEntitlement.java](../../backend/trade-service/src/main/java/com/muscat/trade/domain/service/support/DividendEntitlement.java)
 - 환율 범위: [AccountServiceImpl.java](../../backend/user-service/src/main/java/com/muscat/user/domain/account/service/impl/AccountServiceImpl.java)
