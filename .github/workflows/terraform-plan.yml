@@ -1,17 +1,21 @@
 name: terraform plan
-# 운영 terraform 을 바꾸는 PR 에 실제 상태 대상 읽기 전용 plan(역할은 infra/terraform/ops/ci-plan-role.tf)
+# 운영 terraform 을 바꾸는 PR 과 주 1회 master 에 실제 상태 대상 읽기 전용 plan(역할은 infra/terraform/ops/ci-plan-role.tf),
+# 주 1회 plan 에서 바뀐 것(drift)이 있으면 실패
 on:
   pull_request:
     paths:
       - infra/terraform/ops/**
       - .github/workflows/terraform-plan.yml
+  schedule:
+    # 월요일 08:00(KST)
+    - cron: '0 23 * * 0'
 
 permissions:
   contents: read
   id-token: write
 
 concurrency:
-  group: terraform-plan-${{ github.event.pull_request.number }}
+  group: terraform-plan-${{ github.event.pull_request.number || github.run_id }}
   cancel-in-progress: true
 
 jobs:
@@ -53,12 +57,19 @@ jobs:
           terraform_wrapper: false
 
       # 잠금 파일에 적힌 제공자 버전 그대로, 상태 잠금은 쓰지 않음(역할에 쓰기 권한 없음)
+      # 종료 코드 2 는 바뀐 것이 있음
       - name: plan
+        id: plan
         if: steps.secrets.outputs.ready == 'true'
         run: |
           printf '%s\n' "$TFVARS" > terraform.tfvars
           terraform init -input=false -lockfile=readonly
-          terraform plan -input=false -lock=false -no-color -out=tfplan > /dev/null
+          set +e
+          terraform plan -input=false -lock=false -no-color -detailed-exitcode -out=tfplan > /dev/null
+          code=$?
+          set -e
+          [ "$code" -ne 1 ] || exit 1
+          echo "changes=$([ "$code" -eq 2 ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
 
       # 공개 로그라 값은 빼고 동작 · 주소만 잡 요약에
       - name: 요약
@@ -76,3 +87,10 @@ jobs:
               | if length == 0 then "No changes. Your infrastructure matches the configuration." else .[] end' plan.json
           } >> "$GITHUB_STEP_SUMMARY"
           rm -f plan.json tfplan terraform.tfvars
+
+      # 주 1회 plan 에서 코드와 실제 상태가 다르면(drift) 실패로 알림
+      - name: drift
+        if: github.event_name == 'schedule' && steps.plan.outputs.changes == 'true'
+        run: |
+          echo "::error::운영 terraform 과 실제 상태가 다름(잡 요약의 바뀐 주소를 확인)"
+          exit 1

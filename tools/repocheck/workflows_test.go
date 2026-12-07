@@ -273,7 +273,7 @@ func TestReleasePublishesGitHubRelease(t *testing.T) {
 	mustContain(t, "ci.yml release", job(t, workflow(t, "ci.yml"), "release"), "contents: write")
 }
 
-// 되돌리기는 손으로만 시작하고, Hub 이미지의 빌드 커밋을 확인한 뒤 운영 태그를 바꾸고 롤아웃 · 스모크까지 본다
+// 되돌리기는 직접 실행할 때만 시작하고, Hub 이미지의 빌드 커밋을 확인한 뒤 운영 태그를 바꾸고 롤아웃 · 스모크까지 본다
 func TestRollbackIsManualAndChecksRollout(t *testing.T) {
 	rollback := workflow(t, "rollback.yml")
 	for _, want := range []string{
@@ -287,6 +287,16 @@ func TestRollbackIsManualAndChecksRollout(t *testing.T) {
 	for _, other := range []string{"\n  push:", "\n  pull_request:", "\n  schedule:", "workflow_call"} {
 		if strings.Contains(rollback, other) {
 			t.Errorf("rollback.yml 이 %q 로도 시작됨", strings.TrimSpace(other))
+		}
+	}
+}
+
+// 운영 terraform 은 PR 말고도 주 1회 master 를 plan 해서 바뀐 것(drift)이 있으면 실패로 알린다
+func TestTerraformPlanRunsWeeklyForDrift(t *testing.T) {
+	plan := workflow(t, "terraform-plan.yml")
+	for _, want := range []string{"\n  schedule:\n", "-detailed-exitcode", "drift"} {
+		if !strings.Contains(plan, want) {
+			t.Errorf("terraform-plan.yml 에 %q 없음", strings.TrimSpace(want))
 		}
 	}
 }
