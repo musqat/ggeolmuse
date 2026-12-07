@@ -272,3 +272,21 @@ func TestReleasePublishesGitHubRelease(t *testing.T) {
 		"needs: [plan, deploy]", "contents: write", `gh release create "$name"`, `--target "$SHA"`)
 	mustContain(t, "ci.yml release", job(t, workflow(t, "ci.yml"), "release"), "contents: write")
 }
+
+// 되돌리기는 손으로만 시작하고, Hub 이미지의 빌드 커밋을 확인한 뒤 운영 태그를 바꾸고 롤아웃 · 스모크까지 본다
+func TestRollbackIsManualAndChecksRollout(t *testing.T) {
+	rollback := workflow(t, "rollback.yml")
+	for _, want := range []string{
+		"workflow_dispatch:", "environment: release", "org.opencontainers.image.revision",
+		"go run ./cmd/set-image-tag", "git push -q origin HEAD:master", "go run ./cmd/rollout-check",
+	} {
+		if !strings.Contains(rollback, want) {
+			t.Errorf("rollback.yml 에 %q 없음", want)
+		}
+	}
+	for _, other := range []string{"\n  push:", "\n  pull_request:", "\n  schedule:", "workflow_call"} {
+		if strings.Contains(rollback, other) {
+			t.Errorf("rollback.yml 이 %q 로도 시작됨", strings.TrimSpace(other))
+		}
+	}
+}
