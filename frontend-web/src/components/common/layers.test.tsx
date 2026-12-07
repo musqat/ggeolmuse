@@ -35,7 +35,7 @@ describe('떠 있는 층 순서', () => {
     act(() => { void notify.confirm('정말로 탈퇴하시겠습니까?') })
     act(() => notify.error('입금에 실패했습니다'))
 
-    const chatButton = Number(screen.getByRole('button', { name: 'AI 종목 분석' }).style.zIndex)
+    const chatButton = Number(screen.getByRole('button', { name: 'AI 대화' }).style.zIndex)
     const dialogs = [zOf(screen.getByText('탈퇴 창 내용')), zOf(screen.getByText('입금 창 내용'))]
 
     expect(Math.min(...dialogs)).toBeGreaterThan(chatButton)

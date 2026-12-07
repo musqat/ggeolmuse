@@ -7,5 +7,6 @@ market-data 의 내부 API 응답을 고정한 JSON 이다. 주는 쪽과 부르
 | `price.json` | `/api/internal/market/price/{symbol}` | market-data `InternalMarketContractTest` | 공용 `StockPriceDto` · chat `MarketClient.quote` |
 | `ohlc-range.json` | `/api/internal/market/ohlc/{symbol}/range` | 같음 | 공용 `OHLCPriceDto` · chat `MarketClient.bars` |
 | `dividend.json` | `/api/internal/market/dividend/{symbol}` | 같음 | trade · backtest `DividendDto` · chat `MarketClient.dividends` |
+| `fx.json` | `/api/internal/market/fx/latest` · `/fx/{date}` | 같음 | chat `MarketClient.fx` |
 
 응답 칸을 바꾸면 이 파일을 같이 고치고, 부르는 쪽 테스트가 깨지는지로 호출자 영향을 확인한다.

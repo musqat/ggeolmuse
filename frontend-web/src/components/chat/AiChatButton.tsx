@@ -22,7 +22,7 @@ const AiChatButton: React.FC = () => {
       {!hideButton && (
         <button
           onClick={() => openChat()}
-          aria-label="AI 종목 분석"
+          aria-label="AI 대화"
           style={{ position: 'fixed', right: '24px', bottom: '24px', zIndex: LAYER.chatButton }}
           className="w-14 h-14 rounded-full bg-brand text-brand-ink shadow-lg flex items-center justify-center hover:bg-brand-dark transition-all"
         >
