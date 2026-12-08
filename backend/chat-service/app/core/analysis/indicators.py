@@ -151,25 +151,10 @@ def rsi(closes: list[float], period: int = 14) -> float | None:
 
 def macd(closes: list[float], short: int = 12, long: int = 26, signal: int = 9) -> Macd | None:
     """EMA 는 단순 평균으로 시작, DEA 첫 값은 DIF signal 개 평균, 막대는 2 × (DIF − DEA)"""
-    longest = max(short, long)
-    if len(closes) < longest + signal - 1:
+    difs = [s - l for s, l in zip(ema(closes, short), ema(closes, long), strict=True) if s is not None and l is not None]
+    if len(difs) < signal:
         return None
-    total = 0.0
-    ema_short = ema_long = dif = dea = 0.0
-    dif_sum = 0.0
-    for i, close in enumerate(closes):
-        total += close
-        if i >= short - 1:
-            ema_short = total / short if i == short - 1 else (2 * close + (short - 1) * ema_short) / (short + 1)
-        if i >= long - 1:
-            ema_long = total / long if i == long - 1 else (2 * close + (long - 1) * ema_long) / (long + 1)
-        if i >= longest - 1:
-            dif = ema_short - ema_long
-            dif_sum += dif
-            if i == longest + signal - 2:
-                dea = dif_sum / signal
-            elif i > longest + signal - 2:
-                dea = (dif * 2 + dea * (signal - 1)) / (signal + 1)
+    dif, dea = difs[-1], _last(ema(difs, signal))
     return Macd(dif=dif, dea=dea, bar=(dif - dea) * 2)
 
 
