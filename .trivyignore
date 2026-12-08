@@ -6,3 +6,6 @@ AVD-KSV-0110
 
 # 매니페스트 · 신뢰 레지스트리 — 기본 목록이 Azure · ECR · GCR 뿐, 이미지는 Docker Hub · quay.io
 AVD-KSV-0125
+
+# 매니페스트 · ConfigMap 안 자격 — cloudflared 설정의 credentials-file 은 파일 경로뿐, 자격 파일은 Secret 볼륨에서 읽음
+AVD-KSV-01010

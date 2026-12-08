@@ -34,6 +34,9 @@ echo "Calico ${CALICO_VERSION}"
 calico="https://raw.githubusercontent.com/projectcalico/calico/${CALICO_VERSION}/manifests"
 kubectl apply --server-side --force-conflicts -f "$calico/operator-crds.yaml"
 kubectl apply --server-side --force-conflicts -f "$calico/tigera-operator.yaml"
+# 오퍼레이터는 컨트롤 플레인에만(모든 테인트를 견뎌 꺼지는 워커에도 다시 배치됨)
+kubectl -n tigera-operator patch deployment tigera-operator --type=strategic \
+  -p '{"spec":{"template":{"spec":{"nodeSelector":{"node-role.kubernetes.io/control-plane":""}}}}}'
 wait_for 300 crd installations.operator.tigera.io
 kubectl apply -f "$root/infra/k8s/addons/calico.yaml"
 wait_for 600 tigerastatus calico
