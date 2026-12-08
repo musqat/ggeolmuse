@@ -83,16 +83,12 @@ const AddAssetModal: React.FC<AddAssetModalProps> = ({
                 <p className="font-semibold text-tx-1">{preview.name}</p>
               </div>
               <div>
-                <p className="text-tx-2">거래소</p>
-                <p className="text-tx-1">{preview.exchange || '-'}</p>
+                <p className="text-tx-2">국가 · 통화</p>
+                <p className="text-tx-1">{preview.country} · {preview.currency}</p>
               </div>
               <div>
-                <p className="text-tx-2">섹터</p>
-                <p className="text-tx-1">{preview.sector || '-'}</p>
-              </div>
-              <div>
-                <p className="text-tx-2">산업</p>
-                <p className="text-tx-1">{preview.industry || '-'}</p>
+                <p className="text-tx-2">유형</p>
+                <p className="text-tx-1">{preview.assetType}</p>
               </div>
               <div>
                 <p className="text-tx-2">시가총액</p>
@@ -101,9 +97,6 @@ const AddAssetModal: React.FC<AddAssetModalProps> = ({
                 </p>
               </div>
             </div>
-            {preview.description && (
-              <p className="mt-3 text-xs text-tx-2 line-clamp-3">{preview.description}</p>
-            )}
             <button
               onClick={onAdd}
               disabled={loading}
