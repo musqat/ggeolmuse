@@ -70,12 +70,13 @@ class FakeMarket:
         return self.dividend_rows.get(symbol, [])
 
     async def fx(self, day):
+        """market-data 처럼 그 날짜 이하 가장 가까운 환율(None 이면 최신)"""
         self.calls.append(("fx", day))
         if self.error:
             raise self.error
-        if day is None:
-            day = max(self.fx_rows, default=None)
-        return FxRate(date=day, rate=self.fx_rows[day]) if day in self.fx_rows else None
+        known = [d for d in self.fx_rows if day is None or d <= day]
+        found = max(known, default=None)
+        return FxRate(date=found, rate=self.fx_rows[found]) if found is not None else None
 
 
 class FakeModel:

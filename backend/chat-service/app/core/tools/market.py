@@ -7,8 +7,8 @@ from datetime import date, timedelta
 from app.core.models import Bar, Dividend, FxRate, Quote
 from app.core.ports import MarketData
 
-# 지난 환율을 찾아 거슬러 가는 날 수(휴일 · 주말)
-FX_LOOKBACK_DAYS = 7
+# 지난 환율이 찾는 날보다 이만큼 넘게 이르면 없음으로 봄(휴일 · 주말 몫)
+FX_GAP_DAYS = 7
 
 
 class MarketTools:
@@ -34,13 +34,12 @@ class MarketTools:
         return await self._market.dividends(symbol, end - timedelta(days=365 * years), end)
 
     async def fx_change(self, days: int) -> tuple[FxRate | None, FxRate | None]:
-        """최신 환율과 그보다 days 일 앞(없으면 그 전 일주일 안 가장 가까운 날) 환율"""
+        """최신 환율과 그보다 days 일 앞 이하 가장 가까운 환율(일주일 넘게 이르면 None)"""
         latest = await self._market.fx(None)
         if latest is None:
             return None, None
         target = latest.date - timedelta(days=days)
-        for back in range(FX_LOOKBACK_DAYS):
-            past = await self._market.fx(target - timedelta(days=back))
-            if past is not None:
-                return latest, past
-        return latest, None
+        past = await self._market.fx(target)
+        if past is None or (target - past.date).days > FX_GAP_DAYS:
+            return latest, None
+        return latest, past
