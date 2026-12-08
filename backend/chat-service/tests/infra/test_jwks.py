@@ -151,3 +151,60 @@ def test_unknown_kid_refetches_after_interval():
         clock.now += 61
         assert verifier(token(pem, "new"))["sub"] == "user-1"
         assert route.call_count == 2
+
+
+def test_known_kid_refetches_after_max_age():
+    # 폐기해 JWKS 에서 빠진 키는 다음 정기 받기 뒤 통과하지 못함
+    pem, public_jwk = rsa_key("k1")
+    _, next_jwk = rsa_key("k2")
+    clock = _Clock()
+    with respx.mock:
+        route = respx.get(URL).mock(side_effect=[httpx.Response(200, json={"keys": [public_jwk]}),
+                                                 httpx.Response(200, json={"keys": [next_jwk]})])
+        verifier = _verifier(refresh_seconds=60.0, max_age_seconds=300.0, clock=clock)
+        assert verifier(token(pem, "k1"))["sub"] == "user-1"
+
+        clock.now += 299
+        assert verifier(token(pem, "k1"))["sub"] == "user-1"
+        assert route.call_count == 1
+
+        clock.now += 2
+        with pytest.raises(ValueError):
+            verifier(token(pem, "k1"))
+        assert route.call_count == 2
+
+
+def test_failed_refetch_keeps_keys_and_waits_before_trying_again():
+    pem, public_jwk = rsa_key("k1")
+    other_pem, _ = rsa_key("k9")
+    clock = _Clock()
+    with respx.mock:
+        route = respx.get(URL).mock(side_effect=[httpx.Response(200, json={"keys": [public_jwk]}),
+                                                 httpx.ConnectError("keycloak down")])
+        verifier = _verifier(refresh_seconds=60.0, clock=clock)
+        assert verifier(token(pem, "k1"))["sub"] == "user-1"
+
+        clock.now += 61
+        with pytest.raises(ValueError):
+            verifier(token(other_pem, "k9"))  # 다시 받기 실패, 받아 둔 묶음에 없음
+        with pytest.raises(ValueError):
+            verifier(token(other_pem, "k9"))  # 방금 시도해서 다시 안 받음
+        assert verifier(token(pem, "k1"))["sub"] == "user-1"
+        assert route.call_count == 2
+
+
+def test_first_fetch_failure_waits_before_trying_again():
+    pem, public_jwk = rsa_key("k1")
+    clock = _Clock()
+    with respx.mock:
+        route = respx.get(URL).mock(side_effect=[httpx.ConnectError("keycloak down"),
+                                                 httpx.Response(200, json={"keys": [public_jwk]})])
+        verifier = _verifier(refresh_seconds=60.0, clock=clock)
+        for _ in range(2):
+            with pytest.raises(AuthUnavailable):
+                verifier(token(pem, "k1"))
+        assert route.call_count == 1
+
+        clock.now += 61
+        assert verifier(token(pem, "k1"))["sub"] == "user-1"
+        assert route.call_count == 2
