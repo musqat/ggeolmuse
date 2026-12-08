@@ -72,6 +72,8 @@ const cases: Case[] = [
   { name: '비밀번호 바꾸기', call: (a) => a.userAdminApi.updatePassword(7, 'Newpass1!'), method: 'PATCH', url: '/admin/users/7/password', body: { newPassword: 'Newpass1!' } },
   { name: '이메일 인증 처리', call: (a) => a.userAdminApi.verifyEmail(7), method: 'PATCH', url: '/admin/users/7/verify-email', returns: true },
   { name: '사용자 탈퇴', call: (a) => a.userAdminApi.deleteUser(7), method: 'DELETE', url: '/admin/users/7' },
+  { name: '배당 몫 전체 재계산', call: (a) => a.tradeAdminApi.reconcileDividends(), method: 'POST', url: '/admin/trade/dividends/reconcile', returns: true },
+  { name: '배당 몫 차이', call: (a) => a.tradeAdminApi.getPayoutDiff(), method: 'GET', url: '/admin/trade/dividends/payout-diff', returns: true },
 ]
 
 describe('관리자 API 요청', () => {

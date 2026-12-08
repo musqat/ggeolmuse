@@ -136,7 +136,7 @@ DLT 메시지 값을 원래 토픽에 같은 키로 다시 넣는다. 키는 use
 - `trading.dividend.reconcile` 은 처리 시점의 거래로 다시 계산해 몇 번 넣어도 같다
 - `market.asset.created` 는 메시지의 종목을 다시 받아 있는 봉에 합쳐 몇 번 넣어도 같다
 - `user.deleted` 는 그 사용자의 기록을 지우는 것이라 몇 번 넣어도 같다
-- `trading.dividend.payout` 은 다시 넣지 않고 백필(`POST /api/admin/trade/dividends/reconcile`)을 돌린다. 지금 몫을 다 다시 보내 옛 메시지 값으로 돌아가지 않는다. 끝나면 `GET /api/admin/trade/dividends/payout-diff` 가 비었는지 본다
+- `trading.dividend.payout` 은 다시 넣지 않고 백필(관리자 시장 화면의 배당 몫 전체 재계산, `POST /api/admin/trade/dividends/reconcile`)을 돌린다. 지금 몫을 다 다시 보내 옛 메시지 값으로 돌아가지 않는다. 화면은 `GET /api/admin/trade/dividends/payout-diff` 가 빌 때까지(최대 30초) 다시 조회해 결과를 보인다
 
 다른 토픽은 다시 넣기 전에 이미 반영됐는지 확인한다. kafka-ui 는 평소 읽기 전용이라 다시 넣을 때만
 `infrastructure.kafkaUi.readOnly` 를 false 로 바꾼다.

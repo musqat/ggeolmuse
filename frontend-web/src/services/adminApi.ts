@@ -255,10 +255,26 @@ export interface UserDetail {
   accounts: AccountSummary[];
 }
 
+// 계좌 하나의 넣은 배당 · 받을 몫 합과 그 차이(받을 몫 − 넣은 배당), 다른 배당락일 수
+export interface PayoutDiff {
+  userId: string;
+  accountId: number;
+  settled: number;
+  target: number;
+  delta: number;
+  differingRows: number;
+}
+
 export const tradeAdminApi = {
   // 배당 몫 전체 재계산(체결 · 몫 · 넣은 배당이 있는 계좌 · 종목마다 다시 계산 요청, 요청한 자리 수)
   reconcileDividends: async (): Promise<{ requested: number }> => {
     const { data } = await api.post<{ requested: number }>('/admin/trade/dividends/reconcile');
+    return data;
+  },
+
+  // 넣은 배당과 받을 몫이 다른 계좌(모두 맞으면 빈 목록)
+  getPayoutDiff: async (): Promise<PayoutDiff[]> => {
+    const { data } = await api.get<PayoutDiff[]>('/admin/trade/dividends/payout-diff');
     return data;
   },
 };
