@@ -5,7 +5,17 @@ import uuid
 from dataclasses import replace
 from datetime import date, timedelta
 
-from app.core.models import Bar, Completion, Conversation, Dividend, Evidence, FxRate, Quote, Turn
+from app.core.models import (
+    Bar,
+    Completion,
+    Conversation,
+    Dividend,
+    Evidence,
+    FxRate,
+    MarketUnavailable,
+    Quote,
+    Turn,
+)
 
 TODAY = date(2026, 10, 16)
 
@@ -49,33 +59,37 @@ class FakeMarket:
         self.dividend_rows: dict[str, list[Dividend]] = {}
         self.fx_rows: dict[date, float] = {}
         self.error: Exception | None = None
+        self.failing: set[str] = set()  # 이 종목(환율은 "fx")만 MarketUnavailable
         self.calls: list[tuple] = []
+
+    def _check(self, key: str) -> None:
+        if self.error:
+            raise self.error
+        if key in self.failing:
+            raise MarketUnavailable(key)
 
     async def quote(self, symbol):
         self.calls.append(("quote", symbol))
-        if self.error:
-            raise self.error
+        self._check(symbol)
         return self.quotes.get(symbol)
 
     async def bars(self, symbol, start, end):
         self.calls.append(("bars", symbol, start, end))
-        if self.error:
-            raise self.error
+        self._check(symbol)
         return self.bar_rows.get(symbol, [])
 
     async def dividends(self, symbol, start, end):
         self.calls.append(("dividends", symbol, start, end))
-        if self.error:
-            raise self.error
+        self._check(symbol)
         return self.dividend_rows.get(symbol, [])
 
     async def fx(self, day):
+        """market-data 처럼 그 날짜 이하 가장 가까운 환율(None 이면 최신)"""
         self.calls.append(("fx", day))
-        if self.error:
-            raise self.error
-        if day is None:
-            day = max(self.fx_rows, default=None)
-        return FxRate(date=day, rate=self.fx_rows[day]) if day in self.fx_rows else None
+        self._check("fx")
+        known = [d for d in self.fx_rows if day is None or d <= day]
+        found = max(known, default=None)
+        return FxRate(date=found, rate=self.fx_rows[found]) if found is not None else None
 
 
 class FakeModel:
@@ -125,11 +139,14 @@ class MemoryStore:
 
 
 class MemoryQuota:
-    def __init__(self, limit: int = 5, reject_limit: int = 20):
+    def __init__(self, limit: int = 5, reject_limit: int = 20, start_limit: int = 30):
         self.limit = limit
         self.reject_limit = reject_limit
+        self.start_limit = start_limit
         self.used: dict[str, int] = {}
         self.rejects: dict[str, int] = {}
+        self.starts: dict[str, int] = {}
+        self.reject_error: Exception | None = None
 
     async def remaining(self, user_id):
         return max(0, self.limit - self.used.get(user_id, 0))
@@ -144,8 +161,14 @@ class MemoryQuota:
         self.used[slot] -= 1
 
     async def count_reject(self, user_id):
+        if self.reject_error:
+            raise self.reject_error
         self.rejects[user_id] = self.rejects.get(user_id, 0) + 1
         return self.rejects[user_id] <= self.reject_limit
+
+    async def count_start(self, user_id):
+        self.starts[user_id] = self.starts.get(user_id, 0) + 1
+        return self.starts[user_id] <= self.start_limit
 
 
 STUB_EVIDENCE = Evidence(lines=("RSI(14): 44.2 (중립)",), as_of=TODAY)

@@ -1,19 +1,20 @@
 """시장 스킬(미국 국채 10년물 금리 · 지수 흐름 · 원/달러 환율 자료)"""
 from __future__ import annotations
 
+import asyncio
 from datetime import date
 
 from app.core.analysis.trend import compute_trend
-from app.core.models import Bar, Evidence
-from app.core.tools.market import MarketTools
+from app.core.models import Bar, Evidence, MarketUnavailable
+from app.core.skills.lines import pct
+from app.core.tools.market import YEAR_DAYS, MarketTools
 
 RATE = ("^TNX", "미국 국채 10년물 금리")
 INDEXES = (("^GSPC", "S&P 500"), ("^NDX", "나스닥 100"))
-YEAR_DAYS = 365
+FX = "원/달러 환율"
 
-
-def _pct(value: float | None) -> str:
-    return "—" if value is None else f"{value:+.1f}%"
+# 출처 하나의 자료 줄과 기준일(자료가 없으면 None)
+Found = tuple[str, date] | None
 
 
 def _year_ago(bars: list[Bar]) -> Bar | None:
@@ -36,43 +37,60 @@ class MarketSkill:
         self._lookback_days = lookback_days
 
     async def gather(self, symbol: str, tools: MarketTools) -> Evidence | None:
+        """출처마다 동시에 부르고 실패한 출처만 자료 없음(모두 실패하면 MarketUnavailable)"""
+        labels = [RATE[1], *(label for _, label in INDEXES), FX]
+        results = await asyncio.gather(
+            self._rate(tools),
+            *(self._index(tools, code, label) for code, label in INDEXES),
+            self._fx(tools),
+            return_exceptions=True,
+        )
+        failures = [r for r in results if isinstance(r, MarketUnavailable)]
+        if len(failures) == len(results):
+            raise failures[0]
+
         lines: list[str] = []
         missing: list[str] = []
         dates: list[date] = []
-
-        code, label = RATE
-        bars = await tools.bars(code, self._lookback_days)
-        if bars:
-            last, old = bars[-1], _year_ago(bars)
-            line = f"{label} {last.close:.2f}% (기준일 {last.date.isoformat()})"
-            if old is not None:
-                line += f", 1년 전 {old.close:.2f}% (차이 {last.close - old.close:+.2f}%p)"
-            lines.append(line)
-            dates.append(last.date)
-        else:
-            missing.append(label)
-
-        for code, label in INDEXES:
-            snapshot = compute_trend(await tools.bars(code, self._lookback_days))
-            if snapshot is None:
+        for label, result in zip(labels, results, strict=True):
+            if result is None or isinstance(result, MarketUnavailable):
                 missing.append(label)
                 continue
-            parts = ", ".join(f"{r.label} {_pct(r.price)}" for r in snapshot.returns)
-            lines.append(f"{label} {snapshot.close:.2f} (기준일 {snapshot.as_of.isoformat()}), 기간 수익률: {parts}")
-            dates.append(snapshot.as_of)
-
-        latest, past = await tools.fx_change(YEAR_DAYS)
-        if latest is not None:
-            line = f"원/달러 환율 {latest.rate:.2f}원 (기준일 {latest.date.isoformat()})"
-            if past is not None:
-                line += f", 1년 전 {past.rate:.2f}원 ({_pct((latest.rate / past.rate - 1) * 100)})"
+            if isinstance(result, BaseException):
+                raise result
+            line, as_of = result
             lines.append(line)
-            dates.append(latest.date)
-        else:
-            missing.append("원/달러 환율")
+            dates.append(as_of)
 
         if not lines:
             return None
         if missing:
             lines.append(f"자료 없음: {', '.join(missing)}")
         return Evidence(lines=tuple(lines), as_of=max(dates))
+
+    async def _rate(self, tools: MarketTools) -> Found:
+        code, label = RATE
+        bars = await tools.bars(code, self._lookback_days)
+        if not bars:
+            return None
+        last, old = bars[-1], _year_ago(bars)
+        line = f"{label} {last.close:.2f}% (기준일 {last.date.isoformat()})"
+        if old is not None:
+            line += f", 1년 전 {old.close:.2f}% (차이 {last.close - old.close:+.2f}%p)"
+        return line, last.date
+
+    async def _index(self, tools: MarketTools, code: str, label: str) -> Found:
+        snapshot = compute_trend(await tools.bars(code, self._lookback_days))
+        if snapshot is None:
+            return None
+        parts = ", ".join(f"{r.label} {pct(r.price)}" for r in snapshot.returns)
+        return f"{label} {snapshot.close:.2f} (기준일 {snapshot.as_of.isoformat()}), 기간 수익률: {parts}", snapshot.as_of
+
+    async def _fx(self, tools: MarketTools) -> Found:
+        latest, past = await tools.fx_change(YEAR_DAYS)
+        if latest is None:
+            return None
+        line = f"{FX} {latest.rate:.2f}원 (기준일 {latest.date.isoformat()})"
+        if past is not None:
+            line += f", 1년 전 {past.rate:.2f}원 ({pct((latest.rate / past.rate - 1) * 100)})"
+        return line, latest.date

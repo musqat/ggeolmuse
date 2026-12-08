@@ -8,12 +8,13 @@ from app.core.analysis.indicators import (
     compute_indicators,
 )
 from app.core.models import Evidence
+from app.core.skills.lines import close_head
 from app.core.tools.market import MarketTools
 
 
 def indicator_lines(s: IndicatorSnapshot) -> list[str]:
     """지표 스냅숏 → 자료 줄"""
-    lines = [f"기준일 {s.as_of.isoformat()} 종가 {s.close:.2f} (최근 {s.bars}거래일)"]
+    lines = [close_head(s.as_of, s.close, s.bars)]
     if s.ma:
         parts = [f"MA{p} {v:.2f}(종가 {_gap(s.close, v)})" for p, v in s.ma.items()]
         lines.append("이동평균: " + ", ".join(parts))

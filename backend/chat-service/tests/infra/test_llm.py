@@ -10,19 +10,18 @@ from app.infra.llm import ChatModel
 
 
 class _FakeCompletions:
+    """AsyncOpenAI 의 chat.completions(gate 가 있으면 열릴 때까지 기다렸다 답함)"""
+
     def __init__(self, content="답", error=None):
         self.content = content
         self.error = error
         self.calls = []
-        self.on_loop = []
+        self.gate: asyncio.Event | None = None
 
-    def create(self, **kwargs):
-        try:
-            asyncio.get_running_loop()
-            self.on_loop.append(True)
-        except RuntimeError:
-            self.on_loop.append(False)
+    async def create(self, **kwargs):
         self.calls.append(kwargs)
+        if self.gate is not None:
+            await self.gate.wait()
         if self.error:
             raise self.error
         message = SimpleNamespace(content=self.content)
@@ -65,10 +64,14 @@ async def test_openai_error_becomes_ai_unavailable():
         await _model(completions).choose([])
 
 
-async def test_calls_run_off_event_loop():
-    # 동기 OpenAI 호출을 루프에서 부르면 답을 기다리는 동안 다른 요청 · /health 가 멈춤
+async def test_waiting_for_answer_does_not_block_other_requests():
+    # 답을 기다리는 동안 이벤트 루프가 다른 요청 · /health 를 받음
     completions = _FakeCompletions()
+    completions.gate = asyncio.Event()
     model = _model(completions)
-    await model.choose([])
-    await model.answer([])
-    assert completions.on_loop == [False, False]
+    waiting = asyncio.create_task(model.answer([]))
+    await asyncio.sleep(0)
+
+    assert completions.calls and not waiting.done()
+    completions.gate.set()
+    assert (await asyncio.wait_for(waiting, timeout=1)).text == "답"

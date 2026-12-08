@@ -5,6 +5,7 @@ import httpx
 import pytest
 import respx
 from fastapi.testclient import TestClient
+from openai import AsyncOpenAI
 from redis.exceptions import TimeoutError as RedisTimeoutError
 
 from app.config import Settings
@@ -28,9 +29,10 @@ def test_scrape_serves_request_metrics():
     assert "# TYPE http_server_requests_seconds histogram" in res.text
 
 
-def test_openai_client_does_not_retry():
+def test_openai_client_is_async_and_does_not_retry():
     # 재시도 없음(재시도하면 시간 초과도 다시 기다려 게이트웨이 30초를 넘김)
-    assert build_openai(Settings(openai_api_key="test")).max_retries == 0
+    client = build_openai(Settings(openai_api_key="test"))
+    assert isinstance(client, AsyncOpenAI) and client.max_retries == 0
 
 
 @pytest.mark.parametrize("password, sent", [("pw", "pw"), ("", None)])

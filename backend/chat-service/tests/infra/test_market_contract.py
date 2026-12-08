@@ -51,9 +51,13 @@ async def test_dividend_contract(market):
 
 @respx.mock
 async def test_fx_contract(market):
+    """/fx/{date} 는 그 날짜 이하 가장 가까운 환율, 그 전 환율이 없으면 404"""
     respx.get(f"{BASE}/api/internal/market/fx/latest").mock(return_value=httpx.Response(200, json=contract("fx.json")))
-    respx.get(f"{BASE}/api/internal/market/fx/2025-11-28").mock(return_value=httpx.Response(404))
+    respx.get(f"{BASE}/api/internal/market/fx/2026-12-01").mock(return_value=httpx.Response(200, json=contract("fx.json")))
+    respx.get(f"{BASE}/api/internal/market/fx/2000-01-03").mock(return_value=httpx.Response(404))
 
     latest = await market.fx(None)
     assert (latest.date, latest.rate) == (date(2026, 11, 30), 1468.5)
-    assert await market.fx(date(2025, 11, 28)) is None
+    nearest = await market.fx(date(2026, 12, 1))
+    assert (nearest.date, nearest.rate) == (date(2026, 11, 30), 1468.5)
+    assert await market.fx(date(2000, 1, 3)) is None

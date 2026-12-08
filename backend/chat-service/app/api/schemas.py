@@ -26,4 +26,4 @@ class AskResponse(BaseModel):
     remaining: int
     conversation_id: str
     symbol: str
-    rejected: str | None  # off_topic · other_symbol · insufficient_data
+    rejected: str | None  # off_topic · advice · prediction · other_symbol · insufficient_data
