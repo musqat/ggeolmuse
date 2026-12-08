@@ -12,7 +12,7 @@ export interface AskResponse {
   remaining: number;
   conversation_id: string;
   symbol: string;
-  // 거절 이유(off_topic · other_symbol · insufficient_data, 답이면 null)
+  // 거절 이유(off_topic · advice · prediction · other_symbol · insufficient_data, 답이면 null)
   rejected: string | null;
 }
 

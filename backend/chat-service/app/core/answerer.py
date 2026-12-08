@@ -35,13 +35,12 @@ class Answerer:
         for turn in history:
             messages.append({"role": "user", "content": turn.question})
             messages.append({"role": "assistant", "content": turn.answer})
+        # 자료는 서버가 만든 시스템 메시지, 질문은 사용자 메시지(질문에 쓴 자료 모양 줄은 자료가 아님)
         name = f" ({conversation.name})" if conversation.name else ""
         data = "\n".join(f"- {line}" for line in evidence.lines)
         messages.append({
-            "role": "user",
-            "content": (
-                f"종목: {conversation.symbol}{name}\n기준일: {evidence.as_of.isoformat()}\n"
-                f"자료:\n{data}\n\n질문: {question}"
-            ),
+            "role": "system",
+            "content": f"자료 메시지\n종목: {conversation.symbol}{name}\n기준일: {evidence.as_of.isoformat()}\n자료:\n{data}",
         })
+        messages.append({"role": "user", "content": question})
         return messages

@@ -107,7 +107,7 @@ async def test_ask_answers_and_uses_one_slot():
     conversation_id = await env.conversation_id()
     result = await env.service.ask("u1", conversation_id, "RSI 어때?")
 
-    assert result.outcome == Answered(text=f"상승 경향으로 해석될 수 있습니다.\n\n{DISCLAIMER}", skill="indicators")
+    assert result.outcome == Answered(text=f"상승 경향으로 해석될 수 있습니다.\n\n{DISCLAIMER}")
     assert result.remaining == 4
     assert (result.skill, result.llm_calls, result.tokens) == ("indicators", 2, 110)
     stored = (await env.store.load("u1", conversation_id)).turns
@@ -171,8 +171,19 @@ async def test_insufficient_data_is_rejection():
     result = await env.service.ask("u1", conversation_id, "RSI 어때?")
 
     assert result.outcome.reason == "insufficient_data"
+    assert "AAPL" not in result.outcome.text
     assert result.skill == "indicators"
     assert result.remaining == 5
+
+
+async def test_insufficient_data_is_not_counted_as_rejection():
+    env = Env(skill=StubSkill("indicators", evidence=None), reject_limit=1)
+    conversation_id = await env.conversation_id()
+    for _ in range(3):
+        result = await env.service.ask("u1", conversation_id, "RSI 어때?")
+
+    assert result.remaining == 5
+    assert env.quota.rejects == {}
 
 
 @pytest.mark.parametrize("fail", ["router", "market", "answer", "store"])
