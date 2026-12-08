@@ -62,10 +62,11 @@ public class AdminMarketController {
   // yahoo 프로바이더에서만 뜨는 빈이라 선택 주입
   private final ObjectProvider<SymbolCollector> symbolCollectorProvider;
 
+  // 결과 칸은 요약 목록과 같은 모양
   @GetMapping("/assets/search")
-  public ResponseEntity<List<AdminAssetDto>> searchSymbols(@RequestParam String keyword) {
+  public ResponseEntity<List<AssetSummaryDto>> searchSymbols(@RequestParam String keyword) {
     log.info("심볼 검색 요청: keyword={}", keyword);
-    return ResponseEntity.ok(assetService.searchSymbols(keyword).stream().map(AdminAssetDto::from).toList());
+    return ResponseEntity.ok(assetService.searchSymbols(keyword).stream().map(AssetSummaryDto::from).toList());
   }
 
   @GetMapping("/assets/preview/{symbol}")

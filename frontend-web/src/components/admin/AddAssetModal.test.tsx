@@ -6,9 +6,9 @@ import AddAssetModal from './AddAssetModal'
 
 type Props = ComponentProps<typeof AddAssetModal>
 
+// 미리보기 API(관리자 종목 한 건)가 주는 칸
 const PREVIEW = {
-  symbol: 'NVDA', name: 'NVIDIA', country: 'US', currency: 'USD', assetType: 'STOCK', exchange: 'NASDAQ',
-  sector: 'Technology', industry: 'Semiconductors', marketCap: 3_000_000_000_000, description: '',
+  symbol: 'NVDA', name: 'NVIDIA', country: 'US', currency: 'USD', assetType: 'EQUITY', marketCap: 3_000_000_000_000,
 }
 
 function renderModal(over: Partial<Props> = {}) {
@@ -40,9 +40,18 @@ describe('AddAssetModal', () => {
     expect(props.onPreview).toHaveBeenCalledWith('NVDA')
   })
 
+  it('미리보기는 API 가 주는 국가 · 통화 · 유형 · 시가총액을 보인다', () => {
+    renderModal({ preview: PREVIEW })
+
+    expect(screen.getByText('US · USD')).toBeInTheDocument()
+    expect(screen.getByText('EQUITY')).toBeInTheDocument()
+    expect(screen.getByText('$3,000,000,000,000')).toBeInTheDocument()
+    expect(screen.queryByText('-')).not.toBeInTheDocument()
+  })
+
   it('미리 본 회사가 있으면 추가를 부른다', async () => {
     const user = userEvent.setup()
-    const props = renderModal({ preview: PREVIEW as never })
+    const props = renderModal({ preview: PREVIEW })
 
     expect(screen.getByText('NVIDIA')).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: '추가 및 데이터 수집 시작' }))
@@ -52,7 +61,7 @@ describe('AddAssetModal', () => {
 
   it('닫으면 미리보기를 비우고 닫는다', async () => {
     const user = userEvent.setup()
-    const props = renderModal({ preview: PREVIEW as never })
+    const props = renderModal({ preview: PREVIEW })
 
     await user.click(screen.getByRole('button', { name: '닫기' }))
 

@@ -40,6 +40,7 @@ import com.muscat.marketdata.domain.service.FxCollectionService;
 import com.muscat.marketdata.domain.service.UnadjustedScanService;
 import com.muscat.marketdata.infra.client.UserServiceClient;
 import com.muscat.marketdata.infra.client.dto.AdminRoleDto;
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -192,12 +193,16 @@ class AdminMarketControllerWebTest {
   class ReadTests {
 
     @Test
-    @DisplayName("키워드 검색은 서비스가 준 종목을 돌려준다")
+    @DisplayName("키워드 검색은 목록과 같은 칸 이름으로 최신 종가 · 날짜를 준다")
     void search() throws Exception {
-      given(assetService.searchSymbols("Apple")).willReturn(List.of(asset("AAPL")));
+      Asset apple = asset("AAPL");
+      apple.updateLatestClose(new BigDecimal("277.89"), LocalDate.of(2026, 12, 7));
+      given(assetService.searchSymbols("Apple")).willReturn(List.of(apple));
 
       asAdmin(get(BASE + "/assets/search").param("keyword", "Apple")).andExpect(status().isOk())
-        .andExpect(jsonPath("$[0].name").value("AAPL Inc."));
+        .andExpect(jsonPath("$[0].name").value("AAPL Inc."))
+        .andExpect(jsonPath("$[0].currentPrice").value(277.89))
+        .andExpect(jsonPath("$[0].latestDataDate").value("2026-12-07"));
     }
 
     @Test

@@ -29,17 +29,14 @@ export interface PageResponse<T> {
   number: number;
 }
 
+// 신규 종목 미리보기(공급원에서 받은 종목 한 건)
 export interface CompanyOverview {
   symbol: string;
   name: string;
   country: string;
   currency: string;
   assetType: string;
-  exchange: string;
-  sector: string;
-  industry: string;
-  marketCap: number;
-  description: string;
+  marketCap?: number;
 }
 
 interface CreateAssetRequest {

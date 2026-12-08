@@ -163,6 +163,17 @@ class MarketDataMigrationIT {
     assertThat(desc).isEqualTo(1);
   }
 
+  @Test
+  @DisplayName("마이그레이션 뒤 조회에 안 쓰는 종목 · 환율 · 배당 인덱스 여덟은 없고, 쓰는 넷은 남는다")
+  void unusedIndexesDropped() {
+    List<String> names = jdbcTemplate.queryForList(
+      "SELECT indexname FROM pg_indexes WHERE tablename IN ('asset', 'fx_rate', 'dividend', 'candle')", String.class);
+
+    assertThat(names).doesNotContain("idx_asset_country", "idx_asset_currency", "idx_asset_type", "idx_asset_filters",
+        "idx_asset_active_filters", "idx_asset_market_cap", "idx_fx_rate_date", "idx_dividend_ex_date")
+      .contains("idx_asset_active", "idx_asset_active_market_cap", "idx_fx_rate_date_desc", "idx_candle_split_date");
+  }
+
   private static Asset yieldAsset(String symbol, String type, String latestClose) {
     return Asset.builder().symbol(symbol).name(symbol).country("US").currency("USD").assetType(type)
       .latestClose(new BigDecimal(latestClose)).build();
