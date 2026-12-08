@@ -7,7 +7,7 @@ from contextlib import asynccontextmanager
 import httpx
 import redis.asyncio as aioredis
 from fastapi import FastAPI
-from openai import OpenAI
+from openai import AsyncOpenAI
 from prometheus_client import REGISTRY
 
 from app.api.chat import router as chat_router
@@ -30,9 +30,9 @@ from app.infra.tracing import instrument_app, instrument_client, provider_from_e
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
 
 
-def build_openai(config: Settings) -> OpenAI:
-    """OpenAI 클라이언트(재시도 없이 호출마다 시간 제한만)"""
-    return OpenAI(api_key=config.openai_api_key, max_retries=0)
+def build_openai(config: Settings) -> AsyncOpenAI:
+    """OpenAI 비동기 클라이언트(재시도 없이 호출마다 시간 제한만)"""
+    return AsyncOpenAI(api_key=config.openai_api_key, max_retries=0)
 
 
 def build_redis(config: Settings) -> aioredis.Redis:
@@ -62,7 +62,7 @@ def _csv(value: str) -> tuple[str, ...]:
     return tuple(part.strip() for part in value.split(",") if part.strip())
 
 
-def build_chat_service(config: Settings, redis, http: httpx.AsyncClient, openai: OpenAI) -> ChatService:
+def build_chat_service(config: Settings, redis, http: httpx.AsyncClient, openai: AsyncOpenAI) -> ChatService:
     model = ChatModel(
         openai,
         router_model=config.openai_model_router,
@@ -103,7 +103,7 @@ async def lifespan(app: FastAPI):
     await http.aclose()
     await token_http.aclose()
     await redis.aclose()
-    openai.close()
+    await openai.close()
     if tracer_provider:
         tracer_provider.shutdown()
 

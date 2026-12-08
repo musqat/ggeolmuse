@@ -1,15 +1,13 @@
-"""OpenAI 호출(동기 클라이언트를 스레드로 넘김, 실패는 AiUnavailable)"""
+"""OpenAI 호출(비동기 클라이언트, 실패는 AiUnavailable)"""
 from __future__ import annotations
 
-import asyncio
-
-from openai import OpenAI, OpenAIError
+from openai import AsyncOpenAI, OpenAIError
 
 from app.core.models import AiUnavailable, Completion
 
 
 class ChatModel:
-    def __init__(self, client: OpenAI, *, router_model: str, main_model: str,
+    def __init__(self, client: AsyncOpenAI, *, router_model: str, main_model: str,
                  router_timeout: float, answer_timeout: float, max_answer_tokens: int):
         self._client = client
         self._router_model = router_model
@@ -41,7 +39,7 @@ class ChatModel:
 
     async def _call(self, **kwargs) -> Completion:
         try:
-            resp = await asyncio.to_thread(lambda: self._client.chat.completions.create(**kwargs))
+            resp = await self._client.chat.completions.create(**kwargs)
         except OpenAIError as e:
             raise AiUnavailable(type(e).__name__) from e
         usage = getattr(resp, "usage", None)
