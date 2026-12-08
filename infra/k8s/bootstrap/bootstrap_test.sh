@@ -33,5 +33,8 @@ check "앱의 db-backup(노드 역할로 S3 에 올림)만 IMDS 차단에서 빠
   'grep -q "^  selector: app != .db-backup.$" "$imds"'
 check "Calico 가 준비된 뒤 IMDS 차단을 적용" \
   'awk "/tigerastatus\/calico/{c=NR} /imds-deny.yaml/{i=NR} END{exit !(c && i > c)}" "$here/addons.sh"'
+check "Calico 오퍼레이터는 매니페스트 적용 뒤 컨트롤 플레인 노드에만" \
+  'awk "/tigera-operator.yaml/{o=NR} /patch deployment tigera-operator/{p=NR} END{exit !(o && p > o)}" "$here/addons.sh" &&
+   grep -q "\"nodeSelector\":{\"node-role.kubernetes.io/control-plane\":\"\"}" "$here/addons.sh"'
 
 exit "$fail"
