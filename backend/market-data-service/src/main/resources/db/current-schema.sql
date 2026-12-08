@@ -1,7 +1,7 @@
 -- 참고용 스냅샷
 -- 스키마 변경은 db/migration 에서만(마이그레이션을 더할 때 이 파일도 같이 고침)
 --
--- V1 ~ V19 적용 결과(V10 · V11 · V13 · V14 · V18 은 데이터만, 운영 DB 는 idx_asset_active 가 WHERE active = true 부분 인덱스인 것만 다름)
+-- V1 ~ V21 적용 결과(V10 · V11 · V13 · V14 · V18 · V20 은 데이터만, 운영 DB 는 idx_asset_active 가 WHERE active = true 부분 인덱스인 것만 다름)
 
 -- ============================================================
 -- 테이블
@@ -94,19 +94,11 @@ CREATE INDEX idx_candle_dividend_lookup  ON candle(symbol, date, dividend_amount
 CREATE INDEX idx_candle_split_date       ON candle(date) WHERE split_coefficient <> 1;
 
 -- asset
-CREATE INDEX idx_asset_country           ON asset(country);
-CREATE INDEX idx_asset_currency          ON asset(currency);
-CREATE INDEX idx_asset_type              ON asset(asset_type);
-CREATE INDEX idx_asset_filters           ON asset(country, currency, asset_type);
 CREATE INDEX idx_asset_active            ON asset(active);
-CREATE INDEX idx_asset_active_filters    ON asset(active, country, asset_type);
-CREATE INDEX idx_asset_market_cap        ON asset(market_cap DESC NULLS LAST);
 CREATE INDEX idx_asset_active_market_cap ON asset(active, market_cap DESC NULLS LAST);
 
 -- dividend: symbol + ex_date 는 UNIQUE 제약이 인덱스를 겸함(중복분은 V3 에서 삭제)
-CREATE INDEX idx_dividend_ex_date        ON dividend(ex_date);
 
 -- fx_rate
-CREATE INDEX idx_fx_rate_date            ON fx_rate(date);
 CREATE INDEX idx_fx_rate_date_desc       ON fx_rate(date DESC);
 CREATE INDEX idx_fx_rate_date_range      ON fx_rate(date, currency_pair);
