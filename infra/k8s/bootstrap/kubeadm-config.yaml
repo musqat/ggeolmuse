@@ -16,6 +16,9 @@ controllerManager:
   extraArgs:
     - name: bind-address
       value: 0.0.0.0
+    # 끝난 파드(Succeeded · Failed)를 남겨 두는 최대 수, 넘으면 오래된 것부터 지움
+    - name: terminated-pod-gc-threshold
+      value: "100"
 scheduler:
   extraArgs:
     - name: bind-address

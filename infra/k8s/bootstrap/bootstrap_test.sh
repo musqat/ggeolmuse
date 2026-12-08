@@ -14,6 +14,8 @@ check "API 서버 주소가 들어감" 'grep -q "10.0.0.1" <<<"$out"'
 check "파드 대역이 versions.env 값" 'grep -q "10.42.0.0/16" <<<"$out"'
 check "노드가 꺼질 때 kubelet 이 파드를 60초 안에 정리(중요 파드 몫 20초)" \
   'grep -q "^shutdownGracePeriod: 60s$" <<<"$out" && grep -q "^shutdownGracePeriodCriticalPods: 20s$" <<<"$out"'
+check "끝난 파드는 100개를 넘으면 오래된 것부터 지움" \
+  'grep -A1 "name: terminated-pod-gc-threshold" <<<"$out" | grep -q "value: \"100\""'
 
 # 노드 준비 · 부품 설치
 check "helm 버전 고정" 'grep -q "^HELM_VERSION=v" "$here/../versions.env" && grep -q "HELM_VERSION" "$here/node-prep.sh"'
