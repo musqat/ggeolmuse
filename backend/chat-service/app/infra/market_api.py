@@ -1,7 +1,9 @@
-"""market-data 내부 API. JSON → Quote · Bar · Dividend, 장애 → MarketUnavailable"""
+"""market-data 내부 API. JSON → Quote · Bar · Dividend, 장애 · 깨진 응답 → MarketUnavailable"""
 from __future__ import annotations
 
 import urllib.parse
+from collections.abc import Iterator
+from contextlib import contextmanager
 from datetime import date
 
 import httpx
@@ -14,47 +16,51 @@ class MarketClient:
         self._http = http
 
     async def quote(self, symbol: str) -> Quote | None:
-        data = await self._get(f"/api/internal/market/price/{_segment(symbol)}")
+        path = f"/api/internal/market/price/{_segment(symbol)}"
+        data = await self._get(path)
         if not data or not data.get("available"):
             return None
-        return Quote(
-            symbol=data["symbol"],
-            name=data.get("name"),
-            price=float(data["currentPrice"]),
-            as_of=date.fromisoformat(data["date"]),
-            active=data.get("active"),
-        )
+        with _body(path):
+            quote = Quote(
+                symbol=data["symbol"],
+                name=data.get("name"),
+                price=float(data["currentPrice"]),
+                as_of=date.fromisoformat(data["date"]),
+                active=data.get("active"),
+            )
+        return quote
 
     async def bars(self, symbol: str, start: date, end: date) -> list[Bar]:
-        data = await self._get(
-            f"/api/internal/market/ohlc/{_segment(symbol)}/range",
-            {"startDate": start.isoformat(), "endDate": end.isoformat()},
-        )
-        bars = [_bar(row) for row in data or []]
+        path = f"/api/internal/market/ohlc/{_segment(symbol)}/range"
+        data = await self._get(path, {"startDate": start.isoformat(), "endDate": end.isoformat()})
+        with _body(path):
+            bars = [_bar(row) for row in data or []]
         return sorted((b for b in bars if b is not None), key=lambda b: b.date)
 
     async def dividends(self, symbol: str, start: date, end: date) -> list[Dividend]:
-        data = await self._get(
-            f"/api/internal/market/dividend/{_segment(symbol)}",
-            {"startDate": start.isoformat(), "endDate": end.isoformat()},
-        )
-        rows = [
-            Dividend(ex_date=date.fromisoformat(row["exDate"]), amount=float(row["amount"]),
-                     currency=row.get("currency") or "")
-            for row in data or []
-            if row.get("exDate") and row.get("amount") is not None
-        ]
+        path = f"/api/internal/market/dividend/{_segment(symbol)}"
+        data = await self._get(path, {"startDate": start.isoformat(), "endDate": end.isoformat()})
+        with _body(path):
+            rows = [
+                Dividend(ex_date=date.fromisoformat(row["exDate"]), amount=float(row["amount"]),
+                         currency=row.get("currency") or "")
+                for row in data or []
+                if row.get("exDate") and row.get("amount") is not None
+            ]
         return sorted(rows, key=lambda d: d.ex_date)
 
     async def fx(self, day: date | None) -> FxRate | None:
-        """그 날 환율(None 이면 최신), 없으면 None"""
-        data = await self._get(f"/api/internal/market/fx/{day.isoformat() if day else 'latest'}")
+        """그 날짜 이하 가장 가까운 환율(None 이면 최신), 없으면 None"""
+        path = f"/api/internal/market/fx/{day.isoformat() if day else 'latest'}"
+        data = await self._get(path)
         if not data or data.get("rate") is None:
             return None
-        return FxRate(date=date.fromisoformat(data["date"]), rate=float(data["rate"]))
+        with _body(path):
+            rate = FxRate(date=date.fromisoformat(data["date"]), rate=float(data["rate"]))
+        return rate
 
     async def _get(self, path: str, params: dict | None = None):
-        """404 면 None(그 밖의 4xx · 5xx · 시간 초과 · 연결 실패는 MarketUnavailable)"""
+        """404 면 None(그 밖의 4xx · 5xx · 시간 초과 · 연결 실패 · JSON 아닌 본문은 MarketUnavailable)"""
         try:
             res = await self._http.get(path, params=params)
         except httpx.HTTPError as e:
@@ -63,7 +69,18 @@ class MarketClient:
             return None
         if res.status_code >= 400:
             raise MarketUnavailable(f"{path} {res.status_code}")
-        return res.json()
+        with _body(path):
+            body = res.json()
+        return body
+
+
+@contextmanager
+def _body(path: str) -> Iterator[None]:
+    """응답 본문 읽기(칸이 없거나 값 형식이 다르면 MarketUnavailable)"""
+    try:
+        yield
+    except (KeyError, TypeError, ValueError, AttributeError) as e:
+        raise MarketUnavailable(f"{path} 응답 형식 {type(e).__name__}") from e
 
 
 def _segment(symbol: str) -> str:

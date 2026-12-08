@@ -124,7 +124,12 @@ async def test_slow_failure_waits_5_seconds_from_when_it_failed(market, clock):
 
 
 @respx.mock
-@pytest.mark.parametrize("response", [httpx.Response(401), httpx.Response(200, json={}), httpx.ConnectError("down")])
+@pytest.mark.parametrize("response", [
+    httpx.Response(401), httpx.Response(200, json={}), httpx.ConnectError("down"),
+    httpx.Response(200, text="<html>proxy</html>"),
+    httpx.Response(200, json={"access_token": "t1"}),
+    httpx.Response(200, json={"access_token": "t1", "expires_in": "soon"}),
+], ids=["401", "empty", "down", "not-json", "no-expires-in", "bad-expires-in"])
 async def test_token_failure_becomes_market_unavailable(market, response):
     route = respx.post(TOKEN_URL)
     if isinstance(response, httpx.Response):

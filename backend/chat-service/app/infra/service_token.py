@@ -39,15 +39,12 @@ class ServiceTokenAuth(httpx.Auth):
             try:
                 res = await self._http.post(self._token_url, data=self._form)
                 res.raise_for_status()
-                body = res.json()
-                token = body.get("access_token")
-                if not token:
-                    raise httpx.HTTPError("서비스 토큰 응답에 access_token 없음")
+                token, expires_in = _parse(res)
             except httpx.HTTPError as e:
                 self._retry_at = self._clock() + RETRY_AFTER_FAILURE_SECONDS
                 return self._unexpired_or(now, e)
             self._token = token
-            self._expires_at = now + float(body.get("expires_in", 0))
+            self._expires_at = now + expires_in
             self._refresh_at = self._expires_at - REFRESH_MARGIN_SECONDS
             return self._token
 
@@ -55,3 +52,15 @@ class ServiceTokenAuth(httpx.Auth):
         if self._token is not None and now < self._expires_at:
             return self._token
         raise error
+
+
+def _parse(res: httpx.Response) -> tuple[str, float]:
+    """토큰 응답의 access_token · expires_in(JSON 이 아니거나 둘 중 하나가 없으면 httpx.HTTPError)"""
+    try:
+        body = res.json()
+        token, expires_in = body.get("access_token"), float(body["expires_in"])
+    except (ValueError, KeyError, TypeError, AttributeError) as e:
+        raise httpx.HTTPError(f"서비스 토큰 응답 형식 {type(e).__name__}") from e
+    if not token:
+        raise httpx.HTTPError("서비스 토큰 응답에 access_token 없음")
+    return token, expires_in

@@ -56,6 +56,24 @@ async def test_failures_become_market_unavailable(market, response):
 
 
 @respx.mock
+@pytest.mark.parametrize("call, path, response", [
+    ("quote", "price/AAPL", httpx.Response(200, text="<html>gateway</html>")),
+    ("quote", "price/AAPL", httpx.Response(200, json={"symbol": "AAPL", "available": True, "currentPrice": None,
+                                                      "date": "2026-10-15"})),
+    ("quote", "price/AAPL", httpx.Response(200, json={"symbol": "AAPL", "available": True, "currentPrice": 1})),
+    ("bars", "ohlc/AAPL/range", httpx.Response(200, json=[{"date": "10/15/2026", "closePrice": 1}])),
+    ("dividends", "dividend/AAPL", httpx.Response(200, json=[{"exDate": "2026-08-10", "amount": "abc"}])),
+    ("fx", "fx/latest", httpx.Response(200, json={"date": None, "rate": 1400})),
+])
+async def test_malformed_body_becomes_market_unavailable(market, call, path, response):
+    respx.get(f"{BASE}/api/internal/market/{path}").mock(return_value=response)
+    args = {"quote": ("AAPL",), "bars": ("AAPL", date(2026, 1, 1), date(2026, 10, 16)),
+            "dividends": ("AAPL", date(2026, 1, 1), date(2026, 10, 16)), "fx": (None,)}[call]
+    with pytest.raises(MarketUnavailable):
+        await getattr(market, call)(*args)
+
+
+@respx.mock
 async def test_bars_use_close_price_and_sort(market):
     route = respx.get(f"{BASE}/api/internal/market/ohlc/AAPL/range").mock(return_value=httpx.Response(200, json=[
         {"date": "2026-10-15", "openPrice": 10, "highPrice": 12, "lowPrice": 9, "closePrice": 11,
