@@ -61,10 +61,12 @@ class ChatService:
         self._answerer = answerer
 
     async def start(self, user_id: str, raw_symbol: str) -> StartResult:
-        """종목 확인 · 대화 생성(AI 호출 · 한도 사용 없음)"""
+        """종목 확인 · 대화 생성(AI 호출 · 질문 한도 사용 없음, 하루 시작 수만 셈)"""
         symbol = raw_symbol.strip().upper()
         if not SYMBOL_PATTERN.match(symbol):
             raise SymbolNotFound(symbol)
+        if not await self._quota.count_start(user_id):
+            raise QuotaExceeded(user_id)
         quote = await self._tools.quote(symbol)
         if quote is None or quote.active is False:
             raise SymbolNotFound(symbol)
@@ -78,7 +80,7 @@ class ChatService:
         return await self._quota.remaining(user_id)
 
     async def ask(self, user_id: str, conversation_id: str, question: str) -> AskResult:
-        """한도 한 칸을 잡고 답변(거절 · 예외면 칸 반환, 거절 한도를 넘으면 반환 안 함)"""
+        """한도 한 칸을 잡고 답변(거절 · 예외 · 취소면 칸 반환, 거절 한도를 넘으면 반환 안 함)"""
         conversation = await self._store.load(user_id, conversation_id)
         if conversation is None:
             raise ConversationNotFound(conversation_id)
@@ -87,11 +89,12 @@ class ChatService:
             raise QuotaExceeded(user_id)
         try:
             outcome, skill, calls, tokens = await self._run(conversation, question)
-        except Exception:
-            await self._quota.release(slot)
+            keep = not isinstance(outcome, Rejected) or not await self._quota.count_reject(user_id)
+        except BaseException:
+            await self._release(slot)
             raise
-        if isinstance(outcome, Rejected) and await self._quota.count_reject(user_id):
-            await self._quota.release(slot)
+        if not keep:
+            await self._release(slot)
         return AskResult(
             outcome=outcome,
             remaining=await self._quota.remaining(user_id),
@@ -114,6 +117,13 @@ class ChatService:
         await self._store.append(conversation, Turn(question=question, answer=completion.text, skill=skill.name))
         answered = Answered(text=f"{completion.text}\n\n{DISCLAIMER}", skill=skill.name)
         return answered, skill.name, 2, decision.tokens + completion.tokens
+
+    async def _release(self, slot: str) -> None:
+        """칸 반환(실패하면 기록만 하고 원래 결과를 그대로)"""
+        try:
+            await self._quota.release(slot)
+        except Exception:
+            log.exception("한도 칸 반환 실패: slot=%s", slot)
 
     @staticmethod
     def _rejected(conversation: Conversation, reason: str) -> Rejected:

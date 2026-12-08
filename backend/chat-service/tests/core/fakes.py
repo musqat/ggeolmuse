@@ -139,11 +139,14 @@ class MemoryStore:
 
 
 class MemoryQuota:
-    def __init__(self, limit: int = 5, reject_limit: int = 20):
+    def __init__(self, limit: int = 5, reject_limit: int = 20, start_limit: int = 30):
         self.limit = limit
         self.reject_limit = reject_limit
+        self.start_limit = start_limit
         self.used: dict[str, int] = {}
         self.rejects: dict[str, int] = {}
+        self.starts: dict[str, int] = {}
+        self.reject_error: Exception | None = None
 
     async def remaining(self, user_id):
         return max(0, self.limit - self.used.get(user_id, 0))
@@ -158,8 +161,14 @@ class MemoryQuota:
         self.used[slot] -= 1
 
     async def count_reject(self, user_id):
+        if self.reject_error:
+            raise self.reject_error
         self.rejects[user_id] = self.rejects.get(user_id, 0) + 1
         return self.rejects[user_id] <= self.reject_limit
+
+    async def count_start(self, user_id):
+        self.starts[user_id] = self.starts.get(user_id, 0) + 1
+        return self.starts[user_id] <= self.start_limit
 
 
 STUB_EVIDENCE = Evidence(lines=("RSI(14): 44.2 (중립)",), as_of=TODAY)

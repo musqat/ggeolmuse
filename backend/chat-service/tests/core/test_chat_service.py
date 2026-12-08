@@ -1,3 +1,4 @@
+import asyncio
 import logging
 
 import pytest
@@ -19,11 +20,11 @@ from tests.core.fakes import TODAY, FakeMarket, FakeModel, MemoryQuota, MemorySt
 
 
 class Env:
-    def __init__(self, choose='{"skill": "indicators"}', skill=None, reject_limit=20):
+    def __init__(self, choose='{"skill": "indicators"}', skill=None, reject_limit=20, start_limit=30):
         self.market = FakeMarket()
         self.model = FakeModel(choose=choose)
         self.store = MemoryStore()
-        self.quota = MemoryQuota(limit=5, reject_limit=reject_limit)
+        self.quota = MemoryQuota(limit=5, reject_limit=reject_limit, start_limit=start_limit)
         self.skill = skill or StubSkill("indicators")
         self.service = ChatService(
             tools=MarketTools(self.market, today=lambda: TODAY),
@@ -45,6 +46,17 @@ async def test_start_creates_conversation_without_using_quota():
     assert result.conversation.name == "Apple Inc."
     assert result.remaining == 5
     assert env.model.chosen == [] and env.model.answered == []
+
+
+async def test_start_over_daily_cap_is_quota_exceeded_without_market_call():
+    env = Env(start_limit=1)
+    await env.service.start("u1", "AAPL")
+    env.market.calls.clear()
+
+    with pytest.raises(QuotaExceeded):
+        await env.service.start("u1", "AAPL")
+    assert env.market.calls == []
+    assert len(env.store.rows) == 1
 
 
 @pytest.mark.parametrize("raw", ["애플", "BRK/B", "", "A" * 17])
@@ -180,6 +192,26 @@ async def test_failures_return_slot_and_store_nothing(fail):
         await env.service.ask("u1", conversation_id, "RSI 어때?")
     assert await env.quota.remaining("u1") == 5
     assert (await env.store.load("u1", conversation_id)).turns == ()
+
+
+async def test_cancelled_answer_returns_slot():
+    env = Env()
+    conversation_id = await env.conversation_id()
+    env.model.answer_error = asyncio.CancelledError()
+
+    with pytest.raises(asyncio.CancelledError):
+        await env.service.ask("u1", conversation_id, "RSI 어때?")
+    assert await env.quota.remaining("u1") == 5
+
+
+async def test_reject_count_failure_returns_slot():
+    env = Env(choose='{"skill": null, "reason": "other_symbol"}')
+    conversation_id = await env.conversation_id()
+    env.quota.reject_error = RuntimeError("redis down")
+
+    with pytest.raises(RuntimeError):
+        await env.service.ask("u1", conversation_id, "MSFT 는?")
+    assert await env.quota.remaining("u1") == 5
 
 
 def _raise(error):
