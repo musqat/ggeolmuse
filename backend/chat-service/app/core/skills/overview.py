@@ -1,4 +1,4 @@
-"""종목 개요 스킬(회사 이름 · 현재가 · 주가 흐름을 한데 묶은 자료)"""
+"""종목 개요 스킬(주가 흐름 자료, 회사 이름은 대화의 종목 줄에 있음)"""
 from __future__ import annotations
 
 from app.core.analysis.trend import compute_trend
@@ -22,6 +22,4 @@ class OverviewSkill:
         snapshot = compute_trend(await tools.bars(symbol, self._lookback_days))
         if snapshot is None:
             return None
-        quote = await tools.quote(symbol)
-        lines = [f"회사 이름 {quote.name}"] if quote is not None and quote.name else []
-        return Evidence(lines=(*lines, *trend_lines(snapshot)), as_of=snapshot.as_of)
+        return Evidence(lines=tuple(trend_lines(snapshot)), as_of=snapshot.as_of)

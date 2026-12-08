@@ -3,23 +3,20 @@ from __future__ import annotations
 
 from app.core.analysis.trend import PERIODS, TrendSnapshot, change, compute_trend
 from app.core.models import Evidence
+from app.core.skills.lines import close_head, pct
 from app.core.tools.market import MarketTools
-
-
-def _pct(value: float | None) -> str:
-    return "—" if value is None else f"{value:+.1f}%"
 
 
 def trend_lines(s: TrendSnapshot) -> list[str]:
     """추이 스냅숏 → 자료 줄"""
-    lines = [f"기준일 {s.as_of.isoformat()} 종가 {s.close:.2f} (최근 {s.bars}거래일)"]
-    parts = [f"{r.label} {_pct(r.price)} / {_pct(r.total)}" for r in s.returns]
+    lines = [close_head(s.as_of, s.close, s.bars)]
+    parts = [f"{r.label} {pct(r.price)} / {pct(r.total)}" for r in s.returns]
     lines.append("기간 수익률(가격 / 배당 포함): " + ", ".join(parts))
     if s.year_range:
         high, low = s.year_range.high, s.year_range.low
         lines.append(
-            f"52주 최고 {high:.2f}(지금 {_pct(change(high, s.close))}), "
-            f"최저 {low:.2f}(지금 {_pct(change(low, s.close))})"
+            f"52주 최고 {high:.2f}(지금 {pct(change(high, s.close))}), "
+            f"최저 {low:.2f}(지금 {pct(change(low, s.close))})"
         )
     if s.drawdown:
         d = s.drawdown

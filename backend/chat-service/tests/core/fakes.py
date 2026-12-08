@@ -5,7 +5,17 @@ import uuid
 from dataclasses import replace
 from datetime import date, timedelta
 
-from app.core.models import Bar, Completion, Conversation, Dividend, Evidence, FxRate, Quote, Turn
+from app.core.models import (
+    Bar,
+    Completion,
+    Conversation,
+    Dividend,
+    Evidence,
+    FxRate,
+    MarketUnavailable,
+    Quote,
+    Turn,
+)
 
 TODAY = date(2026, 10, 16)
 
@@ -49,31 +59,34 @@ class FakeMarket:
         self.dividend_rows: dict[str, list[Dividend]] = {}
         self.fx_rows: dict[date, float] = {}
         self.error: Exception | None = None
+        self.failing: set[str] = set()  # 이 종목(환율은 "fx")만 MarketUnavailable
         self.calls: list[tuple] = []
+
+    def _check(self, key: str) -> None:
+        if self.error:
+            raise self.error
+        if key in self.failing:
+            raise MarketUnavailable(key)
 
     async def quote(self, symbol):
         self.calls.append(("quote", symbol))
-        if self.error:
-            raise self.error
+        self._check(symbol)
         return self.quotes.get(symbol)
 
     async def bars(self, symbol, start, end):
         self.calls.append(("bars", symbol, start, end))
-        if self.error:
-            raise self.error
+        self._check(symbol)
         return self.bar_rows.get(symbol, [])
 
     async def dividends(self, symbol, start, end):
         self.calls.append(("dividends", symbol, start, end))
-        if self.error:
-            raise self.error
+        self._check(symbol)
         return self.dividend_rows.get(symbol, [])
 
     async def fx(self, day):
         """market-data 처럼 그 날짜 이하 가장 가까운 환율(None 이면 최신)"""
         self.calls.append(("fx", day))
-        if self.error:
-            raise self.error
+        self._check("fx")
         known = [d for d in self.fx_rows if day is None or d <= day]
         found = max(known, default=None)
         return FxRate(date=found, rate=self.fx_rows[found]) if found is not None else None

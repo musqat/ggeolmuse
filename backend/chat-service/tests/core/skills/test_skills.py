@@ -1,7 +1,10 @@
+import asyncio
 from dataclasses import replace
 from datetime import date, timedelta
 
-from app.core.models import Dividend, Quote
+import pytest
+
+from app.core.models import Dividend, MarketUnavailable, Quote
 from app.core.skills import build_skills
 from app.core.skills.dividend import DividendSkill
 from app.core.skills.indicators import IndicatorsSkill
@@ -130,14 +133,64 @@ async def test_market_skill_without_any_data_is_none():
     assert await MarketSkill(lookback_days=400).gather("AAPL", _tools(FakeMarket())) is None
 
 
-async def test_overview_skill_names_company_and_reads_trend():
+async def test_market_skill_answers_with_other_sources_when_one_fails():
+    market = FakeMarket()
+    market.bar_rows["^TNX"] = line_bars([4.0] * 399 + [4.4])
+    market.bar_rows["^NDX"] = line_bars([20000.0] * 253 + [22000.0])
+    market.failing = {"^GSPC", "fx"}
+    evidence = await MarketSkill(lookback_days=400).gather("AAPL", _tools(market))
+
+    text = "\n".join(evidence.lines)
+    assert "미국 국채 10년물 금리 4.40%" in text and "나스닥 100 22000.00" in text
+    assert "자료 없음: S&P 500, 원/달러 환율" in text
+
+
+async def test_market_skill_raises_when_every_source_fails():
+    market = FakeMarket()
+    market.failing = {"^TNX", "^GSPC", "^NDX", "fx"}
+
+    with pytest.raises(MarketUnavailable):
+        await MarketSkill(lookback_days=400).gather("AAPL", _tools(market))
+
+
+async def test_market_skill_calls_sources_at_the_same_time():
+    """네 출처가 모두 불린 뒤에야 답하는 가짜(차례로 부르면 시간 초과)"""
+    market = FakeMarket()
+    market.bar_rows["^TNX"] = line_bars([4.0, 4.4])
+    all_called = asyncio.Event()
+    called = 0
+    bars, fx = market.bars, market.fx
+
+    async def wait_for_others():
+        nonlocal called
+        called += 1
+        if called == 4:
+            all_called.set()
+        await all_called.wait()
+
+    async def gated_bars(symbol, start, end):
+        await wait_for_others()
+        return await bars(symbol, start, end)
+
+    async def gated_fx(day):
+        if day is None:
+            await wait_for_others()
+        return await fx(day)
+
+    market.bars, market.fx = gated_bars, gated_fx
+
+    evidence = await asyncio.wait_for(MarketSkill(lookback_days=400).gather("AAPL", _tools(market)), timeout=1)
+    assert "미국 국채 10년물 금리 4.40%" in evidence.lines[0]
+
+
+async def test_overview_skill_reads_trend_without_quote():
     market = FakeMarket()
     market.bar_rows["AAPL"] = line_bars([100.0] * 253 + [110.0])
     evidence = await OverviewSkill(lookback_days=400).gather("AAPL", _tools(market))
 
     text = "\n".join(evidence.lines)
-    assert "회사 이름 Apple Inc." in text
     assert "1년 +10.0%" in text
+    assert [call[0] for call in market.calls] == ["bars"]
     assert "숫자" in OverviewSkill.guide
 
 
