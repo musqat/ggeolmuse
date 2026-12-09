@@ -31,7 +31,7 @@ MAX_SYMBOLS = 10
 MAX_AMOUNT = 1e12
 NOTE_CHARS = 120
 BEYOND_MODES = "지금 모드로 안 되는 요청"
-# 대화 하나의 모델 호출 상한(되묻기 셋 + 마지막 하나)
+# 대화 하나의 모델 호출 상한(되묻기 셋 + 마지막 하나, 그때도 못 채우면 한도 없이 끝냄)
 MAX_CALLS = 4
 
 ASK_START = "어떤 전략을 돌려 볼까요?"
@@ -39,6 +39,7 @@ ASK_MODE = "어떤 방식으로 사 볼까요? (예: 한 번에 사서 두기 ·
 ASK_SYMBOL = "어떤 종목으로 해 볼까요? (예: 애플, AAPL)"
 ASK_MORE_SYMBOL = "비교할 종목을 하나 더 알려 주세요"
 REJECTED = "백테스트로 돌려 볼 전략을 말해 주세요. (예: 애플을 5년 동안 매달 100만 원씩 샀다면?)"
+NO_SYMBOL = "종목을 정하지 못해 대화를 끝냈어요. 종목을 정해 다시 시작해 주세요."
 
 
 @dataclass(frozen=True)
@@ -56,7 +57,7 @@ class DialogStep:
     dialog_id: str
     ask: str | None  # 되물음(있으면 아직 안 참)
     recommendation: Recommendation | None  # 조건을 다 채운 설정
-    rejected: str | None  # 백테스트 요청 없이 상한에 닿아 끝남
+    rejected: str | None  # 상한까지 방식 · 종목을 못 채워 끝남
     remaining: int
     tokens: int
 
@@ -214,7 +215,7 @@ class RecommendService:
                           remaining=await self._quota.remaining(user_id), tokens=0)
 
     async def reply(self, user_id: str, dialog_id: str, message: str) -> DialogStep:
-        """답을 합쳐 되묻거나, 조건을 다 채웠거나 상한이면 한도를 쓰고 설정을 줌"""
+        """답을 합쳐 되묻고, 조건을 다 채우면 한도를 쓰고 설정을 줌(상한까지 못 채우면 한도 없이 끝남)"""
         dialog = await self._dialogs.load(user_id, dialog_id)
         if dialog is None:
             raise DialogNotFound(dialog_id)
@@ -224,9 +225,9 @@ class RecommendService:
         if ask is not None and merged.calls < MAX_CALLS:
             await self._dialogs.save(replace(merged, last_ask=ask))
             return await self._step(merged, ask=ask, tokens=tokens)
-        if merged.mode is None:
+        if ask is not None:
             await self._dialogs.delete(merged)
-            return await self._step(merged, rejected=REJECTED, tokens=tokens)
+            return await self._step(merged, rejected=REJECTED if merged.mode is None else NO_SYMBOL, tokens=tokens)
         if await self._quota.try_acquire(user_id) is None:
             await self._dialogs.save(merged)
             raise QuotaExceeded(user_id)

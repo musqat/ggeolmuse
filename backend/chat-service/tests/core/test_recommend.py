@@ -11,6 +11,7 @@ from app.core.recommend import (
     ASK_SYMBOL,
     MAX_SYMBOLS,
     MODES,
+    NO_SYMBOL,
     REJECTED,
     Recommendation,
     Recommender,
@@ -221,14 +222,23 @@ async def test_unrelated_four_times_ends_rejected_without_quota():
     assert env.dialogs.rows == {} and env.wishes.counts == {}
 
 
-async def test_three_asks_then_completes_with_screen_defaults():
+async def test_no_symbol_after_three_asks_ends_without_quota():
     env = Env()
     start = await env.service.start("u1", None)
     steps = [await env.reply(start.dialog_id, mode="DCA") for _ in range(4)]
 
     assert [step.ask for step in steps[:3]] == [ASK_SYMBOL] * 3
-    assert steps[3].recommendation.mode == "DCA" and steps[3].recommendation.symbols == ()
-    assert steps[3].remaining == 4
+    assert steps[3].recommendation is None and steps[3].rejected == NO_SYMBOL
+    assert steps[3].remaining == 5
+    assert env.dialogs.rows == {} and env.wishes.counts == {}
+
+
+async def test_one_symbol_in_many_symbol_mode_after_three_asks_ends_without_quota():
+    env = Env()
+    start = await env.service.start("u1", None)
+    steps = [await env.reply(start.dialog_id, mode="PORTFOLIO", symbols=["AAPL"]) for _ in range(4)]
+
+    assert steps[3].recommendation is None and steps[3].rejected == NO_SYMBOL and steps[3].remaining == 5
 
 
 async def test_completion_without_quota_keeps_dialog():
