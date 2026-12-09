@@ -13,8 +13,8 @@ PR 본문의 "빌드할 서비스" 칸에서 사람이 체크하고 버전을 �
 
 - master 에 머지된 뒤 CI · E2E 가 통과하면 릴리스가 같은 커밋으로 이어진다
 - `release-plan` 이 체크한 서비스 가운데 운영 태그 뒤로 바뀐 것만 고른다. 체크했어도 바뀌지 않았으면 내지 않는다(전체 다시 빌드를 체크하면 여덟 서비스 모두 낸다)
-- 릴리스 봇이 운영 값 파일의 이미지 태그와 Config Server 가 읽을 설정 리포 커밋을 같이 바꿔 master 에 커밋하고 ArgoCD 가 그 커밋을 반영한다
-- 운영 태그 커밋 뒤 릴리스 한 번에 `release-<한국 날짜>-<빌드 커밋>` GitHub Release 하나를 릴리스한 커밋에 만들고, 본문에 서비스 · 버전을 적는다
+- 릴리스 봇이 운영 값 파일의 이미지 태그와 Config Server 가 읽을 설정 리포 커밋을 같이 바꿔 master 에 커밋하고 ArgoCD 가 그 커밋을 반영한다. 설정을 읽는 자바 서비스 다섯도 같은 커밋을 지정해 읽어서, 설정 리포 커밋이 바뀌면 함께 다시 뜬다. 설정 리포만 바뀌었으면 직접 실행하는 설정 내기가 설정 커밋만 바꾼다
+- 운영 태그 커밋 뒤 릴리스 한 번에 `<한국 날짜>.<그날 순번>` GitHub Release 하나를 빌드한 커밋에 만들고, 본문에 그때 운영의 서비스 버전 전부를 이번에 바뀐 것과 함께 적는다
 - 반영 뒤 `rollout-check` 가 ArgoCD 상태 · 서비스별 이미지 · 공개 주소 응답을 확인한다
 - PR 의 CI 는 바뀐 경로로 고른 서비스만 빌드 · 테스트한다. 경로로 고르는 것은 검사에만 쓰고 릴리스에는 쓰지 않는다
 
@@ -39,6 +39,7 @@ PR 본문의 "빌드할 서비스" 칸에서 사람이 체크하고 버전을 �
 
 - 빌드할 서비스 칸: [pull_request_template.md](../../.github/pull_request_template.md)
 - 고르기 · 태그 바꾸기 · 반영 확인: [release-plan](../../tools/cmd/release-plan) · [set-image-tag](../../tools/cmd/set-image-tag) ·
+  [release-notes](../../tools/cmd/release-notes) ·
   [rollout-check](../../tools/cmd/rollout-check)
-- 릴리스 흐름: [release.yml](../../.github/workflows/release.yml)
+- 릴리스 흐름: [release.yml](../../.github/workflows/release.yml) · 설정만 내기: [config-release.yml](../../.github/workflows/config-release.yml)
 - PR 의 바뀐 서비스만 검사: [ci-changes](../../tools/cmd/ci-changes/main.go)

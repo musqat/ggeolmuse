@@ -125,7 +125,7 @@ configServer:
     tag: "3.1.0"
   env:
     springProfiles: git,prod
-  # 읽을 설정 리포 브랜치 · 커밋(릴리스 봇이 그때 main 끝 커밋으로 바꿈)
+  # 읽을 설정 리포 브랜치 · 커밋(릴리스 봇이 그때 main 최신 커밋으로 바꿈)
   gitLabel: b29600a2203d0a35aa0718b7eb33fe323a30d604
   probes:
     startup:

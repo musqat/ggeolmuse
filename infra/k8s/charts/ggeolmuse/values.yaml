@@ -350,7 +350,7 @@ configServer:
   # 환경별 값 파일이 덮어씀
   env:
     springProfiles: git
-  # 읽을 설정 리포 커밋 · 브랜치(운영 값 파일은 릴리스 봇이 main 끝 커밋으로 바꿈)
+  # 읽을 설정 리포 커밋 · 브랜치(운영 값 파일은 릴리스 봇이 main 최신 커밋으로 바꿈, 설정을 읽는 서비스도 이 값을 지정해 읽음)
   gitLabel: main
   probes:
     readiness:
