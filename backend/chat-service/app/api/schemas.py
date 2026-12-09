@@ -7,11 +7,20 @@ class StartRequest(BaseModel):
     symbol: str = Field(min_length=1, max_length=32)
 
 
+class StockCardResponse(BaseModel):
+    price: float
+    change_1y: float | None  # %
+    low_52w: float | None
+    high_52w: float | None
+    dividend_yield: float | None  # %
+
+
 class StartResponse(BaseModel):
     conversation_id: str
     symbol: str
     name: str | None
     remaining: int
+    card: StockCardResponse | None  # 모델 없이 시세 · 일봉 · 배당으로 만든 숫자
 
 
 class AskRequest(BaseModel):

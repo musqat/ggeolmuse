@@ -57,7 +57,8 @@ app/
 ```
 POST /api/chat/conversations { symbol }   (JWT)
   → 형식 확인 → 하루 시작 수 → market-data 현재가로 종목 · 상장 여부 확인 → 대화 생성
-  → { conversation_id, symbol, name, remaining }
+  → 1년 일봉 · 배당으로 데이터 카드(현재가 · 1년 변화 · 52주 범위 · 배당 수익률, 모델 · 한도 없이, 실패한 칸만 비움)
+  → { conversation_id, symbol, name, remaining, card }
 
 POST /api/chat { conversation_id, message }   (JWT)
   → 대화 불러오기 → 한도 쓰기 → gpt-4o-mini 스킬 고르기

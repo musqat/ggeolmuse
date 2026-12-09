@@ -69,6 +69,8 @@ def test_start_returns_conversation(env):
     body = res.json()
     assert (body["symbol"], body["name"], body["remaining"]) == ("AAPL", "Apple Inc.", 5)
     assert body["conversation_id"]
+    assert set(body["card"]) == {"price", "change_1y", "low_52w", "high_52w", "dividend_yield"}
+    assert body["card"]["price"] == 109.43
 
 
 def test_start_unknown_symbol_is_404_problem(env):

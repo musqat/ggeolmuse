@@ -4,6 +4,7 @@ from __future__ import annotations
 import hashlib
 import logging
 import time
+from dataclasses import asdict
 
 from fastapi import APIRouter, Depends, Request
 
@@ -20,6 +21,7 @@ from app.api.schemas import (
     RecommendStartResponse,
     StartRequest,
     StartResponse,
+    StockCardResponse,
 )
 from app.core.chat_service import ChatService, Rejected
 from app.core.recommend import RecommendService
@@ -58,8 +60,9 @@ async def start_conversation(
     log.info("start user=%s symbol=%s outcome=started ms=%d", fingerprint(user_id), log_value(symbol),
              _ms(started))
     conversation = result.conversation
+    card = StockCardResponse(**asdict(result.card)) if result.card else None
     return StartResponse(conversation_id=conversation.id, symbol=conversation.symbol,
-                         name=conversation.name, remaining=result.remaining)
+                         name=conversation.name, remaining=result.remaining, card=card)
 
 
 @router.post("/api/chat", response_model=AskResponse)
