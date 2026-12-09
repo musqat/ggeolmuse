@@ -10,6 +10,7 @@ import { LAYER } from '@/styles/layers';
 import { useModalDialog } from '../common/useModalDialog';
 import type { SettingsSnapshot } from '../backtest/settings/snapshot';
 import { useRecommendDialog } from './useRecommendDialog';
+import StockCard from './StockCard';
 
 interface AiChatModalProps {
   onRequireLogin: () => void;
@@ -128,6 +129,7 @@ const AiChatModal: React.FC<AiChatModalProps> = ({ onRequireLogin, onRunSettings
         conversationId: res.data.conversation_id,
         symbol: res.data.symbol,
         name: res.data.name,
+        card: res.data.card,
         turns: [],
         updatedAt: Date.now(),
       });
@@ -178,22 +180,22 @@ const AiChatModal: React.FC<AiChatModalProps> = ({ onRequireLogin, onRunSettings
 
   if (!isOpen) return null;
 
-  // 종목 대화 중이면 추천 화면 대신 대화
-  const recommending = recommendChosen && session === null;
+  // 추천을 고르면 종목 대화가 있어도 추천 화면(처음으로를 누르면 종목 대화로)
+  const recommending = recommendChosen;
   const showInput = session !== null || stockChosen || recommending;
 
   const handleSend = () => {
     const text = input;
     setInput('');
-    if (session) ask(text);
-    else if (recommending) recommend.send(text);
+    if (recommending) recommend.send(text);
+    else if (session) ask(text);
     else start(text);
   };
 
-  const chooseRecommend = () => {
+  const chooseRecommend = (symbol?: string) => {
     setRecommendChosen(true);
     setError('');
-    recommend.open();
+    recommend.open(symbol);
   };
 
   const backToChoice = () => {
@@ -250,7 +252,7 @@ const AiChatModal: React.FC<AiChatModalProps> = ({ onRequireLogin, onRunSettings
         )}
 
         {/* 대화 중인 종목 */}
-        {isAuthenticated && session && (
+        {isAuthenticated && session && !recommending && (
           <div className="flex items-center justify-between px-4 py-2 border-b border-line text-sm">
             <span className="font-semibold text-tx-1">
               {session.symbol}
@@ -268,6 +270,9 @@ const AiChatModal: React.FC<AiChatModalProps> = ({ onRequireLogin, onRunSettings
 
         {/* 본문 */}
         <div ref={bodyRef} className="flex-1 overflow-y-auto p-4 space-y-3">
+          {isAuthenticated && session?.card && !recommending && (
+            <StockCard card={session.card} onStrategy={() => chooseRecommend(session.symbol)} />
+          )}
           {!isAuthenticated ? (
             <div className="text-center py-10">
               <p className="text-tx-2 mb-4">로그인하면 AI 대화을 받아볼 수 있어요.</p>
@@ -290,7 +295,7 @@ const AiChatModal: React.FC<AiChatModalProps> = ({ onRequireLogin, onRunSettings
                   주식 검색
                 </button>
                 <button
-                  onClick={chooseRecommend}
+                  onClick={() => chooseRecommend()}
                   className="px-4 py-2 border border-line-strong text-tx-1 rounded-lg hover:bg-elevated"
                 >
                   백테스트 추천
@@ -384,12 +389,12 @@ const AiChatModal: React.FC<AiChatModalProps> = ({ onRequireLogin, onRunSettings
             <div className="flex gap-2">
               <input
                 ref={inputRef}
-                aria-label={session ? '질문' : recommending ? '추천 요청' : '종목 코드'}
+                aria-label={recommending ? '추천 요청' : session ? '질문' : '종목 코드'}
                 value={input}
                 onChange={(e) => setInput(e.target.value)}
                 onKeyDown={(e) => e.key === 'Enter' && handleSend()}
                 data-autofocus
-                placeholder={session ? QUESTION_PLACEHOLDER : recommending ? RECOMMEND_PLACEHOLDER : SYMBOL_PLACEHOLDER}
+                placeholder={recommending ? RECOMMEND_PLACEHOLDER : session ? QUESTION_PLACEHOLDER : SYMBOL_PLACEHOLDER}
                 maxLength={session || recommending ? QUESTION_MAX_LENGTH : SYMBOL_MAX_LENGTH}
                 className="flex-1 px-3 py-2 border border-line-strong rounded-lg focus:outline-none focus:ring-2 focus:ring-brand"
                 disabled={loading}

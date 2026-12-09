@@ -1,10 +1,20 @@
 import { apiClient as client } from './api/client';
 
+// 종목 대화를 열 때 받는 숫자(모델 · 한도 없음, 구하지 못한 칸은 null, % 단위)
+export interface StockCardData {
+  price: number;
+  change_1y: number | null;
+  low_52w: number | null;
+  high_52w: number | null;
+  dividend_yield: number | null;
+}
+
 export interface StartConversationResponse {
   conversation_id: string;
   symbol: string;
   name: string | null;
   remaining: number;
+  card: StockCardData | null;
 }
 
 export interface AskResponse {

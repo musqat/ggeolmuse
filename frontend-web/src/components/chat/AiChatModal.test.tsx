@@ -35,8 +35,8 @@ function apiError(status: number, data: unknown) {
   })
 }
 
-function started(symbol: string, name: string, remaining = 5) {
-  return { data: { conversation_id: `c-${symbol}`, symbol, name, remaining } } as never
+function started(symbol: string, name: string, remaining = 5, card: unknown = null) {
+  return { data: { conversation_id: `c-${symbol}`, symbol, name, remaining, card } } as never
 }
 
 function answered(answer: string, remaining: number) {
@@ -189,6 +189,29 @@ describe('AiChatModal', () => {
     expect(startConversation).toHaveBeenCalledWith('aapl')
     expect(screen.getByText('오늘 남은 횟수: 5회')).toBeInTheDocument()
     expect(screen.getByPlaceholderText(QUESTION_INPUT)).toBeInTheDocument()
+  })
+
+  it('종목 대화를 열면 한도를 쓰지 않고 데이터 카드를 보인다', async () => {
+    const card = { price: 354.05, change_1y: 18.24, low_52w: 241, high_52w: 362.5, dividend_yield: 0.43 }
+    startConversation.mockResolvedValueOnce(started('AAPL', 'Apple Inc.', 5, card))
+    await openAndStart()
+
+    expect(await screen.findByText('현재가 $354.05 · 1년 +18.2% · 52주 $241.00 ~ $362.50 · 배당 수익률 0.4%')).toBeInTheDocument()
+    expect(screen.getByText('오늘 남은 횟수: 5회')).toBeInTheDocument()
+    expect(ask).not.toHaveBeenCalled()
+  })
+
+  it('데이터 카드에서 이 종목으로 전략 돌려 보기를 누르면 그 종목으로 추천 대화를 연다', async () => {
+    const card = { price: 354.05, change_1y: null, low_52w: null, high_52w: null, dividend_yield: null }
+    startConversation.mockResolvedValueOnce(started('AAPL', 'Apple Inc.', 5, card))
+    recommendStart.mockResolvedValue({ data: { dialog_id: 'd1', ask: '어떤 전략을 돌려 볼까요?', remaining: 5 } } as never)
+    await openAndStart()
+
+    await userEvent.click(await screen.findByRole('button', { name: '이 종목으로 전략 돌려 보기' }))
+
+    expect(recommendStart).toHaveBeenCalledWith('AAPL')
+    expect(await screen.findByText('어떤 전략을 돌려 볼까요?')).toBeInTheDocument()
+    expect(screen.getByRole('textbox', { name: '추천 요청' })).toBeInTheDocument()
   })
 
   it('없는 종목이면 입력 단계 그대로 서버 문구를 보인다', async () => {
