@@ -405,6 +405,17 @@ jobs:
             --show-only templates/networkpolicy.yaml | grep -q 'port: 7800$' \
             || { echo "::error::Keycloak 캐시 클러스터 포트(7800) 정책 없음"; exit 1; }
 
+      # 설정을 읽는 자바 서비스 다섯이 config-server 와 같은 설정 리포 커밋을 지정해 읽는지(커밋이 바뀌면 다섯이 다시 뜨고 config-server 교체 순서와 상관없이 새 설정)
+      - name: 설정 리포 커밋을 지정해 읽는 서비스
+        run: |
+          label=$(grep -A1 'name: CONFIG_GIT_LABEL$' rendered-k8s.yaml | awk -F'"' '/value:/{print $2}')
+          n=$(grep -A1 'name: SPRING_CLOUD_CONFIG_LABEL$' rendered-k8s.yaml | grep -c "value: \"$label\"$" || true)
+          echo "config-server 커밋 ${label:-없음} · 같은 커밋을 지정한 서비스 $n"
+          if [ -z "$label" ] || [ "$n" -ne 5 ]; then
+            echo "::error::gateway · user · trade · market-data · backtest 가 config-server 와 같은 설정 리포 커밋을 지정해 읽지 않음"
+            exit 1
+          fi
+
       # 노드 셋이 같이 켜질 때 자바 앱(kafka-ui 포함) 동시 기동을 견디는 기동 검사 허용 시간(10분 이상) 확인
       - name: 멀티 노드 자바 앱 기동 검사 허용 시간
         run: |

@@ -72,6 +72,11 @@ spec:
         - name: SPRING_CONFIG_ADDITIONAL_LOCATION
           value: optional:configtree:/etc/secrets/
         {{- end }}
+        {{- /* config-server 와 같은 설정 리포 커밋을 지정해 읽음, 커밋이 바뀌면 파드가 다시 뜸 */}}
+        {{- if ne $svc.name .Values.configServer.name }}
+        - name: SPRING_CLOUD_CONFIG_LABEL
+          value: {{ .Values.configServer.gitLabel | default "main" | quote }}
+        {{- end }}
 {{- end }}
 
 {{/*
