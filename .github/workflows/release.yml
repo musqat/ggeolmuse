@@ -321,7 +321,7 @@ jobs:
           echo "master 에 푸시 실패"
           exit 1
 
-  # 릴리스 한 번에 GitHub Release 하나(태그 release-<한국 날짜>-<빌드 커밋>, 대상은 릴리스한 커밋, 같은 빌드 커밋의 것이 있으면 건너뜀)
+  # 릴리스 한 번에 GitHub Release 하나(태그 · 제목 <한국 날짜>.<그날 순번>, 본문은 운영 태그 커밋의 서비스 버전 전부, 대상은 빌드한 커밋)
   github-release:
     needs: [plan, deploy]
     if: needs.deploy.outputs.services != ''
@@ -332,25 +332,33 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
       SHA: ${{ needs.plan.outputs.sha }}
-      TAGS: ${{ needs.plan.outputs.tags }}
       SERVICES: ${{ needs.deploy.outputs.services }}
       PR: ${{ inputs.pr }}
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ needs.deploy.outputs.commit }}
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
+        with:
+          go-version-file: tools/go.mod
+          cache: false
+
       - name: 태그 · 릴리스 만들기
         run: |
-          # 다음 날 다시 실행해도 날짜가 아니라 빌드 커밋으로 이미 만든 것을 찾음
-          made=$(gh release list -R "$GITHUB_REPOSITORY" --limit 200 --json tagName \
-            --jq ".[].tagName | select(endswith(\"-${SHA::7}\"))")
+          # 빌드한 커밋에 날짜 태그가 이미 있으면(다시 실행) 건너뜀
+          made=$(git ls-remote --tags origin | awk -v s="$SHA" '$1 == s { sub("refs/tags/", "", $2); print $2 }' \
+            | grep -E '^[0-9]{4}-[0-9]{2}-[0-9]{2}\.[0-9]+$' || true)
           if [ -n "$made" ]; then
             echo "$made 이 이미 있음"
             exit 0
           fi
-          name="release-$(TZ=Asia/Seoul date +%Y%m%d)-${SHA::7}"
-          title=$(jq -r --argjson t "$TAGS" 'map("\(.) \($t[.])") | join(" · ")' <<<"$SERVICES")
-          list=$(jq -r --argjson t "$TAGS" '.[] | "- \(.) \($t[.])"' <<<"$SERVICES")
-          gh release create "$name" -R "$GITHUB_REPOSITORY" --target "$SHA" --title "$title" \
-            --notes "$(printf '%s\n\n커밋 %s%s' "$list" "${SHA::7}" "${PR:+ · PR #$PR}")"
-          echo "- $name · $title" >> "$GITHUB_STEP_SUMMARY"
+          day=$(TZ=Asia/Seoul date +%F)
+          n=$(( $(git ls-remote --tags origin "refs/tags/$day.*" | wc -l) + 1 ))
+          name="$day.$n"
+          notes=$(cd tools && go run ./cmd/release-notes -changed "$SERVICES" -pr "$PR" -built "$SHA" \
+            -repo "$GITHUB_REPOSITORY" ../infra/k8s/charts/ggeolmuse/values-prod.yaml)
+          gh release create "$name" -R "$GITHUB_REPOSITORY" --target "$SHA" --title "$name" --notes "$notes"
+          echo "- $name" >> "$GITHUB_STEP_SUMMARY"
 
   # 태그 커밋의 ArgoCD 반영 · 상태와 공개 주소 스모크 요청 확인(운영 시간 밖이면 건너뜀)
   rollout:
