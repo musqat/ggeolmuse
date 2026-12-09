@@ -266,10 +266,15 @@ func TestReleaseAndWeeklyScansRequireReport(t *testing.T) {
 	mustContain(t, "trivy-image-scan", action, "require-report:", "inputs.require-report")
 }
 
-// 배포한 서비스마다 GitHub Release(태그 <서비스>-<버전>)를 만드는 잡이 쓰기 권한으로 배포 뒤에 돌고, CI 가 그 권한을 넘김
+// 릴리스 한 번에 GitHub Release(태그 release-<날짜>-<빌드 커밋>) 하나를 만드는 잡이 쓰기 권한으로 배포 뒤에 돌고, CI 가 그 권한을 넘김
 func TestReleasePublishesGitHubRelease(t *testing.T) {
-	mustContain(t, "release.yml github-release", job(t, workflow(t, "release.yml"), "github-release"),
-		"needs: [plan, deploy]", "contents: write", `gh release create "$name"`, `--target "$SHA"`)
+	release := job(t, workflow(t, "release.yml"), "github-release")
+	mustContain(t, "release.yml github-release", release,
+		"needs: [plan, deploy]", "contents: write", `gh release create "$name"`, `--target "$SHA"`,
+		`name="release-$(TZ=Asia/Seoul date +%Y%m%d)-${SHA::7}"`, `endswith(\"-${SHA::7}\")`)
+	if strings.Contains(release, "for s in") {
+		t.Error("release.yml github-release 가 서비스마다 Release 를 만듦")
+	}
 	mustContain(t, "ci.yml release", job(t, workflow(t, "ci.yml"), "release"), "contents: write")
 }
 
