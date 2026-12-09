@@ -297,6 +297,25 @@ func TestRollbackIsManualAndChecksRollout(t *testing.T) {
 	}
 }
 
+// 설정 내기는 직접 실행할 때만 시작하고, 설정 리포 main 최신 커밋으로 config-server 커밋만 바꾼 뒤 설정을 읽는 서비스의 롤아웃 · 스모크까지 본다
+func TestConfigReleaseIsManualAndChecksRollout(t *testing.T) {
+	cfg := workflow(t, "config-release.yml")
+	for _, want := range []string{
+		"workflow_dispatch:", "environment: release", "ggeolmuse-config.git refs/heads/main",
+		`go run ./cmd/set-image-tag -config-label "$config"`, "git push -q origin HEAD:master", "go run ./cmd/rollout-check",
+		"-only config-server,gateway-server,user-service,trade-service,market-data-service,backtest-service",
+	} {
+		if !strings.Contains(cfg, want) {
+			t.Errorf("config-release.yml 에 %q 없음", want)
+		}
+	}
+	for _, other := range []string{"\n  push:", "\n  pull_request:", "\n  schedule:", "workflow_call"} {
+		if strings.Contains(cfg, other) {
+			t.Errorf("config-release.yml 이 %q 로도 시작됨", strings.TrimSpace(other))
+		}
+	}
+}
+
 // 운영 terraform 은 PR 말고도 주 1회 master 를 plan 해서 바뀐 것(drift)이 있으면 실패로 알린다
 func TestTerraformPlanRunsWeeklyForDrift(t *testing.T) {
 	plan := workflow(t, "terraform-plan.yml")

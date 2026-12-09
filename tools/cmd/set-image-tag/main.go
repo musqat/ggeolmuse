@@ -19,6 +19,18 @@ func main() {
 	configLabel := flag.String("config-label", "", "config-server 가 읽을 설정 리포 커밋(비면 그대로)")
 	flag.Parse()
 	args := flag.Args()
+	if *tagsJSON == "" && *configLabel != "" {
+		if len(args) != 1 {
+			usage()
+		}
+		text, subject, err := applyConfigOnly(read(args[0]), *configLabel)
+		if err != nil {
+			fail(err)
+		}
+		write(args[0], text)
+		fmt.Printf("subject=%s\n", subject)
+		return
+	}
 	if *tagsJSON != "" {
 		if len(args) < 2 {
 			usage()
@@ -79,8 +91,17 @@ func applyTagsWithConfig(text string, services []string, tags map[string]string,
 	return text, subject, err
 }
 
+// applyConfigOnly 는 설정 리포 커밋 줄만 바꾼 값 파일과 봇 커밋 제목(릴리스 봇 커밋 제목과 다른 모양)
+func applyConfigOnly(text, configLabel string) (string, string, error) {
+	text, err := values.SetConfigLabel(text, configLabel)
+	if err != nil {
+		return "", "", err
+	}
+	return text, "chore(config): 설정 리포 " + configLabel[:7], nil
+}
+
 func usage() {
-	fmt.Fprintln(os.Stderr, "사용: set-image-tag <값 파일> <태그> <서비스>... | set-image-tag -tags <JSON> -built <커밋> [-config-label <설정 리포 커밋>] <값 파일> <서비스>...")
+	fmt.Fprintln(os.Stderr, "사용: set-image-tag <값 파일> <태그> <서비스>... | set-image-tag -tags <JSON> -built <커밋> [-config-label <설정 리포 커밋>] <값 파일> <서비스>... | set-image-tag -config-label <설정 리포 커밋> <값 파일>")
 	os.Exit(2)
 }
 

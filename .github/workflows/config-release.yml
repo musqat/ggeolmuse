@@ -1,0 +1,97 @@
+name: 설정 내기
+# 설정 리포만 바뀌었을 때 config-server 가 읽을 커밋을 main 최신 커밋으로 바꾸는 봇 커밋 뒤, 같은 커밋을 지정해 읽는 서비스의 롤아웃 · 스모크 확인(직접 실행할 때만 시작)
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: release-config
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  config:
+    if: github.ref == 'refs/heads/master'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # 배포 키 시크릿이 있는 환경(배포 브랜치 master 만)
+    environment: release
+    outputs:
+      commit: ${{ steps.label.outputs.commit }}
+    steps:
+      - name: 입력 확인
+        env:
+          KEY_SET: ${{ secrets.RELEASE_DEPLOY_KEY != '' }}
+        run: |
+          if [ "$KEY_SET" != true ]; then
+            echo "::error::환경 release 에 RELEASE_DEPLOY_KEY 없음"
+            exit 1
+          fi
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: master
+          ssh-key: ${{ secrets.RELEASE_DEPLOY_KEY }}
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
+        with:
+          go-version-file: tools/go.mod
+          cache: false
+      - uses: azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e # v5
+
+      # 설정 리포 main 최신 커밋으로 바꾸고, 렌더 결과에서 config-server 와 설정을 읽는 서비스가 그 커밋을 쓰는지 본 뒤 푸시
+      - name: 설정 리포 커밋 바꾸기
+        id: label
+        run: |
+          config=$(git ls-remote https://github.com/musqat/ggeolmuse-config.git refs/heads/main | cut -f1)
+          if [ -z "$config" ]; then
+            echo "::error::설정 리포 main 최신 커밋을 못 읽음"
+            exit 1
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          subject=$(cd tools && go run ./cmd/set-image-tag -config-label "$config" ../infra/k8s/charts/ggeolmuse/values-prod.yaml | sed -n 's/^subject=//p')
+          if git diff --quiet; then
+            echo "### 설정 내기 — 운영이 이미 설정 리포 ${config::7}" >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          n=$(helm template ggeolmuse infra/k8s/charts/ggeolmuse -f infra/k8s/charts/ggeolmuse/values-prod.yaml | grep -c "\"$config\"")
+          [ "$n" -eq 6 ] || { echo "렌더 결과에 ${config::7} 이 여섯 곳(config-server · 설정을 읽는 서비스 다섯)이 아니라 $n 곳"; exit 1; }
+          git commit -qam "$subject" -m "[skip ci]"
+          git push -q origin HEAD:master
+          echo "### 설정 내기 — $subject" >> "$GITHUB_STEP_SUMMARY"
+          echo "commit=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+  # 바꾼 커밋의 ArgoCD 반영 · 상태와 공개 주소 스모크 요청 확인
+  rollout:
+    needs: config
+    if: needs.config.outputs.commit != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: release
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ needs.config.outputs.commit }}
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
+        with:
+          go-version-file: tools/go.mod
+          cache: false
+      - name: 롤아웃 · 스모크 확인
+        working-directory: tools
+        env:
+          ARGOCD_TOKEN: ${{ secrets.ARGOCD_TOKEN }}
+          CF_ACCESS_CLIENT_ID: ${{ secrets.CF_ACCESS_CLIENT_ID }}
+          CF_ACCESS_CLIENT_SECRET: ${{ secrets.CF_ACCESS_CLIENT_SECRET }}
+        run: |
+          if [ -z "$ARGOCD_TOKEN" ]; then
+            echo "::error::환경 release 에 ARGOCD_TOKEN 없음"
+            exit 1
+          fi
+          go run ./cmd/rollout-check -values ../infra/k8s/charts/ggeolmuse/values-prod.yaml \
+            -only config-server,gateway-server,user-service,trade-service,market-data-service,backtest-service \
+            -argocd https://argocd.ggeolmuse.com -site https://ggeolmuse.com -wait 20m | tee -a "$GITHUB_STEP_SUMMARY"
