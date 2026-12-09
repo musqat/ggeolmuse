@@ -3,8 +3,8 @@ import type { RecommendResponse } from '@services/aiChatApi'
 import { describeRecommendation, settingsFromRecommendation } from './recommendSettings'
 
 const rec = (over: Partial<RecommendResponse>): RecommendResponse => ({
-  mode: 'SIMPLE', symbols: [], start_date: null, end_date: null, amount: null, note: null, rejected: null,
-  remaining: 4, ...over,
+  dialog_id: 'd', ask: null, mode: 'SIMPLE', symbols: [], start_date: null, end_date: null, amount: null, note: null,
+  rejected: null, remaining: 4, ...over,
 })
 
 describe('settingsFromRecommendation', () => {
@@ -55,15 +55,28 @@ describe('settingsFromRecommendation', () => {
 })
 
 describe('describeRecommendation', () => {
-  it('모드 · 종목 · 기간 · 금액을 한 줄씩, 말하지 않은 값은 화면 기본값이라고 보인다', () => {
-    expect(describeRecommendation(rec({ mode: 'DCA', symbols: ['AAPL'], start_date: '2021-10-16', amount: 1000000 }))).toEqual([
+  it('모드 · 종목 · 기간 · 금액을 한 줄씩 보인다', () => {
+    expect(describeRecommendation(rec({ mode: 'DCA', symbols: ['AAPL'], start_date: '2021-10-16', end_date: '2026-10-16', amount: 1000000 }))).toEqual([
       '모드: 적립식',
       '종목: AAPL',
-      '기간: 2021-10-16 ~ 화면 기본값',
+      '기간: 2021-10-16 ~ 2026-10-16',
       '금액: ₩1,000,000',
     ])
-    expect(describeRecommendation(rec({ mode: 'SIMPLE' }))).toEqual([
-      '모드: 단순', '종목: 화면 기본값', '기간: 화면 기본값', '금액: 화면 기본값',
+  })
+
+  it('말하지 않은 값은 화면 기본값을 실제 값으로 보인다', () => {
+    expect(describeRecommendation(rec({ mode: 'SIMPLE', symbols: ['NVDA'] }))).toEqual([
+      '모드: 단순', '종목: NVDA', '기간: 최근 1년 (기본값)', '금액: ₩300,000 (기본값)',
     ])
+    expect(describeRecommendation(rec({ mode: 'DCA', symbols: ['TSLA'], start_date: '2021-10-16' }))).toEqual([
+      '모드: 적립식', '종목: TSLA', '기간: 2021-10-16 ~ 오늘', '금액: ₩100,000 (기본값)',
+    ])
+  })
+
+  it('조건부는 기본 조건을, 여러 종목 모드는 말한 종목과 모드의 기본 금액을 보인다', () => {
+    expect(describeRecommendation(rec({ mode: 'CONDITIONAL_PURCHASE', symbols: ['TSLA'] }))).toContain('조건: 5% 떨어질 때마다 (기본값)')
+    expect(describeRecommendation(rec({ mode: 'PORTFOLIO', symbols: ['AAPL', 'MSFT'] }))).toEqual(
+      expect.arrayContaining(['종목: AAPL, MSFT', '금액: ₩10,000,000 (기본값)']),
+    )
   })
 })

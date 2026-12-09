@@ -24,7 +24,7 @@ import { oneOf, pickValues } from '../../settings/snapshot';
 const LABEL = '회당 금액';
 const NO_PICK: FirstPick = { date: '', start: '' };
 const CADENCES: readonly DcaCadence[] = ['DAILY', 'WEEKLY', 'MONTHLY', 'MONTHS'];
-const DEFAULTS = {
+export const DEFAULTS = {
   amount: '100000',
   unit: 'AMOUNT',
   shares: '1',

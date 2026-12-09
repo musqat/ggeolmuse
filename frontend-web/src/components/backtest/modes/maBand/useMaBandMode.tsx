@@ -17,7 +17,7 @@ import { usePartialTakeProfit } from '../usePartialTakeProfit';
 import { useExecutionTiming } from '../useExecutionTiming';
 
 const LABEL = '원금';
-const DEFAULTS = { amount: '1000000', window: MA_BAND.window, upper: MA_BAND.upper, lower: MA_BAND.lower };
+export const DEFAULTS = { amount: '1000000', window: MA_BAND.window, upper: MA_BAND.upper, lower: MA_BAND.lower };
 
 export const useMaBandMode = (shared: SharedModeProps): ModeController => {
   const { symbol, supportedSymbols, period, options } = shared;

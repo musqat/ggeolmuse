@@ -10,14 +10,15 @@ import { aiChatApi } from '../../services/aiChatApi'
 const auth = vi.hoisted(() => ({ isAuthenticated: true, isLoading: false }))
 
 vi.mock('../../services/aiChatApi', () => ({
-  aiChatApi: { startConversation: vi.fn(), ask: vi.fn(), quota: vi.fn(), recommend: vi.fn() },
+  aiChatApi: { startConversation: vi.fn(), ask: vi.fn(), quota: vi.fn(), recommendStart: vi.fn(), recommendReply: vi.fn() },
 }))
 vi.mock('../../hooks/useAuth', () => ({ useAuth: () => auth }))
 
 const startConversation = vi.mocked(aiChatApi.startConversation)
 const ask = vi.mocked(aiChatApi.ask)
 const quota = vi.mocked(aiChatApi.quota)
-const recommend = vi.mocked(aiChatApi.recommend)
+const recommendStart = vi.mocked(aiChatApi.recommendStart)
+const recommendReply = vi.mocked(aiChatApi.recommendReply)
 const runSettings = vi.fn()
 
 const SYMBOL_INPUT = '종목 코드를 입력해주세요 (예: AAPL)'
@@ -86,32 +87,47 @@ beforeEach(() => {
 describe('AiChatModal', () => {
   describe('백테스트 추천', () => {
     const RECOMMEND_INPUT = '예: 애플을 5년 동안 매달 100만 원씩 샀다면?'
+    const ASK_START = '어떤 전략을 돌려 볼까요?'
+    const ASK_SYMBOL = '어떤 종목으로 해 볼까요? (예: 애플, AAPL)'
+    const step = (over: Record<string, unknown>) => ({ data: {
+      dialog_id: 'd1', ask: null, mode: null, symbols: [], start_date: null, end_date: null, amount: null,
+      note: null, rejected: null, remaining: 5, ...over,
+    } }) as never
 
     async function openRecommend() {
+      recommendStart.mockResolvedValue({ data: { dialog_id: 'd1', ask: ASK_START, remaining: 5 } } as never)
       renderModal()
       await userEvent.click(screen.getByRole('button', { name: '채팅 열기' }))
       await userEvent.click(screen.getByRole('button', { name: '백테스트 추천' }))
     }
 
-    it('추천을 고르면 요청 칸과 기능 개선 안내를 보인다', async () => {
+    it('추천을 고르면 대화를 열어 첫 물음과 기능 개선 안내를 보인다', async () => {
       await openRecommend()
 
-      expect(screen.getByRole('textbox', { name: '추천 요청' })).toHaveFocus()
+      expect(recommendStart).toHaveBeenCalledWith(undefined)
+      expect(await screen.findByText(ASK_START)).toBeInTheDocument()
       expect(screen.getByText('요청은 기능 개선에 쓰여요')).toBeInTheDocument()
+      expect(screen.getByRole('textbox', { name: '추천 요청' })).toBeInTheDocument()
     })
 
-    it('요청을 보내면 채운 설정과 안 되는 부분을 보이고 이 설정으로 돌려 보기로 넘긴다', async () => {
-      recommend.mockResolvedValue({ data: {
-        mode: 'DCA', symbols: ['AAPL'], start_date: '2021-10-16', end_date: null, amount: 1000000,
-        note: '분기 리밸런싱은 없어 적립식으로 채웠어요', rejected: null, remaining: 4,
-      } } as never)
+    it('빠진 종목을 되묻고, 답하면 채운 설정 · 기본값 · 안 되는 부분을 보이고 이 설정으로 돌려 보기로 넘긴다', async () => {
+      recommendReply
+        .mockResolvedValueOnce(step({ ask: ASK_SYMBOL }))
+        .mockResolvedValueOnce(step({ mode: 'DCA', symbols: ['AAPL'], amount: 1000000,
+          note: '분기 리밸런싱은 없어 적립식으로 채웠어요', remaining: 4 }))
       await openRecommend()
+      await screen.findByText(ASK_START)
 
-      await userEvent.type(screen.getByPlaceholderText(RECOMMEND_INPUT), '애플 5년 매달 100만 원{Enter}')
+      await userEvent.type(screen.getByPlaceholderText(RECOMMEND_INPUT), '매달 100만 원씩 사 모으면?{Enter}')
+      expect(await screen.findByText(ASK_SYMBOL)).toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: '이 설정으로 돌려 보기' })).toBeNull()
+      expect(screen.getByText('오늘 남은 횟수: 5회')).toBeInTheDocument()
 
-      expect(recommend).toHaveBeenCalledWith('애플 5년 매달 100만 원')
+      await userEvent.type(screen.getByPlaceholderText(RECOMMEND_INPUT), '애플{Enter}')
+
+      expect(recommendReply).toHaveBeenLastCalledWith('d1', '애플')
       expect(await screen.findByText('모드: 적립식')).toBeInTheDocument()
-      expect(screen.getByText('금액: ₩1,000,000')).toBeInTheDocument()
+      expect(screen.getByText('기간: 최근 1년 (기본값)')).toBeInTheDocument()
       expect(screen.getByText('분기 리밸런싱은 없어 적립식으로 채웠어요')).toBeInTheDocument()
       expect(screen.getByText('오늘 남은 횟수: 4회')).toBeInTheDocument()
 
@@ -120,12 +136,10 @@ describe('AiChatModal', () => {
       expect(runSettings).toHaveBeenCalledWith(expect.objectContaining({ mode: 'dca', symbol: 'AAPL' }))
     })
 
-    it('백테스트 요청이 아니면 안내만 보이고 돌려 보기 단추가 없다', async () => {
-      recommend.mockResolvedValue({ data: {
-        mode: null, symbols: [], start_date: null, end_date: null, amount: null, note: null,
-        rejected: '백테스트로 돌려 볼 전략을 말해 주세요.', remaining: 5,
-      } } as never)
+    it('백테스트 요청 없이 끝나면 안내만 보이고 돌려 보기 단추가 없다', async () => {
+      recommendReply.mockResolvedValue(step({ rejected: '백테스트로 돌려 볼 전략을 말해 주세요.' }))
       await openRecommend()
+      await screen.findByText(ASK_START)
 
       await userEvent.type(screen.getByPlaceholderText(RECOMMEND_INPUT), '날씨 어때?{Enter}')
 

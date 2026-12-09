@@ -20,8 +20,18 @@ export interface QuotaResponse {
   remaining: number;
 }
 
-// 백테스트 추천(모드는 백테스트 기록과 같은 이름, 거절이면 mode null · rejected 안내)
+export interface RecommendStartResponse {
+  dialog_id: string;
+  // 첫 물음
+  ask: string;
+  remaining: number;
+}
+
+// 백테스트 추천 대화 한 번(되물음이면 ask, 조건을 다 채우면 설정 칸, 백테스트 요청 없이 끝나면 rejected)
 export interface RecommendResponse {
+  dialog_id: string;
+  ask: string | null;
+  // 백테스트 기록과 같은 모드 이름, 조건을 다 채웠을 때만
   mode: string | null;
   symbols: string[];
   start_date: string | null;
@@ -42,6 +52,9 @@ export const aiChatApi = {
     client.post<AskResponse>('/chat', { conversation_id: conversationId, message }),
   // 오늘 남은 질문 수(한도 차감 없음)
   quota: () => client.get<QuotaResponse>('/chat/quota'),
-  // 요청에서 백테스트 설정 뽑기(질문과 같은 하루 한도)
-  recommend: (message: string) => client.post<RecommendResponse>('/chat/recommend', { message }),
+  // 추천 대화 열기(대화 시작 수만 셈, 주식 대화에서 넘어오면 종목을 미리 채움)
+  recommendStart: (symbol?: string) => client.post<RecommendStartResponse>('/chat/recommend/start', { symbol: symbol ?? null }),
+  // 추천 대화에 답하기(조건을 다 채웠을 때만 하루 한도를 씀)
+  recommendReply: (dialogId: string, message: string) =>
+    client.post<RecommendResponse>('/chat/recommend', { dialog_id: dialogId, message }),
 };

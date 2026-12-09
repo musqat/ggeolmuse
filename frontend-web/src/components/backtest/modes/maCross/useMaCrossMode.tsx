@@ -17,7 +17,7 @@ import { usePartialTakeProfit } from '../usePartialTakeProfit';
 import { useExecutionTiming } from '../useExecutionTiming';
 
 const LABEL = '원금';
-const DEFAULTS = { amount: '1000000', short: MA_WINDOWS.short, long: MA_WINDOWS.long };
+export const DEFAULTS = { amount: '1000000', short: MA_WINDOWS.short, long: MA_WINDOWS.long };
 
 export const useMaCrossMode = (shared: SharedModeProps): ModeController => {
   const { symbol, supportedSymbols, period, options } = shared;

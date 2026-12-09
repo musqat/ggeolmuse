@@ -55,7 +55,7 @@ const ALLOCATIONS: readonly PortfolioAllocation[] = ['AMOUNT', 'WEIGHT'];
 const METHODS: readonly PortfolioMethod[] = ['LUMP_SUM', 'DCA'];
 const CADENCES: readonly DcaCadence[] = ['DAILY', 'WEEKLY', 'MONTHLY', 'MONTHS'];
 const REBALANCES: readonly PortfolioRebalance[] = ['NONE', 'YEARLY', 'QUARTERLY', 'MONTHLY'];
-const DEFAULTS = {
+export const DEFAULTS = {
   rows: [] as unknown[],
   allocation: 'AMOUNT',
   total: FIRST_AMOUNT,

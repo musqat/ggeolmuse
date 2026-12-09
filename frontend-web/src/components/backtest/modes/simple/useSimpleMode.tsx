@@ -11,7 +11,7 @@ import { simpleHow } from '../../settings/summary';
 import { oneOf, pickValues } from '../../settings/snapshot';
 
 const LABEL = '금액';
-const DEFAULTS = { amount: '300000', unit: 'AMOUNT', shares: '1' };
+export const DEFAULTS = { amount: '300000', unit: 'AMOUNT', shares: '1' };
 
 export const useSimpleMode = (shared: SharedModeProps): ModeController => {
   const { symbol, period, options } = shared;

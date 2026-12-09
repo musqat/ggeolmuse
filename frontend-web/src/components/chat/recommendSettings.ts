@@ -3,6 +3,14 @@ import type { RecommendResponse } from '@services/aiChatApi';
 import { settingsFromRequest } from '../backtest/history/requestSettings';
 import type { SettingsSnapshot } from '../backtest/settings/snapshot';
 import { formatKrw } from '../../utils/format';
+import { DEFAULTS as SIMPLE } from '../backtest/modes/simple/useSimpleMode';
+import { DEFAULTS as DCA } from '../backtest/modes/dca/useDcaMode';
+import { DEFAULTS as CONDITIONAL } from '../backtest/modes/conditional/useConditionalMode';
+import { DEFAULTS as MA_CROSS } from '../backtest/modes/maCross/useMaCrossMode';
+import { DEFAULTS as MA_BAND } from '../backtest/modes/maBand/useMaBandMode';
+import { DEFAULTS as PORTFOLIO } from '../backtest/modes/portfolio/usePortfolioMode';
+import { DEFAULTS as SYMBOL_COMPARISON } from '../backtest/modes/symbolComparison/useSymbolComparisonMode';
+import { DEFAULTS as STRATEGY_COMPARISON } from '../backtest/modes/strategyComparison/useStrategyComparisonMode';
 
 // AI 백테스트 추천 → 백테스트 화면 설정(기록 불러오기와 같은 변환, 말하지 않은 값은 화면 기본값)
 
@@ -74,15 +82,39 @@ export const settingsFromRecommendation = (rec: RecommendResponse): SettingsSnap
   };
 };
 
-// 대화에 보이는 추천 줄(말하지 않은 값은 화면 기본값)
+// 모드마다 백테스트 화면의 기본 금액(적립식 · 조건부는 한 번 살 때)
+const DEFAULT_AMOUNTS: Record<BacktestHistoryMode, string> = {
+  SIMPLE: SIMPLE.amount,
+  DCA: DCA.amount,
+  CONDITIONAL_PURCHASE: CONDITIONAL.amount,
+  MA_CROSS: MA_CROSS.amount,
+  MA_BAND: MA_BAND.amount,
+  PORTFOLIO: PORTFOLIO.total,
+  SYMBOL_COMPARISON: SYMBOL_COMPARISON.investment,
+  STRATEGY_COMPARISON: STRATEGY_COMPARISON.investment,
+};
+
+const DEFAULT_MARK = ' (기본값)';
+
+const periodText = (start: string | null, end: string | null): string => {
+  if (start && end) return `${start} ~ ${end}`;
+  if (start) return `${start} ~ 오늘`;
+  if (end) return `${end} 까지 1년${DEFAULT_MARK}`;
+  return `최근 1년${DEFAULT_MARK}`;
+};
+
+// 대화에 보이는 추천 줄(종목은 사용자가 말한 것, 말하지 않은 기간 · 금액 · 조건은 백테스트 화면 기본값을 실제 값으로)
 export const describeRecommendation = (rec: RecommendResponse): string[] => {
-  const fallback = '화면 기본값';
   if (!isMode(rec.mode)) return [];
-  const period = rec.start_date || rec.end_date ? `${rec.start_date ?? fallback} ~ ${rec.end_date ?? fallback}` : fallback;
-  return [
+  const lines = [
     `모드: ${MODE_LABELS[rec.mode]}`,
-    `종목: ${rec.symbols.length ? rec.symbols.join(', ') : fallback}`,
-    `기간: ${period}`,
-    `금액: ${rec.amount ? formatKrw(rec.amount) : fallback}`,
+    `종목: ${rec.symbols.join(', ')}`,
+    `기간: ${periodText(rec.start_date, rec.end_date)}`,
+    `금액: ${rec.amount ? formatKrw(rec.amount) : formatKrw(Number(DEFAULT_AMOUNTS[rec.mode])) + DEFAULT_MARK}`,
   ];
+  if (rec.mode === 'CONDITIONAL_PURCHASE') {
+    const word = CONDITIONAL.direction === 'DROP' ? '떨어질' : '오를';
+    lines.push(`조건: ${CONDITIONAL.percent}% ${word} 때마다${DEFAULT_MARK}`);
+  }
+  return lines;
 };
