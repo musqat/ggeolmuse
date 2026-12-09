@@ -1,16 +1,16 @@
-"""백테스트 추천(사용자 요청에서 모드 · 종목 · 기간 · 금액을 뽑음, 작은 모델)"""
+"""백테스트 추천 대화(요청에서 모드 · 종목 · 기간 · 금액을 뽑고, 빠진 모드 · 종목은 서버 문구로 되물음)"""
 from __future__ import annotations
 
 import json
 import logging
 import re
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date
 
 from app.core.chat_service import SYMBOL_PATTERN
-from app.core.models import QuotaExceeded
-from app.core.ports import LanguageModel, Quota, WishStore
+from app.core.models import DialogNotFound, QuotaExceeded, RecommendDialog
+from app.core.ports import DialogStore, LanguageModel, Quota, WishStore
 
 log = logging.getLogger(__name__)
 
@@ -25,33 +25,45 @@ MODES = {
     "SYMBOL_COMPARISON": "여러 종목을 같은 조건으로 비교",
     "STRATEGY_COMPARISON": "한 종목에 여러 전략을 비교",
 }
-# 종목을 여럿 받는 모드(나머지는 첫 종목만)
+# 종목을 둘 이상 받는 모드(나머지는 첫 종목만)
 MULTI_SYMBOL_MODES = ("PORTFOLIO", "SYMBOL_COMPARISON")
 MAX_SYMBOLS = 10
 MAX_AMOUNT = 1e12
 NOTE_CHARS = 120
 BEYOND_MODES = "지금 모드로 안 되는 요청"
+# 대화 하나의 모델 호출 상한(되묻기 셋 + 마지막 하나)
+MAX_CALLS = 4
 
+ASK_START = "어떤 전략을 돌려 볼까요?"
+ASK_MODE = "어떤 방식으로 사 볼까요? (예: 한 번에 사서 두기 · 매달 나눠 사기 · 떨어질 때 사기)"
+ASK_SYMBOL = "어떤 종목으로 해 볼까요? (예: 애플, AAPL)"
+ASK_MORE_SYMBOL = "비교할 종목을 하나 더 알려 주세요"
 REJECTED = "백테스트로 돌려 볼 전략을 말해 주세요. (예: 애플을 5년 동안 매달 100만 원씩 샀다면?)"
 
 
 @dataclass(frozen=True)
 class Recommendation:
-    mode: str
+    mode: str | None  # 이번 말에 모드가 없으면 None
     symbols: tuple[str, ...]
     start: date | None
     end: date | None
     amount: float | None  # 원, 적립식 · 조건 매수는 한 번 살 때 금액
     note: str | None  # 지금 모드로 안 되는 부분 한 줄
-    summary: str  # 원하는 전략 모양(모드 설명과 지금 모드로 안 되는 요청인지만, 요청 글은 안 씀)
 
 
 @dataclass(frozen=True)
-class RecommendResult:
-    recommendation: Recommendation | None
-    rejected: str | None  # 백테스트 요청이 아니면 안내 문구
+class DialogStep:
+    dialog_id: str
+    ask: str | None  # 되물음(있으면 아직 안 참)
+    recommendation: Recommendation | None  # 조건을 다 채운 설정
+    rejected: str | None  # 백테스트 요청 없이 상한에 닿아 끝남
     remaining: int
     tokens: int
+
+
+def wish_summary(mode: str, note: str | None) -> str:
+    """원하는 전략 요약(모드 설명과 지금 모드로 안 되는 요청인지만, 요청 글은 안 씀)"""
+    return f"{MODES[mode]} · {BEYOND_MODES}" if note else MODES[mode]
 
 
 def _line(value: object, limit: int) -> str | None:
@@ -69,28 +81,38 @@ def _day(value: object) -> date | None:
         return None
 
 
+def _filled(dialog: RecommendDialog) -> str:
+    """프롬프트에 넣는 지금까지 채운 칸"""
+    period = f"{dialog.start or '없음'} ~ {dialog.end or '없음'}"
+    return (f"모드 {dialog.mode or '없음'} · 종목 {', '.join(dialog.symbols) or '없음'} · 기간 {period} · "
+            f"금액 {dialog.amount or '없음'}")
+
+
 class Recommender:
     def __init__(self, model: LanguageModel, today: Callable[[], date] = date.today):
         self._model = model
         self._today = today
 
-    async def recommend(self, message: str) -> tuple[Recommendation | None, int]:
-        """요청에 맞는 설정(백테스트 요청이 아니거나 모르는 모드면 None)과 쓴 토큰"""
-        completion = await self._model.extract(self.messages(message))
+    async def recommend(self, message: str, dialog: RecommendDialog) -> tuple[Recommendation | None, int]:
+        """이번 말에서 뽑은 값(쓸 값이 하나도 없으면 None)과 쓴 토큰"""
+        completion = await self._model.extract(self.messages(message, dialog))
         return self._parse(completion.text), completion.tokens
 
-    def messages(self, message: str) -> list[dict]:
+    def messages(self, message: str, dialog: RecommendDialog) -> list[dict]:
         modes = "\n".join(f"- {name}: {text}" for name, text in MODES.items())
         system = (
             f"너는 백테스트 요청을 설정으로 옮긴다. 오늘은 {self._today().isoformat()} 이다.\n"
             f"모드:\n{modes}\n"
-            'JSON 으로만 답하라: {"mode": "<모드>", "symbols": ["AAPL"], "start_date": "YYYY-MM-DD" 또는 null, '
+            f"지금까지 채운 칸: {_filled(dialog)}\n"
+            f"방금 사용자에게 물은 말: {dialog.last_ask or '없음'}\n"
+            'JSON 으로만 답하라: {"mode": "<모드>" 또는 null, "symbols": ["AAPL"], "start_date": "YYYY-MM-DD" 또는 null, '
             '"end_date": "YYYY-MM-DD" 또는 null, "amount": 숫자 또는 null, "note": 글 또는 null}\n'
+            "- 이번 말에 나온 값만 채운다. 종목 이름만 있는 짧은 답은 방금 물은 말에 대한 답이다\n"
             "- symbols 는 미국 종목 코드(대문자). 회사 이름만 있으면 코드로 바꾸고, 없으면 []\n"
-            "- 기간 · 금액은 요청에 나온 것만 채우고 없으면 null 로 둔다. 지어내지 않는다. '5년' 이면 오늘에서 5년 전부터\n"
+            "- 기간 · 금액은 말에 나온 것만 채우고 없으면 null 로 둔다. 지어내지 않는다. '5년' 이면 오늘에서 5년 전부터\n"
             "- amount 는 원 단위 숫자. 적립식 · 조건 매수는 한 번 살 때 금액\n"
             "- 지금 모드로 안 되는 부분이 있으면 가장 가까운 모드를 고르고 note 에 안 되는 부분을 한 줄로 쓴다. 없으면 null\n"
-            '- 백테스트 요청이 아니면 {"mode": null}'
+            '- 백테스트와 상관없는 말이면 {"mode": null}'
         )
         return [{"role": "system", "content": system}, {"role": "user", "content": message}]
 
@@ -99,30 +121,31 @@ class Recommender:
             data = json.loads(text)
         except json.JSONDecodeError:
             return None
-        if not isinstance(data, dict) or data.get("mode") not in MODES:
+        if not isinstance(data, dict):
             return None
-        mode = data["mode"]
+        mode = data.get("mode") if data.get("mode") in MODES else None
         start, end = self._period(_day(data.get("start_date")), _day(data.get("end_date")))
-        note = _line(data.get("note"), NOTE_CHARS)
-        return Recommendation(
+        found = Recommendation(
             mode=mode,
-            symbols=self._symbols(mode, data.get("symbols")),
+            symbols=self._symbols(data.get("symbols")),
             start=start,
             end=end,
             amount=self._amount(data.get("amount")),
-            note=note,
-            summary=f"{MODES[mode]} · {BEYOND_MODES}" if note else MODES[mode],
+            note=_line(data.get("note"), NOTE_CHARS),
         )
+        if mode is None and not (found.symbols or found.start or found.end or found.amount):
+            return None
+        return found
 
     @staticmethod
-    def _symbols(mode: str, value: object) -> tuple[str, ...]:
-        """형식이 맞는 종목 코드만, 겹침 없이(한 종목 모드는 첫 종목)"""
+    def _symbols(value: object) -> tuple[str, ...]:
+        """형식이 맞는 종목 코드만, 겹침 없이 상한까지"""
         found: list[str] = []
         for item in value if isinstance(value, list) else []:
             symbol = item.strip().upper() if isinstance(item, str) else ""
             if SYMBOL_PATTERN.match(symbol) and symbol not in found:
                 found.append(symbol)
-        return tuple(found[:MAX_SYMBOLS] if mode in MULTI_SYMBOL_MODES else found[:1])
+        return tuple(found[:MAX_SYMBOLS])
 
     def _period(self, start: date | None, end: date | None) -> tuple[date | None, date | None]:
         """끝은 오늘까지, 시작이 끝보다 늦으면 둘 다 비움"""
@@ -140,33 +163,84 @@ class Recommender:
         return float(value) if 0 < value <= MAX_AMOUNT else None
 
 
+def _merge(dialog: RecommendDialog, found: Recommendation) -> RecommendDialog:
+    """이번 말에 나온 값만 덮음(여러 종목 모드는 종목을 더하고, 한 종목 모드는 첫 종목으로 바꿈)"""
+    mode = found.mode or dialog.mode
+    symbols = dialog.symbols
+    if found.symbols:
+        if mode in MULTI_SYMBOL_MODES:
+            symbols = tuple(dict.fromkeys(dialog.symbols + found.symbols))[:MAX_SYMBOLS]
+        elif mode is None:
+            symbols = found.symbols
+        else:
+            symbols = found.symbols[:1]
+    return replace(
+        dialog,
+        mode=mode,
+        symbols=symbols,
+        start=found.start or dialog.start,
+        end=found.end or dialog.end,
+        amount=found.amount or dialog.amount,
+        note=found.note or dialog.note,
+    )
+
+
+def _ask(dialog: RecommendDialog) -> str | None:
+    """빠진 모드 · 종목의 되물음(조건을 다 채웠으면 None)"""
+    if dialog.mode is None:
+        return ASK_MODE
+    if not dialog.symbols:
+        return ASK_SYMBOL
+    if dialog.mode in MULTI_SYMBOL_MODES and len(dialog.symbols) < 2:
+        return ASK_MORE_SYMBOL
+    return None
+
+
 class RecommendService:
-    def __init__(self, recommender: Recommender, quota: Quota, wishes: WishStore):
+    def __init__(self, recommender: Recommender, quota: Quota, wishes: WishStore, dialogs: DialogStore):
         self._recommender = recommender
         self._quota = quota
         self._wishes = wishes
+        self._dialogs = dialogs
 
-    async def recommend(self, user_id: str, message: str) -> RecommendResult:
-        """한도 한 칸을 잡고 추천(예외 · 취소면 칸 반환, 백테스트 요청이 아니면 거절 한도 안에서 반환)"""
-        slot = await self._quota.try_acquire(user_id)
-        if slot is None:
+    async def start(self, user_id: str, symbol: str | None) -> DialogStep:
+        """추천 대화 열기(하루 대화 시작 수만 셈, 형식이 맞는 종목은 미리 채움)"""
+        if not await self._quota.count_start(user_id):
             raise QuotaExceeded(user_id)
-        try:
-            recommendation, tokens = await self._recommender.recommend(message)
-            keep = recommendation is not None or not await self._quota.count_reject(user_id)
-        except BaseException:
-            await self._release(slot)
-            raise
-        if not keep:
-            await self._release(slot)
-        if recommendation is not None:
-            await self._record(recommendation.summary)
-        return RecommendResult(
-            recommendation=recommendation,
-            rejected=None if recommendation else REJECTED,
-            remaining=await self._quota.remaining(user_id),
-            tokens=tokens,
-        )
+        code = (symbol or "").strip().upper()
+        dialog = await self._dialogs.create(user_id, (code,) if SYMBOL_PATTERN.match(code) else ())
+        await self._dialogs.save(replace(dialog, last_ask=ASK_START))
+        return DialogStep(dialog_id=dialog.id, ask=ASK_START, recommendation=None, rejected=None,
+                          remaining=await self._quota.remaining(user_id), tokens=0)
+
+    async def reply(self, user_id: str, dialog_id: str, message: str) -> DialogStep:
+        """답을 합쳐 되묻거나, 조건을 다 채웠거나 상한이면 한도를 쓰고 설정을 줌"""
+        dialog = await self._dialogs.load(user_id, dialog_id)
+        if dialog is None:
+            raise DialogNotFound(dialog_id)
+        found, tokens = await self._recommender.recommend(message, dialog)
+        merged = replace(_merge(dialog, found) if found else dialog, calls=dialog.calls + 1)
+        ask = _ask(merged)
+        if ask is not None and merged.calls < MAX_CALLS:
+            await self._dialogs.save(replace(merged, last_ask=ask))
+            return await self._step(merged, ask=ask, tokens=tokens)
+        if merged.mode is None:
+            await self._dialogs.delete(merged)
+            return await self._step(merged, rejected=REJECTED, tokens=tokens)
+        if await self._quota.try_acquire(user_id) is None:
+            await self._dialogs.save(merged)
+            raise QuotaExceeded(user_id)
+        symbols = merged.symbols if merged.mode in MULTI_SYMBOL_MODES else merged.symbols[:1]
+        recommendation = Recommendation(mode=merged.mode, symbols=symbols, start=merged.start, end=merged.end,
+                                        amount=merged.amount, note=merged.note)
+        await self._dialogs.delete(merged)
+        await self._record(wish_summary(merged.mode, merged.note))
+        return await self._step(merged, recommendation=recommendation, tokens=tokens)
+
+    async def _step(self, dialog: RecommendDialog, *, tokens: int, ask: str | None = None,
+                    recommendation: Recommendation | None = None, rejected: str | None = None) -> DialogStep:
+        return DialogStep(dialog_id=dialog.id, ask=ask, recommendation=recommendation, rejected=rejected,
+                          remaining=await self._quota.remaining(dialog.user_id), tokens=tokens)
 
     async def _record(self, summary: str) -> None:
         """원하는 전략 요약 한 줄 남기기(실패하면 기록만 하고 추천은 그대로)"""
@@ -174,10 +248,3 @@ class RecommendService:
             await self._wishes.record(summary)
         except Exception:
             log.exception("원하는 전략 기록 실패")
-
-    async def _release(self, slot: str) -> None:
-        """칸 반환(실패하면 기록만 하고 원래 결과를 그대로)"""
-        try:
-            await self._quota.release(slot)
-        except Exception:
-            log.exception("한도 칸 반환 실패: slot=%s", slot)

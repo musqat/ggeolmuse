@@ -16,6 +16,7 @@ from app.core.models import (
     AiUnavailable,
     AuthUnavailable,
     ConversationNotFound,
+    DialogNotFound,
     MarketUnavailable,
     QuotaExceeded,
     SymbolNotFound,
@@ -37,6 +38,7 @@ class Forbidden(Exception):
 ERROR_CODES: dict[type[Exception], tuple[int, str]] = {
     SymbolNotFound: (404, "SYMBOL_NOT_FOUND"),
     ConversationNotFound: (404, "CONVERSATION_NOT_FOUND"),
+    DialogNotFound: (404, "DIALOG_NOT_FOUND"),
     QuotaExceeded: (429, "QUOTA_EXCEEDED"),
     Unauthorized: (401, "UNAUTHORIZED"),
     Forbidden: (403, "ADMIN_ROLE_REQUIRED"),

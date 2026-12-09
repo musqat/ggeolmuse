@@ -11,11 +11,20 @@ from app.core.answerer import Answerer
 from app.core.chat_service import ChatService
 from app.core.messages import DISCLAIMER
 from app.core.models import AiUnavailable, MarketUnavailable
-from app.core.recommend import Recommender, RecommendService
+from app.core.recommend import ASK_START, ASK_SYMBOL, REJECTED, Recommender, RecommendService
 from app.core.router import Router
 from app.core.tools.market import MarketTools
 from app.main import app
-from tests.core.fakes import TODAY, FakeMarket, FakeModel, MemoryQuota, MemoryStore, MemoryWishes, StubSkill
+from tests.core.fakes import (
+    TODAY,
+    FakeMarket,
+    FakeModel,
+    MemoryDialogs,
+    MemoryQuota,
+    MemoryStore,
+    MemoryWishes,
+    StubSkill,
+)
 
 
 class Env:
@@ -32,7 +41,8 @@ class Env:
             answerer=Answerer(self.model, history_turns=3),
         )
         self.wishes = MemoryWishes()
-        self.recommend = RecommendService(Recommender(self.model, today=lambda: TODAY), self.quota, self.wishes)
+        self.recommend = RecommendService(Recommender(self.model, today=lambda: TODAY), self.quota, self.wishes,
+                                          MemoryDialogs())
         self.client = TestClient(app)
 
     def start(self, symbol="AAPL"):
@@ -217,26 +227,56 @@ def test_request_log_line(env, caplog):
     assert "llm_calls=2 tokens=110" in line
 
 
-def test_recommend_returns_settings_and_remaining(env):
-    env.model.extract_text = ('{"mode": "DCA", "symbols": ["AAPL"], "start_date": "2021-10-16", "end_date": null, '
-                              '"amount": 1000000, "note": null, "summary": "매달 적립식"}')
-    res = env.client.post("/api/chat/recommend", json={"message": "애플 5년 매달 100만 원"})
+def _reply(env, dialog_id, text):
+    env.model.extract_text = text
+    return env.client.post("/api/chat/recommend", json={"dialog_id": dialog_id, "message": "말"})
+
+
+def test_recommend_start_then_reply_completes_with_settings(env):
+    start = env.client.post("/api/chat/recommend/start", json={})
+    assert start.status_code == 201
+    body = start.json()
+    assert (body["ask"], body["remaining"]) == (ASK_START, 5)
+
+    res = _reply(env, body["dialog_id"], '{"mode": "DCA", "symbols": ["AAPL"], "start_date": "2021-10-16", '
+                                         '"end_date": null, "amount": 1000000, "note": null}')
 
     assert res.status_code == 200
-    assert res.json() == {"mode": "DCA", "symbols": ["AAPL"], "start_date": "2021-10-16", "end_date": None,
-                          "amount": 1000000.0, "note": None, "rejected": None, "remaining": 4}
+    assert res.json() == {"dialog_id": body["dialog_id"], "ask": None, "mode": "DCA", "symbols": ["AAPL"],
+                          "start_date": "2021-10-16", "end_date": None, "amount": 1000000.0, "note": None,
+                          "rejected": None, "remaining": 4}
 
 
-def test_recommend_rejection_has_guide_and_keeps_quota(env, caplog):
+def test_recommend_asks_missing_symbol_without_quota(env, caplog):
+    dialog_id = env.client.post("/api/chat/recommend/start", json={"symbol": None}).json()["dialog_id"]
     with caplog.at_level(logging.INFO, logger="chat"):
-        body = env.client.post("/api/chat/recommend", json={"message": "날씨 어때?"}).json()
-    assert body["mode"] is None and "전략" in body["rejected"] and body["remaining"] == 5
+        body = _reply(env, dialog_id, '{"mode": "DCA"}').json()
+
+    assert (body["ask"], body["mode"], body["remaining"]) == (ASK_SYMBOL, None, 5)
+    assert "outcome=asked" in caplog.text
+
+
+def test_recommend_unrelated_until_cap_is_rejected(env, caplog):
+    dialog_id = env.client.post("/api/chat/recommend/start", json={}).json()["dialog_id"]
+    for _ in range(3):
+        _reply(env, dialog_id, '{"mode": null}')
+    with caplog.at_level(logging.INFO, logger="chat"):
+        body = _reply(env, dialog_id, '{"mode": null}').json()
+
+    assert (body["rejected"], body["remaining"]) == (REJECTED, 5)
     assert "recommend user=" in caplog.text and "outcome=rejected" in caplog.text
+
+
+def test_recommend_unknown_dialog_is_404(env):
+    res = _reply(env, "00000000-0000-4000-8000-000000000000", '{"mode": "DCA"}')
+
+    assert res.status_code == 404 and res.json()["errorCode"] == "DIALOG_NOT_FOUND"
 
 
 @pytest.mark.parametrize("message", ["", "가" * 501])
 def test_recommend_message_length_is_checked(env, message):
-    assert env.client.post("/api/chat/recommend", json={"message": message}).status_code == 400
+    dialog_id = env.client.post("/api/chat/recommend/start", json={}).json()["dialog_id"]
+    assert env.client.post("/api/chat/recommend", json={"dialog_id": dialog_id, "message": message}).status_code == 400
 
 
 ADMIN = {"sub": "admin-1", "realm_access": {"roles": ["user", "admin"]}}

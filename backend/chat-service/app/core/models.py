@@ -97,6 +97,10 @@ class ConversationNotFound(Exception):
     """없는 · 만료된 · 다른 사용자의 대화"""
 
 
+class DialogNotFound(Exception):
+    """없는 · 만료된 · 끝난 · 다른 사용자의 추천 대화"""
+
+
 class QuotaExceeded(Exception):
     """오늘 한도를 다 씀"""
 

@@ -6,7 +6,7 @@ AI 종목 대화 서비스 (FastAPI + OpenAI)
 
 - 처음 화면의 [주식 검색] 으로 종목 하나를 정하고 지표 · 추이 · 배당 · 회사 설명 · 흐름 읽기를 묻는 대화. 금리(미국 국채 10년물) · 환율 · 지수 같은 시장 이야기도 받는다
 - 차트 페이지의 "AI 분석" 버튼 → 차트의 종목으로 대화 시작
-- [백테스트 추천] 은 요청에서 모드 · 종목 · 기간 · 금액을 뽑아 백테스트 화면에 채운다. 말하지 않은 값은 화면 기본값이고, 지금 모드로 안 되는 부분은 가장 가까운 모드와 한 줄 안내로 준다. 실행은 사용자가 화면에서 고쳐서 한다
+- [백테스트 추천] 은 대화로 모드 · 종목 · 기간 · 금액을 모아 백테스트 화면에 채운다. 모드 · 종목이 빠지면 서버가 정한 문구로 세 번까지 되묻고, 조건을 다 채우면 한도를 쓴다. 기간 · 금액 · 세부 설정은 묻지 않고 화면 기본값이며, 지금 모드로 안 되는 부분은 가장 가까운 모드와 한 줄 안내로 준다. 실행은 사용자가 화면에서 고쳐서 한다
 - 추천마다 전략 모양 요약 한 줄을 한국 날짜별로 세어 Redis 에 90일 두고, 관리자 화면에 많이 원한 순으로 보인다. 요약은 서버가 모드 설명과 지금 모드로 안 되는 요청인지만으로 만들어 요청 글(종목 · 금액 · 날짜 · 이름)이 들어가지 않는다
 - 질문마다 맞는 분석(스킬)을 작은 모델이 고른다. 메뉴는 없다
 - 이어 묻기: 최근 3턴을 Redis 에 둔다(마지막 답부터 5시간)
@@ -60,7 +60,7 @@ POST /api/chat/conversations { symbol }   (JWT)
   → { conversation_id, symbol, name, remaining }
 
 POST /api/chat { conversation_id, message }   (JWT)
-  → 대화 불러오기 → 한도 한 칸 → gpt-4o-mini 스킬 고르기
+  → 대화 불러오기 → 한도 쓰기 → gpt-4o-mini 스킬 고르기
   → 스킬이 market-data 자료로 계산 → gpt-4o 답 + 면책 → 턴 저장
   → { answer, remaining, conversation_id, symbol, rejected }
 
@@ -68,9 +68,14 @@ GET /api/chat/quota   (JWT)
   → 오늘 남은 질문 수. 한도를 쓰지 않는다
   → { remaining }
 
-POST /api/chat/recommend { message }   (JWT)
-  → 한도 한 칸 → gpt-4o-mini 로 모드 · 종목 · 기간 · 금액 뽑기 → 형식 확인 → 모드로 만든 요약 한 줄 기록
-  → { mode, symbols, start_date, end_date, amount, note, rejected, remaining }
+POST /api/chat/recommend/start { symbol? }   (JWT)
+  → 하루 시작 수 → 추천 대화 생성(형식이 맞는 종목은 미리 채움) → { dialog_id, ask, remaining }
+
+POST /api/chat/recommend { dialog_id, message }   (JWT)
+  → 대화 불러오기 → gpt-4o-mini 로 이번 말의 모드 · 종목 · 기간 · 금액 뽑기 → 지금까지 채운 칸에 합침
+  → 모드 · 종목이 빠졌으면 서버 문구로 되물음(한도 안 씀, 모델 호출은 대화당 4번까지)
+  → 조건을 다 채웠거나 상한이면 한도 쓰기 → 모드로 만든 요약 한 줄 기록 → 대화 지움
+  → { dialog_id, ask, mode, symbols, start_date, end_date, amount, note, rejected, remaining }
 
 GET /api/admin/chat/wishes?days=90&limit=50   (JWT, realm 역할 admin)
   → 최근 days 일 요약을 많이 원한 순으로
