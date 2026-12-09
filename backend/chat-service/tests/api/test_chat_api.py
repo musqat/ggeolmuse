@@ -6,15 +6,16 @@ from fastapi.testclient import TestClient
 
 from app.api.auth import current_user_id
 from app.api.chat import fingerprint
-from app.api.deps import get_chat_service
+from app.api.deps import get_chat_service, get_recommend_service, get_wish_store
 from app.core.answerer import Answerer
 from app.core.chat_service import ChatService
 from app.core.messages import DISCLAIMER
 from app.core.models import AiUnavailable, MarketUnavailable
+from app.core.recommend import Recommender, RecommendService
 from app.core.router import Router
 from app.core.tools.market import MarketTools
 from app.main import app
-from tests.core.fakes import TODAY, FakeMarket, FakeModel, MemoryQuota, MemoryStore, StubSkill
+from tests.core.fakes import TODAY, FakeMarket, FakeModel, MemoryQuota, MemoryStore, MemoryWishes, StubSkill
 
 
 class Env:
@@ -30,6 +31,8 @@ class Env:
             router=Router(self.model, [self.skill]),
             answerer=Answerer(self.model, history_turns=3),
         )
+        self.wishes = MemoryWishes()
+        self.recommend = RecommendService(Recommender(self.model, today=lambda: TODAY), self.quota, self.wishes)
         self.client = TestClient(app)
 
     def start(self, symbol="AAPL"):
@@ -44,6 +47,8 @@ def env():
     env = Env()
     app.dependency_overrides[current_user_id] = lambda: "user-1"
     app.dependency_overrides[get_chat_service] = lambda: env.service
+    app.dependency_overrides[get_recommend_service] = lambda: env.recommend
+    app.dependency_overrides[get_wish_store] = lambda: env.wishes
     yield env
     app.dependency_overrides.clear()
 
@@ -210,3 +215,67 @@ def test_request_log_line(env, caplog):
     assert "user-1" not in line
     assert "symbol=AAPL skill=indicators outcome=answered" in line
     assert "llm_calls=2 tokens=110" in line
+
+
+def test_recommend_returns_settings_and_remaining(env):
+    env.model.extract_text = ('{"mode": "DCA", "symbols": ["AAPL"], "start_date": "2021-10-16", "end_date": null, '
+                              '"amount": 1000000, "note": null, "summary": "매달 적립식"}')
+    res = env.client.post("/api/chat/recommend", json={"message": "애플 5년 매달 100만 원"})
+
+    assert res.status_code == 200
+    assert res.json() == {"mode": "DCA", "symbols": ["AAPL"], "start_date": "2021-10-16", "end_date": None,
+                          "amount": 1000000.0, "note": None, "rejected": None, "remaining": 4}
+
+
+def test_recommend_rejection_has_guide_and_keeps_quota(env, caplog):
+    with caplog.at_level(logging.INFO, logger="chat"):
+        body = env.client.post("/api/chat/recommend", json={"message": "날씨 어때?"}).json()
+    assert body["mode"] is None and "전략" in body["rejected"] and body["remaining"] == 5
+    assert "recommend user=" in caplog.text and "outcome=rejected" in caplog.text
+
+
+@pytest.mark.parametrize("message", ["", "가" * 501])
+def test_recommend_message_length_is_checked(env, message):
+    assert env.client.post("/api/chat/recommend", json={"message": message}).status_code == 400
+
+
+ADMIN = {"sub": "admin-1", "realm_access": {"roles": ["user", "admin"]}}
+
+
+def _as(claims):
+    app.state.verify_token = lambda token: claims
+    return {"Authorization": "Bearer t"}
+
+
+def test_admin_sees_most_wanted_first(env):
+    env.wishes.counts = {"매달 적립식": 3, "하락 때 추가 매수": 5}
+    try:
+        res = env.client.get("/api/admin/chat/wishes", headers=_as(ADMIN))
+    finally:
+        del app.state.verify_token
+
+    assert res.status_code == 200
+    assert res.json() == {"days": 90, "wishes": [{"summary": "하락 때 추가 매수", "count": 5},
+                                                 {"summary": "매달 적립식", "count": 3}]}
+
+
+@pytest.mark.parametrize("claims, status", [({"sub": "u1", "realm_access": {"roles": ["user"]}}, 403),
+                                            ({"sub": "u1"}, 403)])
+def test_wishes_are_admin_only(env, claims, status):
+    try:
+        res = env.client.get("/api/admin/chat/wishes", headers=_as(claims))
+        no_token = env.client.get("/api/admin/chat/wishes")
+    finally:
+        del app.state.verify_token
+
+    assert res.status_code == status and res.json()["errorCode"] == "ADMIN_ROLE_REQUIRED"
+    assert no_token.status_code == 401
+
+
+@pytest.mark.parametrize("query", ["days=0", "days=91", "limit=0", "limit=201"])
+def test_wishes_query_is_bounded(env, query):
+    try:
+        res = env.client.get(f"/api/admin/chat/wishes?{query}", headers=_as(ADMIN))
+    finally:
+        del app.state.verify_token
+    assert res.status_code == 400

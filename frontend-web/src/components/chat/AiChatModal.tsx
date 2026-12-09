@@ -8,13 +8,27 @@ import { loadChatSession, saveChatSession, type ChatSession } from '../../utils/
 import { getApiErrorCode, getApiErrorMessage, getApiErrorStatus } from '../../utils/apiError';
 import { LAYER } from '@/styles/layers';
 import { useModalDialog } from '../common/useModalDialog';
+import type { SettingsSnapshot } from '../backtest/settings/snapshot';
+import { describeRecommendation, settingsFromRecommendation } from './recommendSettings';
 
 interface AiChatModalProps {
   onRequireLogin: () => void;
+  // 추천 설정으로 백테스트 화면 열기
+  onRunSettings?: (settings: SettingsSnapshot) => void;
+}
+
+// 백테스트 추천 한 번(요청 · 채운 설정 줄 · 안 되는 부분 · 거절 안내)
+interface RecommendTurn {
+  request: string;
+  lines: string[];
+  note: string | null;
+  settings: SettingsSnapshot | null;
+  rejected: string | null;
 }
 
 const SYMBOL_PLACEHOLDER = '종목 코드를 입력해주세요 (예: AAPL)';
 const QUESTION_PLACEHOLDER = '예: RSI 어때? · 1년 추이는? · 배당은?';
+const RECOMMEND_PLACEHOLDER = '예: 애플을 5년 동안 매달 100만 원씩 샀다면?';
 // 입력 길이 제한(서버와 같게 종목 코드 16자 · 질문 500자)
 const SYMBOL_MAX_LENGTH = 16;
 const QUESTION_MAX_LENGTH = 500;
@@ -39,13 +53,13 @@ function errorText(e: unknown): string {
   return '분석 요청에 실패했습니다. 잠시 후 다시 시도해주세요.';
 }
 
-const AiChatModal: React.FC<AiChatModalProps> = ({ onRequireLogin }) => {
+const AiChatModal: React.FC<AiChatModalProps> = ({ onRequireLogin, onRunSettings }) => {
   const { isAuthenticated, isLoading: authLoading } = useAuth();
   const { isOpen, autoSymbol, closeChat, consumeAutoSymbol } = useAiChat();
   const [session, setSession] = useState<ChatSession | null>(() => loadChatSession());
   const [input, setInput] = useState('');
   // 기다리는 요청(start 는 종목 확인, ask 는 답)
-  const [pending, setPending] = useState<'start' | 'ask' | null>(null);
+  const [pending, setPending] = useState<'start' | 'ask' | 'recommend' | null>(null);
   // 답을 기다리는 동안 차트에서 고른 종목(답 뒤 바꾸기 버튼으로, 새 대화 · 다음 질문이면 거둠)
   const [nextSymbol, setNextSymbol] = useState<string | null>(null);
   const [remaining, setRemaining] = useState<number | null>(null);
@@ -53,6 +67,9 @@ const AiChatModal: React.FC<AiChatModalProps> = ({ onRequireLogin }) => {
   const [expanded, setExpanded] = useState(false);
   // 처음 버튼에서 주식 검색을 골랐는지(대화가 있으면 이미 고른 것)
   const [stockChosen, setStockChosen] = useState(() => session !== null);
+  // 처음 버튼에서 백테스트 추천을 골랐는지(추천 기록은 저장하지 않아 새로고침하면 사라짐)
+  const [recommendChosen, setRecommendChosen] = useState(false);
+  const [recommendTurns, setRecommendTurns] = useState<RecommendTurn[]>([]);
   const bodyRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const rootRef = useRef<HTMLDivElement>(null);
@@ -72,6 +89,8 @@ const AiChatModal: React.FC<AiChatModalProps> = ({ onRequireLogin }) => {
     if (!authLoading && !isAuthenticated) {
       setSession(null);
       setStockChosen(false);
+      setRecommendChosen(false);
+      setRecommendTurns([]);
       setRemaining(null);
       setError('');
     }
@@ -92,15 +111,15 @@ const AiChatModal: React.FC<AiChatModalProps> = ({ onRequireLogin }) => {
     };
   }, [isOpen, isAuthenticated, remaining]);
 
-  // 주식 검색을 고르면 종목 입력 칸으로
+  // 주식 검색 · 백테스트 추천을 고르면 입력 칸으로
   useEffect(() => {
-    if (stockChosen) inputRef.current?.focus();
-  }, [stockChosen]);
+    if (stockChosen || recommendChosen) inputRef.current?.focus();
+  }, [stockChosen, recommendChosen]);
 
   // 새 메시지 시 맨 아래로 스크롤
   useEffect(() => {
     bodyRef.current?.scrollTo({ top: bodyRef.current.scrollHeight });
-  }, [session, pending, nextSymbol]);
+  }, [session, pending, nextSymbol, recommendTurns]);
 
   // 종목 확인과 대화 열기(한도 차감 없음)
   // 대화 중 다른 종목으로 바꾸다 실패하면 지금 대화를 두고 오류 앞에 그 종목 표시
@@ -153,6 +172,32 @@ const AiChatModal: React.FC<AiChatModalProps> = ({ onRequireLogin }) => {
     }
   };
 
+  // 요청에서 백테스트 설정 뽑기(질문과 같은 하루 한도)
+  const recommendFrom = async (message: string) => {
+    const request = message.trim();
+    if (!request || loading) return;
+    setError('');
+    setPending('recommend');
+    try {
+      const { data } = await aiChatApi.recommend(request);
+      setRecommendTurns((turns) => [
+        ...turns,
+        {
+          request,
+          lines: describeRecommendation(data),
+          note: data.note,
+          settings: settingsFromRecommendation(data),
+          rejected: data.rejected,
+        },
+      ]);
+      setRemaining(data.remaining);
+    } catch (e: unknown) {
+      setError(errorText(e));
+    } finally {
+      setPending(null);
+    }
+  };
+
   // 종목을 지정해 열면 그 종목으로 대화 시작(질문은 안 보냄)
   // 답을 기다리는 중이면 바로 바꾸지 않고 답 뒤 바꾸기 버튼으로
   useEffect(() => {
@@ -167,13 +212,22 @@ const AiChatModal: React.FC<AiChatModalProps> = ({ onRequireLogin }) => {
 
   if (!isOpen) return null;
 
-  const showInput = session !== null || stockChosen;
+  // 종목 대화 중이면 추천 화면 대신 대화
+  const recommending = recommendChosen && session === null;
+  const showInput = session !== null || stockChosen || recommending;
 
   const handleSend = () => {
     const text = input;
     setInput('');
     if (session) ask(text);
+    else if (recommending) recommendFrom(text);
     else start(text);
+  };
+
+  const backToChoice = () => {
+    setRecommendChosen(false);
+    setRecommendTurns([]);
+    setError('');
   };
 
   const changeSymbol = () => {
@@ -212,6 +266,16 @@ const AiChatModal: React.FC<AiChatModalProps> = ({ onRequireLogin }) => {
             </button>
           </div>
         </div>
+
+        {/* 백테스트 추천 중 */}
+        {isAuthenticated && recommending && (
+          <div className="flex items-center justify-between px-4 py-2 border-b border-line text-sm">
+            <span className="font-semibold text-tx-1">백테스트 추천</span>
+            <button onClick={backToChoice} disabled={loading} className="text-xs text-tx-3 hover:text-tx-1 disabled:opacity-50">
+              처음으로
+            </button>
+          </div>
+        )}
 
         {/* 대화 중인 종목 */}
         {isAuthenticated && session && (
@@ -254,14 +318,50 @@ const AiChatModal: React.FC<AiChatModalProps> = ({ onRequireLogin }) => {
                   주식 검색
                 </button>
                 <button
-                  disabled
-                  className="px-4 py-2 border border-line-strong text-tx-1 rounded-lg disabled:opacity-50"
+                  onClick={() => setRecommendChosen(true)}
+                  className="px-4 py-2 border border-line-strong text-tx-1 rounded-lg hover:bg-elevated"
                 >
                   백테스트 추천
                 </button>
               </div>
-              <p className="mt-2 text-xs text-tx-3">백테스트 추천은 준비 중입니다.</p>
             </div>
+          ) : recommending ? (
+            recommendTurns.length === 0 ? (
+              <div className="text-xs text-tx-3 leading-relaxed">
+                <p className="text-sm text-tx-1 mb-2">어떤 전략을 돌려 볼까요?</p>
+                <ul className="list-disc pl-4 space-y-1">
+                  <li>말한 종목 · 기간 · 금액만 채우고 나머지는 백테스트 화면 기본값입니다</li>
+                  <li>채운 설정은 백테스트 화면에서 고쳐 직접 실행합니다</li>
+                  <li>지금 모드로 안 되는 부분은 가장 가까운 모드로 채우고 알려 드립니다</li>
+                </ul>
+              </div>
+            ) : (
+              recommendTurns.map((turn, i) => (
+                <React.Fragment key={i}>
+                  <div className="text-sm whitespace-pre-wrap p-3 rounded-lg bg-brand-bg text-tx-1 ml-8">{turn.request}</div>
+                  <div className="text-sm p-3 rounded-lg bg-elevated text-tx-1 mr-8 space-y-1">
+                    {turn.rejected ? (
+                      <p>{turn.rejected}</p>
+                    ) : (
+                      <>
+                        {turn.lines.map((line) => (
+                          <p key={line}>{line}</p>
+                        ))}
+                        {turn.note && <p className="text-tx-2">{turn.note}</p>}
+                        {turn.settings && onRunSettings && (
+                          <button
+                            onClick={() => turn.settings && onRunSettings(turn.settings)}
+                            className="mt-2 bg-brand text-brand-ink px-3 py-1.5 rounded-lg hover:bg-brand-dark"
+                          >
+                            이 설정으로 돌려 보기
+                          </button>
+                        )}
+                      </>
+                    )}
+                  </div>
+                </React.Fragment>
+              ))
+            )
           ) : !session || session.turns.length === 0 ? (
             <div className="text-xs text-tx-3 leading-relaxed">
               {!session && <p className="text-sm text-tx-1 mb-2">어떤 주식이 궁금하세요?</p>}
@@ -292,7 +392,9 @@ const AiChatModal: React.FC<AiChatModalProps> = ({ onRequireLogin }) => {
             ))
           )}
           {pending && (
-            <div className="text-sm text-tx-3">{pending === 'start' ? '종목 확인 중...' : '분석 중...'}</div>
+            <div className="text-sm text-tx-3">
+              {pending === 'start' ? '종목 확인 중...' : pending === 'recommend' ? '설정 만드는 중...' : '분석 중...'}
+            </div>
           )}
           {session && nextSymbol && (
             <button
@@ -312,16 +414,17 @@ const AiChatModal: React.FC<AiChatModalProps> = ({ onRequireLogin }) => {
             {remaining !== null && (
               <div className="text-xs text-tx-3 mb-2">오늘 남은 횟수: {remaining}회</div>
             )}
+            {recommending && <div className="text-xs text-tx-3 mb-2">요청은 기능 개선에 쓰여요</div>}
             <div className="flex gap-2">
               <input
                 ref={inputRef}
-                aria-label={session ? '질문' : '종목 코드'}
+                aria-label={session ? '질문' : recommending ? '추천 요청' : '종목 코드'}
                 value={input}
                 onChange={(e) => setInput(e.target.value)}
                 onKeyDown={(e) => e.key === 'Enter' && handleSend()}
                 data-autofocus
-                placeholder={session ? QUESTION_PLACEHOLDER : SYMBOL_PLACEHOLDER}
-                maxLength={session ? QUESTION_MAX_LENGTH : SYMBOL_MAX_LENGTH}
+                placeholder={session ? QUESTION_PLACEHOLDER : recommending ? RECOMMEND_PLACEHOLDER : SYMBOL_PLACEHOLDER}
+                maxLength={session || recommending ? QUESTION_MAX_LENGTH : SYMBOL_MAX_LENGTH}
                 className="flex-1 px-3 py-2 border border-line-strong rounded-lg focus:outline-none focus:ring-2 focus:ring-brand"
                 disabled={loading}
               />

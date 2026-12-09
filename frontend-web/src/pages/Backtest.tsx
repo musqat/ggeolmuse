@@ -166,18 +166,19 @@ const Backtest: React.FC = () => {
     offerUndo("직전 설정을 불러옴", before);
   };
 
-  // 기록 화면에서 넘긴 설정은 한 번만 채우고 주소의 상태를 비움(새로고침해도 다시 채우지 않음)
+  // 기록 화면 · AI 추천에서 넘긴 설정은 한 번만 채우고 주소의 상태를 비움(새로고침해도 다시 채우지 않음, 열린 화면에도 채움)
   const location = useLocation();
   const navigate = useNavigate();
   useEffect(() => {
-    const fromHistory = parseSnapshot(JSON.stringify((location.state as { settings?: unknown } | null)?.settings ?? null));
-    if (!fromHistory) return;
+    const state = location.state as { settings?: unknown; from?: string } | null;
+    const incoming = parseSnapshot(JSON.stringify(state?.settings ?? null));
+    if (!incoming) return;
     const before = snapshot();
-    apply(fromHistory);
-    offerUndo("기록의 설정을 불러옴", before);
+    apply(incoming);
+    offerUndo(state?.from === "recommend" ? "AI 추천 설정을 불러옴" : "기록의 설정을 불러옴", before);
     navigate(location.pathname, { replace: true, state: null });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [location.key]);
 
   const resetSettings = () => {
     const before = pendingUndo() ?? snapshot();

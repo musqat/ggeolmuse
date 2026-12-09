@@ -74,6 +74,7 @@ const cases: Case[] = [
   { name: '사용자 탈퇴', call: (a) => a.userAdminApi.deleteUser(7), method: 'DELETE', url: '/admin/users/7' },
   { name: '배당 몫 전체 재계산', call: (a) => a.tradeAdminApi.reconcileDividends(), method: 'POST', url: '/admin/trade/dividends/reconcile', returns: true },
   { name: '배당 몫 차이', call: (a) => a.tradeAdminApi.getPayoutDiff(), method: 'GET', url: '/admin/trade/dividends/payout-diff', returns: true },
+  { name: '원한 전략', call: (a) => a.chatAdminApi.getWishes(), method: 'GET', url: '/admin/chat/wishes', returns: true },
 ]
 
 describe('관리자 API 요청', () => {

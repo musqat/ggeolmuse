@@ -6,6 +6,8 @@ AI 종목 대화 서비스 (FastAPI + OpenAI)
 
 - 처음 화면의 [주식 검색] 으로 종목 하나를 정하고 지표 · 추이 · 배당 · 회사 설명 · 흐름 읽기를 묻는 대화. 금리(미국 국채 10년물) · 환율 · 지수 같은 시장 이야기도 받는다
 - 차트 페이지의 "AI 분석" 버튼 → 차트의 종목으로 대화 시작
+- [백테스트 추천] 은 요청에서 모드 · 종목 · 기간 · 금액을 뽑아 백테스트 화면에 채운다. 말하지 않은 값은 화면 기본값이고, 지금 모드로 안 되는 부분은 가장 가까운 모드와 한 줄 안내로 준다. 실행은 사용자가 화면에서 고쳐서 한다
+- 추천마다 전략 모양 요약 한 줄(종목 · 금액 · 날짜 · 사용자 정보 없음)을 한국 날짜별로 세어 Redis 에 90일 두고, 관리자 화면에 많이 원한 순으로 보인다
 - 질문마다 맞는 분석(스킬)을 작은 모델이 고른다. 메뉴는 없다
 - 이어 묻기: 최근 3턴을 Redis 에 둔다(마지막 답부터 5시간)
 - 일일 사용 한도 (사용자당 5회/일, 한국 날짜, Redis 카운터). 거절은 하루 20번까지 세지 않는다
@@ -65,9 +67,17 @@ POST /api/chat { conversation_id, message }   (JWT)
 GET /api/chat/quota   (JWT)
   → 오늘 남은 질문 수. 한도를 쓰지 않는다
   → { remaining }
+
+POST /api/chat/recommend { message }   (JWT)
+  → 한도 한 칸 → gpt-4o-mini 로 모드 · 종목 · 기간 · 금액 뽑기 → 형식 확인 → 요약 한 줄 기록
+  → { mode, symbols, start_date, end_date, amount, note, rejected, remaining }
+
+GET /api/admin/chat/wishes?days=90&limit=50   (JWT, realm 역할 admin)
+  → 최근 days 일 요약을 많이 원한 순으로
+  → { days, wishes: [{ summary, count }] }
 ```
 
-오류 본문은 자바 서비스와 같은 ProblemDetail 이고 코드는 `errorCode`, 문구는 `detail` 에 있다. `VALIDATION_ERROR`(400), `UNAUTHORIZED`(401), `SYMBOL_NOT_FOUND` · `CONVERSATION_NOT_FOUND`(404), `QUOTA_EXCEEDED`(429), `MARKET_UNAVAILABLE` · `AI_UNAVAILABLE` · `AUTH_UNAVAILABLE` · `STORE_UNAVAILABLE`(503), `INTERNAL_SERVER_ERROR`(500).
+오류 본문은 자바 서비스와 같은 ProblemDetail 이고 코드는 `errorCode`, 문구는 `detail` 에 있다. `VALIDATION_ERROR`(400), `UNAUTHORIZED`(401), `ADMIN_ROLE_REQUIRED`(403), `SYMBOL_NOT_FOUND` · `CONVERSATION_NOT_FOUND`(404), `QUOTA_EXCEEDED`(429), `MARKET_UNAVAILABLE` · `AI_UNAVAILABLE` · `AUTH_UNAVAILABLE` · `STORE_UNAVAILABLE`(503), `INTERNAL_SERVER_ERROR`(500).
 
 ## 테스트
 

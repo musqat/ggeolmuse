@@ -13,6 +13,7 @@ ERRORS = {
     "CONVERSATION_NOT_FOUND": "대화가 만료되었습니다. 종목을 다시 입력해 주세요.",
     "QUOTA_EXCEEDED": "오늘 사용 한도를 초과했습니다.",
     "UNAUTHORIZED": "로그인이 필요합니다.",
+    "ADMIN_ROLE_REQUIRED": "관리자 권한이 필요합니다.",
     "AUTH_UNAVAILABLE": "인증 서버에 연결할 수 없습니다.",
     "MARKET_UNAVAILABLE": "시세 데이터 조회에 실패했습니다.",
     "AI_UNAVAILABLE": "AI 응답 생성에 실패했습니다.",

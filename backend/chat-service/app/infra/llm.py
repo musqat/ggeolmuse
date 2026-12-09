@@ -27,6 +27,17 @@ class ChatModel:
             timeout=self._router_timeout,
         )
 
+    async def extract(self, messages: list[dict]) -> Completion:
+        """작은 모델(백테스트 설정 JSON 한 덩어리)"""
+        return await self._call(
+            model=self._router_model,
+            messages=messages,
+            temperature=0,
+            response_format={"type": "json_object"},
+            max_tokens=300,
+            timeout=self._router_timeout,
+        )
+
     async def answer(self, messages: list[dict]) -> Completion:
         """큰 모델"""
         return await self._call(

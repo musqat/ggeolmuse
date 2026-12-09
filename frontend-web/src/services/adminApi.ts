@@ -328,3 +328,17 @@ export const userAdminApi = {
   },
 };
 
+
+// 원한 전략 요약 한 줄과 그 요청 수
+export interface ChatWish {
+  summary: string;
+  count: number;
+}
+
+export const chatAdminApi = {
+  // 최근 days 일(최대 90) AI 백테스트 추천 요청의 전략 모양, 많이 원한 순
+  getWishes: async (days = 90): Promise<{ days: number; wishes: ChatWish[] }> => {
+    const { data } = await api.get<{ days: number; wishes: ChatWish[] }>('/admin/chat/wishes', { params: { days } });
+    return data;
+  },
+};

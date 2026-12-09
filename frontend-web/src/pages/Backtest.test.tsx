@@ -2,9 +2,10 @@ import { describe, it, expect, vi, beforeEach, afterEach, type MockInstance } fr
 import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { MemoryRouter } from 'react-router-dom'
+import { MemoryRouter, useNavigate } from 'react-router-dom'
 import Backtest from './Backtest'
 import { settingsFromRequest } from '@components/backtest/history/requestSettings'
+import { settingsFromRecommendation } from '@components/chat/recommendSettings'
 import { backtestApi, stockApi } from '../services/api'
 import { saveLocalBacktestHistory } from '../utils/localBacktestHistory'
 import { dismissToast, notify, readToasts } from '@/components/common/notify'
@@ -2004,5 +2005,39 @@ describe('Backtest 페이지 기록 설정 불러오기', () => {
     expect(modes().getByRole('radio', { name: '이동평균 교차' })).toHaveAttribute('aria-checked', 'true')
     await runBacktest()
     expect(backtestApi.runMaCrossStrategy).toHaveBeenCalledWith(request)
+  })
+})
+
+describe('Backtest 페이지 AI 추천 설정', () => {
+  // 백테스트 화면이 열린 채 AI 대화 창에서 이 설정으로 돌려 보기를 누른 경우
+  function RecommendButton() {
+    const navigate = useNavigate()
+    const settings = settingsFromRecommendation({
+      mode: 'DCA', symbols: ['MSFT'], start_date: '2024-01-02', end_date: null, amount: 500000, note: null,
+      rejected: null, remaining: 4,
+    })
+    return <button onClick={() => navigate('/backtest', { state: { settings, from: 'recommend' } })}>추천 설정 넘기기</button>
+  }
+
+  it('열린 화면에도 추천 설정을 채우고 말하지 않은 칸은 기본값으로 둔다', async () => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    render(
+      <QueryClientProvider client={client}>
+        <MemoryRouter initialEntries={['/backtest']}>
+          <Backtest />
+          <RecommendButton />
+          <Notifications />
+        </MemoryRouter>
+      </QueryClientProvider>
+    )
+
+    await userEvent.click(screen.getByRole('button', { name: '추천 설정 넘기기' }))
+
+    expect(await screen.findByText('AI 추천 설정을 불러옴')).toBeInTheDocument()
+    expect(modes().getByRole('radio', { name: '적립식' })).toHaveAttribute('aria-checked', 'true')
+    await runBacktest()
+    expect(vi.mocked(backtestApi.runDcaStrategy).mock.calls[0][0]).toMatchObject({
+      symbol: 'MSFT', startDate: '2024-01-02', amountPerPurchase: 500000,
+    })
   })
 })

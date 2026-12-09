@@ -1,5 +1,5 @@
 import React from 'react';
-import { useLocation } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { MessageCircle } from 'lucide-react';
 import AiChatModal from './AiChatModal';
 import { useAuthModal } from '../../hooks/useAuthModal';
@@ -13,6 +13,7 @@ const AiChatButton: React.FC = () => {
   const { openLogin } = useAuthModal();
   const { openChat, closeChat } = useAiChat();
   const location = useLocation();
+  const navigate = useNavigate();
 
   const hideButton = HIDDEN_PREFIXES.some((p) => location.pathname.startsWith(p));
 
@@ -34,6 +35,10 @@ const AiChatButton: React.FC = () => {
         onRequireLogin={() => {
           closeChat();
           openLogin();
+        }}
+        onRunSettings={(settings) => {
+          closeChat();
+          navigate('/backtest', { state: { settings, from: 'recommend' } });
         }}
       />
     </>

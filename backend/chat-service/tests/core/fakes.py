@@ -102,6 +102,9 @@ class FakeModel:
         self.answer_error: Exception | None = None
         self.chosen: list[list[dict]] = []
         self.answered: list[list[dict]] = []
+        self.extract_text = '{"mode": null}'
+        self.extract_error: Exception | None = None
+        self.extracted: list[list[dict]] = []
 
     async def choose(self, messages):
         self.chosen.append(messages)
@@ -114,6 +117,12 @@ class FakeModel:
         if self.answer_error:
             raise self.answer_error
         return Completion(text=self.answer_text, tokens=100)
+
+    async def extract(self, messages):
+        self.extracted.append(messages)
+        if self.extract_error:
+            raise self.extract_error
+        return Completion(text=self.extract_text, tokens=10)
 
 
 class MemoryStore:
@@ -187,3 +196,17 @@ class StubSkill:
     async def gather(self, symbol, tools):
         self.gathered.append(symbol)
         return self.evidence
+
+
+class MemoryWishes:
+    def __init__(self):
+        self.counts: dict[str, int] = {}
+        self.error: Exception | None = None
+
+    async def record(self, summary):
+        if self.error:
+            raise self.error
+        self.counts[summary] = self.counts.get(summary, 0) + 1
+
+    async def top(self, days, limit):
+        return sorted(self.counts.items(), key=lambda item: (-item[1], item[0]))[:limit]

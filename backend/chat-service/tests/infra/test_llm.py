@@ -75,3 +75,11 @@ async def test_waiting_for_answer_does_not_block_other_requests():
     assert completions.calls and not waiting.done()
     completions.gate.set()
     assert (await asyncio.wait_for(waiting, timeout=1)).text == "답"
+
+
+async def test_extract_uses_router_model_json_and_room_for_settings():
+    completions = _FakeCompletions('{"mode": "DCA"}')
+    await _model(completions).extract([{"role": "user", "content": "q"}])
+    call = completions.calls[0]
+    assert (call["model"], call["timeout"], call["max_tokens"], call["temperature"]) == ("mini", 5.0, 300, 0)
+    assert call["response_format"] == {"type": "json_object"}
