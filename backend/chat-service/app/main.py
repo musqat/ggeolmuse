@@ -15,6 +15,7 @@ from app.api.errors import register_error_handlers
 from app.config import Settings, settings
 from app.core.answerer import Answerer
 from app.core.chat_service import ChatService
+from app.core.recommend import Recommender, RecommendService
 from app.core.router import Router
 from app.core.skills import build_skills
 from app.core.tools.market import MarketTools
@@ -86,6 +87,21 @@ def build_chat_service(config: Settings, redis, http: httpx.AsyncClient, openai:
     )
 
 
+def build_recommend_service(config: Settings, redis, openai: AsyncOpenAI) -> RecommendService:
+    """백테스트 추천(작은 모델 하나, 질문과 같은 하루 한도)"""
+    model = ChatModel(
+        openai,
+        router_model=config.openai_model_router,
+        main_model=config.openai_model_main,
+        router_timeout=config.router_timeout_seconds,
+        answer_timeout=config.answer_timeout_seconds,
+        max_answer_tokens=config.max_answer_tokens,
+    )
+    quota = RateLimiter(redis, limit=config.daily_limit, reject_limit=config.daily_reject_limit,
+                        start_limit=config.daily_start_limit)
+    return RecommendService(Recommender(model), quota)
+
+
 tracer_provider = provider_from_env()
 request_metrics = RequestMetrics(REGISTRY)
 
@@ -99,6 +115,7 @@ async def lifespan(app: FastAPI):
     openai = build_openai(settings)
     app.state.verify_token = build_verifier(settings)
     app.state.chat_service = build_chat_service(settings, redis, http, openai)
+    app.state.recommend_service = build_recommend_service(settings, redis, openai)
     yield
     await http.aclose()
     await token_http.aclose()

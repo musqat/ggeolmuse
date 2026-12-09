@@ -8,10 +8,19 @@ import time
 from fastapi import APIRouter, Depends, Request
 
 from app.api.auth import current_user_id
-from app.api.deps import get_chat_service
+from app.api.deps import get_chat_service, get_recommend_service
 from app.api.errors import INTERNAL_ERROR, error_code, error_response, log_detail, log_level, log_value
-from app.api.schemas import AskRequest, AskResponse, QuotaResponse, StartRequest, StartResponse
+from app.api.schemas import (
+    AskRequest,
+    AskResponse,
+    QuotaResponse,
+    RecommendRequest,
+    RecommendResponse,
+    StartRequest,
+    StartResponse,
+)
 from app.core.chat_service import ChatService, Rejected
+from app.core.recommend import RecommendService
 
 log = logging.getLogger("chat")
 router = APIRouter()
@@ -96,3 +105,34 @@ async def quota(
         return error_response(exc, request.url.path)
     log.info("quota user=%s remaining=%d ms=%d", fingerprint(user_id), remaining, _ms(started))
     return QuotaResponse(remaining=remaining)
+
+
+@router.post("/api/chat/recommend", response_model=RecommendResponse)
+async def recommend(
+    req: RecommendRequest,
+    request: Request,
+    user_id: str = Depends(current_user_id),
+    service: RecommendService = Depends(get_recommend_service),
+):
+    started = time.perf_counter()
+    try:
+        result = await service.recommend(user_id, req.message)
+    except Exception as exc:
+        code = error_code(exc)[1]
+        log.log(log_level(exc), "recommend user=%s outcome=error:%s ms=%d%s",
+                fingerprint(user_id), code, _ms(started), log_detail(exc),
+                exc_info=code == INTERNAL_ERROR)
+        return error_response(exc, request.url.path)
+    found = result.recommendation
+    log.info("recommend user=%s mode=%s outcome=%s ms=%d tokens=%d", fingerprint(user_id),
+             found.mode if found else "-", "recommended" if found else "rejected", _ms(started), result.tokens)
+    return RecommendResponse(
+        mode=found.mode if found else None,
+        symbols=list(found.symbols) if found else [],
+        start_date=found.start if found else None,
+        end_date=found.end if found else None,
+        amount=found.amount if found else None,
+        note=found.note if found else None,
+        rejected=result.rejected,
+        remaining=result.remaining,
+    )

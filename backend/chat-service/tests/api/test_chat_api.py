@@ -6,11 +6,12 @@ from fastapi.testclient import TestClient
 
 from app.api.auth import current_user_id
 from app.api.chat import fingerprint
-from app.api.deps import get_chat_service
+from app.api.deps import get_chat_service, get_recommend_service
 from app.core.answerer import Answerer
 from app.core.chat_service import ChatService
 from app.core.messages import DISCLAIMER
 from app.core.models import AiUnavailable, MarketUnavailable
+from app.core.recommend import Recommender, RecommendService
 from app.core.router import Router
 from app.core.tools.market import MarketTools
 from app.main import app
@@ -30,6 +31,7 @@ class Env:
             router=Router(self.model, [self.skill]),
             answerer=Answerer(self.model, history_turns=3),
         )
+        self.recommend = RecommendService(Recommender(self.model, today=lambda: TODAY), self.quota)
         self.client = TestClient(app)
 
     def start(self, symbol="AAPL"):
@@ -44,6 +46,7 @@ def env():
     env = Env()
     app.dependency_overrides[current_user_id] = lambda: "user-1"
     app.dependency_overrides[get_chat_service] = lambda: env.service
+    app.dependency_overrides[get_recommend_service] = lambda: env.recommend
     yield env
     app.dependency_overrides.clear()
 
@@ -210,3 +213,25 @@ def test_request_log_line(env, caplog):
     assert "user-1" not in line
     assert "symbol=AAPL skill=indicators outcome=answered" in line
     assert "llm_calls=2 tokens=110" in line
+
+
+def test_recommend_returns_settings_and_remaining(env):
+    env.model.extract_text = ('{"mode": "DCA", "symbols": ["AAPL"], "start_date": "2021-10-16", "end_date": null, '
+                              '"amount": 1000000, "note": null, "summary": "매달 적립식"}')
+    res = env.client.post("/api/chat/recommend", json={"message": "애플 5년 매달 100만 원"})
+
+    assert res.status_code == 200
+    assert res.json() == {"mode": "DCA", "symbols": ["AAPL"], "start_date": "2021-10-16", "end_date": None,
+                          "amount": 1000000.0, "note": None, "rejected": None, "remaining": 4}
+
+
+def test_recommend_rejection_has_guide_and_keeps_quota(env, caplog):
+    with caplog.at_level(logging.INFO, logger="chat"):
+        body = env.client.post("/api/chat/recommend", json={"message": "날씨 어때?"}).json()
+    assert body["mode"] is None and "전략" in body["rejected"] and body["remaining"] == 5
+    assert "recommend user=" in caplog.text and "outcome=rejected" in caplog.text
+
+
+@pytest.mark.parametrize("message", ["", "가" * 501])
+def test_recommend_message_length_is_checked(env, message):
+    assert env.client.post("/api/chat/recommend", json={"message": message}).status_code == 400
