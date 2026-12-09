@@ -175,20 +175,20 @@ trade · market-data 엔티티는 공개 setter 없이 의도 메서드로만 �
 
 ## 테스트
 
-백엔드 **3,230 개**, 프론트 **1,808 개**, E2E **72 개**.
+백엔드 **3,295 개**, 프론트 **1,833 개**, E2E **72 개**.
 
 | 서비스 | 테스트 |
 |---|---|
-| market-data-service | 638 |
-| user-service | 518 |
-| backtest-service | 1,175 |
-| trade-service | 496 |
+| market-data-service | 636 |
+| user-service | 520 |
+| backtest-service | 1,177 |
+| trade-service | 497 |
 | gateway-server | 53 |
 | config-server | 5 |
-| ggeolmuse-common | 100 |
+| ggeolmuse-common | 102 |
 | messaging | 52 |
-| chat-service | 193 |
-| frontend-web | 1,808 |
+| chat-service | 253 |
+| frontend-web | 1,833 |
 | E2E (Playwright) | 72 |
 
 저장소 테스트는 Flyway 로 만든 Postgres 컨테이너에서 돌아서 로컬 `mvn test` 에도 Docker 가 필요하다. 체결 수량 · 가격 · 보유 수량 · 원화 잔액 같은
@@ -213,14 +213,14 @@ CI 에서 그 아래면 빌드를 실패시킨다(자바 JaCoCo · chat `tools/c
 
 | 서비스 | 라인 | 분기 |
 |---|---|---|
-| user | 98.5% | 88.5% |
-| trade | 99.4% | 96.7% |
+| user | 98.4% | 88.6% |
+| trade | 99.3% | 96.7% |
 | backtest | 99.6% | 95.5% |
-| market-data | 98.1% | 88.6% |
-| gateway | 73.5% | 37.5% |
-| common | 88.9% | 87.7% |
-| chat | 98.5% | 90.3% |
-| frontend-web | 95.1% | 90.4% |
+| market-data | 97.4% | 88.0% |
+| gateway | 78.0% | 50.0% |
+| common | 89.0% | 88.3% |
+| chat | 97.8% | 90.2% |
+| frontend-web | 95.3% | 90.7% |
 
 market-data 의 외부 API 호출은 응답을 흉내 낸 테스트라 실제 API 가 바뀌는 것은 못 잡는다.
 

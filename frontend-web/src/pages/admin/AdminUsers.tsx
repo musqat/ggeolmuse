@@ -2,6 +2,7 @@ import { useAdminUsers } from '@hooks/useAdminUsers';
 import UserStatsCards from '@components/admin/UserStatsCards';
 import UserListSection from '@components/admin/UserListSection';
 import UserDetailSection from '@components/admin/UserDetailSection';
+import ChatWishesSection from '@components/admin/ChatWishesSection';
 
 export default function AdminUsers() {
   const userAdmin = useAdminUsers();
@@ -47,6 +48,8 @@ export default function AdminUsers() {
             onDeleteUser={userAdmin.deleteUser}
           />
         </div>
+
+        <ChatWishesSection />
       </div>
     </div>
   );
