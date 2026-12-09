@@ -29,8 +29,8 @@ MODES = {
 MULTI_SYMBOL_MODES = ("PORTFOLIO", "SYMBOL_COMPARISON")
 MAX_SYMBOLS = 10
 MAX_AMOUNT = 1e12
-SUMMARY_CHARS = 60
 NOTE_CHARS = 120
+BEYOND_MODES = "지금 모드로 안 되는 요청"
 
 REJECTED = "백테스트로 돌려 볼 전략을 말해 주세요. (예: 애플을 5년 동안 매달 100만 원씩 샀다면?)"
 
@@ -43,7 +43,7 @@ class Recommendation:
     end: date | None
     amount: float | None  # 원, 적립식 · 조건 매수는 한 번 살 때 금액
     note: str | None  # 지금 모드로 안 되는 부분 한 줄
-    summary: str  # 원하는 전략 모양(종목 · 금액 · 날짜 · 개인 정보 없음)
+    summary: str  # 원하는 전략 모양(모드 설명과 지금 모드로 안 되는 요청인지만, 요청 글은 안 씀)
 
 
 @dataclass(frozen=True)
@@ -85,12 +85,11 @@ class Recommender:
             f"너는 백테스트 요청을 설정으로 옮긴다. 오늘은 {self._today().isoformat()} 이다.\n"
             f"모드:\n{modes}\n"
             'JSON 으로만 답하라: {"mode": "<모드>", "symbols": ["AAPL"], "start_date": "YYYY-MM-DD" 또는 null, '
-            '"end_date": "YYYY-MM-DD" 또는 null, "amount": 숫자 또는 null, "note": 글 또는 null, "summary": "글"}\n'
+            '"end_date": "YYYY-MM-DD" 또는 null, "amount": 숫자 또는 null, "note": 글 또는 null}\n'
             "- symbols 는 미국 종목 코드(대문자). 회사 이름만 있으면 코드로 바꾸고, 없으면 []\n"
             "- 기간 · 금액은 요청에 나온 것만 채우고 없으면 null 로 둔다. 지어내지 않는다. '5년' 이면 오늘에서 5년 전부터\n"
             "- amount 는 원 단위 숫자. 적립식 · 조건 매수는 한 번 살 때 금액\n"
             "- 지금 모드로 안 되는 부분이 있으면 가장 가까운 모드를 고르고 note 에 안 되는 부분을 한 줄로 쓴다. 없으면 null\n"
-            "- summary 는 원하는 전략 모양만 20자 안팎 명사구로 쓴다. 종목 · 금액 · 날짜 · 개인 정보는 넣지 않는다\n"
             '- 백테스트 요청이 아니면 {"mode": null}'
         )
         return [{"role": "system", "content": system}, {"role": "user", "content": message}]
@@ -104,14 +103,15 @@ class Recommender:
             return None
         mode = data["mode"]
         start, end = self._period(_day(data.get("start_date")), _day(data.get("end_date")))
+        note = _line(data.get("note"), NOTE_CHARS)
         return Recommendation(
             mode=mode,
             symbols=self._symbols(mode, data.get("symbols")),
             start=start,
             end=end,
             amount=self._amount(data.get("amount")),
-            note=_line(data.get("note"), NOTE_CHARS),
-            summary=_line(data.get("summary"), SUMMARY_CHARS) or MODES[mode],
+            note=note,
+            summary=f"{MODES[mode]} · {BEYOND_MODES}" if note else MODES[mode],
         )
 
     @staticmethod

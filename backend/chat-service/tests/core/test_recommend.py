@@ -4,7 +4,7 @@ from datetime import date
 import pytest
 
 from app.core.models import AiUnavailable, QuotaExceeded
-from app.core.recommend import MAX_SYMBOLS, Recommendation, Recommender, RecommendService
+from app.core.recommend import MAX_SYMBOLS, MODES, Recommendation, Recommender, RecommendService
 from tests.core.fakes import TODAY, FakeModel, MemoryQuota, MemoryWishes
 
 
@@ -21,11 +21,11 @@ async def _recommend(**fields) -> Recommendation | None:
 
 async def test_reads_mode_symbols_period_amount_note_and_summary():
     recommendation = await _recommend(mode="DCA", symbols=["aapl"], start_date="2021-10-16", end_date="2026-10-16",
-                                      amount=1_000_000, note="분기마다 비중 조절은 없어 적립식으로", summary="매달 적립식")
+                                      amount=1_000_000, note="분기마다 비중 조절은 없어 적립식으로")
 
     assert recommendation == Recommendation(
         mode="DCA", symbols=("AAPL",), start=date(2021, 10, 16), end=date(2026, 10, 16), amount=1_000_000.0,
-        note="분기마다 비중 조절은 없어 적립식으로", summary="매달 적립식")
+        note="분기마다 비중 조절은 없어 적립식으로", summary=MODES["DCA"] + " · 지금 모드로 안 되는 요청")
 
 
 async def test_missing_values_stay_empty_for_screen_defaults():
@@ -75,11 +75,18 @@ async def test_not_a_backtest_request_is_none(text):
     assert tokens == 10
 
 
-async def test_summary_is_one_short_line_and_note_too():
-    recommendation = await _recommend(mode="SIMPLE", summary="첫 줄\n둘째 줄" + "가" * 100, note="안 되는 것\n더")
+async def test_note_is_one_short_line():
+    recommendation = await _recommend(mode="SIMPLE", note="안 되는 것\n더")
 
-    assert "\n" not in recommendation.summary and len(recommendation.summary) <= 60
     assert recommendation.note == "안 되는 것 더"
+
+
+async def test_summary_is_mode_shape_without_model_words():
+    named = await _recommend(mode="DCA", symbols=["AAPL"], summary="애플 적립식 투자 성과")
+    beyond = await _recommend(mode="CONDITIONAL_PURCHASE", note="RSI 조건은 없어 하락 매수로", summary="김철수의 RSI 전략")
+
+    assert named.summary == MODES["DCA"]
+    assert beyond.summary == MODES["CONDITIONAL_PURCHASE"] + " · 지금 모드로 안 되는 요청"
 
 
 async def test_prompt_has_today_modes_and_question_as_user_message():
@@ -90,6 +97,7 @@ async def test_prompt_has_today_modes_and_question_as_user_message():
     assert system["role"] == "system" and "2026-10-16" in system["content"]
     assert all(mode in system["content"] for mode in ("SIMPLE", "DCA", "PORTFOLIO", "STRATEGY_COMPARISON"))
     assert user == {"role": "user", "content": "애플 5년 적립식"}
+    assert "summary" not in system["content"]
 
 
 def _service(model, quota=None, wishes=None):
@@ -138,7 +146,7 @@ async def test_recommendation_records_summary_only():
     rejecting.extract_text = '{"mode": null}'
     await _service(rejecting, wishes=wishes).recommend("u1", "날씨 어때?")
 
-    assert wishes.counts == {"매달 적립식": 1}
+    assert wishes.counts == {MODES["DCA"]: 1}
 
 
 async def test_recording_failure_still_answers():
