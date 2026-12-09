@@ -44,3 +44,13 @@ class AskResponse(BaseModel):
     conversation_id: str
     symbol: str
     rejected: str | None  # off_topic · advice · prediction · other_symbol · insufficient_data
+
+
+class Wish(BaseModel):
+    summary: str
+    count: int
+
+
+class WishesResponse(BaseModel):
+    days: int
+    wishes: list[Wish]  # 많이 원한 순

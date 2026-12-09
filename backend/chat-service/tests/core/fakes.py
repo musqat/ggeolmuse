@@ -196,3 +196,17 @@ class StubSkill:
     async def gather(self, symbol, tools):
         self.gathered.append(symbol)
         return self.evidence
+
+
+class MemoryWishes:
+    def __init__(self):
+        self.counts: dict[str, int] = {}
+        self.error: Exception | None = None
+
+    async def record(self, summary):
+        if self.error:
+            raise self.error
+        self.counts[summary] = self.counts.get(summary, 0) + 1
+
+    async def top(self, days, limit):
+        return sorted(self.counts.items(), key=lambda item: (-item[1], item[0]))[:limit]

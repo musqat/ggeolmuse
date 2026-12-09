@@ -30,11 +30,16 @@ class Unauthorized(Exception):
     """토큰이 없거나 틀림"""
 
 
+class Forbidden(Exception):
+    """관리자 역할이 없는 토큰"""
+
+
 ERROR_CODES: dict[type[Exception], tuple[int, str]] = {
     SymbolNotFound: (404, "SYMBOL_NOT_FOUND"),
     ConversationNotFound: (404, "CONVERSATION_NOT_FOUND"),
     QuotaExceeded: (429, "QUOTA_EXCEEDED"),
     Unauthorized: (401, "UNAUTHORIZED"),
+    Forbidden: (403, "ADMIN_ROLE_REQUIRED"),
     AuthUnavailable: (503, "AUTH_UNAVAILABLE"),
     MarketUnavailable: (503, "MARKET_UNAVAILABLE"),
     AiUnavailable: (503, "AI_UNAVAILABLE"),
@@ -58,7 +63,7 @@ def error_code(exc: Exception) -> tuple[int, str]:
 
 
 # 상태별 오류 분류(목록 밖 상태는 SYSTEM)
-ERROR_TYPES = {401: "UNAUTHORIZED", 404: "NOT_FOUND", 429: "RATE_LIMIT", 503: "EXTERNAL_SERVICE"}
+ERROR_TYPES = {401: "UNAUTHORIZED", 403: "FORBIDDEN", 404: "NOT_FOUND", 429: "RATE_LIMIT", 503: "EXTERNAL_SERVICE"}
 
 
 def problem_response(status: int, code: str, path: str, title: str | None = None,

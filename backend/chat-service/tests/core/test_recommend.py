@@ -5,7 +5,7 @@ import pytest
 
 from app.core.models import AiUnavailable, QuotaExceeded
 from app.core.recommend import MAX_SYMBOLS, Recommendation, Recommender, RecommendService
-from tests.core.fakes import TODAY, FakeModel, MemoryQuota
+from tests.core.fakes import TODAY, FakeModel, MemoryQuota, MemoryWishes
 
 
 def _model(**fields) -> FakeModel:
@@ -92,8 +92,9 @@ async def test_prompt_has_today_modes_and_question_as_user_message():
     assert user == {"role": "user", "content": "애플 5년 적립식"}
 
 
-def _service(model, quota=None):
-    return RecommendService(Recommender(model, today=lambda: TODAY), quota or MemoryQuota(limit=5))
+def _service(model, quota=None, wishes=None):
+    return RecommendService(Recommender(model, today=lambda: TODAY), quota or MemoryQuota(limit=5),
+                            wishes if wishes is not None else MemoryWishes())
 
 
 async def test_recommendation_uses_one_slot():
@@ -127,3 +128,22 @@ async def test_without_quota_is_quota_exceeded():
     quota.used["u1"] = 5
     with pytest.raises(QuotaExceeded):
         await _service(_model(mode="SIMPLE", summary="요약"), quota).recommend("u1", "애플")
+
+
+async def test_recommendation_records_summary_only():
+    wishes = MemoryWishes()
+    await _service(_model(mode="DCA", symbols=["AAPL"], amount=1_000_000, summary="매달 적립식"),
+                   wishes=wishes).recommend("u1", "애플 매달 100만 원")
+    rejecting = FakeModel()
+    rejecting.extract_text = '{"mode": null}'
+    await _service(rejecting, wishes=wishes).recommend("u1", "날씨 어때?")
+
+    assert wishes.counts == {"매달 적립식": 1}
+
+
+async def test_recording_failure_still_answers():
+    wishes = MemoryWishes()
+    wishes.error = RuntimeError("redis down")
+    result = await _service(_model(mode="SIMPLE", summary="요약"), wishes=wishes).recommend("u1", "애플")
+
+    assert result.recommendation.mode == "SIMPLE"

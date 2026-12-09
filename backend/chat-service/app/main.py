@@ -10,6 +10,7 @@ from fastapi import FastAPI
 from openai import AsyncOpenAI
 from prometheus_client import REGISTRY
 
+from app.api.admin import router as admin_router
 from app.api.chat import router as chat_router
 from app.api.errors import register_error_handlers
 from app.config import Settings, settings
@@ -27,6 +28,7 @@ from app.infra.metrics import MetricsMiddleware, RequestMetrics
 from app.infra.quota import RateLimiter
 from app.infra.service_token import ServiceTokenAuth
 from app.infra.tracing import instrument_app, instrument_client, provider_from_env
+from app.infra.wishes import RedisWishStore
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
 
@@ -87,7 +89,7 @@ def build_chat_service(config: Settings, redis, http: httpx.AsyncClient, openai:
     )
 
 
-def build_recommend_service(config: Settings, redis, openai: AsyncOpenAI) -> RecommendService:
+def build_recommend_service(config: Settings, redis, openai: AsyncOpenAI, wishes: RedisWishStore) -> RecommendService:
     """백테스트 추천(작은 모델 하나, 질문과 같은 하루 한도)"""
     model = ChatModel(
         openai,
@@ -99,7 +101,7 @@ def build_recommend_service(config: Settings, redis, openai: AsyncOpenAI) -> Rec
     )
     quota = RateLimiter(redis, limit=config.daily_limit, reject_limit=config.daily_reject_limit,
                         start_limit=config.daily_start_limit)
-    return RecommendService(Recommender(model), quota)
+    return RecommendService(Recommender(model), quota, wishes)
 
 
 tracer_provider = provider_from_env()
@@ -115,7 +117,8 @@ async def lifespan(app: FastAPI):
     openai = build_openai(settings)
     app.state.verify_token = build_verifier(settings)
     app.state.chat_service = build_chat_service(settings, redis, http, openai)
-    app.state.recommend_service = build_recommend_service(settings, redis, openai)
+    app.state.wish_store = RedisWishStore(redis)
+    app.state.recommend_service = build_recommend_service(settings, redis, openai, app.state.wish_store)
     yield
     await http.aclose()
     await token_http.aclose()
@@ -128,6 +131,7 @@ async def lifespan(app: FastAPI):
 app = FastAPI(title="ai-chat-service", lifespan=lifespan)
 register_error_handlers(app)
 app.include_router(chat_router)
+app.include_router(admin_router)
 app.add_middleware(MetricsMiddleware, metrics=request_metrics)
 if tracer_provider:
     instrument_app(app, tracer_provider)

@@ -10,7 +10,7 @@ from datetime import date
 
 from app.core.chat_service import SYMBOL_PATTERN
 from app.core.models import QuotaExceeded
-from app.core.ports import LanguageModel, Quota
+from app.core.ports import LanguageModel, Quota, WishStore
 
 log = logging.getLogger(__name__)
 
@@ -141,9 +141,10 @@ class Recommender:
 
 
 class RecommendService:
-    def __init__(self, recommender: Recommender, quota: Quota):
+    def __init__(self, recommender: Recommender, quota: Quota, wishes: WishStore):
         self._recommender = recommender
         self._quota = quota
+        self._wishes = wishes
 
     async def recommend(self, user_id: str, message: str) -> RecommendResult:
         """한도 한 칸을 잡고 추천(예외 · 취소면 칸 반환, 백테스트 요청이 아니면 거절 한도 안에서 반환)"""
@@ -158,12 +159,21 @@ class RecommendService:
             raise
         if not keep:
             await self._release(slot)
+        if recommendation is not None:
+            await self._record(recommendation.summary)
         return RecommendResult(
             recommendation=recommendation,
             rejected=None if recommendation else REJECTED,
             remaining=await self._quota.remaining(user_id),
             tokens=tokens,
         )
+
+    async def _record(self, summary: str) -> None:
+        """원하는 전략 요약 한 줄 남기기(실패하면 기록만 하고 추천은 그대로)"""
+        try:
+            await self._wishes.record(summary)
+        except Exception:
+            log.exception("원하는 전략 기록 실패")
 
     async def _release(self, slot: str) -> None:
         """칸 반환(실패하면 기록만 하고 원래 결과를 그대로)"""
