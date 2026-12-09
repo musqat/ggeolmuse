@@ -9,12 +9,16 @@ import { aiChatApi } from '../../services/aiChatApi'
 
 const auth = vi.hoisted(() => ({ isAuthenticated: true, isLoading: false }))
 
-vi.mock('../../services/aiChatApi', () => ({ aiChatApi: { startConversation: vi.fn(), ask: vi.fn(), quota: vi.fn() } }))
+vi.mock('../../services/aiChatApi', () => ({
+  aiChatApi: { startConversation: vi.fn(), ask: vi.fn(), quota: vi.fn(), recommend: vi.fn() },
+}))
 vi.mock('../../hooks/useAuth', () => ({ useAuth: () => auth }))
 
 const startConversation = vi.mocked(aiChatApi.startConversation)
 const ask = vi.mocked(aiChatApi.ask)
 const quota = vi.mocked(aiChatApi.quota)
+const recommend = vi.mocked(aiChatApi.recommend)
+const runSettings = vi.fn()
 
 const SYMBOL_INPUT = '종목 코드를 입력해주세요 (예: AAPL)'
 const QUESTION_INPUT = '예: RSI 어때? · 1년 추이는? · 배당은?'
@@ -53,7 +57,7 @@ function tree() {
   return (
     <AiChatProvider>
       <Opener />
-      <AiChatModal onRequireLogin={vi.fn()} />
+      <AiChatModal onRequireLogin={vi.fn()} onRunSettings={runSettings} />
     </AiChatProvider>
   )
 }
@@ -80,12 +84,70 @@ beforeEach(() => {
 })
 
 describe('AiChatModal', () => {
-  it('처음에는 입력 칸 대신 주식 검색 · 백테스트 추천 버튼을 보이고 추천은 아직 막아 둔다', async () => {
+  describe('백테스트 추천', () => {
+    const RECOMMEND_INPUT = '예: 애플을 5년 동안 매달 100만 원씩 샀다면?'
+
+    async function openRecommend() {
+      renderModal()
+      await userEvent.click(screen.getByRole('button', { name: '채팅 열기' }))
+      await userEvent.click(screen.getByRole('button', { name: '백테스트 추천' }))
+    }
+
+    it('추천을 고르면 요청 칸과 기능 개선 안내를 보인다', async () => {
+      await openRecommend()
+
+      expect(screen.getByRole('textbox', { name: '추천 요청' })).toHaveFocus()
+      expect(screen.getByText('요청은 기능 개선에 쓰여요')).toBeInTheDocument()
+    })
+
+    it('요청을 보내면 채운 설정과 안 되는 부분을 보이고 이 설정으로 돌려 보기로 넘긴다', async () => {
+      recommend.mockResolvedValue({ data: {
+        mode: 'DCA', symbols: ['AAPL'], start_date: '2021-10-16', end_date: null, amount: 1000000,
+        note: '분기 리밸런싱은 없어 적립식으로 채웠어요', rejected: null, remaining: 4,
+      } } as never)
+      await openRecommend()
+
+      await userEvent.type(screen.getByPlaceholderText(RECOMMEND_INPUT), '애플 5년 매달 100만 원{Enter}')
+
+      expect(recommend).toHaveBeenCalledWith('애플 5년 매달 100만 원')
+      expect(await screen.findByText('모드: 적립식')).toBeInTheDocument()
+      expect(screen.getByText('금액: ₩1,000,000')).toBeInTheDocument()
+      expect(screen.getByText('분기 리밸런싱은 없어 적립식으로 채웠어요')).toBeInTheDocument()
+      expect(screen.getByText('오늘 남은 횟수: 4회')).toBeInTheDocument()
+
+      await userEvent.click(screen.getByRole('button', { name: '이 설정으로 돌려 보기' }))
+
+      expect(runSettings).toHaveBeenCalledWith(expect.objectContaining({ mode: 'dca', symbol: 'AAPL' }))
+    })
+
+    it('백테스트 요청이 아니면 안내만 보이고 돌려 보기 단추가 없다', async () => {
+      recommend.mockResolvedValue({ data: {
+        mode: null, symbols: [], start_date: null, end_date: null, amount: null, note: null,
+        rejected: '백테스트로 돌려 볼 전략을 말해 주세요.', remaining: 5,
+      } } as never)
+      await openRecommend()
+
+      await userEvent.type(screen.getByPlaceholderText(RECOMMEND_INPUT), '날씨 어때?{Enter}')
+
+      expect(await screen.findByText('백테스트로 돌려 볼 전략을 말해 주세요.')).toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: '이 설정으로 돌려 보기' })).toBeNull()
+    })
+
+    it('처음으로 돌아가 주식 검색을 고를 수 있다', async () => {
+      await openRecommend()
+
+      await userEvent.click(screen.getByRole('button', { name: '처음으로' }))
+
+      expect(screen.getByRole('button', { name: '주식 검색' })).toBeInTheDocument()
+    })
+  })
+
+  it('처음에는 입력 칸 대신 주식 검색 · 백테스트 추천 버튼을 보인다', async () => {
     renderModal()
     await userEvent.click(screen.getByRole('button', { name: '채팅 열기' }))
 
     expect(screen.queryByRole('textbox')).toBeNull()
-    expect(screen.getByRole('button', { name: '백테스트 추천' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: '백테스트 추천' })).toBeEnabled()
 
     await userEvent.click(screen.getByRole('button', { name: '주식 검색' }))
 

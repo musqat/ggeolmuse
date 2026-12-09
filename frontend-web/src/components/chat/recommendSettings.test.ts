@@ -1,0 +1,69 @@
+import { describe, it, expect } from 'vitest'
+import type { RecommendResponse } from '@services/aiChatApi'
+import { describeRecommendation, settingsFromRecommendation } from './recommendSettings'
+
+const rec = (over: Partial<RecommendResponse>): RecommendResponse => ({
+  mode: 'SIMPLE', symbols: [], start_date: null, end_date: null, amount: null, note: null, rejected: null,
+  remaining: 4, ...over,
+})
+
+describe('settingsFromRecommendation', () => {
+  it('적립식은 종목 · 기간 · 회당 금액을 채우고 세부 설정은 화면 기본값에 둔다', () => {
+    const settings = settingsFromRecommendation(
+      rec({ mode: 'DCA', symbols: ['AAPL'], start_date: '2021-10-16', end_date: '2026-10-16', amount: 1000000 }),
+    )
+
+    expect(settings?.mode).toBe('dca')
+    expect(settings?.symbol).toBe('AAPL')
+    expect(settings?.period).toMatchObject({ start: '2021-10-16', end: '2026-10-16', agoOn: false })
+    expect(settings?.options).toBeUndefined()
+    expect(settings?.modes.dca).toMatchObject({ unit: 'AMOUNT', amount: '1000000' })
+  })
+
+  it('말하지 않은 기간 · 금액은 비워 화면 기본값을 쓴다', () => {
+    const settings = settingsFromRecommendation(rec({ mode: 'MA_CROSS', symbols: ['TSLA'] }))
+
+    expect(settings?.period).toBeUndefined()
+    expect(settings?.modes['ma-cross']).not.toHaveProperty('amount')
+    expect(settings?.modes['ma-cross']).not.toHaveProperty('partialTakeProfits')
+  })
+
+  it('포트폴리오는 종목을 같은 비중으로 나누고 총액을 채운다', () => {
+    const settings = settingsFromRecommendation(rec({ mode: 'PORTFOLIO', symbols: ['AAPL', 'MSFT', 'NVDA'], amount: 9000000 }))
+    const portfolio = settings?.modes.portfolio as { rows: { symbol: string; weight: string }[]; allocation: string; total: string }
+
+    expect(portfolio.allocation).toBe('WEIGHT')
+    expect(portfolio.total).toBe('9000000')
+    expect(portfolio.rows.map((row) => [row.symbol, row.weight])).toEqual([['AAPL', '33.33'], ['MSFT', '33.33'], ['NVDA', '33.34']])
+  })
+
+  it('종목 비교는 종목 목록과 금액을 채운다', () => {
+    const settings = settingsFromRecommendation(rec({ mode: 'SYMBOL_COMPARISON', symbols: ['AAPL', 'MSFT'], amount: 500 }))
+
+    expect(settings?.modes['compare-symbols']).toEqual({ symbols: ['AAPL', 'MSFT'], investment: '500' })
+  })
+
+  it('전략 비교는 전략 칩을 비우지 않고 화면 기본 전략을 쓴다', () => {
+    const settings = settingsFromRecommendation(rec({ mode: 'STRATEGY_COMPARISON', symbols: ['AAPL'] }))
+
+    expect(settings?.modes['compare-strategies']).not.toHaveProperty('chips')
+  })
+
+  it('거절이면 설정이 없다', () => {
+    expect(settingsFromRecommendation(rec({ mode: null, rejected: '전략을 말해 주세요' }))).toBeNull()
+  })
+})
+
+describe('describeRecommendation', () => {
+  it('모드 · 종목 · 기간 · 금액을 한 줄씩, 말하지 않은 값은 화면 기본값이라고 보인다', () => {
+    expect(describeRecommendation(rec({ mode: 'DCA', symbols: ['AAPL'], start_date: '2021-10-16', amount: 1000000 }))).toEqual([
+      '모드: 적립식',
+      '종목: AAPL',
+      '기간: 2021-10-16 ~ 화면 기본값',
+      '금액: ₩1,000,000',
+    ])
+    expect(describeRecommendation(rec({ mode: 'SIMPLE' }))).toEqual([
+      '모드: 단순', '종목: 화면 기본값', '기간: 화면 기본값', '금액: 화면 기본값',
+    ])
+  })
+})

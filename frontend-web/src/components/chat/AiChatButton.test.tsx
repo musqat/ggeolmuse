@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { MemoryRouter } from 'react-router-dom'
+import { MemoryRouter, useLocation } from 'react-router-dom'
 import { useAuth } from '../../hooks/useAuth'
 import { useAiChat } from '../../hooks/useAiChat'
 import { AuthModalProvider } from '../../contexts/AuthModalContext'
@@ -10,8 +10,19 @@ import AiChatButton from './AiChatButton'
 vi.mock('../../hooks/useAuth', () => ({ useAuth: vi.fn() }))
 vi.mock('../../hooks/useAiChat', () => ({ useAiChat: vi.fn() }))
 vi.mock('./AiChatModal', () => ({
-  default: ({ onRequireLogin }: { onRequireLogin: () => void }) => <button onClick={onRequireLogin}>로그인 요구</button>,
+  default: ({ onRequireLogin, onRunSettings }: { onRequireLogin: () => void; onRunSettings: (settings: object) => void }) => (
+    <>
+      <button onClick={onRequireLogin}>로그인 요구</button>
+      <button onClick={() => onRunSettings({ v: 1, mode: 'dca' })}>설정 돌려 보기</button>
+    </>
+  ),
 }))
+
+// 지금 주소와 넘긴 상태
+function Where() {
+  const location = useLocation()
+  return <p>{`${location.pathname} ${JSON.stringify(location.state)}`}</p>
+}
 
 let closeChat: ReturnType<typeof vi.fn>
 
@@ -41,5 +52,22 @@ describe('AiChatButton', () => {
 
     expect(await screen.findByLabelText('닉네임')).toBeInTheDocument()
     expect(closeChat).toHaveBeenCalled()
+  })
+
+  it('추천 설정으로 돌려 보기를 누르면 창을 닫고 그 설정을 들고 백테스트 화면으로 간다', async () => {
+    const user = userEvent.setup()
+    render(
+      <MemoryRouter initialEntries={['/stocks']}>
+        <AuthModalProvider>
+          <AiChatButton />
+          <Where />
+        </AuthModalProvider>
+      </MemoryRouter>
+    )
+
+    await user.click(screen.getByRole('button', { name: '설정 돌려 보기' }))
+
+    expect(closeChat).toHaveBeenCalled()
+    expect(screen.getByText('/backtest {"settings":{"v":1,"mode":"dca"},"from":"recommend"}')).toBeInTheDocument()
   })
 })
