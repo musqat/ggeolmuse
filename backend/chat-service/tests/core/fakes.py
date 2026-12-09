@@ -14,6 +14,7 @@ from app.core.models import (
     FxRate,
     MarketUnavailable,
     Quote,
+    RecommendDialog,
     Turn,
 )
 
@@ -210,3 +211,22 @@ class MemoryWishes:
 
     async def top(self, days, limit):
         return sorted(self.counts.items(), key=lambda item: (-item[1], item[0]))[:limit]
+
+
+class MemoryDialogs:
+    def __init__(self):
+        self.rows: dict[tuple[str, str], RecommendDialog] = {}
+
+    async def create(self, user_id, symbols):
+        dialog = RecommendDialog(id=str(uuid.uuid4()), user_id=user_id, symbols=symbols)
+        self.rows[(user_id, dialog.id)] = dialog
+        return dialog
+
+    async def load(self, user_id, dialog_id):
+        return self.rows.get((user_id, dialog_id))
+
+    async def save(self, dialog):
+        self.rows[(dialog.user_id, dialog.id)] = dialog
+
+    async def delete(self, dialog):
+        self.rows.pop((dialog.user_id, dialog.id), None)

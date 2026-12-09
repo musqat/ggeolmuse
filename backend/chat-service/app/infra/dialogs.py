@@ -1,0 +1,58 @@
+"""Redis 백테스트 추천 대화 저장(키에 사용자가 들어 있어 다른 사용자의 대화는 못 읽음)"""
+from __future__ import annotations
+
+import json
+import uuid
+from dataclasses import asdict
+from datetime import date
+
+from app.core.models import RecommendDialog
+
+
+def _key(user_id: str, dialog_id: str) -> str:
+    return f"aichat:rec:{user_id}:{dialog_id}"
+
+
+def _is_uuid(value: str) -> bool:
+    try:
+        uuid.UUID(value)
+    except ValueError:
+        return False
+    return True
+
+
+def _day(value: str | None) -> date | None:
+    return date.fromisoformat(value) if value else None
+
+
+class RedisDialogStore:
+    def __init__(self, redis, ttl_seconds: int):
+        self._redis = redis
+        self._ttl = ttl_seconds
+
+    async def create(self, user_id: str, symbols: tuple[str, ...]) -> RecommendDialog:
+        dialog = RecommendDialog(id=str(uuid.uuid4()), user_id=user_id, symbols=symbols)
+        await self.save(dialog)
+        return dialog
+
+    async def load(self, user_id: str, dialog_id: str) -> RecommendDialog | None:
+        if not _is_uuid(dialog_id):
+            return None
+        raw = await self._redis.get(_key(user_id, dialog_id))
+        if raw is None:
+            return None
+        data = json.loads(raw)
+        return RecommendDialog(id=dialog_id, user_id=user_id, mode=data["mode"], symbols=tuple(data["symbols"]),
+                               start=_day(data["start"]), end=_day(data["end"]), amount=data["amount"],
+                               note=data["note"], calls=data["calls"], last_ask=data["last_ask"])
+
+    async def save(self, dialog: RecommendDialog) -> None:
+        """칸 전체를 한 값으로 쓰고 수명 다시 설정"""
+        data = asdict(dialog)
+        del data["id"], data["user_id"]
+        data["start"] = dialog.start.isoformat() if dialog.start else None
+        data["end"] = dialog.end.isoformat() if dialog.end else None
+        await self._redis.set(_key(dialog.user_id, dialog.id), json.dumps(data, ensure_ascii=False), ex=self._ttl)
+
+    async def delete(self, dialog: RecommendDialog) -> None:
+        await self._redis.delete(_key(dialog.user_id, dialog.id))

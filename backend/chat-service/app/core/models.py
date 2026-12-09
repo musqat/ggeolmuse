@@ -74,6 +74,21 @@ class Conversation:
         return self.turns[-1] if self.turns else None
 
 
+@dataclass(frozen=True)
+class RecommendDialog:
+    """백테스트 추천 대화 하나(지금까지 채운 칸 · 모델 호출 수 · 직전 되물음)"""
+    id: str
+    user_id: str
+    mode: str | None = None
+    symbols: tuple[str, ...] = ()
+    start: date | None = None
+    end: date | None = None
+    amount: float | None = None
+    note: str | None = None
+    calls: int = 0
+    last_ask: str | None = None
+
+
 class SymbolNotFound(Exception):
     """형식이 틀렸거나, 시세가 없거나, 상장폐지된 종목"""
 

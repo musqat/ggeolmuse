@@ -4,7 +4,7 @@ from __future__ import annotations
 from datetime import date
 from typing import Protocol
 
-from app.core.models import Bar, Completion, Conversation, Dividend, FxRate, Quote, Turn
+from app.core.models import Bar, Completion, Conversation, Dividend, FxRate, Quote, RecommendDialog, Turn
 
 
 class MarketData(Protocol):
@@ -31,6 +31,16 @@ class ConversationStore(Protocol):
     async def load(self, user_id: str, conversation_id: str) -> Conversation | None: ...
 
     async def append(self, conversation: Conversation, turn: Turn) -> None: ...
+
+
+class DialogStore(Protocol):
+    async def create(self, user_id: str, symbols: tuple[str, ...]) -> RecommendDialog: ...
+
+    async def load(self, user_id: str, dialog_id: str) -> RecommendDialog | None: ...
+
+    async def save(self, dialog: RecommendDialog) -> None: ...
+
+    async def delete(self, dialog: RecommendDialog) -> None: ...
 
 
 class Quota(Protocol):

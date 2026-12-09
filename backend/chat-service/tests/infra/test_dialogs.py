@@ -1,0 +1,47 @@
+from dataclasses import replace
+from datetime import date
+
+from app.infra.dialogs import RedisDialogStore
+
+TTL = 3600
+
+
+async def test_create_then_load_round_trips_fields(fake_redis):
+    store = RedisDialogStore(fake_redis, ttl_seconds=TTL)
+    dialog = await store.create("u1", ("TSLA",))
+    changed = replace(dialog, mode="DCA", start=date(2020, 1, 1), end=None, amount=1_000_000.0,
+                      note="배당주 고르기는 없어요", calls=2, last_ask="어떤 종목으로 해 볼까요? (예: 애플, AAPL)")
+    await store.save(changed)
+
+    assert dialog.symbols == ("TSLA",) and dialog.calls == 0
+    assert await store.load("u1", dialog.id) == changed
+
+
+async def test_other_user_cannot_load(fake_redis):
+    store = RedisDialogStore(fake_redis, ttl_seconds=TTL)
+    dialog = await store.create("u1", ())
+
+    assert await store.load("u2", dialog.id) is None
+
+
+async def test_bad_id_is_none(fake_redis):
+    assert await RedisDialogStore(fake_redis, ttl_seconds=TTL).load("u1", "not-a-uuid") is None
+
+
+async def test_delete_removes(fake_redis):
+    store = RedisDialogStore(fake_redis, ttl_seconds=TTL)
+    dialog = await store.create("u1", ())
+    await store.delete(dialog)
+
+    assert await store.load("u1", dialog.id) is None
+
+
+async def test_ttl_is_set_on_create_and_save(fake_redis):
+    store = RedisDialogStore(fake_redis, ttl_seconds=TTL)
+    dialog = await store.create("u1", ())
+    key = f"aichat:rec:u1:{dialog.id}"
+    assert 0 < await fake_redis.ttl(key) <= TTL
+
+    await fake_redis.persist(key)
+    await store.save(replace(dialog, calls=1))
+    assert 0 < await fake_redis.ttl(key) <= TTL
