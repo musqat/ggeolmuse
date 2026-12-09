@@ -222,20 +222,21 @@ class RecommendService:
         found, tokens = await self._recommender.recommend(message, dialog)
         merged = replace(_merge(dialog, found) if found else dialog, calls=dialog.calls + 1)
         ask = _ask(merged)
+        mode = merged.mode
         if ask is not None and merged.calls < MAX_CALLS:
             await self._dialogs.save(replace(merged, last_ask=ask))
             return await self._step(merged, ask=ask, tokens=tokens)
-        if ask is not None:
+        if ask is not None or mode is None:
             await self._dialogs.delete(merged)
-            return await self._step(merged, rejected=REJECTED if merged.mode is None else NO_SYMBOL, tokens=tokens)
+            return await self._step(merged, rejected=REJECTED if mode is None else NO_SYMBOL, tokens=tokens)
         if await self._quota.try_acquire(user_id) is None:
             await self._dialogs.save(merged)
             raise QuotaExceeded(user_id)
-        symbols = merged.symbols if merged.mode in MULTI_SYMBOL_MODES else merged.symbols[:1]
-        recommendation = Recommendation(mode=merged.mode, symbols=symbols, start=merged.start, end=merged.end,
+        symbols = merged.symbols if mode in MULTI_SYMBOL_MODES else merged.symbols[:1]
+        recommendation = Recommendation(mode=mode, symbols=symbols, start=merged.start, end=merged.end,
                                         amount=merged.amount, note=merged.note)
         await self._dialogs.delete(merged)
-        await self._record(wish_summary(merged.mode, merged.note))
+        await self._record(wish_summary(mode, merged.note))
         return await self._step(merged, recommendation=recommendation, tokens=tokens)
 
     async def _step(self, dialog: RecommendDialog, *, tokens: int, ask: str | None = None,
