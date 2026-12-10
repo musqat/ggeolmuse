@@ -14,7 +14,7 @@ import { DEFAULTS as STRATEGY_COMPARISON } from '../backtest/modes/strategyCompa
 
 // AI 백테스트 추천 → 백테스트 화면 설정(기록 불러오기와 같은 변환, 말하지 않은 값은 화면 기본값)
 
-const MODE_LABELS: Record<BacktestHistoryMode, string> = {
+export const MODE_LABELS: Record<BacktestHistoryMode, string> = {
   SIMPLE: '단순',
   DCA: '적립식',
   CONDITIONAL_PURCHASE: '조건부',
