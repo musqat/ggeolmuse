@@ -10,7 +10,7 @@ from datetime import date
 
 from app.core.chat_service import SYMBOL_PATTERN
 from app.core.models import DialogNotFound, QuotaExceeded, RecommendDialog
-from app.core.ports import DialogStore, LanguageModel, Quota, WishStore
+from app.core.ports import DialogStore, LanguageModel, Quota, StatStore
 
 log = logging.getLogger(__name__)
 
@@ -30,7 +30,6 @@ MULTI_SYMBOL_MODES = ("PORTFOLIO", "SYMBOL_COMPARISON")
 MAX_SYMBOLS = 10
 MAX_AMOUNT = 1e12
 NOTE_CHARS = 120
-BEYOND_MODES = "지금 모드로 안 되는 요청"
 # 지금 모드로 안 되는 부분의 분류(모델이 하나 고름, 목록 밖이면 OTHER)
 BEYOND = {
     "INDICATOR": "보조지표 조건(RSI 등)",
@@ -71,11 +70,6 @@ class DialogStep:
     rejected: str | None  # 상한까지 방식 · 종목을 못 채워 끝남
     remaining: int
     tokens: int
-
-
-def wish_summary(mode: str, note: str | None) -> str:
-    """원하는 전략 요약(모드 설명과 지금 모드로 안 되는 요청인지만, 요청 글은 안 씀)"""
-    return f"{MODES[mode]} · {BEYOND_MODES}" if note else MODES[mode]
 
 
 def _line(value: object, limit: int) -> str | None:
@@ -220,10 +214,10 @@ def _ask(dialog: RecommendDialog) -> str | None:
 
 
 class RecommendService:
-    def __init__(self, recommender: Recommender, quota: Quota, wishes: WishStore, dialogs: DialogStore):
+    def __init__(self, recommender: Recommender, quota: Quota, stats: StatStore, dialogs: DialogStore):
         self._recommender = recommender
         self._quota = quota
-        self._wishes = wishes
+        self._stats = stats
         self._dialogs = dialogs
 
     async def start(self, user_id: str, symbol: str | None) -> DialogStep:
@@ -258,7 +252,7 @@ class RecommendService:
         recommendation = Recommendation(mode=mode, symbols=symbols, start=merged.start, end=merged.end,
                                         amount=merged.amount, note=merged.note, beyond=merged.beyond)
         await self._dialogs.delete(merged)
-        await self._record(wish_summary(mode, merged.note))
+        await self._record(mode, merged.beyond)
         return await self._step(merged, recommendation=recommendation, tokens=tokens)
 
     async def _step(self, dialog: RecommendDialog, *, tokens: int, ask: str | None = None,
@@ -266,9 +260,10 @@ class RecommendService:
         return DialogStep(dialog_id=dialog.id, ask=ask, recommendation=recommendation, rejected=rejected,
                           remaining=await self._quota.remaining(dialog.user_id), tokens=tokens)
 
-    async def _record(self, summary: str) -> None:
-        """원하는 전략 요약 한 줄 남기기(실패하면 기록만 하고 추천은 그대로)"""
+    async def _record(self, mode: str, beyond: str | None) -> None:
+        """추천한 모드와 안 되는 분류를 하루 통계에 셈(실패하면 기록만 하고 추천은 그대로)"""
+        items = [("mode", mode)] + ([("beyond", beyond)] if beyond else [])
         try:
-            await self._wishes.record(summary)
+            await self._stats.record(items)
         except Exception:
-            log.exception("원하는 전략 기록 실패")
+            log.exception("추천 통계 기록 실패")

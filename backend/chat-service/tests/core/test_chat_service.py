@@ -20,7 +20,7 @@ from app.core.models import (
 )
 from app.core.router import Router
 from app.core.tools.market import MarketTools
-from tests.core.fakes import TODAY, FakeMarket, FakeModel, MemoryQuota, MemoryStore, StubSkill
+from tests.core.fakes import TODAY, FakeMarket, FakeModel, MemoryQuota, MemoryStats, MemoryStore, StubSkill
 
 
 class Env:
@@ -30,12 +30,14 @@ class Env:
         self.store = MemoryStore()
         self.quota = MemoryQuota(limit=5, reject_limit=reject_limit, start_limit=start_limit)
         self.skill = skill or StubSkill("indicators")
+        self.stats = MemoryStats()
         self.service = ChatService(
             tools=MarketTools(self.market, today=lambda: TODAY),
             store=self.store,
             quota=self.quota,
             router=Router(self.model, [self.skill]),
             answerer=Answerer(self.model, history_turns=3),
+            stats=self.stats,
         )
 
     async def conversation_id(self, user_id="u1"):
@@ -50,6 +52,24 @@ async def test_start_creates_conversation_without_using_quota():
     assert result.conversation.name == "Apple Inc."
     assert result.remaining == 5
     assert env.model.chosen == [] and env.model.answered == []
+
+
+async def test_start_counts_asked_symbol_once_per_conversation():
+    env = Env()
+    await env.service.start("u1", " aapl ")
+    await env.service.start("u2", "AAPL")
+    with pytest.raises(SymbolNotFound):
+        await env.service.start("u1", "BRK/B")
+
+    assert env.stats.counts == {("symbol", "AAPL"): 2}
+
+
+async def test_start_still_works_when_counting_fails():
+    env = Env()
+    env.stats.error = RuntimeError("db down")
+    result = await env.service.start("u1", "AAPL")
+
+    assert result.conversation.symbol == "AAPL"
 
 
 async def test_start_over_daily_cap_is_quota_exceeded_without_market_call():

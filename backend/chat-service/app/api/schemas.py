@@ -68,11 +68,17 @@ class AskResponse(BaseModel):
     rejected: str | None  # off_topic · advice · prediction · other_symbol · insufficient_data
 
 
-class Wish(BaseModel):
-    summary: str
+class Ranked(BaseModel):
+    key: str  # 종목 기호 · 모드 · 분류 키
+    label: str  # 화면에 보이는 이름(종목은 기호 그대로)
     count: int
 
 
-class WishesResponse(BaseModel):
+class ChatStatsResponse(BaseModel):
     days: int
-    wishes: list[Wish]  # 많이 원한 순
+    conversations: int  # 종목 대화 수
+    recommendations: int  # 조건을 다 채운 전략 추천 수
+    beyond_requests: int  # 그 가운데 지금 모드로 안 되는 부분이 있던 수
+    symbols: list[Ranked]  # 물어본 종목, 많은 순
+    modes: list[Ranked]  # 추천한 전략(있는 모드), 많은 순
+    beyond: list[Ranked]  # 원하는데 없는 전략 분류, 많은 순

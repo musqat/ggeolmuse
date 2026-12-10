@@ -6,7 +6,7 @@ from fastapi.testclient import TestClient
 
 from app.api.auth import current_user_id
 from app.api.chat import fingerprint
-from app.api.deps import get_chat_service, get_recommend_service, get_wish_store
+from app.api.deps import get_chat_service, get_recommend_service, get_stat_store
 from app.core.answerer import Answerer
 from app.core.chat_service import ChatService
 from app.core.messages import DISCLAIMER
@@ -21,8 +21,8 @@ from tests.core.fakes import (
     FakeModel,
     MemoryDialogs,
     MemoryQuota,
+    MemoryStats,
     MemoryStore,
-    MemoryWishes,
     StubSkill,
 )
 
@@ -33,15 +33,16 @@ class Env:
         self.model = FakeModel()
         self.quota = MemoryQuota()
         self.skill = StubSkill("indicators")
+        self.stats = MemoryStats()
         self.service = ChatService(
             tools=MarketTools(self.market, today=lambda: TODAY),
             store=MemoryStore(),
             quota=self.quota,
             router=Router(self.model, [self.skill]),
             answerer=Answerer(self.model, history_turns=3),
+            stats=self.stats,
         )
-        self.wishes = MemoryWishes()
-        self.recommend = RecommendService(Recommender(self.model, today=lambda: TODAY), self.quota, self.wishes,
+        self.recommend = RecommendService(Recommender(self.model, today=lambda: TODAY), self.quota, self.stats,
                                           MemoryDialogs())
         self.client = TestClient(app)
 
@@ -58,7 +59,7 @@ def env():
     app.dependency_overrides[current_user_id] = lambda: "user-1"
     app.dependency_overrides[get_chat_service] = lambda: env.service
     app.dependency_overrides[get_recommend_service] = lambda: env.recommend
-    app.dependency_overrides[get_wish_store] = lambda: env.wishes
+    app.dependency_overrides[get_stat_store] = lambda: env.stats
     yield env
     app.dependency_overrides.clear()
 
@@ -289,25 +290,41 @@ def _as(claims):
     return {"Authorization": "Bearer t"}
 
 
-def test_admin_sees_most_wanted_first(env):
-    env.wishes.counts = {"매달 적립식": 3, "하락 때 추가 매수": 5}
+def test_admin_sees_totals_and_rankings_with_labels(env):
+    env.stats.counts = {("symbol", "AAPL"): 3, ("symbol", "NVDA"): 5, ("mode", "DCA"): 2,
+                        ("mode", "CONDITIONAL_PURCHASE"): 1, ("beyond", "INDICATOR"): 1}
     try:
-        res = env.client.get("/api/admin/chat/wishes", headers=_as(ADMIN))
+        res = env.client.get("/api/admin/chat/stats?days=30", headers=_as(ADMIN))
     finally:
         del app.state.verify_token
 
     assert res.status_code == 200
-    assert res.json() == {"days": 90, "wishes": [{"summary": "하락 때 추가 매수", "count": 5},
-                                                 {"summary": "매달 적립식", "count": 3}]}
+    assert res.json() == {
+        "days": 30, "conversations": 8, "recommendations": 3, "beyond_requests": 1,
+        "symbols": [{"key": "NVDA", "label": "NVDA", "count": 5}, {"key": "AAPL", "label": "AAPL", "count": 3}],
+        "modes": [{"key": "DCA", "label": "정해진 주기로 나눠 사기(적립식)", "count": 2},
+                  {"key": "CONDITIONAL_PURCHASE", "label": "정한 만큼 떨어지거나 오를 때마다 사기", "count": 1}],
+        "beyond": [{"key": "INDICATOR", "label": "보조지표 조건(RSI 등)", "count": 1}],
+    }
 
 
-def test_wishes_store_down_is_503(env):
-    async def down(days, limit):
+def test_empty_stats_are_zero(env):
+    try:
+        res = env.client.get("/api/admin/chat/stats", headers=_as(ADMIN))
+    finally:
+        del app.state.verify_token
+
+    assert res.json() == {"days": 90, "conversations": 0, "recommendations": 0, "beyond_requests": 0,
+                          "symbols": [], "modes": [], "beyond": []}
+
+
+def test_stats_store_down_is_503(env):
+    async def down(days):
         raise StoreUnavailable("ConnectionRefusedError")
 
-    env.wishes.top = down
+    env.stats.totals = down
     try:
-        res = env.client.get("/api/admin/chat/wishes", headers=_as(ADMIN))
+        res = env.client.get("/api/admin/chat/stats", headers=_as(ADMIN))
     finally:
         del app.state.verify_token
 
@@ -316,10 +333,10 @@ def test_wishes_store_down_is_503(env):
 
 @pytest.mark.parametrize("claims, status", [({"sub": "u1", "realm_access": {"roles": ["user"]}}, 403),
                                             ({"sub": "u1"}, 403)])
-def test_wishes_are_admin_only(env, claims, status):
+def test_stats_are_admin_only(env, claims, status):
     try:
-        res = env.client.get("/api/admin/chat/wishes", headers=_as(claims))
-        no_token = env.client.get("/api/admin/chat/wishes")
+        res = env.client.get("/api/admin/chat/stats", headers=_as(claims))
+        no_token = env.client.get("/api/admin/chat/stats")
     finally:
         del app.state.verify_token
 
@@ -327,10 +344,10 @@ def test_wishes_are_admin_only(env, claims, status):
     assert no_token.status_code == 401
 
 
-@pytest.mark.parametrize("query", ["days=0", "days=91", "limit=0", "limit=201"])
-def test_wishes_query_is_bounded(env, query):
+@pytest.mark.parametrize("query", ["days=0", "days=91"])
+def test_stats_days_are_bounded(env, query):
     try:
-        res = env.client.get(f"/api/admin/chat/wishes?{query}", headers=_as(ADMIN))
+        res = env.client.get(f"/api/admin/chat/stats?{query}", headers=_as(ADMIN))
     finally:
         del app.state.verify_token
     assert res.status_code == 400
