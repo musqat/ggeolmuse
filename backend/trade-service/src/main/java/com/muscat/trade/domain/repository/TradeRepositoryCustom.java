@@ -1,6 +1,7 @@
 package com.muscat.trade.domain.repository;
 
 import com.muscat.trade.common.enums.type.TradeStatus;
+import com.muscat.trade.domain.dto.SymbolTradeCount;
 import com.muscat.trade.domain.dto.TradePosition;
 import com.muscat.trade.domain.entity.Trade;
 
@@ -15,6 +16,9 @@ public interface TradeRepositoryCustom {
 
   // 그 상태의 체결이 있는 사용자 · 계좌 · 종목 자리
   List<TradePosition> findDistinctPositions(TradeStatus status);
+
+  // 그 시각 이후 한 상태의 종목별 체결 수(많은 순, 같으면 종목 순, 앞에서 limit 개)
+  List<SymbolTradeCount> countBySymbolSince(TradeStatus status, LocalDateTime from, int limit);
 
   // 종목마다 모든 상태 체결 가운데 가장 이른 거래일
   Map<String, LocalDate> findFirstTradeDateBySymbol();

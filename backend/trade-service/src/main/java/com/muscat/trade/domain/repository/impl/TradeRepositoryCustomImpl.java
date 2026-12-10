@@ -2,6 +2,7 @@ package com.muscat.trade.domain.repository.impl;
 
 import com.muscat.trade.common.enums.type.TradeStatus;
 import com.muscat.trade.common.enums.type.TradeType;
+import com.muscat.trade.domain.dto.SymbolTradeCount;
 import com.muscat.trade.domain.dto.TradePosition;
 import com.muscat.trade.domain.entity.QTrade;
 import com.muscat.trade.domain.entity.Trade;
@@ -40,6 +41,19 @@ public class TradeRepositoryCustomImpl implements TradeRepositoryCustom {
       .distinct()
       .from(trade)
       .where(trade.status.eq(status))
+      .fetch();
+  }
+
+  @Override
+  public List<SymbolTradeCount> countBySymbolSince(TradeStatus status, LocalDateTime from, int limit) {
+    NumberExpression<Long> count = trade.count();
+    return queryFactory
+      .select(Projections.constructor(SymbolTradeCount.class, trade.symbol, count))
+      .from(trade)
+      .where(trade.status.eq(status), trade.executedAt.goe(from))
+      .groupBy(trade.symbol)
+      .orderBy(count.desc(), trade.symbol.asc())
+      .limit(limit)
       .fetch();
   }
 

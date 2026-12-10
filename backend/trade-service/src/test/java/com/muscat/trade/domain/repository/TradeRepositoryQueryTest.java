@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.muscat.jpatest.TradePostgresJpaTest;
 import com.muscat.trade.common.enums.type.TradeStatus;
 import com.muscat.trade.common.enums.type.TradeType;
+import com.muscat.trade.domain.dto.SymbolTradeCount;
 import com.muscat.trade.domain.dto.TradePosition;
 import com.muscat.trade.domain.entity.Trade;
 import java.math.BigDecimal;
@@ -81,6 +82,25 @@ class TradeRepositoryQueryTest {
       .extracting(Trade::getId).containsExactly(stale.getId());
     assertThat(tradeRepository.findTop100ByTradeTypeAndStatusAndEventPublishedAtBeforeOrderByIdAsc(
       TradeType.BUY, TradeStatus.PENDING, publishedAt.minusMinutes(5))).isEmpty();
+  }
+
+  @Test
+  @DisplayName("관리자 통계는 기준 시각 이후 완료 체결만 종목별로 많은 순 · 같으면 종목 순으로 센다")
+  void adminStats_CompletedSinceBySymbol() {
+    LocalDate day = LocalDate.of(2026, 12, 9);
+    save(USER, 10L, "TSLA", TradeType.BUY, "1", "10", day, 9);
+    save(OTHER_USER, 20L, "TSLA", TradeType.SELL, "1", "10", day, 10);
+    save(USER, 10L, "AAPL", TradeType.BUY, "1", "10", day, 11);
+    save(USER, 10L, "MSFT", TradeType.BUY, "1", "10", day, 12);
+    save(USER, 10L, "NVDA", TradeType.BUY, "1", "10", day, 13, TradeStatus.CANCELLED);
+    save(USER, 10L, "NVDA", TradeType.BUY, "1", "10", day, 14, TradeStatus.PENDING);
+    save(USER, 10L, "OLD", TradeType.BUY, "1", "10", day.minusDays(1), 23);
+    entityManager.flush();
+    LocalDateTime from = day.atStartOfDay();
+
+    assertThat(tradeRepository.countByStatusAndExecutedAtGreaterThanEqual(TradeStatus.COMPLETED, from)).isEqualTo(4);
+    assertThat(tradeRepository.countBySymbolSince(TradeStatus.COMPLETED, from, 2))
+      .containsExactly(new SymbolTradeCount("TSLA", 2), new SymbolTradeCount("AAPL", 1));
   }
 
   @Test
