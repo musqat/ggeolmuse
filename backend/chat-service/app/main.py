@@ -4,6 +4,7 @@ from __future__ import annotations
 import logging
 from contextlib import asynccontextmanager
 
+import asyncpg
 import httpx
 import redis.asyncio as aioredis
 from fastapi import FastAPI
@@ -29,7 +30,7 @@ from app.infra.metrics import MetricsMiddleware, RequestMetrics
 from app.infra.quota import RateLimiter
 from app.infra.service_token import ServiceTokenAuth
 from app.infra.tracing import instrument_app, instrument_client, provider_from_env
-from app.infra.wishes import RedisWishStore
+from app.infra.wishes import PostgresWishStore, pg_dsn
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
 
@@ -37,6 +38,15 @@ logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name
 def build_openai(config: Settings) -> AsyncOpenAI:
     """OpenAI 비동기 클라이언트(재시도 없이 호출마다 시간 제한만)"""
     return AsyncOpenAI(api_key=config.openai_api_key, max_retries=0)
+
+
+async def build_db_pool(config: Settings) -> asyncpg.Pool | None:
+    """chat DB 풀(연결은 처음 쓸 때 맺음, 연결 정보가 없으면 None)"""
+    if not config.db_url_chat:
+        return None
+    return await asyncpg.create_pool(pg_dsn(config.db_url_chat), user=config.db_username_chat or None,
+                                     password=config.db_password_chat or None, min_size=0, max_size=2,
+                                     timeout=config.db_timeout_seconds, command_timeout=config.db_timeout_seconds)
 
 
 def build_redis(config: Settings) -> aioredis.Redis:
@@ -90,7 +100,7 @@ def build_chat_service(config: Settings, redis, http: httpx.AsyncClient, openai:
     )
 
 
-def build_recommend_service(config: Settings, redis, openai: AsyncOpenAI, wishes: RedisWishStore) -> RecommendService:
+def build_recommend_service(config: Settings, redis, openai: AsyncOpenAI, wishes: PostgresWishStore) -> RecommendService:
     """백테스트 추천 대화(작은 모델 하나, 질문과 같은 하루 한도 · 대화 시작 한도, 대화는 질문 대화와 같은 수명)"""
     model = ChatModel(
         openai,
@@ -119,12 +129,15 @@ async def lifespan(app: FastAPI):
     openai = build_openai(settings)
     app.state.verify_token = build_verifier(settings)
     app.state.chat_service = build_chat_service(settings, redis, http, openai)
-    app.state.wish_store = RedisWishStore(redis)
+    db = await build_db_pool(settings)
+    app.state.wish_store = PostgresWishStore(db)
     app.state.recommend_service = build_recommend_service(settings, redis, openai, app.state.wish_store)
     yield
     await http.aclose()
     await token_http.aclose()
     await redis.aclose()
+    if db is not None:
+        await db.close()
     await openai.close()
     if tracer_provider:
         tracer_provider.shutdown()

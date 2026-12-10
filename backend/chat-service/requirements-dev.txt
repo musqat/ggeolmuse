@@ -7,3 +7,4 @@ respx==0.23.1
 coverage==7.17.5
 ruff==0.17.6
 mypy==2.4.1
+testcontainers[postgres]==4.15.0

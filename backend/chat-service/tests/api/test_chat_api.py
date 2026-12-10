@@ -10,7 +10,7 @@ from app.api.deps import get_chat_service, get_recommend_service, get_wish_store
 from app.core.answerer import Answerer
 from app.core.chat_service import ChatService
 from app.core.messages import DISCLAIMER
-from app.core.models import AiUnavailable, MarketUnavailable
+from app.core.models import AiUnavailable, MarketUnavailable, StoreUnavailable
 from app.core.recommend import ASK_START, ASK_SYMBOL, REJECTED, Recommender, RecommendService
 from app.core.router import Router
 from app.core.tools.market import MarketTools
@@ -299,6 +299,19 @@ def test_admin_sees_most_wanted_first(env):
     assert res.status_code == 200
     assert res.json() == {"days": 90, "wishes": [{"summary": "하락 때 추가 매수", "count": 5},
                                                  {"summary": "매달 적립식", "count": 3}]}
+
+
+def test_wishes_store_down_is_503(env):
+    async def down(days, limit):
+        raise StoreUnavailable("ConnectionRefusedError")
+
+    env.wishes.top = down
+    try:
+        res = env.client.get("/api/admin/chat/wishes", headers=_as(ADMIN))
+    finally:
+        del app.state.verify_token
+
+    assert (res.status_code, res.json()["errorCode"]) == (503, "STORE_UNAVAILABLE")
 
 
 @pytest.mark.parametrize("claims, status", [({"sub": "u1", "realm_access": {"roles": ["user"]}}, 403),

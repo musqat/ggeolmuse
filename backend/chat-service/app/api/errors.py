@@ -19,6 +19,7 @@ from app.core.models import (
     DialogNotFound,
     MarketUnavailable,
     QuotaExceeded,
+    StoreUnavailable,
     SymbolNotFound,
 )
 
@@ -45,6 +46,7 @@ ERROR_CODES: dict[type[Exception], tuple[int, str]] = {
     AuthUnavailable: (503, "AUTH_UNAVAILABLE"),
     MarketUnavailable: (503, "MARKET_UNAVAILABLE"),
     AiUnavailable: (503, "AI_UNAVAILABLE"),
+    StoreUnavailable: (503, "STORE_UNAVAILABLE"),
     # Redis 연결 실패 · 시간 초과(한도를 못 세므로 막음)
     redis.exceptions.ConnectionError: (503, "STORE_UNAVAILABLE"),
     redis.exceptions.TimeoutError: (503, "STORE_UNAVAILABLE"),
