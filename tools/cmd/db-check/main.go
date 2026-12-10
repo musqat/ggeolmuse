@@ -39,6 +39,7 @@ var databases = map[string]struct{ key, name string }{
 	"trade":    {"DB_URL_TRADE", ""},
 	"market":   {"DB_URL_MARKET", ""},
 	"backtest": {"DB_URL_BACKTEST", ""},
+	"chat":     {"DB_URL_CHAT", ""},
 	"keycloak": {"DB_URL_USER", "keycloak"},
 }
 

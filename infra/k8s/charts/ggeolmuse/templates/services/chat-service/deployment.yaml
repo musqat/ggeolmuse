@@ -55,6 +55,10 @@ spec:
           {{- include "ggeolmuse.secretRef" (dict "Values" .Values "key" "OPENAI_API_KEY") | nindent 10 }}
         - name: KEYCLOAK_SERVICE_CLIENT_SECRET
           {{- include "ggeolmuse.secretRef" (dict "Values" .Values "key" "KEYCLOAK_SERVICE_CLIENT_SECRET_CHAT") | nindent 10 }}
+        {{- range list "DB_URL_CHAT" "DB_USERNAME_CHAT" "DB_PASSWORD_CHAT" }}
+        - name: {{ . }}
+          {{- include "ggeolmuse.secretRef" (dict "Values" $.Values "key" .) | nindent 10 }}
+        {{- end }}
         {{- end }}
         {{- if .Values.global.otel.enabled }}
         - name: OTEL_SERVICE_NAME

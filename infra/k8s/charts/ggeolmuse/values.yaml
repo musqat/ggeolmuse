@@ -594,6 +594,10 @@ services:
       OPENAI_API_KEY: OPENAI_API_KEY
       REDIS_PASSWORD: REDIS_PASSWORD
       KEYCLOAK_SERVICE_CLIENT_SECRET: KEYCLOAK_SERVICE_CLIENT_SECRET_CHAT
+      # 원하는 전략을 두는 chat DB
+      DB_URL_CHAT: DB_URL_CHAT
+      DB_USERNAME_CHAT: DB_USERNAME_CHAT
+      DB_PASSWORD_CHAT: DB_PASSWORD_CHAT
     # /metrics 수집(ServiceMonitor · monitoring 에서 서비스 포트 접근)
     metrics:
       enabled: false
@@ -729,6 +733,7 @@ dbBackup:
     - DB_URL_TRADE
     - DB_URL_MARKET
     - DB_URL_BACKTEST
+    - DB_URL_CHAT
   extraDatabaseNames:
     - keycloak
   images:

@@ -416,6 +416,21 @@ jobs:
             exit 1
           fi
 
+      # chat-service 가 원하는 전략을 두는 chat DB 연결 값을 받고(운영은 시크릿 파일), 월간 백업이 chat DB 도 덤프하는지
+      - name: chat DB 연결 · 백업
+        run: |
+          chart=infra/k8s/charts/ggeolmuse
+          helm template ggeolmuse "$chart" -f "$chart/values-prod.yaml" --show-only templates/services/chat-service/deployment.yaml > rendered-chat.yaml
+          helm template ggeolmuse "$chart" -f "$chart/values-prod.yaml" --show-only templates/secrets/externalsecret.yaml > rendered-es.yaml
+          helm template ggeolmuse "$chart" -f "$chart/values-prod.yaml" --show-only templates/infrastructure/db-backup.yaml > rendered-backup.yaml
+          bad=0
+          for k in DB_URL_CHAT DB_USERNAME_CHAT DB_PASSWORD_CHAT; do
+            grep -q "path: $k$" rendered-chat.yaml || { echo "::error::chat-service 시크릿 파일에 $k 없음"; bad=1; }
+            grep -q "property: $k$" rendered-es.yaml || { echo "::error::ExternalSecret 에 $k 없음"; bad=1; }
+          done
+          grep -q "DB_URL_CHAT" rendered-backup.yaml || { echo "::error::월간 백업 대상에 DB_URL_CHAT 없음"; bad=1; }
+          exit "$bad"
+
       # 노드 셋이 같이 켜질 때 자바 앱(kafka-ui 포함) 동시 기동을 견디는 기동 검사 허용 시간(10분 이상) 확인
       - name: 멀티 노드 자바 앱 기동 검사 허용 시간
         run: |
