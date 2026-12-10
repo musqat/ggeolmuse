@@ -49,6 +49,9 @@ public interface TradeRepository extends JpaRepository<Trade, Long>, TradeReposi
   @Lock(LockModeType.PESSIMISTIC_WRITE)
   List<Trade> findBySymbolAndTradeDateBeforeOrderByIdAsc(String symbol, LocalDate before);
 
+  // 관리자 통계: 그 시각 이후 한 상태의 체결 수
+  long countByStatusAndExecutedAtGreaterThanEqual(TradeStatus status, LocalDateTime from);
+
   // 계좌 삭제 시 모든 거래 내역 삭제
   void deleteByAccountId(Long accountId);
 
