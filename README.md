@@ -267,7 +267,7 @@ MSK·ElastiCache→파드 내 실행. values 파일만 바꾸면 되돌릴 수 �
 ```
 GitHub Actions          빌드 · 테스트 · Trivy 스캔(PR)
         ↓
-GitHub Actions 릴리스    CI(검사 · E2E) 초록 뒤 PR 에서 체크한 서비스 가운데 바뀐 것만 push, 운영 태그 커밋, 릴리스마다 GitHub Release 하나
+GitHub Actions 릴리스    CI(검사 · E2E) 통과 뒤 PR 에서 체크한 서비스 가운데 바뀐 것만 push, 운영 태그 커밋, 하루에 GitHub Release 하나(최근 다섯 날)
                         (되돌리기는 서비스 · 이전 태그를 골라 같은 봇 커밋으로, 설정 리포만 바뀌면 설정 내기로 설정 커밋만)
         ↓
 ArgoCD (GitOps)         Helm 차트를 추적해 동기화
