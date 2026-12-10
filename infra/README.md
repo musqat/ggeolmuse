@@ -40,7 +40,7 @@ AWS S3 — 월간 DB 덤프
 
 ```
 PR — GitHub Actions: 서비스 빌드 · 테스트 · 커버리지 최소치, 이미지 빌드 → Trivy 스캔, E2E(docker compose)
-    ↓ master 머지 뒤 CI · E2E 초록
+    ↓ master 머지 뒤 CI · E2E 통과
 릴리스 — PR 본문에서 체크한 서비스만 이미지 빌드 → Trivy → Docker Hub(muscathan/*) 푸시,
          릴리스 봇이 values-prod.yaml 의 이미지 태그를 master 에 커밋
     ↓

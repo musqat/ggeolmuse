@@ -266,12 +266,11 @@ func TestReleaseAndWeeklyScansRequireReport(t *testing.T) {
 	mustContain(t, "trivy-image-scan", action, "require-report:", "inputs.require-report")
 }
 
-// 릴리스 한 번에 GitHub Release(태그 · 제목 <날짜>.<순번>, 본문은 운영 버전 전부) 하나를 만드는 잡이 쓰기 권한으로 배포 뒤에 돌고, CI 가 그 권한을 넘김
+// 하루에 GitHub Release(태그 · 제목 <날짜>, 본문은 운영 버전 전부) 하나를 두는 잡이 쓰기 권한으로 배포 뒤에 돌고, CI 가 그 권한을 넘김
 func TestReleasePublishesGitHubRelease(t *testing.T) {
 	release := job(t, workflow(t, "release.yml"), "github-release")
 	mustContain(t, "release.yml github-release", release,
-		"needs: [plan, deploy]", "contents: write", `gh release create "$name"`, `--target "$SHA"`, `--title "$name"`,
-		"ref: ${{ needs.deploy.outputs.commit }}", "git ls-remote --tags origin", `name="$day.$n"`,
+		"needs: [plan, deploy]", "contents: write", "ref: ${{ needs.deploy.outputs.commit }}",
 		"go run ./cmd/release-notes", "values-prod.yaml")
 	if strings.Contains(release, "for s in") {
 		t.Error("release.yml github-release 가 서비스마다 Release 를 만듦")
@@ -373,4 +372,95 @@ func TestManualReleaseForceReachesBothPlans(t *testing.T) {
 		t.Fatal(err)
 	}
 	mustContain(t, "강제 요약", string(got), "(수동 실행 · 강제)")
+}
+
+// 가짜 gh · go: 받은 인자를 로그에 적고, 그날 Release 가 있으면 본문 · 태그 커밋을 줌
+const fakeReleaseTools = `gh() {
+  echo "gh $*" >> "$LOG"
+  case "$1 $2" in
+    "release view") [ -n "$EXISTING" ] && printf '%s' "$EXISTING" || return 1 ;;
+    "api repos/o/r/git/ref/tags/"*) echo "$TAGGED" ;;
+    "release list") printf '%s\n' "$LISTED" ;;
+  esac
+}
+go() { echo "go $*" >> "$LOG"; echo "본문"; }
+`
+
+func runReleaseStep(t *testing.T, step string, env ...string) (string, string) {
+	t.Helper()
+	tmp := t.TempDir()
+	log := filepath.Join(tmp, "log")
+	script := fakeReleaseTools + stepRun(t, workflow(t, "release.yml"), "github-release", step)
+	cmd := exec.Command("bash", "--noprofile", "--norc", "-e", "-o", "pipefail", "-c", script)
+	cmd.Dir = tmp
+	if err := os.Mkdir(filepath.Join(tmp, "tools"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	cmd.Env = append(os.Environ(), append(env, "LOG="+log, "RUNNER_TEMP="+tmp, "GITHUB_REPOSITORY=o/r",
+		"GITHUB_STEP_SUMMARY="+filepath.Join(tmp, "summary"), "PR=612", `SERVICES=["frontend-web"]`)...)
+	if out, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("%s 실행 실패: %v\n%s", step, err, out)
+	}
+	got, _ := os.ReadFile(log)
+	return string(got), tmp
+}
+
+const builtSha = "c383cbc2e0f4a1b2c3d4e5f60718293a4b5c6d7e"
+
+// 그날 첫 릴리스는 날짜 이름으로 만들고, 앞선 본문은 빈 파일로 넘김
+func TestReleaseFirstOfDayCreatesDateRelease(t *testing.T) {
+	log, _ := runReleaseStep(t, "그날 릴리스 만들기 · 덮어쓰기", "SHA="+builtSha, "EXISTING=", "TAGGED=")
+	day := regexp.MustCompile(`gh release create (\d{4}-\d{2}-\d{2}) -R o/r --target ` + builtSha + ` --title (\d{4}-\d{2}-\d{2}) --notes 본문`)
+	m := day.FindStringSubmatch(log)
+	if m == nil || m[1] != m[2] {
+		t.Fatalf("날짜 이름 Release 를 만들지 않음:\n%s", log)
+	}
+	mustContain(t, "release-notes 인자", log, "-previous ")
+	if strings.Contains(log, "release edit") || strings.Contains(log, "-X PATCH") {
+		t.Errorf("첫 릴리스인데 덮어씀:\n%s", log)
+	}
+}
+
+// 같은 날 다음 릴리스는 앞선 본문을 넘기고, 태그를 새 빌드 커밋으로 옮긴 뒤 본문을 바꿈
+func TestReleaseSameDayOverwritesRelease(t *testing.T) {
+	log, tmp := runReleaseStep(t, "그날 릴리스 만들기 · 덮어쓰기", "SHA="+builtSha, "EXISTING=앞선 본문", "TAGGED=608543b5aaaa")
+	mustContain(t, "덮어쓰기", log, "-X PATCH repos/o/r/git/refs/tags/", "-f sha="+builtSha, "-F force=true", "gh release edit ")
+	if strings.Contains(log, "release create") {
+		t.Errorf("같은 날인데 새로 만듦:\n%s", log)
+	}
+	prev, err := os.ReadFile(filepath.Join(tmp, "previous.md"))
+	if err != nil || string(prev) != "앞선 본문" {
+		t.Errorf("앞선 본문을 넘기지 않음: %q %v", prev, err)
+	}
+}
+
+// 같은 빌드로 다시 실행하면 아무것도 바꾸지 않음
+func TestReleaseRerunOfSameBuildDoesNothing(t *testing.T) {
+	log, _ := runReleaseStep(t, "그날 릴리스 만들기 · 덮어쓰기", "SHA="+builtSha, "EXISTING=앞선 본문", "TAGGED="+builtSha)
+	if strings.Contains(log, "release create") || strings.Contains(log, "release edit") || strings.Contains(log, "go ") {
+		t.Errorf("같은 빌드인데 바꿈:\n%s", log)
+	}
+}
+
+// 날짜 이름 Release(옛 날짜.순번 포함)를 만든 순으로 최근 다섯만 남기고 나머지는 태그까지 지움, 다른 이름은 그대로
+func TestReleaseKeepsLatestFive(t *testing.T) {
+	listed := strings.Join([]string{
+		"2026-12-12T01:00:00Z 2026-12-12",
+		"2026-12-11T16:34:06Z 2026-12-11.4",
+		"2026-12-11T16:18:01Z 2026-12-11.3",
+		"2026-12-10T09:00:00Z v1.0.0",
+		"2026-12-11T15:26:44Z 2026-12-11.2",
+		"2026-12-10T02:25:28Z 2026-12-11.1",
+		"2026-12-09T02:25:28Z 2026-12-10.3",
+		"2026-12-08T02:25:28Z 2026-12-08.1",
+	}, "\n")
+	log, _ := runReleaseStep(t, "옛 Release 지우기", "LISTED="+listed)
+	deleted := regexp.MustCompile(`gh release delete (\S+) -R o/r --cleanup-tag --yes`).FindAllStringSubmatch(log, -1)
+	var names []string
+	for _, d := range deleted {
+		names = append(names, d[1])
+	}
+	if want := []string{"2026-12-10.3", "2026-12-08.1"}; !slices.Equal(names, want) {
+		t.Errorf("지운 것 %v, 기대 %v\n%s", names, want, log)
+	}
 }
