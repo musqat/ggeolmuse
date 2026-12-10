@@ -95,6 +95,7 @@ class RecommendDialog:
     end: date | None = None
     amount: float | None = None
     note: str | None = None
+    beyond: str | None = None
     calls: int = 0
     last_ask: str | None = None
 
