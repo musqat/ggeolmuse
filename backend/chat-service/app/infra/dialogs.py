@@ -44,7 +44,8 @@ class RedisDialogStore:
         data = json.loads(raw)
         return RecommendDialog(id=dialog_id, user_id=user_id, mode=data["mode"], symbols=tuple(data["symbols"]),
                                start=_day(data["start"]), end=_day(data["end"]), amount=data["amount"],
-                               note=data["note"], calls=data["calls"], last_ask=data["last_ask"])
+                               note=data["note"], beyond=data.get("beyond"), calls=data["calls"],
+                               last_ask=data["last_ask"])
 
     async def save(self, dialog: RecommendDialog) -> None:
         """칸 전체를 한 값으로 쓰고 수명 다시 설정"""

@@ -199,18 +199,26 @@ class StubSkill:
         return self.evidence
 
 
-class MemoryWishes:
+class MemoryStats:
     def __init__(self):
-        self.counts: dict[str, int] = {}
+        self.counts: dict[tuple[str, str], int] = {}
         self.error: Exception | None = None
 
-    async def record(self, summary):
+    async def record(self, items):
         if self.error:
             raise self.error
-        self.counts[summary] = self.counts.get(summary, 0) + 1
+        for item in items:
+            self.counts[item] = self.counts.get(item, 0) + 1
 
-    async def top(self, days, limit):
-        return sorted(self.counts.items(), key=lambda item: (-item[1], item[0]))[:limit]
+    async def top(self, kind, days, limit):
+        rows = [(item, count) for (k, item), count in self.counts.items() if k == kind]
+        return sorted(rows, key=lambda row: (-row[1], row[0]))[:limit]
+
+    async def totals(self, days):
+        totals: dict[str, int] = {}
+        for (kind, _), count in self.counts.items():
+            totals[kind] = totals.get(kind, 0) + count
+        return totals
 
 
 class MemoryDialogs:

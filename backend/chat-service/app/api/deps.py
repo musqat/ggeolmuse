@@ -1,7 +1,7 @@
 from fastapi import Request
 
 from app.core.chat_service import ChatService
-from app.core.ports import WishStore
+from app.core.ports import StatStore
 from app.core.recommend import RecommendService
 
 
@@ -13,5 +13,5 @@ def get_recommend_service(request: Request) -> RecommendService:
     return request.app.state.recommend_service
 
 
-def get_wish_store(request: Request) -> WishStore:
-    return request.app.state.wish_store
+def get_stat_store(request: Request) -> StatStore:
+    return request.app.state.stat_store

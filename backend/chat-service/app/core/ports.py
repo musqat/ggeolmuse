@@ -1,6 +1,7 @@
 """core 가 쓰는 바깥 기능(구현은 infra)"""
 from __future__ import annotations
 
+from collections.abc import Sequence
 from datetime import date
 from typing import Protocol
 
@@ -55,7 +56,9 @@ class Quota(Protocol):
     async def count_start(self, user_id: str) -> bool: ...
 
 
-class WishStore(Protocol):
-    async def record(self, summary: str) -> None: ...
+class StatStore(Protocol):
+    async def record(self, items: Sequence[tuple[str, str]]) -> None: ...
 
-    async def top(self, days: int, limit: int) -> list[tuple[str, int]]: ...
+    async def top(self, kind: str, days: int, limit: int) -> list[tuple[str, int]]: ...
+
+    async def totals(self, days: int) -> dict[str, int]: ...

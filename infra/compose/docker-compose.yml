@@ -524,7 +524,7 @@ services:
       KEYCLOAK_TOKEN_URL: http://keycloak:8080/realms/custom/protocol/openid-connect/token
       KEYCLOAK_SERVICE_CLIENT_ID: ggeolmuse-service-chat
       KEYCLOAK_SERVICE_CLIENT_SECRET: local-service-chat-secret
-      # 원하는 전략을 두는 chat DB
+      # 대화 통계를 두는 chat DB
       DB_URL_CHAT: jdbc:postgresql://postgres:5432/chatdb
       DB_USERNAME_CHAT: ggeolmuse
       DB_PASSWORD_CHAT: "${POSTGRES_PASSWORD}"

@@ -17,7 +17,7 @@ from app.core.models import (
     SymbolNotFound,
     Turn,
 )
-from app.core.ports import ConversationStore, Quota
+from app.core.ports import ConversationStore, Quota, StatStore
 from app.core.router import Router
 from app.core.tools.market import YEAR_DAYS, MarketTools
 
@@ -56,9 +56,10 @@ class AskResult:
 
 class ChatService:
     def __init__(self, tools: MarketTools, store: ConversationStore, quota: Quota,
-                 router: Router, answerer: Answerer):
+                 router: Router, answerer: Answerer, stats: StatStore):
         self._tools = tools
         self._store = store
+        self._stats = stats
         self._quota = quota
         self._router = router
         self._answerer = answerer
@@ -76,8 +77,16 @@ class ChatService:
         if quote.active is None:
             log.warning("상장 여부 없음, 통과: symbol=%s", symbol)
         conversation = await self._store.create(user_id, symbol, quote.name)
+        await self._record(symbol)
         card = await self._card(symbol, quote)
         return StartResult(conversation=conversation, remaining=await self._quota.remaining(user_id), card=card)
+
+    async def _record(self, symbol: str) -> None:
+        """물어본 종목을 하루 통계에 셈(실패하면 기록만 하고 대화는 그대로)"""
+        try:
+            await self._stats.record([("symbol", symbol)])
+        except Exception:
+            log.exception("종목 통계 기록 실패")
 
     async def _card(self, symbol: str, quote: Quote) -> StockCard:
         """현재가 · 1년 변화 · 52주 범위 · 배당 수익률(일봉 · 배당은 동시에, 실패한 쪽 칸만 비움)"""

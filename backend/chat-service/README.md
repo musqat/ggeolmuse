@@ -7,13 +7,13 @@ AI 종목 대화 서비스 (FastAPI + OpenAI)
 - 처음 화면의 [주식 검색] 으로 종목 하나를 정하고 지표 · 추이 · 배당 · 회사 설명 · 흐름 읽기를 묻는 대화. 금리(미국 국채 10년물) · 환율 · 지수 같은 시장 이야기도 받는다
 - 차트 페이지의 "AI 분석" 버튼 → 차트의 종목으로 대화 시작
 - [백테스트 추천] 은 대화로 모드 · 종목 · 기간 · 금액을 모아 백테스트 화면에 채운다. 모드 · 종목이 빠지면 서버가 정한 문구로 세 번까지 되묻고, 조건을 다 채우면 한도를 쓴다. 종목은 사용자가 말한 것만 쓰고, 그때까지 못 채우면 한도 없이 끝난다. 기간 · 금액 · 세부 설정은 묻지 않고 화면 기본값이며, 지금 모드로 안 되는 부분은 가장 가까운 모드와 한 줄 안내로 준다. 실행은 사용자가 화면에서 고쳐서 한다
-- 추천마다 전략 모양 요약 한 줄을 한국 날짜별로 세어 chat DB(Postgres)에 90일 두고(노드가 꺼졌다 켜져도 남음), 관리자 화면에 많이 원한 순으로 보인다. 요약은 서버가 모드 설명과 지금 모드로 안 되는 요청인지만으로 만들어 요청 글(종목 · 금액 · 날짜 · 이름)이 들어가지 않는다
+- 물어본 종목(종목 대화 하나에 한 번), 조건을 다 채운 추천의 모드, 지금 모드로 안 되는 부분의 분류(보조지표 · 손절 · 익절 · 나눠 팔기 · 리밸런싱 · 배당 재투자 · 레버리지 · 공매도 · 기타 가운데 모델이 고름)를 한국 날짜별로 세어 chat DB(Postgres)에 90일 둔다(노드가 꺼졌다 켜져도 남음). 관리자 통계 탭에 많은 순으로 보인다. 요청 글 · 금액 · 날짜 · 사용자는 남기지 않는다
 - 질문마다 맞는 분석(스킬)을 작은 모델이 고른다. 메뉴는 없다
 - 이어 묻기: 최근 3턴을 Redis 에 둔다(마지막 답부터 5시간)
 - 일일 사용 한도 (사용자당 5회/일, 한국 날짜, Redis 카운터). 거절은 하루 20번까지 세지 않는다
 - 막는 것은 셋: 투자 권유(사도 되는지 · 팔지) · 주가 예측 · 주식 · 시장과 상관없는 이야기. 한 종목씩, 실적/뉴스 미반영, 투자 자문 아님(면책 명시)
 
-**의존 서비스:** Market Data Service (현재가 · 일봉 · 배당 · 환율 내부 API, 서비스 토큰), Redis, Postgres(원하는 전략), Keycloak (JWT 검증 · 서비스 토큰 발급)
+**의존 서비스:** Market Data Service (현재가 · 일봉 · 배당 · 환율 내부 API, 서비스 토큰), Redis, Postgres(대화 통계), Keycloak (JWT 검증 · 서비스 토큰 발급)
 
 ## 구조
 
@@ -48,7 +48,7 @@ app/
 **장애**
 - 시세 5초 · 스킬 고르기 5초 · 답 15초가 넘으면 실패로 끝내고 재시도하지 않는다. 게이트웨이 30초 안에 끝난다
 - Redis 연결 · 응답이 2초를 넘거나 연결에 실패하면 `STORE_UNAVAILABLE` 로 끝낸다. 한도를 셀 수 없어 질문도 받지 않는다
-- chat DB 가 안 되면 원하는 전략 기록은 로그만 남기고 추천 답은 그대로, 관리자 목록은 `STORE_UNAVAILABLE`
+- chat DB 가 안 되면 통계 기록은 로그만 남기고 대화 · 추천 답은 그대로, 관리자 통계는 `STORE_UNAVAILABLE`
 - 시장 이야기는 금리 · 지수 둘 · 환율을 동시에 부르고, 실패한 출처만 자료 없음으로 두고 나머지로 답한다. 넷 다 실패할 때만 장애다
 - 거절 · 장애 · 요청 취소면 한도 칸을 돌려준다. 데이터 부족은 거절 한도에도 세지 않는다
 - 대화 시작은 하루 30번까지 받는다(시작마다 시세 조회 · 대화 저장)
@@ -76,13 +76,14 @@ POST /api/chat/recommend/start { symbol? }   (JWT)
 POST /api/chat/recommend { dialog_id, message }   (JWT)
   → 대화 불러오기 → gpt-4o-mini 로 이번 말의 모드 · 종목 · 기간 · 금액 뽑기 → 지금까지 채운 칸에 합침
   → 모드 · 종목이 빠졌으면 서버 문구로 되물음(한도 안 씀, 모델 호출은 대화당 4번까지)
-  → 조건을 다 채우면 한도 쓰기 → 모드로 만든 요약 한 줄 기록 → 대화 지움
+  → 조건을 다 채우면 한도 쓰기 → 모드와 안 되는 분류를 통계에 셈 → 대화 지움
   → 상한까지 못 채우면 한도 없이 안내로 끝내고 대화 지움
   → { dialog_id, ask, mode, symbols, start_date, end_date, amount, note, rejected, remaining }
 
-GET /api/admin/chat/wishes?days=90&limit=50   (JWT, realm 역할 admin)
-  → 최근 days 일 요약을 많이 원한 순으로
-  → { days, wishes: [{ summary, count }] }
+GET /api/admin/chat/stats?days=90   (JWT, realm 역할 admin, days 1 ~ 90)
+  → 최근 days 일 합계와 순위 셋(각 상위 10, 많은 순)
+  → { days, conversations, recommendations, beyond_requests,
+      symbols: [{ key, label, count }], modes: [...], beyond: [...] }
 ```
 
 오류 본문은 자바 서비스와 같은 ProblemDetail 이고 코드는 `errorCode`, 문구는 `detail` 에 있다. `VALIDATION_ERROR`(400), `UNAUTHORIZED`(401), `ADMIN_ROLE_REQUIRED`(403), `SYMBOL_NOT_FOUND` · `CONVERSATION_NOT_FOUND`(404), `QUOTA_EXCEEDED`(429), `MARKET_UNAVAILABLE` · `AI_UNAVAILABLE` · `AUTH_UNAVAILABLE` · `STORE_UNAVAILABLE`(503), `INTERNAL_SERVER_ERROR`(500).

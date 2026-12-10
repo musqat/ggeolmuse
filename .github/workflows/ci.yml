@@ -416,7 +416,7 @@ jobs:
             exit 1
           fi
 
-      # chat-service 가 원하는 전략을 두는 chat DB 연결 값을 받고(운영은 시크릿 파일), 월간 백업이 chat DB 도 덤프하는지
+      # chat-service 가 대화 통계를 두는 chat DB 연결 값을 받고(운영은 시크릿 파일), 월간 백업이 chat DB 도 덤프하는지
       - name: chat DB 연결 · 백업
         run: |
           chart=infra/k8s/charts/ggeolmuse

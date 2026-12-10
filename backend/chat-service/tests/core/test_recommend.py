@@ -9,16 +9,15 @@ from app.core.recommend import (
     ASK_MORE_SYMBOL,
     ASK_START,
     ASK_SYMBOL,
+    BEYOND,
     MAX_SYMBOLS,
-    MODES,
     NO_SYMBOL,
     REJECTED,
     Recommendation,
     Recommender,
     RecommendService,
-    wish_summary,
 )
-from tests.core.fakes import TODAY, FakeModel, MemoryDialogs, MemoryQuota, MemoryWishes
+from tests.core.fakes import TODAY, FakeModel, MemoryDialogs, MemoryQuota, MemoryStats
 
 EMPTY = RecommendDialog(id="d", user_id="u1")
 
@@ -40,7 +39,7 @@ async def test_reads_mode_symbols_period_amount_and_note():
 
     assert recommendation == Recommendation(
         mode="DCA", symbols=("AAPL",), start=date(2021, 10, 16), end=date(2026, 10, 16), amount=1_000_000.0,
-        note="분기마다 비중 조절은 없어 적립식으로")
+        note="분기마다 비중 조절은 없어 적립식으로", beyond="OTHER")
 
 
 async def test_values_without_mode_are_kept_for_the_dialog():
@@ -78,15 +77,22 @@ async def test_nothing_usable_is_none(text):
     assert tokens == 10
 
 
+@pytest.mark.parametrize("note, beyond, expected", [
+    ("RSI 30 아래 조건은 없어", "INDICATOR", "INDICATOR"),
+    ("손절 조건은 없어", "stop", "OTHER"),
+    ("뭔가 안 됨", None, "OTHER"),
+    (None, "INDICATOR", None),
+])
+async def test_beyond_is_one_of_fixed_kinds_only_with_note(note, beyond, expected):
+    recommendation = await _recommend(mode="CONDITIONAL_PURCHASE", note=note, beyond=beyond)
+
+    assert recommendation.beyond == expected
+
+
 async def test_note_is_one_short_line():
     recommendation = await _recommend(mode="SIMPLE", note="안 되는 것\n더")
 
     assert recommendation.note == "안 되는 것 더"
-
-
-def test_wish_summary_is_mode_shape_only():
-    assert wish_summary("DCA", None) == MODES["DCA"]
-    assert wish_summary("CONDITIONAL_PURCHASE", "RSI 조건은 없어") == MODES["CONDITIONAL_PURCHASE"] + " · 지금 모드로 안 되는 요청"
 
 
 async def test_prompt_has_today_modes_filled_values_and_last_ask():
@@ -100,15 +106,16 @@ async def test_prompt_has_today_modes_filled_values_and_last_ask():
     assert "CONDITIONAL_PURCHASE" in system["content"] and "TSLA" in system["content"] and ASK_SYMBOL in system["content"]
     assert user == {"role": "user", "content": "테슬라"}
     assert "summary" not in system["content"]
+    assert all(kind in system["content"] for kind in BEYOND)
 
 
 class Env:
     def __init__(self, limit: int = 5):
         self.model = FakeModel()
         self.quota = MemoryQuota(limit=limit)
-        self.wishes = MemoryWishes()
+        self.stats = MemoryStats()
         self.dialogs = MemoryDialogs()
-        self.service = RecommendService(Recommender(self.model, today=lambda: TODAY), self.quota, self.wishes,
+        self.service = RecommendService(Recommender(self.model, today=lambda: TODAY), self.quota, self.stats,
                                         self.dialogs)
 
     async def reply(self, dialog_id: str, **fields):
@@ -155,8 +162,18 @@ async def test_symbol_answer_completes_with_one_slot():
 
     assert step.ask is None and step.recommendation.mode == "CONDITIONAL_PURCHASE"
     assert step.recommendation.symbols == ("TSLA",) and step.remaining == 4
-    assert env.wishes.counts == {MODES["CONDITIONAL_PURCHASE"]: 1}
+    assert env.stats.counts == {("mode", "CONDITIONAL_PURCHASE"): 1}
     assert env.dialogs.rows == {}
+
+
+async def test_beyond_kind_is_kept_across_turns():
+    env = Env()
+    start = await env.service.start("u1", None)
+    await env.reply(start.dialog_id, mode="CONDITIONAL_PURCHASE", note="RSI 조건은 없어", beyond="INDICATOR")
+    step = await env.reply(start.dialog_id, symbols=["TSLA"])
+
+    assert step.recommendation.beyond == "INDICATOR"
+    assert env.stats.counts == {("mode", "CONDITIONAL_PURCHASE"): 1, ("beyond", "INDICATOR"): 1}
 
 
 async def test_full_request_completes_at_once():
@@ -219,7 +236,7 @@ async def test_unrelated_four_times_ends_rejected_without_quota():
 
     assert [step.ask for step in asks] == [ASK_MODE] * 3
     assert last.rejected == REJECTED and last.ask is None and last.remaining == 5
-    assert env.dialogs.rows == {} and env.wishes.counts == {}
+    assert env.dialogs.rows == {} and env.stats.counts == {}
 
 
 async def test_no_symbol_after_three_asks_ends_without_quota():
@@ -230,7 +247,7 @@ async def test_no_symbol_after_three_asks_ends_without_quota():
     assert [step.ask for step in steps[:3]] == [ASK_SYMBOL] * 3
     assert steps[3].recommendation is None and steps[3].rejected == NO_SYMBOL
     assert steps[3].remaining == 5
-    assert env.dialogs.rows == {} and env.wishes.counts == {}
+    assert env.dialogs.rows == {} and env.stats.counts == {}
 
 
 async def test_one_symbol_in_many_symbol_mode_after_three_asks_ends_without_quota():
@@ -268,7 +285,7 @@ async def test_model_failure_keeps_dialog_and_quota():
 
 async def test_recording_failure_still_completes():
     env = Env()
-    env.wishes.error = RuntimeError("redis down")
+    env.stats.error = RuntimeError("db down")
     start = await env.service.start("u1", None)
     step = await env.reply(start.dialog_id, mode="SIMPLE", symbols=["AAPL"])
 
