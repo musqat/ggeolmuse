@@ -277,6 +277,12 @@ export const tradeAdminApi = {
     const { data } = await api.get<PayoutDiff[]>('/admin/trade/dividends/payout-diff');
     return data;
   },
+
+  // 최근 days 일(최대 90) 완료 체결 수와 많이 거래한 종목
+  getStats: async (days = 90): Promise<TradeStats> => {
+    const { data } = await api.get<TradeStats>('/admin/trade/stats', { params: { days } });
+    return data;
+  },
 };
 
 export const userAdminApi = {
@@ -329,16 +335,49 @@ export const userAdminApi = {
 };
 
 
-// 원한 전략 요약 한 줄과 그 요청 수
-export interface ChatWish {
-  summary: string;
+// 순위 한 줄(종목 코드 · 모드 · 분류와 그 수)
+export interface RankedCount {
+  key: string;
   count: number;
 }
 
+// AI 대화 통계(label 은 서버가 붙인 화면 이름)
+export interface ChatStats {
+  days: number;
+  conversations: number;
+  recommendations: number;
+  beyond_requests: number;
+  symbols: (RankedCount & { label: string })[];
+  modes: (RankedCount & { label: string })[];
+  beyond: (RankedCount & { label: string })[];
+}
+
+export interface BacktestStats {
+  days: number;
+  runs: number;
+  symbols: RankedCount[];
+  modes: RankedCount[];
+  modeSymbols: { mode: string; symbol: string; count: number }[];
+}
+
+export interface TradeStats {
+  days: number;
+  trades: number;
+  symbols: RankedCount[];
+}
+
 export const chatAdminApi = {
-  // 최근 days 일(최대 90) AI 백테스트 추천 요청의 전략 모양, 많이 원한 순
-  getWishes: async (days = 90): Promise<{ days: number; wishes: ChatWish[] }> => {
-    const { data } = await api.get<{ days: number; wishes: ChatWish[] }>('/admin/chat/wishes', { params: { days } });
+  // 최근 days 일(최대 90) 물어본 종목 · 추천 전략 · 없는 전략 분류
+  getStats: async (days = 90): Promise<ChatStats> => {
+    const { data } = await api.get<ChatStats>('/admin/chat/stats', { params: { days } });
+    return data;
+  },
+};
+
+export const backtestAdminApi = {
+  // 최근 days 일(최대 90) 로그인 실행의 종목 · 모드 순위
+  getStats: async (days = 90): Promise<BacktestStats> => {
+    const { data } = await api.get<BacktestStats>('/admin/backtest/stats', { params: { days } });
     return data;
   },
 };

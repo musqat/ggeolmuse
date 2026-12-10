@@ -54,6 +54,7 @@ const Terms = lazy(() => import('./pages/Legal').then((m) => ({ default: m.Terms
 const Privacy = lazy(() => import('./pages/Legal').then((m) => ({ default: m.Privacy })));
 const AdminMarket = lazy(() => import('./pages/admin/AdminMarket'));
 const AdminUsers = lazy(() => import('./pages/admin/AdminUsers'));
+const AdminStats = lazy(() => import('./pages/admin/AdminStats'));
 
 function App() {
   return (
@@ -111,6 +112,7 @@ function App() {
                           >
                             <Route path="market" element={<AdminMarket />} />
                             <Route path="users" element={<AdminUsers />} />
+                            <Route path="stats" element={<AdminStats />} />
                           </Route>
                         </Routes>
                       </Suspense>

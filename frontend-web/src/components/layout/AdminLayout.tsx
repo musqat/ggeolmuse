@@ -1,5 +1,5 @@
 import { Link, Outlet, useNavigate } from 'react-router-dom';
-import { Users, TrendingUp, LogOut, Home } from 'lucide-react';
+import { Users, TrendingUp, LogOut, Home, BarChart3 } from 'lucide-react';
 import { useAuth } from '../../hooks/useAuth';
 
 export default function AdminLayout() {
@@ -58,6 +58,13 @@ export default function AdminLayout() {
             >
               <Users className="w-5 h-5" />
               <span className="font-medium">사용자 관리</span>
+            </Link>
+            <Link
+              to="/admin/stats"
+              className="flex items-center gap-2 px-6 py-4 text-tx-1 hover:text-danger hover:bg-danger/10 border-b-2 border-transparent hover:border-danger transition"
+            >
+              <BarChart3 className="w-5 h-5" />
+              <span className="font-medium">통계</span>
             </Link>
           </div>
         </div>
