@@ -21,6 +21,7 @@ from app.core.router import Router
 from app.core.skills import build_skills
 from app.core.tools.market import MarketTools
 from app.infra.conversations import RedisConversationStore
+from app.infra.dialogs import RedisDialogStore
 from app.infra.jwks import JwksVerifier
 from app.infra.llm import ChatModel
 from app.infra.market_api import MarketClient
@@ -90,7 +91,7 @@ def build_chat_service(config: Settings, redis, http: httpx.AsyncClient, openai:
 
 
 def build_recommend_service(config: Settings, redis, openai: AsyncOpenAI, wishes: RedisWishStore) -> RecommendService:
-    """백테스트 추천(작은 모델 하나, 질문과 같은 하루 한도)"""
+    """백테스트 추천 대화(작은 모델 하나, 질문과 같은 하루 한도 · 대화 시작 한도, 대화는 질문 대화와 같은 수명)"""
     model = ChatModel(
         openai,
         router_model=config.openai_model_router,
@@ -101,7 +102,8 @@ def build_recommend_service(config: Settings, redis, openai: AsyncOpenAI, wishes
     )
     quota = RateLimiter(redis, limit=config.daily_limit, reject_limit=config.daily_reject_limit,
                         start_limit=config.daily_start_limit)
-    return RecommendService(Recommender(model), quota, wishes)
+    dialogs = RedisDialogStore(redis, ttl_seconds=config.conversation_ttl_hours * 3600)
+    return RecommendService(Recommender(model), quota, wishes, dialogs)
 
 
 tracer_provider = provider_from_env()

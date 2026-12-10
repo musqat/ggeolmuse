@@ -1,3 +1,5 @@
+import type { StockCardData } from '../services/aiChatApi';
+
 export interface ChatTurn {
   role: 'user' | 'ai';
   text: string;
@@ -8,6 +10,8 @@ export interface ChatSession {
   conversationId: string;
   symbol: string;
   name: string | null;
+  // 대화를 열 때 받은 숫자 카드(옛 저장에는 없음)
+  card?: StockCardData | null;
   turns: ChatTurn[];
   updatedAt: number;
 }

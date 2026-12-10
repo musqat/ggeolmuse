@@ -33,7 +33,7 @@ const nextName = (chips: StrategyChip[], type: ComparisonStrategyType) => {
 };
 
 const defaultChips = () => [newChip('s1', 'SIMPLE'), newChip('s2', 'DCA')];
-const DEFAULTS = { investment: '1000000', chips: [] as unknown[], openId: 's2' };
+export const DEFAULTS = { investment: '1000000', chips: [] as unknown[], openId: 's2' };
 const TYPES = COMPARISON_STRATEGIES.map((def) => def.type);
 
 // 이동평균 교차 칩의 옛 이름(이동평균 · 이동평균 N)은 지금 이름으로

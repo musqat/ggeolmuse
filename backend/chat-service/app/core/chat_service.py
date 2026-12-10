@@ -1,6 +1,7 @@
 """종목 대화 흐름: 대화 시작과 질문"""
 from __future__ import annotations
 
+import asyncio
 import logging
 import re
 from dataclasses import dataclass
@@ -11,12 +12,14 @@ from app.core.models import (
     Conversation,
     ConversationNotFound,
     QuotaExceeded,
+    Quote,
+    StockCard,
     SymbolNotFound,
     Turn,
 )
 from app.core.ports import ConversationStore, Quota
 from app.core.router import Router
-from app.core.tools.market import MarketTools
+from app.core.tools.market import YEAR_DAYS, MarketTools
 
 log = logging.getLogger(__name__)
 
@@ -27,6 +30,7 @@ SYMBOL_PATTERN = re.compile(r"^[A-Z0-9.^-]{1,16}$")
 class StartResult:
     conversation: Conversation
     remaining: int
+    card: StockCard | None = None
 
 
 @dataclass(frozen=True)
@@ -72,7 +76,23 @@ class ChatService:
         if quote.active is None:
             log.warning("상장 여부 없음, 통과: symbol=%s", symbol)
         conversation = await self._store.create(user_id, symbol, quote.name)
-        return StartResult(conversation=conversation, remaining=await self._quota.remaining(user_id))
+        card = await self._card(symbol, quote)
+        return StartResult(conversation=conversation, remaining=await self._quota.remaining(user_id), card=card)
+
+    async def _card(self, symbol: str, quote: Quote) -> StockCard:
+        """현재가 · 1년 변화 · 52주 범위 · 배당 수익률(일봉 · 배당은 동시에, 실패한 쪽 칸만 비움)"""
+        bars, dividends = await asyncio.gather(self._tools.bars(symbol, YEAR_DAYS), self._tools.dividends(symbol, 1),
+                                               return_exceptions=True)
+        bars = [] if isinstance(bars, BaseException) else bars
+        dividends = [] if isinstance(dividends, BaseException) else dividends
+        paid = sum(d.amount for d in dividends)
+        return StockCard(
+            price=quote.price,
+            change_1y=round((quote.price / bars[0].close - 1) * 100, 2) if bars and bars[0].close else None,
+            low_52w=min(b.low for b in bars) if bars else None,
+            high_52w=max(b.high for b in bars) if bars else None,
+            dividend_yield=round(paid / quote.price * 100, 2) if paid and quote.price else None,
+        )
 
     async def remaining(self, user_id: str) -> int:
         """오늘 남은 질문 수(한도 사용 없음)"""

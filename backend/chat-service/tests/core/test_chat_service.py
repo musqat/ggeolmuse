@@ -1,5 +1,6 @@
 import asyncio
 import logging
+from datetime import date
 
 import pytest
 
@@ -8,10 +9,13 @@ from app.core.chat_service import Answered, ChatService, Rejected
 from app.core.messages import DISCLAIMER
 from app.core.models import (
     AiUnavailable,
+    Bar,
     ConversationNotFound,
+    Dividend,
     MarketUnavailable,
     QuotaExceeded,
     Quote,
+    StockCard,
     SymbolNotFound,
 )
 from app.core.router import Router
@@ -75,7 +79,7 @@ async def test_start_accepts_dot_hyphen_caret_symbols(symbol):
     result = await env.service.start("u1", symbol.lower())
 
     assert result.conversation.symbol == symbol
-    assert env.market.calls == [("quote", symbol)]
+    assert env.market.calls[0] == ("quote", symbol)
 
 
 async def test_start_rejects_unknown_and_delisted():
@@ -236,3 +240,42 @@ def test_rejections_cover_advice_and_prediction():
 
     assert {"advice", "prediction", "off_topic", "other_symbol", "insufficient_data"} <= set(REJECTIONS)
     assert "금리" in REJECTIONS["off_topic"]
+
+
+def _bar(day, low, high, close):
+    return Bar(date=day, open=close, high=high, low=low, close=close, adj_close=None, volume=1.0)
+
+
+async def test_start_returns_card_without_quota():
+    env = Env()
+    env.market.quotes["AAPL"] = Quote(symbol="AAPL", name="Apple Inc.", price=120.0, as_of=TODAY, active=True)
+    env.market.bar_rows["AAPL"] = [_bar(date(2025, 10, 17), 95, 105, 100), _bar(date(2026, 3, 2), 90, 130, 125),
+                                   _bar(date(2026, 10, 15), 110, 121, 119)]
+    env.market.dividend_rows["AAPL"] = [Dividend(ex_date=date(2026, 2, 9), amount=1.2, currency="USD"),
+                                        Dividend(ex_date=date(2026, 8, 10), amount=1.2, currency="USD")]
+
+    result = await env.service.start("u1", "AAPL")
+
+    assert result.card == StockCard(price=120.0, change_1y=20.0, low_52w=90.0, high_52w=130.0, dividend_yield=2.0)
+    assert result.remaining == 5 and env.model.chosen == []
+
+
+async def test_card_without_dividends_has_no_yield():
+    env = Env()
+    result = await env.service.start("u1", "AAPL")
+
+    assert result.card.dividend_yield is None and result.card.change_1y is not None
+
+
+async def test_card_parts_are_empty_when_bars_and_dividends_fail():
+    env = Env()
+
+    async def failing(symbol, start, end):
+        raise MarketUnavailable(symbol)
+
+    env.market.bars = failing
+    env.market.dividends = failing
+    result = await env.service.start("u1", "AAPL")
+
+    assert result.card == StockCard(price=109.43, change_1y=None, low_52w=None, high_52w=None, dividend_yield=None)
+    assert result.conversation.symbol == "AAPL"

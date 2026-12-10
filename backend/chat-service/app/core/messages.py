@@ -11,6 +11,7 @@ REJECTIONS = {
 ERRORS = {
     "SYMBOL_NOT_FOUND": "종목을 찾을 수 없습니다. 종목 코드로 입력해 주세요. (예: AAPL)",
     "CONVERSATION_NOT_FOUND": "대화가 만료되었습니다. 종목을 다시 입력해 주세요.",
+    "DIALOG_NOT_FOUND": "추천 대화가 끝났습니다. 다시 시작해 주세요.",
     "QUOTA_EXCEEDED": "오늘 사용 한도를 초과했습니다.",
     "UNAUTHORIZED": "로그인이 필요합니다.",
     "ADMIN_ROLE_REQUIRED": "관리자 권한이 필요합니다.",

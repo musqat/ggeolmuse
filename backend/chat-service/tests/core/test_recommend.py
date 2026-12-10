@@ -3,9 +3,24 @@ from datetime import date
 
 import pytest
 
-from app.core.models import AiUnavailable, QuotaExceeded
-from app.core.recommend import MAX_SYMBOLS, MODES, Recommendation, Recommender, RecommendService
-from tests.core.fakes import TODAY, FakeModel, MemoryQuota, MemoryWishes
+from app.core.models import AiUnavailable, DialogNotFound, QuotaExceeded, RecommendDialog
+from app.core.recommend import (
+    ASK_MODE,
+    ASK_MORE_SYMBOL,
+    ASK_START,
+    ASK_SYMBOL,
+    MAX_SYMBOLS,
+    MODES,
+    NO_SYMBOL,
+    REJECTED,
+    Recommendation,
+    Recommender,
+    RecommendService,
+    wish_summary,
+)
+from tests.core.fakes import TODAY, FakeModel, MemoryDialogs, MemoryQuota, MemoryWishes
+
+EMPTY = RecommendDialog(id="d", user_id="u1")
 
 
 def _model(**fields) -> FakeModel:
@@ -15,29 +30,27 @@ def _model(**fields) -> FakeModel:
 
 
 async def _recommend(**fields) -> Recommendation | None:
-    recommendation, _ = await Recommender(_model(**fields), today=lambda: TODAY).recommend("요청")
+    recommendation, _ = await Recommender(_model(**fields), today=lambda: TODAY).recommend("요청", EMPTY)
     return recommendation
 
 
-async def test_reads_mode_symbols_period_amount_note_and_summary():
+async def test_reads_mode_symbols_period_amount_and_note():
     recommendation = await _recommend(mode="DCA", symbols=["aapl"], start_date="2021-10-16", end_date="2026-10-16",
                                       amount=1_000_000, note="분기마다 비중 조절은 없어 적립식으로")
 
     assert recommendation == Recommendation(
         mode="DCA", symbols=("AAPL",), start=date(2021, 10, 16), end=date(2026, 10, 16), amount=1_000_000.0,
-        note="분기마다 비중 조절은 없어 적립식으로", summary=MODES["DCA"] + " · 지금 모드로 안 되는 요청")
+        note="분기마다 비중 조절은 없어 적립식으로")
 
 
-async def test_missing_values_stay_empty_for_screen_defaults():
-    recommendation = await _recommend(mode="SIMPLE", symbols=[], start_date=None, end_date=None, amount=None,
-                                      note=None, summary="한 번에 사서 들고 있기")
+async def test_values_without_mode_are_kept_for_the_dialog():
+    recommendation = await _recommend(mode=None, symbols=["tsla"])
 
-    assert (recommendation.symbols, recommendation.start, recommendation.end, recommendation.amount,
-            recommendation.note) == ((), None, None, None, None)
+    assert recommendation == Recommendation(mode=None, symbols=("TSLA",), start=None, end=None, amount=None, note=None)
 
 
 @pytest.mark.parametrize("fields, expected", [
-    ({"symbols": ["AAPL", "BRK/B", "애플", "msft"]}, ("AAPL",)),
+    ({"symbols": ["AAPL", "BRK/B", "애플", "msft"]}, ("AAPL", "MSFT")),
     ({"amount": -5}, None),
     ({"amount": "백만"}, None),
     ({"start_date": "2026-10-10", "end_date": "2025-01-01"}, (None, None)),
@@ -45,7 +58,7 @@ async def test_missing_values_stay_empty_for_screen_defaults():
     ({"start_date": "01/02/2025"}, (None, None)),
 ])
 async def test_bad_values_are_dropped_or_bounded(fields, expected):
-    recommendation = await _recommend(mode="SIMPLE", summary="요약", **fields)
+    recommendation = await _recommend(mode="SIMPLE", **fields)
 
     if "symbols" in fields:
         assert recommendation.symbols == expected
@@ -55,21 +68,11 @@ async def test_bad_values_are_dropped_or_bounded(fields, expected):
         assert (recommendation.start, recommendation.end) == expected
 
 
-async def test_single_symbol_mode_keeps_first_and_many_symbol_mode_keeps_up_to_cap():
-    many = [f"S{i}" for i in range(MAX_SYMBOLS + 3)]
-
-    single = await _recommend(mode="MA_CROSS", symbols=many, summary="교차")
-    portfolio = await _recommend(mode="PORTFOLIO", symbols=many, summary="여러 종목")
-
-    assert single.symbols == ("S0",)
-    assert portfolio.symbols == tuple(many[:MAX_SYMBOLS])
-
-
 @pytest.mark.parametrize("text", ['{"mode": null}', '{"mode": "LEVERAGE"}', "모르겠어요", "[]"])
-async def test_not_a_backtest_request_is_none(text):
+async def test_nothing_usable_is_none(text):
     model = FakeModel()
     model.extract_text = text
-    recommendation, tokens = await Recommender(model, today=lambda: TODAY).recommend("날씨 어때?")
+    recommendation, tokens = await Recommender(model, today=lambda: TODAY).recommend("날씨 어때?", EMPTY)
 
     assert recommendation is None
     assert tokens == 10
@@ -81,77 +84,192 @@ async def test_note_is_one_short_line():
     assert recommendation.note == "안 되는 것 더"
 
 
-async def test_summary_is_mode_shape_without_model_words():
-    named = await _recommend(mode="DCA", symbols=["AAPL"], summary="애플 적립식 투자 성과")
-    beyond = await _recommend(mode="CONDITIONAL_PURCHASE", note="RSI 조건은 없어 하락 매수로", summary="김철수의 RSI 전략")
-
-    assert named.summary == MODES["DCA"]
-    assert beyond.summary == MODES["CONDITIONAL_PURCHASE"] + " · 지금 모드로 안 되는 요청"
+def test_wish_summary_is_mode_shape_only():
+    assert wish_summary("DCA", None) == MODES["DCA"]
+    assert wish_summary("CONDITIONAL_PURCHASE", "RSI 조건은 없어") == MODES["CONDITIONAL_PURCHASE"] + " · 지금 모드로 안 되는 요청"
 
 
-async def test_prompt_has_today_modes_and_question_as_user_message():
-    model = _model(mode="SIMPLE", summary="요약")
-    await Recommender(model, today=lambda: TODAY).recommend("애플 5년 적립식")
+async def test_prompt_has_today_modes_filled_values_and_last_ask():
+    model = _model(mode="SIMPLE")
+    dialog = RecommendDialog(id="d", user_id="u1", mode="CONDITIONAL_PURCHASE", symbols=("TSLA",), last_ask=ASK_SYMBOL)
+    await Recommender(model, today=lambda: TODAY).recommend("테슬라", dialog)
 
     system, user = model.extracted[0]
     assert system["role"] == "system" and "2026-10-16" in system["content"]
     assert all(mode in system["content"] for mode in ("SIMPLE", "DCA", "PORTFOLIO", "STRATEGY_COMPARISON"))
-    assert user == {"role": "user", "content": "애플 5년 적립식"}
+    assert "CONDITIONAL_PURCHASE" in system["content"] and "TSLA" in system["content"] and ASK_SYMBOL in system["content"]
+    assert user == {"role": "user", "content": "테슬라"}
     assert "summary" not in system["content"]
 
 
-def _service(model, quota=None, wishes=None):
-    return RecommendService(Recommender(model, today=lambda: TODAY), quota or MemoryQuota(limit=5),
-                            wishes if wishes is not None else MemoryWishes())
+class Env:
+    def __init__(self, limit: int = 5):
+        self.model = FakeModel()
+        self.quota = MemoryQuota(limit=limit)
+        self.wishes = MemoryWishes()
+        self.dialogs = MemoryDialogs()
+        self.service = RecommendService(Recommender(self.model, today=lambda: TODAY), self.quota, self.wishes,
+                                        self.dialogs)
+
+    async def reply(self, dialog_id: str, **fields):
+        self.model.extract_text = json.dumps(fields, ensure_ascii=False)
+        return await self.service.reply("u1", dialog_id, "말")
 
 
-async def test_recommendation_uses_one_slot():
-    result = await _service(_model(mode="SIMPLE", summary="요약")).recommend("u1", "애플 한 번에")
+async def test_start_with_symbol_asks_strategy():
+    env = Env()
+    step = await env.service.start("u1", "tsla")
 
-    assert result.recommendation.mode == "SIMPLE"
-    assert (result.rejected, result.remaining) == (None, 4)
-
-
-async def test_not_a_backtest_request_is_rejected_and_returns_slot():
-    model = FakeModel()
-    model.extract_text = '{"mode": null}'
-    result = await _service(model).recommend("u1", "날씨 어때?")
-
-    assert result.recommendation is None
-    assert "전략" in result.rejected
-    assert result.remaining == 5
+    assert step.ask == ASK_START and step.remaining == 5
+    assert env.dialogs.rows[("u1", step.dialog_id)].symbols == ("TSLA",)
 
 
-async def test_failure_returns_slot():
-    model = FakeModel()
-    model.extract_error = AiUnavailable("timeout")
-    quota = MemoryQuota(limit=5)
-    with pytest.raises(AiUnavailable):
-        await _service(model, quota).recommend("u1", "애플")
-    assert await quota.remaining("u1") == 5
+async def test_start_ignores_bad_symbol_and_counts_start():
+    env = Env()
+    step = await env.service.start("u1", "BRK/B")
+
+    assert env.dialogs.rows[("u1", step.dialog_id)].symbols == ()
+    assert env.quota.starts["u1"] == 1
 
 
-async def test_without_quota_is_quota_exceeded():
-    quota = MemoryQuota(limit=5)
-    quota.used["u1"] = 5
+async def test_start_over_daily_cap_is_quota_exceeded():
+    env = Env()
+    env.quota.start_limit = 0
     with pytest.raises(QuotaExceeded):
-        await _service(_model(mode="SIMPLE", summary="요약"), quota).recommend("u1", "애플")
+        await env.service.start("u1", None)
 
 
-async def test_recommendation_records_summary_only():
-    wishes = MemoryWishes()
-    await _service(_model(mode="DCA", symbols=["AAPL"], amount=1_000_000, summary="매달 적립식"),
-                   wishes=wishes).recommend("u1", "애플 매달 100만 원")
-    rejecting = FakeModel()
-    rejecting.extract_text = '{"mode": null}'
-    await _service(rejecting, wishes=wishes).recommend("u1", "날씨 어때?")
+async def test_missing_symbol_is_asked_without_quota():
+    env = Env()
+    start = await env.service.start("u1", None)
+    step = await env.reply(start.dialog_id, mode="CONDITIONAL_PURCHASE")
 
-    assert wishes.counts == {MODES["DCA"]: 1}
+    assert step.ask == ASK_SYMBOL and step.recommendation is None and step.remaining == 5
 
 
-async def test_recording_failure_still_answers():
-    wishes = MemoryWishes()
-    wishes.error = RuntimeError("redis down")
-    result = await _service(_model(mode="SIMPLE", summary="요약"), wishes=wishes).recommend("u1", "애플")
+async def test_symbol_answer_completes_with_one_slot():
+    env = Env()
+    start = await env.service.start("u1", None)
+    await env.reply(start.dialog_id, mode="CONDITIONAL_PURCHASE")
+    step = await env.reply(start.dialog_id, symbols=["TSLA"])
 
-    assert result.recommendation.mode == "SIMPLE"
+    assert step.ask is None and step.recommendation.mode == "CONDITIONAL_PURCHASE"
+    assert step.recommendation.symbols == ("TSLA",) and step.remaining == 4
+    assert env.wishes.counts == {MODES["CONDITIONAL_PURCHASE"]: 1}
+    assert env.dialogs.rows == {}
+
+
+async def test_full_request_completes_at_once():
+    env = Env()
+    start = await env.service.start("u1", None)
+    step = await env.reply(start.dialog_id, mode="DCA", symbols=["AAPL"], amount=1_000_000)
+
+    assert step.recommendation.amount == 1_000_000.0 and step.remaining == 4
+
+
+async def test_many_symbol_mode_asks_for_second():
+    env = Env()
+    start = await env.service.start("u1", None)
+    step = await env.reply(start.dialog_id, mode="PORTFOLIO", symbols=["AAPL"])
+
+    assert step.ask == ASK_MORE_SYMBOL
+
+
+async def test_many_symbol_mode_adds_new_symbols_up_to_cap():
+    env = Env()
+    start = await env.service.start("u1", None)
+    await env.reply(start.dialog_id, mode="SYMBOL_COMPARISON", symbols=["AAPL"])
+    step = await env.reply(start.dialog_id, symbols=["aapl"] + [f"S{i}" for i in range(MAX_SYMBOLS + 3)])
+
+    assert step.recommendation.symbols == ("AAPL",) + tuple(f"S{i}" for i in range(MAX_SYMBOLS - 1))
+
+
+async def test_single_symbol_mode_keeps_first_and_does_not_ask():
+    env = Env()
+    start = await env.service.start("u1", None)
+    step = await env.reply(start.dialog_id, mode="SIMPLE", symbols=["AAPL", "TSLA"])
+
+    assert step.recommendation.symbols == ("AAPL",)
+
+
+async def test_mode_change_keeps_filled_values():
+    env = Env()
+    start = await env.service.start("u1", None)
+    await env.reply(start.dialog_id, mode="SIMPLE", start_date="2020-01-01")
+    step = await env.reply(start.dialog_id, mode="DCA")
+
+    assert step.ask == ASK_SYMBOL
+    dialog = env.dialogs.rows[("u1", start.dialog_id)]
+    assert (dialog.mode, dialog.start) == ("DCA", date(2020, 1, 1))
+
+
+async def test_no_mode_asks_mode():
+    env = Env()
+    start = await env.service.start("u1", None)
+    step = await env.reply(start.dialog_id, symbols=["AAPL"])
+
+    assert step.ask == ASK_MODE
+
+
+async def test_unrelated_four_times_ends_rejected_without_quota():
+    env = Env()
+    start = await env.service.start("u1", None)
+    asks = [await env.reply(start.dialog_id, mode=None) for _ in range(3)]
+    last = await env.reply(start.dialog_id, mode=None)
+
+    assert [step.ask for step in asks] == [ASK_MODE] * 3
+    assert last.rejected == REJECTED and last.ask is None and last.remaining == 5
+    assert env.dialogs.rows == {} and env.wishes.counts == {}
+
+
+async def test_no_symbol_after_three_asks_ends_without_quota():
+    env = Env()
+    start = await env.service.start("u1", None)
+    steps = [await env.reply(start.dialog_id, mode="DCA") for _ in range(4)]
+
+    assert [step.ask for step in steps[:3]] == [ASK_SYMBOL] * 3
+    assert steps[3].recommendation is None and steps[3].rejected == NO_SYMBOL
+    assert steps[3].remaining == 5
+    assert env.dialogs.rows == {} and env.wishes.counts == {}
+
+
+async def test_one_symbol_in_many_symbol_mode_after_three_asks_ends_without_quota():
+    env = Env()
+    start = await env.service.start("u1", None)
+    steps = [await env.reply(start.dialog_id, mode="PORTFOLIO", symbols=["AAPL"]) for _ in range(4)]
+
+    assert steps[3].recommendation is None and steps[3].rejected == NO_SYMBOL and steps[3].remaining == 5
+
+
+async def test_completion_without_quota_keeps_dialog():
+    env = Env()
+    env.quota.used["u1"] = 5
+    start = await env.service.start("u1", None)
+    with pytest.raises(QuotaExceeded):
+        await env.reply(start.dialog_id, mode="DCA", symbols=["AAPL"])
+
+    assert ("u1", start.dialog_id) in env.dialogs.rows
+
+
+async def test_unknown_dialog_is_not_found():
+    with pytest.raises(DialogNotFound):
+        await Env().service.reply("u1", "00000000-0000-4000-8000-000000000000", "말")
+
+
+async def test_model_failure_keeps_dialog_and_quota():
+    env = Env()
+    start = await env.service.start("u1", None)
+    env.model.extract_error = AiUnavailable("timeout")
+    with pytest.raises(AiUnavailable):
+        await env.service.reply("u1", start.dialog_id, "말")
+
+    assert await env.quota.remaining("u1") == 5 and ("u1", start.dialog_id) in env.dialogs.rows
+
+
+async def test_recording_failure_still_completes():
+    env = Env()
+    env.wishes.error = RuntimeError("redis down")
+    start = await env.service.start("u1", None)
+    step = await env.reply(start.dialog_id, mode="SIMPLE", symbols=["AAPL"])
+
+    assert step.recommendation.mode == "SIMPLE"

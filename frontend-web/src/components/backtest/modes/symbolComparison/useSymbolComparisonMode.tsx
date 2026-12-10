@@ -11,7 +11,7 @@ import { formatReadableWon } from '../../../../utils/format';
 
 const LABEL = '종목마다 금액';
 const MAX_SYMBOLS = 10;
-const DEFAULTS = { symbols: ['AAPL', 'MSFT'], investment: '1000000' };
+export const DEFAULTS = { symbols: ['AAPL', 'MSFT'], investment: '1000000' };
 
 // 저장한 종목 목록(글자만, 겹치지 않게, 10개까지)
 const savedSymbols = (symbols: unknown[]) =>

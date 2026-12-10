@@ -19,7 +19,7 @@ import { oneOf, pickValues } from '../../settings/snapshot';
 import { singleTaxSale } from '../../shared/taxSale';
 
 const LABEL = '회당 금액';
-const DEFAULTS = {
+export const DEFAULTS = {
   amount: '100000',
   unit: 'AMOUNT',
   shares: '1',
