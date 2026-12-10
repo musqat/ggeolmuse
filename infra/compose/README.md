@@ -20,7 +20,7 @@
 | chat-service | 8000 | AI 챗봇 (`--profile ai`) |
 | keycloak | 8080 | 인증 서버 |
 | redis | 6379 | 캐시 |
-| postgres | - | 서비스 넷의 DB (호스트로 열지 않음) |
+| postgres | - | 서비스 다섯의 DB (호스트로 열지 않음) |
 | zookeeper | 2181 | Kafka 코디네이터 |
 | kafka | 9092 / 9094 | 이벤트 브로커 |
 
