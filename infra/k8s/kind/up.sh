@@ -59,7 +59,7 @@ if ! kubectl get secret ggeolmuse-secrets >/dev/null 2>&1; then
   db_password="$(rnd)"
   db="jdbc:postgresql://postgres:5432"
   # 운영은 서비스마다 DB 계정이 따로, kind 는 Postgres 계정 하나를 모든 키에
-  db_accounts="$(for s in USER TRADE MARKET BACKTEST KEYCLOAK BACKUP; do
+  db_accounts="$(for s in USER TRADE MARKET BACKTEST CHAT KEYCLOAK BACKUP; do
     printf 'DB_USERNAME_%s=ggeolmuse\nDB_PASSWORD_%s=%s\n' "$s" "$s" "$db_password"; done)"
   cat > "$env_file" <<VALUES
 CONFIG_SERVER_USERNAME=config
@@ -72,6 +72,7 @@ DB_URL_USER=$db/userdb
 DB_URL_TRADE=$db/tradedb
 DB_URL_MARKET=$db/marketdb
 DB_URL_BACKTEST=$db/backtestdb
+DB_URL_CHAT=$db/chatdb
 KEYCLOAK_SECRET=$client
 KEYCLOAK_CLIENT_SECRET=$client
 KEYCLOAK_SERVICE_CLIENT_SECRET_TRADE=$(rnd)

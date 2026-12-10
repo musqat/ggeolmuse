@@ -51,5 +51,11 @@ class Settings(BaseSettings):
     answer_timeout_seconds: float = 15.0
     redis_timeout_seconds: float = 2.0  # 연결 · 응답 각각
 
+    # 원하는 전략을 두는 chat DB(jdbc 모양, 비우면 기록하지 않음)
+    db_url_chat: str = ""
+    db_username_chat: str = ""
+    db_password_chat: str = ""
+    db_timeout_seconds: float = 3.0
+
 
 settings = Settings()

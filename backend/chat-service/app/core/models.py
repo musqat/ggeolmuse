@@ -115,6 +115,10 @@ class QuotaExceeded(Exception):
     """오늘 한도를 다 씀"""
 
 
+class StoreUnavailable(Exception):
+    """chat DB 연결 정보가 없거나 연결 · 질의 실패"""
+
+
 class MarketUnavailable(Exception):
     """시세 API 5xx · 시간 초과 · 연결 실패"""
 

@@ -9,6 +9,7 @@ data:
     CREATE DATABASE tradedb;
     CREATE DATABASE marketdb;
     CREATE DATABASE backtestdb;
+    CREATE DATABASE chatdb;
     CREATE DATABASE keycloak;
 ---
 apiVersion: apps/v1

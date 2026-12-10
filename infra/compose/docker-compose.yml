@@ -221,7 +221,7 @@ services:
         reservations:
           memory: 512m
 
-  # 서비스 넷의 DB(userdb · tradedb · marketdb · backtestdb), 데이터는 컨테이너와 함께 사라짐
+  # 서비스 다섯의 DB(userdb · tradedb · marketdb · backtestdb · chatdb), 데이터는 컨테이너와 함께 사라짐
   postgres:
     image: postgres:15-alpine
     container_name: ggeolmuse-postgres
@@ -524,11 +524,17 @@ services:
       KEYCLOAK_TOKEN_URL: http://keycloak:8080/realms/custom/protocol/openid-connect/token
       KEYCLOAK_SERVICE_CLIENT_ID: ggeolmuse-service-chat
       KEYCLOAK_SERVICE_CLIENT_SECRET: local-service-chat-secret
+      # 원하는 전략을 두는 chat DB
+      DB_URL_CHAT: jdbc:postgresql://postgres:5432/chatdb
+      DB_USERNAME_CHAT: ggeolmuse
+      DB_PASSWORD_CHAT: "${POSTGRES_PASSWORD}"
       OTEL_SERVICE_NAME: chat-service
       OTEL_EXPORTER_OTLP_ENDPOINT: http://tempo:4318
     depends_on:
       redis:
         condition: service_started
+      postgres:
+        condition: service_healthy
       market-data-service:
         condition: service_started
     networks:
