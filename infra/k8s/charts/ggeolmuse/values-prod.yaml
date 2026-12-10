@@ -122,7 +122,7 @@ infrastructure:
 configServer:
   replicaCount: 2
   image:
-    tag: "3.1.0"
+    tag: "3.1.1"
   env:
     springProfiles: git,prod
   # 읽을 설정 리포 브랜치 · 커밋(릴리스 봇이 그때 main 최신 커밋으로 바꿈)
