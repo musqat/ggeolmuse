@@ -307,7 +307,7 @@ user · trade · market-data · backtest 도 같은 허용 목록으로 다시 �
 서비스 클라이언트로 받은 토큰(realm 역할 `service`)만 받는다. access token 은 15분이다. refresh token 은 httpOnly 쿠키로 주고,
 재발급할 때마다 새것으로 바꿔 옛것은 다시 쓰지 못한다.
 게이트웨이와 서비스는 가입 뒤 이메일 인증 전인 사용자의 토큰(`email_verified` 가 false)을 받지 않는다.
-관리자 API 는 토큰의 admin 권한과 함께 DB 역할 · 정지 여부를 보아(trade · market-data 는 user-service 내부 API 로 물음), 역할을 내리거나 정지한 사용자는 남은 토큰으로도 쓰지 못한다.
+관리자 API 는 토큰의 admin 권한과 함께 DB 역할 · 정지 여부를 보아(trade · market-data 는 user-service 내부 API 로 물음), 역할을 내리거나 정지한 사용자는 남은 토큰으로도 쓰지 못한다. 읽기만 하는 통계(chat · backtest)는 토큰의 admin 권한만 본다.
 
 **요청 상한** — 게이트웨이가 Redis 토큰 버킷으로 경로마다 상한을 둔다. 시세 조회는 IP 당 초당 20(한꺼번에 40), 백테스트는 요청 하나에 토큰 10개라
 초당 2(한꺼번에 4), 로그인 · 비밀번호 찾기는 10초에 한 번꼴(연속 세 번)이다. 버킷은 Cloudflare 가 넣은 실 클라이언트 IP(`CF-Connecting-IP`)와 경로로 나눈다.
