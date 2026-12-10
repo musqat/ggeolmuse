@@ -1,5 +1,6 @@
 package com.muscat.backtest.config;
 
+import com.muscat.commonlib.security.KeycloakJwtAuthenticationConverter;
 import com.muscat.commonlib.security.ServiceSecurity;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -27,9 +28,21 @@ public class SecurityConfig {
     return ServiceSecurity.managementChain(http);
   }
 
-  // Application port (8082) - JWT authentication required
+  @Bean
+  public KeycloakJwtAuthenticationConverter jwtAuthenticationConverter() {
+    return new KeycloakJwtAuthenticationConverter();
+  }
+
+  // /api/admin/** 는 Keycloak realm 역할 admin
   @Bean
   @Order(1)
+  public SecurityFilterChain adminSecurityFilterChain(HttpSecurity http) throws Exception {
+    return ServiceSecurity.adminChain(http, jwtAuthenticationConverter());
+  }
+
+  // Application port (8082) - JWT authentication required
+  @Bean
+  @Order(2)
   public SecurityFilterChain filterChain(HttpSecurity http) throws Exception {
     ServiceSecurity.statelessApi(http)
       .authorizeHttpRequests(auth -> auth
