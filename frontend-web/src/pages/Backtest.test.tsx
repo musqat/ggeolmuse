@@ -2013,8 +2013,8 @@ describe('Backtest 페이지 AI 추천 설정', () => {
   function RecommendButton() {
     const navigate = useNavigate()
     const settings = settingsFromRecommendation({
-      mode: 'DCA', symbols: ['MSFT'], start_date: '2024-01-02', end_date: null, amount: 500000, note: null,
-      rejected: null, remaining: 4,
+      dialog_id: 'd1', ask: null, mode: 'DCA', symbols: ['MSFT'], start_date: '2024-01-02', end_date: null,
+      amount: 500000, note: null, rejected: null, remaining: 4,
     })
     return <button onClick={() => navigate('/backtest', { state: { settings, from: 'recommend' } })}>추천 설정 넘기기</button>
   }
