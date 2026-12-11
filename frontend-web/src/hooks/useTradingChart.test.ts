@@ -32,6 +32,36 @@ beforeEach(() => {
 })
 
 describe('useTradingChart 거래일', () => {
+  it('기간 밖 날짜의 시세를 못 받으면 날짜는 그대로 두고 안내를 띄운다', async () => {
+    const { result } = renderChart()
+    await waitFor(() => expect(result.current.tradeDate).toBe('2026-10-09'))
+    vi.mocked(stockApi.getOHLCData).mockRejectedValueOnce(new Error('503'))
+
+    await act(async () => { await result.current.selectTradeDate('2026-06-01') })
+
+    expect(result.current.tradeDate).toBe('2026-10-09')
+    expect(result.current.tradeDateNotice).toContain('불러오지 못했습니다')
+  })
+
+  it('날짜를 연달아 고르면 늦게 온 앞 응답이 나중 선택을 덮지 않는다', async () => {
+    const { result } = renderChart()
+    await waitFor(() => expect(result.current.tradeDate).toBe('2026-10-09'))
+    let releaseSlow!: () => void
+    const slow = new Promise<void>((resolve) => { releaseSlow = resolve })
+    vi.mocked(stockApi.getOHLCData).mockImplementationOnce(async () => {
+      await slow
+      return { data: [bar('2026-05-01', 40)] } as never
+    })
+
+    let first!: Promise<void>
+    act(() => { first = result.current.selectTradeDate('2026-05-01') })
+    await act(async () => { await result.current.selectTradeDate('2026-06-01') })
+    releaseSlow()
+    await act(async () => { await first })
+
+    expect(result.current.tradeDate).toBe('2026-06-01')
+  })
+
   it('종목을 바꾸면 앞 종목에서 따로 받은 기간 밖 봉을 새 종목 시세로 쓰지 않는다', async () => {
     const { result, rerender } = renderHook(
       ({ symbol }) => useTradingChart({ symbol, timeframe: '직접설정', customStartDate: '2026-10-01', customEndDate: '2026-10-12' }),

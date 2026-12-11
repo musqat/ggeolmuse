@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { type CandlestickChartData } from '../types/ohlc';
 import { getDateRangeForTimeframe, getTodayString, subtractDays, type Timeframe } from '../utils/dateUtils';
@@ -17,6 +17,7 @@ interface TradingChartOptions {
 const isWeekend = (date: string) => [0, 6].includes(new Date(`${date}T00:00:00Z`).getUTCDay());
 
 const closedNotice = (date: string) => `${date} 은 시세가 없는 날(휴장일)이라 고를 수 없습니다`;
+const failedNotice = (date: string) => `${date} 시세를 불러오지 못했습니다. 잠시 뒤 다시 골라 주세요`;
 
 // 거래 화면의 일봉 · 거래일 · 거래일의 봉(시세가 있는 날만 거래일로 고름)
 export const useTradingChart = ({ symbol, timeframe, customStartDate, customEndDate }: TradingChartOptions) => {
@@ -60,8 +61,12 @@ export const useTradingChart = ({ symbol, timeframe, customStartDate, customEndD
     return pastDates.length > 0 ? pastDates[pastDates.length - 1] : null;
   }, [chartData]);
 
+  // 마지막으로 고른 순번
+  const selectSeq = useRef(0);
+
   // 시세가 있는 날만 거래일로(주말 · 봉 없는 날은 그대로 두고 알림, 차트 기간 밖은 그날 봉을 따로 받음)
   const selectTradeDate = useCallback(async (date: string) => {
+    const seq = ++selectSeq.current;
     if (isWeekend(date)) {
       setTradeDateNotice(closedNotice(date));
       return;
@@ -78,7 +83,14 @@ export const useTradingChart = ({ symbol, timeframe, customStartDate, customEndD
       setTradeDateNotice(closedNotice(date));
       return;
     }
-    const candles = await queryClient.fetchQuery(ohlcCandlesQuery(symbol, date, date));
+    let candles: CandlestickChartData[];
+    try {
+      candles = await queryClient.fetchQuery(ohlcCandlesQuery(symbol, date, date));
+    } catch {
+      if (seq === selectSeq.current) setTradeDateNotice(failedNotice(date));
+      return;
+    }
+    if (seq !== selectSeq.current) return;
     const candle = candles.find((d) => d.time === date);
     if (!candle) {
       setTradeDateNotice(closedNotice(date));

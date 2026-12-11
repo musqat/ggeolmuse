@@ -114,4 +114,25 @@ describe('TradingCapacityPanel', () => {
 
     expect(await screen.findByText('받을 금액(수수료 뺌)')).toBeInTheDocument()
   })
+
+  it('가능 수량을 못 받으면 칸을 숨기지 않고 안내를 보인다', async () => {
+    canBuy.mockRejectedValue(new Error('503'))
+    renderBuyPanel('close', 9.1)
+
+    expect(await screen.findByText('거래 가능 수량을 불러오지 못했습니다')).toBeInTheDocument()
+  })
+
+  it('지정가를 치는 동안에는 요청하지 않고 입력이 멈춘 값으로 한 번만 묻는다', async () => {
+    const { rerender } = render(<></>)
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    const panel = (price: number) => (
+      <QueryClientProvider client={client}>
+        <TradingCapacityPanel accountId={3} symbol="TSLL" tradeDate="2026-10-05" orderType="buy" priceType="limit" currentPrice={price} />
+      </QueryClientProvider>
+    )
+    for (const price of [1, 12, 123, 123.4, 123.45]) rerender(panel(price))
+
+    await waitFor(() => expect(canBuy).toHaveBeenCalledTimes(1))
+    expect(canBuy.mock.calls[0][0]).toMatchObject({ manualPrice: 123.45 })
+  })
 })
