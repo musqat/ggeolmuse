@@ -134,6 +134,8 @@ class ChatService:
 
     async def _run(self, conversation: Conversation,
                    question: str) -> tuple[Answered | Rejected, str | None, int, int]:
+        if not await self._quota.count_call(conversation.user_id):
+            raise QuotaExceeded(conversation.user_id)
         decision = await self._router.decide(conversation, question)
         if decision.skill is None:
             return self._rejected(conversation, decision.reason or "off_topic"), None, 1, decision.tokens

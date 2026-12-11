@@ -1,3 +1,4 @@
+import asyncio
 import json
 from datetime import date
 
@@ -10,6 +11,7 @@ from app.core.recommend import (
     ASK_START,
     ASK_SYMBOL,
     BEYOND,
+    MAX_CALLS,
     MAX_SYMBOLS,
     NO_SYMBOL,
     REJECTED,
@@ -110,9 +112,9 @@ async def test_prompt_has_today_modes_filled_values_and_last_ask():
 
 
 class Env:
-    def __init__(self, limit: int = 5):
+    def __init__(self, limit: int = 5, call_limit: int = 150):
         self.model = FakeModel()
-        self.quota = MemoryQuota(limit=limit)
+        self.quota = MemoryQuota(limit=limit, call_limit=call_limit)
         self.stats = MemoryStats()
         self.dialogs = MemoryDialogs()
         self.service = RecommendService(Recommender(self.model, today=lambda: TODAY), self.quota, self.stats,
@@ -290,3 +292,37 @@ async def test_recording_failure_still_completes():
     step = await env.reply(start.dialog_id, mode="SIMPLE", symbols=["AAPL"])
 
     assert step.recommendation.mode == "SIMPLE"
+
+
+async def test_full_dialog_without_quota_stops_calling_model_at_cap():
+    env = Env()
+    env.quota.used["u1"] = 5
+    start = await env.service.start("u1", None)
+    for _ in range(MAX_CALLS + 1):
+        with pytest.raises(QuotaExceeded):
+            await env.reply(start.dialog_id, mode="DCA", symbols=["AAPL"])
+    with pytest.raises(DialogNotFound):
+        await env.reply(start.dialog_id, mode="DCA", symbols=["AAPL"])
+
+    assert len(env.model.extracted) == MAX_CALLS
+    assert env.dialogs.rows == {}
+
+
+async def test_concurrent_replies_stay_under_dialog_cap():
+    env = Env()
+    start = await env.service.start("u1", None)
+    env.model.extract_text = json.dumps({"mode": "DCA"})
+    await asyncio.gather(*(env.service.reply("u1", start.dialog_id, "말") for _ in range(8)),
+                         return_exceptions=True)
+
+    assert len(env.model.extracted) <= MAX_CALLS
+
+
+async def test_daily_model_call_cap_stops_before_model():
+    env = Env(call_limit=1)
+    start = await env.service.start("u1", None)
+    await env.reply(start.dialog_id, mode="DCA")
+    with pytest.raises(QuotaExceeded):
+        await env.reply(start.dialog_id, symbols=["AAPL"])
+
+    assert len(env.model.extracted) == 1

@@ -24,11 +24,11 @@ from tests.core.fakes import TODAY, FakeMarket, FakeModel, MemoryQuota, MemorySt
 
 
 class Env:
-    def __init__(self, choose='{"skill": "indicators"}', skill=None, reject_limit=20, start_limit=30):
+    def __init__(self, choose='{"skill": "indicators"}', skill=None, reject_limit=20, start_limit=30, call_limit=150):
         self.market = FakeMarket()
         self.model = FakeModel(choose=choose)
         self.store = MemoryStore()
-        self.quota = MemoryQuota(limit=5, reject_limit=reject_limit, start_limit=start_limit)
+        self.quota = MemoryQuota(limit=5, reject_limit=reject_limit, start_limit=start_limit, call_limit=call_limit)
         self.skill = skill or StubSkill("indicators")
         self.stats = MemoryStats()
         self.service = ChatService(
@@ -208,6 +208,18 @@ async def test_insufficient_data_is_not_counted_as_rejection():
 
     assert result.remaining == 5
     assert env.quota.rejects == {}
+
+
+async def test_daily_model_call_cap_stops_before_router_and_returns_slot():
+    env = Env(skill=StubSkill("indicators", evidence=None), call_limit=2)
+    conversation_id = await env.conversation_id()
+    for _ in range(2):
+        await env.service.ask("u1", conversation_id, "RSI 어때?")
+    with pytest.raises(QuotaExceeded):
+        await env.service.ask("u1", conversation_id, "RSI 어때?")
+
+    assert len(env.model.chosen) == 2
+    assert await env.quota.remaining("u1") == 5
 
 
 @pytest.mark.parametrize("fail", ["router", "market", "answer", "store"])

@@ -38,6 +38,7 @@ class Settings(BaseSettings):
     daily_limit: int = 5
     daily_reject_limit: int = 20
     daily_start_limit: int = 30
+    daily_call_limit: int = 150  # 모델 호출 총량(질문 · 거절 · 추천 대화 되물음 모두)
     ohlc_lookback_days: int = 400
     dividend_lookback_years: int = 3
     max_answer_tokens: int = 700

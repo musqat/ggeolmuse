@@ -58,3 +58,13 @@ async def test_ttl_is_set_on_create_and_save(fake_redis):
     await fake_redis.persist(key)
     await store.save(replace(dialog, calls=1))
     assert 0 < await fake_redis.ttl(key) <= TTL
+
+
+async def test_model_calls_are_counted_per_dialog_and_cleared_with_it(fake_redis):
+    store = RedisDialogStore(fake_redis, ttl_seconds=TTL)
+    dialog = await store.create("u1", ())
+
+    assert [await store.count_call(dialog) for _ in range(3)] == [1, 2, 3]
+    assert 0 < await fake_redis.ttl(f"aichat:rec-calls:u1:{dialog.id}") <= TTL
+    await store.delete(dialog)
+    assert await store.count_call(dialog) == 1

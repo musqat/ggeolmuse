@@ -95,7 +95,7 @@ def build_chat_service(config: Settings, redis, http: httpx.AsyncClient, openai:
             answer_chars=config.history_answer_chars,
         ),
         quota=RateLimiter(redis, limit=config.daily_limit, reject_limit=config.daily_reject_limit,
-                          start_limit=config.daily_start_limit),
+                          start_limit=config.daily_start_limit, call_limit=config.daily_call_limit),
         router=Router(model, build_skills(config.ohlc_lookback_days, config.dividend_lookback_years)),
         answerer=Answerer(model, history_turns=config.history_turns),
         stats=stats,
@@ -113,7 +113,7 @@ def build_recommend_service(config: Settings, redis, openai: AsyncOpenAI, stats:
         max_answer_tokens=config.max_answer_tokens,
     )
     quota = RateLimiter(redis, limit=config.daily_limit, reject_limit=config.daily_reject_limit,
-                        start_limit=config.daily_start_limit)
+                        start_limit=config.daily_start_limit, call_limit=config.daily_call_limit)
     dialogs = RedisDialogStore(redis, ttl_seconds=config.conversation_ttl_hours * 3600)
     return RecommendService(Recommender(model), quota, stats, dialogs)
 

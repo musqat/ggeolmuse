@@ -13,6 +13,10 @@ def _key(user_id: str, dialog_id: str) -> str:
     return f"aichat:rec:{user_id}:{dialog_id}"
 
 
+def _calls_key(dialog: RecommendDialog) -> str:
+    return f"aichat:rec-calls:{dialog.user_id}:{dialog.id}"
+
+
 def _is_uuid(value: str) -> bool:
     try:
         uuid.UUID(value)
@@ -56,4 +60,12 @@ class RedisDialogStore:
         await self._redis.set(_key(dialog.user_id, dialog.id), json.dumps(data, ensure_ascii=False), ex=self._ttl)
 
     async def delete(self, dialog: RecommendDialog) -> None:
-        await self._redis.delete(_key(dialog.user_id, dialog.id))
+        await self._redis.delete(_key(dialog.user_id, dialog.id), _calls_key(dialog))
+
+    async def count_call(self, dialog: RecommendDialog) -> int:
+        """이 대화의 모델 호출 수를 먼저 올림(동시에 와도 상한을 함께 넘지 않음, 수명은 대화와 같음)"""
+        async with self._redis.pipeline(transaction=True) as pipe:
+            pipe.incr(_calls_key(dialog))
+            pipe.expire(_calls_key(dialog), self._ttl)
+            count, _ = await pipe.execute()
+        return int(count)
