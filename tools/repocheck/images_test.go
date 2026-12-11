@@ -1,0 +1,73 @@
+package repocheck
+
+import (
+	"path/filepath"
+	"regexp"
+	"strings"
+	"testing"
+
+	"sigs.k8s.io/yaml"
+)
+
+// 기동 검사가 있는 서비스는 readiness · liveness 를 늦추지 않음
+func TestProbesDoNotWaitAgainAfterStartupProbe(t *testing.T) {
+	var values map[string]any
+	if err := yaml.Unmarshal([]byte(readRepoFile(t, "infra/k8s/charts/ggeolmuse/values-prod.yaml")), &values); err != nil {
+		t.Fatal(err)
+	}
+	var walk func(path string, node any)
+	walk = func(path string, node any) {
+		m, ok := node.(map[string]any)
+		if !ok {
+			return
+		}
+		if probes, ok := m["probes"].(map[string]any); ok {
+			if _, startup := probes["startup"]; startup {
+				for _, kind := range []string{"readiness", "liveness"} {
+					probe, _ := probes[kind].(map[string]any)
+					if delay, ok := probe["initialDelaySeconds"].(float64); ok && delay > 30 {
+						t.Errorf("%s.probes.%s.initialDelaySeconds = %v(기동 검사가 있어 30 이하)", path, kind, delay)
+					}
+				}
+			}
+		}
+		for key, child := range m {
+			walk(path+"."+key, child)
+		}
+	}
+	walk("values-prod", values)
+}
+
+// 서비스 이미지는 root 가 아니고, 자바는 exec 로 신호를 받음
+func TestServiceImagesRunAsNonRootUser(t *testing.T) {
+	javaEntry := regexp.MustCompile(`ENTRYPOINT \["sh", "-c", "exec java `)
+	for _, dir := range []string{"user-service", "trade-service", "market-data-service", "backtest-service",
+		"gateway-server", "config-server", "chat-service"} {
+		file := filepath.ToSlash(filepath.Join("backend", dir, "Dockerfile"))
+		body := readRepoFile(t, file)
+		stages := strings.Split(body, "\nFROM ")
+		last := stages[len(stages)-1]
+		if !strings.Contains(last, "\nUSER 10001:10001") {
+			t.Errorf("%s 실행 단계에 USER 10001:10001 없음", file)
+		}
+		if dir != "chat-service" && !javaEntry.MatchString(last) {
+			t.Errorf("%s ENTRYPOINT 가 exec java 로 시작하지 않음", file)
+		}
+	}
+}
+
+// 메일 토픽은 지표 · 화면 계정도 못 읽음
+func TestMonitorAccountCannotReadMailTopic(t *testing.T) {
+	topics := readRepoFile(t, "infra/k8s/charts/ggeolmuse/templates/infrastructure/kafka-topics.yaml")
+	if !strings.Contains(topics, "--deny-principal User:monitor --operation Read --topic user.email.send --topic user.email.send.DLT") {
+		t.Error("kafka-topics.yaml 에 monitor 계정의 메일 토픽 읽기 거부 없음")
+	}
+}
+
+// 비밀번호 재설정은 앱 화면으로만
+func TestRealmTemplateHasNoKeycloakPasswordReset(t *testing.T) {
+	realm := readRepoFile(t, "infra/k8s/charts/ggeolmuse/config-files/keycloak-realm-template.json")
+	if !strings.Contains(realm, `"resetPasswordAllowed": false`) {
+		t.Error("realm 템플릿이 Keycloak 비밀번호 찾기를 켬")
+	}
+}
