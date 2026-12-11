@@ -104,6 +104,7 @@ func runPublic(ctx context.Context, p public, want map[string]string, w io.Write
 	for {
 		if p.offHours(ctx) {
 			fmt.Fprintf(w, "SKIP  %s 운영 시간 밖 · 롤아웃 · 스모크 확인 건너뜀\n", p.site)
+			fmt.Fprintln(w, "::warning::운영 시간 밖이라 롤아웃 · 스모크를 확인하지 않음 · 다음 날 아침 기동 뒤 확인")
 			return 0
 		}
 		status, err := p.status(ctx)

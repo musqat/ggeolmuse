@@ -132,6 +132,8 @@ jobs:
     if: needs.plan.outputs.services != '[]'
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    # Hub 쓰기 토큰은 배포 키와 같은 환경에
+    environment: release
     # 같은 서비스 · 태그 빌드는 하나씩(뒤 실행은 이미지 레이블의 커밋이 같으면 건너뜀 · 다르면 실패)
     concurrency:
       group: build-${{ matrix.service }}-${{ fromJSON(needs.plan.outputs.tags)[matrix.service] }}

@@ -297,6 +297,23 @@ func TestRollbackIsManualAndChecksRollout(t *testing.T) {
 	}
 }
 
+// Hub 쓰기 토큰을 쓰는 빌드 잡은 배포 키와 같은 환경
+func TestReleaseBuildUsesReleaseEnvironment(t *testing.T) {
+	mustContain(t, "release.yml build", job(t, workflow(t, "release.yml"), "build"), "environment: release",
+		"secrets.DOCKERHUB_PUSH_TOKEN")
+}
+
+// 되돌리기는 태그 커밋 잡만 차례로, 설정 리포 커밋도 함께
+func TestRollbackSerializesOnlyTheTagCommit(t *testing.T) {
+	wf := workflow(t, "rollback.yml")
+	if strings.Contains(wf, "\nconcurrency:") {
+		t.Error("rollback.yml 이 워크플로 전체를 한 묶음으로 잡음(롤아웃 확인 동안 다음 되돌리기가 막힘)")
+	}
+	mustContain(t, "rollback.yml rollback 잡", job(t, wf, "rollback"), "group: release-rollback", "cancel-in-progress: false",
+		`-config-label "$CONFIG"`)
+	mustContain(t, "rollback.yml 입력", wf, "config:")
+}
+
 // 설정 내기는 직접 실행할 때만 시작하고, 설정 리포 main 최신 커밋으로 config-server 커밋만 바꾼 뒤 설정을 읽는 서비스의 롤아웃 · 스모크까지 본다
 func TestConfigReleaseIsManualAndChecksRollout(t *testing.T) {
 	cfg := workflow(t, "config-release.yml")

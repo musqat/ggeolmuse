@@ -172,7 +172,8 @@ func TestRunPublicSkipsOffHours(t *testing.T) {
 	if code != 0 || calls.Load() != 0 {
 		t.Fatalf("종료 코드 %d · 조회 %d번, 기대 0 · 0번\n%s", code, calls.Load(), out)
 	}
-	expectLines(t, out, "SKIP  "+pub.URL+" 운영 시간 밖 · 롤아웃 · 스모크 확인 건너뜀")
+	expectLines(t, out, "SKIP  "+pub.URL+" 운영 시간 밖 · 롤아웃 · 스모크 확인 건너뜀",
+		"::warning::운영 시간 밖이라 롤아웃 · 스모크를 확인하지 않음 · 다음 날 아침 기동 뒤 확인")
 }
 
 func TestRunPublicOutageInHoursIsNotSkipped(t *testing.T) {
