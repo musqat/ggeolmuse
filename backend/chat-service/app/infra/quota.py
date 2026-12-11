@@ -1,4 +1,4 @@
-"""Redis 하루 한도 · 거절 한도 · 대화 시작 한도(하루는 한국 날짜)"""
+"""Redis 하루 한도 · 거절 한도 · 대화 시작 한도 · 모델 호출 총량(하루는 한국 날짜)"""
 from __future__ import annotations
 
 from collections.abc import Callable
@@ -13,12 +13,13 @@ def _now_kst() -> datetime:
 
 
 class RateLimiter:
-    def __init__(self, redis, limit: int, reject_limit: int, start_limit: int,
+    def __init__(self, redis, limit: int, reject_limit: int, start_limit: int, call_limit: int,
                  now: Callable[[], datetime] = _now_kst):
         self._redis = redis
         self._limit = limit
         self._reject_limit = reject_limit
         self._start_limit = start_limit
+        self._call_limit = call_limit
         self._now = now
 
     def _day(self) -> str:
@@ -58,3 +59,7 @@ class RateLimiter:
     async def count_start(self, user_id: str) -> bool:
         """대화 시작 한 번 기록(오늘 시작이 한도 안이면 True)"""
         return await self._count(f"aichat:started:{user_id}:{self._day()}") <= self._start_limit
+
+    async def count_call(self, user_id: str) -> bool:
+        """모델 호출 한 번 기록(오늘 호출이 총량 안이면 True, 칸을 돌려받는 거절 · 되물음도 셈)"""
+        return await self._count(f"aichat:calls:{user_id}:{self._day()}") <= self._call_limit

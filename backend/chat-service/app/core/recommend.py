@@ -8,7 +8,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, replace
 from datetime import date
 
-from app.core.chat_service import SYMBOL_PATTERN
+from app.core.chat_service import SYMBOL_PATTERN, remaining_or_zero
 from app.core.models import DialogNotFound, QuotaExceeded, RecommendDialog
 from app.core.ports import DialogStore, LanguageModel, Quota, StatStore
 
@@ -40,7 +40,7 @@ BEYOND = {
     "LEVERAGE": "레버리지 · 공매도",
     "OTHER": "기타",
 }
-# 대화 하나의 모델 호출 상한(되묻기 셋 + 마지막 하나, 그때도 못 채우면 한도 없이 끝냄)
+# 대화 하나의 모델 호출 상한(되묻기 셋 + 마지막 하나, 그때도 못 채우면 한도 없이 끝냄, 넘으면 모델을 안 부름)
 MAX_CALLS = 4
 
 ASK_START = "어떤 전략을 돌려 볼까요?"
@@ -132,7 +132,8 @@ class Recommender:
             return None
         if not isinstance(data, dict):
             return None
-        mode = data.get("mode") if data.get("mode") in MODES else None
+        mode = data.get("mode")
+        mode = mode if isinstance(mode, str) and mode in MODES else None
         start, end = self._period(_day(data.get("start_date")), _day(data.get("end_date")))
         note = _line(data.get("note"), NOTE_CHARS)
         found = Recommendation(
@@ -235,8 +236,13 @@ class RecommendService:
         dialog = await self._dialogs.load(user_id, dialog_id)
         if dialog is None:
             raise DialogNotFound(dialog_id)
+        calls = await self._dialogs.count_call(dialog)
+        if calls > MAX_CALLS:
+            return await self._over_cap(dialog)
+        if not await self._quota.count_call(user_id):
+            raise QuotaExceeded(user_id)
         found, tokens = await self._recommender.recommend(message, dialog)
-        merged = replace(_merge(dialog, found) if found else dialog, calls=dialog.calls + 1)
+        merged = replace(_merge(dialog, found) if found else dialog, calls=calls)
         ask = _ask(merged)
         mode = merged.mode
         if ask is not None and merged.calls < MAX_CALLS:
@@ -255,10 +261,17 @@ class RecommendService:
         await self._record(mode, merged.beyond)
         return await self._step(merged, recommendation=recommendation, tokens=tokens)
 
+    async def _over_cap(self, dialog: RecommendDialog) -> DialogStep:
+        """상한을 넘은 대화를 모델 없이 끝냄(조건을 다 채웠으면 한도 초과)"""
+        await self._dialogs.delete(dialog)
+        if _ask(dialog) is None:
+            raise QuotaExceeded(dialog.user_id)
+        return await self._step(dialog, rejected=REJECTED if dialog.mode is None else NO_SYMBOL, tokens=0)
+
     async def _step(self, dialog: RecommendDialog, *, tokens: int, ask: str | None = None,
                     recommendation: Recommendation | None = None, rejected: str | None = None) -> DialogStep:
         return DialogStep(dialog_id=dialog.id, ask=ask, recommendation=recommendation, rejected=rejected,
-                          remaining=await self._quota.remaining(dialog.user_id), tokens=tokens)
+                          remaining=await remaining_or_zero(self._quota, dialog.user_id), tokens=tokens)
 
     async def _record(self, mode: str, beyond: str | None) -> None:
         """추천한 모드와 안 되는 분류를 하루 통계에 셈(실패하면 기록만 하고 추천은 그대로)"""

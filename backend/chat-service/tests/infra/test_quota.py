@@ -6,10 +6,12 @@ from redis import exceptions as redis_errors
 from app.infra.quota import RateLimiter
 
 
-def _limiter(redis, limit=5, reject_limit=20, start_limit=30, now=None):
+def _limiter(redis, limit=5, reject_limit=20, start_limit=30, call_limit=150, now=None):
     if now is None:
-        return RateLimiter(redis, limit=limit, reject_limit=reject_limit, start_limit=start_limit)
-    return RateLimiter(redis, limit=limit, reject_limit=reject_limit, start_limit=start_limit, now=now)
+        return RateLimiter(redis, limit=limit, reject_limit=reject_limit, start_limit=start_limit,
+                           call_limit=call_limit)
+    return RateLimiter(redis, limit=limit, reject_limit=reject_limit, start_limit=start_limit,
+                       call_limit=call_limit, now=now)
 
 
 async def test_remaining_starts_at_limit(fake_redis):
@@ -104,3 +106,10 @@ async def test_start_cap(fake_redis):
     assert [await rl.count_start("user1") for _ in range(3)] == [True, True, False]
     assert await rl.count_start("user2") is True
     assert await rl.remaining("user1") == 5
+
+
+async def test_model_calls_are_counted_up_to_daily_cap(fake_redis):
+    rl = _limiter(fake_redis, call_limit=2)
+
+    assert [await rl.count_call("user1") for _ in range(3)] == [True, True, False]
+    assert await rl.count_call("user2") is True

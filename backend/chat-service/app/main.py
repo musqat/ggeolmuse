@@ -76,9 +76,8 @@ def _csv(value: str) -> tuple[str, ...]:
     return tuple(part.strip() for part in value.split(",") if part.strip())
 
 
-def build_chat_service(config: Settings, redis, http: httpx.AsyncClient, openai: AsyncOpenAI,
-                       stats: PostgresStatStore) -> ChatService:
-    model = ChatModel(
+def build_model(config: Settings, openai: AsyncOpenAI) -> ChatModel:
+    return ChatModel(
         openai,
         router_model=config.openai_model_router,
         main_model=config.openai_model_main,
@@ -86,6 +85,16 @@ def build_chat_service(config: Settings, redis, http: httpx.AsyncClient, openai:
         answer_timeout=config.answer_timeout_seconds,
         max_answer_tokens=config.max_answer_tokens,
     )
+
+
+def build_quota(config: Settings, redis) -> RateLimiter:
+    """질문 · 추천 대화가 같이 쓰는 하루 한도"""
+    return RateLimiter(redis, limit=config.daily_limit, reject_limit=config.daily_reject_limit,
+                       start_limit=config.daily_start_limit, call_limit=config.daily_call_limit)
+
+
+def build_chat_service(config: Settings, redis, http: httpx.AsyncClient, model: ChatModel, quota: RateLimiter,
+                       stats: PostgresStatStore) -> ChatService:
     return ChatService(
         tools=MarketTools(MarketClient(http)),
         store=RedisConversationStore(
@@ -94,26 +103,16 @@ def build_chat_service(config: Settings, redis, http: httpx.AsyncClient, openai:
             max_turns=config.history_turns,
             answer_chars=config.history_answer_chars,
         ),
-        quota=RateLimiter(redis, limit=config.daily_limit, reject_limit=config.daily_reject_limit,
-                          start_limit=config.daily_start_limit),
+        quota=quota,
         router=Router(model, build_skills(config.ohlc_lookback_days, config.dividend_lookback_years)),
         answerer=Answerer(model, history_turns=config.history_turns),
         stats=stats,
     )
 
 
-def build_recommend_service(config: Settings, redis, openai: AsyncOpenAI, stats: PostgresStatStore) -> RecommendService:
+def build_recommend_service(config: Settings, redis, model: ChatModel, quota: RateLimiter,
+                            stats: PostgresStatStore) -> RecommendService:
     """백테스트 추천 대화(작은 모델 하나, 질문과 같은 하루 한도 · 대화 시작 한도, 대화는 질문 대화와 같은 수명)"""
-    model = ChatModel(
-        openai,
-        router_model=config.openai_model_router,
-        main_model=config.openai_model_main,
-        router_timeout=config.router_timeout_seconds,
-        answer_timeout=config.answer_timeout_seconds,
-        max_answer_tokens=config.max_answer_tokens,
-    )
-    quota = RateLimiter(redis, limit=config.daily_limit, reject_limit=config.daily_reject_limit,
-                        start_limit=config.daily_start_limit)
     dialogs = RedisDialogStore(redis, ttl_seconds=config.conversation_ttl_hours * 3600)
     return RecommendService(Recommender(model), quota, stats, dialogs)
 
@@ -132,8 +131,10 @@ async def lifespan(app: FastAPI):
     app.state.verify_token = build_verifier(settings)
     db = await build_db_pool(settings)
     app.state.stat_store = PostgresStatStore(db)
-    app.state.chat_service = build_chat_service(settings, redis, http, openai, app.state.stat_store)
-    app.state.recommend_service = build_recommend_service(settings, redis, openai, app.state.stat_store)
+    model = build_model(settings, openai)
+    quota = build_quota(settings, redis)
+    app.state.chat_service = build_chat_service(settings, redis, http, model, quota, app.state.stat_store)
+    app.state.recommend_service = build_recommend_service(settings, redis, model, quota, app.state.stat_store)
     yield
     await http.aclose()
     await token_http.aclose()

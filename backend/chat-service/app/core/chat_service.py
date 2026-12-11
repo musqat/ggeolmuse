@@ -26,6 +26,15 @@ log = logging.getLogger(__name__)
 SYMBOL_PATTERN = re.compile(r"^[A-Z0-9.^-]{1,16}$")
 
 
+async def remaining_or_zero(quota: Quota, user_id: str) -> int:
+    """답을 낸 뒤 남은 질문 수(조회에 실패하면 기록만 하고 0, 다음 요청이 다시 셈)"""
+    try:
+        return await quota.remaining(user_id)
+    except Exception:
+        log.exception("남은 질문 수 조회 실패")
+        return 0
+
+
 @dataclass(frozen=True)
 class StartResult:
     conversation: Conversation
@@ -125,7 +134,7 @@ class ChatService:
             await self._release(slot)
         return AskResult(
             outcome=outcome,
-            remaining=await self._quota.remaining(user_id),
+            remaining=await remaining_or_zero(self._quota, user_id),
             conversation=conversation,
             skill=skill,
             llm_calls=calls,
@@ -134,6 +143,8 @@ class ChatService:
 
     async def _run(self, conversation: Conversation,
                    question: str) -> tuple[Answered | Rejected, str | None, int, int]:
+        if not await self._quota.count_call(conversation.user_id):
+            raise QuotaExceeded(conversation.user_id)
         decision = await self._router.decide(conversation, question)
         if decision.skill is None:
             return self._rejected(conversation, decision.reason or "off_topic"), None, 1, decision.tokens

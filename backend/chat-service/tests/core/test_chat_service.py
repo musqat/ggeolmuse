@@ -24,11 +24,11 @@ from tests.core.fakes import TODAY, FakeMarket, FakeModel, MemoryQuota, MemorySt
 
 
 class Env:
-    def __init__(self, choose='{"skill": "indicators"}', skill=None, reject_limit=20, start_limit=30):
+    def __init__(self, choose='{"skill": "indicators"}', skill=None, reject_limit=20, start_limit=30, call_limit=150):
         self.market = FakeMarket()
         self.model = FakeModel(choose=choose)
         self.store = MemoryStore()
-        self.quota = MemoryQuota(limit=5, reject_limit=reject_limit, start_limit=start_limit)
+        self.quota = MemoryQuota(limit=5, reject_limit=reject_limit, start_limit=start_limit, call_limit=call_limit)
         self.skill = skill or StubSkill("indicators")
         self.stats = MemoryStats()
         self.service = ChatService(
@@ -94,7 +94,7 @@ async def test_start_rejects_bad_format_without_market_call(raw):
 @pytest.mark.parametrize("symbol", ["BRK-B", "BRK.B", "^GSPC"])
 async def test_start_accepts_dot_hyphen_caret_symbols(symbol):
     env = Env()
-    env.market.quotes[symbol] = Quote(symbol=symbol, name="Listed", price=1.0, as_of=TODAY, active=True)
+    env.market.quotes[symbol] = Quote(name="Listed", price=1.0, as_of=TODAY, active=True)
 
     result = await env.service.start("u1", symbol.lower())
 
@@ -104,7 +104,7 @@ async def test_start_accepts_dot_hyphen_caret_symbols(symbol):
 
 async def test_start_rejects_unknown_and_delisted():
     env = Env()
-    env.market.quotes["OLD"] = Quote(symbol="OLD", name="Old Co.", price=1.0, as_of=TODAY, active=False)
+    env.market.quotes["OLD"] = Quote(name="Old Co.", price=1.0, as_of=TODAY, active=False)
     for symbol in ("ZZZZ", "OLD"):
         with pytest.raises(SymbolNotFound):
             await env.service.start("u1", symbol)
@@ -112,7 +112,7 @@ async def test_start_rejects_unknown_and_delisted():
 
 async def test_start_lets_unknown_listing_through_with_warning(caplog):
     env = Env()
-    env.market.quotes["NEW"] = Quote(symbol="NEW", name=None, price=1.0, as_of=TODAY, active=None)
+    env.market.quotes["NEW"] = Quote(name=None, price=1.0, as_of=TODAY, active=None)
     with caplog.at_level(logging.WARNING):
         result = await env.service.start("u1", "NEW")
     assert result.conversation.symbol == "NEW"
@@ -210,6 +210,18 @@ async def test_insufficient_data_is_not_counted_as_rejection():
     assert env.quota.rejects == {}
 
 
+async def test_daily_model_call_cap_stops_before_router_and_returns_slot():
+    env = Env(skill=StubSkill("indicators", evidence=None), call_limit=2)
+    conversation_id = await env.conversation_id()
+    for _ in range(2):
+        await env.service.ask("u1", conversation_id, "RSI 어때?")
+    with pytest.raises(QuotaExceeded):
+        await env.service.ask("u1", conversation_id, "RSI 어때?")
+
+    assert len(env.model.chosen) == 2
+    assert await env.quota.remaining("u1") == 5
+
+
 @pytest.mark.parametrize("fail", ["router", "market", "answer", "store"])
 async def test_failures_return_slot_and_store_nothing(fail):
     env = Env()
@@ -227,6 +239,16 @@ async def test_failures_return_slot_and_store_nothing(fail):
         await env.service.ask("u1", conversation_id, "RSI 어때?")
     assert await env.quota.remaining("u1") == 5
     assert (await env.store.load("u1", conversation_id)).turns == ()
+
+
+async def test_remaining_lookup_failure_after_answer_still_gives_answer():
+    env = Env()
+    conversation_id = await env.conversation_id()
+    env.quota.remaining_error = ConnectionError("redis down")
+    result = await env.service.ask("u1", conversation_id, "RSI 어때?")
+
+    assert isinstance(result.outcome, Answered) and result.remaining == 0
+    assert env.quota.used["u1"] == 1
 
 
 async def test_cancelled_answer_returns_slot():
@@ -268,7 +290,7 @@ def _bar(day, low, high, close):
 
 async def test_start_returns_card_without_quota():
     env = Env()
-    env.market.quotes["AAPL"] = Quote(symbol="AAPL", name="Apple Inc.", price=120.0, as_of=TODAY, active=True)
+    env.market.quotes["AAPL"] = Quote(name="Apple Inc.", price=120.0, as_of=TODAY, active=True)
     env.market.bar_rows["AAPL"] = [_bar(date(2025, 10, 17), 95, 105, 100), _bar(date(2026, 3, 2), 90, 130, 125),
                                    _bar(date(2026, 10, 15), 110, 121, 119)]
     env.market.dividend_rows["AAPL"] = [Dividend(ex_date=date(2026, 2, 9), amount=1.2, currency="USD"),

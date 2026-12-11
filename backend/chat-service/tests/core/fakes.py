@@ -54,7 +54,7 @@ def line_bars(closes: list[float], start: date = date(2025, 1, 1)) -> list[Bar]:
 class FakeMarket:
     def __init__(self):
         self.quotes: dict[str, Quote] = {
-            "AAPL": Quote(symbol="AAPL", name="Apple Inc.", price=109.43, as_of=TODAY, active=True),
+            "AAPL": Quote(name="Apple Inc.", price=109.43, as_of=TODAY, active=True),
         }
         self.bar_rows: dict[str, list[Bar]] = {"AAPL": make_bars()}
         self.dividend_rows: dict[str, list[Dividend]] = {}
@@ -149,16 +149,21 @@ class MemoryStore:
 
 
 class MemoryQuota:
-    def __init__(self, limit: int = 5, reject_limit: int = 20, start_limit: int = 30):
+    def __init__(self, limit: int = 5, reject_limit: int = 20, start_limit: int = 30, call_limit: int = 150):
         self.limit = limit
         self.reject_limit = reject_limit
         self.start_limit = start_limit
+        self.call_limit = call_limit
         self.used: dict[str, int] = {}
         self.rejects: dict[str, int] = {}
         self.starts: dict[str, int] = {}
+        self.calls: dict[str, int] = {}
         self.reject_error: Exception | None = None
+        self.remaining_error: Exception | None = None
 
     async def remaining(self, user_id):
+        if self.remaining_error:
+            raise self.remaining_error
         return max(0, self.limit - self.used.get(user_id, 0))
 
     async def try_acquire(self, user_id):
@@ -179,6 +184,10 @@ class MemoryQuota:
     async def count_start(self, user_id):
         self.starts[user_id] = self.starts.get(user_id, 0) + 1
         return self.starts[user_id] <= self.start_limit
+
+    async def count_call(self, user_id):
+        self.calls[user_id] = self.calls.get(user_id, 0) + 1
+        return self.calls[user_id] <= self.call_limit
 
 
 STUB_EVIDENCE = Evidence(lines=("RSI(14): 44.2 (중립)",), as_of=TODAY)
@@ -224,6 +233,7 @@ class MemoryStats:
 class MemoryDialogs:
     def __init__(self):
         self.rows: dict[tuple[str, str], RecommendDialog] = {}
+        self.calls: dict[tuple[str, str], int] = {}
 
     async def create(self, user_id, symbols):
         dialog = RecommendDialog(id=str(uuid.uuid4()), user_id=user_id, symbols=symbols)
@@ -238,3 +248,9 @@ class MemoryDialogs:
 
     async def delete(self, dialog):
         self.rows.pop((dialog.user_id, dialog.id), None)
+        self.calls.pop((dialog.user_id, dialog.id), None)
+
+    async def count_call(self, dialog):
+        key = (dialog.user_id, dialog.id)
+        self.calls[key] = self.calls.get(key, 0) + 1
+        return self.calls[key]

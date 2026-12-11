@@ -1,6 +1,7 @@
 """물어본 종목 · 추천 전략 · 안 되는 분류를 한국 날짜별로 세어 90일 두는 Postgres 저장소"""
 from __future__ import annotations
 
+import asyncio
 import logging
 from collections.abc import Callable, Sequence
 from datetime import datetime, timedelta
@@ -40,6 +41,7 @@ class PostgresStatStore:
         self._pool = pool
         self._now = now
         self._table_ready = False
+        self._table_lock = asyncio.Lock()
 
     def _today(self):
         return self._now().astimezone(KST).date()
@@ -48,10 +50,11 @@ class PostgresStatStore:
         """표가 없으면 한 번 만들고 풀을 줌(연결 정보가 없으면 저장소 장애)"""
         if self._pool is None:
             raise StoreUnavailable("chat DB 연결 정보 없음")
-        if not self._table_ready:
-            await self._pool.execute(CREATE_TABLE)
-            await self._pool.execute(DROP_OLD_TABLE)
-            self._table_ready = True
+        async with self._table_lock:
+            if not self._table_ready:
+                await self._pool.execute(CREATE_TABLE)
+                await self._pool.execute(DROP_OLD_TABLE)
+                self._table_ready = True
         return self._pool
 
     async def record(self, items: Sequence[tuple[str, str]]) -> None:
