@@ -271,7 +271,8 @@ func TestReleasePublishesGitHubRelease(t *testing.T) {
 	release := job(t, workflow(t, "release.yml"), "github-release")
 	mustContain(t, "release.yml github-release", release,
 		"needs: [plan, deploy]", "contents: write", "ref: ${{ needs.deploy.outputs.commit }}",
-		"go run ./cmd/release-notes", "values-prod.yaml")
+		"go run ./cmd/release-notes", "values-prod.yaml", "TAG_COMMIT: ${{ needs.deploy.outputs.commit }}",
+		"group: github-release", "cancel-in-progress: false")
 	if strings.Contains(release, "for s in") {
 		t.Error("release.yml github-release 가 서비스마다 Release 를 만듦")
 	}
@@ -407,10 +408,13 @@ func runReleaseStep(t *testing.T, step string, env ...string) (string, string) {
 
 const builtSha = "c383cbc2e0f4a1b2c3d4e5f60718293a4b5c6d7e"
 
+// 배포 잡이 master 에 올린 태그 커밋
+const deployCommit = "4292ccbc9a8b7c6d5e4f3a2b1c0d9e8f7a6b5c4d"
+
 // 그날 첫 릴리스는 날짜 이름으로 만들고, 앞선 본문은 빈 파일로 넘김
 func TestReleaseFirstOfDayCreatesDateRelease(t *testing.T) {
-	log, _ := runReleaseStep(t, "그날 릴리스 만들기 · 덮어쓰기", "SHA="+builtSha, "EXISTING=", "TAGGED=")
-	day := regexp.MustCompile(`gh release create (\d{4}-\d{2}-\d{2}) -R o/r --target ` + builtSha + ` --title (\d{4}-\d{2}-\d{2}) --notes 본문`)
+	log, _ := runReleaseStep(t, "그날 릴리스 만들기 · 덮어쓰기", "SHA="+builtSha, "TAG_COMMIT="+deployCommit, "EXISTING=", "TAGGED=")
+	day := regexp.MustCompile(`gh release create (\d{4}-\d{2}-\d{2}) -R o/r --target ` + deployCommit + ` --title (\d{4}-\d{2}-\d{2}) --notes 본문`)
 	m := day.FindStringSubmatch(log)
 	if m == nil || m[1] != m[2] {
 		t.Fatalf("날짜 이름 Release 를 만들지 않음:\n%s", log)
@@ -421,10 +425,10 @@ func TestReleaseFirstOfDayCreatesDateRelease(t *testing.T) {
 	}
 }
 
-// 같은 날 다음 릴리스는 앞선 본문을 넘기고, 태그를 새 빌드 커밋으로 옮긴 뒤 본문을 바꿈
+// 같은 날 다음 릴리스는 앞선 본문을 넘기고 태그를 새 태그 커밋으로 옮김
 func TestReleaseSameDayOverwritesRelease(t *testing.T) {
-	log, tmp := runReleaseStep(t, "그날 릴리스 만들기 · 덮어쓰기", "SHA="+builtSha, "EXISTING=앞선 본문", "TAGGED=608543b5aaaa")
-	mustContain(t, "덮어쓰기", log, "-X PATCH repos/o/r/git/refs/tags/", "-f sha="+builtSha, "-F force=true", "gh release edit ")
+	log, tmp := runReleaseStep(t, "그날 릴리스 만들기 · 덮어쓰기", "SHA="+builtSha, "TAG_COMMIT="+deployCommit, "EXISTING=앞선 본문", "TAGGED=608543b5aaaa")
+	mustContain(t, "덮어쓰기", log, "-X PATCH repos/o/r/git/refs/tags/", "-f sha="+deployCommit, "-F force=true", "gh release edit ", "-built "+builtSha)
 	if strings.Contains(log, "release create") {
 		t.Errorf("같은 날인데 새로 만듦:\n%s", log)
 	}
@@ -434,9 +438,9 @@ func TestReleaseSameDayOverwritesRelease(t *testing.T) {
 	}
 }
 
-// 같은 빌드로 다시 실행하면 아무것도 바꾸지 않음
+// 같은 릴리스를 다시 실행하면 아무것도 바꾸지 않음
 func TestReleaseRerunOfSameBuildDoesNothing(t *testing.T) {
-	log, _ := runReleaseStep(t, "그날 릴리스 만들기 · 덮어쓰기", "SHA="+builtSha, "EXISTING=앞선 본문", "TAGGED="+builtSha)
+	log, _ := runReleaseStep(t, "그날 릴리스 만들기 · 덮어쓰기", "SHA="+builtSha, "TAG_COMMIT="+deployCommit, "EXISTING=앞선 본문", "TAGGED="+deployCommit)
 	if strings.Contains(log, "release create") || strings.Contains(log, "release edit") || strings.Contains(log, "go ") {
 		t.Errorf("같은 빌드인데 바꿈:\n%s", log)
 	}

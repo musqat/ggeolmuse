@@ -321,17 +321,23 @@ jobs:
           echo "master 에 푸시 실패"
           exit 1
 
-  # 하루에 GitHub Release 하나(태그 · 제목 <한국 날짜>, 본문은 운영 태그 커밋의 서비스 버전 전부, 태그는 그날 마지막 빌드 커밋), 최근 다섯만 둠
+  # 하루에 GitHub Release 하나(태그 · 제목 <한국 날짜>), 최근 다섯만 둠
+  # 실행끼리 차례로(취소 없음)
   github-release:
     needs: [plan, deploy]
     if: needs.deploy.outputs.services != ''
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    concurrency:
+      group: github-release
+      cancel-in-progress: false
     permissions:
       contents: write
     env:
       GH_TOKEN: ${{ github.token }}
       SHA: ${{ needs.plan.outputs.sha }}
+      # 태그는 master 에 올린 운영 태그 커밋에
+      TAG_COMMIT: ${{ needs.deploy.outputs.commit }}
       SERVICES: ${{ needs.deploy.outputs.services }}
       PR: ${{ inputs.pr }}
     steps:
@@ -348,11 +354,11 @@ jobs:
           day=$(TZ=Asia/Seoul date +%F)
           previous="$RUNNER_TEMP/previous.md"
           tagged=""
-          # 그날 Release 가 있으면 앞선 본문을 이어 받고 태그를 이 빌드 커밋으로 옮김
+          # 그날 Release 가 있으면 앞선 본문을 이어 받고 태그를 옮김
           if gh release view "$day" -R "$GITHUB_REPOSITORY" --json body --jq .body > "$previous" 2>/dev/null; then
             tagged=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$day" --jq .object.sha)
-            if [ "$tagged" = "$SHA" ]; then
-              echo "$day 이 이미 이 빌드 커밋"
+            if [ "$tagged" = "$TAG_COMMIT" ]; then
+              echo "$day 이 이미 이 운영 태그 커밋"
               exit 0
             fi
           else
@@ -361,10 +367,10 @@ jobs:
           notes=$(cd tools && go run ./cmd/release-notes -changed "$SERVICES" -pr "$PR" -built "$SHA" \
             -repo "$GITHUB_REPOSITORY" -previous "$previous" ../infra/k8s/charts/ggeolmuse/values-prod.yaml)
           if [ -n "$tagged" ]; then
-            gh api -X PATCH "repos/$GITHUB_REPOSITORY/git/refs/tags/$day" -f sha="$SHA" -F force=true > /dev/null
+            gh api -X PATCH "repos/$GITHUB_REPOSITORY/git/refs/tags/$day" -f sha="$TAG_COMMIT" -F force=true > /dev/null
             gh release edit "$day" -R "$GITHUB_REPOSITORY" --notes "$notes"
           else
-            gh release create "$day" -R "$GITHUB_REPOSITORY" --target "$SHA" --title "$day" --notes "$notes"
+            gh release create "$day" -R "$GITHUB_REPOSITORY" --target "$TAG_COMMIT" --title "$day" --notes "$notes"
           fi
           echo "- $day" >> "$GITHUB_STEP_SUMMARY"
 
