@@ -2,12 +2,14 @@ package com.muscat.trade.domain.service.impl;
 
 import com.muscat.messaging.event.TradeSettledEvent;
 import com.muscat.trade.common.enums.type.TradeStatus;
+import com.muscat.trade.common.enums.type.TradeType;
 import com.muscat.trade.common.metrics.TradeMetrics;
 import com.muscat.trade.domain.entity.Trade;
 import com.muscat.trade.domain.event.TradeConfirmedEvent;
 import com.muscat.trade.domain.repository.TradeRepository;
 import com.muscat.trade.domain.service.TradeConfirmationService;
 import com.muscat.trade.domain.service.support.HoldingsRebuilder;
+import java.time.LocalDateTime;
 import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -35,17 +37,22 @@ public class TradeConfirmationServiceImpl implements TradeConfirmationService {
       return;
     }
     Trade trade = found.get();
-    if (trade.getStatus() != TradeStatus.PENDING) {
-      log.info("대기 체결이 아니라 넘어감: tradeId={}, status={}", trade.getId(), trade.getStatus());
-      return;
-    }
     if (!trade.getUserId().equals(event.getUserId())) {
       log.error("정산됨 이벤트와 체결의 사용자가 다름: tradeId={}, eventUserId={}",
         trade.getId(), event.getUserId());
       return;
     }
+    if (trade.getTradeType() == TradeType.SELL && trade.getStatus() == TradeStatus.COMPLETED) {
+      trade.markSettled(LocalDateTime.now());
+      return;
+    }
+    if (trade.getStatus() != TradeStatus.PENDING) {
+      log.info("대기 체결이 아니라 넘어감: tradeId={}, status={}", trade.getId(), trade.getStatus());
+      return;
+    }
 
     trade.complete();
+    trade.markSettled(LocalDateTime.now());
     holdingsRebuilder.rebuild(trade.getUserId(), trade.getAccountId(), trade.getSymbol(), false);
     eventPublisher.publishEvent(new TradeConfirmedEvent(trade.getUserId(), trade.getAccountId(), trade.getSymbol()));
     tradeMetrics.recordCompleted(trade.getTradeType(), trade.getTotalAmount());

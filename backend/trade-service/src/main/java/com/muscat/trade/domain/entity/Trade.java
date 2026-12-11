@@ -80,6 +80,8 @@ public class Trade {
 
   private LocalDateTime eventPublishedAt; // 체결 이벤트 발행 시각(비어 있으면 다시 발행 대상)
 
+  private LocalDateTime settledAt; // 정산 확인 시각
+
   @Enumerated(EnumType.STRING)
   @Column(nullable = false, length = 20)
   @Builder.Default
@@ -105,6 +107,13 @@ public class Trade {
   public void complete() {
     if (this.status == TradeStatus.PENDING) {
       this.status = TradeStatus.COMPLETED;
+    }
+  }
+
+  // 처음 받은 정산 확인 시각만 남김
+  public void markSettled(LocalDateTime at) {
+    if (this.settledAt == null) {
+      this.settledAt = at;
     }
   }
 

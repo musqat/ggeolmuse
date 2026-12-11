@@ -48,8 +48,12 @@ class TradeConfirmationServiceImplTest {
     .tradeId(7L).userId("user-1").accountId(20L).build();
 
   private Trade trade(String userId, TradeStatus status) {
+    return trade(userId, TradeType.BUY, status);
+  }
+
+  private Trade trade(String userId, TradeType type, TradeStatus status) {
     return Trade.builder().id(7L).userId(userId).accountId(20L).symbol("AAPL")
-      .tradeType(TradeType.BUY).status(status).build();
+      .tradeType(type).status(status).build();
   }
 
   private void verifyNothingDone() {
@@ -67,6 +71,7 @@ class TradeConfirmationServiceImplTest {
     service.confirm(event);
 
     assertThat(trade.getStatus()).isEqualTo(TradeStatus.COMPLETED);
+    assertThat(trade.getSettledAt()).isNotNull();
     verify(holdingsRebuilder).rebuild("user-1", 20L, "AAPL", false);
     verify(eventPublisher).publishEvent(new TradeConfirmedEvent("user-1", 20L, "AAPL"));
     verify(tradeMetrics).recordCompleted(trade.getTradeType(), trade.getTotalAmount());
@@ -80,6 +85,30 @@ class TradeConfirmationServiceImplTest {
     service.confirm(event);
 
     verifyNothingDone();
+  }
+
+  @Test
+  @DisplayName("정산된 매도에는 정산 시각만 남기고 보유 · 지표는 그대로 둔다")
+  void confirm_CompletedSell_MarksSettledOnly() {
+    Trade trade = trade("user-1", TradeType.SELL, TradeStatus.COMPLETED);
+    given(tradeRepository.findByIdForUpdate(7L)).willReturn(Optional.of(trade));
+
+    service.confirm(event);
+
+    assertThat(trade.getStatus()).isEqualTo(TradeStatus.COMPLETED);
+    assertThat(trade.getSettledAt()).isNotNull();
+    verifyNothingDone();
+  }
+
+  @Test
+  @DisplayName("다른 사용자의 매도에는 정산 시각을 남기지 않는다")
+  void confirm_OtherUsersSell_Skips() {
+    Trade trade = trade("someone-else", TradeType.SELL, TradeStatus.COMPLETED);
+    given(tradeRepository.findByIdForUpdate(7L)).willReturn(Optional.of(trade));
+
+    service.confirm(event);
+
+    assertThat(trade.getSettledAt()).isNull();
   }
 
   @Test

@@ -169,6 +169,15 @@ user-service 가 정산됨을 보내기 전 버전이면 다시 보내도 결과
 `accountId` 를 담은 값을 `user.trade.settled` 에, REJECTED 면 저장된 사유 코드를 담아 `user.trade.rejected` 에 키
 userId 로 넣는다. 기록이 없으면 user-service 가 아직 그 체결을 처리하지 못한 것이라 위의 소비자 · DLT 쪽을 본다.
 
+### TradeSellsUnsettled
+
+5분 넘게 정산 확인이 없는 완료 매도가 10분 넘게 남는다. 매도는 저장할 때 보유를 줄이고, user-service 가 달러를 넣은
+뒤 보낸 정산됨을 받아 정산 확인 시각을 남긴다. 스케줄러가 발행한 지 5분 넘은 매도 가운데 그 시각이 없는 것을 다시
+보내고, user-service 는 체결마다 한 번만 반영하므로 달러가 두 번 들어가지 않는다.
+
+10분 넘게 남으면 TradeBuysPending 과 같이 user-service 의 체결 소비자와 `trading.trade.completed.DLT` ·
+`user.trade.settled.DLT` 를 본다. `trade_settlements` 가 REJECTED 면 매도가 취소되며 숫자에서 빠진다.
+
 ### TradeCancelNeedsReview
 
 반영 실패로 체결을 취소했는데 자동으로 다 되돌리지 못했다. `uncovered_sell` 은 취소된 매수로 산 주식을 반영 실패가

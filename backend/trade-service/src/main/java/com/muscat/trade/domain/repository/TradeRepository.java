@@ -68,6 +68,14 @@ public interface TradeRepository extends JpaRepository<Trade, Long>, TradeReposi
   List<Trade> findTop100ByTradeTypeAndStatusAndEventPublishedAtBeforeOrderByIdAsc(TradeType tradeType,
                                                                                   TradeStatus status, LocalDateTime before);
 
+  // 정산 확인 없이 기준 시각 전에 발행한 체결 100건 (id 순)
+  List<Trade> findTop100ByTradeTypeAndStatusAndSettledAtIsNullAndEventPublishedAtBeforeOrderByIdAsc(
+    TradeType tradeType, TradeStatus status, LocalDateTime before);
+
+  // 정산 확인 없는 체결 수 (trade.sells.unsettled)
+  long countByTradeTypeAndStatusAndSettledAtIsNullAndEventPublishedAtBefore(TradeType tradeType,
+                                                                          TradeStatus status, LocalDateTime before);
+
   // 기준 시각 전에 만들고 아직 그 상태인 체결 수 (trade.buys.pending)
   long countByTradeTypeAndStatusAndCreatedAtBefore(TradeType tradeType, TradeStatus status, LocalDateTime cutoff);
 }

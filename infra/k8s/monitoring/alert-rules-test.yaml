@@ -533,13 +533,15 @@ tests:
               description: "종목 수집 대기 2500건 · 1시간 지속 · 종목을 한꺼번에 더했는지, market-data 수집 로그 확인"
               runbook_url: "https://github.com/musqat/ggeolmuse/blob/master/infra/k8s/monitoring/RUNBOOK.md#kafkacollectionlag"
 
-  # 못 보낸 체결 이벤트 · 정산을 기다리는 매수 · 되돌리지 못한 취소
+  # 못 보낸 체결 이벤트 · 정산을 기다리는 매수 · 정산 확인이 없는 매도 · 되돌리지 못한 취소
   - interval: 1m
     input_series:
       - series: 'trade_events_unpublished{job="trade-service", instance="10.42.0.16:9090"}'
         values: '3x20'
       - series: 'trade_buys_pending{job="trade-service", instance="10.42.0.16:9090"}'
         values: '2x20'
+      - series: 'trade_sells_unsettled{job="trade-service", instance="10.42.0.16:9090"}'
+        values: '1x20'
       - series: 'trade_cancel_review_total{job="trade-service", instance="10.42.0.16:9090", reason="uncovered_sell"}'
         values: '0x5 1x15'
     alert_rule_test:
@@ -563,6 +565,16 @@ tests:
               summary: "정산을 기다리는 매수"
               description: "5분 넘게 대기 중인 매수 2건 · 10분 지속 · user 체결 소비자와 trading.trade.completed.DLT · user.trade.settled.DLT 확인"
               runbook_url: "https://github.com/musqat/ggeolmuse/blob/master/infra/k8s/monitoring/RUNBOOK.md#tradebuyspending"
+      - eval_time: 15m
+        alertname: TradeSellsUnsettled
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              category: messaging
+            exp_annotations:
+              summary: "정산 확인이 없는 매도"
+              description: "5분 넘게 정산 확인이 없는 매도 1건 · 10분 지속 · user 체결 소비자와 trading.trade.completed.DLT · user.trade.settled.DLT 확인"
+              runbook_url: "https://github.com/musqat/ggeolmuse/blob/master/infra/k8s/monitoring/RUNBOOK.md#tradesellsunsettled"
       - eval_time: 10m
         alertname: TradeCancelNeedsReview
         exp_alerts:
