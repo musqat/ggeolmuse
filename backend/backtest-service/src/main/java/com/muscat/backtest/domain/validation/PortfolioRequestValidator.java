@@ -9,6 +9,7 @@ import com.muscat.backtest.common.exception.BacktestException;
 import com.muscat.backtest.domain.dto.request.PortfolioAsset;
 import com.muscat.backtest.domain.dto.request.PortfolioRequest;
 import com.muscat.backtest.domain.dto.request.PortfolioStrategy;
+import com.muscat.commonlib.util.Decimals;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.HashSet;
@@ -21,7 +22,6 @@ import java.util.Set;
  */
 public final class PortfolioRequestValidator {
 
-  private static final BigDecimal HUNDRED = BigDecimal.valueOf(100);
 
   private PortfolioRequestValidator() {}
 
@@ -89,9 +89,9 @@ public final class PortfolioRequestValidator {
     boolean valid = PortfolioAllocation.orAmount(request.getAllocation()) == PortfolioAllocation.AMOUNT
       ? assets.stream().allMatch(asset -> positiveWon(asset.amount()) && asset.weightPercent() == null)
       : positiveWon(request.getTotalAmount())
-      && assets.stream().allMatch(asset -> positive(asset.weightPercent()) && positive(request.amountOf(asset)))
+      && assets.stream().allMatch(asset -> Decimals.isPositive(asset.weightPercent()) && Decimals.isPositive(request.amountOf(asset)))
       && assets.stream().map(PortfolioAsset::weightPercent).reduce(BigDecimal.ZERO, BigDecimal::add)
-      .subtract(HUNDRED).abs().compareTo(Portfolio.WEIGHT_TOLERANCE) <= 0;
+      .subtract(Decimals.HUNDRED).abs().compareTo(Portfolio.WEIGHT_TOLERANCE) <= 0;
     if (!valid) {
       throw new BacktestException(BacktestResponse.INVALID_PORTFOLIO_AMOUNT);
     }
@@ -112,12 +112,9 @@ public final class PortfolioRequestValidator {
     RoundLimit.requirePortfolio(request, today);
   }
 
-  private static boolean positive(BigDecimal value) {
-    return value != null && value.signum() > 0;
-  }
 
   // 0 초과 · 원 미만 자리 없음
   private static boolean positiveWon(BigDecimal value) {
-    return positive(value) && value.stripTrailingZeros().scale() <= 0;
+    return Decimals.isPositive(value) && value.stripTrailingZeros().scale() <= 0;
   }
 }

@@ -2,7 +2,7 @@ package com.muscat.backtest.domain.strategy;
 
 import com.muscat.backtest.common.util.PriceLookup;
 import com.muscat.commonlib.dto.OHLCPriceDto;
-import com.muscat.commonlib.util.MoneyUtils;
+import com.muscat.commonlib.util.Amounts;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.Comparator;
@@ -54,7 +54,7 @@ record SignalPrices(List<OHLCPriceDto> candles, BigDecimal[] sums) {
   // i 번째 일봉까지 window 거래일 평균 × factor(소수 둘째, 일봉이 모자라면 null)
   BigDecimal average(int i, int window, BigDecimal factor) {
     return filled(i, window)
-      ? sum(i, window).multiply(factor).divide(BigDecimal.valueOf(window), MoneyUtils.USD_SCALE, MoneyUtils.ROUND_MODE)
+      ? sum(i, window).multiply(factor).divide(BigDecimal.valueOf(window), Amounts.USD_SCALE, Amounts.ROUND_MODE)
       : null;
   }
 }

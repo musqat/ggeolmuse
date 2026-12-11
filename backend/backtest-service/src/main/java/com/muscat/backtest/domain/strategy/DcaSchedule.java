@@ -2,6 +2,7 @@ package com.muscat.backtest.domain.strategy;
 
 import com.muscat.backtest.common.enums.type.DcaFrequency;
 import com.muscat.commonlib.dto.OHLCPriceDto;
+import com.muscat.commonlib.util.Dates;
 import java.time.LocalDate;
 import java.time.YearMonth;
 import java.util.ArrayList;
@@ -59,11 +60,11 @@ public final class DcaSchedule {
                                      int purchaseDay, int interval) {
     List<Round> rounds = new ArrayList<>();
     YearMonth month = YearMonth.from(first);
-    if (dayIn(month, purchaseDay).isBefore(first)) {
+    if (Dates.dayOfMonth(month, purchaseDay).isBefore(first)) {
       month = month.plusMonths(1);
     }
-    for (LocalDate planned = dayIn(month, purchaseDay); !planned.isAfter(end);
-         month = month.plusMonths(interval), planned = dayIn(month, purchaseDay)) {
+    for (LocalDate planned = Dates.dayOfMonth(month, purchaseDay); !planned.isAfter(end);
+         month = month.plusMonths(interval), planned = Dates.dayOfMonth(month, purchaseDay)) {
       LocalDate monthEnd = month.atEndOfMonth();
       LocalDate from = later(month.atDay(1), first);
       LocalDate to = earlier(monthEnd, end);
@@ -79,10 +80,6 @@ public final class DcaSchedule {
     return rounds;
   }
 
-  // 그 달의 투자일, 그 달에 없으면 말일
-  private static LocalDate dayIn(YearMonth month, int day) {
-    return month.atDay(Math.min(day, month.lengthOfMonth()));
-  }
 
   // from ~ to 의 첫 시세
   private static OHLCPriceDto firstIn(NavigableMap<LocalDate, OHLCPriceDto> days, LocalDate from, LocalDate to) {

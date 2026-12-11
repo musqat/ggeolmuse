@@ -1,8 +1,8 @@
 package com.muscat.backtest.domain.strategy;
 
 import com.muscat.backtest.common.enums.type.SkipReason;
-import com.muscat.backtest.common.util.Decimals;
 import com.muscat.backtest.domain.model.SkippedSpan;
+import com.muscat.commonlib.util.Decimals;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 

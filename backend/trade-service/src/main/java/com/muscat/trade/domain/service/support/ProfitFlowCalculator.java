@@ -1,5 +1,6 @@
 package com.muscat.trade.domain.service.support;
 
+import com.muscat.commonlib.util.Amounts;
 import com.muscat.trade.common.enums.type.TradeStatus;
 import com.muscat.trade.common.enums.type.TradeType;
 import com.muscat.trade.domain.dto.response.ProfitFlowResponse;
@@ -8,7 +9,6 @@ import com.muscat.trade.domain.entity.DividendPayout;
 import com.muscat.trade.domain.entity.Holdings;
 import com.muscat.trade.domain.entity.Trade;
 import java.math.BigDecimal;
-import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -69,8 +69,8 @@ public final class ProfitFlowCalculator {
       BigDecimal invested = positions.values().stream()
         .map(Holdings::getTotalInvestedAmount)
         .reduce(BigDecimal.ZERO, BigDecimal::add);
-      result.add(new DailyProfit(day, usd(unrealized), usd(realized), usd(dividends), usd(fees), fxRate,
-        krw(profitUsd, fxRate), usd(invested), krw(invested, fxRate)));
+      result.add(new DailyProfit(day, Amounts.roundUsd(unrealized), Amounts.roundUsd(realized), Amounts.roundUsd(dividends), Amounts.roundUsd(fees), fxRate,
+        Amounts.usdToKrwOrZero(profitUsd, fxRate), Amounts.roundUsd(invested), Amounts.usdToKrwOrZero(invested, fxRate)));
     }
     return result;
   }
@@ -108,13 +108,7 @@ public final class ProfitFlowCalculator {
     return total;
   }
 
-  private static BigDecimal usd(BigDecimal amount) {
-    return amount.setScale(2, RoundingMode.HALF_UP);
-  }
 
-  private static BigDecimal krw(BigDecimal usd, BigDecimal fxRate) {
-    return usd.multiply(fxRate).setScale(0, RoundingMode.HALF_UP);
-  }
 
   // 계좌마다의 점(수익 · 투자 원금)을 날짜마다 더함(그 날짜에 점이 없는 계좌는 직전 점, 첫 점 전은 0)
   public static List<ProfitPoint> sumByDate(List<List<ProfitPoint>> series) {

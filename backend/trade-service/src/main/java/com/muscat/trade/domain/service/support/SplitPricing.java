@@ -1,5 +1,6 @@
 package com.muscat.trade.domain.service.support;
 
+import com.muscat.commonlib.util.Decimals;
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.OptionalInt;
@@ -21,7 +22,7 @@ public final class SplitPricing {
     if (ratios.isEmpty()) {
       return OptionalInt.of(0);
     }
-    if (!positive(price) || !positive(low) || !positive(high)) {
+    if (!Decimals.isPositive(price) || !Decimals.isPositive(low) || !Decimals.isPositive(high)) {
       return OptionalInt.empty();
     }
     OptionalInt found = OptionalInt.empty();
@@ -51,7 +52,4 @@ public final class SplitPricing {
     return price.compareTo(floor) >= 0 && price.compareTo(ceiling) <= 0;
   }
 
-  private static boolean positive(BigDecimal value) {
-    return value != null && value.signum() > 0;
-  }
 }

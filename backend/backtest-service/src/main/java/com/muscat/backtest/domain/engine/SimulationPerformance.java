@@ -6,7 +6,7 @@ import com.muscat.backtest.domain.dto.response.DailyValue;
 import com.muscat.backtest.domain.model.HoldingStep;
 import com.muscat.backtest.domain.model.SimulationCalculationResult;
 import com.muscat.commonlib.dto.OHLCPriceDto;
-import com.muscat.commonlib.util.MoneyUtils;
+import com.muscat.commonlib.util.Amounts;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDate;
@@ -24,7 +24,7 @@ public final class SimulationPerformance {
                                               SimulationCalculationResult calculation, LocalDate valuationDate, LocalDate requestStart) {
     List<DailyValue> dailyValues = dailyValues(candles, fx, calculation, valuationDate);
     BigDecimal krwCapital = calculation.investmentKrw();
-    BigDecimal usdCapital = MoneyUtils.convertKrwToUsd(krwCapital, calculation.purchaseFxRate());
+    BigDecimal usdCapital = Amounts.convertKrwToUsd(krwCapital, calculation.purchaseFxRate());
     List<Double> usdIndex = index(dailyValues, usdCapital, DailyValue::valueUsd);
     List<Double> krwIndex = index(dailyValues, krwCapital, DailyValue::valueKrw);
     List<LocalDate> dates = dailyValues.stream().map(DailyValue::date).toList();
@@ -52,7 +52,7 @@ public final class SimulationPerformance {
         step++;
       }
       HoldingStep holding = steps.get(step);
-      BigDecimal valueUsd = MoneyUtils.roundUsd(
+      BigDecimal valueUsd = Amounts.roundUsd(
         PriceLookup.effectiveClose(candle).multiply(holding.shares()).add(holding.cashUsd()));
       values.add(new DailyValue(candle.date(), valueUsd, DailyValue.toKrw(valueUsd, fx.apply(candle.date()))));
     }

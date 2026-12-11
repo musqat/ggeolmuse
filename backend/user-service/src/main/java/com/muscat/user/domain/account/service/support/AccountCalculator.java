@@ -3,7 +3,7 @@ package com.muscat.user.domain.account.service.support;
 import static com.muscat.user.common.enums.type.CurrencyType.KRW;
 import static com.muscat.user.common.enums.type.CurrencyType.USD;
 
-import com.muscat.commonlib.util.MoneyUtils;
+import com.muscat.commonlib.util.Amounts;
 import com.muscat.user.common.enums.response.AccountResponse;
 import com.muscat.user.common.enums.type.CurrencyType;
 import com.muscat.user.common.exception.AccountException;
@@ -25,11 +25,11 @@ public class AccountCalculator {
       return BigDecimal.ZERO;
     }
 
-    if (MoneyUtils.isEqual(account.getBalanceUsd(), BigDecimal.ZERO, USD.name())) {
+    if (Amounts.isEqual(account.getBalanceUsd(), BigDecimal.ZERO, USD.name())) {
       return BigDecimal.ZERO;
     }
 
-    return MoneyUtils.calculateUsdToKrw(account.getBalanceUsd(), currentExchangeRate);
+    return Amounts.calculateUsdToKrw(account.getBalanceUsd(), currentExchangeRate);
   }
 
   // 총 자산 가치 (KRW + USD 환산가치)
@@ -37,19 +37,19 @@ public class AccountCalculator {
     BigDecimal krwValue = account.getBalanceKrw() != null ? account.getBalanceKrw() : BigDecimal.ZERO;
     BigDecimal usdValueInKrw = calculateUsdValueInKrw(account, currentExchangeRate);
 
-    return MoneyUtils.roundKrw(krwValue.add(usdValueInKrw));
+    return Amounts.roundKrw(krwValue.add(usdValueInKrw));
   }
 
   // 환전 요청 유효성 검증
   public void validateExchangeRequest(Account account, BigDecimal amount, String fromCurrency) {
-    MoneyUtils.validatePositiveAmount(amount);
-    MoneyUtils.validateMinimumExchangeAmount(amount, fromCurrency);
+    Amounts.validatePositiveAmount(amount);
+    Amounts.validateMinimumExchangeAmount(amount, fromCurrency);
 
     BigDecimal currentBalance = getBalanceByCurrency(account, fromCurrency);
-    MoneyUtils.validateSufficientBalance(currentBalance, amount, fromCurrency);
+    Amounts.validateSufficientBalance(currentBalance, amount, fromCurrency);
 
     if (KRW.is(fromCurrency)) {
-      MoneyUtils.validateMaximumExchangeAmount(amount);
+      Amounts.validateMaximumExchangeAmount(amount);
     }
   }
 
@@ -75,15 +75,15 @@ public class AccountCalculator {
       account.getTotalExchangedUsd() : BigDecimal.ZERO;
 
     BigDecimal newTotalKrw = currentTotalKrw.add(newKrwAmount);
-    BigDecimal additionalUsd = MoneyUtils.calculateKrwToUsd(newKrwAmount, newExchangeRate);
+    BigDecimal additionalUsd = Amounts.calculateKrwToUsd(newKrwAmount, newExchangeRate);
     BigDecimal newTotalUsd = currentTotalUsd.add(additionalUsd);
 
-    if (MoneyUtils.isEqual(newTotalUsd, BigDecimal.ZERO, USD.name())) {
+    if (Amounts.isEqual(newTotalUsd, BigDecimal.ZERO, USD.name())) {
       return BigDecimal.ZERO;
     }
 
-    BigDecimal avgRate = newTotalKrw.divide(newTotalUsd, 10, MoneyUtils.ROUND_MODE);
-    return MoneyUtils.roundExchangeRate(avgRate);
+    BigDecimal avgRate = newTotalKrw.divide(newTotalUsd, 10, Amounts.ROUND_MODE);
+    return Amounts.roundExchangeRate(avgRate);
   }
 
   // 통화별 잔액 조회

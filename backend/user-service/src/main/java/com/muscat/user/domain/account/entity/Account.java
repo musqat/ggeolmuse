@@ -1,6 +1,6 @@
 package com.muscat.user.domain.account.entity;
 
-import com.muscat.commonlib.util.MoneyUtils;
+import com.muscat.commonlib.util.Amounts;
 import com.muscat.user.common.enums.response.AccountResponse;
 import com.muscat.user.common.exception.AccountException;
 import com.muscat.user.domain.user.entity.User;
@@ -130,7 +130,7 @@ public class Account {
 
   // KRW 입금
   public void depositKrw(BigDecimal amount) {
-    MoneyUtils.validatePositiveAmount(amount);
+    Amounts.validatePositiveAmount(amount);
     this.balanceKrw = this.balanceKrw.add(amount);
   }
 
@@ -159,7 +159,7 @@ public class Account {
 
     this.balanceKrw = this.balanceKrw.subtract(krwToDeduct);
     this.balanceUsd = this.balanceUsd.add(usdToAdd);
-    if (MoneyUtils.isExchangeRateInRange(newAvgRate)) {
+    if (Amounts.isExchangeRateInRange(newAvgRate)) {
       this.totalExchangedKrw = this.totalExchangedKrw.add(krwAmountForAvg);
       this.totalExchangedUsd = this.totalExchangedUsd.add(usdToAdd);
       this.avgExchangeRate = newAvgRate;
@@ -182,8 +182,8 @@ public class Account {
       .compareTo(this.avgExchangeRate.multiply(TOTALS_TOLERANCE)) <= 0) {
       return;
     }
-    this.totalExchangedUsd = MoneyUtils.roundUsd(
-      this.totalExchangedKrw.divide(this.avgExchangeRate, 10, MoneyUtils.ROUND_MODE));
+    this.totalExchangedUsd = Amounts.roundUsd(
+      this.totalExchangedKrw.divide(this.avgExchangeRate, 10, Amounts.ROUND_MODE));
   }
 
   // USD -> KRW 환전(남은 달러 잔액 비율만큼 두 환전 누계 축소, 달러 잔액이 0 이면 평균 환율도 0)
@@ -195,10 +195,10 @@ public class Account {
     this.balanceKrw = this.balanceKrw.add(krwToAdd);
 
     BigDecimal remaining = usdBefore.signum() > 0
-      ? this.balanceUsd.divide(usdBefore, 10, MoneyUtils.ROUND_MODE)
+      ? this.balanceUsd.divide(usdBefore, 10, Amounts.ROUND_MODE)
       : BigDecimal.ZERO;
-    this.totalExchangedKrw = MoneyUtils.roundKrw(this.totalExchangedKrw.multiply(remaining));
-    this.totalExchangedUsd = MoneyUtils.roundUsd(this.totalExchangedUsd.multiply(remaining));
+    this.totalExchangedKrw = Amounts.roundKrw(this.totalExchangedKrw.multiply(remaining));
+    this.totalExchangedUsd = Amounts.roundUsd(this.totalExchangedUsd.multiply(remaining));
     if (this.balanceUsd.signum() == 0) {
       this.avgExchangeRate = BigDecimal.ZERO;
     }
@@ -206,6 +206,6 @@ public class Account {
 
   // 원화 / 달러 환율(소수 6자리)
   private static BigDecimal ratio(BigDecimal krw, BigDecimal usd) {
-    return MoneyUtils.roundExchangeRate(krw.divide(usd, 10, MoneyUtils.ROUND_MODE));
+    return Amounts.roundExchangeRate(krw.divide(usd, 10, Amounts.ROUND_MODE));
   }
 }

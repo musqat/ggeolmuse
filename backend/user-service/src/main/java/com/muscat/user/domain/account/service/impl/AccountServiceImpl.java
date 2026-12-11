@@ -7,7 +7,7 @@ import com.muscat.commonlib.dto.FxRateDto;
 import com.muscat.commonlib.dto.FxRateRangeDto;
 import com.muscat.commonlib.exception.BaseException;
 import com.muscat.commonlib.idempotency.IdempotencyKey;
-import com.muscat.commonlib.util.MoneyUtils;
+import com.muscat.commonlib.util.Amounts;
 import com.muscat.messaging.event.DividendPayoutEvent;
 import com.muscat.messaging.event.TradeCompletedEvent;
 import com.muscat.user.common.enums.response.AccountResponse;
@@ -59,7 +59,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 @Slf4j
 public class AccountServiceImpl implements AccountService {
 
-  // 잔액 부족 오류 코드(MoneyUtils 의 CommonResponse 와 AccountResponse 가 같은 이름)
+  // 잔액 부족 오류 코드(공통 오류 코드)
   private static final String INSUFFICIENT_BALANCE_CODE = "INSUFFICIENT_BALANCE";
 
   private final AccountRepository accountRepository;
@@ -105,7 +105,7 @@ public class AccountServiceImpl implements AccountService {
       .user(user)
       .accountNumber(generateUniqueAccountNumber())
       .accountName(accountName)
-      .balanceKrw(MoneyUtils.roundKrw(initialKrw))
+      .balanceKrw(Amounts.roundKrw(initialKrw))
       .balanceUsd(BigDecimal.ZERO)
       .totalExchangedKrw(BigDecimal.ZERO)
       .avgExchangeRate(BigDecimal.ZERO)
@@ -119,7 +119,7 @@ public class AccountServiceImpl implements AccountService {
       savedAccount.getAccountNumber(), initialKrw);
 
     log.info("계좌 생성 완료: 사용자={}, 계좌번호={}, 초기금액={}",
-      userId, savedAccount.getAccountNumber(), MoneyUtils.formatAmount(initialKrw, KRW.name()));
+      userId, savedAccount.getAccountNumber(), Amounts.formatAmount(initialKrw, KRW.name()));
 
     return savedAccount;
   }
@@ -185,9 +185,9 @@ public class AccountServiceImpl implements AccountService {
       .orElseThrow(() -> new AccountException(AccountResponse.ACCOUNT_NOT_FOUND));
     accountLogger.logExchangeStart(accountId, KRW.name(), USD.name(), krwAmount, exchangeRate);
 
-    exchangeRate = MoneyUtils.roundExchangeRate(exchangeRate);
+    exchangeRate = Amounts.roundExchangeRate(exchangeRate);
 
-    // 잔액 검사 실패(MoneyUtils)는 메시지가 아니라 오류 코드로 구분
+    // 잔액 검사 실패는 오류 코드로 구분
     try {
       accountCalculator.validateExchangeRequest(account, krwAmount, KRW.name());
     } catch (BaseException e) {
@@ -243,7 +243,7 @@ public class AccountServiceImpl implements AccountService {
       .orElseThrow(() -> new AccountException(AccountResponse.ACCOUNT_NOT_FOUND));
     accountLogger.logExchangeStart(accountId, USD.name(), KRW.name(), usdAmount, exchangeRate);
 
-    exchangeRate = MoneyUtils.roundExchangeRate(exchangeRate);
+    exchangeRate = Amounts.roundExchangeRate(exchangeRate);
 
     try {
       accountCalculator.validateExchangeRequest(account, usdAmount, USD.name());
@@ -316,7 +316,7 @@ public class AccountServiceImpl implements AccountService {
     Account account = accountRepository.findByIdAndUserIdWithLock(accountId, userId)
       .orElseThrow(() -> new AccountException(AccountResponse.ACCOUNT_NOT_FOUND));
 
-    krwAmount = MoneyUtils.roundKrw(krwAmount);
+    krwAmount = Amounts.roundKrw(krwAmount);
 
     if (krwAmount.compareTo(new BigDecimal("50000000")) > 0) {
       accountLogger.logLargeTransaction(accountId, "KRW_DEPOSIT", krwAmount, KRW.name());
@@ -333,7 +333,7 @@ public class AccountServiceImpl implements AccountService {
 
     accountLogger.logKrwDeposit(accountId, krwAmount, referenceId);
 
-    log.info("KRW 입금 완료: 계좌={}, 입금액={}", accountId, MoneyUtils.formatAmount(krwAmount, KRW.name()));
+    log.info("KRW 입금 완료: 계좌={}, 입금액={}", accountId, Amounts.formatAmount(krwAmount, KRW.name()));
   }
 
   // Trade 서비스 전용: USD 잔고 직접 업데이트
@@ -384,7 +384,7 @@ public class AccountServiceImpl implements AccountService {
     BigDecimal fallbackRate = appProperties.getExchangeRate().getFallbackRate();
     log.info("Fallback 환율 사용: {}", fallbackRate);
     accountLogger.logExchangeRateFallback(fallbackRate, "Market-data 서비스 연결 실패");
-    return MoneyUtils.roundExchangeRate(fallbackRate);
+    return Amounts.roundExchangeRate(fallbackRate);
   }
 
   // market-data 의 최신 환율(못 받거나 정상 범위 밖이면 null)
@@ -396,7 +396,7 @@ public class AccountServiceImpl implements AccountService {
         response != null ? response.rate() : "null");
 
       if (response != null && response.rate() != null) {
-        BigDecimal rate = MoneyUtils.roundExchangeRate(response.rate());
+        BigDecimal rate = Amounts.roundExchangeRate(response.rate());
         AppProperties.ExchangeRateSettings settings = appProperties.getExchangeRate();
         if (rate.compareTo(settings.getMinValidRate()) >= 0 && rate.compareTo(settings.getMaxValidRate()) <= 0) {
           log.info("환율 조회 성공: {} (일자: {})", rate, response.date());
@@ -486,7 +486,7 @@ public class AccountServiceImpl implements AccountService {
     Optional<DividendSettlement> settlement = dividendSettlementRepository
       .findByAccountIdAndSymbolAndExDate(account.getId(), event.getSymbol(), exDate);
 
-    BigDecimal target = MoneyUtils.roundUsd(event.getNetAmount());
+    BigDecimal target = Amounts.roundUsd(event.getNetAmount());
     BigDecimal delta = target.subtract(settlement.map(DividendSettlement::getAmount).orElse(BigDecimal.ZERO));
     String basis = String.format("%s (기준일: %s, 주당: $%s × %s주)",
       event.getSymbol(), event.getExDate(), event.getDividendPerShare(), event.getQuantity());
@@ -556,7 +556,7 @@ public class AccountServiceImpl implements AccountService {
     if (usdAmount == null || usdAmount.compareTo(BigDecimal.ZERO) == 0) {
       throw new AccountException(AccountResponse.INVALID_DEPOSIT_AMOUNT);
     }
-    return MoneyUtils.roundUsd(usdAmount);
+    return Amounts.roundUsd(usdAmount);
   }
 
   // USD 잔액을 바로 바꾸는 매매 · 배당의 잔액 변경 이벤트 종류

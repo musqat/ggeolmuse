@@ -2,6 +2,7 @@ package com.muscat.trade.domain.service.impl;
 
 import com.muscat.commonlib.dto.OHLCPriceDto;
 import com.muscat.commonlib.dto.StockPriceDto;
+import com.muscat.commonlib.util.Dates;
 import com.muscat.trade.common.constants.TradeConstants;
 import com.muscat.trade.common.enums.response.TradeResponse;
 import com.muscat.trade.common.enums.type.PriceType;
@@ -11,7 +12,6 @@ import com.muscat.trade.domain.port.MarketDataPort;
 import com.muscat.trade.domain.service.MarketDataService;
 import java.math.BigDecimal;
 import java.time.Clock;
-import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.List;
@@ -42,7 +42,7 @@ public class MarketDataServiceImpl implements MarketDataService {
     if (requested.isAfter(today)) {
       throw failure(symbol, TRADE_DATE, "Future trade date: " + requested, TradeResponse.FUTURE_DATE_NOT_ALLOWED);
     }
-    boolean weekend = isWeekend(requested);
+    boolean weekend = Dates.isWeekend(requested);
     LocalDate date = weekend ? previousWeekday(requested) : requested;
     for (int tried = 0; tried < MAX_BACKTRACK_DAYS; tried++) {
       if (fetch(symbol, date, TRADE_DATE).isPresent()) {
@@ -79,15 +79,11 @@ public class MarketDataServiceImpl implements MarketDataService {
     }
   }
 
-  private static boolean isWeekend(LocalDate date) {
-    DayOfWeek day = date.getDayOfWeek();
-    return day == DayOfWeek.SATURDAY || day == DayOfWeek.SUNDAY;
-  }
 
   // 바로 앞 평일
   private static LocalDate previousWeekday(LocalDate date) {
     LocalDate previous = date.minusDays(1);
-    while (isWeekend(previous)) {
+    while (Dates.isWeekend(previous)) {
       previous = previous.minusDays(1);
     }
     return previous;

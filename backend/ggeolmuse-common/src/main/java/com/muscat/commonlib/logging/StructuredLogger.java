@@ -35,30 +35,4 @@ public class StructuredLogger {
   public void logStructured(String action, Map<String, Object> data) {
     logStructured(null, action, data);
   }
-
-  public void logApiCall(String method, String uri, String userId, int statusCode, long duration) {
-    Map<String, Object> apiLog = new HashMap<>();
-    apiLog.put("eventType", "API_CALL");
-    apiLog.put("method", method);
-    apiLog.put("uri", uri);
-    apiLog.put("userId", userId);
-    apiLog.put("statusCode", statusCode);
-    apiLog.put("duration", duration);
-
-    logStructured("API_CALLED", apiLog);
-  }
-
-  public void logError(String errorType, String message, String userId,
-                       Map<String, Object> context) {
-    Map<String, Object> errorLog = new HashMap<>();
-    errorLog.put("eventType", "ERROR");
-    errorLog.put("errorType", errorType);
-    errorLog.put("message", message);
-    errorLog.put("userId", userId);
-    if (context != null) {
-      errorLog.putAll(context);
-    }
-
-    logStructured("ERROR_OCCURRED", errorLog);
-  }
 }

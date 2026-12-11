@@ -1,5 +1,6 @@
 package com.muscat.marketdata.domain.service.support;
 
+import com.muscat.commonlib.util.Decimals;
 import java.math.BigDecimal;
 
 /**
@@ -15,13 +16,10 @@ public final class SplitScale {
 
   /** 두 종가가 1.25배 이상 차이 나는지 */
   public static boolean isScaleChange(BigDecimal prev, BigDecimal fresh) {
-    if (!positive(prev) || !positive(fresh)) {
+    if (!Decimals.isPositive(prev) || !Decimals.isPositive(fresh)) {
       return false;
     }
     return Math.abs(Math.log(prev.doubleValue() / fresh.doubleValue())) >= MIN_LOG;
   }
 
-  private static boolean positive(BigDecimal value) {
-    return value != null && value.signum() > 0;
-  }
 }

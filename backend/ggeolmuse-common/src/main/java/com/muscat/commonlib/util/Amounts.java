@@ -7,7 +7,7 @@ import java.math.RoundingMode;
 import lombok.extern.slf4j.Slf4j;
 
 @Slf4j
-public final class MoneyUtils {
+public final class Amounts {
 
   public static final int KRW_SCALE = 0;
   public static final int USD_SCALE = 2;
@@ -25,12 +25,24 @@ public final class MoneyUtils {
   private static final BigDecimal MIN_EXCHANGE_RATE = new BigDecimal("500");
   private static final BigDecimal MAX_EXCHANGE_RATE = new BigDecimal("2000");
 
-  private MoneyUtils() {
+  private Amounts() {
   }
 
   // KRW 금액 반올림 (소수점 제거)
   public static BigDecimal roundKrw(BigDecimal amount) {
     return amount == null ? BigDecimal.ZERO : amount.setScale(KRW_SCALE, ROUND_MODE);
+  }
+
+  // 금액 ÷ 기준 × 100(소수 둘째, 기준이 0 이면 0)
+  public static BigDecimal percent(BigDecimal amount, BigDecimal base) {
+    return base.signum() == 0
+      ? BigDecimal.ZERO.setScale(USD_SCALE)
+      : amount.multiply(Decimals.HUNDRED).divide(base, USD_SCALE, ROUND_MODE);
+  }
+
+  // 달러를 원 단위 원화로(환율이 없으면 0)
+  public static BigDecimal usdToKrwOrZero(BigDecimal usd, BigDecimal fxRate) {
+    return fxRate == null ? BigDecimal.ZERO : roundKrw(usd.multiply(fxRate));
   }
 
   // USD 금액 반올림 (센트 단위)

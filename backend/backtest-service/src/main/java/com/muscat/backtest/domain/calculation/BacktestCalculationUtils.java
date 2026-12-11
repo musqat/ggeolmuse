@@ -3,16 +3,18 @@ package com.muscat.backtest.domain.calculation;
 import com.muscat.backtest.common.constants.BacktestConstants;
 import com.muscat.backtest.common.enums.response.BacktestResponse;
 import com.muscat.backtest.common.exception.BacktestException;
-import com.muscat.backtest.common.util.Decimals;
 import com.muscat.backtest.domain.dto.market.DividendHistoryDto;
 import com.muscat.backtest.domain.model.StrategyTransaction;
 import com.muscat.commonlib.constants.CommonConstants;
+import com.muscat.commonlib.util.Amounts;
+import com.muscat.commonlib.util.Decimals;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.stream.Collectors;
 import lombok.extern.slf4j.Slf4j;
+import org.jspecify.annotations.Nullable;
 
 // 백테스팅 계산 관련 유틸리티 클래스
 @Slf4j
@@ -22,7 +24,7 @@ public final class BacktestCalculationUtils {
   }
 
   // 스케일 상수
-  private static final int USD_SCALE = CommonConstants.USD_SCALE;
+  private static final int USD_SCALE = Amounts.USD_SCALE;
   private static final RoundingMode HALF_UP = CommonConstants.DEFAULT_ROUNDING_MODE;
   public static final int SHARES_SCALE = 6;
   public static final int PERCENT_PRECISION = 4;
@@ -31,9 +33,6 @@ public final class BacktestCalculationUtils {
   // 매수 가능한 주식 수량
   public static BigDecimal calculateShares(BigDecimal investmentAmount, BigDecimal fxRate,
                                            BigDecimal stockPrice) {
-    if (investmentAmount == null || fxRate == null || stockPrice == null) {
-      throw new BacktestException(BacktestResponse.SHARES_CALCULATION_ERROR);
-    }
     if (Decimals.isZero(fxRate)) {
       throw new BacktestException(BacktestResponse.FX_CONVERSION_ERROR);
     }
@@ -56,8 +55,8 @@ public final class BacktestCalculationUtils {
 
   // 평균 환율(투자한 원화 합 ÷ 그 원화로 사들인 달러 합)
   public static BigDecimal calculateAverageFxRate(BigDecimal totalInvested, BigDecimal totalUsdBought) {
-    if (totalInvested == null || !Decimals.isPositive(totalInvested)
-      || totalUsdBought == null || !Decimals.isPositive(totalUsdBought)) {
+    if (!Decimals.isPositive(totalInvested)
+      || !Decimals.isPositive(totalUsdBought)) {
       throw new BacktestException(BacktestResponse.FX_CONVERSION_ERROR);
     }
     return totalInvested.divide(totalUsdBought, USD_SCALE, HALF_UP);
@@ -117,8 +116,8 @@ public final class BacktestCalculationUtils {
   }
 
   // 원천징수를 뺀 배당(세율이 없으면 그대로, roundTax 면 세금을 두 자리 반올림해 뺌)
-  public static BigDecimal afterDividendTax(BigDecimal amount, BigDecimal taxRate, boolean roundTax) {
-    if (taxRate == null || !Decimals.isPositive(taxRate)) {
+  public static BigDecimal afterDividendTax(BigDecimal amount, @Nullable BigDecimal taxRate, boolean roundTax) {
+    if (!Decimals.isPositive(taxRate)) {
       return amount;
     }
     BigDecimal tax = amount.multiply(taxRate);
@@ -226,7 +225,7 @@ public final class BacktestCalculationUtils {
   // 매수 한 번의 수수료(USD, 투자금 KRW 를 받은 환율로 바꾼 달러 × 수수료율)
   public static BigDecimal calculatePurchaseFee(BigDecimal investmentAmount, BigDecimal fxRate,
                                                 BigDecimal feeRate) {
-    if (feeRate == null || !Decimals.isPositive(feeRate)) {
+    if (!Decimals.isPositive(feeRate)) {
       return BigDecimal.ZERO;
     }
     if (fxRate == null || Decimals.isZero(fxRate)) {
@@ -240,7 +239,7 @@ public final class BacktestCalculationUtils {
   public static BigDecimal calculateSharesAfterFee(BigDecimal investmentAmount, BigDecimal fxRate,
                                                    BigDecimal stockPrice, BigDecimal feeUsd) {
     BigDecimal shares = calculateShares(investmentAmount, fxRate, stockPrice);
-    if (feeUsd == null || !Decimals.isPositive(feeUsd)) {
+    if (!Decimals.isPositive(feeUsd)) {
       return shares;
     }
     return investmentAmount.divide(fxRate, 8, HALF_UP).subtract(feeUsd)

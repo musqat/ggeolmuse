@@ -1,6 +1,6 @@
 package com.muscat.marketdata.datasource.alphavantage.provider;
 
-import com.muscat.commonlib.util.MoneyUtils;
+import com.muscat.commonlib.util.Amounts;
 import com.muscat.marketdata.datasource.alphavantage.client.AlphaVantageClient;
 import com.muscat.marketdata.datasource.alphavantage.client.AlphaVantageRateLimiter;
 import com.muscat.marketdata.datasource.common.MarketDataProvider;
@@ -36,7 +36,7 @@ public class AlphaVantageFxSource implements MarketDataProvider.FxSource {
 
   // 정상 범위 밖 환율은 버림
   private static boolean isInRange(LocalDate date, BigDecimal rate) {
-    if (MoneyUtils.isExchangeRateInRange(rate)) {
+    if (Amounts.isExchangeRateInRange(rate)) {
       return true;
     }
     log.warn("[환율] 정상 범위 밖이라 버림: date={}, rate={}", date, rate);

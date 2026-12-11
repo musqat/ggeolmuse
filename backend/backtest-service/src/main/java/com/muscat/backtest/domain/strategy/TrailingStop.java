@@ -1,7 +1,7 @@
 package com.muscat.backtest.domain.strategy;
 
 import com.muscat.backtest.common.constants.BacktestConstants.TransactionTrigger;
-import com.muscat.commonlib.util.MoneyUtils;
+import com.muscat.commonlib.util.Amounts;
 import java.math.BigDecimal;
 
 // 트레일링 스탑: 종가가 기준가(사이클 첫 매수가에서 시작한 종가 고점, 판 뒤에는 판 값) × (1 - 하락 비율) 이하인 날 보유의 팔 비율만큼 팜
@@ -35,7 +35,7 @@ final class TrailingStop {
     if (close.compareTo(reference.multiply(BigDecimal.ONE.subtract(stopRate))) > 0) {
       return null;
     }
-    BigDecimal drop = MoneyUtils.calculateReturnRate(reference, close).abs();
+    BigDecimal drop = Amounts.calculateReturnRate(reference, close).abs();
     return SaleShare.of(held, cost, sellRate, String.format("%s %.1f%%", TransactionTrigger.TRAILING_STOP, drop));
   }
 

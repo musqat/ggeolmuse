@@ -9,6 +9,7 @@ import com.muscat.backtest.domain.dto.request.ConditionalStrategyRequest;
 import com.muscat.backtest.domain.dto.request.DcaStrategyRequest;
 import com.muscat.backtest.domain.dto.request.PortfolioRequest;
 import com.muscat.backtest.domain.dto.request.StrategyRequest;
+import com.muscat.commonlib.util.Dates;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.DayOfWeek;
@@ -35,7 +36,7 @@ public final class RoundLimit {
     long days = ChronoUnit.DAYS.between(from, end) + 1;
     long count = days / 7 * 5;
     for (LocalDate day = from.plusDays(days / 7 * 7); !day.isAfter(end); day = day.plusDays(1)) {
-      count += isWeekend(day) ? 0 : 1;
+      count += Dates.isWeekend(day) ? 0 : 1;
     }
     return count;
   }
@@ -58,13 +59,13 @@ public final class RoundLimit {
   private static long monthlyRounds(int step, LocalDate first, LocalDate end, int day) {
     YearMonth month = YearMonth.from(first);
     long count = 0;
-    while (!dayIn(month.plusMonths(count * step), day).isAfter(end)) {
+    while (!Dates.dayOfMonth(month.plusMonths(count * step), day).isAfter(end)) {
       count++;
     }
     if (count == 0) {
       return 0;
     }
-    LocalDate last = dayIn(month.plusMonths((count - 1) * step), day);
+    LocalDate last = Dates.dayOfMonth(month.plusMonths((count - 1) * step), day);
     boolean endMonth = YearMonth.from(last).equals(YearMonth.from(end));
     boolean monthEnd = end.equals(end.withDayOfMonth(end.lengthOfMonth()));
     return endMonth && !monthEnd && toWeekday(last).isAfter(end) ? count - 1 : count;
@@ -160,10 +161,6 @@ public final class RoundLimit {
     return end.isAfter(yesterday) ? yesterday : end;
   }
 
-  // 받은 달의 투자일(없으면 말일)
-  private static LocalDate dayIn(YearMonth month, int day) {
-    return month.atDay(Math.max(1, Math.min(day, month.lengthOfMonth())));
-  }
 
   // 주말이면 다음 월요일
   private static LocalDate toWeekday(LocalDate day) {
@@ -171,9 +168,6 @@ public final class RoundLimit {
       : day.getDayOfWeek() == DayOfWeek.SUNDAY ? day.plusDays(1) : day;
   }
 
-  private static boolean isWeekend(LocalDate day) {
-    return day.getDayOfWeek() == DayOfWeek.SATURDAY || day.getDayOfWeek() == DayOfWeek.SUNDAY;
-  }
 
   private static DcaFrequency orMonthly(DcaFrequency frequency) {
     return frequency != null ? frequency : DcaFrequency.MONTHLY;

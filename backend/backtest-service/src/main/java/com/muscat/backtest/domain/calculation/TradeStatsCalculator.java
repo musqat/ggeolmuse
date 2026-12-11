@@ -1,9 +1,9 @@
 package com.muscat.backtest.domain.calculation;
 
 import com.muscat.backtest.common.constants.BacktestConstants.TransactionTrigger;
-import com.muscat.backtest.common.util.Decimals;
 import com.muscat.backtest.domain.dto.response.TradeStats;
 import com.muscat.backtest.domain.model.StrategyTransaction;
+import com.muscat.commonlib.util.Decimals;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDate;
@@ -19,7 +19,6 @@ import org.jspecify.annotations.Nullable;
 // 거래 내역을 사이클(보유 0 에서 산 날 ~ 다시 0 이 된 날)로 나눠 매매 통계를 내는 계산기
 public final class TradeStatsCalculator {
 
-  private static final BigDecimal HUNDRED = BigDecimal.valueOf(100);
   private static final BigDecimal DAYS_PER_YEAR = new BigDecimal("365.25");
   // 사이클 수익률 중간 자리수
   private static final int RATE_SCALE = 10;
@@ -36,7 +35,7 @@ public final class TradeStatsCalculator {
     // 실현 손익 합 ÷ 매수 원가 × 100
     BigDecimal returnPercent() {
       return Decimals.isPositive(cost)
-        ? realized.multiply(HUNDRED).divide(cost, RATE_SCALE, RoundingMode.HALF_UP)
+        ? realized.multiply(Decimals.HUNDRED).divide(cost, RATE_SCALE, RoundingMode.HALF_UP)
         : BigDecimal.ZERO;
     }
 
@@ -106,7 +105,7 @@ public final class TradeStatsCalculator {
     BigDecimal averageWin = average(wins, 2);
     BigDecimal averageLoss = average(losses, 2);
     return new TradeStats(buys, sells, cycles.size(), open, wins.size(), losses.size(),
-      ratio(BigDecimal.valueOf(wins.size()).multiply(HUNDRED), BigDecimal.valueOf(cycles.size())),
+      ratio(BigDecimal.valueOf(wins.size()).multiply(Decimals.HUNDRED), BigDecimal.valueOf(cycles.size())),
       averageWin, averageLoss, ratio(averageWin, averageLoss),
       average(cycles.stream().map(cycle -> BigDecimal.valueOf(cycle.holdingDays())).toList(), 1),
       perYear(cycles.size() + openCycles, start, valuationDate), trailingStops, partialTakeProfits);

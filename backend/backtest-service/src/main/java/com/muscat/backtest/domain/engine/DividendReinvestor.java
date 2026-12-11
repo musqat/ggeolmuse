@@ -1,7 +1,6 @@
 package com.muscat.backtest.domain.engine;
 
 import com.muscat.backtest.common.constants.BacktestConstants;
-import com.muscat.backtest.common.util.Decimals;
 import com.muscat.backtest.common.util.FxRates;
 import com.muscat.backtest.common.util.PriceLookup;
 import com.muscat.backtest.domain.calculation.BacktestCalculationUtils;
@@ -10,6 +9,7 @@ import com.muscat.backtest.domain.model.StrategyTransaction;
 import com.muscat.backtest.domain.port.MarketDataPort;
 import com.muscat.backtest.domain.service.support.BacktestDataUtils;
 import com.muscat.commonlib.dto.OHLCPriceDto;
+import com.muscat.commonlib.util.Decimals;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.Comparator;
@@ -75,8 +75,8 @@ public final class DividendReinvestor {
     List<LocalDate> dividendDates = dividends.stream().map(DividendHistoryDto.DividendPayment::getExDate).toList();
     List<OHLCPriceDto> dividendPrices = marketData.getOHLCPriceRange(
       symbol,
-      dividendDates.get(0).toString(),
-      dividendDates.get(dividendDates.size() - 1).toString());
+      dividendDates.getFirst().toString(),
+      dividendDates.getLast().toString());
 
     Map<LocalDate, OHLCPriceDto> dividendPriceMap = dividendPrices.stream()
       .filter(OHLCPriceDto::available)
@@ -128,12 +128,11 @@ public final class DividendReinvestor {
     BigDecimal dividendAmount = dividend.getAmount().multiply(sharesAtDividendDate)
       .setScale(BacktestConstants.Money.SCALE, BacktestConstants.Money.ROUNDING_MODE);
 
-    BigDecimal taxRate = dividendTaxRate;
-    BigDecimal afterTaxDividend = BacktestCalculationUtils.afterDividendTax(dividendAmount, taxRate, true);
-    if (taxRate != null && Decimals.isPositive(taxRate)) {
+    BigDecimal afterTaxDividend = BacktestCalculationUtils.afterDividendTax(dividendAmount, dividendTaxRate, true);
+    if (Decimals.isPositive(dividendTaxRate)) {
       log.debug("배당 원천징수: {} - 배당금 ${} → 세후 ${} (세율 {}%)",
         dividend.getExDate(), dividendAmount, afterTaxDividend,
-        taxRate.multiply(BacktestConstants.Money.PERCENTAGE_MULTIPLIER));
+        dividendTaxRate.multiply(BacktestConstants.Money.PERCENTAGE_MULTIPLIER));
     }
     if (priceAtDividendDate == null || !priceAtDividendDate.available()) {
       return BigDecimal.ZERO;
