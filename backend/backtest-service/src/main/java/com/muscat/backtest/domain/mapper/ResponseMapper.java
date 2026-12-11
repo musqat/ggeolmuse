@@ -1,7 +1,6 @@
 package com.muscat.backtest.domain.mapper;
 
 import com.muscat.backtest.common.enums.type.StrategyType;
-import com.muscat.backtest.common.util.Decimals;
 import com.muscat.backtest.domain.calculation.BacktestCalculationUtils;
 import com.muscat.backtest.domain.calculation.ComparisonCalculationResult;
 import com.muscat.backtest.domain.calculation.StrategyCalculationResult;
@@ -18,6 +17,7 @@ import com.muscat.backtest.domain.model.SimulationCalculationResult;
 import com.muscat.backtest.domain.model.SkippedRound;
 import com.muscat.backtest.domain.model.StrategyTransaction;
 import com.muscat.commonlib.dto.StockPriceDto;
+import com.muscat.commonlib.util.Decimals;
 import com.muscat.commonlib.util.MoneyUtils;
 import java.math.BigDecimal;
 import java.time.LocalDate;

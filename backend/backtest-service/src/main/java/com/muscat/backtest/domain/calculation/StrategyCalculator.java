@@ -1,9 +1,9 @@
 package com.muscat.backtest.domain.calculation;
 
-import com.muscat.backtest.common.util.Decimals;
 import com.muscat.backtest.domain.dto.market.FxRateDto;
 import com.muscat.backtest.domain.model.StrategyTransaction;
 import com.muscat.commonlib.dto.StockPriceDto;
+import com.muscat.commonlib.util.Decimals;
 import com.muscat.commonlib.util.MoneyUtils;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -23,9 +23,13 @@ public class StrategyCalculator {
     BigDecimal totalUsdBought,
     StockPriceDto currentPrice,
     FxRateDto currentFxRate,
-    BigDecimal totalDividends,
-    BigDecimal dividendsReinvested,
-    BigDecimal dividendTaxRate) {
+    @Nullable BigDecimal totalDividends,
+    @Nullable BigDecimal dividendsReinvested,
+    @Nullable BigDecimal dividendTaxRate) {
+
+    // 배당 값이 없으면 0
+    BigDecimal dividends = totalDividends != null ? totalDividends : BigDecimal.ZERO;
+    BigDecimal reinvestedDividends = dividendsReinvested != null ? dividendsReinvested : BigDecimal.ZERO;
 
     // 매도 · 판 돈 매수가 없으면 입금 기준 평균 단가, 있으면 지금 보유분 원가
     boolean traded = transactions.stream().anyMatch(tx -> tx.isSell() || tx.getCashUsed() != null);
@@ -59,15 +63,13 @@ public class StrategyCalculator {
     BigDecimal fxReturnPercent = MoneyUtils.calculateReturnRate(averageFxRate, currentFxRate.rate());
 
     // 재투자했으면 배당이 이미 주식에, 안 했으면 현금으로
-    boolean reinvested = dividendsReinvested != null
-      && dividendsReinvested.compareTo(BigDecimal.ZERO) > 0;
-    boolean hasCashDividend = !reinvested
-      && totalDividends != null && totalDividends.compareTo(BigDecimal.ZERO) > 0;
+    boolean reinvested = Decimals.isPositive(reinvestedDividends);
+    boolean hasCashDividend = !reinvested && Decimals.isPositive(dividends);
 
     // 현금으로 받는 배당도 원천징수 차감(재투자 배당은 이미 차감한 값)
     BigDecimal cashDividendKrw = BigDecimal.ZERO;
     if (hasCashDividend) {
-      BigDecimal afterTax = BacktestCalculationUtils.afterDividendTax(totalDividends, dividendTaxRate, false);
+      BigDecimal afterTax = BacktestCalculationUtils.afterDividendTax(dividends, dividendTaxRate, false);
       cashDividendKrw = MoneyUtils.convertUsdToKrw(afterTax, currentFxRate.rate());
     }
 
@@ -87,8 +89,8 @@ public class StrategyCalculator {
       .averageFxRate(averageFxRate)
       .currentValue(currentValue)
       .currentValueKrw(currentValueKrw)
-      .totalDividends(totalDividends != null ? totalDividends : BigDecimal.ZERO)
-      .dividendsReinvested(dividendsReinvested != null ? dividendsReinvested : BigDecimal.ZERO)
+      .totalDividends(dividends)
+      .dividendsReinvested(reinvestedDividends)
       .totalAssetKrw(totalAssetKrw)
       .cashBalance(cashBalance)
       .realizedProfit(realizedProfit)

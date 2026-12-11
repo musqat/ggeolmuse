@@ -1,10 +1,10 @@
 package com.muscat.backtest.domain.calculation;
 
 import com.muscat.backtest.common.constants.BacktestConstants.CapitalGains;
-import com.muscat.backtest.common.util.Decimals;
 import com.muscat.backtest.common.util.Settlement;
 import com.muscat.backtest.domain.dto.response.CapitalGainsTax;
 import com.muscat.backtest.domain.model.StrategyTransaction;
+import com.muscat.commonlib.util.Decimals;
 import com.muscat.commonlib.util.MoneyUtils;
 import java.math.BigDecimal;
 import java.math.RoundingMode;

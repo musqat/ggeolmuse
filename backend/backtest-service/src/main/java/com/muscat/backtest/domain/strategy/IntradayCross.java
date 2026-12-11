@@ -2,6 +2,7 @@ package com.muscat.backtest.domain.strategy;
 
 import com.muscat.backtest.common.util.PriceLookup;
 import com.muscat.commonlib.dto.OHLCPriceDto;
+import com.muscat.commonlib.util.Decimals;
 import com.muscat.commonlib.util.MoneyUtils;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -20,17 +21,17 @@ final class IntradayCross {
     BigDecimal close = PriceLookup.effectiveClose(candle);
     BigDecimal trigger = base.multiply(rise ? BigDecimal.ONE.add(rate) : BigDecimal.ONE.subtract(rate));
     BigDecimal extreme = rise ? candle.highPrice() : candle.lowPrice();
-    boolean hasRange = candle.closePrice() != null && positive(extreme);
+    boolean hasRange = candle.closePrice() != null && Decimals.isPositive(extreme);
     if (!beyond(hasRange ? extreme : close, trigger, rise)) {
       return null;
     }
     BigDecimal open = hasRange ? candle.openPrice() : close;
-    return positive(open) && beyond(open, trigger, rise) ? open : trigger.setScale(PRICE_SCALE, RoundingMode.HALF_UP);
+    return Decimals.isPositive(open) && beyond(open, trigger, rise) ? open : trigger.setScale(PRICE_SCALE, RoundingMode.HALF_UP);
   }
 
   // 시가부터 기준가를 넘어 그 값이 시가인지
   static boolean atOpen(BigDecimal price, OHLCPriceDto candle) {
-    return price != null && positive(candle.openPrice()) && price.compareTo(candle.openPrice()) == 0;
+    return price != null && Decimals.isPositive(candle.openPrice()) && price.compareTo(candle.openPrice()) == 0;
   }
 
   // 기준 대비 바뀐 비율(%, 절댓값 소수 첫째) 뒤에 정한 글을 둔 거래 이유("16.7%하락" 꼴)
@@ -44,7 +45,4 @@ final class IntradayCross {
     return rise ? compared >= 0 : compared <= 0;
   }
 
-  private static boolean positive(BigDecimal value) {
-    return value != null && value.signum() > 0;
-  }
 }

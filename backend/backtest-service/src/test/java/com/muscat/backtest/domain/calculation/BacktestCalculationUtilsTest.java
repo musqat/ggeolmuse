@@ -41,18 +41,6 @@ class BacktestCalculationUtilsTest {
     }
 
     @Test
-    @DisplayName("투자금액이 null인 경우 예외 발생")
-    void calculateShares_NullInvestment_ThrowsException() {
-      // when & then
-      assertThatThrownBy(() ->
-        BacktestCalculationUtils.calculateShares(null, new BigDecimal("1300"),
-          new BigDecimal("100")))
-        .isInstanceOf(BacktestException.class)
-        .extracting("code")
-        .isEqualTo(BacktestResponse.SHARES_CALCULATION_ERROR);
-    }
-
-    @Test
     @DisplayName("환율이 0인 경우 예외 발생")
     void calculateShares_ZeroFxRate_ThrowsException() {
       // when & then

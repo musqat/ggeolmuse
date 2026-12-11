@@ -1,11 +1,11 @@
 package com.muscat.backtest.domain.engine;
 
 import com.muscat.backtest.common.constants.BacktestConstants;
-import com.muscat.backtest.common.util.Decimals;
 import com.muscat.backtest.domain.calculation.BacktestCalculationUtils;
 import com.muscat.backtest.domain.dto.market.DividendHistoryDto;
 import com.muscat.backtest.domain.model.SimulationContext;
 import com.muscat.backtest.domain.model.StrategyTransaction;
+import com.muscat.commonlib.util.Decimals;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDate;
@@ -62,7 +62,7 @@ final class SimulationDividends {
       grossDividends = grossDividends.add(dividendAmount);
 
       BigDecimal afterTaxDividend = BacktestCalculationUtils.afterDividendTax(dividendAmount, taxRate, true);
-      if (taxRate != null && Decimals.isPositive(taxRate)) {
+      if (Decimals.isPositive(taxRate)) {
         log.info("배당 원천징수: {} - 배당금 ${} → 세후 ${} (세율 {}%)",
           dividend.getExDate(), dividendAmount, afterTaxDividend,
           taxRate.multiply(BacktestConstants.Money.PERCENTAGE_MULTIPLIER));

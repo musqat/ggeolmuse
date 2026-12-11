@@ -1,6 +1,6 @@
 package com.muscat.backtest.domain.calculation;
 
-import com.muscat.backtest.common.util.Decimals;
+import com.muscat.commonlib.util.Decimals;
 import com.muscat.commonlib.util.MoneyUtils;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -29,7 +29,7 @@ public record RoundPurchase(BigDecimal shares, BigDecimal feeUsd, BigDecimal cos
   // 가진 달러로 살 수 있는 만큼(많아야 shares 주, 한 주도 못 사면 null)
   public static @Nullable RoundPurchase withinUsd(int shares, BigDecimal usd, BigDecimal priceUsd, BigDecimal fxRate,
                                         BigDecimal feeRate) {
-    BigDecimal rate = feeRate != null && Decimals.isPositive(feeRate) ? feeRate : BigDecimal.ZERO;
+    BigDecimal rate = Decimals.isPositive(feeRate) ? feeRate : BigDecimal.ZERO;
     BigDecimal perShare = priceUsd.multiply(BigDecimal.ONE.add(rate));
     // 수수료가 반올림으로 내려 한 주 더 살 수 있는 경우까지
     int most = usd.divide(perShare, 0, RoundingMode.DOWN).add(BigDecimal.ONE)
@@ -45,7 +45,7 @@ public record RoundPurchase(BigDecimal shares, BigDecimal feeUsd, BigDecimal cos
 
   // 거래 달러 × 수수료율(USD 두 자리, 수수료율이 없으면 0)
   private static BigDecimal feeOn(BigDecimal usd, BigDecimal feeRate) {
-    return feeRate != null && Decimals.isPositive(feeRate)
+    return Decimals.isPositive(feeRate)
       ? usd.multiply(feeRate).setScale(MoneyUtils.USD_SCALE, RoundingMode.HALF_UP)
       : BigDecimal.ZERO;
   }
