@@ -1,6 +1,6 @@
 package com.muscat.marketdata.datasource.yf.client;
 
-import com.muscat.commonlib.util.MoneyUtils;
+import com.muscat.commonlib.util.Amounts;
 import com.muscat.marketdata.datasource.common.MarketDataProvider;
 import com.muscat.marketdata.domain.dto.KoreaEximRateItem;
 import java.math.BigDecimal;
@@ -50,7 +50,7 @@ public class KoreaEximFxClient implements MarketDataProvider.FxSource {
 
   // 정상 범위 밖 환율은 버림
   private static boolean isInRange(LocalDate date, BigDecimal rate) {
-    if (MoneyUtils.isExchangeRateInRange(rate)) {
+    if (Amounts.isExchangeRateInRange(rate)) {
       return true;
     }
     log.warn("Korea Exim API - Rate out of range, ignored: date={}, rate={}", date, rate);

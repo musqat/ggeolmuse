@@ -1,6 +1,6 @@
 package com.muscat.marketdata.datasource.common;
 
-import com.muscat.commonlib.util.MoneyUtils;
+import com.muscat.commonlib.util.Amounts;
 import com.muscat.marketdata.common.enums.response.MarketDataResponse;
 import com.muscat.marketdata.common.exception.MarketDataException;
 import com.muscat.marketdata.config.MarketDataProperties;
@@ -129,7 +129,7 @@ public class FxDataCollector {
       .filter(e -> !e.getKey().isBefore(startDate) && !e.getKey().isAfter(endDate) && !stored.contains(e.getKey()))
       .map(e -> FxRate.builder()
         .date(e.getKey())
-        .rate(MoneyUtils.roundExchangeRate(e.getValue()))
+        .rate(Amounts.roundExchangeRate(e.getValue()))
         .currencyPair("USD/KRW")
         .build())
       .toList();
@@ -192,7 +192,7 @@ public class FxDataCollector {
       try {
         Optional<BigDecimal> rateOpt = fxSource.fetchFx(currentDate);
         if (rateOpt.isPresent()) {
-          BigDecimal rate = MoneyUtils.roundExchangeRate(rateOpt.get());
+          BigDecimal rate = Amounts.roundExchangeRate(rateOpt.get());
           return Optional.of(FxRate.builder()
             .date(targetDate)
             .rate(rate)

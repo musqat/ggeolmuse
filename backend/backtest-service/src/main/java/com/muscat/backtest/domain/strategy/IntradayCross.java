@@ -2,8 +2,8 @@ package com.muscat.backtest.domain.strategy;
 
 import com.muscat.backtest.common.util.PriceLookup;
 import com.muscat.commonlib.dto.OHLCPriceDto;
+import com.muscat.commonlib.util.Amounts;
 import com.muscat.commonlib.util.Decimals;
-import com.muscat.commonlib.util.MoneyUtils;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 
@@ -36,7 +36,7 @@ final class IntradayCross {
 
   // 기준 대비 바뀐 비율(%, 절댓값 소수 첫째) 뒤에 정한 글을 둔 거래 이유("16.7%하락" 꼴)
   static String label(BigDecimal base, BigDecimal price, String suffix) {
-    return String.format("%.1f%%%s", MoneyUtils.calculateReturnRate(base, price).abs(), suffix);
+    return String.format("%.1f%%%s", Amounts.calculateReturnRate(base, price).abs(), suffix);
   }
 
   // 오르는 쪽이면 기준가 이상, 내리는 쪽이면 기준가 이하

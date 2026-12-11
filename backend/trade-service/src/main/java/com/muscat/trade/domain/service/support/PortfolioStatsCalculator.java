@@ -2,6 +2,7 @@ package com.muscat.trade.domain.service.support;
 
 import static java.math.BigDecimal.ZERO;
 
+import com.muscat.commonlib.util.Amounts;
 import com.muscat.trade.common.enums.type.TradeStatus;
 import com.muscat.trade.common.enums.type.TradeType;
 import com.muscat.trade.domain.dto.account.ExchangeRecordDto;
@@ -52,7 +53,6 @@ import java.util.stream.Stream;
 // 계좌 통계 탭 · 시장 비교 계산(완료 체결은 수익 흐름 계산과 같은 순서 · 실현 손익 식, 원화는 그 날짜 환율)
 public final class PortfolioStatsCalculator {
 
-  private static final BigDecimal HUNDRED = BigDecimal.valueOf(100);
   private static final int QUANTITY_SCALE = 6;
   private static final int TOP_SYMBOLS = 5;
 
@@ -185,16 +185,16 @@ public final class PortfolioStatsCalculator {
   private static Sale sale(SellResult sell, BigDecimal fxRate) {
     Trade trade = sell.trade();
     return new Sale(trade.getId(), trade.getAccountId(), trade.getTradeDate(), trade.getSymbol(),
-      quantity(trade.getQuantity()), usd(trade.getPrice()), usd(sell.realizedUsd()), rate(fxRate),
-      krw(sell.realizedUsd(), fxRate), percent(sell.realizedUsd(), sell.costUsd()));
+      quantity(trade.getQuantity()), Amounts.roundUsd(trade.getPrice()), Amounts.roundUsd(sell.realizedUsd()), rate(fxRate),
+      Amounts.usdToKrwOrZero(sell.realizedUsd(), fxRate), Amounts.percent(sell.realizedUsd(), sell.costUsd()));
   }
 
   private static Holding holding(SymbolTotals totals, Map.Entry<LocalDate, BigDecimal> close, BigDecimal fxRate) {
     BigDecimal unrealized = totals.unrealizedUsd(close == null ? null : close.getValue());
     return new Holding(totals.symbol(), quantity(totals.quantity()),
       totals.investedUsd().divide(totals.quantity(), 2, RoundingMode.HALF_UP),
-      close == null ? null : usd(close.getValue()), close == null ? null : close.getKey(),
-      usd(unrealized), krw(unrealized, fxRate), percent(unrealized, totals.investedUsd()));
+      close == null ? null : Amounts.roundUsd(close.getValue()), close == null ? null : close.getKey(),
+      Amounts.roundUsd(unrealized), Amounts.usdToKrwOrZero(unrealized, fxRate), Amounts.percent(unrealized, totals.investedUsd()));
   }
 
   // 종목별 기여(칸마다 기간 끝 값 − 기간 시작 전 값, before 가 null 이면 시작 전 값 0, 시작 전날 환율이 없으면 기간 끝 환율)
@@ -225,7 +225,7 @@ public final class PortfolioStatsCalculator {
     BigDecimal absoluteSum = sum(changes.stream().map(change -> change.totalKrw().abs()));
     List<SymbolContribution> rows = changes.stream()
       .map(change -> new SymbolContribution(change.symbol(), change.realizedKrw(), change.unrealizedKrw(),
-        change.dividendKrw(), change.feeKrw(), change.totalKrw(), percent(change.totalKrw(), absoluteSum),
+        change.dividendKrw(), change.feeKrw(), change.totalKrw(), Amounts.percent(change.totalKrw(), absoluteSum),
         change.held()))
       .sorted(Comparator.comparing(SymbolContribution::totalKrw).reversed()
         .thenComparing(SymbolContribution::symbol))
@@ -249,7 +249,7 @@ public final class PortfolioStatsCalculator {
 
   private static BigDecimal change(BigDecimal endUsd, BigDecimal endRate, BigDecimal beforeUsd,
                                    BigDecimal beforeRate) {
-    return krw(endUsd, endRate).subtract(krw(beforeUsd, beforeRate));
+    return Amounts.usdToKrwOrZero(endUsd, endRate).subtract(Amounts.usdToKrwOrZero(beforeUsd, beforeRate));
   }
 
   // 배당락일이 start(null 이면 처음)부터 today 까지이고 수량이 0 이 아닌 배당
@@ -284,7 +284,7 @@ public final class PortfolioStatsCalculator {
       .map(symbol -> {
         BigDecimal symbolKrw = sum(symbol.getValue().stream().map(Payout::netKrw));
         return new SymbolDividend(symbol.getKey(), sum(symbol.getValue().stream().map(Payout::netUsd)), symbolKrw,
-          symbol.getValue().size(), percent(symbolKrw, netKrw));
+          symbol.getValue().size(), Amounts.percent(symbolKrw, netKrw));
       })
       .sorted(Comparator.comparing(SymbolDividend::netKrw).reversed().thenComparing(SymbolDividend::symbol))
       .toList();
@@ -295,8 +295,8 @@ public final class PortfolioStatsCalculator {
 
   private static Payout payout(DividendPayout payout, BigDecimal fxRate) {
     return new Payout(payout.getExDate(), payout.getAccountId(), payout.getSymbol(), quantity(payout.getShares()),
-      quantity(payout.getDividendPerShare()), usd(payout.getGrossAmount()), usd(payout.getTaxAmount()),
-      usd(payout.getNetAmount()), rate(fxRate), krw(payout.getNetAmount(), fxRate));
+      quantity(payout.getDividendPerShare()), Amounts.roundUsd(payout.getGrossAmount()), Amounts.roundUsd(payout.getTaxAmount()),
+      Amounts.roundUsd(payout.getNetAmount()), rate(fxRate), Amounts.usdToKrwOrZero(payout.getNetAmount(), fxRate));
   }
 
   // 환율 탭(효과는 기간 안 환전마다 반올림한 효과 합 + 시작 전 환전의 기간 동안 효과 변화, 오늘 환율이 없으면 0)
@@ -324,7 +324,7 @@ public final class PortfolioStatsCalculator {
       } else {
         BigDecimal won = sold ? exchange.exchangedAmount() : exchange.originalAmount();
         rows.addFirst(new Exchange(date, exchange.accountId(), sold ? Direction.USD_TO_KRW : Direction.KRW_TO_USD,
-          won.setScale(0, RoundingMode.HALF_UP), usd(usd), rate(exchangeRate),
+          won.setScale(0, RoundingMode.HALF_UP), Amounts.roundUsd(usd), rate(exchangeRate),
           effect(signed, endRate, exchangeRate).setScale(0, RoundingMode.HALF_UP)));
       }
     }
@@ -334,7 +334,7 @@ public final class PortfolioStatsCalculator {
       : sum(rows.stream().map(Exchange::effectKrw)).add(carried.setScale(0, RoundingMode.HALF_UP));
     return new FxStatsResponse(fxEffect, rate(endRate),
       signedUsd.signum() > 0 ? signedCost.divide(signedUsd, 2, RoundingMode.HALF_UP) : null,
-      usd(signedUsd.max(ZERO)),
+      Amounts.roundUsd(signedUsd.max(ZERO)),
       sum(rows.stream().filter(row -> row.direction() == Direction.KRW_TO_USD).map(Exchange::krwAmount)),
       sum(rows.stream().filter(row -> row.direction() == Direction.USD_TO_KRW).map(Exchange::usdAmount)),
       rows.size(), rows);
@@ -374,11 +374,11 @@ public final class PortfolioStatsCalculator {
         .thenComparing(SymbolTrades::symbol))
       .limit(TOP_SYMBOLS)
       .toList();
-    int winCount = (int) sells.stream().filter(sell -> usd(sell.realizedUsd()).signum() > 0).count();
+    int winCount = (int) sells.stream().filter(sell -> Amounts.roundUsd(sell.realizedUsd()).signum() > 0).count();
     return new TradingHabitsResponse(buyCount(traded), sells.size(),
       (int) traded.stream().map(Trade::getTradeDate).distinct().count(), held.average(), winCount,
       sells.size() - winCount,
-      sells.isEmpty() ? null : percent(BigDecimal.valueOf(winCount), BigDecimal.valueOf(sells.size())),
+      sells.isEmpty() ? null : Amounts.percent(BigDecimal.valueOf(winCount), BigDecimal.valueOf(sells.size())),
       weekdays, topSymbols);
   }
 
@@ -431,7 +431,7 @@ public final class PortfolioStatsCalculator {
   private static SymbolTrades symbolTrades(String symbol, List<Trade> trades) {
     int buyCount = buyCount(trades);
     return new SymbolTrades(symbol, trades.size(), buyCount, trades.size() - buyCount,
-      usd(sum(trades.stream().map(trade -> trade.getQuantity().multiply(trade.getPrice())))));
+      Amounts.roundUsd(sum(trades.stream().map(trade -> trade.getQuantity().multiply(trade.getPrice())))));
   }
 
   private static int buyCount(List<Trade> trades) {
@@ -530,7 +530,7 @@ public final class PortfolioStatsCalculator {
       if (close == null || fxRate == null) {
         return null;
       }
-      points.add(new ProfitPoint(day, krw(shares.multiply(close).subtract(cost).add(realized), fxRate), ZERO));
+      points.add(new ProfitPoint(day, Amounts.usdToKrwOrZero(shares.multiply(close).subtract(cost).add(realized), fxRate), ZERO));
     }
     return points;
   }
@@ -561,23 +561,10 @@ public final class PortfolioStatsCalculator {
     return quantity.setScale(QUANTITY_SCALE, RoundingMode.HALF_UP);
   }
 
-  private static BigDecimal usd(BigDecimal amount) {
-    return amount.setScale(2, RoundingMode.HALF_UP);
-  }
 
   private static BigDecimal rate(BigDecimal fxRate) {
     return fxRate == null ? null : fxRate.setScale(2, RoundingMode.HALF_UP);
   }
 
-  // 환율이 없으면 0
-  private static BigDecimal krw(BigDecimal usd, BigDecimal fxRate) {
-    return fxRate == null ? ZERO : usd.multiply(fxRate).setScale(0, RoundingMode.HALF_UP);
-  }
 
-  // 기준 금액이 0 이면 0
-  private static BigDecimal percent(BigDecimal amount, BigDecimal base) {
-    return base.signum() == 0
-      ? ZERO.setScale(2)
-      : amount.multiply(HUNDRED).divide(base, 2, RoundingMode.HALF_UP);
-  }
 }

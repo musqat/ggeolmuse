@@ -2,7 +2,7 @@ package com.muscat.backtest.domain.strategy;
 
 import com.muscat.backtest.common.constants.BacktestConstants.TransactionTrigger;
 import com.muscat.backtest.domain.dto.response.SignalChart;
-import com.muscat.commonlib.util.MoneyUtils;
+import com.muscat.commonlib.util.Amounts;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -35,7 +35,7 @@ record MaBandSignal(SignalPrices prices, int window, BigDecimal upperRate,
       if (date.isBefore(start)) {
         continue;
       }
-      points.add(SignalChart.Point.band(date, MoneyUtils.roundUsd(prices.value(i)),
+      points.add(SignalChart.Point.band(date, Amounts.roundUsd(prices.value(i)),
         prices.average(i, window, BigDecimal.ONE), prices.average(i, window, upperFactor()),
         prices.average(i, window, lowerFactor())));
     }

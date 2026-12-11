@@ -1,7 +1,7 @@
 package com.muscat.backtest.domain.calculation;
 
+import com.muscat.commonlib.util.Amounts;
 import com.muscat.commonlib.util.Decimals;
-import com.muscat.commonlib.util.MoneyUtils;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import org.jspecify.annotations.Nullable;
@@ -23,7 +23,7 @@ public record RoundPurchase(BigDecimal shares, BigDecimal feeUsd, BigDecimal cos
     BigDecimal stockUsd = priceUsd.multiply(count);
     BigDecimal fee = feeOn(stockUsd, feeRate);
     BigDecimal costUsd = stockUsd.add(fee);
-    return new RoundPurchase(count, fee, costUsd, MoneyUtils.convertUsdToKrw(costUsd, fxRate));
+    return new RoundPurchase(count, fee, costUsd, Amounts.convertUsdToKrw(costUsd, fxRate));
   }
 
   // 가진 달러로 살 수 있는 만큼(많아야 shares 주, 한 주도 못 사면 null)
@@ -46,7 +46,7 @@ public record RoundPurchase(BigDecimal shares, BigDecimal feeUsd, BigDecimal cos
   // 거래 달러 × 수수료율(USD 두 자리, 수수료율이 없으면 0)
   private static BigDecimal feeOn(BigDecimal usd, BigDecimal feeRate) {
     return Decimals.isPositive(feeRate)
-      ? usd.multiply(feeRate).setScale(MoneyUtils.USD_SCALE, RoundingMode.HALF_UP)
+      ? usd.multiply(feeRate).setScale(Amounts.USD_SCALE, RoundingMode.HALF_UP)
       : BigDecimal.ZERO;
   }
 }

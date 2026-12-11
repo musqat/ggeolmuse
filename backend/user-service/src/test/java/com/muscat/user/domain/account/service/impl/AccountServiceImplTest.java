@@ -1105,7 +1105,7 @@ class AccountServiceImplTest {
   @DisplayName("실패 · 경계 경로")
   class FailureAndBoundaryTests {
 
-    // MoneyUtils.validateSufficientBalance 가 실제로 내는 예외
+    // Amounts.validateSufficientBalance 가 내는 예외
     private BusinessException insufficient() {
       return new BusinessException(CommonResponse.INSUFFICIENT_BALANCE);
     }

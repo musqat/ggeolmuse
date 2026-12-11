@@ -4,8 +4,8 @@ import com.muscat.backtest.common.constants.BacktestConstants.CapitalGains;
 import com.muscat.backtest.common.util.Settlement;
 import com.muscat.backtest.domain.dto.response.CapitalGainsTax;
 import com.muscat.backtest.domain.model.StrategyTransaction;
+import com.muscat.commonlib.util.Amounts;
 import com.muscat.commonlib.util.Decimals;
-import com.muscat.commonlib.util.MoneyUtils;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDate;
@@ -98,7 +98,7 @@ public final class CapitalGainsTaxCalculator {
 
   // 한 해 실현 이익 합의 세금(이익을 원 단위로 반올림, 공제 뒤 22%, 원 미만 버림)
   public static BigDecimal tax(BigDecimal realizedSum) {
-    BigDecimal realized = MoneyUtils.roundKrw(realizedSum);
+    BigDecimal realized = Amounts.roundKrw(realizedSum);
     return realized.subtract(deduction(realized)).max(BigDecimal.ZERO).multiply(CapitalGains.TAX_RATE)
       .setScale(0, RoundingMode.DOWN);
   }
@@ -116,7 +116,7 @@ public final class CapitalGainsTaxCalculator {
     BigDecimal paidTax = BigDecimal.ZERO;
     for (Map.Entry<Integer, BigDecimal> entry : realizedByYear(gains).entrySet()) {
       int year = entry.getKey();
-      BigDecimal realized = MoneyUtils.roundKrw(entry.getValue());
+      BigDecimal realized = Amounts.roundKrw(entry.getValue());
       BigDecimal tax = tax(entry.getValue());
       BigDecimal paid = payments.paidKrw().getOrDefault(year, BigDecimal.ZERO);
       years.add(new CapitalGainsTax.Year(year, realized, deduction(realized), tax, payments.dueDates().get(year), paid));
@@ -127,10 +127,10 @@ public final class CapitalGainsTaxCalculator {
     BigDecimal unpaidTax = totalTax.subtract(paidTax);
     BigDecimal afterTax = totalAssetKrw.subtract(unpaidTax);
     BigDecimal afterTaxReturn = Decimals.isPositive(basisKrw)
-      ? MoneyUtils.calculateReturnRate(basisKrw, afterTax)
+      ? Amounts.calculateReturnRate(basisKrw, afterTax)
       : BigDecimal.ZERO;
-    BigDecimal stock = MoneyUtils.roundKrw(stockKrw);
-    return new CapitalGainsTax(years, totalTax, paidTax, unpaidTax, MoneyUtils.roundKrw(totalAssetKrw).subtract(stock),
-      stock, MoneyUtils.roundKrw(afterTax), afterTaxReturn);
+    BigDecimal stock = Amounts.roundKrw(stockKrw);
+    return new CapitalGainsTax(years, totalTax, paidTax, unpaidTax, Amounts.roundKrw(totalAssetKrw).subtract(stock),
+      stock, Amounts.roundKrw(afterTax), afterTaxReturn);
   }
 }

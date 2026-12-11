@@ -1,6 +1,6 @@
 package com.muscat.user.domain.account.service.impl;
 
-import com.muscat.commonlib.util.MoneyUtils;
+import com.muscat.commonlib.util.Amounts;
 import com.muscat.user.common.enums.response.AccountHistoryResponse;
 import com.muscat.user.common.enums.response.AccountResponse;
 import com.muscat.user.common.enums.type.CurrencyType;
@@ -116,7 +116,7 @@ public class AccountHistoryServiceImpl implements AccountHistoryService {
 
   // 금액 유효성 검증
   private void validateAmount(BigDecimal amount) {
-    MoneyUtils.validatePositiveAmount(amount);
+    Amounts.validatePositiveAmount(amount);
   }
 
   // 통화 유효성 검증

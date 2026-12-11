@@ -3,8 +3,8 @@ package com.muscat.backtest.domain.strategy;
 import com.muscat.backtest.domain.calculation.BacktestCalculationUtils;
 import com.muscat.backtest.domain.calculation.RoundPurchase;
 import com.muscat.backtest.domain.dto.request.ConditionalStrategyRequest;
+import com.muscat.commonlib.util.Amounts;
 import com.muscat.commonlib.util.Decimals;
-import com.muscat.commonlib.util.MoneyUtils;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 
@@ -77,7 +77,7 @@ final class CashFirstPurchase {
     if (full.costUsd().compareTo(cash) <= 0) {
       return new Fill(full.shares(), full.feeUsd(), BigDecimal.ZERO, full.costUsd());
     }
-    BigDecimal topUp = MoneyUtils.convertUsdToKrw(full.costUsd().subtract(cash), fxRate);
+    BigDecimal topUp = Amounts.convertUsdToKrw(full.costUsd().subtract(cash), fxRate);
     if (!roundsUsed && !PurchaseRounds.exceeds(topUp, budgetLeft)) {
       return new Fill(full.shares(), full.feeUsd(), topUp, cash);
     }

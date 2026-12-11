@@ -2,7 +2,7 @@ package com.muscat.backtest.domain.strategy;
 
 import com.muscat.backtest.common.constants.BacktestConstants.TransactionTrigger;
 import com.muscat.backtest.domain.dto.response.SignalChart;
-import com.muscat.commonlib.util.MoneyUtils;
+import com.muscat.commonlib.util.Amounts;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -49,7 +49,7 @@ record MaCrossSignal(SignalPrices prices, int shortWindow, int longWindow) imple
       if (date.isBefore(start)) {
         continue;
       }
-      points.add(SignalChart.Point.averages(date, MoneyUtils.roundUsd(prices.value(i)),
+      points.add(SignalChart.Point.averages(date, Amounts.roundUsd(prices.value(i)),
         prices.average(i, shortWindow, BigDecimal.ONE), prices.average(i, longWindow, BigDecimal.ONE)));
       SignalChart.CrossType type = i >= longWindow ? cross(i) : null;
       if (type != null) {

@@ -2,7 +2,7 @@ package com.muscat.backtest.domain.model;
 
 import com.muscat.backtest.common.util.PriceLookup;
 import com.muscat.commonlib.dto.OHLCPriceDto;
-import com.muscat.commonlib.util.MoneyUtils;
+import com.muscat.commonlib.util.Amounts;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
@@ -31,7 +31,7 @@ public record OptimalTiming(
       if (krwPrice(candle, fx).compareTo(krwPrice(minSoFar, fx)) < 0) {
         minSoFar = candle;
       }
-      BigDecimal ret = MoneyUtils.calculateReturnRate(krwPrice(minSoFar, fx), krwPrice(candle, fx));
+      BigDecimal ret = Amounts.calculateReturnRate(krwPrice(minSoFar, fx), krwPrice(candle, fx));
       if (ret.compareTo(bestReturn) > 0) {
         bestReturn = ret;
         bestBuy = minSoFar;

@@ -8,8 +8,8 @@ import com.muscat.backtest.domain.dto.request.PortfolioRequest;
 import com.muscat.backtest.domain.dto.response.PortfolioResponse;
 import com.muscat.backtest.domain.engine.PortfolioEngine;
 import com.muscat.backtest.domain.model.StrategyTransaction;
+import com.muscat.commonlib.util.Amounts;
 import com.muscat.commonlib.util.Decimals;
-import com.muscat.commonlib.util.MoneyUtils;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.List;
@@ -17,14 +17,13 @@ import java.util.List;
 // 포트폴리오 엔진 결과로 합계 · 종목 줄(원금 · 산 돈 · 지금 가치 · 판 돈 · 배당 · 이익 · 기여 · 비중) · 매매 통계 · 양도세를 내는 계산기
 public final class PortfolioCalculator {
 
-  private static final BigDecimal HUNDRED = BigDecimal.valueOf(100);
 
   private PortfolioCalculator() {}
 
   // 총 수익 = 총 자산 - 넣은 돈, 종목 이익 밖의 이익 = 총 수익 - 종목 이익 합, 연말 정리 밖 판 거래가 있으면 매매 통계, 양도세를 켜면 포트폴리오 전체 양도세
   public static PortfolioResponse of(PortfolioRequest request, PortfolioEngine.Result result) {
     List<StrategyTransaction> transactions = result.transactions();
-    BigDecimal invested = MoneyUtils.roundKrw(result.totalInvestedKrw());
+    BigDecimal invested = Amounts.roundKrw(result.totalInvestedKrw());
     BigDecimal totalAsset = result.totalAssetKrw();
     BigDecimal totalReturn = totalAsset.subtract(invested);
     BigDecimal plannedSum = result.positions().stream()
@@ -45,10 +44,10 @@ public final class PortfolioCalculator {
       .totalAssetKrw(totalAsset)
       .stockValueKrw(result.stockValueKrw())
       .cashKrw(result.cashKrw())
-      .cashUsd(MoneyUtils.roundUsd(result.cashUsd()))
+      .cashUsd(Amounts.roundUsd(result.cashUsd()))
       .totalReturnKrw(totalReturn)
-      .totalReturnPercent(Decimals.isPositive(invested) ? percent(totalReturn, invested) : BigDecimal.ZERO)
-      .realizedProfitKrw(MoneyUtils.roundKrw(sum(gains)))
+      .totalReturnPercent(Decimals.isPositive(invested) ? Amounts.percent(totalReturn, invested) : BigDecimal.ZERO)
+      .realizedProfitKrw(Amounts.roundKrw(sum(gains)))
       .otherProfitKrw(totalReturn.subtract(assets.stream()
         .map(PortfolioResponse.Asset::profitKrw)
         .reduce(BigDecimal.ZERO, BigDecimal::add)))
@@ -76,17 +75,17 @@ public final class PortfolioCalculator {
       .filter(tx -> position.symbol().equals(tx.getSymbol()))
       .toList();
     List<StrategyTransaction> buys = own.stream().filter(tx -> !tx.isSell()).toList();
-    BigDecimal invested = MoneyUtils.roundKrw(buys.stream()
+    BigDecimal invested = Amounts.roundKrw(buys.stream()
       .map(StrategyTransaction::getAmount)
       .reduce(BigDecimal.ZERO, BigDecimal::add));
-    BigDecimal bought = MoneyUtils.roundKrw(buys.stream()
+    BigDecimal bought = Amounts.roundKrw(buys.stream()
       .map(PortfolioCalculator::costKrw)
       .reduce(BigDecimal.ZERO, BigDecimal::add));
-    BigDecimal sold = MoneyUtils.roundKrw(own.stream()
+    BigDecimal sold = Amounts.roundKrw(own.stream()
       .filter(StrategyTransaction::isSell)
       .map(tx -> tx.getProceeds().multiply(tx.getFxRate()))
       .reduce(BigDecimal.ZERO, BigDecimal::add));
-    BigDecimal dividend = MoneyUtils.roundKrw(result.dividends().stream()
+    BigDecimal dividend = Amounts.roundKrw(result.dividends().stream()
       .filter(paid -> position.symbol().equals(paid.symbol()))
       .map(paid -> paid.amountUsd().multiply(paid.fxRate()))
       .reduce(BigDecimal.ZERO, BigDecimal::add));
@@ -102,14 +101,14 @@ public final class PortfolioCalculator {
       .soldKrw(sold)
       .dividendKrw(dividend)
       .profitKrw(profit)
-      .returnPercent(Decimals.isPositive(invested) ? percent(profit, invested) : null)
-      .contributionPercent(Decimals.isZero(totalReturn) ? null : percent(profit, totalReturn))
-      .startWeightPercent(percent(position.plannedKrw(), plannedSum))
+      .returnPercent(Decimals.isPositive(invested) ? Amounts.percent(profit, invested) : null)
+      .contributionPercent(Decimals.isZero(totalReturn) ? null : Amounts.percent(profit, totalReturn))
+      .startWeightPercent(Amounts.percent(position.plannedKrw(), plannedSum))
       .endWeightPercent(Decimals.isPositive(result.totalAssetKrw())
-        ? percent(value, result.totalAssetKrw())
+        ? Amounts.percent(value, result.totalAssetKrw())
         : BigDecimal.ZERO)
       .shares(position.shares().setScale(6, RoundingMode.HALF_UP))
-      .realizedProfitKrw(MoneyUtils.roundKrw(sum(CapitalGainsTaxCalculator.realizedGains(own))))
+      .realizedProfitKrw(Amounts.roundKrw(sum(CapitalGainsTaxCalculator.realizedGains(own))))
       .buyCount((int) buys.stream()
         .filter(tx -> tx.getReason() != TradeReason.DIVIDEND_REINVESTMENT && !tx.isYearEndHarvest())
         .count())
@@ -132,8 +131,4 @@ public final class PortfolioCalculator {
     return gains.stream().map(CapitalGainsTaxCalculator.Gain::amountKrw).reduce(BigDecimal.ZERO, BigDecimal::add);
   }
 
-  // 값 ÷ 기준 × 100(소수 둘째)
-  private static BigDecimal percent(BigDecimal value, BigDecimal base) {
-    return value.multiply(HUNDRED).divide(base, 2, RoundingMode.HALF_UP);
-  }
 }

@@ -10,8 +10,8 @@ import com.muscat.backtest.domain.dto.request.SimulationRequest;
 import com.muscat.backtest.domain.model.SimulationCalculationResult;
 import com.muscat.backtest.domain.model.SimulationContext;
 import com.muscat.backtest.domain.model.StrategyTransaction;
+import com.muscat.commonlib.util.Amounts;
 import com.muscat.commonlib.util.Decimals;
-import com.muscat.commonlib.util.MoneyUtils;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.NavigableSet;
@@ -52,9 +52,9 @@ public final class SimulationCalculator {
       purchasePriceUsd, purchaseFxRate, null, null), purchase.shares(), tradingFee, null, buyCostUsd));
 
     BigDecimal stockReturn = currentPriceUsd.subtract(purchasePriceUsd);
-    BigDecimal stockReturnPercent = MoneyUtils.calculateReturnRate(purchasePriceUsd, currentPriceUsd);
+    BigDecimal stockReturnPercent = Amounts.calculateReturnRate(purchasePriceUsd, currentPriceUsd);
     BigDecimal fxReturn = currentFxRate.subtract(purchaseFxRate);
-    BigDecimal fxReturnPercent = MoneyUtils.calculateReturnRate(purchaseFxRate, currentFxRate);
+    BigDecimal fxReturnPercent = Amounts.calculateReturnRate(purchaseFxRate, currentFxRate);
 
     boolean reinvested = Boolean.TRUE.equals(request.getReinvestDividends());
     SimulationDividends.Result dividends = reinvested
@@ -73,7 +73,7 @@ public final class SimulationCalculator {
 
     // 재투자를 끄면 세후 배당을 현금으로(켜면 이미 주식 수에 포함)
     BigDecimal cashDividendKrw = !reinvested && Decimals.isPositive(totalDividends)
-      ? MoneyUtils.convertUsdToKrw(
+      ? Amounts.convertUsdToKrw(
       BacktestCalculationUtils.afterDividendTax(totalDividends, request.getDividendTaxRate(), false), currentFxRate)
       : BigDecimal.ZERO;
 
@@ -94,12 +94,12 @@ public final class SimulationCalculator {
     // 재투자 · 기간 끝 매도 후 현재 가치
     BigDecimal currentValueUsd = heldShares.multiply(currentPriceUsd);
     BigDecimal currentValueKrw = Decimals.isPositive(currentValueUsd)
-      ? MoneyUtils.convertUsdToKrw(currentValueUsd, currentFxRate)
+      ? Amounts.convertUsdToKrw(currentValueUsd, currentFxRate)
       : BigDecimal.ZERO;
 
     // 남은 현금도 자산에 포함 (USD → KRW 환산)
     BigDecimal remainingCashKrw = Decimals.isPositive(remainingCash)
-      ? MoneyUtils.convertUsdToKrw(remainingCash, currentFxRate)
+      ? Amounts.convertUsdToKrw(remainingCash, currentFxRate)
       : BigDecimal.ZERO;
 
     BigDecimal totalAssetKrw = currentValueKrw.add(remainingCashKrw).add(cashDividendKrw);
@@ -108,7 +108,7 @@ public final class SimulationCalculator {
     BigDecimal totalReturnKrw = totalAssetKrw.subtract(purchase.investmentKrw());
 
     // 총 수익률 = (총 자산 / 투자금) - 1
-    BigDecimal totalReturnPercent = MoneyUtils.calculateReturnRate(purchase.investmentKrw(), totalAssetKrw);
+    BigDecimal totalReturnPercent = Amounts.calculateReturnRate(purchase.investmentKrw(), totalAssetKrw);
 
     return new SimulationCalculationResult(purchase.investmentKrw(),
       purchasePriceUsd, shares, currentPriceUsd, currentValueUsd, currentValueKrw,
@@ -126,7 +126,7 @@ public final class SimulationCalculator {
       RoundPurchase bought = RoundPurchase.byShares(shares, priceUsd, fxRate, feeRate);
       return new Purchase(bought.amountKrw(), bought.costUsd(), bought.shares(), bought.feeUsd(), BigDecimal.ZERO);
     }
-    BigDecimal usdAmount = MoneyUtils.convertKrwToUsd(investmentKrw, fxRate);
+    BigDecimal usdAmount = Amounts.convertKrwToUsd(investmentKrw, fxRate);
     BigDecimal boughtShares = BacktestCalculationUtils.calculateSharesWithFee(usdAmount, priceUsd, feeRate);
     BigDecimal fee = BacktestCalculationUtils.calculateTradingFee(usdAmount, feeRate);
     BigDecimal totalCost = BacktestCalculationUtils.calculateTotalCost(boughtShares, priceUsd, fee);

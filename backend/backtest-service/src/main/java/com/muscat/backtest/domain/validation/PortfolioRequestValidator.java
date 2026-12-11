@@ -22,7 +22,6 @@ import java.util.Set;
  */
 public final class PortfolioRequestValidator {
 
-  private static final BigDecimal HUNDRED = BigDecimal.valueOf(100);
 
   private PortfolioRequestValidator() {}
 
@@ -92,7 +91,7 @@ public final class PortfolioRequestValidator {
       : positiveWon(request.getTotalAmount())
       && assets.stream().allMatch(asset -> Decimals.isPositive(asset.weightPercent()) && Decimals.isPositive(request.amountOf(asset)))
       && assets.stream().map(PortfolioAsset::weightPercent).reduce(BigDecimal.ZERO, BigDecimal::add)
-      .subtract(HUNDRED).abs().compareTo(Portfolio.WEIGHT_TOLERANCE) <= 0;
+      .subtract(Decimals.HUNDRED).abs().compareTo(Portfolio.WEIGHT_TOLERANCE) <= 0;
     if (!valid) {
       throw new BacktestException(BacktestResponse.INVALID_PORTFOLIO_AMOUNT);
     }

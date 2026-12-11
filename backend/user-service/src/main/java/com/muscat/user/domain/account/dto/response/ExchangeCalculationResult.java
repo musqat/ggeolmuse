@@ -3,7 +3,7 @@ package com.muscat.user.domain.account.dto.response;
 import static com.muscat.user.common.enums.type.CurrencyType.KRW;
 import static com.muscat.user.common.enums.type.CurrencyType.USD;
 
-import com.muscat.commonlib.util.MoneyUtils;
+import com.muscat.commonlib.util.Amounts;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.math.BigDecimal;
 import lombok.Getter;
@@ -35,7 +35,7 @@ public class ExchangeCalculationResult {
   public static ExchangeCalculationResult ofKrwToUsd(
     BigDecimal krwAmount, BigDecimal exchangeRate) {
 
-    BigDecimal usdAmount = MoneyUtils.calculateKrwToUsd(krwAmount, exchangeRate);
+    BigDecimal usdAmount = Amounts.calculateKrwToUsd(krwAmount, exchangeRate);
 
     return new ExchangeCalculationResult(
       krwAmount, exchangeRate, KRW.name(), USD.name(),
@@ -47,7 +47,7 @@ public class ExchangeCalculationResult {
   public static ExchangeCalculationResult ofUsdToKrw(
     BigDecimal usdAmount, BigDecimal exchangeRate) {
 
-    BigDecimal krwAmount = MoneyUtils.calculateUsdToKrw(usdAmount, exchangeRate);
+    BigDecimal krwAmount = Amounts.calculateUsdToKrw(usdAmount, exchangeRate);
 
     return new ExchangeCalculationResult(
       usdAmount, exchangeRate, USD.name(), KRW.name(),
@@ -78,24 +78,24 @@ public class ExchangeCalculationResult {
     }
 
     BigDecimal baseAmount = KRW.is(fromCurrency) ? requestAmount : beforeCommissionAmount;
-    return commissionAmount.divide(baseAmount, 6, MoneyUtils.ROUND_MODE);
+    return commissionAmount.divide(baseAmount, 6, Amounts.ROUND_MODE);
   }
 
   // 환전 요약 정보
   public String getSummary() {
     return String.format("%s %s → %s %s (수수료: %s)",
-      MoneyUtils.formatAmount(requestAmount, fromCurrency), fromCurrency,
-      MoneyUtils.formatAmount(finalAmount, toCurrency), toCurrency,
-      MoneyUtils.formatAmount(commissionAmount, getCommissionCurrency()));
+      Amounts.formatAmount(requestAmount, fromCurrency), fromCurrency,
+      Amounts.formatAmount(finalAmount, toCurrency), toCurrency,
+      Amounts.formatAmount(commissionAmount, getCommissionCurrency()));
   }
 
   // 상세 환전 정보 (환율 포함)
   public String getDetailedSummary() {
     return String.format("환전: %s %s → %s %s | 환율: %s | 수수료: %s %s (%.3f%%)",
-      MoneyUtils.formatAmount(requestAmount, fromCurrency), fromCurrency,
-      MoneyUtils.formatAmount(finalAmount, toCurrency), toCurrency,
+      Amounts.formatAmount(requestAmount, fromCurrency), fromCurrency,
+      Amounts.formatAmount(finalAmount, toCurrency), toCurrency,
       exchangeRate,
-      MoneyUtils.formatAmount(commissionAmount, getCommissionCurrency()), getCommissionCurrency(),
+      Amounts.formatAmount(commissionAmount, getCommissionCurrency()), getCommissionCurrency(),
       getCommissionRate().multiply(new BigDecimal("100")));
   }
 

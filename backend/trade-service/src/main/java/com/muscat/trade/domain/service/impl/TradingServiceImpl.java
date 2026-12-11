@@ -1,7 +1,7 @@
 package com.muscat.trade.domain.service.impl;
 
 import com.muscat.commonlib.idempotency.IdempotencyKey;
-import com.muscat.commonlib.util.MoneyUtils;
+import com.muscat.commonlib.util.Amounts;
 import com.muscat.trade.common.constants.TradeConstants;
 import com.muscat.trade.common.enums.response.TradeResponse;
 import com.muscat.trade.common.enums.type.PriceType;
@@ -315,11 +315,11 @@ public class TradingServiceImpl implements TradingService {
   // 수량 × 체결가의 금액 · 수수료 · 총액(센트 반올림)
   private TradeAmounts amountsOf(BigDecimal quantity, BigDecimal tradePrice,
                                  AccountBalanceDto accountBalance, TradeType tradeType) {
-    BigDecimal tradeAmount = MoneyUtils.roundUsd(MoneyUtils.multiply(quantity, tradePrice));
-    BigDecimal fee = MoneyUtils.roundUsd(tradeAccountSupport.calculateFee(accountBalance, tradeAmount));
+    BigDecimal tradeAmount = Amounts.roundUsd(Amounts.multiply(quantity, tradePrice));
+    BigDecimal fee = Amounts.roundUsd(tradeAccountSupport.calculateFee(accountBalance, tradeAmount));
     BigDecimal total = tradeType == TradeType.BUY
-      ? MoneyUtils.add(tradeAmount, fee) : MoneyUtils.subtract(tradeAmount, fee);
-    return new TradeAmounts(tradeAmount, fee, MoneyUtils.roundUsd(total));
+      ? Amounts.add(tradeAmount, fee) : Amounts.subtract(tradeAmount, fee);
+    return new TradeAmounts(tradeAmount, fee, Amounts.roundUsd(total));
   }
 
   // 키 넣기(트랜잭션 첫 줄) · 체결 저장 · 보유 변경

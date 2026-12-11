@@ -27,8 +27,8 @@ import com.muscat.backtest.domain.strategy.SignalHolding;
 import com.muscat.backtest.domain.strategy.SignalOrder;
 import com.muscat.backtest.domain.strategy.TakeProfitStopLoss;
 import com.muscat.commonlib.dto.OHLCPriceDto;
+import com.muscat.commonlib.util.Amounts;
 import com.muscat.commonlib.util.Decimals;
-import com.muscat.commonlib.util.MoneyUtils;
 import java.math.BigDecimal;
 import java.math.MathContext;
 import java.math.RoundingMode;
@@ -202,7 +202,7 @@ final class PortfolioRun {
     BigDecimal cashUsed = free.min(needUsd);
     BigDecimal deposit = free.compareTo(needUsd) >= 0
       ? BigDecimal.ZERO
-      : MoneyUtils.roundKrw(amount.subtract(free.multiply(fx))).max(BigDecimal.ZERO);
+      : Amounts.roundKrw(amount.subtract(free.multiply(fx))).max(BigDecimal.ZERO);
     BigDecimal spendUsd = cashUsed.add(deposit.divide(fx, 8, RoundingMode.HALF_UP));
     BigDecimal fee = ledger.fee(spendUsd);
     bought(line, ledger.buy(line.holding, StrategyTransaction.buy(new StrategyTransaction.Order(line.symbol, reason,
@@ -435,10 +435,10 @@ final class PortfolioRun {
     BigDecimal rate = currentFx.rate();
     List<Position> positions = lines.stream()
       .map(line -> new Position(line.symbol, line.type, line.executionTiming(), line.plannedKrw, line.holding.shares(),
-        line.lastClose, MoneyUtils.roundKrw(line.valueUsd().multiply(rate))))
+        line.lastClose, Amounts.roundKrw(line.valueUsd().multiply(rate))))
       .toList();
     BigDecimal stockValueKrw = positions.stream().map(Position::valueKrw).reduce(BigDecimal.ZERO, BigDecimal::add);
-    BigDecimal cashKrw = MoneyUtils.roundKrw(ledger.cash().multiply(rate));
+    BigDecimal cashKrw = Amounts.roundKrw(ledger.cash().multiply(rate));
     BigDecimal totalAssetKrw = stockValueKrw.add(cashKrw);
     List<StrategyTransaction> transactions = ledger.transactions();
     List<LocalDate> defaultFxDates = Stream.concat(transactions.stream().map(StrategyTransaction::getDefaultFxDate),
@@ -464,7 +464,7 @@ final class PortfolioRun {
     List<StrategyPerformance.Point> points = new ArrayList<>();
     for (Day day : days) {
       BigDecimal fx = fxPath.apply(day.date());
-      BigDecimal valueUsd = MoneyUtils.roundUsd(day.rawUsd());
+      BigDecimal valueUsd = Amounts.roundUsd(day.rawUsd());
       points.add(new StrategyPerformance.Point(new DailyValue(day.date(), valueUsd, DailyValue.toKrw(valueUsd, fx)),
         day.rawUsd(), day.depositUsd(), fx));
     }

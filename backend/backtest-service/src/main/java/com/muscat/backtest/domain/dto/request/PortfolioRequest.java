@@ -8,7 +8,8 @@ import com.muscat.backtest.common.enums.type.PortfolioMethod;
 import com.muscat.backtest.common.enums.type.PortfolioRebalance;
 import com.muscat.backtest.common.enums.type.PortfolioStrategyType;
 import com.muscat.backtest.common.enums.type.PortfolioTaxSale;
-import com.muscat.commonlib.util.MoneyUtils;
+import com.muscat.commonlib.util.Amounts;
+import com.muscat.commonlib.util.Decimals;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.DecimalMax;
 import jakarta.validation.constraints.DecimalMin;
@@ -29,7 +30,6 @@ import lombok.NoArgsConstructor;
 @AllArgsConstructor
 public class PortfolioRequest {
 
-  private static final BigDecimal HUNDRED = BigDecimal.valueOf(100);
 
   @Schema(description = "시작일", example = "2020-01-01", requiredMode = Schema.RequiredMode.REQUIRED)
   private LocalDate startDate;
@@ -105,7 +105,7 @@ public class PortfolioRequest {
     if (PortfolioAllocation.orAmount(allocation) == PortfolioAllocation.AMOUNT) {
       return asset.amount();
     }
-    return MoneyUtils.roundKrw(totalAmount.multiply(asset.weightPercent()).divide(HUNDRED, 8, RoundingMode.HALF_UP));
+    return Amounts.roundKrw(totalAmount.multiply(asset.weightPercent()).divide(Decimals.HUNDRED, 8, RoundingMode.HALF_UP));
   }
 
   // 줄 전략(줄에 없으면 매수 방식)

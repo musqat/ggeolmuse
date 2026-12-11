@@ -6,8 +6,8 @@ import com.muscat.backtest.domain.calculation.BacktestCalculationUtils;
 import com.muscat.backtest.domain.dto.market.DividendHistoryDto;
 import com.muscat.backtest.domain.dto.response.PurchaseDayReturn;
 import com.muscat.commonlib.dto.OHLCPriceDto;
+import com.muscat.commonlib.util.Amounts;
 import com.muscat.commonlib.util.Decimals;
-import com.muscat.commonlib.util.MoneyUtils;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDate;
@@ -72,14 +72,14 @@ public final class PurchaseDayReturns {
     }
 
     BigDecimal currentValueUsd = shares.multiply(in.valuationPriceUsd());
-    BigDecimal totalAssetKrw = MoneyUtils.convertUsdToKrw(currentValueUsd, in.currentFxRate())
-      .add(Decimals.isPositive(remainingCash) ? MoneyUtils.convertUsdToKrw(remainingCash, in.currentFxRate()) : BigDecimal.ZERO)
-      .add(Decimals.isPositive(cashDividendUsd) ? MoneyUtils.convertUsdToKrw(cashDividendUsd, in.currentFxRate()) : BigDecimal.ZERO);
+    BigDecimal totalAssetKrw = Amounts.convertUsdToKrw(currentValueUsd, in.currentFxRate())
+      .add(Decimals.isPositive(remainingCash) ? Amounts.convertUsdToKrw(remainingCash, in.currentFxRate()) : BigDecimal.ZERO)
+      .add(Decimals.isPositive(cashDividendUsd) ? Amounts.convertUsdToKrw(cashDividendUsd, in.currentFxRate()) : BigDecimal.ZERO);
     BigDecimal totalAssetUsd = currentValueUsd.add(remainingCash).add(cashDividendUsd);
 
     return new PurchaseDayReturn(date,
-      MoneyUtils.roundUsd(MoneyUtils.calculateReturnRate(investmentKrw, totalAssetKrw)),
-      MoneyUtils.roundUsd(MoneyUtils.calculateReturnRate(usdAmount, totalAssetUsd)));
+      Amounts.roundUsd(Amounts.calculateReturnRate(investmentKrw, totalAssetKrw)),
+      Amounts.roundUsd(Amounts.calculateReturnRate(usdAmount, totalAssetUsd)));
   }
 
   // 받은 날짜에 산 주식이 받는 배당(배당락일이 산 날 뒤 · 평가일까지, 날짜순)

@@ -18,4 +18,10 @@ class DecimalsTest {
     assertThat(Decimals.isZero(new BigDecimal("0.00"))).isTrue();
     assertThat(Decimals.isZero(null)).isFalse();
   }
+
+  @Test
+  @DisplayName("100 은 비율 계산에 쓰는 상수다")
+  void hundred() {
+    assertThat(Decimals.HUNDRED).isEqualByComparingTo("100");
+  }
 }

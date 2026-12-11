@@ -1,7 +1,7 @@
 package com.muscat.backtest.domain.dto.response;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
-import com.muscat.commonlib.util.MoneyUtils;
+import com.muscat.commonlib.util.Amounts;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -47,6 +47,6 @@ public record DailyValue(
 
   // 달러 평가 가치의 원화
   public static BigDecimal toKrw(BigDecimal usd, BigDecimal fxRate) {
-    return usd.signum() > 0 ? MoneyUtils.convertUsdToKrw(usd, fxRate) : BigDecimal.ZERO;
+    return usd.signum() > 0 ? Amounts.convertUsdToKrw(usd, fxRate) : BigDecimal.ZERO;
   }
 }

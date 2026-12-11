@@ -17,8 +17,8 @@ import com.muscat.backtest.domain.model.SimulationCalculationResult;
 import com.muscat.backtest.domain.model.SkippedRound;
 import com.muscat.backtest.domain.model.StrategyTransaction;
 import com.muscat.commonlib.dto.StockPriceDto;
+import com.muscat.commonlib.util.Amounts;
 import com.muscat.commonlib.util.Decimals;
-import com.muscat.commonlib.util.MoneyUtils;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
@@ -67,35 +67,35 @@ public class ResponseMapper {
       .currentDate(currentDate)
       .investmentAmount(request.getInvestmentAmount())
       .purchasePrice(calculation.purchasePriceUsd())
-      .shares(calculation.shares().setScale(6, MoneyUtils.ROUND_MODE))
+      .shares(calculation.shares().setScale(6, Amounts.ROUND_MODE))
       .currentPrice(calculation.currentPriceUsd())
-      .currentValue(MoneyUtils.roundUsd(calculation.currentValueUsd()))
-      .stockReturn(MoneyUtils.roundUsd(calculation.stockReturn()))
-      .stockReturnPercent(MoneyUtils.roundUsd(calculation.stockReturnPercent()))
+      .currentValue(Amounts.roundUsd(calculation.currentValueUsd()))
+      .stockReturn(Amounts.roundUsd(calculation.stockReturn()))
+      .stockReturnPercent(Amounts.roundUsd(calculation.stockReturnPercent()))
       .purchaseFxRate(calculation.purchaseFxRate())
       .currentFxRate(calculation.currentFxRate())
-      .fxReturn(MoneyUtils.roundUsd(calculation.fxReturn()))
-      .fxReturnPercent(MoneyUtils.roundUsd(calculation.fxReturnPercent()))
-      .totalDividends(MoneyUtils.roundUsd(calculation.totalDividends()))
-      .dividendYield(MoneyUtils.roundUsd(calculation.dividendYield()))
-      .tradingFee(MoneyUtils.roundUsd(calculation.tradingFee()))
-      .remainingCash(MoneyUtils.roundUsd(remainingCash))
-      .totalReturnPercent(MoneyUtils.roundUsd(calculation.totalReturnPercent()))
-      .currentValueKrw(MoneyUtils.roundKrw(calculation.currentValueKrw()))
-      .remainingCashKrw(MoneyUtils.roundKrw(
+      .fxReturn(Amounts.roundUsd(calculation.fxReturn()))
+      .fxReturnPercent(Amounts.roundUsd(calculation.fxReturnPercent()))
+      .totalDividends(Amounts.roundUsd(calculation.totalDividends()))
+      .dividendYield(Amounts.roundUsd(calculation.dividendYield()))
+      .tradingFee(Amounts.roundUsd(calculation.tradingFee()))
+      .remainingCash(Amounts.roundUsd(remainingCash))
+      .totalReturnPercent(Amounts.roundUsd(calculation.totalReturnPercent()))
+      .currentValueKrw(Amounts.roundKrw(calculation.currentValueKrw()))
+      .remainingCashKrw(Amounts.roundKrw(
         Decimals.isPositive(remainingCash)
-          ? MoneyUtils.convertUsdToKrw(remainingCash, calculation.currentFxRate())
+          ? Amounts.convertUsdToKrw(remainingCash, calculation.currentFxRate())
           : BigDecimal.ZERO))
-      .totalAssetKrw(MoneyUtils.roundKrw(calculation.totalAssetKrw()))
-      .totalReturnKrw(MoneyUtils.roundKrw(calculation.totalReturnKrw()))
+      .totalAssetKrw(Amounts.roundKrw(calculation.totalAssetKrw()))
+      .totalReturnKrw(Amounts.roundKrw(calculation.totalReturnKrw()))
       .optimalBuyDate(timing.buyDate())
-      .optimalBuyPrice(timing.buyPrice() != null ? MoneyUtils.roundUsd(timing.buyPrice()) : null)
+      .optimalBuyPrice(timing.buyPrice() != null ? Amounts.roundUsd(timing.buyPrice()) : null)
       .optimalSellDate(timing.sellDate())
-      .optimalSellPrice(timing.sellPrice() != null ? MoneyUtils.roundUsd(timing.sellPrice()) : null)
+      .optimalSellPrice(timing.sellPrice() != null ? Amounts.roundUsd(timing.sellPrice()) : null)
       .optimalReturnPercent(
-        timing.returnPercent() != null ? MoneyUtils.roundUsd(timing.returnPercent()) : null)
+        timing.returnPercent() != null ? Amounts.roundUsd(timing.returnPercent()) : null)
       .dividendsReinvested(
-        calculation.dividendsReinvested() != null ? MoneyUtils.roundUsd(calculation.dividendsReinvested()) : null)
+        calculation.dividendsReinvested() != null ? Amounts.roundUsd(calculation.dividendsReinvested()) : null)
       .dividendReinvestDates(calculation.dividendReinvestDates())
       .build();
   }
@@ -117,23 +117,23 @@ public class ResponseMapper {
       .strategyType(strategyType)
       .transactions(transactions)
       .totalTransactions((int) transactions.stream().filter(tx -> !tx.isTaxPayment() && !tx.isYearEndHarvest()).count())
-      .totalInvested(MoneyUtils.roundKrw(calculation.getTotalInvested()))
-      .totalShares(calculation.getTotalShares().setScale(6, MoneyUtils.ROUND_MODE))
-      .averagePrice(calculation.getAveragePrice() != null ? MoneyUtils.roundUsd(calculation.getAveragePrice()) : null)
+      .totalInvested(Amounts.roundKrw(calculation.getTotalInvested()))
+      .totalShares(calculation.getTotalShares().setScale(6, Amounts.ROUND_MODE))
+      .averagePrice(calculation.getAveragePrice() != null ? Amounts.roundUsd(calculation.getAveragePrice()) : null)
       .currentPrice(currentPrice.currentPrice())
-      .currentValue(MoneyUtils.roundUsd(calculation.getCurrentValue()))
-      .currentValueKrw(MoneyUtils.roundKrw(calculation.getCurrentValueKrw()))
-      .totalAssetKrw(MoneyUtils.roundKrw(calculation.getTotalAssetKrw()))
-      .cashBalance(MoneyUtils.roundUsd(calculation.getCashBalance()))
-      .realizedProfit(MoneyUtils.roundUsd(calculation.getRealizedProfit()))
-      .totalReturnPercent(MoneyUtils.roundUsd(calculation.getTotalReturnPercent()))
-      .totalReturnKrw(MoneyUtils.roundKrw(calculation.getTotalReturnKrw()))
+      .currentValue(Amounts.roundUsd(calculation.getCurrentValue()))
+      .currentValueKrw(Amounts.roundKrw(calculation.getCurrentValueKrw()))
+      .totalAssetKrw(Amounts.roundKrw(calculation.getTotalAssetKrw()))
+      .cashBalance(Amounts.roundUsd(calculation.getCashBalance()))
+      .realizedProfit(Amounts.roundUsd(calculation.getRealizedProfit()))
+      .totalReturnPercent(Amounts.roundUsd(calculation.getTotalReturnPercent()))
+      .totalReturnKrw(Amounts.roundKrw(calculation.getTotalReturnKrw()))
       .averageFxRate(calculation.getAverageFxRate())
       .currentFxRate(calculation.getCurrentFxRate())
-      .fxReturn(MoneyUtils.roundUsd(calculation.getFxReturn()))
-      .fxReturnPercent(MoneyUtils.roundUsd(calculation.getFxReturnPercent()))
-      .totalDividends(MoneyUtils.roundUsd(calculation.getTotalDividends()))
-      .dividendYield(MoneyUtils.roundUsd(BacktestCalculationUtils.calculateDividendYield(
+      .fxReturn(Amounts.roundUsd(calculation.getFxReturn()))
+      .fxReturnPercent(Amounts.roundUsd(calculation.getFxReturnPercent()))
+      .totalDividends(Amounts.roundUsd(calculation.getTotalDividends()))
+      .dividendYield(Amounts.roundUsd(BacktestCalculationUtils.calculateDividendYield(
         calculation.getTotalDividends(), calculation.getTotalShares(),
         currentPrice.currentPrice())))
       .skippedRounds(skippedRounds)

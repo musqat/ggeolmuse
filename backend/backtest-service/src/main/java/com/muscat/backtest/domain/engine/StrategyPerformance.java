@@ -8,8 +8,8 @@ import com.muscat.backtest.domain.dto.response.DailyValue;
 import com.muscat.backtest.domain.dto.response.PerformanceMetrics;
 import com.muscat.backtest.domain.model.StrategyTransaction;
 import com.muscat.commonlib.dto.OHLCPriceDto;
+import com.muscat.commonlib.util.Amounts;
 import com.muscat.commonlib.util.Decimals;
-import com.muscat.commonlib.util.MoneyUtils;
 import java.math.BigDecimal;
 import java.math.MathContext;
 import java.math.RoundingMode;
@@ -60,7 +60,7 @@ public final class StrategyPerformance {
       LocalDate date = candle.date();
       BigDecimal rawUsd = PriceLookup.effectiveClose(candle)
         .multiply(sharesOn(transactions, date)).add(cashOn(cashDividends, date)).add(tradeCashOn(transactions, date));
-      BigDecimal valueUsd = MoneyUtils.roundUsd(rawUsd);
+      BigDecimal valueUsd = Amounts.roundUsd(rawUsd);
       BigDecimal fxRate = fxOn.apply(date);
       points.add(new Point(new DailyValue(date, valueUsd, DailyValue.toKrw(valueUsd, fxRate)), rawUsd,
         depositUsd(transactions, previous, date), fxRate));
