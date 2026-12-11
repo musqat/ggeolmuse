@@ -686,6 +686,32 @@ class UserServiceImplTest {
       verify(userRepository).delete(testUser);
       verify(revokedSubjects).revoke(testUser.getKeycloakId());
     }
+
+    @Test
+    @DisplayName("미인증 사용자를 탈퇴와 같은 길로 지운다")
+    void deleteUnverified_RemovesLikeWithdrawal() {
+      ReflectionTestUtils.setField(testUser, "emailVerified", false);
+      given(userRepository.findById(1L)).willReturn(Optional.of(testUser));
+      given(accountRepository.findByUserIdWithLock(1L)).willReturn(List.of());
+
+      assertThat(userService.deleteUnverified(1L)).isTrue();
+
+      verify(userRepository).delete(testUser);
+      verify(userDeletionCleaner).record(keycloakId);
+      verify(userDeletionCleaner).cleanUp(keycloakId);
+    }
+
+    @Test
+    @DisplayName("그사이 인증한 사용자는 지우지 않는다")
+    void deleteUnverified_SkipsVerified() {
+      testUser.verifyEmail();
+      given(userRepository.findById(1L)).willReturn(Optional.of(testUser));
+
+      assertThat(userService.deleteUnverified(1L)).isFalse();
+
+      verify(userRepository, never()).delete(any());
+      verify(userDeletionCleaner, never()).cleanUp(any());
+    }
   }
 
   @Nested
