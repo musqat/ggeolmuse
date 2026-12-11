@@ -155,3 +155,21 @@ describe('getUserFromToken', () => {
     expect(tokenManager.getUserFromToken('garbage')).toBeNull()
   })
 })
+
+
+describe('tokenManager.decodeToken base64url', () => {
+  // 한글 claim 이 든 base64url payload
+  const encode = (payload: object) => {
+    const bytes = new TextEncoder().encode(JSON.stringify(payload))
+    const binary = Array.from(bytes, (b) => String.fromCharCode(b)).join('')
+    return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
+  }
+
+  it('base64url 과 UTF-8 claim 을 읽는다', () => {
+    const payload = { sub: 'u', name: '홍길동 ~?>', auth_time: 1700000000, exp: 9999999999 }
+    const body = encode(payload)
+
+    expect(body).toMatch(/[-_]/)
+    expect(tokenManager.decodeToken(`h.${body}.s`)).toEqual(payload)
+  })
+})

@@ -1,5 +1,5 @@
 import axios, { type AxiosInstance, type InternalAxiosRequestConfig } from 'axios';
-import { tokenManager } from '@/utils/auth';
+import { endsSession, tokenManager } from '@/utils/auth';
 
 // Gateway를 통한 통합 API 연결
 // 개발환경에서는 Vite 프록시 사용, 프로덕션에서는 환경변수 사용
@@ -70,6 +70,8 @@ export const refreshAccessToken = async (): Promise<string> => {
     const current = tokenManager.getToken();
     if (current && current !== staleToken) return current;
     const { data } = await requestNewAccessToken();
+    // 갱신하는 사이 로그아웃했으면 늦게 온 토큰을 저장하지 않음
+    if (staleToken !== null && tokenManager.getToken() === null) throw new Error('갱신 중 로그아웃');
     tokenManager.setToken(data.accessToken);
     return data.accessToken;
   };
@@ -135,8 +137,9 @@ const attachTokenRefresh = (client: AxiosInstance) => {
         originalRequest.headers.Authorization = `Bearer ${newAccessToken}`;
         return client(originalRequest);
       } catch (refreshError) {
-        // Refresh 실패 시 로그아웃(쿠키가 없거나 세션이 끝났다)
+        // 세션이 끝났을 때만 로그아웃
         processQueue(refreshError, null);
+        if (!endsSession(refreshError)) return Promise.reject(refreshError);
         tokenManager.removeToken();
         window.dispatchEvent(new CustomEvent('auth:logout'));
         if (isOptionalAuthApi(requestUrl)) return sendWithoutToken(client, originalRequest);

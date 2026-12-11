@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { authApi, refreshAccessToken, type User } from '../services/api';
-import { tokenManager, checkAuthStatus } from '../utils/auth';
+import { tokenManager, checkAuthStatus, endsSession, TOKEN_STORAGE_KEY } from '../utils/auth';
 import { buildGoogleLoginUrl, type GoogleLoginOptions } from '../utils/googleLogin';
 import { AuthContext, type AuthContextType } from '../hooks/useAuth';
 
@@ -25,6 +25,28 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     return () => window.removeEventListener('auth:logout', handleGlobalLogout);
   }, [queryClient]);
 
+  // 다른 탭의 로그아웃 · 다른 계정 로그인을 따라감
+  useEffect(() => {
+    const handleStorage = (event: StorageEvent) => {
+      if (event.key !== TOKEN_STORAGE_KEY) return;
+      queryClient.clear();
+      if (event.newValue === null) {
+        setIsAuthenticated(false);
+        setUser(null);
+        return;
+      }
+      authApi.getCurrentUser()
+        .then((response) => {
+          setUser(response.data);
+          setIsAuthenticated(true);
+        })
+        .catch(() => undefined);
+    };
+
+    window.addEventListener('storage', handleStorage);
+    return () => window.removeEventListener('storage', handleStorage);
+  }, [queryClient]);
+
   // 초기 인증 상태 확인
   useEffect(() => {
     const initializeAuth = async () => {
@@ -32,19 +54,18 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       tokenManager.clearLegacyRefreshToken();
 
       // access 가 유효하거나 refresh 쿠키로 갱신되면 로그인 유지(access 가 아예 없으면 갱신을 묻지 않음)
-      if (checkAuthStatus() || (tokenManager.getToken() !== null && (await refreshStoredSession()))) {
-        try {
-          // 토큰이 유효하면 사용자 정보 가져오기
+      // 서버가 세션을 끝냈을 때만 토큰을 지움
+      try {
+        if (checkAuthStatus() || (tokenManager.getToken() !== null && (await refreshAccessToken()))) {
           await refreshUserData();
           setIsAuthenticated(true);
-        } catch {
-          // 토큰이 있지만 유효하지 않은 경우 정리
+        } else {
           tokenManager.removeTokens();
           setIsAuthenticated(false);
           setUser(null);
         }
-      } else {
-        tokenManager.removeTokens();
+      } catch (error) {
+        if (endsSession(error)) tokenManager.removeTokens();
         setIsAuthenticated(false);
         setUser(null);
       }
@@ -54,16 +75,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
     initializeAuth();
   }, []);
-
-  // refresh token 쿠키로 갱신 시도(쿠키가 없거나 세션이 끝났으면 false)
-  const refreshStoredSession = async () => {
-    try {
-      await refreshAccessToken();
-      return true;
-    } catch {
-      return false;
-    }
-  };
 
   const refreshUserData = async () => {
     const response = await authApi.getCurrentUser();
