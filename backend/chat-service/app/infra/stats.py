@@ -9,23 +9,12 @@ from datetime import datetime, timedelta
 import asyncpg
 
 from app.core.models import StoreUnavailable
+from app.infra.migrate import migrate
 from app.infra.quota import KST
 
 log = logging.getLogger(__name__)
 
 KEEP_DAYS = 90
-
-CREATE_TABLE = """
-CREATE TABLE IF NOT EXISTS chat_stat (
-    day date NOT NULL,
-    kind varchar(16) NOT NULL,
-    item varchar(40) NOT NULL,
-    count integer NOT NULL,
-    PRIMARY KEY (day, kind, item)
-)
-"""
-# 옛 원한 전략 표 정리
-DROP_OLD_TABLE = "DROP TABLE IF EXISTS chat_wish"
 
 UNAVAILABLE = (asyncpg.PostgresError, asyncpg.InterfaceError, OSError)
 
@@ -47,13 +36,12 @@ class PostgresStatStore:
         return self._now().astimezone(KST).date()
 
     async def _connection_pool(self) -> asyncpg.Pool:
-        """표가 없으면 한 번 만들고 풀을 줌(연결 정보가 없으면 저장소 장애)"""
+        """처음 쓸 때 마이그레이션을 한 번 적용하고 풀을 줌(연결 정보가 없으면 저장소 장애)"""
         if self._pool is None:
             raise StoreUnavailable("chat DB 연결 정보 없음")
         async with self._table_lock:
             if not self._table_ready:
-                await self._pool.execute(CREATE_TABLE)
-                await self._pool.execute(DROP_OLD_TABLE)
+                await migrate(self._pool)
                 self._table_ready = True
         return self._pool
 
