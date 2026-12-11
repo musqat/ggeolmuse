@@ -278,6 +278,24 @@ public class UserServiceImpl implements UserService {
     log.info("사용자 강제 탈퇴 완료: {}", user.getEmail());
   }
 
+  @Override
+  public boolean deleteUnverified(Long userId) {
+    User removed = transactionTemplate.execute(status -> {
+      User found = findUser(userId);
+      if (found.isEmailVerified()) {
+        return null;
+      }
+      removeLocalUser(found);
+      return found;
+    });
+    if (removed == null) {
+      return false;
+    }
+    userDeletionCleaner.cleanUp(removed.getKeycloakId());
+    log.info("기한이 지난 미인증 사용자 지움: userId={}", userId);
+    return true;
+  }
+
   // 탈퇴 · 강제 탈퇴의 DB 삭제와 탈퇴 기록(잔액은 가상 머니라 안 봄, 계좌마다 삭제 이벤트, 계좌 내역은 ON DELETE CASCADE)
   private void removeLocalUser(User user) {
     emailTokenRepository.deleteByUser(user);

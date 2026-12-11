@@ -66,4 +66,9 @@ public class PasswordResetToken {
   public void markAsUsed() {
     this.used = true;
   }
+
+  // Keycloak 변경이 실패하면 다시 쓸 수 있게 되돌림
+  public void reopen() {
+    this.used = false;
+  }
 }

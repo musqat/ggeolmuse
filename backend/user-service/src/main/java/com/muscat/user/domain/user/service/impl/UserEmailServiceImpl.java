@@ -88,8 +88,8 @@ public class UserEmailServiceImpl implements UserEmailService {
   @Transactional
   public void resendVerificationEmail(String email) {
     // Rate limiting 체크
-    if (!rateLimitService.tryAcquire(email)) {
-      long remainingSeconds = rateLimitService.getRemainingWaitSeconds(email);
+    if (!rateLimitService.tryAcquire(RateLimitService.Mail.VERIFICATION, email)) {
+      long remainingSeconds = rateLimitService.getRemainingWaitSeconds(RateLimitService.Mail.VERIFICATION, email);
       log.warn("인증 이메일 재발송 Rate limit 초과: email={}, 남은 대기 시간: {}초", email, remainingSeconds);
       throw new UserException(UserResponse.RATE_LIMIT_EXCEEDED);
     }
@@ -109,8 +109,8 @@ public class UserEmailServiceImpl implements UserEmailService {
   @Transactional
   public void requestPasswordReset(String email) {
     // Rate limiting 체크
-    if (!rateLimitService.tryAcquire(email)) {
-      long remainingSeconds = rateLimitService.getRemainingWaitSeconds(email);
+    if (!rateLimitService.tryAcquire(RateLimitService.Mail.PASSWORD_RESET, email)) {
+      long remainingSeconds = rateLimitService.getRemainingWaitSeconds(RateLimitService.Mail.PASSWORD_RESET, email);
       log.warn("비밀번호 재설정 요청 Rate limit 초과: email={}, 남은 대기 시간: {}초", email, remainingSeconds);
       throw new UserException(UserResponse.RATE_LIMIT_EXCEEDED);
     }
@@ -128,16 +128,21 @@ public class UserEmailServiceImpl implements UserEmailService {
 
   @Override
   public void resetPassword(String token, String newPassword) {
-    PasswordResetToken resetToken = passwordResetTokenRepository.findByTokenWithUser(Hashes.sha256Hex(token))
-      .orElseThrow(() -> {
-        log.warn("유효하지 않은 비밀번호 재설정 토큰");
-        return new UserException(UserResponse.PASSWORD_RESET_TOKEN_INVALID);
-      });
-
-    if (!resetToken.isValid()) {
-      log.warn("만료되었거나 이미 사용된 비밀번호 재설정 토큰: userId={}", resetToken.getUser().getId());
-      throw new UserException(UserResponse.PASSWORD_RESET_TOKEN_EXPIRED);
-    }
+    // 토큰을 잠가 사용함으로 먼저 저장(같은 링크로 동시에 오면 하나만 통과)
+    PasswordResetToken resetToken = Objects.requireNonNull(transactionTemplate.execute(status -> {
+      PasswordResetToken found = passwordResetTokenRepository.findByTokenWithUserForUpdate(Hashes.sha256Hex(token))
+        .orElseThrow(() -> {
+          log.warn("유효하지 않은 비밀번호 재설정 토큰");
+          return new UserException(UserResponse.PASSWORD_RESET_TOKEN_INVALID);
+        });
+      if (!found.isValid()) {
+        log.warn("만료되었거나 이미 사용된 비밀번호 재설정 토큰: userId={}", found.getUser().getId());
+        throw new UserException(UserResponse.PASSWORD_RESET_TOKEN_EXPIRED);
+      }
+      found.markAsUsed();
+      passwordResetTokenRepository.save(found);
+      return found;
+    }));
 
     User user = resetToken.getUser();
 
@@ -147,15 +152,18 @@ public class UserEmailServiceImpl implements UserEmailService {
       log.info("Keycloak 비밀번호 재설정 성공: {}", user.getEmail());
     } catch (KeycloakException e) {
       log.error("Keycloak 비밀번호 재설정 실패: {}", user.getEmail(), e);
+      transactionTemplate.executeWithoutResult(status -> {
+        resetToken.reopen();
+        passwordResetTokenRepository.save(resetToken);
+      });
       throw new UserException(UserResponse.PASSWORD_RESET_FAILED);
     }
 
-    // 로컬 해시와 토큰 사용 표시를 한 트랜잭션에
+    // 로컬 해시를 바꾸고 재설정 링크를 다 지움
     transactionTemplate.executeWithoutResult(status -> {
       user.changePassword(passwordEncoder.encode(newPassword));
       userRepository.save(user);
-      resetToken.markAsUsed();
-      passwordResetTokenRepository.save(resetToken);
+      passwordResetTokenRepository.deleteByUser(user);
     });
     logoutSessionsQuietly(user.getKeycloakId());
 
@@ -198,8 +206,6 @@ public class UserEmailServiceImpl implements UserEmailService {
 
   // 비밀번호 재설정 토큰 생성 및 발송(메일에는 원문, DB 에는 SHA-256)
   private void createAndSendPasswordResetToken(User user) {
-    passwordResetTokenRepository.deleteByUser(user);
-
     String rawToken = UUID.randomUUID().toString();
     PasswordResetToken token = PasswordResetToken.issue(user, Hashes.sha256Hex(rawToken),
       LocalDateTime.now().plusMinutes(passwordResetExpiryMinutes));

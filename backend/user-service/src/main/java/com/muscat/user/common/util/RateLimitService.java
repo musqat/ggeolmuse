@@ -7,7 +7,7 @@ import org.springframework.dao.DataAccessException;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Service;
 
-// 이메일 전송 Rate Limiting(1분 1번, 파드가 여럿이어도 같은 한도를 보게 Redis 에 두고 TTL 로 지움)
+// 메일 종류마다 1분 1번(파드가 여럿이어도 같은 한도를 보게 Redis 에 둠)
 @Slf4j
 @Service
 public class RateLimitService {
@@ -17,6 +17,18 @@ public class RateLimitService {
 
   private final StringRedisTemplate redisTemplate;
 
+  // 메일 종류(종류마다 따로 셈)
+  public enum Mail {
+    VERIFICATION("verify"),
+    PASSWORD_RESET("reset");
+
+    private final String key;
+
+    Mail(String key) {
+      this.key = key;
+    }
+  }
+
   public RateLimitService(StringRedisTemplate redisTemplate) {
     this.redisTemplate = redisTemplate;
   }
@@ -24,9 +36,9 @@ public class RateLimitService {
   /**
    * Rate limit 체크 및 기록(키가 없을 때만 1분짜리 키를 두고 통과)
    */
-  public boolean tryAcquire(String email) {
+  public boolean tryAcquire(Mail kind, String email) {
     try {
-      Boolean acquired = redisTemplate.opsForValue().setIfAbsent(KEY_PREFIX + email, "1", RATE_LIMIT);
+      Boolean acquired = redisTemplate.opsForValue().setIfAbsent(key(kind, email), "1", RATE_LIMIT);
       if (Boolean.TRUE.equals(acquired)) {
         return true;
       }
@@ -42,13 +54,17 @@ public class RateLimitService {
   /**
    * 남은 대기 시간(초)
    */
-  public long getRemainingWaitSeconds(String email) {
+  public long getRemainingWaitSeconds(Mail kind, String email) {
     try {
-      Long ttl = redisTemplate.getExpire(KEY_PREFIX + email, TimeUnit.SECONDS);
+      Long ttl = redisTemplate.getExpire(key(kind, email), TimeUnit.SECONDS);
       return ttl != null && ttl > 0 ? ttl : 0;
     } catch (DataAccessException e) {
       log.warn("Rate limit 대기 시간 확인 실패: email={}, error={}", email, e.getMessage());
       return 0;
     }
+  }
+
+  private static String key(Mail kind, String email) {
+    return KEY_PREFIX + kind.key + ":" + email;
   }
 }

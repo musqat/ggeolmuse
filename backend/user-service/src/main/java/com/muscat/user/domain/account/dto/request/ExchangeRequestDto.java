@@ -1,6 +1,7 @@
 package com.muscat.user.domain.account.dto.request;
 
 import io.swagger.v3.oas.annotations.media.Schema;
+import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -32,4 +33,15 @@ public class ExchangeRequestDto {
   @NotNull(message = "환율을 입력해주세요")
   @DecimalMin(value = "0.01", message = "환율은 0보다 커야 합니다")
   private BigDecimal exchangeRate;    // 환율 (USD/KRW)
+
+  // 원화는 원 단위, 달러는 센트까지
+  @Schema(hidden = true)
+  @AssertTrue(message = "원화는 원 단위, 달러는 센트까지 환전할 수 있습니다")
+  public boolean isAmountScaleValid() {
+    if (originalAmount == null || fromCurrency == null) {
+      return true;
+    }
+    int scale = originalAmount.stripTrailingZeros().scale();
+    return "KRW".equals(fromCurrency) ? scale <= 0 : scale <= 2;
+  }
 }

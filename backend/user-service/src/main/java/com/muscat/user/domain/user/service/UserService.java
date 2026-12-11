@@ -25,6 +25,9 @@ public interface UserService {
   // 회원 탈퇴(본인 확인은 비밀번호, 없으면 구글 토큰의 로그인 시각 authTime 이 최근인지)
   void deleteAccount(String keycloakId, String password, Instant authTime);
 
+  // 미인증 사용자를 탈퇴와 같은 길로 지움(그사이 인증했으면 false)
+  boolean deleteUnverified(Long userId);
+
   // Admin: 강제 비밀번호 변경
   void adminUpdatePassword(Long userId, String newPassword);
 
