@@ -515,7 +515,7 @@ class UserEmailServiceImplTest {
     void resetPassword_MarksTokenUsedBeforeKeycloak() {
       PasswordResetToken resetToken = validResetToken("reset-token");
       given(passwordResetTokenRepository.findByTokenWithUserForUpdate(Hashes.sha256Hex("reset-token"))).willReturn(Optional.of(resetToken));
-      given(passwordEncoder.encode("N3w-pass!")).willReturn("$2a$10$new");
+      given(passwordEncoder.encode("N3w-pass!")).willReturn("encoded-new");
 
       userEmailService.resetPassword("reset-token", "N3w-pass!");
 
