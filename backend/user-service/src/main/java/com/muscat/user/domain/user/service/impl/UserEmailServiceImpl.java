@@ -88,8 +88,8 @@ public class UserEmailServiceImpl implements UserEmailService {
   @Transactional
   public void resendVerificationEmail(String email) {
     // Rate limiting 체크
-    if (!rateLimitService.tryAcquire(email)) {
-      long remainingSeconds = rateLimitService.getRemainingWaitSeconds(email);
+    if (!rateLimitService.tryAcquire(RateLimitService.Mail.VERIFICATION, email)) {
+      long remainingSeconds = rateLimitService.getRemainingWaitSeconds(RateLimitService.Mail.VERIFICATION, email);
       log.warn("인증 이메일 재발송 Rate limit 초과: email={}, 남은 대기 시간: {}초", email, remainingSeconds);
       throw new UserException(UserResponse.RATE_LIMIT_EXCEEDED);
     }
@@ -109,8 +109,8 @@ public class UserEmailServiceImpl implements UserEmailService {
   @Transactional
   public void requestPasswordReset(String email) {
     // Rate limiting 체크
-    if (!rateLimitService.tryAcquire(email)) {
-      long remainingSeconds = rateLimitService.getRemainingWaitSeconds(email);
+    if (!rateLimitService.tryAcquire(RateLimitService.Mail.PASSWORD_RESET, email)) {
+      long remainingSeconds = rateLimitService.getRemainingWaitSeconds(RateLimitService.Mail.PASSWORD_RESET, email);
       log.warn("비밀번호 재설정 요청 Rate limit 초과: email={}, 남은 대기 시간: {}초", email, remainingSeconds);
       throw new UserException(UserResponse.RATE_LIMIT_EXCEEDED);
     }
@@ -156,6 +156,7 @@ public class UserEmailServiceImpl implements UserEmailService {
       userRepository.save(user);
       resetToken.markAsUsed();
       passwordResetTokenRepository.save(resetToken);
+      passwordResetTokenRepository.deleteByUser(user);
     });
     logoutSessionsQuietly(user.getKeycloakId());
 
@@ -198,8 +199,6 @@ public class UserEmailServiceImpl implements UserEmailService {
 
   // 비밀번호 재설정 토큰 생성 및 발송(메일에는 원문, DB 에는 SHA-256)
   private void createAndSendPasswordResetToken(User user) {
-    passwordResetTokenRepository.deleteByUser(user);
-
     String rawToken = UUID.randomUUID().toString();
     PasswordResetToken token = PasswordResetToken.issue(user, Hashes.sha256Hex(rawToken),
       LocalDateTime.now().plusMinutes(passwordResetExpiryMinutes));

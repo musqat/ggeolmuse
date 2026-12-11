@@ -142,7 +142,7 @@ class UserServiceTransactionTest {
   }
 
   @Test
-  @DisplayName("비밀번호 재설정은 트랜잭션 밖에서 Keycloak 비밀번호를 바꾸고 토큰을 쓴 것으로 둔다")
+  @DisplayName("비밀번호 재설정은 트랜잭션 밖에서 Keycloak 비밀번호를 바꾸고 그 사용자의 재설정 링크를 다 지운다")
   void resetPassword_CallsKeycloakOutsideTransaction() {
     User user = savedUser();
     PasswordResetToken token = new PasswordResetToken();
@@ -156,8 +156,7 @@ class UserServiceTransactionTest {
     userEmailService.resetPassword("reset-tx", NEW_PASSWORD);
 
     assertThat(inTransaction).containsExactly(false, false);
-    assertThat(passwordResetTokenRepository.findAll()).singleElement()
-      .extracting(PasswordResetToken::isUsed).isEqualTo(true);
+    assertThat(passwordResetTokenRepository.findAll()).isEmpty();
   }
 
   @Test

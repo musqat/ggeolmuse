@@ -35,6 +35,7 @@ import java.util.UUID;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
+import com.muscat.user.common.util.RateLimitService;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -214,7 +215,7 @@ class UserEmailServiceImplTest {
     @DisplayName("정상적으로 인증 이메일이 재발송된다")
     void resendVerificationEmail_Success() {
       // given
-      given(rateLimitService.tryAcquire(testEmail)).willReturn(true);
+      given(rateLimitService.tryAcquire(RateLimitService.Mail.VERIFICATION, testEmail)).willReturn(true);
       ReflectionTestUtils.setField(testUser, "emailVerified", false);
 
       given(userRepository.findByEmail(testEmail)).willReturn(Optional.of(testUser));
@@ -233,7 +234,7 @@ class UserEmailServiceImplTest {
     @DisplayName("이미 인증된 사용자면 같은 응답으로 끝내고 메일을 보내지 않는다(인증 여부를 드러내지 않는다)")
     void resendVerificationEmail_AlreadyVerified_SilentlyEnds() {
       // given
-      given(rateLimitService.tryAcquire(testEmail)).willReturn(true);
+      given(rateLimitService.tryAcquire(RateLimitService.Mail.VERIFICATION, testEmail)).willReturn(true);
       ReflectionTestUtils.setField(testUser, "emailVerified", true);
       given(userRepository.findByEmail(testEmail)).willReturn(Optional.of(testUser));
 
@@ -249,7 +250,7 @@ class UserEmailServiceImplTest {
     @DisplayName("없는 사용자여도 같은 응답으로 끝내고 메일을 보내지 않는다(가입 여부를 드러내지 않는다)")
     void resendVerificationEmail_UserNotFound_SilentlyEnds() {
       // given
-      given(rateLimitService.tryAcquire(testEmail)).willReturn(true);
+      given(rateLimitService.tryAcquire(RateLimitService.Mail.VERIFICATION, testEmail)).willReturn(true);
       given(userRepository.findByEmail(testEmail)).willReturn(Optional.empty());
 
       // when
@@ -263,7 +264,7 @@ class UserEmailServiceImplTest {
     @DisplayName("이메일 토큰 생성 시 기존 토큰이 삭제된다")
     void resendVerificationEmail_DeletesExistingToken() {
       // given
-      given(rateLimitService.tryAcquire(testEmail)).willReturn(true);
+      given(rateLimitService.tryAcquire(RateLimitService.Mail.VERIFICATION, testEmail)).willReturn(true);
       ReflectionTestUtils.setField(testUser, "emailVerified", false);
 
       given(userRepository.findByEmail(testEmail)).willReturn(Optional.of(testUser));
@@ -327,7 +328,7 @@ class UserEmailServiceImplTest {
     void requestPasswordReset_Success() {
       // given
       ReflectionTestUtils.setField(testUser, "emailVerified", true);
-      given(rateLimitService.tryAcquire(testEmail)).willReturn(true);
+      given(rateLimitService.tryAcquire(RateLimitService.Mail.PASSWORD_RESET, testEmail)).willReturn(true);
       given(userRepository.findByEmail(testEmail)).willReturn(Optional.of(testUser));
 
       // when
@@ -335,7 +336,8 @@ class UserEmailServiceImplTest {
 
       // then
       verify(userRepository).findByEmail(testEmail);
-      verify(rateLimitService).tryAcquire(testEmail);
+      verify(rateLimitService).tryAcquire(RateLimitService.Mail.PASSWORD_RESET, testEmail);
+      verify(passwordResetTokenRepository, never()).deleteByUser(any());
     }
 
     @Test
@@ -343,7 +345,7 @@ class UserEmailServiceImplTest {
     void requestPasswordReset_UnverifiedEmail_SilentlyEnds() {
       // given
       ReflectionTestUtils.setField(testUser, "emailVerified", false);
-      given(rateLimitService.tryAcquire(testEmail)).willReturn(true);
+      given(rateLimitService.tryAcquire(RateLimitService.Mail.PASSWORD_RESET, testEmail)).willReturn(true);
       given(userRepository.findByEmail(testEmail)).willReturn(Optional.of(testUser));
 
       // when
@@ -358,8 +360,8 @@ class UserEmailServiceImplTest {
     @DisplayName("Rate limit 초과 시 예외 발생")
     void requestPasswordReset_RateLimitExceeded_ThrowsException() {
       // given
-      given(rateLimitService.tryAcquire(testEmail)).willReturn(false);
-      given(rateLimitService.getRemainingWaitSeconds(testEmail)).willReturn(30L);
+      given(rateLimitService.tryAcquire(RateLimitService.Mail.PASSWORD_RESET, testEmail)).willReturn(false);
+      given(rateLimitService.getRemainingWaitSeconds(RateLimitService.Mail.PASSWORD_RESET, testEmail)).willReturn(30L);
 
       // when & then
       assertThatThrownBy(() -> userEmailService.requestPasswordReset(testEmail))
@@ -395,6 +397,7 @@ class UserEmailServiceImplTest {
       verify(passwordEncoder).encode(newPassword);
       verify(userRepository).save(testUser);
       verify(passwordResetTokenRepository).save(resetToken);
+      verify(passwordResetTokenRepository).deleteByUser(testUser);
       verify(keycloakService).logoutUserSessions(keycloakId);
     }
 
@@ -471,8 +474,8 @@ class UserEmailServiceImplTest {
     @Test
     @DisplayName("인증 메일 재발송이 1분 안에 다시 오면 사용자를 찾지 않고 막는다")
     void resendVerification_RateLimited() {
-      given(rateLimitService.tryAcquire(testEmail)).willReturn(false);
-      given(rateLimitService.getRemainingWaitSeconds(testEmail)).willReturn(42L);
+      given(rateLimitService.tryAcquire(RateLimitService.Mail.VERIFICATION, testEmail)).willReturn(false);
+      given(rateLimitService.getRemainingWaitSeconds(RateLimitService.Mail.VERIFICATION, testEmail)).willReturn(42L);
 
       assertThatThrownBy(() -> userEmailService.resendVerificationEmail(testEmail))
         .isInstanceOf(UserException.class)
@@ -483,7 +486,7 @@ class UserEmailServiceImplTest {
     @Test
     @DisplayName("없는 이메일로 비밀번호 재설정을 요청해도 같은 응답으로 끝내고 메일을 보내지 않는다")
     void requestPasswordReset_UserNotFound_SilentlyEnds() {
-      given(rateLimitService.tryAcquire(testEmail)).willReturn(true);
+      given(rateLimitService.tryAcquire(RateLimitService.Mail.PASSWORD_RESET, testEmail)).willReturn(true);
       given(userRepository.findByEmail(testEmail)).willReturn(Optional.empty());
 
       userEmailService.requestPasswordReset(testEmail);
@@ -528,7 +531,7 @@ class UserEmailServiceImplTest {
     @Test
     @DisplayName("인증 메일에는 토큰 원문을 보내고 저장 칸에는 그 SHA-256 만 남긴다")
     void verificationToken_StoresDigestOnly() {
-      given(rateLimitService.tryAcquire(testEmail)).willReturn(true);
+      given(rateLimitService.tryAcquire(RateLimitService.Mail.VERIFICATION, testEmail)).willReturn(true);
       ReflectionTestUtils.setField(testUser, "emailVerified", false);
       given(userRepository.findByEmail(testEmail)).willReturn(Optional.of(testUser));
       ArgumentCaptor<EmailToken> saved = ArgumentCaptor.forClass(EmailToken.class);
@@ -547,7 +550,7 @@ class UserEmailServiceImplTest {
     @DisplayName("재설정 메일에는 토큰 원문을 보내고 저장 칸에는 그 SHA-256 만 남긴다")
     void resetToken_StoresDigestOnly() {
       ReflectionTestUtils.setField(testUser, "emailVerified", true);
-      given(rateLimitService.tryAcquire(testEmail)).willReturn(true);
+      given(rateLimitService.tryAcquire(RateLimitService.Mail.PASSWORD_RESET, testEmail)).willReturn(true);
       given(userRepository.findByEmail(testEmail)).willReturn(Optional.of(testUser));
       ArgumentCaptor<PasswordResetToken> saved = ArgumentCaptor.forClass(PasswordResetToken.class);
       ArgumentCaptor<String> mailed = ArgumentCaptor.forClass(String.class);

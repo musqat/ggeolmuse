@@ -21,7 +21,7 @@ import org.springframework.data.redis.core.ValueOperations;
 class RateLimitServiceTest {
 
   private static final String EMAIL = "a@b.com";
-  private static final String KEY = "ratelimit:mail:a@b.com";
+  private static final String KEY = "ratelimit:mail:verify:a@b.com";
 
   private StringRedisTemplate redisTemplate;
   private ValueOperations<String, String> values;
@@ -45,7 +45,7 @@ class RateLimitServiceTest {
     void firstRequest_SetsKeyForOneMinute() {
       given(values.setIfAbsent(eq(KEY), anyString(), eq(Duration.ofMinutes(1)))).willReturn(true);
 
-      assertThat(rateLimitService.tryAcquire(EMAIL)).isTrue();
+      assertThat(rateLimitService.tryAcquire(RateLimitService.Mail.VERIFICATION, EMAIL)).isTrue();
       verify(values).setIfAbsent(eq(KEY), anyString(), eq(Duration.ofMinutes(1)));
     }
 
@@ -54,7 +54,7 @@ class RateLimitServiceTest {
     void keyAlive_Denied() {
       given(values.setIfAbsent(eq(KEY), anyString(), eq(Duration.ofMinutes(1)))).willReturn(false);
 
-      assertThat(rateLimitService.tryAcquire(EMAIL)).isFalse();
+      assertThat(rateLimitService.tryAcquire(RateLimitService.Mail.VERIFICATION, EMAIL)).isFalse();
     }
 
     @Test
@@ -62,7 +62,7 @@ class RateLimitServiceTest {
     void nullResult_Denied() {
       given(values.setIfAbsent(eq(KEY), anyString(), eq(Duration.ofMinutes(1)))).willReturn(null);
 
-      assertThat(rateLimitService.tryAcquire(EMAIL)).isFalse();
+      assertThat(rateLimitService.tryAcquire(RateLimitService.Mail.VERIFICATION, EMAIL)).isFalse();
     }
 
     @Test
@@ -71,8 +71,20 @@ class RateLimitServiceTest {
       given(values.setIfAbsent(eq(KEY), anyString(), eq(Duration.ofMinutes(1))))
         .willThrow(new RedisConnectionFailureException("down"));
 
-      assertThat(rateLimitService.tryAcquire(EMAIL)).isTrue();
+      assertThat(rateLimitService.tryAcquire(RateLimitService.Mail.VERIFICATION, EMAIL)).isTrue();
     }
+  }
+
+  @Test
+  @DisplayName("인증 메일 재발송과 비밀번호 재설정은 다른 키를 써서 서로 막지 않는다")
+  void kindsUseSeparateKeys() {
+    given(values.setIfAbsent(anyString(), anyString(), eq(Duration.ofMinutes(1)))).willReturn(true);
+
+    rateLimitService.tryAcquire(RateLimitService.Mail.VERIFICATION, EMAIL);
+    rateLimitService.tryAcquire(RateLimitService.Mail.PASSWORD_RESET, EMAIL);
+
+    verify(values).setIfAbsent(eq("ratelimit:mail:verify:a@b.com"), anyString(), eq(Duration.ofMinutes(1)));
+    verify(values).setIfAbsent(eq("ratelimit:mail:reset:a@b.com"), anyString(), eq(Duration.ofMinutes(1)));
   }
 
   @Nested
@@ -84,7 +96,7 @@ class RateLimitServiceTest {
     void fromTtl() {
       given(redisTemplate.getExpire(KEY, TimeUnit.SECONDS)).willReturn(42L);
 
-      assertThat(rateLimitService.getRemainingWaitSeconds(EMAIL)).isEqualTo(42L);
+      assertThat(rateLimitService.getRemainingWaitSeconds(RateLimitService.Mail.VERIFICATION, EMAIL)).isEqualTo(42L);
     }
 
     @Test
@@ -92,9 +104,9 @@ class RateLimitServiceTest {
     void noKeyOrNoTtl_Zero() {
       given(redisTemplate.getExpire(KEY, TimeUnit.SECONDS)).willReturn(-2L, -1L, null);
 
-      assertThat(rateLimitService.getRemainingWaitSeconds(EMAIL)).isZero();
-      assertThat(rateLimitService.getRemainingWaitSeconds(EMAIL)).isZero();
-      assertThat(rateLimitService.getRemainingWaitSeconds(EMAIL)).isZero();
+      assertThat(rateLimitService.getRemainingWaitSeconds(RateLimitService.Mail.VERIFICATION, EMAIL)).isZero();
+      assertThat(rateLimitService.getRemainingWaitSeconds(RateLimitService.Mail.VERIFICATION, EMAIL)).isZero();
+      assertThat(rateLimitService.getRemainingWaitSeconds(RateLimitService.Mail.VERIFICATION, EMAIL)).isZero();
     }
 
     @Test
@@ -102,7 +114,7 @@ class RateLimitServiceTest {
     void redisDown_Zero() {
       given(redisTemplate.getExpire(KEY, TimeUnit.SECONDS)).willThrow(new RedisConnectionFailureException("down"));
 
-      assertThat(rateLimitService.getRemainingWaitSeconds(EMAIL)).isZero();
+      assertThat(rateLimitService.getRemainingWaitSeconds(RateLimitService.Mail.VERIFICATION, EMAIL)).isZero();
     }
   }
 }
