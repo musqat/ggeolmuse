@@ -19,7 +19,7 @@ async def pool(postgres):
     pool = await asyncpg.create_pool(postgres.get_connection_url(), min_size=0, max_size=2)
     yield pool
     async with pool.acquire() as connection:
-        await connection.execute("DROP TABLE IF EXISTS chat_stat")
+        await connection.execute("DROP TABLE IF EXISTS chat_stat, chat_schema_history")
     await pool.close()
 
 
