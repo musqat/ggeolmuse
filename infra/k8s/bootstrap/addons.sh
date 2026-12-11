@@ -54,7 +54,7 @@ if [ "$profile" = kind ]; then
   echo "Envoy Gateway ${ENVOY_GATEWAY_VERSION}"
   # Gateway API CRD 를 같이 깖, Envoy 파드 · 노드 포트는 앱 차트의 Gateway 가 정함
   helm upgrade --install eg oci://docker.io/envoyproxy/gateway-helm --version "$ENVOY_GATEWAY_VERSION" \
-    -n envoy-gateway-system --create-namespace --wait
+    -n envoy-gateway-system --create-namespace -f "$here/envoy-gateway-values.yaml" --wait
   kubectl apply -f "$root/infra/k8s/addons/gatewayclass.yaml"
   exit 0
 fi

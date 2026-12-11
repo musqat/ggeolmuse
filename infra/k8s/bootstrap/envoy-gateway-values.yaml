@@ -1,0 +1,13 @@
+# kind 의 Envoy Gateway 컨트롤러(워커 하나를 비우는 동안에도 Envoy 가 새 주소 목록을 받게 둘을 워커마다 하나씩)
+deployment:
+  replicas: 2
+  pod:
+    topologySpreadConstraints:
+      - maxSkew: 1
+        topologyKey: kubernetes.io/hostname
+        whenUnsatisfiable: DoNotSchedule
+        labelSelector:
+          matchLabels:
+            control-plane: envoy-gateway
+podDisruptionBudget:
+  minAvailable: 1

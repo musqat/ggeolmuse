@@ -22,6 +22,11 @@ check "helm 버전 고정" 'grep -q "^HELM_VERSION=v" "$here/../versions.env" &&
 check "helm 받은 파일의 체크섬 확인" 'grep -q "sha256sum -c" "$here/node-prep.sh"'
 check "sudo kubectl 줄임말 k" 'grep -q "/usr/local/bin/k" "$here/control-plane.sh"'
 check "grafana-admin 은 없을 때만 만듦" 'grep -q "get secret grafana-admin" "$here/addons.sh"'
+check "kind 의 Envoy Gateway 컨트롤러는 둘을 워커마다 하나씩, 비울 때 하나는 남김" \
+  'grep -q "envoy-gateway-values.yaml" "$here/addons.sh" &&
+   grep -q "^  replicas: 2" "$here/envoy-gateway-values.yaml" &&
+   grep -q "minAvailable: 1" "$here/envoy-gateway-values.yaml" &&
+   grep -q "topologyKey: kubernetes.io/hostname" "$here/envoy-gateway-values.yaml"'
 check "EC2 이름표로 노드 레이블" 'grep -q "node-labels=ggeolmuse.io/node=" "$here/node-prep.sh"'
 
 # 인스턴스 메타데이터(노드 역할 자격) 차단은 클러스터 전체, External Secrets · kube-system(EBS CSI) · db-backup 만 예외(imds 는 check 의 eval 이 읽음)
