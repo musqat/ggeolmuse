@@ -66,21 +66,4 @@ public class RateLimiterConfig {
     Route route = exchange.getAttribute(ServerWebExchangeUtils.GATEWAY_ROUTE_ATTR);
     return route != null ? route.getId() : UNKNOWN_CLIENT;
   }
-
-  // JWT 사용자별 키(골라서 씀)
-  @Bean
-  public KeyResolver userKeyResolver() {
-    return exchange -> exchange.getPrincipal()
-      .map(principal -> principal.getName())
-      .defaultIfEmpty("anonymous");
-  }
-
-  // 경로별 키(골라서 씀)
-  @Bean
-  public KeyResolver pathKeyResolver() {
-    return exchange -> {
-      String path = exchange.getRequest().getPath().value();
-      return Mono.just(path);
-    };
-  }
 }
