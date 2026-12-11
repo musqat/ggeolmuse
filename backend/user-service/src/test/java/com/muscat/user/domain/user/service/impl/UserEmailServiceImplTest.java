@@ -21,6 +21,7 @@ import com.muscat.user.common.enums.type.AuthType;
 import com.muscat.user.common.enums.type.UserRole;
 import com.muscat.user.common.exception.KeycloakException;
 import com.muscat.user.common.exception.UserException;
+import com.muscat.user.common.util.RateLimitService;
 import com.muscat.user.config.mail.MailService;
 import com.muscat.user.domain.account.repository.AccountRepository;
 import com.muscat.user.domain.user.entity.EmailToken;
@@ -35,7 +36,6 @@ import java.util.UUID;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
-import com.muscat.user.common.util.RateLimitService;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -382,7 +382,7 @@ class UserEmailServiceImplTest {
       ReflectionTestUtils.setField(resetToken, "expiryDate", LocalDateTime.now().plusMinutes(30));
       ReflectionTestUtils.setField(resetToken, "used", false);
 
-      given(passwordResetTokenRepository.findByTokenWithUser(Hashes.sha256Hex(token))).willReturn(
+      given(passwordResetTokenRepository.findByTokenWithUserForUpdate(Hashes.sha256Hex(token))).willReturn(
         Optional.of(resetToken));
       given(passwordEncoder.encode(newPassword)).willReturn("$2a$10$encodedNewPassword");
       given(passwordResetTokenRepository.save(resetToken)).willReturn(resetToken);
@@ -406,7 +406,7 @@ class UserEmailServiceImplTest {
     void resetPassword_InvalidToken_ThrowsException() {
       // given
       String invalidToken = "invalid-token";
-      given(passwordResetTokenRepository.findByTokenWithUser(Hashes.sha256Hex(invalidToken))).willReturn(
+      given(passwordResetTokenRepository.findByTokenWithUserForUpdate(Hashes.sha256Hex(invalidToken))).willReturn(
         Optional.empty());
 
       // when & then
@@ -427,7 +427,7 @@ class UserEmailServiceImplTest {
       ReflectionTestUtils.setField(resetToken, "expiryDate", LocalDateTime.now().minusMinutes(1)); // 만료됨
       ReflectionTestUtils.setField(resetToken, "used", false);
 
-      given(passwordResetTokenRepository.findByTokenWithUser(Hashes.sha256Hex(token))).willReturn(
+      given(passwordResetTokenRepository.findByTokenWithUserForUpdate(Hashes.sha256Hex(token))).willReturn(
         Optional.of(resetToken));
 
       // when & then
@@ -448,7 +448,7 @@ class UserEmailServiceImplTest {
       ReflectionTestUtils.setField(resetToken, "expiryDate", LocalDateTime.now().plusMinutes(30));
       ReflectionTestUtils.setField(resetToken, "used", true); // 이미 사용됨
 
-      given(passwordResetTokenRepository.findByTokenWithUser(Hashes.sha256Hex(token))).willReturn(
+      given(passwordResetTokenRepository.findByTokenWithUserForUpdate(Hashes.sha256Hex(token))).willReturn(
         Optional.of(resetToken));
 
       // when & then
@@ -498,15 +498,30 @@ class UserEmailServiceImplTest {
     @Test
     @DisplayName("Keycloak 비밀번호 재설정이 실패하면 로컬 비밀번호와 토큰을 그대로 둔다")
     void resetPassword_KeycloakFails_KeepsLocalState() {
-      given(passwordResetTokenRepository.findByTokenWithUser(Hashes.sha256Hex("reset-token"))).willReturn(Optional.of(validResetToken("reset-token")));
+      PasswordResetToken resetToken = validResetToken("reset-token");
+      given(passwordResetTokenRepository.findByTokenWithUserForUpdate(Hashes.sha256Hex("reset-token"))).willReturn(Optional.of(resetToken));
       doThrow(new KeycloakException(KeycloakResponse.API_ERROR)).when(keycloakService).resetPassword(keycloakId, "N3w-pass!");
 
       assertThatThrownBy(() -> userEmailService.resetPassword("reset-token", "N3w-pass!"))
         .isInstanceOf(UserException.class)
         .hasMessage(UserResponse.PASSWORD_RESET_FAILED.getMessage());
       assertThat(testUser.getPasswordHash()).isEqualTo("$2a$10$encodedPassword");
+      assertThat(resetToken.isValid()).isTrue();
       verify(userRepository, never()).save(any());
-      verify(passwordResetTokenRepository, never()).save(any());
+    }
+
+    @Test
+    @DisplayName("Keycloak 을 부르기 전에 토큰을 잠가 사용함으로 저장한다(같은 링크로 동시에 와도 하나만 바꿈)")
+    void resetPassword_MarksTokenUsedBeforeKeycloak() {
+      PasswordResetToken resetToken = validResetToken("reset-token");
+      given(passwordResetTokenRepository.findByTokenWithUserForUpdate(Hashes.sha256Hex("reset-token"))).willReturn(Optional.of(resetToken));
+      given(passwordEncoder.encode("N3w-pass!")).willReturn("$2a$10$new");
+
+      userEmailService.resetPassword("reset-token", "N3w-pass!");
+
+      org.mockito.InOrder order = org.mockito.Mockito.inOrder(passwordResetTokenRepository, keycloakService);
+      order.verify(passwordResetTokenRepository).save(resetToken);
+      order.verify(keycloakService).resetPassword(keycloakId, "N3w-pass!");
     }
   }
 
@@ -569,7 +584,7 @@ class UserEmailServiceImplTest {
     void rejectedTokens_NotLogged() {
       String secret = "secret-token-7c1d";
       given(emailTokenRepository.findByTokenWithUser(Hashes.sha256Hex(secret))).willReturn(Optional.empty());
-      given(passwordResetTokenRepository.findByTokenWithUser(Hashes.sha256Hex(secret))).willReturn(Optional.empty());
+      given(passwordResetTokenRepository.findByTokenWithUserForUpdate(Hashes.sha256Hex(secret))).willReturn(Optional.empty());
 
       assertThatThrownBy(() -> userEmailService.verifyEmail(secret)).isInstanceOf(UserException.class);
       assertThatThrownBy(() -> userEmailService.resetPassword(secret, "newPassword1!")).isInstanceOf(UserException.class);

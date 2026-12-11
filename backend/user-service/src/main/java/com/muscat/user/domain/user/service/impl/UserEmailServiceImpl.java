@@ -128,16 +128,21 @@ public class UserEmailServiceImpl implements UserEmailService {
 
   @Override
   public void resetPassword(String token, String newPassword) {
-    PasswordResetToken resetToken = passwordResetTokenRepository.findByTokenWithUser(Hashes.sha256Hex(token))
-      .orElseThrow(() -> {
-        log.warn("유효하지 않은 비밀번호 재설정 토큰");
-        return new UserException(UserResponse.PASSWORD_RESET_TOKEN_INVALID);
-      });
-
-    if (!resetToken.isValid()) {
-      log.warn("만료되었거나 이미 사용된 비밀번호 재설정 토큰: userId={}", resetToken.getUser().getId());
-      throw new UserException(UserResponse.PASSWORD_RESET_TOKEN_EXPIRED);
-    }
+    // 토큰을 잠가 사용함으로 먼저 저장(같은 링크로 동시에 오면 하나만 통과)
+    PasswordResetToken resetToken = Objects.requireNonNull(transactionTemplate.execute(status -> {
+      PasswordResetToken found = passwordResetTokenRepository.findByTokenWithUserForUpdate(Hashes.sha256Hex(token))
+        .orElseThrow(() -> {
+          log.warn("유효하지 않은 비밀번호 재설정 토큰");
+          return new UserException(UserResponse.PASSWORD_RESET_TOKEN_INVALID);
+        });
+      if (!found.isValid()) {
+        log.warn("만료되었거나 이미 사용된 비밀번호 재설정 토큰: userId={}", found.getUser().getId());
+        throw new UserException(UserResponse.PASSWORD_RESET_TOKEN_EXPIRED);
+      }
+      found.markAsUsed();
+      passwordResetTokenRepository.save(found);
+      return found;
+    }));
 
     User user = resetToken.getUser();
 
@@ -147,15 +152,17 @@ public class UserEmailServiceImpl implements UserEmailService {
       log.info("Keycloak 비밀번호 재설정 성공: {}", user.getEmail());
     } catch (KeycloakException e) {
       log.error("Keycloak 비밀번호 재설정 실패: {}", user.getEmail(), e);
+      transactionTemplate.executeWithoutResult(status -> {
+        resetToken.reopen();
+        passwordResetTokenRepository.save(resetToken);
+      });
       throw new UserException(UserResponse.PASSWORD_RESET_FAILED);
     }
 
-    // 로컬 해시와 토큰 사용 표시를 한 트랜잭션에
+    // 로컬 해시를 바꾸고 재설정 링크를 다 지움
     transactionTemplate.executeWithoutResult(status -> {
       user.changePassword(passwordEncoder.encode(newPassword));
       userRepository.save(user);
-      resetToken.markAsUsed();
-      passwordResetTokenRepository.save(resetToken);
       passwordResetTokenRepository.deleteByUser(user);
     });
     logoutSessionsQuietly(user.getKeycloakId());
