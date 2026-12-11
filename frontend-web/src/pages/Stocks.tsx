@@ -14,6 +14,7 @@ import {
   ROW_CARD_TITLE,
 } from '../components/common/rowCards';
 import { staleTimes } from '../services/queryKeys';
+import { parseLocalDate } from '../utils/dateUtils';
 
 const CELL = `${ROW_CARD_CELL} sm:py-3 sm:px-4`;
 
@@ -136,7 +137,7 @@ const Stocks: React.FC = () => {
           </h2>
           {latestDate && (
             <div className="text-sm text-tx-2">
-              데이터 갱신: {new Date(latestDate).toLocaleDateString('ko-KR', { year: 'numeric', month: 'long', day: 'numeric' })}
+              데이터 갱신: {parseLocalDate(latestDate).toLocaleDateString('ko-KR', { year: 'numeric', month: 'long', day: 'numeric' })}
             </div>
           )}
         </div>

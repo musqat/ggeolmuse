@@ -1,5 +1,5 @@
 import React from 'react';
-import { formatNumberWithCommas, parseNumberFromFormatted, formatToKoreanWon, formatReadableWon } from '../../utils/format';
+import { formatNumberWithCommas, parseNumberFromFormatted, formatReadableWon } from '../../utils/format';
 
 interface NumberInputProps {
   id?: string;
@@ -66,7 +66,7 @@ export const NumberInput: React.FC<NumberInputProps> = ({
   };
 
   const numericValue = parseNumberFromFormatted(value);
-  const koreanWon = formatToKoreanWon(value);
+  const koreanWon = formatReadableWon(numericValue);
 
   if (variant === 'inline') {
     return (

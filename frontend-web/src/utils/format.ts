@@ -44,31 +44,6 @@ export const parseNumberFromFormatted = (value: string): number => {
   return Number(numStr) || 0;
 };
 
-// 숫자를 한글 단위로 변환 (예: 1000000 → "100만원")
-export const formatToKoreanWon = (value: string | number): string => {
-  const num = typeof value === 'string' ? parseNumberFromFormatted(value) : value;
-
-  if (num === 0) return '0원';
-
-  const 억 = Math.floor(num / 100000000);
-  const 만 = Math.floor((num % 100000000) / 10000);
-  const 원 = num % 10000;
-
-  let result = '';
-
-  if (억 > 0) {
-    result += `${억}억`;
-  }
-  if (만 > 0) {
-    result += `${억 > 0 ? ' ' : ''}${만}만`;
-  }
-  if (원 > 0 && 억 === 0 && 만 === 0) {
-    result += `${원}`;
-  }
-
-  return result + '원';
-};
-
 // 억 · 만 · 그 아래를 모두 쓴 금액(1억 2,000만원 · 123만 4,567원, 단위 사이는 줄바꿈 없는 공백, 0 이하 · 숫자 아님은 0원)
 export const formatReadableWon = (value: number): string => {
   const won = Math.round(value);
@@ -103,7 +78,8 @@ const withSymbol = (symbol: string, value: MaybeNumber, options?: Intl.NumberFor
   return `${value < 0 && isNonZero(digits) ? '-' : ''}${symbol}${digits}`;
 };
 
-export const formatKrw = (value: MaybeNumber) => withSymbol('₩', value);
+// 원 단위까지 원화(₩1,234,567)
+export const formatKrw = (value: MaybeNumber) => withSymbol('₩', value, { maximumFractionDigits: 0 });
 
 // 천 단위 쉼표 · 소수 둘째 자리 달러($1,234.50), 주당 배당처럼 긴 값은 소수 자리 상한을 늘림($0.485)
 export const formatUsd = (value: MaybeNumber, maximumFractionDigits = 2) =>
@@ -118,7 +94,7 @@ export const formatShares = (value: MaybeNumber) => (hasValue(value) ? `${format
 
 // 계좌 잔액(달러는 센트까지, 원은 원 단위까지)
 export const formatBalanceAmount = (amount: number, currency: "KRW" | "USD") =>
-  currency === "USD" ? formatUsd(amount) : withSymbol('₩', amount, { maximumFractionDigits: 0 });
+  currency === "USD" ? formatUsd(amount) : formatKrw(amount);
 
 export const formatPercent = (value: number) => `${value.toFixed(2)}%`;
 

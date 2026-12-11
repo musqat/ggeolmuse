@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { stockApi } from '../services/api';
 import type { OHLCData } from '../types/ohlc';
-import { getTodayString, subtractDays } from '../utils/dateUtils';
+import { getTodayString, parseLocalDate, subtractDays } from '../utils/dateUtils';
 import { formatPercent, formatUsd, NO_VALUE } from '../utils/format';
 import { LoadError } from '../components/common/LoadError';
 import { staleTimes } from '@services/queryKeys';
@@ -93,7 +93,7 @@ const Home: React.FC = () => {
     if (!ohlcRaw || ohlcRaw.length === 0) return null;
     const last = ohlcRaw[ohlcRaw.length - 1].date;
     if (!last) return null;
-    const d = new Date(last);
+    const d = parseLocalDate(last);
     return d.toLocaleDateString('ko-KR', { month: 'long', day: 'numeric' });
   }, [ohlcRaw]);
 

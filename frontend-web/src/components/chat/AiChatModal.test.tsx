@@ -351,7 +351,7 @@ describe('AiChatModal', () => {
 
     renderModal()
 
-    expect(localStorage.getItem('ggeolmuse_ai_chat')).toBe(saved)
+    expect(JSON.parse(localStorage.getItem('ggeolmuse_ai_chat')!)).toMatchObject(JSON.parse(saved))
   })
 
   it('답을 기다리는 중에 차트 버튼을 누르면 답을 보인 뒤 그 종목으로 바꿀 버튼을 띄운다', async () => {

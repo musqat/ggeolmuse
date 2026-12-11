@@ -18,7 +18,13 @@ beforeEach(() => {
 describe('aiChatHistory', () => {
   it('저장한 대화를 다시 읽는다', () => {
     saveChatSession(session)
-    expect(loadChatSession()).toEqual(session)
+    expect(loadChatSession()).toEqual({ ...session, card: null })
+  })
+
+  it('종목 대화의 숫자 카드도 다시 읽는다', () => {
+    const card = { price: 109.43, change_1y: 12.5, low_52w: 90, high_52w: 120, dividend_yield: 0.5 }
+    saveChatSession({ ...session, card })
+    expect(loadChatSession()?.card).toEqual(card)
   })
 
   it('말풍선은 최근 40개만 남긴다', () => {

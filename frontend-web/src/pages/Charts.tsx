@@ -17,7 +17,8 @@ import { ohlcCandlesQuery, supportedSymbolsQuery } from '../hooks/stockQueries';
 // 데이터가 없을 때 넘기는 빈 배열(렌더마다 새 배열이 되지 않게 하나)
 const NO_CANDLES: CandlestickChartData[] = [];
 
-const isValidSymbol = (s: string) => /^[A-Z]{1,6}(\.[A-Z]{1,2})?$/.test(s.toUpperCase());
+// 서버 종목 코드 형식(BRK-B · ^GSPC)
+const isValidSymbol = (s: string) => /^[A-Z0-9.^-]{1,16}$/.test(s.toUpperCase());
 
 const Charts: React.FC = () => {
   const { symbol: paramSymbol } = useParams<{ symbol: string }>();

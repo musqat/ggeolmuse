@@ -3,6 +3,7 @@ import { init, dispose, LineType, TooltipShowRule, type Chart } from 'klinechart
 import type { CandlestickChartData } from '../../types/ohlc';
 import { IndicatorPanel } from './indicators/IndicatorPanel';
 import { IndicatorSheet } from './indicators/IndicatorSheet';
+import { parseLocalDate } from '../../utils/dateUtils';
 import {
   DEFAULT_INDICATORS,
   MA_LINES,
@@ -44,7 +45,7 @@ const lastPriceMark = (noChangeColor: string) => ({
 
 function convertData(data: CandlestickChartData[]) {
   return data.map(d => ({
-    timestamp: new Date(d.time).getTime(),
+    timestamp: parseLocalDate(d.time).getTime(),
     open: d.open,
     high: d.high,
     low: d.low,

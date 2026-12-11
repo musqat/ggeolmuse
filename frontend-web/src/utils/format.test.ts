@@ -2,7 +2,6 @@ import { describe, it, expect } from 'vitest'
 import {
   formatNumberWithCommas,
   parseNumberFromFormatted,
-  formatToKoreanWon,
   formatReadableWon,
   formatMarketCap,
   formatUsd,
@@ -65,38 +64,6 @@ describe('parseNumberFromFormatted', () => {
   it('빈 값과 숫자가 아닌 값은 0', () => {
     expect(parseNumberFromFormatted('')).toBe(0)
     expect(parseNumberFromFormatted('abc')).toBe(0)
-  })
-})
-
-describe('formatToKoreanWon', () => {
-  it('0은 0원', () => {
-    expect(formatToKoreanWon(0)).toBe('0원')
-  })
-
-  it('만 단위', () => {
-    expect(formatToKoreanWon(10000)).toBe('1만원')
-    expect(formatToKoreanWon(1000000)).toBe('100만원')
-  })
-
-  it('억 단위', () => {
-    expect(formatToKoreanWon(100000000)).toBe('1억원')
-  })
-
-  it('억과 만이 같이 있으면 사이를 띄운다', () => {
-    expect(formatToKoreanWon(123450000)).toBe('1억 2345만원')
-  })
-
-  it('억이나 만이 있으면 만 미만은 버린다', () => {
-    // 6789원 절삭
-    expect(formatToKoreanWon(123456789)).toBe('1억 2345만원')
-  })
-
-  it('만 미만만 있으면 그 값을 그대로 쓴다', () => {
-    expect(formatToKoreanWon(5000)).toBe('5000원')
-  })
-
-  it('콤마가 든 문자열도 받는다', () => {
-    expect(formatToKoreanWon('1,000,000')).toBe('100만원')
   })
 })
 
@@ -167,6 +134,7 @@ describe('formatKrw', () => {
     expect(formatKrw(1234567)).toBe('₩1,234,567')
     expect(formatKrw(-1200)).toBe('-₩1,200')
     expect(formatKrw(0)).toBe('₩0')
+    expect(formatKrw(163633.973)).toBe('₩163,634')
   })
 
   it('값이 없으면 -', () => {
