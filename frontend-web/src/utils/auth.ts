@@ -1,4 +1,5 @@
 // JWT 토큰 관리 유틸리티
+import { isAxiosError } from 'axios';
 
 export interface JwtPayload {
   exp?: number;
@@ -37,15 +38,16 @@ export const tokenManager = {
     localStorage.removeItem(REFRESH_TOKEN_STORAGE_KEY);
   },
 
-  // JWT 토큰에서 payload 디코딩 (간단한 구현)
-  // JWT payload(공통 칸만 적고 나머지는 열어 둠)
+  // JWT payload(base64url · UTF-8)
   decodeToken: (token: string): JwtPayload | null => {
     try {
       const payload = token.split('.')[1];
       if (!payload) return null;
 
-      const decoded = atob(payload);
-      return JSON.parse(decoded);
+      const base64 = payload.replace(/-/g, '+').replace(/_/g, '/');
+      const binary = atob(base64.padEnd(Math.ceil(base64.length / 4) * 4, '='));
+      const bytes = Uint8Array.from(binary, (char) => char.charCodeAt(0));
+      return JSON.parse(new TextDecoder().decode(bytes));
     } catch {
       // 토큰 형식이 아니면 payload 를 못 읽음
       return null;
@@ -68,20 +70,15 @@ export const tokenManager = {
 
     return !tokenManager.isTokenExpired(token);
   },
-
-  // 토큰에서 사용자 정보 추출
-  getUserFromToken: (token: string): { email?: string; sub?: string } | null => {
-    const payload = tokenManager.decodeToken(token);
-    if (!payload) return null;
-
-    return {
-      email: payload.email,
-      sub: payload.sub,
-    };
-  }
 };
 
 // 인증 상태 확인
 export const checkAuthStatus = (): boolean => {
   return tokenManager.isCurrentTokenValid();
+};
+
+// 서버가 세션을 끝냈다고 답한 오류(400 · 401 · 403)
+export const endsSession = (error: unknown): boolean => {
+  const status = isAxiosError(error) ? error.response?.status : undefined;
+  return status === 400 || status === 401 || status === 403;
 };

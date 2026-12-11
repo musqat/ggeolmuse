@@ -39,6 +39,7 @@ export function loadChatSession(): ChatSession | null {
       conversationId: saved.conversationId,
       symbol: saved.symbol,
       name: saved.name ?? null,
+      card: saved.card ?? null,
       turns: saved.turns,
       updatedAt: saved.updatedAt,
     };

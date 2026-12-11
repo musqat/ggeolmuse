@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { TrendingUp, TrendingDown, DollarSign, Package } from "lucide-react";
 import { tradeApi } from "../../services/api";
@@ -7,6 +7,8 @@ import { Spinner } from "../common/Spinner";
 import { formatShares, formatUsd } from "@/utils/format";
 import { queryKeys } from "@/services/queryKeys";
 import { staleTimes } from '@services/queryKeys';
+
+const LIMIT_PRICE_DELAY_MS = 300;
 
 interface TradingCapacityPanelProps {
   accountId: number | null;
@@ -26,17 +28,25 @@ const TradingCapacityPanel: React.FC<TradingCapacityPanelProps> = ({
   currentPrice,
 }) => {
   const isLimit = priceType === "limit";
+  // 지정가는 입력이 멈춘 값으로만 물음
+  const [settledPrice, setSettledPrice] = useState<number | null>(null);
+  useEffect(() => {
+    if (!isLimit) return;
+    const timer = setTimeout(() => setSettledPrice(currentPrice), LIMIT_PRICE_DELAY_MS);
+    return () => clearTimeout(timer);
+  }, [currentPrice, isLimit]);
+  const price = isLimit ? settledPrice : currentPrice;
 
   // 거래 가능 수량(매수 수량은 주문과 같은 가격 유형으로 셈)
-  const { data: capacity = null, isLoading: loading } = useQuery({
-    queryKey: queryKeys.trade.capacity(accountId, symbol, tradeDate, orderType, priceType, isLimit ? currentPrice : null),
+  const { data: capacity = null, isLoading: loading, isError } = useQuery({
+    queryKey: queryKeys.trade.capacity(accountId, symbol, tradeDate, orderType, priceType, isLimit ? price : null),
     queryFn: async () => {
       const payload = {
         accountId: String(accountId),
         symbol,
         tradeDate: tradeDate,
         priceType: toBackendPriceType(priceType),
-        manualPrice: isLimit ? currentPrice : undefined,
+        manualPrice: isLimit ? price ?? undefined : undefined,
       };
 
       if (orderType === "buy") {
@@ -47,7 +57,7 @@ const TradingCapacityPanel: React.FC<TradingCapacityPanelProps> = ({
         return response.data;
       }
     },
-    enabled: !!accountId && !!symbol && !!tradeDate && currentPrice > 0,
+    enabled: !!accountId && !!symbol && !!tradeDate && price !== null && price > 0,
     staleTime: staleTimes.capacity,
   });
 
@@ -64,6 +74,14 @@ const TradingCapacityPanel: React.FC<TradingCapacityPanelProps> = ({
             거래 가능 수량 계산 중...
           </span>
         </div>
+      </div>
+    );
+  }
+
+  if (isError) {
+    return (
+      <div className="bg-elevated border border-line rounded-lg p-4 mb-4 text-sm text-tx-2">
+        거래 가능 수량을 불러오지 못했습니다
       </div>
     );
   }

@@ -85,6 +85,15 @@ describe('NumberInput', () => {
     expect(screen.getByText('100만원')).toBeInTheDocument()
   })
 
+  it('한글 금액 힌트는 만 아래 자리도 쓴다', async () => {
+    const user = userEvent.setup()
+    render(<Harness />)
+
+    await user.type(screen.getByRole('textbox'), '15000')
+
+    expect(screen.getByText('1만 5,000원')).toBeInTheDocument()
+  })
+
   it('값이 0이면 힌트를 숨긴다', () => {
     render(<Harness initial="0" />)
     expect(screen.queryByText(/원$/)).not.toBeInTheDocument()

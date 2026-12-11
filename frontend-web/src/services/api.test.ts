@@ -293,6 +293,36 @@ describe('api 응답 인터셉터 · 401', () => {
     expect(logouts).toBe(1)
   })
 
+  it('갱신이 서버 오류 · 연결 실패면 토큰을 두고 로그아웃하지 않는다(다음 요청에서 다시 갱신)', async () => {
+    localStorage.setItem('accessToken', 'OLD')
+    const { api } = await setup({
+      'GET /users/me': [{ status: 401 }],
+      'POST /auth/refresh': [{ status: 503 }],
+    })
+
+    await expect(api.authApi.getCurrentUser()).rejects.toMatchObject({ config: { url: '/auth/refresh' } })
+    expect(localStorage.getItem('accessToken')).toBe('OLD')
+    expect(logouts).toBe(0)
+  })
+
+  it('갱신하는 사이 로그아웃했으면 늦게 온 새 토큰을 저장하지 않는다', async () => {
+    localStorage.setItem('accessToken', 'OLD')
+    let releaseRefresh!: () => void
+    const refreshGate = new Promise<void>((resolve) => { releaseRefresh = resolve })
+    const { api, calls } = await setup({
+      'GET /users/me': [{ status: 401 }, { status: 200, data: {} }],
+      'POST /auth/refresh': [async () => { await refreshGate; return { status: 200, data: { accessToken: 'NEW', expiresIn: 900 } } }],
+    })
+
+    const pending = api.authApi.getCurrentUser().catch(() => undefined)
+    await vi.waitFor(() => expect(calls.some((c) => c.url === '/auth/refresh')).toBe(true))
+    localStorage.removeItem('accessToken')
+    releaseRefresh()
+    await pending
+
+    expect(localStorage.getItem('accessToken')).toBeNull()
+  })
+
   it('토큰 없이도 되는 백테스트는 갱신이 실패하면 로그아웃하고 토큰 없이 한 번 더 보낸다', async () => {
     localStorage.setItem('accessToken', 'OLD')
     const { api, calls } = await setup({

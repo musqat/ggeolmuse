@@ -20,14 +20,5 @@ const TEXT_CLASS: Record<GainLossTone, string> = {
   none: "text-tx-3",
 };
 
-const BOX_CLASS: Record<GainLossTone, string> = {
-  gain: "bg-gain/15",
-  loss: "bg-loss/15",
-  flat: "bg-brand-bg",
-  none: "bg-brand-bg",
-};
-
 export const gainLossClass = (value: MaybeNumber, digits?: number) => TEXT_CLASS[gainLossTone(value, digits)];
-
-export const gainLossBoxClass = (value: MaybeNumber, digits?: number) => BOX_CLASS[gainLossTone(value, digits)];
 

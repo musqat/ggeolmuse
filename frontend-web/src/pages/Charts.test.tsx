@@ -80,6 +80,13 @@ describe('Charts', () => {
     vi.useRealTimers()
   })
 
+  it('하이픈 · 숫자가 든 종목 주소도 그 종목 차트를 받는다', async () => {
+    renderCharts('/charts/BRK-B')
+
+    await vi.waitFor(() => expect(getOHLCData).toHaveBeenCalled())
+    expect(getOHLCData.mock.calls.at(-1)![0]).toBe('BRK-B')
+  })
+
   describe('기간', () => {
     it('주소에 기간이 없으면 1년 전부터 오늘까지 받는다. KST 새벽에도 오늘 날짜다', async () => {
       renderCharts()

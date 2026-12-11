@@ -76,15 +76,36 @@ describe('AuthProvider 처음 확인', () => {
     expect(result.current.isAuthenticated).toBe(true)
   })
 
-  it('토큰은 있는데 내 정보 받기가 실패하면 토큰을 지우고 로그아웃 상태로 둔다', async () => {
+  it('토큰은 있는데 내 정보가 401 이면 토큰을 지우고 로그아웃 상태로 둔다', async () => {
     localStorage.setItem('accessToken', validToken())
-    api.getCurrentUser.mockRejectedValue(httpError(500))
+    api.getCurrentUser.mockRejectedValue(httpError(401))
 
     const { result } = await renderAuth()
 
     expect(result.current.isAuthenticated).toBe(false)
     expect(result.current.user).toBeNull()
     expect(localStorage.getItem('accessToken')).toBeNull()
+  })
+
+  it('내 정보 받기가 서버 오류면 로그아웃 상태로 두되 토큰은 남긴다(다음에 다시 확인)', async () => {
+    const token = validToken()
+    localStorage.setItem('accessToken', token)
+    api.getCurrentUser.mockRejectedValue(httpError(503))
+
+    const { result } = await renderAuth()
+
+    expect(result.current.isAuthenticated).toBe(false)
+    expect(localStorage.getItem('accessToken')).toBe(token)
+  })
+
+  it('갱신이 서버 오류면 토큰을 남긴다(노드가 꺼진 시간 · 롤아웃 중)', async () => {
+    localStorage.setItem('accessToken', expiredToken)
+    refresh.mockRejectedValue(httpError(503))
+
+    const { result } = await renderAuth()
+
+    expect(result.current.isAuthenticated).toBe(false)
+    expect(localStorage.getItem('accessToken')).toBe(expiredToken)
   })
 
   it('access token 이 아예 없으면 갱신도 내 정보도 묻지 않는다', async () => {
@@ -217,6 +238,40 @@ describe('AuthProvider 로그아웃', () => {
 
     expect(result.current.isAuthenticated).toBe(false)
     expect(client.getQueryData(['accounts', 'list'])).toBeUndefined()
+  })
+})
+
+describe('AuthProvider 다른 탭', () => {
+  const storageEvent = (newValue: string | null) =>
+    window.dispatchEvent(new StorageEvent('storage', { key: 'accessToken', newValue }))
+
+  it('다른 탭이 로그아웃하면 이 탭도 로그아웃하고 캐시를 비운다', async () => {
+    localStorage.setItem('accessToken', validToken())
+    api.getCurrentUser.mockResolvedValue(ok(USER) as never)
+    const { result } = await renderAuth()
+    client.setQueryData(['accounts'], [1])
+
+    localStorage.removeItem('accessToken')
+    act(() => storageEvent(null))
+
+    await waitFor(() => expect(result.current.isAuthenticated).toBe(false))
+    expect(client.getQueryData(['accounts'])).toBeUndefined()
+  })
+
+  it('다른 탭이 다른 계정으로 로그인하면 캐시를 비우고 내 정보를 다시 받는다', async () => {
+    localStorage.setItem('accessToken', validToken())
+    api.getCurrentUser.mockResolvedValueOnce(ok(USER) as never)
+    const { result } = await renderAuth()
+    client.setQueryData(['accounts'], [1])
+    const other = { ...USER, id: 2, email: 'o@example.local' }
+    api.getCurrentUser.mockResolvedValueOnce(ok(other) as never)
+
+    const next = validToken().replace('.s', '.t')
+    localStorage.setItem('accessToken', next)
+    act(() => storageEvent(next))
+
+    await waitFor(() => expect(result.current.user).toEqual(other))
+    expect(client.getQueryData(['accounts'])).toBeUndefined()
   })
 })
 

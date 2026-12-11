@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { hasValue, gainLossTone, gainLossClass, gainLossBoxClass } from './gainLoss'
+import { hasValue, gainLossTone, gainLossClass } from './gainLoss'
 import { formatSigned, formatKrw, formatUsd, formatPercent, formatBalanceAmount, formatFxRate } from './format'
 
 describe('gainLoss', () => {
@@ -23,7 +23,6 @@ describe('gainLoss', () => {
     expect(formatSigned(-0.004, formatPercent)).toBe('0.00%')
     expect(gainLossTone(-0.004)).toBe('flat')
     expect(gainLossClass(-0.004)).toBe('')
-    expect(gainLossBoxClass(0.004)).toBe('bg-brand-bg')
     expect(gainLossTone(-0.4, 0)).toBe('flat')
     expect(gainLossTone(-0.4)).toBe('loss')
   })
@@ -33,13 +32,6 @@ describe('gainLoss', () => {
     expect(gainLossClass(-1)).toBe('text-loss')
     expect(gainLossClass(0)).toBe('')
     expect(gainLossClass(null)).toBe('text-tx-3')
-  })
-
-  it('아이콘 배경도 이익 · 손실로 나누고 0 이나 값이 없으면 기본 배경', () => {
-    expect(gainLossBoxClass(5)).toBe('bg-gain/15')
-    expect(gainLossBoxClass(-5)).toBe('bg-loss/15')
-    expect(gainLossBoxClass(0)).toBe('bg-brand-bg')
-    expect(gainLossBoxClass(undefined)).toBe('bg-brand-bg')
   })
 
   it('부호를 통화 기호 앞에 두고 형식에 맞춘다', () => {

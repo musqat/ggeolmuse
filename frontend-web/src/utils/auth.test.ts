@@ -135,23 +135,19 @@ describe('isCurrentTokenValid / checkAuthStatus', () => {
   })
 })
 
-describe('getUserFromToken', () => {
-  it('email 과 sub 를 뽑는다', () => {
-    const token = makeToken({ sub: 'user-1', email: 'a@test.com', role: 'ADMIN' })
-    expect(tokenManager.getUserFromToken(token)).toEqual({
-      sub: 'user-1',
-      email: 'a@test.com',
-    })
-  })
+describe('tokenManager.decodeToken base64url', () => {
+  // 한글 claim 이 든 base64url payload
+  const encode = (payload: object) => {
+    const bytes = new TextEncoder().encode(JSON.stringify(payload))
+    const binary = Array.from(bytes, (b) => String.fromCharCode(b)).join('')
+    return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
+  }
 
-  it('없는 필드는 undefined', () => {
-    expect(tokenManager.getUserFromToken(makeToken({ sub: 'user-1' }))).toEqual({
-      sub: 'user-1',
-      email: undefined,
-    })
-  })
+  it('base64url 과 UTF-8 claim 을 읽는다', () => {
+    const payload = { sub: 'u', name: '홍길동 ~?>', auth_time: 1700000000, exp: 9999999999 }
+    const body = encode(payload)
 
-  it('디코딩 실패하면 null', () => {
-    expect(tokenManager.getUserFromToken('garbage')).toBeNull()
+    expect(body).toMatch(/[-_]/)
+    expect(tokenManager.decodeToken(`h.${body}.s`)).toEqual(payload)
   })
 })
