@@ -1,17 +1,22 @@
-import React from 'react';
+import React, { Suspense, lazy, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { MessageCircle } from 'lucide-react';
-import AiChatModal from './AiChatModal';
 import { useAuthModal } from '../../hooks/useAuthModal';
 import { useAiChat } from '../../hooks/useAiChat';
 import { LAYER } from '@/styles/layers';
+
+// 대화 창은 처음 열 때 받음
+const AiChatModal = lazy(() => import('./AiChatModal'));
 
 // 버튼을 숨길 경로 (admin, 인증 콜백 등) — 모달은 Context라 전역 동작
 const HIDDEN_PREFIXES = ['/admin', '/auth/', '/oauth/', '/reset-password', '/unauthorized'];
 
 const AiChatButton: React.FC = () => {
   const { openLogin } = useAuthModal();
-  const { openChat, closeChat } = useAiChat();
+  const { isOpen, openChat, closeChat } = useAiChat();
+  // 한 번 연 뒤로는 창을 계속 마운트
+  const [opened, setOpened] = useState(isOpen);
+  if (isOpen && !opened) setOpened(true);
   const location = useLocation();
   const navigate = useNavigate();
 
@@ -19,7 +24,7 @@ const AiChatButton: React.FC = () => {
 
   return (
     <>
-      {/* 떠 있는 버튼(관리자 · 콜백 화면에선 숨김, 창은 항상 마운트) */}
+      {/* 떠 있는 버튼(관리자 · 콜백 화면에선 숨김, 창은 처음 연 뒤로 계속 마운트) */}
       {!hideButton && (
         <button
           onClick={() => openChat()}
@@ -31,16 +36,20 @@ const AiChatButton: React.FC = () => {
         </button>
       )}
 
-      <AiChatModal
-        onRequireLogin={() => {
-          closeChat();
-          openLogin();
-        }}
-        onRunSettings={(settings) => {
-          closeChat();
-          navigate('/backtest', { state: { settings, from: 'recommend' } });
-        }}
-      />
+      {opened && (
+        <Suspense fallback={null}>
+          <AiChatModal
+            onRequireLogin={() => {
+              closeChat();
+              openLogin();
+            }}
+            onRunSettings={(settings) => {
+              closeChat();
+              navigate('/backtest', { state: { settings, from: 'recommend' } });
+            }}
+          />
+        </Suspense>
+      )}
     </>
   );
 };

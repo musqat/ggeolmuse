@@ -29,7 +29,7 @@ let closeChat: ReturnType<typeof vi.fn>
 beforeEach(() => {
   vi.clearAllMocks()
   closeChat = vi.fn()
-  vi.mocked(useAiChat).mockReturnValue({ openChat: vi.fn(), closeChat } as never)
+  vi.mocked(useAiChat).mockReturnValue({ isOpen: true, openChat: vi.fn(), closeChat } as never)
   vi.mocked(useAuth).mockReturnValue({
     login: vi.fn(), signup: vi.fn(), forgotPassword: vi.fn(), loginWithGoogle: vi.fn(), resendVerificationEmail: vi.fn(),
   } as never)
@@ -46,7 +46,7 @@ describe('AiChatButton', () => {
       </MemoryRouter>
     )
 
-    await user.click(screen.getByRole('button', { name: '로그인 요구' }))
+    await user.click(await screen.findByRole('button', { name: '로그인 요구' }))
     expect(screen.getByRole('heading', { name: '로그인' })).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: '회원가입' }))
 
@@ -65,9 +65,23 @@ describe('AiChatButton', () => {
       </MemoryRouter>
     )
 
-    await user.click(screen.getByRole('button', { name: '설정 돌려 보기' }))
+    await user.click(await screen.findByRole('button', { name: '설정 돌려 보기' }))
 
     expect(closeChat).toHaveBeenCalled()
     expect(screen.getByText('/backtest {"settings":{"v":1,"mode":"dca"},"from":"recommend"}')).toBeInTheDocument()
+  })
+
+  it('대화 창을 한 번도 열지 않았으면 창(백테스트 설정 코드)을 그리지 않는다', async () => {
+    vi.mocked(useAiChat).mockReturnValue({ isOpen: false, openChat: vi.fn(), closeChat } as never)
+    render(
+      <MemoryRouter>
+        <AuthModalProvider>
+          <AiChatButton />
+        </AuthModalProvider>
+      </MemoryRouter>
+    )
+
+    expect(screen.getByRole('button', { name: 'AI 대화' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: '로그인 요구' })).not.toBeInTheDocument()
   })
 })
