@@ -90,6 +90,15 @@ def test_expired_token_is_rejected():
             verifier(token(pem, "k1", exp=now - 60))
 
 
+@pytest.mark.parametrize("claim", ["exp", "sub"])
+def test_token_without_required_claim_is_rejected(claim):
+    pem, public_jwk = rsa_key("k1")
+    with respx.mock:
+        respx.get(URL).mock(return_value=httpx.Response(200, json={"keys": [public_jwk]}))
+        with pytest.raises(ValueError):
+            _verifier()(token(pem, "k1", **{claim: None}))
+
+
 def test_verifier_does_not_import_jose():
     # 다른 테스트가 불러온 모듈이 섞이지 않게 새 프로세스에서 확인
     code = "import sys, app.infra.jwks; print(sorted(m for m in sys.modules if m.split('.')[0] == 'jose'))"

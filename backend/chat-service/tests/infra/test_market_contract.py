@@ -27,8 +27,8 @@ async def market():
 async def test_price_contract(market):
     respx.get(f"{BASE}/api/internal/market/price/AAPL").mock(return_value=httpx.Response(200, json=contract("price.json")))
     quote = await market.quote("AAPL")
-    assert (quote.symbol, quote.name, quote.price, quote.as_of, quote.active) == (
-        "AAPL", "Apple Inc.", 230.12, date(2026, 11, 30), True)
+    assert (quote.name, quote.price, quote.as_of, quote.active) == (
+        "Apple Inc.", 230.12, date(2026, 11, 30), True)
 
 
 @respx.mock

@@ -5,6 +5,7 @@ import json
 import uuid
 
 from app.core.models import Conversation, Turn
+from app.infra.ids import is_uuid
 
 
 def _meta_key(user_id: str, conversation_id: str) -> str:
@@ -13,14 +14,6 @@ def _meta_key(user_id: str, conversation_id: str) -> str:
 
 def _turns_key(user_id: str, conversation_id: str) -> str:
     return f"{_meta_key(user_id, conversation_id)}:turns"
-
-
-def _is_uuid(value: str) -> bool:
-    try:
-        uuid.UUID(value)
-    except ValueError:
-        return False
-    return True
 
 
 class RedisConversationStore:
@@ -40,7 +33,7 @@ class RedisConversationStore:
         return Conversation(id=conversation_id, user_id=user_id, symbol=symbol, name=name)
 
     async def load(self, user_id: str, conversation_id: str) -> Conversation | None:
-        if not _is_uuid(conversation_id):
+        if not is_uuid(conversation_id):
             return None
         meta = await self._redis.hgetall(_meta_key(user_id, conversation_id))
         if not meta:

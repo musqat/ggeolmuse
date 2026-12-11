@@ -8,7 +8,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, replace
 from datetime import date
 
-from app.core.chat_service import SYMBOL_PATTERN
+from app.core.chat_service import SYMBOL_PATTERN, remaining_or_zero
 from app.core.models import DialogNotFound, QuotaExceeded, RecommendDialog
 from app.core.ports import DialogStore, LanguageModel, Quota, StatStore
 
@@ -132,7 +132,8 @@ class Recommender:
             return None
         if not isinstance(data, dict):
             return None
-        mode = data.get("mode") if data.get("mode") in MODES else None
+        mode = data.get("mode")
+        mode = mode if isinstance(mode, str) and mode in MODES else None
         start, end = self._period(_day(data.get("start_date")), _day(data.get("end_date")))
         note = _line(data.get("note"), NOTE_CHARS)
         found = Recommendation(
@@ -270,7 +271,7 @@ class RecommendService:
     async def _step(self, dialog: RecommendDialog, *, tokens: int, ask: str | None = None,
                     recommendation: Recommendation | None = None, rejected: str | None = None) -> DialogStep:
         return DialogStep(dialog_id=dialog.id, ask=ask, recommendation=recommendation, rejected=rejected,
-                          remaining=await self._quota.remaining(dialog.user_id), tokens=tokens)
+                          remaining=await remaining_or_zero(self._quota, dialog.user_id), tokens=tokens)
 
     async def _record(self, mode: str, beyond: str | None) -> None:
         """추천한 모드와 안 되는 분류를 하루 통계에 셈(실패하면 기록만 하고 추천은 그대로)"""

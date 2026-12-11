@@ -22,8 +22,8 @@ async def test_quote_maps_price_and_listing(market):
         "symbol": "AAPL", "name": "Apple Inc.", "currentPrice": 238.15, "date": "2026-10-15",
         "available": True, "active": True}))
     quote = await market.quote("AAPL")
-    assert (quote.symbol, quote.name, quote.price, quote.as_of, quote.active) == (
-        "AAPL", "Apple Inc.", 238.15, date(2026, 10, 15), True)
+    assert (quote.name, quote.price, quote.as_of, quote.active) == (
+        "Apple Inc.", 238.15, date(2026, 10, 15), True)
 
 
 @respx.mock
@@ -31,6 +31,13 @@ async def test_quote_without_listing_field_is_unknown(market):
     respx.get(f"{BASE}/api/internal/market/price/AAPL").mock(return_value=httpx.Response(200, json={
         "symbol": "AAPL", "name": None, "currentPrice": 1, "date": "2026-10-15", "available": True}))
     assert (await market.quote("AAPL")).active is None
+
+
+@respx.mock
+async def test_quote_does_not_need_symbol_field(market):
+    respx.get(f"{BASE}/api/internal/market/price/AAPL").mock(return_value=httpx.Response(200, json={
+        "name": "Apple Inc.", "currentPrice": 1, "date": "2026-10-15", "available": True}))
+    assert (await market.quote("AAPL")).price == 1.0
 
 
 @respx.mock

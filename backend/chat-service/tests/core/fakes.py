@@ -54,7 +54,7 @@ def line_bars(closes: list[float], start: date = date(2025, 1, 1)) -> list[Bar]:
 class FakeMarket:
     def __init__(self):
         self.quotes: dict[str, Quote] = {
-            "AAPL": Quote(symbol="AAPL", name="Apple Inc.", price=109.43, as_of=TODAY, active=True),
+            "AAPL": Quote(name="Apple Inc.", price=109.43, as_of=TODAY, active=True),
         }
         self.bar_rows: dict[str, list[Bar]] = {"AAPL": make_bars()}
         self.dividend_rows: dict[str, list[Dividend]] = {}
@@ -159,8 +159,11 @@ class MemoryQuota:
         self.starts: dict[str, int] = {}
         self.calls: dict[str, int] = {}
         self.reject_error: Exception | None = None
+        self.remaining_error: Exception | None = None
 
     async def remaining(self, user_id):
+        if self.remaining_error:
+            raise self.remaining_error
         return max(0, self.limit - self.used.get(user_id, 0))
 
     async def try_acquire(self, user_id):

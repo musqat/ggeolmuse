@@ -20,7 +20,6 @@ class Bar:
 @dataclass(frozen=True)
 class Quote:
     """현재가(active 가 None 이면 상장 여부 모름)"""
-    symbol: str
     name: str | None
     price: float
     as_of: date

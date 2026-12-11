@@ -31,7 +31,7 @@ class JwksVerifier:
         try:
             kid = jwt.get_unverified_header(token).get("kid")
             claims = jwt.decode(token, self._signing_key(kid), algorithms=["RS256"], issuer=self._issuers,
-                                options={"verify_aud": False})
+                                options={"verify_aud": False, "require": ["exp", "iss", "sub"]})
         except jwt.PyJWTError as e:
             raise ValueError(str(e)) from e
         # aud 에는 Keycloak 기본값(account)만 실려 받은 클라이언트는 azp 로 봄

@@ -69,7 +69,8 @@ async def test_bad_values_are_dropped_or_bounded(fields, expected):
         assert (recommendation.start, recommendation.end) == expected
 
 
-@pytest.mark.parametrize("text", ['{"mode": null}', '{"mode": "LEVERAGE"}', "모르겠어요", "[]"])
+@pytest.mark.parametrize("text", ['{"mode": null}', '{"mode": "LEVERAGE"}', '{"mode": ["DCA"]}',
+                                  '{"mode": {"name": "DCA"}}', "모르겠어요", "[]"])
 async def test_nothing_usable_is_none(text):
     model = FakeModel()
     model.extract_text = text
@@ -326,3 +327,12 @@ async def test_daily_model_call_cap_stops_before_model():
         await env.reply(start.dialog_id, symbols=["AAPL"])
 
     assert len(env.model.extracted) == 1
+
+
+async def test_remaining_lookup_failure_still_gives_recommendation():
+    env = Env()
+    start = await env.service.start("u1", None)
+    env.quota.remaining_error = ConnectionError("redis down")
+    step = await env.reply(start.dialog_id, mode="SIMPLE", symbols=["AAPL"])
+
+    assert step.recommendation.mode == "SIMPLE" and step.remaining == 0

@@ -94,7 +94,7 @@ async def test_start_rejects_bad_format_without_market_call(raw):
 @pytest.mark.parametrize("symbol", ["BRK-B", "BRK.B", "^GSPC"])
 async def test_start_accepts_dot_hyphen_caret_symbols(symbol):
     env = Env()
-    env.market.quotes[symbol] = Quote(symbol=symbol, name="Listed", price=1.0, as_of=TODAY, active=True)
+    env.market.quotes[symbol] = Quote(name="Listed", price=1.0, as_of=TODAY, active=True)
 
     result = await env.service.start("u1", symbol.lower())
 
@@ -104,7 +104,7 @@ async def test_start_accepts_dot_hyphen_caret_symbols(symbol):
 
 async def test_start_rejects_unknown_and_delisted():
     env = Env()
-    env.market.quotes["OLD"] = Quote(symbol="OLD", name="Old Co.", price=1.0, as_of=TODAY, active=False)
+    env.market.quotes["OLD"] = Quote(name="Old Co.", price=1.0, as_of=TODAY, active=False)
     for symbol in ("ZZZZ", "OLD"):
         with pytest.raises(SymbolNotFound):
             await env.service.start("u1", symbol)
@@ -112,7 +112,7 @@ async def test_start_rejects_unknown_and_delisted():
 
 async def test_start_lets_unknown_listing_through_with_warning(caplog):
     env = Env()
-    env.market.quotes["NEW"] = Quote(symbol="NEW", name=None, price=1.0, as_of=TODAY, active=None)
+    env.market.quotes["NEW"] = Quote(name=None, price=1.0, as_of=TODAY, active=None)
     with caplog.at_level(logging.WARNING):
         result = await env.service.start("u1", "NEW")
     assert result.conversation.symbol == "NEW"
@@ -241,6 +241,16 @@ async def test_failures_return_slot_and_store_nothing(fail):
     assert (await env.store.load("u1", conversation_id)).turns == ()
 
 
+async def test_remaining_lookup_failure_after_answer_still_gives_answer():
+    env = Env()
+    conversation_id = await env.conversation_id()
+    env.quota.remaining_error = ConnectionError("redis down")
+    result = await env.service.ask("u1", conversation_id, "RSI 어때?")
+
+    assert isinstance(result.outcome, Answered) and result.remaining == 0
+    assert env.quota.used["u1"] == 1
+
+
 async def test_cancelled_answer_returns_slot():
     env = Env()
     conversation_id = await env.conversation_id()
@@ -280,7 +290,7 @@ def _bar(day, low, high, close):
 
 async def test_start_returns_card_without_quota():
     env = Env()
-    env.market.quotes["AAPL"] = Quote(symbol="AAPL", name="Apple Inc.", price=120.0, as_of=TODAY, active=True)
+    env.market.quotes["AAPL"] = Quote(name="Apple Inc.", price=120.0, as_of=TODAY, active=True)
     env.market.bar_rows["AAPL"] = [_bar(date(2025, 10, 17), 95, 105, 100), _bar(date(2026, 3, 2), 90, 130, 125),
                                    _bar(date(2026, 10, 15), 110, 121, 119)]
     env.market.dividend_rows["AAPL"] = [Dividend(ex_date=date(2026, 2, 9), amount=1.2, currency="USD"),

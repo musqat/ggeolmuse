@@ -3,6 +3,7 @@ import base64
 import hashlib
 import hmac
 import json
+import time
 
 import jwt
 from cryptography.hazmat.primitives import serialization
@@ -14,7 +15,8 @@ CLIENT_ID = "ggeolmuse-client"
 
 
 def _claims(**claims) -> dict:
-    body = {"sub": "user-1", "iss": ISSUER, "azp": CLIENT_ID, "email_verified": True, **claims}
+    body = {"sub": "user-1", "iss": ISSUER, "azp": CLIENT_ID, "email_verified": True, "exp": int(time.time()) + 300,
+            **claims}
     return {k: v for k, v in body.items() if v is not None}
 
 
@@ -39,7 +41,7 @@ def public_key_bytes(pem, encoding=serialization.Encoding.PEM) -> bytes:
 
 
 def token(pem, kid: str, algorithm: str = "RS256", **claims) -> str:
-    """sub · iss · azp · email_verified 를 채운 토큰(값을 None 으로 준 클레임은 뺌)"""
+    """sub · iss · azp · email_verified · exp 를 채운 토큰(값을 None 으로 준 클레임은 뺌)"""
     return jwt.encode(_claims(**claims), pem, algorithm=algorithm, headers={"kid": kid})
 
 

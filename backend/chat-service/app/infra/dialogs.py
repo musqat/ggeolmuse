@@ -7,6 +7,7 @@ from dataclasses import asdict
 from datetime import date
 
 from app.core.models import RecommendDialog
+from app.infra.ids import is_uuid
 
 
 def _key(user_id: str, dialog_id: str) -> str:
@@ -15,14 +16,6 @@ def _key(user_id: str, dialog_id: str) -> str:
 
 def _calls_key(dialog: RecommendDialog) -> str:
     return f"aichat:rec-calls:{dialog.user_id}:{dialog.id}"
-
-
-def _is_uuid(value: str) -> bool:
-    try:
-        uuid.UUID(value)
-    except ValueError:
-        return False
-    return True
 
 
 def _day(value: str | None) -> date | None:
@@ -40,7 +33,7 @@ class RedisDialogStore:
         return dialog
 
     async def load(self, user_id: str, dialog_id: str) -> RecommendDialog | None:
-        if not _is_uuid(dialog_id):
+        if not is_uuid(dialog_id):
             return None
         raw = await self._redis.get(_key(user_id, dialog_id))
         if raw is None:

@@ -22,7 +22,6 @@ class MarketClient:
             return None
         with _body(path):
             quote = Quote(
-                symbol=data["symbol"],
                 name=data.get("name"),
                 price=float(data["currentPrice"]),
                 as_of=date.fromisoformat(data["date"]),

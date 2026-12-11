@@ -79,7 +79,7 @@ async def test_dividend_skill_without_dividends():
 
 async def test_dividend_skill_lists_year_total_and_yield():
     market = FakeMarket()
-    market.quotes["AAPL"] = Quote(symbol="AAPL", name="Apple Inc.", price=104.0, as_of=TODAY, active=True)
+    market.quotes["AAPL"] = Quote(name="Apple Inc.", price=104.0, as_of=TODAY, active=True)
     market.dividend_rows["AAPL"] = [
         Dividend(ex_date=date(2025, 11, 10), amount=0.26, currency="USD"),
         Dividend(ex_date=date(2026, 2, 9), amount=0.26, currency="USD"),
