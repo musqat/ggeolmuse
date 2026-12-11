@@ -11,7 +11,6 @@ public class KeycloakProperties {
   private String realm;
   private String resource;
   private Credentials credentials = new Credentials();
-  private Admin admin = new Admin();
 
   @Data
   public static class Credentials {
@@ -19,10 +18,4 @@ public class KeycloakProperties {
     private String secret;
   }
 
-  @Data
-  public static class Admin {
-
-    private String username;
-    private String password;
-  }
 }

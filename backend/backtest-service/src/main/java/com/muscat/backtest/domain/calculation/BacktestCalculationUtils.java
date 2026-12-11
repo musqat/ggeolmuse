@@ -6,6 +6,7 @@ import com.muscat.backtest.common.exception.BacktestException;
 import com.muscat.backtest.domain.dto.market.DividendHistoryDto;
 import com.muscat.backtest.domain.model.StrategyTransaction;
 import com.muscat.commonlib.constants.CommonConstants;
+import com.muscat.commonlib.util.Amounts;
 import com.muscat.commonlib.util.Decimals;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -23,7 +24,7 @@ public final class BacktestCalculationUtils {
   }
 
   // 스케일 상수
-  private static final int USD_SCALE = CommonConstants.USD_SCALE;
+  private static final int USD_SCALE = Amounts.USD_SCALE;
   private static final RoundingMode HALF_UP = CommonConstants.DEFAULT_ROUNDING_MODE;
   public static final int SHARES_SCALE = 6;
   public static final int PERCENT_PRECISION = 4;
