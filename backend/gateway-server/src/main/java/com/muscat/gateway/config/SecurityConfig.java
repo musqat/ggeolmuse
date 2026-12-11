@@ -1,6 +1,7 @@
 package com.muscat.gateway.config;
 
-import java.util.Arrays;
+import io.netty.channel.ChannelOption;
+import java.time.Duration;
 import java.util.List;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Value;
@@ -9,6 +10,7 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.core.convert.converter.Converter;
 import org.springframework.data.redis.core.ReactiveStringRedisTemplate;
 import org.springframework.http.HttpMethod;
+import org.springframework.http.client.reactive.ReactorClientHttpConnector;
 import org.springframework.security.authentication.AbstractAuthenticationToken;
 import org.springframework.security.config.annotation.web.reactive.EnableWebFluxSecurity;
 import org.springframework.security.config.web.server.ServerHttpSecurity;
@@ -22,7 +24,9 @@ import org.springframework.security.web.server.SecurityWebFilterChain;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.reactive.CorsConfigurationSource;
 import org.springframework.web.cors.reactive.UrlBasedCorsConfigurationSource;
+import org.springframework.web.reactive.function.client.WebClient;
 import reactor.core.publisher.Mono;
+import reactor.netty.http.client.HttpClient;
 
 // Gateway 보안 설정(공개 · 인증 · 관리자 경로와 CORS)
 @Configuration
@@ -62,7 +66,7 @@ public class SecurityConfig {
           org.springframework.security.web.server.util.matcher.ServerWebExchangeMatcher.MatchResult.match() :
           org.springframework.security.web.server.util.matcher.ServerWebExchangeMatcher.MatchResult.notMatch();
       })
-      .csrf(csrf -> csrf.disable())
+      .csrf(ServerHttpSecurity.CsrfSpec::disable)
       .cors(cors -> cors.configurationSource(corsConfigurationSource()))
       .authorizeExchange(exchanges -> exchanges
         .anyExchange().permitAll()
@@ -76,7 +80,7 @@ public class SecurityConfig {
   @org.springframework.core.annotation.Order(2)
   public SecurityWebFilterChain protectedSecurityWebFilterChain(ServerHttpSecurity http, ReactiveJwtDecoder jwtDecoder) {
     http
-      .csrf(csrf -> csrf.disable())
+      .csrf(ServerHttpSecurity.CsrfSpec::disable)
       .cors(cors -> cors.configurationSource(corsConfigurationSource()))
       .authorizeExchange(exchanges -> exchanges
         // CORS Preflight (OPTIONS) 요청 허용
@@ -124,13 +128,21 @@ public class SecurityConfig {
 
   // 서명 · 만료에 더해 iss · azp 가 허용 목록에 있고 이메일 인증된 사용자의 토큰만 통과
   static ReactiveJwtDecoder buildJwtDecoder(String jwkSetUri, List<String> issuers, List<String> clientIds) {
-    NimbusReactiveJwtDecoder decoder = NimbusReactiveJwtDecoder.withJwkSetUri(jwkSetUri).build();
+    NimbusReactiveJwtDecoder decoder = NimbusReactiveJwtDecoder.withJwkSetUri(jwkSetUri).webClient(jwksClient()).build();
     decoder.setJwtValidator(JwtValidators.createDefaultWithValidators(List.of(
-      new JwtClaimValidator<Object>(JwtClaimNames.ISS, iss -> iss != null && issuers.contains(iss.toString())),
+      new JwtClaimValidator<Object>(JwtClaimNames.ISS, issuers::contains),
       // aud 에는 Keycloak 기본값(account)만 실려 받은 클라이언트는 azp 로 봄
-      new JwtClaimValidator<Object>("azp", azp -> azp != null && clientIds.contains(azp.toString())),
+      new JwtClaimValidator<Object>("azp", clientIds::contains),
       new JwtClaimValidator<Object>("email_verified", Boolean.TRUE::equals))));
     return decoder;
+  }
+
+  // JWKS 받기 시간 제한
+  private static WebClient jwksClient() {
+    HttpClient http = HttpClient.create()
+      .option(ChannelOption.CONNECT_TIMEOUT_MILLIS, 2000)
+      .responseTimeout(Duration.ofSeconds(3));
+    return WebClient.builder().clientConnector(new ReactorClientHttpConnector(http)).build();
   }
 
   // Keycloak realm_access.roles 를 권한으로
@@ -144,12 +156,12 @@ public class SecurityConfig {
   public CorsConfigurationSource corsConfigurationSource() {
     CorsConfiguration configuration = new CorsConfiguration();
 
-    List<String> origins = Arrays.asList(allowedOrigins.split(","));
+    List<String> origins = List.of(allowedOrigins.split(","));
     configuration.setAllowedOrigins(origins);
 
-    configuration.setAllowedMethods(Arrays.asList("GET", "POST", "PUT", "DELETE", "PATCH", "OPTIONS"));
+    configuration.setAllowedMethods(List.of("GET", "POST", "PUT", "DELETE", "PATCH", "OPTIONS"));
 
-    configuration.setAllowedHeaders(Arrays.asList("*"));
+    configuration.setAllowedHeaders(List.of("*"));
 
     // 인증 정보 포함 허용 (Credentials)
     configuration.setAllowCredentials(true);

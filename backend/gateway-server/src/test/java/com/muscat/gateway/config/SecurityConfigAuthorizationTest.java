@@ -66,6 +66,10 @@ class SecurityConfigAuthorizationTest {
       Arguments.of("PATCH", "/api/admin/users/1/role", Caller.USER, 403),
       Arguments.of("PATCH", "/api/admin/users/1/role", Caller.ADMIN, 200),
       Arguments.of("GET", "/api/admin/market/stocks", Caller.USER, 403),
+      // 공개 시세 경로에 .. · 인코딩을 섞은 우회는 400
+      Arguments.of("GET", "/api/market/../admin/market/stocks", Caller.ANONYMOUS, 400),
+      Arguments.of("GET", "/api/market/%2e%2e/internal/market/price/AAPL", Caller.ANONYMOUS, 400),
+      Arguments.of("GET", "/api/market/..;/admin/market/stocks", Caller.ANONYMOUS, 400),
       // 목록에 없는 경로도 토큰 필요
       Arguments.of("GET", "/api/unknown", Caller.ANONYMOUS, 401),
       Arguments.of("GET", "/api/unknown", Caller.USER, 200)
