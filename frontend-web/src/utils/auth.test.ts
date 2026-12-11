@@ -135,28 +135,6 @@ describe('isCurrentTokenValid / checkAuthStatus', () => {
   })
 })
 
-describe('getUserFromToken', () => {
-  it('email 과 sub 를 뽑는다', () => {
-    const token = makeToken({ sub: 'user-1', email: 'a@test.com', role: 'ADMIN' })
-    expect(tokenManager.getUserFromToken(token)).toEqual({
-      sub: 'user-1',
-      email: 'a@test.com',
-    })
-  })
-
-  it('없는 필드는 undefined', () => {
-    expect(tokenManager.getUserFromToken(makeToken({ sub: 'user-1' }))).toEqual({
-      sub: 'user-1',
-      email: undefined,
-    })
-  })
-
-  it('디코딩 실패하면 null', () => {
-    expect(tokenManager.getUserFromToken('garbage')).toBeNull()
-  })
-})
-
-
 describe('tokenManager.decodeToken base64url', () => {
   // 한글 claim 이 든 base64url payload
   const encode = (payload: object) => {

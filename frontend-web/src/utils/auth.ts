@@ -70,17 +70,6 @@ export const tokenManager = {
 
     return !tokenManager.isTokenExpired(token);
   },
-
-  // 토큰에서 사용자 정보 추출
-  getUserFromToken: (token: string): { email?: string; sub?: string } | null => {
-    const payload = tokenManager.decodeToken(token);
-    if (!payload) return null;
-
-    return {
-      email: payload.email,
-      sub: payload.sub,
-    };
-  }
 };
 
 // 인증 상태 확인

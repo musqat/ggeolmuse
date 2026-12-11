@@ -1,5 +1,3 @@
-export type SupportedSymbol = string;
-
 export interface StockPrice {
   symbol: string;
   name?: string;

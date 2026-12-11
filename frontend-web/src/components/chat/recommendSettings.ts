@@ -11,6 +11,7 @@ import { DEFAULTS as MA_BAND } from '../backtest/modes/maBand/useMaBandMode';
 import { DEFAULTS as PORTFOLIO } from '../backtest/modes/portfolio/usePortfolioMode';
 import { DEFAULTS as SYMBOL_COMPARISON } from '../backtest/modes/symbolComparison/useSymbolComparisonMode';
 import { DEFAULTS as STRATEGY_COMPARISON } from '../backtest/modes/strategyComparison/useStrategyComparisonMode';
+import { isRecord } from '../../utils/isRecord';
 
 // AI 백테스트 추천 → 백테스트 화면 설정(기록 불러오기와 같은 변환, 말하지 않은 값은 화면 기본값)
 
@@ -55,9 +56,6 @@ const requestOf = (mode: BacktestHistoryMode, rec: RecommendResponse) => {
   if (mode === 'SYMBOL_COMPARISON') return { ...base, symbols: rec.symbols, investmentAmount: amount };
   return { ...base, symbol: rec.symbols[0], [AMOUNT_KEYS[mode] ?? 'investmentAmount']: amount };
 };
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value);
 
 // 빈 글 · 빈 목록 칸을 빼서 화면 기본값이 남게(목록 안은 그대로)
 const withoutBlanks = (value: Record<string, unknown>): Record<string, unknown> =>

@@ -4,12 +4,12 @@ import type { ComparisonStrategyType, StrategyParams } from '../comparison/types
 import { SIGNAL_INDEXES } from '../shared/signalSymbol';
 import { makeSnapshot, type SettingsSnapshot } from '../settings/snapshot';
 import type { BacktestMode } from '../shared/backtestDisplay';
+import { isRecord } from '../../../utils/isRecord';
 
 // 기록의 요청 값(JSON) → 화면 설정, 화면이 기본값 위에 덮어씀(없는 칸은 기본값으로 남음)
 
 type Fields = Record<string, unknown>;
 
-const isRecord = (value: unknown): value is Fields => typeof value === 'object' && value !== null && !Array.isArray(value);
 
 const text = (value: unknown): string => (typeof value === 'number' || typeof value === 'string' ? String(value) : '');
 

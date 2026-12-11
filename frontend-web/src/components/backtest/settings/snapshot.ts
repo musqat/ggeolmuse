@@ -1,3 +1,5 @@
+import { isRecord } from '../../../utils/isRecord';
+
 // 직전 설정 · 설정 초기화 되돌리기용으로 저장하는 백테스트 설정
 export interface SettingsSnapshot {
   v: number;
@@ -13,9 +15,6 @@ export interface SettingsSnapshot {
 const VERSION = 1;
 
 export const LAST_SETTINGS_KEY = 'backtest-last-settings';
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value);
 
 // 기본값에 있는 칸만, 같은 모양일 때만 덮어씀(안쪽 객체도 같은 규칙, 배열 안은 부르는 쪽이 거름)
 export const pickValues = <T extends object>(defaults: T, saved: unknown): T => {
