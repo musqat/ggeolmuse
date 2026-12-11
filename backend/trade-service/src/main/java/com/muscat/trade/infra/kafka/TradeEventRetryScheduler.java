@@ -14,7 +14,7 @@ import net.javacrumbs.shedlock.spring.annotation.SchedulerLock;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
-// 못 보낸 체결과 오래 대기한 매수의 체결 이벤트를 trading.trade.completed 로 다시 발행
+// 못 보낸 체결 · 오래 대기한 매수 · 정산 확인 없는 매도의 이벤트를 다시 발행
 @Slf4j
 @Component
 public class TradeEventRetryScheduler {
@@ -25,7 +25,7 @@ public class TradeEventRetryScheduler {
   private static final Duration RESEND_AFTER = Duration.ofSeconds(30);
   // 이보다 오래 못 보낸 체결 수를 trade.events.unpublished 로 노출
   private static final Duration REPORT_AFTER = Duration.ofMinutes(1);
-  // 발행하고 이만큼 지나도 대기인 매수는 다시 보내고, 그 수를 trade.buys.pending 으로 노출
+  // 발행하고 이만큼 지나도 대기인 매수 · 정산 확인 없는 매도를 다시 보냄
   private static final Duration PENDING_AFTER = Duration.ofMinutes(5);
 
   private final TradeRepository tradeRepository;
@@ -33,6 +33,7 @@ public class TradeEventRetryScheduler {
   private final TradePublishRecorder tradePublishRecorder;
   private final AtomicLong unpublished;
   private final AtomicLong pendingBuys;
+  private final AtomicLong unsettledSells;
 
   public TradeEventRetryScheduler(TradeRepository tradeRepository,
                                   TradeEventProducer tradeEventProducer, TradePublishRecorder tradePublishRecorder,
@@ -42,6 +43,7 @@ public class TradeEventRetryScheduler {
     this.tradePublishRecorder = tradePublishRecorder;
     this.unpublished = meterRegistry.gauge("trade.events.unpublished", new AtomicLong());
     this.pendingBuys = meterRegistry.gauge("trade.buys.pending", new AtomicLong());
+    this.unsettledSells = meterRegistry.gauge("trade.sells.unsettled", new AtomicLong());
   }
 
   // 하나라도 실패하면 이번 회차 중단(브로커에 연결되지 않을 때 건마다 5초씩 기다리지 않게)
@@ -53,13 +55,19 @@ public class TradeEventRetryScheduler {
     boolean sent = resendAll(tradeRepository
       .findTop100ByEventPublishedAtIsNullAndCreatedAtBeforeOrderByIdAsc(now.minus(RESEND_AFTER)));
     if (sent) {
-      resendAll(tradeRepository.findTop100ByTradeTypeAndStatusAndEventPublishedAtBeforeOrderByIdAsc(
+      sent = resendAll(tradeRepository.findTop100ByTradeTypeAndStatusAndEventPublishedAtBeforeOrderByIdAsc(
         TradeType.BUY, TradeStatus.PENDING, now.minus(PENDING_AFTER)));
+    }
+    if (sent) {
+      resendAll(tradeRepository.findTop100ByTradeTypeAndStatusAndSettledAtIsNullAndEventPublishedAtBeforeOrderByIdAsc(
+        TradeType.SELL, TradeStatus.COMPLETED, now.minus(PENDING_AFTER)));
     }
     unpublished.set(
       tradeRepository.countByEventPublishedAtIsNullAndCreatedAtBefore(now.minus(REPORT_AFTER)));
     pendingBuys.set(tradeRepository.countByTradeTypeAndStatusAndCreatedAtBefore(
       TradeType.BUY, TradeStatus.PENDING, now.minus(PENDING_AFTER)));
+    unsettledSells.set(tradeRepository.countByTradeTypeAndStatusAndSettledAtIsNullAndEventPublishedAtBefore(
+      TradeType.SELL, TradeStatus.COMPLETED, now.minus(PENDING_AFTER)));
   }
 
   // 다 보냈으면 true

@@ -73,6 +73,7 @@ class TradeTest {
       LocalDateTime.of(2024, 1, 16, 14, 20),
       LocalDateTime.now(),
       null,
+      null,
       TradeStatus.COMPLETED,
       null,
       null,

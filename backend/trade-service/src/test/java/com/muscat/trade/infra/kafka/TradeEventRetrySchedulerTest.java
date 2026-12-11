@@ -45,6 +45,8 @@ class TradeEventRetrySchedulerTest {
     .status(TradeStatus.PENDING).build();
   private final Trade otherPending = Trade.builder().id(4L).userId("user-1").tradeType(TradeType.BUY)
     .status(TradeStatus.PENDING).build();
+  private final Trade unsettledSell = Trade.builder().id(5L).userId("user-1").tradeType(TradeType.SELL)
+    .status(TradeStatus.COMPLETED).build();
 
   private TradeEventRetryScheduler scheduler;
 
@@ -137,6 +139,34 @@ class TradeEventRetrySchedulerTest {
 
     verify(tradeRepository, never())
       .findTop100ByTradeTypeAndStatusAndEventPublishedAtBeforeOrderByIdAsc(any(), any(), any());
+  }
+
+  @Test
+  @DisplayName("발행한 지 5분 넘게 정산 확인이 없는 완료 매도를 다시 보낸다")
+  void resend_RepublishesUnsettledSells() {
+    given(tradeRepository.findTop100ByTradeTypeAndStatusAndSettledAtIsNullAndEventPublishedAtBeforeOrderByIdAsc(
+      eq(TradeType.SELL), eq(TradeStatus.COMPLETED), any())).willReturn(List.of(unsettledSell));
+
+    LocalDateTime before = LocalDateTime.now();
+    scheduler.resend();
+
+    verify(tradeEventProducer).publishTradeCompleted(unsettledSell);
+    verify(tradePublishRecorder).recordPublished(5L);
+    ArgumentCaptor<LocalDateTime> cutoff = ArgumentCaptor.forClass(LocalDateTime.class);
+    verify(tradeRepository).findTop100ByTradeTypeAndStatusAndSettledAtIsNullAndEventPublishedAtBeforeOrderByIdAsc(
+      eq(TradeType.SELL), eq(TradeStatus.COMPLETED), cutoff.capture());
+    assertThat(cutoff.getValue()).isBetween(before.minusMinutes(5).minusSeconds(5), before.minusMinutes(5).plusSeconds(5));
+  }
+
+  @Test
+  @DisplayName("정산 확인이 없는 매도 수를 지표로 낸다")
+  void resend_UnsettledSellGauge() {
+    given(tradeRepository.countByTradeTypeAndStatusAndSettledAtIsNullAndEventPublishedAtBefore(
+      eq(TradeType.SELL), eq(TradeStatus.COMPLETED), any())).willReturn(2L);
+
+    scheduler.resend();
+
+    assertThat(meterRegistry.get("trade.sells.unsettled").gauge().value()).isEqualTo(2.0);
   }
 
   @Test

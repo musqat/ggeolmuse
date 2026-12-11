@@ -10,6 +10,7 @@ import com.muscat.trade.domain.dto.OrderCommand;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.DecimalMin;
+import jakarta.validation.constraints.Digits;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
@@ -40,6 +41,7 @@ public class TradeRequestDto {
   @Schema(description = "거래 수량", example = "10.5", requiredMode = Schema.RequiredMode.REQUIRED)
   @NotNull(message = "수량은 필수입니다")
   @DecimalMin(value = "0.000001", message = "수량은 0보다 커야 합니다")
+  @Digits(integer = 9, fraction = 6, message = "수량은 정수 9자리 · 소수 6자리까지입니다")
   private BigDecimal quantity;
 
   @Schema(description = "거래일", example = "2024-09-18", requiredMode = Schema.RequiredMode.REQUIRED)
