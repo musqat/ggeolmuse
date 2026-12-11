@@ -126,7 +126,7 @@ configServer:
   env:
     springProfiles: git,prod
   # 읽을 설정 리포 브랜치 · 커밋(릴리스 봇이 그때 main 최신 커밋으로 바꿈)
-  gitLabel: b87b488b7d31723c791a196de280783b268edfb3
+  gitLabel: 93b932eaf1de22397e5e25609b4a3c24b229073c
   probes:
     startup:
       failureThreshold: 60
@@ -264,7 +264,7 @@ services:
   chatService:
     replicaCount: 2
     image:
-      tag: "3.3.2"
+      tag: "3.3.3"
     metrics:
       enabled: true
     probes:
