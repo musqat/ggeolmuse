@@ -1,5 +1,5 @@
 name: 되돌리기
-# 서비스 하나의 운영 이미지 태그를 이미 Hub 에 있는 이전 태그로 바꾸는 봇 커밋 뒤 롤아웃 · 스모크 확인(직접 실행할 때만 시작)
+# 서비스 하나의 운영 이미지 태그를 이미 Hub 에 있는 이전 태그로(설정 리포 커밋도 고르면 함께) 바꾸는 봇 커밋 뒤 롤아웃 · 스모크 확인(직접 실행할 때만 시작)
 on:
   workflow_dispatch:
     inputs:
@@ -20,10 +20,11 @@ on:
         description: 돌아갈 이미지 태그(Hub 에 있는 것)
         required: true
         type: string
-
-concurrency:
-  group: release-rollback
-  cancel-in-progress: false
+      config:
+        description: 함께 돌아갈 설정 리포 커밋(비우면 설정은 그대로)
+        required: false
+        type: string
+        default: ''
 
 permissions:
   contents: read
@@ -33,15 +34,20 @@ defaults:
     shell: bash
 
 jobs:
+  # 태그 커밋만 실행끼리 차례로
   rollback:
     if: github.ref == 'refs/heads/master'
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    concurrency:
+      group: release-rollback
+      cancel-in-progress: false
     # 배포 키 시크릿이 있는 환경(배포 브랜치 master 만)
     environment: release
     env:
       SERVICE: ${{ inputs.service }}
       TAG: ${{ inputs.tag }}
+      CONFIG: ${{ inputs.config }}
     outputs:
       commit: ${{ steps.tag.outputs.commit }}
     steps:
@@ -51,6 +57,10 @@ jobs:
         run: |
           if ! [[ "$TAG" =~ ^[A-Za-z0-9._-]{1,64}$ ]]; then
             echo "::error::태그 모양이 아님: $TAG"
+            exit 1
+          fi
+          if [ -n "$CONFIG" ] && ! [[ "$CONFIG" =~ ^[0-9a-f]{7,40}$ ]]; then
+            echo "::error::설정 리포 커밋 모양이 아님: $CONFIG"
             exit 1
           fi
           if [ "$KEY_SET" != true ]; then
@@ -80,7 +90,9 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           tags=$(jq -cn --arg s "$SERVICE" --arg t "$TAG" '{($s): $t}')
-          subject=$(cd tools && go run ./cmd/set-image-tag -tags "$tags" -built "$built" ../infra/k8s/charts/ggeolmuse/values-prod.yaml "$SERVICE" | sed -n 's/^subject=//p')
+          config=()
+          [ -n "$CONFIG" ] && config=(-config-label "$CONFIG")
+          subject=$(cd tools && go run ./cmd/set-image-tag -tags "$tags" -built "$built" "${config[@]}" ../infra/k8s/charts/ggeolmuse/values-prod.yaml "$SERVICE" | sed -n 's/^subject=//p')
           if git diff --quiet; then
             echo "### 되돌리기 — $SERVICE 는 이미 $TAG" >> "$GITHUB_STEP_SUMMARY"
             exit 0

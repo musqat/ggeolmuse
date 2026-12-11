@@ -149,10 +149,10 @@ gatewayServer:
     startup:
       failureThreshold: 60
     readiness:
-      initialDelaySeconds: 120  # 2분 (Keycloak JWK + Redis)
+      initialDelaySeconds: 5  # 기동 검사가 통과한 뒤 바로
       periodSeconds: 10
     liveness:
-      initialDelaySeconds: 300  # 5분
+      initialDelaySeconds: 10
       periodSeconds: 20
   resources:
     limits:
@@ -178,9 +178,9 @@ services:
       startup:
         failureThreshold: 60
       readiness:
-        initialDelaySeconds: 180
+        initialDelaySeconds: 5
       liveness:
-        initialDelaySeconds: 600
+        initialDelaySeconds: 10
     resources:
       limits:
         memory: 1024Mi
@@ -199,9 +199,9 @@ services:
       startup:
         failureThreshold: 60
       readiness:
-        initialDelaySeconds: 180
+        initialDelaySeconds: 5
       liveness:
-        initialDelaySeconds: 600
+        initialDelaySeconds: 10
     resources:
       limits:
         memory: 1024Mi
@@ -226,10 +226,10 @@ services:
       startup:
         failureThreshold: 60
       readiness:
-        initialDelaySeconds: 180
+        initialDelaySeconds: 5
         periodSeconds: 10
       liveness:
-        initialDelaySeconds: 600
+        initialDelaySeconds: 10
         periodSeconds: 20
     resources:
       limits:
@@ -249,9 +249,9 @@ services:
       startup:
         failureThreshold: 60
       readiness:
-        initialDelaySeconds: 180
+        initialDelaySeconds: 5
       liveness:
-        initialDelaySeconds: 600
+        initialDelaySeconds: 10
     # 무거운 백테스트 10건 동시 실행 몫(힙 768m 위로 메타스페이스 · 코드 캐시 · 스레드 약 300Mi)
     resources:
       limits:

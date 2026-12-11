@@ -15,4 +15,5 @@ WORKDIR /app
 COPY --from=build /install /usr/local
 COPY app ./app
 EXPOSE 8000
+USER 10001:10001
 CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
