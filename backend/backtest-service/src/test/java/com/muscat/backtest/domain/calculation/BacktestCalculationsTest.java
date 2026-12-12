@@ -180,34 +180,6 @@ class BacktestCalculationsTest {
   }
 
   @Nested
-  @DisplayName("값 스케일 조정 테스트")
-  class ScaleValueTests {
-
-    @Test
-    @DisplayName("지정된 스케일로 반올림")
-    void scaleValue_Success() {
-      // given
-      BigDecimal value = new BigDecimal("123.456789");
-
-      // when
-      BigDecimal scaled = BacktestCalculations.scaleValue(value, 2);
-
-      // then
-      assertThat(scaled).isEqualByComparingTo(new BigDecimal("123.46"));
-    }
-
-    @Test
-    @DisplayName("null 값인 경우 예외 발생")
-    void scaleValue_Null_ThrowsException() {
-      // when & then
-      assertThatThrownBy(() ->
-        BacktestCalculations.scaleValue(null, 2))
-        .isInstanceOf(BacktestException.class)
-        .extracting("code").isEqualTo(BacktestResponse.DATA_PROCESSING_ERROR);
-    }
-  }
-
-  @Nested
   @DisplayName("평균 수익률 계산 테스트")
   class CalculateAverageReturnTests {
 

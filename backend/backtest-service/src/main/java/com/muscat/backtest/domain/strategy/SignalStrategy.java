@@ -177,7 +177,7 @@ abstract class SignalStrategy<R extends RequestOptions & SignalStrategyRequest> 
     BacktestRequestValidator.requireNonNull(request);
     BacktestRequestValidator.requireSymbol(request.getSymbol());
     BacktestRequestValidator.requireDateRange(request.getStartDate(), request.getEndDate());
-    if (request.getInvestmentAmount() == null || !Decimals.isPositive(request.getInvestmentAmount())) {
+    if (!Decimals.isPositive(request.getInvestmentAmount())) {
       throw new BacktestException(BacktestResponse.INVALID_INVESTMENT_AMOUNT);
     }
     validateSignal(request);

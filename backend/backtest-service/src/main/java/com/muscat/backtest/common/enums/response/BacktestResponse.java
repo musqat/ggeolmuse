@@ -62,8 +62,7 @@ public enum BacktestResponse implements ErrorCode {
   AVERAGE_PRICE_CALCULATION_ERROR("평균 매수가 계산 중 오류가 발생했습니다.", HttpStatus.INTERNAL_SERVER_ERROR),
   TRADING_FEE_CALCULATION_ERROR("거래 수수료 계산 중 오류가 발생했습니다.", HttpStatus.INTERNAL_SERVER_ERROR),
   REMAINING_CASH_CALCULATION_ERROR("잔액 계산 중 오류가 발생했습니다.", HttpStatus.INTERNAL_SERVER_ERROR),
-  PERFORMANCE_CALCULATION_ERROR("성과 지표 계산 중 오류가 발생했습니다.", HttpStatus.INTERNAL_SERVER_ERROR),
-  DATA_PROCESSING_ERROR("데이터 처리 중 오류가 발생했습니다.", HttpStatus.INTERNAL_SERVER_ERROR);
+  PERFORMANCE_CALCULATION_ERROR("성과 지표 계산 중 오류가 발생했습니다.", HttpStatus.INTERNAL_SERVER_ERROR);
 
   private final String message;
   private final HttpStatus httpStatus;
