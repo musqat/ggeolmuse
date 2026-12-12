@@ -4,7 +4,7 @@ import com.muscat.backtest.common.enums.type.PeriodEnd;
 import com.muscat.backtest.common.util.FxPath;
 import com.muscat.backtest.common.util.FxRates;
 import com.muscat.backtest.common.util.PriceLookup;
-import com.muscat.backtest.domain.calculation.BacktestCalculationUtils;
+import com.muscat.backtest.domain.calculation.BacktestCalculations;
 import com.muscat.backtest.domain.calculation.CapitalGainsTaxCalculator;
 import com.muscat.backtest.domain.calculation.StrategyCalculationResult;
 import com.muscat.backtest.domain.calculation.StrategyCalculator;
@@ -16,7 +16,7 @@ import com.muscat.backtest.domain.dto.response.CapitalGainsTax;
 import com.muscat.backtest.domain.dto.response.StrategyResponse;
 import com.muscat.backtest.domain.model.StrategyTransaction;
 import com.muscat.backtest.domain.port.MarketDataPort;
-import com.muscat.backtest.domain.service.support.BacktestDataUtils;
+import com.muscat.backtest.domain.service.support.BacktestDataLookups;
 import com.muscat.commonlib.dto.OHLCPriceDto;
 import com.muscat.commonlib.dto.StockPriceDto;
 import com.muscat.commonlib.util.Decimals;
@@ -103,12 +103,12 @@ public final class StrategyFinalizer {
     BigDecimal tradingFeeRate = settings.tradingFeeRate();
     boolean yearEndHarvest = settings.yearEndHarvest();
 
-    StockPriceDto currentPrice = BacktestDataUtils.getPriceAt(
+    StockPriceDto currentPrice = BacktestDataLookups.getPriceAt(
       marketData, symbol, valuationDate, today);
 
     FxRateDto currentFxRate = manualCurrentFxRate != null
       ? new FxRateDto(valuationDate, manualCurrentFxRate)
-      : BacktestDataUtils.getFxRateAt(marketData, valuationDate, today);
+      : BacktestDataLookups.getFxRateAt(marketData, valuationDate, today);
     if (transactions.isEmpty()) {
       return empty(transactions, currentPrice, currentFxRate);
     }
@@ -116,7 +116,7 @@ public final class StrategyFinalizer {
     LocalDate firstPurchaseDate = transactions.getFirst().getDate();
     // 기간 끝에 팔면 판 날까지의 배당
     LocalDate dividendsUntil = PeriodEnd.sells(periodEnd) ? PeriodEndSale.saleDate(priceMap, valuationDate) : valuationDate;
-    DividendHistoryDto dividendHistory = BacktestDataUtils.getDividendHistory(
+    DividendHistoryDto dividendHistory = BacktestDataLookups.getDividendHistory(
       marketData, symbol, firstPurchaseDate, dividendsUntil);
 
     BigDecimal totalInvested = transactions.stream()
@@ -124,7 +124,7 @@ public final class StrategyFinalizer {
       .reduce(BigDecimal.ZERO, BigDecimal::add);
 
     // 투자금으로 사들인 달러 합(평균 환율 = 투자금 합 ÷ 이 값)
-    BigDecimal totalUsdBought = BacktestCalculationUtils.totalUsdBought(transactions);
+    BigDecimal totalUsdBought = BacktestCalculations.totalUsdBought(transactions);
 
     NavigableSet<LocalDate> harvestDates = yearEndHarvest
       ? YearEndHarvest.dates(priceMap, requestStart, valuationDate)
@@ -151,7 +151,7 @@ public final class StrategyFinalizer {
       .map(StrategyTransaction::getShares)
       .reduce(BigDecimal.ZERO, BigDecimal::add);
 
-    BigDecimal totalDividends = BacktestCalculationUtils.calculateTotalDividends(
+    BigDecimal totalDividends = BacktestCalculations.calculateTotalDividends(
       dividendHistory, transactions, firstPurchaseDate, valuationDate);
 
     StrategyCalculationResult calculation = StrategyCalculator.calculate(

@@ -1,6 +1,6 @@
 package com.muscat.backtest.domain.strategy;
 
-import com.muscat.backtest.domain.calculation.BacktestCalculationUtils;
+import com.muscat.backtest.domain.calculation.BacktestCalculations;
 import com.muscat.backtest.domain.calculation.RoundPurchase;
 import com.muscat.backtest.domain.dto.request.ConditionalStrategyRequest;
 import com.muscat.commonlib.util.Amounts;
@@ -55,7 +55,7 @@ final class CashFirstPurchase {
       : BigDecimal.ZERO;
     boolean cashOnly = roundsUsed || PurchaseRounds.exceeds(topUp, budgetLeft);
     BigDecimal budgetUsd = cashOnly ? needUsd.min(cash) : needUsd;
-    BigDecimal fee = BacktestCalculationUtils.calculateTradingFee(budgetUsd, feeRate);
+    BigDecimal fee = BacktestCalculations.calculateTradingFee(budgetUsd, feeRate);
     return new Fill(budgetUsd.subtract(fee).divide(price, 8, RoundingMode.HALF_UP), fee,
       cashOnly ? BigDecimal.ZERO : topUp, cash.min(budgetUsd));
   }

@@ -17,7 +17,7 @@ import com.muscat.backtest.domain.dto.request.PortfolioRequest;
 import com.muscat.backtest.domain.dto.request.PortfolioStrategy;
 import com.muscat.backtest.domain.model.StrategyTransaction;
 import com.muscat.backtest.domain.port.MarketDataPort;
-import com.muscat.backtest.domain.service.support.BacktestDataUtils;
+import com.muscat.backtest.domain.service.support.BacktestDataLookups;
 import com.muscat.backtest.domain.strategy.DcaSchedule;
 import com.muscat.backtest.domain.strategy.SignalHolding;
 import com.muscat.backtest.domain.strategy.TakeProfitStopLoss;
@@ -70,11 +70,11 @@ public class PortfolioEngine {
     List<PortfolioRun.Line> lines = request.getAssets().stream().map(asset -> line(request, asset, valuationDate)).toList();
     NavigableSet<LocalDate> dates = PortfolioRun.dates(lines);
     FxRates fxRates = request.getPurchaseFxRate() == null
-      ? BacktestDataUtils.buildDailyFxRateMap(marketData, dates.first(), valuationDate)
+      ? BacktestDataLookups.buildDailyFxRateMap(marketData, dates.first(), valuationDate)
       : FxRates.EMPTY;
     FxRateDto currentFx = request.getCurrentFxRate() != null
       ? new FxRateDto(valuationDate, request.getCurrentFxRate())
-      : BacktestDataUtils.getFxRateAt(marketData, valuationDate, today);
+      : BacktestDataLookups.getFxRateAt(marketData, valuationDate, today);
 
     Set<LocalDate> harvestDates = YearEndHarvest.enabled(request.getCapitalGainsTax(), request.getYearEndHarvest())
       ? YearEndHarvest.dates(dates, request.getStartDate(), valuationDate)
@@ -95,7 +95,7 @@ public class PortfolioEngine {
     PortfolioStrategyType type = request.strategyOf(asset);
     LocalDate start = request.getStartDate();
     int window = signalWindow(type, asset.strategy());
-    Map<LocalDate, OHLCPriceDto> priceMap = BacktestDataUtils.buildPriceMap(marketData, symbol,
+    Map<LocalDate, OHLCPriceDto> priceMap = BacktestDataLookups.buildPriceMap(marketData, symbol,
       window > 0 ? start.minusDays(SignalHolding.lookbackDays(window)) : start, valuationDate);
     NavigableMap<LocalDate, OHLCPriceDto> candles = new TreeMap<>();
     priceMap.values().stream()
@@ -105,7 +105,7 @@ public class PortfolioEngine {
     if (candles.isEmpty()) {
       throw new BacktestException(BacktestResponse.DATA_NOT_FOUND);
     }
-    DividendHistoryDto history = BacktestDataUtils.getDividendHistory(marketData, symbol, request.getStartDate(),
+    DividendHistoryDto history = BacktestDataLookups.getDividendHistory(marketData, symbol, request.getStartDate(),
       valuationDate);
     List<DividendPayment> dividends = history.getDividends().stream()
       .filter(dividend -> dividend.getExDate() != null)

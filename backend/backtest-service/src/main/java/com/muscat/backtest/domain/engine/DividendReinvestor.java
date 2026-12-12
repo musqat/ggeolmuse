@@ -3,11 +3,11 @@ package com.muscat.backtest.domain.engine;
 import com.muscat.backtest.common.constants.BacktestConstants;
 import com.muscat.backtest.common.util.FxRates;
 import com.muscat.backtest.common.util.PriceLookup;
-import com.muscat.backtest.domain.calculation.BacktestCalculationUtils;
+import com.muscat.backtest.domain.calculation.BacktestCalculations;
 import com.muscat.backtest.domain.dto.market.DividendHistoryDto;
 import com.muscat.backtest.domain.model.StrategyTransaction;
 import com.muscat.backtest.domain.port.MarketDataPort;
-import com.muscat.backtest.domain.service.support.BacktestDataUtils;
+import com.muscat.backtest.domain.service.support.BacktestDataLookups;
 import com.muscat.commonlib.dto.OHLCPriceDto;
 import com.muscat.commonlib.util.Decimals;
 import java.math.BigDecimal;
@@ -84,7 +84,7 @@ public final class DividendReinvestor {
 
     final FxRates dividendFxRateMap =
       manualPurchaseFxRate == null
-        ? BacktestDataUtils.getBulkFxRates(marketData, dividendDates)
+        ? BacktestDataLookups.getBulkFxRates(marketData, dividendDates)
         : FxRates.EMPTY;
 
     log.info("배당 재투자 데이터 조회 완료: 가격 {}개, 환율 {}개",
@@ -108,7 +108,7 @@ public final class DividendReinvestor {
                                                                      LocalDate firstPurchaseDate, LocalDate today) {
     return dividendHistory.getDividends().stream()
       .filter(dividend -> dividend.getExDate() != null)
-      .filter(dividend -> BacktestCalculationUtils.receivesDividend(firstPurchaseDate, dividend.getExDate())
+      .filter(dividend -> BacktestCalculations.receivesDividend(firstPurchaseDate, dividend.getExDate())
         && !dividend.getExDate().isAfter(today))
       .sorted(Comparator.comparing(DividendHistoryDto.DividendPayment::getExDate))
       .toList();
@@ -119,7 +119,7 @@ public final class DividendReinvestor {
                                         List<StrategyTransaction> transactions, BigDecimal dividendTaxRate, OHLCPriceDto priceAtDividendDate,
                                         BigDecimal fxRateAtDividendDate, boolean defaultFx) {
     BigDecimal sharesAtDividendDate = transactions.stream()
-      .filter(tx -> BacktestCalculationUtils.receivesDividend(tx.tradedOn(), dividend.getExDate()))
+      .filter(tx -> BacktestCalculations.receivesDividend(tx.tradedOn(), dividend.getExDate()))
       .map(StrategyTransaction::getShares)
       .reduce(BigDecimal.ZERO, BigDecimal::add);
     if (!Decimals.isPositive(sharesAtDividendDate)) {
@@ -128,7 +128,7 @@ public final class DividendReinvestor {
     BigDecimal dividendAmount = dividend.getAmount().multiply(sharesAtDividendDate)
       .setScale(BacktestConstants.Money.SCALE, BacktestConstants.Money.ROUNDING_MODE);
 
-    BigDecimal afterTaxDividend = BacktestCalculationUtils.afterDividendTax(dividendAmount, dividendTaxRate, true);
+    BigDecimal afterTaxDividend = BacktestCalculations.afterDividendTax(dividendAmount, dividendTaxRate, true);
     if (Decimals.isPositive(dividendTaxRate)) {
       log.debug("배당 원천징수: {} - 배당금 ${} → 세후 ${} (세율 {}%)",
         dividend.getExDate(), dividendAmount, afterTaxDividend,

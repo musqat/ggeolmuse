@@ -16,11 +16,11 @@ import java.util.stream.Collectors;
 import lombok.extern.slf4j.Slf4j;
 import org.jspecify.annotations.Nullable;
 
-// 백테스팅 계산 관련 유틸리티 클래스
+// BacktestCalculations: 주식 수 · 평균 단가 · 배당 · 수수료 계산 정적 함수 모음
 @Slf4j
-public final class BacktestCalculationUtils {
+public final class BacktestCalculations {
 
-  private BacktestCalculationUtils() {
+  private BacktestCalculations() {
   }
 
   // 스케일 상수
@@ -98,11 +98,6 @@ public final class BacktestCalculationUtils {
     return value.setScale(scale, HALF_UP);
   }
 
-
-  // 주식 수량을 표준 스케일(6)로 반올림
-  public static BigDecimal scaleShares(BigDecimal shares) {
-    return scaleValue(shares, SHARES_SCALE);
-  }
 
   // 총 투자 대비 평균 수익률
   public static BigDecimal calculateAverageReturn(List<BigDecimal> returnValues) {

@@ -6,7 +6,7 @@ import com.muscat.backtest.common.constants.BacktestConstants.TransactionTrigger
 import com.muscat.backtest.common.enums.type.PeriodEnd;
 import com.muscat.backtest.common.util.PriceLookup;
 import com.muscat.backtest.common.util.Settlement;
-import com.muscat.backtest.domain.calculation.BacktestCalculationUtils;
+import com.muscat.backtest.domain.calculation.BacktestCalculations;
 import com.muscat.backtest.domain.calculation.CapitalGainsTaxCalculator;
 import com.muscat.backtest.domain.dto.response.CapitalGainsTax;
 import com.muscat.backtest.domain.model.StrategyTransaction;
@@ -156,7 +156,7 @@ public final class YearEndHarvest {
   // 정한 주식을 판 거래의 원화 실현 이익(판 돈 × 환율 - 판 몫 원화 원가, 양도세 계산과 같은 반올림)
   private static BigDecimal realizedKrw(Holding holding, BigDecimal shares, BigDecimal feeRate, BigDecimal fxRate) {
     BigDecimal gross = shares.multiply(holding.price()).setScale(8, RoundingMode.HALF_UP);
-    BigDecimal proceeds = gross.subtract(BacktestCalculationUtils.calculateTradingFee(gross, feeRate));
+    BigDecimal proceeds = gross.subtract(BacktestCalculations.calculateTradingFee(gross, feeRate));
     BigDecimal soldCost = holding.costKrw().multiply(shares).divide(holding.shares(), 8, RoundingMode.HALF_UP);
     return proceeds.multiply(fxRate).subtract(soldCost);
   }
@@ -183,9 +183,9 @@ public final class YearEndHarvest {
       ? heldCostUsd
       : heldCostUsd.multiply(shares).divide(heldShares, Money.SHARES_SCALE, RoundingMode.HALF_UP);
     BigDecimal gross = shares.multiply(price).setScale(8, RoundingMode.HALF_UP);
-    BigDecimal sellFee = BacktestCalculationUtils.calculateTradingFee(gross, feeRate);
+    BigDecimal sellFee = BacktestCalculations.calculateTradingFee(gross, feeRate);
     BigDecimal proceeds = gross.subtract(sellFee);
-    BigDecimal buyFee = BacktestCalculationUtils.calculateTradingFee(proceeds, feeRate);
+    BigDecimal buyFee = BacktestCalculations.calculateTradingFee(proceeds, feeRate);
     StrategyTransaction saleTx = StrategyTransaction.harvestSale(order(date, price, fxRate,
         sale.gain() ? TransactionTrigger.HARVEST_GAIN_SELL : TransactionTrigger.HARVEST_LOSS_SELL),
       shares, sellFee, proceeds, proceeds.subtract(soldCost));

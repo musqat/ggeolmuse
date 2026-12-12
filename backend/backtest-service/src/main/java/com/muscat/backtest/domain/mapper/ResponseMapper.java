@@ -1,7 +1,7 @@
 package com.muscat.backtest.domain.mapper;
 
 import com.muscat.backtest.common.enums.type.StrategyType;
-import com.muscat.backtest.domain.calculation.BacktestCalculationUtils;
+import com.muscat.backtest.domain.calculation.BacktestCalculations;
 import com.muscat.backtest.domain.calculation.ComparisonCalculationResult;
 import com.muscat.backtest.domain.calculation.StrategyCalculationResult;
 import com.muscat.backtest.domain.dto.request.BaseComparisonRequest;
@@ -133,7 +133,7 @@ public class ResponseMapper {
       .fxReturn(Amounts.roundUsd(calculation.getFxReturn()))
       .fxReturnPercent(Amounts.roundUsd(calculation.getFxReturnPercent()))
       .totalDividends(Amounts.roundUsd(calculation.getTotalDividends()))
-      .dividendYield(Amounts.roundUsd(BacktestCalculationUtils.calculateDividendYield(
+      .dividendYield(Amounts.roundUsd(BacktestCalculations.calculateDividendYield(
         calculation.getTotalDividends(), calculation.getTotalShares(),
         currentPrice.currentPrice())))
       .skippedRounds(skippedRounds)

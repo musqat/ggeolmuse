@@ -5,7 +5,7 @@ import com.muscat.backtest.common.constants.BacktestConstants.TransactionTrigger
 import com.muscat.backtest.common.enums.type.TaxSale;
 import com.muscat.backtest.common.enums.type.TradeReason;
 import com.muscat.backtest.common.util.FxRates;
-import com.muscat.backtest.domain.calculation.BacktestCalculationUtils;
+import com.muscat.backtest.domain.calculation.BacktestCalculations;
 import com.muscat.backtest.domain.calculation.RoundPurchase;
 import com.muscat.backtest.domain.model.StrategyTransaction;
 import java.math.BigDecimal;
@@ -89,7 +89,7 @@ public final class TradeLedger {
 
   // 거래 달러 × 수수료율(USD 두 자리, 수수료율이 없으면 0)
   public BigDecimal fee(BigDecimal usd) {
-    return BacktestCalculationUtils.calculateTradingFee(usd, feeRate);
+    return BacktestCalculations.calculateTradingFee(usd, feeRate);
   }
 
   // 원화를 새로 넣어 받은 날짜 환율 · 가격으로 산 거래(수수료를 뺀 달러로 소수 주)

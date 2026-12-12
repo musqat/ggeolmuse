@@ -20,7 +20,7 @@ import com.muscat.backtest.domain.mapper.ResponseMapper;
 import com.muscat.backtest.domain.model.SkippedRound;
 import com.muscat.backtest.domain.model.StrategyTransaction;
 import com.muscat.backtest.domain.port.MarketDataPort;
-import com.muscat.backtest.domain.service.support.BacktestDataUtils;
+import com.muscat.backtest.domain.service.support.BacktestDataLookups;
 import com.muscat.backtest.domain.validation.BacktestRequestValidator;
 import com.muscat.commonlib.dto.OHLCPriceDto;
 import com.muscat.commonlib.exception.BusinessException;
@@ -142,7 +142,7 @@ abstract class SignalStrategy<R extends RequestOptions & SignalStrategyRequest> 
       CapitalGainsTaxPayer taxPayer = new CapitalGainsTaxPayer(Boolean.TRUE.equals(request.getCapitalGainsTax()));
       boolean separate = !signalSymbol.equals(request.getSymbol());
       LocalDate signalFrom = request.getStartDate().minusDays(SignalHolding.lookbackDays(window(request)));
-      Map<LocalDate, OHLCPriceDto> priceMap = BacktestDataUtils.buildPriceMap(
+      Map<LocalDate, OHLCPriceDto> priceMap = BacktestDataLookups.buildPriceMap(
         marketData, request.getSymbol(), separate ? request.getStartDate() : signalFrom, actualEndDate);
       SignalPrices prices = separate
         ? signalPrices(signalSymbol, signalFrom, request.getStartDate(), actualEndDate)
@@ -191,7 +191,7 @@ abstract class SignalStrategy<R extends RequestOptions & SignalStrategyRequest> 
 
   // 신호 종목 일봉(기간 안 일봉이 없으면 DATA_NOT_FOUND)
   private SignalPrices signalPrices(String symbol, LocalDate from, LocalDate start, LocalDate end) {
-    SignalPrices prices = SignalPrices.of(BacktestDataUtils.buildPriceMap(marketData, symbol, from, end));
+    SignalPrices prices = SignalPrices.of(BacktestDataLookups.buildPriceMap(marketData, symbol, from, end));
     if (prices.candles().isEmpty() || prices.candles().getLast().date().isBefore(start)) {
       throw new BacktestException(BacktestResponse.SIGNAL_DATA_NOT_FOUND);
     }
@@ -289,7 +289,7 @@ abstract class SignalStrategy<R extends RequestOptions & SignalStrategyRequest> 
     if (request.getPurchaseFxRate() != null) {
       return FxRates.EMPTY;
     }
-    FxRates fxRates = BacktestDataUtils.buildDailyFxRateMap(marketData, firstInPeriod, actualEndDate);
+    FxRates fxRates = BacktestDataLookups.buildDailyFxRateMap(marketData, firstInPeriod, actualEndDate);
     log.info("환율 데이터 조회 완료: {}개", fxRates.size());
     return fxRates;
   }

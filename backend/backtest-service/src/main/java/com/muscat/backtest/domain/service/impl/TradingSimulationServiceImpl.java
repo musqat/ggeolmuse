@@ -5,7 +5,7 @@ import com.muscat.backtest.common.enums.type.PeriodEnd;
 import com.muscat.backtest.common.logging.BacktestLogger;
 import com.muscat.backtest.common.util.FxPath;
 import com.muscat.backtest.common.util.PriceLookup;
-import com.muscat.backtest.domain.calculation.BacktestCalculationUtils;
+import com.muscat.backtest.domain.calculation.BacktestCalculations;
 import com.muscat.backtest.domain.calculation.CapitalGainsTaxCalculator;
 import com.muscat.backtest.domain.dto.market.DividendDto;
 import com.muscat.backtest.domain.dto.market.DividendHistoryDto;
@@ -25,8 +25,8 @@ import com.muscat.backtest.domain.model.SimulationCalculationResult;
 import com.muscat.backtest.domain.model.SimulationContext;
 import com.muscat.backtest.domain.port.MarketDataPort;
 import com.muscat.backtest.domain.service.TradingSimulationService;
-import com.muscat.backtest.domain.service.support.BacktestDataUtils;
-import com.muscat.backtest.domain.service.support.BacktestHistoryUtils;
+import com.muscat.backtest.domain.service.support.BacktestDataLookups;
+import com.muscat.backtest.domain.service.support.BacktestHistoryRecorder;
 import com.muscat.backtest.domain.validation.BacktestRequestValidator;
 import com.muscat.commonlib.dto.OHLCPriceDto;
 import com.muscat.commonlib.util.Decimals;
@@ -50,7 +50,7 @@ public class TradingSimulationServiceImpl implements TradingSimulationService {
 
   private final MarketDataPort marketDataPort;
   private final ResponseMapper responseMapper;
-  private final BacktestHistoryUtils backtestHistoryUtils;
+  private final BacktestHistoryRecorder backtestHistoryRecorder;
   private final Clock clock;
 
   @Override
@@ -124,7 +124,7 @@ public class TradingSimulationServiceImpl implements TradingSimulationService {
     if (request.getPurchaseFxRate() != null) {
       purchaseFxRate = new FxRateDto(tradeDate, request.getPurchaseFxRate());
     } else {
-      purchaseFxRate = BacktestDataUtils.getHistoricalFxRate(marketDataPort, tradeDate);
+      purchaseFxRate = BacktestDataLookups.getHistoricalFxRate(marketDataPort, tradeDate);
     }
 
     // 평가일 시세(오늘이면 현재가, 과거면 평가일 조정 종가)
@@ -136,9 +136,9 @@ public class TradingSimulationServiceImpl implements TradingSimulationService {
     if (request.getCurrentFxRate() != null) {
       currentFxRate = new FxRateDto(valuationDate, request.getCurrentFxRate());
     } else if (valuedToday) {
-      currentFxRate = BacktestDataUtils.getCurrentFxRate(marketDataPort, today);
+      currentFxRate = BacktestDataLookups.getCurrentFxRate(marketDataPort, today);
     } else {
-      currentFxRate = BacktestDataUtils.getHistoricalFxRate(marketDataPort, valuationDate);
+      currentFxRate = BacktestDataLookups.getHistoricalFxRate(marketDataPort, valuationDate);
     }
 
     // 배당 이력 조회 (실제 매수일 ~ 평가일, 기간 끝에 팔면 판 날까지)
@@ -223,7 +223,7 @@ public class TradingSimulationServiceImpl implements TradingSimulationService {
     for (DividendHistoryDto.DividendPayment dividend : context.dividendHistory().getDividends()) {
       LocalDate exDate = dividend.getExDate();
       if (exDate != null && dividend.getAmount() != null && Decimals.isPositive(dividend.getAmount())
-        && BacktestCalculationUtils.receivesDividend(tradeDate, exDate)
+        && BacktestCalculations.receivesDividend(tradeDate, exDate)
         && !exDate.isAfter(context.valuationDate())) {
         prices.computeIfAbsent(exDate, closeOn(context));
       }
@@ -294,7 +294,7 @@ public class TradingSimulationServiceImpl implements TradingSimulationService {
     if (request.getUserId() == null) {
       return;
     }
-    backtestHistoryUtils.saveBacktestHistory(request.getUserId(), BacktestType.COMPARISON, request);
+    backtestHistoryRecorder.saveBacktestHistory(request.getUserId(), BacktestType.COMPARISON, request);
   }
 
 
@@ -302,7 +302,7 @@ public class TradingSimulationServiceImpl implements TradingSimulationService {
   private Map<LocalDate, OHLCPriceDto> loadPriceMap(String symbol, LocalDate purchaseDate,
                                                     LocalDate valuationDate) {
     try {
-      return BacktestDataUtils.buildPriceMap(marketDataPort, symbol, purchaseDate.minusDays(5),
+      return BacktestDataLookups.buildPriceMap(marketDataPort, symbol, purchaseDate.minusDays(5),
         valuationDate);
     } catch (RuntimeException e) {
       log.warn("기간 시세 조회 실패, 날짜별 조회로: symbol={}, error={}", symbol, e.getMessage());

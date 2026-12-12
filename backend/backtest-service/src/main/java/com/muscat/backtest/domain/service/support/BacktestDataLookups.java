@@ -1,5 +1,6 @@
 package com.muscat.backtest.domain.service.support;
 
+import com.muscat.backtest.common.constants.BacktestConstants;
 import com.muscat.backtest.common.enums.response.BacktestResponse;
 import com.muscat.backtest.common.exception.BacktestException;
 import com.muscat.backtest.common.util.FxRates;
@@ -9,18 +10,22 @@ import com.muscat.backtest.domain.dto.market.FxRateDto;
 import com.muscat.backtest.domain.port.MarketDataPort;
 import com.muscat.commonlib.dto.OHLCPriceDto;
 import com.muscat.commonlib.dto.StockPriceDto;
-
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
-
+import java.util.Map;
+import java.util.Set;
+import java.util.stream.Collectors;
 import lombok.extern.slf4j.Slf4j;
 
-// 백테스팅 데이터 처리 유틸리티 클래스
+// BacktestDataLookups: 시세 · 환율 조회와 날짜별 맵 만들기 정적 함수 모음
 @Slf4j
-public final class BacktestDataUtils {
+public final class BacktestDataLookups {
 
-  private BacktestDataUtils() {
+  private BacktestDataLookups() {
   }
 
   /**
@@ -29,7 +34,7 @@ public final class BacktestDataUtils {
   public static OHLCPriceDto getHistoricalPrice(MarketDataPort marketData, String symbol,
                                                 LocalDate date) {
     log.info("주가 데이터 요청: symbol={}, date={}", symbol, date);
-    return PriceLookup.withFallback(marketData::getOHLCPrice, symbol, date, 5);
+    return PriceLookup.withFallback(marketData::getOHLCPrice, symbol, date, BacktestConstants.DataLookup.MAX_LOOKBACK_DAYS);
   }
 
   /**
@@ -111,14 +116,14 @@ public final class BacktestDataUtils {
   }
 
   // 기간 OHLC 를 한 번에 받아 날짜 → 가격 맵(available 만, 같은 날짜는 뒤 값)
-  public static java.util.Map<LocalDate, OHLCPriceDto> buildPriceMap(
+  public static Map<LocalDate, OHLCPriceDto> buildPriceMap(
     MarketDataPort marketData, String symbol, LocalDate startDate, LocalDate endDate) {
-    java.util.List<OHLCPriceDto> allPrices = marketData.getOHLCPriceRange(
+    List<OHLCPriceDto> allPrices = marketData.getOHLCPriceRange(
       symbol, startDate.toString(), endDate.toString());
 
-    java.util.Map<LocalDate, OHLCPriceDto> priceMap = allPrices.stream()
+    Map<LocalDate, OHLCPriceDto> priceMap = allPrices.stream()
       .filter(OHLCPriceDto::available)
-      .collect(java.util.stream.Collectors.toMap(
+      .collect(Collectors.toMap(
         OHLCPriceDto::date, p -> p, (existing, replacement) -> replacement));
 
     log.info("가격 데이터 조회 완료: {}개", priceMap.size());
@@ -128,7 +133,7 @@ public final class BacktestDataUtils {
   // start ~ end 의 날마다 환율을 한 번에 받아 맵으로
   public static FxRates buildDailyFxRateMap(
     MarketDataPort marketData, LocalDate startDate, LocalDate endDate) {
-    List<LocalDate> allDates = new java.util.ArrayList<>();
+    List<LocalDate> allDates = new ArrayList<>();
     for (LocalDate d = startDate; !d.isAfter(endDate); d = d.plusDays(1)) {
       allDates.add(d);
     }
@@ -139,19 +144,19 @@ public final class BacktestDataUtils {
    *  Bulk 환율 조회 (여러 날짜의 환율을 한 번에)
    */
   public static FxRates getBulkFxRates(
-    MarketDataPort marketData, java.util.List<LocalDate> dates) {
+    MarketDataPort marketData, List<LocalDate> dates) {
     log.info("Bulk 환율 데이터 요청: dates count={}", dates.size());
 
     var response = marketData.getBulkFxRates(dates.stream().map(LocalDate::toString).toList());
 
     // String key를 LocalDate로 변환
-    java.util.Map<LocalDate, BigDecimal> result = new java.util.HashMap<>();
+    Map<LocalDate, BigDecimal> result = new HashMap<>();
     for (var entry : response.entrySet()) {
       result.put(LocalDate.parse(entry.getKey()), entry.getValue());
     }
 
     // 응답에 없는 날짜는 기본 환율
-    java.util.Set<LocalDate> defaulted = new java.util.HashSet<>();
+    Set<LocalDate> defaulted = new HashSet<>();
     BigDecimal defaultRate = marketData.defaultFxRate();
     for (LocalDate date : dates) {
       if (result.putIfAbsent(date, defaultRate) == null) {

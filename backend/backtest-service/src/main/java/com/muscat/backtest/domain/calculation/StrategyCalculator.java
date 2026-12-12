@@ -35,7 +35,7 @@ public class StrategyCalculator {
     boolean traded = transactions.stream().anyMatch(tx -> tx.isSell() || tx.getCashUsed() != null);
     BigDecimal averagePrice = traded
       ? holdingAverage(transactions)
-      : BacktestCalculationUtils.calculateAveragePrice(totalUsdBought, totalShares);
+      : BacktestCalculations.calculateAveragePrice(totalUsdBought, totalShares);
     BigDecimal cashBalance = transactions.stream()
       .map(StrategyTransaction::cashChange)
       .reduce(BigDecimal.ZERO, BigDecimal::add);
@@ -43,7 +43,7 @@ public class StrategyCalculator {
       .map(StrategyTransaction::getRealizedProfit)
       .filter(java.util.Objects::nonNull)
       .reduce(BigDecimal.ZERO, BigDecimal::add);
-    BigDecimal averageFxRate = BacktestCalculationUtils.calculateAverageFxRate(
+    BigDecimal averageFxRate = BacktestCalculations.calculateAverageFxRate(
       totalInvested, totalUsdBought);
 
     BigDecimal currentValue = Amounts.multiply(totalShares, currentPrice.currentPrice());
@@ -69,7 +69,7 @@ public class StrategyCalculator {
     // 현금으로 받는 배당도 원천징수 차감(재투자 배당은 이미 차감한 값)
     BigDecimal cashDividendKrw = BigDecimal.ZERO;
     if (hasCashDividend) {
-      BigDecimal afterTax = BacktestCalculationUtils.afterDividendTax(dividends, dividendTaxRate, false);
+      BigDecimal afterTax = BacktestCalculations.afterDividendTax(dividends, dividendTaxRate, false);
       cashDividendKrw = Amounts.convertUsdToKrw(afterTax, currentFxRate.rate());
     }
 

@@ -15,12 +15,12 @@ import tools.jackson.databind.ObjectMapper;
 
 @Component
 @Slf4j
-public class BacktestHistoryUtils {
+public class BacktestHistoryRecorder {
 
   private final BacktestHistoryRepository backtestHistoryRepository;
   private final ObjectMapper objectMapper;
 
-  public BacktestHistoryUtils(BacktestHistoryRepository backtestHistoryRepository, ObjectMapper objectMapper) {
+  public BacktestHistoryRecorder(BacktestHistoryRepository backtestHistoryRepository, ObjectMapper objectMapper) {
     this.backtestHistoryRepository = backtestHistoryRepository;
     this.objectMapper = objectMapper;
   }

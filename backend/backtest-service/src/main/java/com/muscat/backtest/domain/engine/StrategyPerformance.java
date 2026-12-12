@@ -1,7 +1,7 @@
 package com.muscat.backtest.domain.engine;
 
 import com.muscat.backtest.common.util.PriceLookup;
-import com.muscat.backtest.domain.calculation.BacktestCalculationUtils;
+import com.muscat.backtest.domain.calculation.BacktestCalculations;
 import com.muscat.backtest.domain.calculation.PerformanceCalculator;
 import com.muscat.backtest.domain.dto.market.DividendHistoryDto;
 import com.muscat.backtest.domain.dto.response.DailyValue;
@@ -163,11 +163,11 @@ public final class StrategyPerformance {
         continue;
       }
       BigDecimal shares = transactions.stream()
-        .filter(tx -> BacktestCalculationUtils.receivesDividend(tx.tradedOn(), exDate))
+        .filter(tx -> BacktestCalculations.receivesDividend(tx.tradedOn(), exDate))
         .map(StrategyTransaction::getShares)
         .reduce(BigDecimal.ZERO, BigDecimal::add);
       BigDecimal gross = dividend.getAmount().multiply(shares);
-      BigDecimal afterTax = BacktestCalculationUtils.afterDividendTax(gross, taxRate, false);
+      BigDecimal afterTax = BacktestCalculations.afterDividendTax(gross, taxRate, false);
       result.add(new CashDividend(exDate, afterTax));
     }
     return result;

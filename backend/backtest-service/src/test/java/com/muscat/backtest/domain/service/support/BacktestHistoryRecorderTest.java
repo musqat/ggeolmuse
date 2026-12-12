@@ -36,8 +36,8 @@ import tools.jackson.core.JacksonException;
 import tools.jackson.databind.ObjectMapper;
 
 @ExtendWith(MockitoExtension.class)
-@DisplayName("BacktestHistoryUtils 이력 저장")
-class BacktestHistoryUtilsTest {
+@DisplayName("BacktestHistoryRecorder 이력 저장")
+class BacktestHistoryRecorderTest {
 
   @Mock
   private BacktestHistoryRepository repository;
@@ -58,7 +58,7 @@ class BacktestHistoryUtilsTest {
   @Test
   @DisplayName("환율을 하나도 주지 않으면 auto 로, 요청은 JSON 으로 남긴다")
   void autoFx() {
-    new BacktestHistoryUtils(repository, objectMapper).saveBacktestHistory("user-1", BacktestType.COMPARISON, request(null, null));
+    new BacktestHistoryRecorder(repository, objectMapper).saveBacktestHistory("user-1", BacktestType.COMPARISON, request(null, null));
 
     BacktestHistory history = saved();
     assertThat(history.getUserId()).isEqualTo("user-1");
@@ -70,7 +70,7 @@ class BacktestHistoryUtilsTest {
   @Test
   @DisplayName("이력 주인이 비어 있으면 저장하지 않는다")
   void noOwner() {
-    BacktestHistoryUtils utils = new BacktestHistoryUtils(repository, objectMapper);
+    BacktestHistoryRecorder utils = new BacktestHistoryRecorder(repository, objectMapper);
 
     utils.saveBacktestHistory(null, BacktestType.COMPARISON, request(null, null));
     utils.saveBacktestHistory(" ", BacktestType.COMPARISON, request(null, null));
@@ -81,7 +81,7 @@ class BacktestHistoryUtilsTest {
   @Test
   @DisplayName("매수 환율이나 현재 환율 중 하나라도 주면 manual")
   void manualFx() {
-    BacktestHistoryUtils utils = new BacktestHistoryUtils(repository, objectMapper);
+    BacktestHistoryRecorder utils = new BacktestHistoryRecorder(repository, objectMapper);
 
     utils.saveBacktestHistory("user-1", BacktestType.COMPARISON, request(null, new BigDecimal("1350")));
 
@@ -94,7 +94,7 @@ class BacktestHistoryUtilsTest {
     ObjectMapper broken = mock(ObjectMapper.class);
     given(broken.writeValueAsString(any())).willThrow(new JacksonException("boom") {});
 
-    assertThatCode(() -> new BacktestHistoryUtils(repository, broken)
+    assertThatCode(() -> new BacktestHistoryRecorder(repository, broken)
       .saveBacktestHistory("user-1", BacktestType.COMPARISON, request(null, null))).doesNotThrowAnyException();
     verify(repository, never()).save(any());
   }
@@ -106,7 +106,7 @@ class BacktestHistoryUtilsTest {
     given(broken.writeValueAsString(any())).willReturn("{}");
     given(broken.valueToTree(any())).willThrow(new IllegalArgumentException("tree"));
 
-    new BacktestHistoryUtils(repository, broken).saveBacktestHistory("user-1", BacktestType.COMPARISON, request(BigDecimal.ONE, null));
+    new BacktestHistoryRecorder(repository, broken).saveBacktestHistory("user-1", BacktestType.COMPARISON, request(BigDecimal.ONE, null));
 
     assertThat(saved().getFxRateMode()).isEqualTo("auto");
   }
@@ -116,7 +116,7 @@ class BacktestHistoryUtilsTest {
   void repositoryFailure() {
     given(repository.save(any())).willThrow(new IllegalStateException("db down"));
 
-    assertThatCode(() -> new BacktestHistoryUtils(repository, objectMapper)
+    assertThatCode(() -> new BacktestHistoryRecorder(repository, objectMapper)
       .saveBacktestHistory("user-1", BacktestType.COMPARISON, request(null, null))).doesNotThrowAnyException();
   }
 
@@ -136,7 +136,7 @@ class BacktestHistoryUtilsTest {
   @MethodSource("modes")
   @DisplayName("요청 종류로 정한 백테스트 모드를 함께 남긴다")
   void savesMode(Object request, BacktestMode mode) {
-    new BacktestHistoryUtils(repository, objectMapper).saveBacktestHistory("user-1", BacktestType.STRATEGY_SIMULATION, request);
+    new BacktestHistoryRecorder(repository, objectMapper).saveBacktestHistory("user-1", BacktestType.STRATEGY_SIMULATION, request);
 
     assertThat(saved().getBacktestMode()).isEqualTo(mode);
   }

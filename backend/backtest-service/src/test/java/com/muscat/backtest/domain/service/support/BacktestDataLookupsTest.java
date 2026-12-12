@@ -29,8 +29,8 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 @ExtendWith(MockitoExtension.class)
-@DisplayName("BacktestDataUtils 시세 · 환율 · 배당 조회")
-class BacktestDataUtilsTest {
+@DisplayName("BacktestDataLookups 시세 · 환율 · 배당 조회")
+class BacktestDataLookupsTest {
 
   private static final String SYMBOL = "AAPL";
   private static final LocalDate PAST = LocalDate.of(2024, 3, 4);
@@ -60,7 +60,7 @@ class BacktestDataUtilsTest {
       given(client.getCurrentPrice(SYMBOL)).willReturn(null, current("100", false));
 
       for (int i = 0; i < 2; i++) {
-        assertThatThrownBy(() -> BacktestDataUtils.getCurrentPrice(client, SYMBOL))
+        assertThatThrownBy(() -> BacktestDataLookups.getCurrentPrice(client, SYMBOL))
           .isInstanceOf(BacktestException.class)
           .extracting("code")
           .isEqualTo(BacktestResponse.STOCK_DATA_NOT_FOUND);
@@ -72,7 +72,7 @@ class BacktestDataUtilsTest {
     void priceAtToday() {
       given(client.getCurrentPrice(SYMBOL)).willReturn(current("230", true));
 
-      assertThat(BacktestDataUtils.getPriceAt(client, SYMBOL, TODAY, TODAY).currentPrice()).isEqualByComparingTo("230");
+      assertThat(BacktestDataLookups.getPriceAt(client, SYMBOL, TODAY, TODAY).currentPrice()).isEqualByComparingTo("230");
       verify(client, never()).getOHLCPrice(anyString(), anyString());
     }
 
@@ -81,7 +81,7 @@ class BacktestDataUtilsTest {
     void priceAtPast() {
       given(client.getOHLCPrice(SYMBOL, PAST.toString())).willReturn(ohlc(PAST, "150", true));
 
-      StockPriceDto price = BacktestDataUtils.getPriceAt(client, SYMBOL, PAST, TODAY);
+      StockPriceDto price = BacktestDataLookups.getPriceAt(client, SYMBOL, PAST, TODAY);
 
       assertThat(price.currentPrice()).isEqualByComparingTo("150");
       assertThat(price.date()).isEqualTo(PAST);
@@ -99,8 +99,8 @@ class BacktestDataUtilsTest {
       given(client.getFxRate(PAST.toString())).willReturn(new FxRateDto(PAST, new BigDecimal("1330")));
       given(client.getLatestFxRate()).willReturn(new FxRateDto(TODAY, new BigDecimal("1380")));
 
-      assertThat(BacktestDataUtils.getFxRateAt(client, PAST, TODAY).rate()).isEqualByComparingTo("1330");
-      assertThat(BacktestDataUtils.getFxRateAt(client, TODAY, TODAY).rate()).isEqualByComparingTo("1380");
+      assertThat(BacktestDataLookups.getFxRateAt(client, PAST, TODAY).rate()).isEqualByComparingTo("1330");
+      assertThat(BacktestDataLookups.getFxRateAt(client, TODAY, TODAY).rate()).isEqualByComparingTo("1380");
     }
 
     @Test
@@ -109,7 +109,7 @@ class BacktestDataUtilsTest {
       given(client.getFxRate(PAST.toString())).willReturn(null);
       given(client.defaultFxRate()).willReturn(DEFAULT_FX);
 
-      FxRateDto rate = BacktestDataUtils.getHistoricalFxRate(client, PAST);
+      FxRateDto rate = BacktestDataLookups.getHistoricalFxRate(client, PAST);
 
       assertThat(rate.rate()).isEqualByComparingTo(DEFAULT_FX);
       assertThat(rate.date()).isEqualTo(PAST);
@@ -122,7 +122,7 @@ class BacktestDataUtilsTest {
       given(client.getLatestFxRate()).willReturn(null);
       given(client.defaultFxRate()).willReturn(DEFAULT_FX);
 
-      FxRateDto rate = BacktestDataUtils.getCurrentFxRate(client, TODAY);
+      FxRateDto rate = BacktestDataLookups.getCurrentFxRate(client, TODAY);
 
       assertThat(rate.rate()).isEqualByComparingTo(DEFAULT_FX);
       assertThat(rate.date()).isEqualTo(TODAY);
@@ -136,7 +136,7 @@ class BacktestDataUtilsTest {
         .willReturn(Map.of("2024-03-04", new BigDecimal("1340")));
       given(client.defaultFxRate()).willReturn(DEFAULT_FX);
 
-      FxRates rates = BacktestDataUtils.getBulkFxRates(client, List.of(PAST, PAST.plusDays(1)));
+      FxRates rates = BacktestDataLookups.getBulkFxRates(client, List.of(PAST, PAST.plusDays(1)));
 
       assertThat(rates.get(PAST)).isEqualByComparingTo("1340");
       assertThat(rates.get(PAST.plusDays(1))).isEqualByComparingTo(DEFAULT_FX);
@@ -149,7 +149,7 @@ class BacktestDataUtilsTest {
       given(client.getBulkFxRates(List.of("2024-03-04", "2024-03-05"))).willReturn(Map.of());
       given(client.defaultFxRate()).willReturn(DEFAULT_FX);
 
-      FxRates rates = BacktestDataUtils.buildDailyFxRateMap(client, PAST, PAST.plusDays(1));
+      FxRates rates = BacktestDataLookups.buildDailyFxRateMap(client, PAST, PAST.plusDays(1));
 
       assertThat(rates.rates()).hasSize(2).allSatisfy((date, rate) -> assertThat(rate).isEqualByComparingTo(DEFAULT_FX));
       assertThat(rates.defaulted()).containsExactlyInAnyOrder(PAST, PAST.plusDays(1));
@@ -166,7 +166,7 @@ class BacktestDataUtilsTest {
       given(client.getDividendHistory(SYMBOL, "2024-01-01", "2024-12-31")).willReturn(List.of(
         new DividendDto(SYMBOL, LocalDate.of(2024, 2, 9), LocalDate.of(2024, 2, 15), null, new BigDecimal("0.24"), "USD", "yahoo")));
 
-      DividendHistoryDto history = BacktestDataUtils.getDividendHistory(client, SYMBOL, LocalDate.of(2024, 1, 1),
+      DividendHistoryDto history = BacktestDataLookups.getDividendHistory(client, SYMBOL, LocalDate.of(2024, 1, 1),
         LocalDate.of(2024, 12, 31));
 
       assertThat(history.getSymbol()).isEqualTo(SYMBOL);
@@ -181,7 +181,7 @@ class BacktestDataUtilsTest {
     void emptyDividends() {
       given(client.getDividendHistory(anyString(), anyString(), anyString())).willReturn(List.of());
 
-      DividendHistoryDto history = BacktestDataUtils.getDividendHistory(client, SYMBOL, PAST, PAST.plusDays(30));
+      DividendHistoryDto history = BacktestDataLookups.getDividendHistory(client, SYMBOL, PAST, PAST.plusDays(30));
 
       assertThat(history.getSymbol()).isEqualTo(SYMBOL);
       assertThat(history.getDividends()).isEmpty();
@@ -193,7 +193,7 @@ class BacktestDataUtilsTest {
     void unavailableDividends() {
       given(client.getDividendHistory(anyString(), anyString(), anyString())).willReturn(null);
 
-      DividendHistoryDto history = BacktestDataUtils.getDividendHistory(client, SYMBOL, PAST, PAST.plusDays(30));
+      DividendHistoryDto history = BacktestDataLookups.getDividendHistory(client, SYMBOL, PAST, PAST.plusDays(30));
 
       assertThat(history.getSymbol()).isEqualTo(SYMBOL);
       assertThat(history.getDividends()).isEmpty();
@@ -206,7 +206,7 @@ class BacktestDataUtilsTest {
       given(client.getOHLCPriceRange(SYMBOL, "2024-03-04", "2024-03-06")).willReturn(List.of(
         ohlc(PAST, "100", true), ohlc(PAST, "101", true), ohlc(PAST.plusDays(1), "102", false), ohlc(PAST.plusDays(2), "103", true)));
 
-      Map<LocalDate, OHLCPriceDto> map = BacktestDataUtils.buildPriceMap(client, SYMBOL, PAST, PAST.plusDays(2));
+      Map<LocalDate, OHLCPriceDto> map = BacktestDataLookups.buildPriceMap(client, SYMBOL, PAST, PAST.plusDays(2));
 
       assertThat(map).containsOnlyKeys(PAST, PAST.plusDays(2));
       assertThat(map.get(PAST).closePrice()).isEqualByComparingTo("101");

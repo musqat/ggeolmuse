@@ -2,7 +2,7 @@ package com.muscat.backtest.domain.engine;
 
 import com.muscat.backtest.common.constants.BacktestConstants;
 import com.muscat.backtest.common.util.PriceLookup;
-import com.muscat.backtest.domain.calculation.BacktestCalculationUtils;
+import com.muscat.backtest.domain.calculation.BacktestCalculations;
 import com.muscat.backtest.domain.dto.market.DividendHistoryDto;
 import com.muscat.backtest.domain.dto.response.PurchaseDayReturn;
 import com.muscat.commonlib.dto.OHLCPriceDto;
@@ -60,14 +60,14 @@ public final class PurchaseDayReturns {
         if (!Decimals.isPositive(amount) || exPrice == null) {
           continue;
         }
-        shares = shares.add(BacktestCalculationUtils.afterDividendTax(amount, in.taxRate(), true)
+        shares = shares.add(BacktestCalculations.afterDividendTax(amount, in.taxRate(), true)
           .divide(exPrice, 8, RoundingMode.HALF_UP));
       }
     } else {
-      BigDecimal total = BacktestCalculationUtils.calculateTotalDividends(
+      BigDecimal total = BacktestCalculations.calculateTotalDividends(
         in.dividendHistory(), shares, date, in.valuationDate());
       if (Decimals.isPositive(total)) {
-        cashDividendUsd = BacktestCalculationUtils.afterDividendTax(total, in.taxRate(), false);
+        cashDividendUsd = BacktestCalculations.afterDividendTax(total, in.taxRate(), false);
       }
     }
 
@@ -89,7 +89,7 @@ public final class PurchaseDayReturns {
     }
     return in.dividendHistory().getDividends().stream()
       .filter(d -> d.getExDate() != null)
-      .filter(d -> BacktestCalculationUtils.receivesDividend(date, d.getExDate()) && !d.getExDate().isAfter(in.valuationDate()))
+      .filter(d -> BacktestCalculations.receivesDividend(date, d.getExDate()) && !d.getExDate().isAfter(in.valuationDate()))
       .sorted(Comparator.comparing(DividendHistoryDto.DividendPayment::getExDate))
       .toList();
   }
