@@ -44,3 +44,15 @@ func TestRedisClientsHaveTimeouts(t *testing.T) {
 		t.Fatal("Redis 를 쓰는 서비스를 찾지 못함")
 	}
 }
+
+// Redis 를 쓰지 않는 서비스의 Redis · 캐시 스타터 금지
+func TestRedisStarterOnlyWhereRedisIsUsed(t *testing.T) {
+	for _, module := range []string{"trade-service"} {
+		pom := readRepoFile(t, filepath.Join("backend", module, "pom.xml"))
+		for _, starter := range []string{"spring-boot-starter-data-redis", "spring-boot-starter-cache", "testcontainers-redis"} {
+			if strings.Contains(pom, starter) {
+				t.Errorf("%s 가 쓰지 않는 %s 를 둠", module, starter)
+			}
+		}
+	}
+}
