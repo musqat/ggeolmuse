@@ -1,9 +1,7 @@
 package com.muscat.trade;
 
-import com.muscat.commonlib.config.KeycloakProperties;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
-import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.cloud.openfeign.EnableFeignClients;
 import org.springframework.context.annotation.ComponentScan;
 import org.springframework.scheduling.annotation.EnableScheduling;
@@ -11,7 +9,6 @@ import org.springframework.scheduling.annotation.EnableScheduling;
 @SpringBootApplication
 @EnableScheduling
 @EnableFeignClients
-@EnableConfigurationProperties({KeycloakProperties.class})
 @ComponentScan(basePackages = {"com.muscat.trade", "com.muscat.commonlib"})
 public class TradeApplication {
 

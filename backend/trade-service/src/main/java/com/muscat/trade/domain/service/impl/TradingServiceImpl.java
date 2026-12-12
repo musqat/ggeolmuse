@@ -36,7 +36,6 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
-import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.ApplicationEventPublisher;
@@ -121,7 +120,7 @@ public class TradingServiceImpl implements TradingService {
       .getContent();
     return trades.stream()
       .map(TradeResponseDto::from)
-      .collect(Collectors.toList());
+      .toList();
   }
 
   @Override
@@ -130,7 +129,7 @@ public class TradingServiceImpl implements TradingService {
     List<Trade> trades = tradeRepository.findByUserIdAndSymbolOrderByExecutedAtDesc(userId, symbol);
     return trades.stream()
       .map(TradeResponseDto::from)
-      .collect(Collectors.toList());
+      .toList();
   }
 
   @Override
