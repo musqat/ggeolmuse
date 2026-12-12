@@ -3,10 +3,12 @@ package com.muscat.backtest.domain.engine;
 import com.muscat.backtest.common.constants.BacktestConstants.CapitalGains;
 import com.muscat.backtest.common.constants.BacktestConstants.Money;
 import com.muscat.backtest.common.constants.BacktestConstants.TransactionTrigger;
+import com.muscat.backtest.common.enums.type.PeriodEnd;
 import com.muscat.backtest.common.util.PriceLookup;
 import com.muscat.backtest.common.util.Settlement;
 import com.muscat.backtest.domain.calculation.BacktestCalculationUtils;
 import com.muscat.backtest.domain.calculation.CapitalGainsTaxCalculator;
+import com.muscat.backtest.domain.dto.response.CapitalGainsTax;
 import com.muscat.backtest.domain.model.StrategyTransaction;
 import com.muscat.commonlib.dto.OHLCPriceDto;
 import java.math.BigDecimal;
@@ -21,6 +23,7 @@ import java.util.Map;
 import java.util.NavigableSet;
 import java.util.TreeMap;
 import java.util.TreeSet;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 
 // 연말 정리: 결제가 같은 해 안에 끝나는 마지막 거래일에 같은 해 실현 이익을 연 공제에 맞추도록 이익 난 보유분(공제 채우기)이나 손실 난 보유분(손실 상계)을 팔고 판 돈 전부로 같은 값에 다시 삼
@@ -60,6 +63,14 @@ public final class YearEndHarvest {
   public static boolean compares(Boolean capitalGainsTax, Boolean yearEndHarvest, LocalDate start,
                                  LocalDate valuationDate) {
     return enabled(capitalGainsTax, yearEndHarvest) && !start.plusYears(2).isAfter(valuationDate);
+  }
+
+  // 기간 끝에 한 번에 판 양도세와 연말 정리하고 판 양도세 비교
+  public static CapitalGainsTax.HarvestComparison comparison(PeriodEnd periodEnd, BigDecimal currentTax,
+                                                             Function<Boolean, BigDecimal> taxOf) {
+    BigDecimal sellAtEndTax = taxOf.apply(false);
+    BigDecimal harvestTax = PeriodEnd.sells(periodEnd) ? currentTax : taxOf.apply(true);
+    return CapitalGainsTax.HarvestComparison.of(sellAtEndTax, harvestTax);
   }
 
   // 쓸 수 있는 일봉 날짜로 본 연말 정리 날

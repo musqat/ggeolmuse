@@ -2,7 +2,6 @@ package com.muscat.backtest.domain.service.impl;
 
 import com.muscat.backtest.common.enums.response.BacktestResponse;
 import com.muscat.backtest.common.enums.type.BacktestType;
-import com.muscat.backtest.common.enums.type.PeriodEnd;
 import com.muscat.backtest.common.enums.type.StrategyType;
 import com.muscat.backtest.common.exception.BacktestException;
 import com.muscat.backtest.domain.calculation.ComparisonCalculationResult;
@@ -19,7 +18,6 @@ import com.muscat.backtest.domain.dto.request.SimulationRequest;
 import com.muscat.backtest.domain.dto.request.StrategyComparisonRequest;
 import com.muscat.backtest.domain.dto.request.StrategyRequest;
 import com.muscat.backtest.domain.dto.request.SymbolComparisonRequest;
-import com.muscat.backtest.domain.dto.response.CapitalGainsTax;
 import com.muscat.backtest.domain.dto.response.ComparisonResponse;
 import com.muscat.backtest.domain.dto.response.PortfolioResponse;
 import com.muscat.backtest.domain.dto.response.SimulationResponse;
@@ -113,13 +111,10 @@ public class BacktestAnalysisServiceImpl implements BacktestAnalysisService {
       response.endDate())) {
       return response;
     }
-    BigDecimal sellAtEndTax = portfolioTax(request.yearEndVariant(false));
-    BigDecimal harvestTax = PeriodEnd.sells(request.getPeriodEnd())
-      ? response.capitalGainsTax().totalTaxKrw()
-      : portfolioTax(request.yearEndVariant(true));
     return response.toBuilder()
-      .capitalGainsTax(response.capitalGainsTax().withHarvestComparison(
-        CapitalGainsTax.HarvestComparison.of(sellAtEndTax, harvestTax)))
+      .capitalGainsTax(response.capitalGainsTax().withHarvestComparison(YearEndHarvest.comparison(
+        request.getPeriodEnd(), response.capitalGainsTax().totalTaxKrw(),
+        harvest -> portfolioTax(request.yearEndVariant(harvest)))))
       .build();
   }
 
@@ -154,12 +149,9 @@ public class BacktestAnalysisServiceImpl implements BacktestAnalysisService {
       valuationDate)) {
       return;
     }
-    BigDecimal sellAtEndTax = execute(request.yearEndVariant(false)).getCapitalGainsTax().totalTaxKrw();
-    BigDecimal harvestTax = PeriodEnd.sells(request.getPeriodEnd())
-      ? result.getCapitalGainsTax().totalTaxKrw()
-      : execute(request.yearEndVariant(true)).getCapitalGainsTax().totalTaxKrw();
-    result.setCapitalGainsTax(result.getCapitalGainsTax().withHarvestComparison(
-      CapitalGainsTax.HarvestComparison.of(sellAtEndTax, harvestTax)));
+    result.setCapitalGainsTax(result.getCapitalGainsTax().withHarvestComparison(YearEndHarvest.comparison(
+      request.getPeriodEnd(), result.getCapitalGainsTax().totalTaxKrw(),
+      harvest -> execute(request.yearEndVariant(harvest)).getCapitalGainsTax().totalTaxKrw())));
   }
 
   // 여러 종목의 동일 기간 투자 성과를 비교 분석

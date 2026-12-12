@@ -11,7 +11,6 @@ import com.muscat.backtest.domain.dto.market.DividendDto;
 import com.muscat.backtest.domain.dto.market.DividendHistoryDto;
 import com.muscat.backtest.domain.dto.market.FxRateDto;
 import com.muscat.backtest.domain.dto.request.SimulationRequest;
-import com.muscat.backtest.domain.dto.response.CapitalGainsTax;
 import com.muscat.backtest.domain.dto.response.PurchaseDayReturn;
 import com.muscat.backtest.domain.dto.response.SimulationResponse;
 import com.muscat.backtest.domain.engine.PeriodEndSale;
@@ -98,12 +97,9 @@ public class TradingSimulationServiceImpl implements TradingSimulationService {
       request.valuationDate(LocalDate.now(clock)))) {
       return;
     }
-    BigDecimal sellAtEndTax = simulate(request.yearEndVariant(false)).getCapitalGainsTax().totalTaxKrw();
-    BigDecimal harvestTax = PeriodEnd.sells(request.getPeriodEnd())
-      ? response.getCapitalGainsTax().totalTaxKrw()
-      : simulate(request.yearEndVariant(true)).getCapitalGainsTax().totalTaxKrw();
-    response.setCapitalGainsTax(response.getCapitalGainsTax().withHarvestComparison(
-      CapitalGainsTax.HarvestComparison.of(sellAtEndTax, harvestTax)));
+    response.setCapitalGainsTax(response.getCapitalGainsTax().withHarvestComparison(YearEndHarvest.comparison(
+      request.getPeriodEnd(), response.getCapitalGainsTax().totalTaxKrw(),
+      harvest -> simulate(request.yearEndVariant(harvest)).getCapitalGainsTax().totalTaxKrw())));
   }
 
   // 시뮬레이션 입력 컨텍스트 구성 (매수가·환율·평가일 시세·배당이력 조회)
