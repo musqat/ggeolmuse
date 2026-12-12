@@ -16,11 +16,11 @@ import java.util.stream.Collectors;
 import lombok.extern.slf4j.Slf4j;
 import org.jspecify.annotations.Nullable;
 
-// 백테스팅 계산 관련 유틸리티 클래스
+// BacktestCalculations: 주식 수 · 평균 단가 · 배당 · 수수료 계산 정적 함수 모음
 @Slf4j
-public final class BacktestCalculationUtils {
+public final class BacktestCalculations {
 
-  private BacktestCalculationUtils() {
+  private BacktestCalculations() {
   }
 
   // 스케일 상수
@@ -46,16 +46,16 @@ public final class BacktestCalculationUtils {
   }
 
   // 평균 매수가(USD, 사들인 달러 합 ÷ 주식수)
-  public static BigDecimal calculateAveragePrice(BigDecimal totalUsdBought, BigDecimal totalShares) {
-    if (totalUsdBought == null || totalShares == null || Decimals.isZero(totalShares)) {
+  public static BigDecimal calculateAveragePrice(@Nullable BigDecimal totalUsdBought, BigDecimal totalShares) {
+    if (totalUsdBought == null || Decimals.isZero(totalShares)) {
       throw new BacktestException(BacktestResponse.AVERAGE_PRICE_CALCULATION_ERROR);
     }
     return totalUsdBought.divide(totalShares, 8, HALF_UP);
   }
 
   // 평균 환율(투자한 원화 합 ÷ 그 원화로 사들인 달러 합)
-  public static BigDecimal calculateAverageFxRate(BigDecimal totalInvested, BigDecimal totalUsdBought) {
-    if (!Decimals.isPositive(totalInvested)
+  public static BigDecimal calculateAverageFxRate(@Nullable BigDecimal totalInvested, BigDecimal totalUsdBought) {
+    if (totalInvested == null || totalInvested.signum() <= 0
       || !Decimals.isPositive(totalUsdBought)) {
       throw new BacktestException(BacktestResponse.FX_CONVERSION_ERROR);
     }
@@ -71,7 +71,7 @@ public final class BacktestCalculationUtils {
 
   // 리스트의 중간값
   public static BigDecimal calculateMedian(List<BigDecimal> values) {
-    if (values == null || values.isEmpty()) {
+    if (values.isEmpty()) {
       throw new BacktestException(BacktestResponse.RETURN_CALCULATION_ERROR);
     }
 
@@ -89,24 +89,9 @@ public final class BacktestCalculationUtils {
     }
   }
 
-  // BigDecimal 값을 지정된 스케일로 반올림
-  public static BigDecimal scaleValue(BigDecimal value, int scale) {
-    if (value == null) {
-      throw new BacktestException(BacktestResponse.DATA_PROCESSING_ERROR);
-    }
-
-    return value.setScale(scale, HALF_UP);
-  }
-
-
-  // 주식 수량을 표준 스케일(6)로 반올림
-  public static BigDecimal scaleShares(BigDecimal shares) {
-    return scaleValue(shares, SHARES_SCALE);
-  }
-
   // 총 투자 대비 평균 수익률
   public static BigDecimal calculateAverageReturn(List<BigDecimal> returnValues) {
-    if (returnValues == null || returnValues.isEmpty()) {
+    if (returnValues.isEmpty()) {
       throw new BacktestException(BacktestResponse.RETURN_CALCULATION_ERROR);
     }
 
@@ -125,23 +110,18 @@ public final class BacktestCalculationUtils {
   }
 
   // 배당락일 전에 산(실제 거래일 < 배당락일) 주식만 배당 대상(배당락일 당일 매수는 제외)
-  public static boolean receivesDividend(LocalDate tradeDate, LocalDate exDate) {
+  public static boolean receivesDividend(@Nullable LocalDate tradeDate, @Nullable LocalDate exDate) {
     return tradeDate != null && exDate != null && tradeDate.isBefore(exDate);
   }
 
   // 기간 총 배당금(USD), 배당일마다 거래로 센 보유 주식 수 기준
-  public static BigDecimal calculateTotalDividends(DividendHistoryDto dividendHistory,
+  public static BigDecimal calculateTotalDividends(@Nullable DividendHistoryDto dividendHistory,
                                                    List<StrategyTransaction> transactions,
                                                    LocalDate startDate, LocalDate endDate) {
 
     log.debug("배당금 계산 메서드 호출됨 (거래 목록 기반)");
 
-    if (dividendHistory == null || transactions == null || startDate == null || endDate == null) {
-      log.warn("배당금 계산 - NULL 파라미터");
-      return BigDecimal.ZERO;
-    }
-
-    if (dividendHistory.getDividends() == null || dividendHistory.getDividends().isEmpty()) {
+    if (dividendHistory == null || dividendHistory.getDividends() == null || dividendHistory.getDividends().isEmpty()) {
       log.debug("배당금 계산 - 배당 데이터 없음");
       return BigDecimal.ZERO;
     }
@@ -176,18 +156,14 @@ public final class BacktestCalculationUtils {
   }
 
   // 기간 총 배당금(USD), 고정 주식 수 기준(매수일이 배당락일인 배당은 제외)
-  public static BigDecimal calculateTotalDividends(DividendHistoryDto dividendHistory,
-                                                   BigDecimal shares,
+  public static BigDecimal calculateTotalDividends(@Nullable DividendHistoryDto dividendHistory,
+                                                   @Nullable BigDecimal shares,
                                                    LocalDate startDate, LocalDate endDate) {
 
     log.debug("배당금 계산 메서드 호출됨 (고정 주식수 기반)");
 
-    if (dividendHistory == null || shares == null || startDate == null || endDate == null) {
-      log.warn("배당금 계산 - NULL 파라미터");
-      return BigDecimal.ZERO;
-    }
-
-    if (dividendHistory.getDividends() == null || dividendHistory.getDividends().isEmpty()) {
+    if (dividendHistory == null || shares == null || dividendHistory.getDividends() == null
+      || dividendHistory.getDividends().isEmpty()) {
       log.debug("배당금 계산 - 배당 데이터 없음");
       return BigDecimal.ZERO;
     }
@@ -210,9 +186,8 @@ public final class BacktestCalculationUtils {
 
   // 연간 배당 수익률을 계산합니다 (%)
   public static BigDecimal calculateDividendYield(BigDecimal totalDividends, BigDecimal shares,
-                                                  BigDecimal currentPrice) {
-    if (totalDividends == null || shares == null || currentPrice == null ||
-      Decimals.isZero(shares) || Decimals.isZero(currentPrice)) {
+                                                  @Nullable BigDecimal currentPrice) {
+    if (currentPrice == null || Decimals.isZero(shares) || Decimals.isZero(currentPrice)) {
       return BigDecimal.ZERO;
     }
 
@@ -223,9 +198,9 @@ public final class BacktestCalculationUtils {
   }
 
   // 매수 한 번의 수수료(USD, 투자금 KRW 를 받은 환율로 바꾼 달러 × 수수료율)
-  public static BigDecimal calculatePurchaseFee(BigDecimal investmentAmount, BigDecimal fxRate,
-                                                BigDecimal feeRate) {
-    if (!Decimals.isPositive(feeRate)) {
+  public static BigDecimal calculatePurchaseFee(BigDecimal investmentAmount, @Nullable BigDecimal fxRate,
+                                                @Nullable BigDecimal feeRate) {
+    if (feeRate == null || feeRate.signum() <= 0) {
       return BigDecimal.ZERO;
     }
     if (fxRate == null || Decimals.isZero(fxRate)) {
@@ -247,9 +222,9 @@ public final class BacktestCalculationUtils {
   }
 
   // 수수료를 고려한 소수점 주식수 계산 (fractional shares)
-  public static BigDecimal calculateSharesWithFee(BigDecimal usdAmount, BigDecimal stockPrice,
-                                                  BigDecimal feeRate) {
-    if (usdAmount == null || stockPrice == null || feeRate == null) {
+  public static BigDecimal calculateSharesWithFee(@Nullable BigDecimal usdAmount, BigDecimal stockPrice,
+                                                  @Nullable BigDecimal feeRate) {
+    if (usdAmount == null || feeRate == null) {
       throw new BacktestException(BacktestResponse.SHARES_CALCULATION_ERROR);
     }
     if (Decimals.isZero(stockPrice)) {
@@ -277,7 +252,7 @@ public final class BacktestCalculationUtils {
   }
 
   // 매매수수료 계산 (USD)
-  public static BigDecimal calculateTradingFee(BigDecimal usdAmount, BigDecimal feeRate) {
+  public static BigDecimal calculateTradingFee(@Nullable BigDecimal usdAmount, @Nullable BigDecimal feeRate) {
     if (usdAmount == null || feeRate == null) {
       return BigDecimal.ZERO;
     }
@@ -285,9 +260,9 @@ public final class BacktestCalculationUtils {
   }
 
   // 실제 사용된 총 비용 계산 (주식구매비 + 수수료)
-  public static BigDecimal calculateTotalCost(BigDecimal shares, BigDecimal stockPrice,
-                                              BigDecimal tradingFee) {
-    if (shares == null || stockPrice == null) {
+  public static BigDecimal calculateTotalCost(@Nullable BigDecimal shares, BigDecimal stockPrice,
+                                              @Nullable BigDecimal tradingFee) {
+    if (shares == null) {
       throw new BacktestException(BacktestResponse.TRADING_FEE_CALCULATION_ERROR);
     }
 
@@ -297,8 +272,8 @@ public final class BacktestCalculationUtils {
   }
 
   // 매수 후 잔액 계산 (USD)
-  public static BigDecimal calculateRemainingCash(BigDecimal initialAmount, BigDecimal totalCost) {
-    if (initialAmount == null || totalCost == null) {
+  public static BigDecimal calculateRemainingCash(@Nullable BigDecimal initialAmount, BigDecimal totalCost) {
+    if (initialAmount == null) {
       throw new BacktestException(BacktestResponse.REMAINING_CASH_CALCULATION_ERROR);
     }
 

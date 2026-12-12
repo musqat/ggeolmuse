@@ -20,7 +20,7 @@ import com.muscat.backtest.common.enums.type.SkipReason;
 import com.muscat.backtest.common.enums.type.StrategyType;
 import com.muscat.backtest.common.enums.type.TaxSale;
 import com.muscat.backtest.common.exception.BacktestException;
-import com.muscat.backtest.domain.calculation.BacktestCalculationUtils;
+import com.muscat.backtest.domain.calculation.BacktestCalculations;
 import com.muscat.backtest.domain.calculation.StrategyCalculationResult;
 import com.muscat.backtest.domain.dto.market.FxRateDto;
 import com.muscat.backtest.domain.dto.request.ConditionalStrategyRequest;
@@ -674,7 +674,7 @@ class ConditionalPurchaseStrategyTest {
 
       // 회당 130만원 · 기본 환율 1350 · 매수가 90
       assertThat(executed().getFirst().getShares()).isEqualByComparingTo(
-        BacktestCalculationUtils.calculateShares(new BigDecimal("1300000"), new BigDecimal("1350"), new BigDecimal("90")));
+        BacktestCalculations.calculateShares(new BigDecimal("1300000"), new BigDecimal("1350"), new BigDecimal("90")));
     }
 
     @Test

@@ -17,8 +17,8 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 
-@DisplayName("BacktestCalculationUtils 단위 테스트")
-class BacktestCalculationUtilsTest {
+@DisplayName("BacktestCalculations 단위 테스트")
+class BacktestCalculationsTest {
 
   @Nested
   @DisplayName("주식 수량 계산 테스트")
@@ -33,7 +33,7 @@ class BacktestCalculationUtilsTest {
       BigDecimal stockPrice = new BigDecimal("100"); // $100 per share
 
       // when
-      BigDecimal shares = BacktestCalculationUtils.calculateShares(investmentAmount, fxRate,
+      BigDecimal shares = BacktestCalculations.calculateShares(investmentAmount, fxRate,
         stockPrice);
 
       // then - 1,300,000 / 1,300 / 100 = 10 shares
@@ -45,7 +45,7 @@ class BacktestCalculationUtilsTest {
     void calculateShares_ZeroFxRate_ThrowsException() {
       // when & then
       assertThatThrownBy(() ->
-        BacktestCalculationUtils.calculateShares(new BigDecimal("1300000"), BigDecimal.ZERO,
+        BacktestCalculations.calculateShares(new BigDecimal("1300000"), BigDecimal.ZERO,
           new BigDecimal("100")))
         .isInstanceOf(BacktestException.class)
         .extracting("code")
@@ -57,7 +57,7 @@ class BacktestCalculationUtilsTest {
     void calculateShares_ZeroStockPrice_ThrowsException() {
       // when & then
       assertThatThrownBy(() ->
-        BacktestCalculationUtils.calculateShares(new BigDecimal("1300000"), new BigDecimal("1300"),
+        BacktestCalculations.calculateShares(new BigDecimal("1300000"), new BigDecimal("1300"),
           BigDecimal.ZERO))
         .isInstanceOf(BacktestException.class)
         .extracting("code")
@@ -78,7 +78,7 @@ class BacktestCalculationUtilsTest {
       BigDecimal totalShares = new BigDecimal("20");
 
       // when
-      BigDecimal avgPrice = BacktestCalculationUtils.calculateAveragePrice(totalUsdBought, totalShares);
+      BigDecimal avgPrice = BacktestCalculations.calculateAveragePrice(totalUsdBought, totalShares);
 
       // then - 2,000 / 20 = 100
       assertThat(avgPrice).isEqualByComparingTo(new BigDecimal("100.00000000"));
@@ -89,7 +89,7 @@ class BacktestCalculationUtilsTest {
     void calculateAveragePrice_ZeroShares_ThrowsException() {
       // when & then
       assertThatThrownBy(() ->
-        BacktestCalculationUtils.calculateAveragePrice(new BigDecimal("2000"), BigDecimal.ZERO))
+        BacktestCalculations.calculateAveragePrice(new BigDecimal("2000"), BigDecimal.ZERO))
         .isInstanceOf(BacktestException.class)
         .extracting("code").isEqualTo(BacktestResponse.AVERAGE_PRICE_CALCULATION_ERROR);
     }
@@ -108,8 +108,8 @@ class BacktestCalculationUtilsTest {
         StrategyTransaction.builder().kind(TransactionKind.BUY).amount(new BigDecimal("1000000"))
           .fxRate(new BigDecimal("1500")).build());
 
-      BigDecimal totalUsd = BacktestCalculationUtils.totalUsdBought(buys);
-      BigDecimal avgRate = BacktestCalculationUtils.calculateAverageFxRate(new BigDecimal("2000000"), totalUsd);
+      BigDecimal totalUsd = BacktestCalculations.totalUsdBought(buys);
+      BigDecimal avgRate = BacktestCalculations.calculateAverageFxRate(new BigDecimal("2000000"), totalUsd);
 
       // 1,000 + 666.66666667 달러, 2,000,000 ÷ 1,666.66666667 = 1200 (투자금 가중 1250 이 아님)
       assertThat(totalUsd).isEqualByComparingTo("1666.66666667");
@@ -121,7 +121,7 @@ class BacktestCalculationUtilsTest {
     void calculateAverageFxRate_InvalidInvested_ThrowsException() {
       // when & then
       assertThatThrownBy(() ->
-        BacktestCalculationUtils.calculateAverageFxRate(BigDecimal.ZERO, new BigDecimal("4000")))
+        BacktestCalculations.calculateAverageFxRate(BigDecimal.ZERO, new BigDecimal("4000")))
         .isInstanceOf(BacktestException.class)
         .extracting("code").isEqualTo(BacktestResponse.FX_CONVERSION_ERROR);
     }
@@ -144,7 +144,7 @@ class BacktestCalculationUtilsTest {
       );
 
       // when
-      BigDecimal median = BacktestCalculationUtils.calculateMedian(values);
+      BigDecimal median = BacktestCalculations.calculateMedian(values);
 
       // then - 중간값은 5
       assertThat(median).isEqualByComparingTo(new BigDecimal("5"));
@@ -162,7 +162,7 @@ class BacktestCalculationUtilsTest {
       );
 
       // when
-      BigDecimal median = BacktestCalculationUtils.calculateMedian(values);
+      BigDecimal median = BacktestCalculations.calculateMedian(values);
 
       // then - 중간값은 (3 + 5) / 2 = 4
       assertThat(median).isEqualByComparingTo(new BigDecimal("4.00"));
@@ -173,55 +173,9 @@ class BacktestCalculationUtilsTest {
     void calculateMedian_EmptyList_ThrowsException() {
       // when & then
       assertThatThrownBy(() ->
-        BacktestCalculationUtils.calculateMedian(Collections.emptyList()))
+        BacktestCalculations.calculateMedian(Collections.emptyList()))
         .isInstanceOf(BacktestException.class)
         .extracting("code").isEqualTo(BacktestResponse.RETURN_CALCULATION_ERROR);
-    }
-  }
-
-  @Nested
-  @DisplayName("값 스케일 조정 테스트")
-  class ScaleValueTests {
-
-    @Test
-    @DisplayName("지정된 스케일로 반올림")
-    void scaleValue_Success() {
-      // given
-      BigDecimal value = new BigDecimal("123.456789");
-
-      // when
-      BigDecimal scaled = BacktestCalculationUtils.scaleValue(value, 2);
-
-      // then
-      assertThat(scaled).isEqualByComparingTo(new BigDecimal("123.46"));
-    }
-
-    @Test
-    @DisplayName("null 값인 경우 예외 발생")
-    void scaleValue_Null_ThrowsException() {
-      // when & then
-      assertThatThrownBy(() ->
-        BacktestCalculationUtils.scaleValue(null, 2))
-        .isInstanceOf(BacktestException.class)
-        .extracting("code").isEqualTo(BacktestResponse.DATA_PROCESSING_ERROR);
-    }
-  }
-
-  @Nested
-  @DisplayName("주식 수량 스케일 테스트")
-  class ScaleSharesTests {
-
-    @Test
-    @DisplayName("주식 수량을 표준 스케일(6)로 반올림")
-    void scaleShares_Success() {
-      // given
-      BigDecimal shares = new BigDecimal("10.123456789");
-
-      // when
-      BigDecimal scaled = BacktestCalculationUtils.scaleShares(shares);
-
-      // then - 6자리까지만
-      assertThat(scaled).isEqualByComparingTo(new BigDecimal("10.123457"));
     }
   }
 
@@ -240,7 +194,7 @@ class BacktestCalculationUtilsTest {
       );
 
       // when
-      BigDecimal avgReturn = BacktestCalculationUtils.calculateAverageReturn(returns);
+      BigDecimal avgReturn = BacktestCalculations.calculateAverageReturn(returns);
 
       // then - (10 + 20 + 30) / 3 = 20
       assertThat(avgReturn).isEqualByComparingTo(new BigDecimal("20.00"));
@@ -251,7 +205,7 @@ class BacktestCalculationUtilsTest {
     void calculateAverageReturn_EmptyList_ThrowsException() {
       // when & then
       assertThatThrownBy(() ->
-        BacktestCalculationUtils.calculateAverageReturn(Collections.emptyList()))
+        BacktestCalculations.calculateAverageReturn(Collections.emptyList()))
         .isInstanceOf(BacktestException.class)
         .extracting("code").isEqualTo(BacktestResponse.RETURN_CALCULATION_ERROR);
     }
@@ -285,7 +239,7 @@ class BacktestCalculationUtilsTest {
       LocalDate endDate = LocalDate.of(2024, 12, 31);
 
       // when
-      BigDecimal totalDividends = BacktestCalculationUtils.calculateTotalDividends(
+      BigDecimal totalDividends = BacktestCalculations.calculateTotalDividends(
         history, shares, startDate, endDate);
 
       // then - 0.50 * 100 * 3 quarters = $150
@@ -300,7 +254,7 @@ class BacktestCalculationUtilsTest {
       history.setDividends(Collections.emptyList());
 
       // when
-      BigDecimal totalDividends = BacktestCalculationUtils.calculateTotalDividends(
+      BigDecimal totalDividends = BacktestCalculations.calculateTotalDividends(
         history, new BigDecimal("100"),
         LocalDate.of(2024, 1, 1), LocalDate.of(2024, 12, 31));
 
@@ -312,7 +266,7 @@ class BacktestCalculationUtilsTest {
     @DisplayName("null 파라미터인 경우 0 반환")
     void calculateTotalDividends_NullParams_ReturnsZero() {
       // when
-      BigDecimal totalDividends = BacktestCalculationUtils.calculateTotalDividends(
+      BigDecimal totalDividends = BacktestCalculations.calculateTotalDividends(
         null, new BigDecimal("100"),
         LocalDate.of(2024, 1, 1), LocalDate.of(2024, 12, 31));
 
@@ -344,18 +298,18 @@ class BacktestCalculationUtilsTest {
     @Test
     @DisplayName("배당락일 전날 매수만 받고, 당일 · 이후 매수와 빈 날짜는 못 받는다")
     void receivesDividend() {
-      assertThat(BacktestCalculationUtils.receivesDividend(exDate.minusDays(1), exDate)).isTrue();
-      assertThat(BacktestCalculationUtils.receivesDividend(exDate, exDate)).isFalse();
-      assertThat(BacktestCalculationUtils.receivesDividend(exDate.plusDays(1), exDate)).isFalse();
-      assertThat(BacktestCalculationUtils.receivesDividend(null, exDate)).isFalse();
+      assertThat(BacktestCalculations.receivesDividend(exDate.minusDays(1), exDate)).isTrue();
+      assertThat(BacktestCalculations.receivesDividend(exDate, exDate)).isFalse();
+      assertThat(BacktestCalculations.receivesDividend(exDate.plusDays(1), exDate)).isFalse();
+      assertThat(BacktestCalculations.receivesDividend(null, exDate)).isFalse();
     }
 
     @Test
     @DisplayName("단순 매수: 매수일이 배당락일이면 배당에서 빠짐")
     void fixedShares_PurchaseOnExDate_Excluded() {
-      assertThat(BacktestCalculationUtils.calculateTotalDividends(history(), new BigDecimal("100"), exDate, exDate.plusMonths(3)))
+      assertThat(BacktestCalculations.calculateTotalDividends(history(), new BigDecimal("100"), exDate, exDate.plusMonths(3)))
         .isEqualByComparingTo("0");
-      assertThat(BacktestCalculationUtils.calculateTotalDividends(history(), new BigDecimal("100"), exDate.minusDays(1), exDate.plusMonths(3)))
+      assertThat(BacktestCalculations.calculateTotalDividends(history(), new BigDecimal("100"), exDate.minusDays(1), exDate.plusMonths(3)))
         .isEqualByComparingTo("50.00");
     }
 
@@ -365,9 +319,9 @@ class BacktestCalculationUtilsTest {
       var plannedSaturdayBoughtMonday = buy(exDate.minusDays(2), exDate);
       var boughtFriday = buy(exDate.minusDays(3), exDate.minusDays(3));
 
-      assertThat(BacktestCalculationUtils.calculateTotalDividends(history(), List.of(plannedSaturdayBoughtMonday),
+      assertThat(BacktestCalculations.calculateTotalDividends(history(), List.of(plannedSaturdayBoughtMonday),
         exDate.minusDays(2), exDate.plusMonths(3))).isEqualByComparingTo("0");
-      assertThat(BacktestCalculationUtils.calculateTotalDividends(history(), List.of(plannedSaturdayBoughtMonday, boughtFriday),
+      assertThat(BacktestCalculations.calculateTotalDividends(history(), List.of(plannedSaturdayBoughtMonday, boughtFriday),
         exDate.minusDays(3), exDate.plusMonths(3))).isEqualByComparingTo("5.00");
     }
   }
@@ -385,7 +339,7 @@ class BacktestCalculationUtilsTest {
       BigDecimal currentPrice = new BigDecimal("50"); // $50 per share
 
       // when
-      BigDecimal yield = BacktestCalculationUtils.calculateDividendYield(totalDividends, shares,
+      BigDecimal yield = BacktestCalculations.calculateDividendYield(totalDividends, shares,
         currentPrice);
 
       // then - 200 / (100 * 50) * 100 = 4%
@@ -396,7 +350,7 @@ class BacktestCalculationUtilsTest {
     @DisplayName("주식수가 0인 경우 0 반환")
     void calculateDividendYield_ZeroShares_ReturnsZero() {
       // when
-      BigDecimal yield = BacktestCalculationUtils.calculateDividendYield(
+      BigDecimal yield = BacktestCalculations.calculateDividendYield(
         new BigDecimal("200"), BigDecimal.ZERO, new BigDecimal("50"));
 
       // then
@@ -417,7 +371,7 @@ class BacktestCalculationUtilsTest {
       BigDecimal feeRate = new BigDecimal("0.01"); // 1% fee
 
       // when
-      BigDecimal shares = BacktestCalculationUtils.calculateSharesWithFee(usdAmount, stockPrice,
+      BigDecimal shares = BacktestCalculations.calculateSharesWithFee(usdAmount, stockPrice,
         feeRate);
 
       // then - (1000 - 10) / 100 = 9.9 shares
@@ -429,7 +383,7 @@ class BacktestCalculationUtilsTest {
     void calculateSharesWithFee_ZeroPrice_ThrowsException() {
       // when & then
       assertThatThrownBy(() ->
-        BacktestCalculationUtils.calculateSharesWithFee(
+        BacktestCalculations.calculateSharesWithFee(
           new BigDecimal("1000"), BigDecimal.ZERO, new BigDecimal("0.01")))
         .isInstanceOf(BacktestException.class);
     }
@@ -447,7 +401,7 @@ class BacktestCalculationUtilsTest {
       BigDecimal feeRate = new BigDecimal("0.01"); // 1%
 
       // when
-      BigDecimal fee = BacktestCalculationUtils.calculateTradingFee(usdAmount, feeRate);
+      BigDecimal fee = BacktestCalculations.calculateTradingFee(usdAmount, feeRate);
 
       // then - 1000 * 0.01 = 10
       assertThat(fee).isEqualByComparingTo(new BigDecimal("10.00"));
@@ -457,7 +411,7 @@ class BacktestCalculationUtilsTest {
     @DisplayName("null 파라미터인 경우 0 반환")
     void calculateTradingFee_NullParams_ReturnsZero() {
       // when
-      BigDecimal fee = BacktestCalculationUtils.calculateTradingFee(null, new BigDecimal("0.01"));
+      BigDecimal fee = BacktestCalculations.calculateTradingFee(null, new BigDecimal("0.01"));
 
       // then
       assertThat(fee).isEqualByComparingTo(BigDecimal.ZERO);
@@ -477,7 +431,7 @@ class BacktestCalculationUtilsTest {
       BigDecimal tradingFee = new BigDecimal("10");
 
       // when
-      BigDecimal totalCost = BacktestCalculationUtils.calculateTotalCost(shares, stockPrice,
+      BigDecimal totalCost = BacktestCalculations.calculateTotalCost(shares, stockPrice,
         tradingFee);
 
       // then - (10 * 100) + 10 = 1010
@@ -492,7 +446,7 @@ class BacktestCalculationUtilsTest {
       BigDecimal stockPrice = new BigDecimal("100");
 
       // when
-      BigDecimal totalCost = BacktestCalculationUtils.calculateTotalCost(shares, stockPrice, null);
+      BigDecimal totalCost = BacktestCalculations.calculateTotalCost(shares, stockPrice, null);
 
       // then - 10 * 100 = 1000
       assertThat(totalCost).isEqualByComparingTo(new BigDecimal("1000.00"));
@@ -503,7 +457,7 @@ class BacktestCalculationUtilsTest {
     void calculateTotalCost_NullParams_ThrowsException() {
       // when & then
       assertThatThrownBy(() ->
-        BacktestCalculationUtils.calculateTotalCost(null, new BigDecimal("100"),
+        BacktestCalculations.calculateTotalCost(null, new BigDecimal("100"),
           new BigDecimal("10")))
         .isInstanceOf(BacktestException.class);
     }
@@ -521,7 +475,7 @@ class BacktestCalculationUtilsTest {
       BigDecimal totalCost = new BigDecimal("1010");
 
       // when
-      BigDecimal remaining = BacktestCalculationUtils.calculateRemainingCash(initialAmount,
+      BigDecimal remaining = BacktestCalculations.calculateRemainingCash(initialAmount,
         totalCost);
 
       // then - 10000 - 1010 = 8990
@@ -533,7 +487,7 @@ class BacktestCalculationUtilsTest {
     void calculateRemainingCash_NullParams_ThrowsException() {
       // when & then
       assertThatThrownBy(() ->
-        BacktestCalculationUtils.calculateRemainingCash(null, new BigDecimal("1010")))
+        BacktestCalculations.calculateRemainingCash(null, new BigDecimal("1010")))
         .isInstanceOf(BacktestException.class);
     }
   }
@@ -545,7 +499,7 @@ class BacktestCalculationUtilsTest {
     @Test
     @DisplayName("투자금을 환율로 바꾼 달러에 수수료율을 곱한다")
     void calculatePurchaseFee() {
-      assertThat(BacktestCalculationUtils.calculatePurchaseFee(
+      assertThat(BacktestCalculations.calculatePurchaseFee(
         new BigDecimal("1300000"), new BigDecimal("1300"), new BigDecimal("0.01")))
         .isEqualByComparingTo("10.00");
     }
@@ -553,11 +507,11 @@ class BacktestCalculationUtilsTest {
     @Test
     @DisplayName("환율이 0 이거나 없으면 환율 변환 오류")
     void calculatePurchaseFee_NoFxRate() {
-      assertThatThrownBy(() -> BacktestCalculationUtils.calculatePurchaseFee(
+      assertThatThrownBy(() -> BacktestCalculations.calculatePurchaseFee(
         new BigDecimal("1300000"), BigDecimal.ZERO, new BigDecimal("0.01")))
         .isInstanceOf(BacktestException.class)
         .extracting("code").isEqualTo(BacktestResponse.FX_CONVERSION_ERROR);
-      assertThatThrownBy(() -> BacktestCalculationUtils.calculatePurchaseFee(
+      assertThatThrownBy(() -> BacktestCalculations.calculatePurchaseFee(
         new BigDecimal("1300000"), null, new BigDecimal("0.01")))
         .isInstanceOf(BacktestException.class)
         .extracting("code").isEqualTo(BacktestResponse.FX_CONVERSION_ERROR);
@@ -566,9 +520,9 @@ class BacktestCalculationUtilsTest {
     @Test
     @DisplayName("수수료율이 없거나 0 이면 0")
     void calculatePurchaseFee_NoRate() {
-      assertThat(BacktestCalculationUtils.calculatePurchaseFee(
+      assertThat(BacktestCalculations.calculatePurchaseFee(
         new BigDecimal("1300000"), new BigDecimal("1300"), null)).isEqualByComparingTo("0");
-      assertThat(BacktestCalculationUtils.calculatePurchaseFee(
+      assertThat(BacktestCalculations.calculatePurchaseFee(
         new BigDecimal("1300000"), new BigDecimal("1300"), BigDecimal.ZERO))
         .isEqualByComparingTo("0");
     }
@@ -576,7 +530,7 @@ class BacktestCalculationUtilsTest {
     @Test
     @DisplayName("수수료를 뺀 달러로 주식 수를 센다")
     void calculateSharesAfterFee() {
-      assertThat(BacktestCalculationUtils.calculateSharesAfterFee(
+      assertThat(BacktestCalculations.calculateSharesAfterFee(
         new BigDecimal("1300000"), new BigDecimal("1300"), new BigDecimal("100"),
         new BigDecimal("10.00")))
         .isEqualByComparingTo("9.9");
@@ -589,9 +543,9 @@ class BacktestCalculationUtilsTest {
       BigDecimal fxRate = new BigDecimal("1337.77");
       BigDecimal price = new BigDecimal("187.31");
 
-      assertThat(BacktestCalculationUtils.calculateSharesAfterFee(amount, fxRate, price,
+      assertThat(BacktestCalculations.calculateSharesAfterFee(amount, fxRate, price,
         BigDecimal.ZERO))
-        .isEqualTo(BacktestCalculationUtils.calculateShares(amount, fxRate, price));
+        .isEqualTo(BacktestCalculations.calculateShares(amount, fxRate, price));
     }
   }
 
@@ -602,10 +556,10 @@ class BacktestCalculationUtilsTest {
     @Test
     @DisplayName("평균 단가 · 평균 환율은 null 을 받지 않는다")
     void rejectsNull() {
-      assertThatThrownBy(() -> BacktestCalculationUtils.calculateAveragePrice(null, BigDecimal.ONE))
+      assertThatThrownBy(() -> BacktestCalculations.calculateAveragePrice(null, BigDecimal.ONE))
         .isInstanceOf(BacktestException.class)
         .extracting("code").isEqualTo(BacktestResponse.AVERAGE_PRICE_CALCULATION_ERROR);
-      assertThatThrownBy(() -> BacktestCalculationUtils.calculateAverageFxRate(null, BigDecimal.ONE))
+      assertThatThrownBy(() -> BacktestCalculations.calculateAverageFxRate(null, BigDecimal.ONE))
         .isInstanceOf(BacktestException.class)
         .extracting("code").isEqualTo(BacktestResponse.FX_CONVERSION_ERROR);
     }
@@ -615,22 +569,22 @@ class BacktestCalculationUtilsTest {
     void totalDividendsNullIsZero() {
       List<StrategyTransaction> none = List.of();
 
-      assertThat(BacktestCalculationUtils.calculateTotalDividends(null, none, LocalDate.of(2024, 1, 1), LocalDate.of(2024, 12, 31)))
+      assertThat(BacktestCalculations.calculateTotalDividends(null, none, LocalDate.of(2024, 1, 1), LocalDate.of(2024, 12, 31)))
         .isEqualByComparingTo("0");
     }
 
     @Test
     @DisplayName("수수료 반영 주식 수: null 은 계산 오류, 수수료가 투자금 이상이거나 너무 적어 한 조각도 못 사면 투자금 부족")
     void sharesWithFeeBoundaries() {
-      assertThatThrownBy(() -> BacktestCalculationUtils.calculateSharesWithFee(null, BigDecimal.TEN, BigDecimal.ZERO))
+      assertThatThrownBy(() -> BacktestCalculations.calculateSharesWithFee(null, BigDecimal.TEN, BigDecimal.ZERO))
         .isInstanceOf(BacktestException.class)
         .extracting("code")
         .isEqualTo(BacktestResponse.SHARES_CALCULATION_ERROR);
-      assertThatThrownBy(() -> BacktestCalculationUtils.calculateSharesWithFee(new BigDecimal("100"), BigDecimal.TEN, BigDecimal.ONE))
+      assertThatThrownBy(() -> BacktestCalculations.calculateSharesWithFee(new BigDecimal("100"), BigDecimal.TEN, BigDecimal.ONE))
         .isInstanceOf(BacktestException.class)
         .extracting("code")
         .isEqualTo(BacktestResponse.INSUFFICIENT_INVESTMENT);
-      assertThatThrownBy(() -> BacktestCalculationUtils.calculateSharesWithFee(new BigDecimal("0.000001"), new BigDecimal("1000"), BigDecimal.ZERO))
+      assertThatThrownBy(() -> BacktestCalculations.calculateSharesWithFee(new BigDecimal("0.000001"), new BigDecimal("1000"), BigDecimal.ZERO))
         .isInstanceOf(BacktestException.class)
         .extracting("code")
         .isEqualTo(BacktestResponse.INSUFFICIENT_INVESTMENT);
@@ -665,13 +619,13 @@ class BacktestCalculationUtilsTest {
       List<StrategyTransaction> txs = List.of(StrategyTransaction.builder().kind(TransactionKind.BUY).date(start).actualDate(start)
         .shares(BigDecimal.TEN).amount(BigDecimal.ONE).fxRate(BigDecimal.ONE).build());
 
-      assertThat(BacktestCalculationUtils.calculateTotalDividends(mixed(), txs, start, end)).isEqualByComparingTo("10");
+      assertThat(BacktestCalculations.calculateTotalDividends(mixed(), txs, start, end)).isEqualByComparingTo("10");
     }
 
     @Test
     @DisplayName("고정 주식 수 기준도 같은 배당만 센다")
     void byFixedShares() {
-      assertThat(BacktestCalculationUtils.calculateTotalDividends(mixed(), BigDecimal.TEN, start, end)).isEqualByComparingTo("10");
+      assertThat(BacktestCalculations.calculateTotalDividends(mixed(), BigDecimal.TEN, start, end)).isEqualByComparingTo("10");
     }
 
     @Test
@@ -683,25 +637,25 @@ class BacktestCalculationUtilsTest {
       List<StrategyTransaction> none = List.of();
 
       for (DividendHistoryDto history : List.of(nullList, empty)) {
-        assertThat(BacktestCalculationUtils.calculateTotalDividends(history, none, start, end)).isEqualByComparingTo("0");
-        assertThat(BacktestCalculationUtils.calculateTotalDividends(history, BigDecimal.TEN, start, end)).isEqualByComparingTo("0");
+        assertThat(BacktestCalculations.calculateTotalDividends(history, none, start, end)).isEqualByComparingTo("0");
+        assertThat(BacktestCalculations.calculateTotalDividends(history, BigDecimal.TEN, start, end)).isEqualByComparingTo("0");
       }
-      assertThat(BacktestCalculationUtils.calculateTotalDividends(mixed(), (BigDecimal) null, start, end)).isEqualByComparingTo("0");
+      assertThat(BacktestCalculations.calculateTotalDividends(mixed(), (BigDecimal) null, start, end)).isEqualByComparingTo("0");
     }
 
     @Test
     @DisplayName("배당 수익률은 주식 수나 현재가가 0 이거나 없으면 0")
     void dividendYieldGuards() {
-      assertThat(BacktestCalculationUtils.calculateDividendYield(BigDecimal.TEN, BigDecimal.ZERO, BigDecimal.TEN)).isEqualByComparingTo("0");
-      assertThat(BacktestCalculationUtils.calculateDividendYield(BigDecimal.TEN, BigDecimal.TEN, BigDecimal.ZERO)).isEqualByComparingTo("0");
-      assertThat(BacktestCalculationUtils.calculateDividendYield(BigDecimal.TEN, BigDecimal.TEN, null)).isEqualByComparingTo("0");
+      assertThat(BacktestCalculations.calculateDividendYield(BigDecimal.TEN, BigDecimal.ZERO, BigDecimal.TEN)).isEqualByComparingTo("0");
+      assertThat(BacktestCalculations.calculateDividendYield(BigDecimal.TEN, BigDecimal.TEN, BigDecimal.ZERO)).isEqualByComparingTo("0");
+      assertThat(BacktestCalculations.calculateDividendYield(BigDecimal.TEN, BigDecimal.TEN, null)).isEqualByComparingTo("0");
     }
 
     @Test
     @DisplayName("거래일이나 권리락일이 없으면 배당을 받지 않는다")
     void receivesDividendNulls() {
-      assertThat(BacktestCalculationUtils.receivesDividend(null, end)).isFalse();
-      assertThat(BacktestCalculationUtils.receivesDividend(start, null)).isFalse();
+      assertThat(BacktestCalculations.receivesDividend(null, end)).isFalse();
+      assertThat(BacktestCalculations.receivesDividend(start, null)).isFalse();
     }
   }
 
@@ -711,9 +665,9 @@ class BacktestCalculationUtilsTest {
     BigDecimal gross = new BigDecimal("10.37");
     BigDecimal rate = new BigDecimal("0.15");
 
-    assertThat(BacktestCalculationUtils.afterDividendTax(gross, null, true)).isEqualByComparingTo("10.37");
-    assertThat(BacktestCalculationUtils.afterDividendTax(gross, BigDecimal.ZERO, false)).isEqualByComparingTo("10.37");
-    assertThat(BacktestCalculationUtils.afterDividendTax(gross, rate, true)).isEqualByComparingTo("8.81");
-    assertThat(BacktestCalculationUtils.afterDividendTax(gross, rate, false)).isEqualByComparingTo("8.8145");
+    assertThat(BacktestCalculations.afterDividendTax(gross, null, true)).isEqualByComparingTo("10.37");
+    assertThat(BacktestCalculations.afterDividendTax(gross, BigDecimal.ZERO, false)).isEqualByComparingTo("10.37");
+    assertThat(BacktestCalculations.afterDividendTax(gross, rate, true)).isEqualByComparingTo("8.81");
+    assertThat(BacktestCalculations.afterDividendTax(gross, rate, false)).isEqualByComparingTo("8.8145");
   }
 }

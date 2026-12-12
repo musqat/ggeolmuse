@@ -12,8 +12,8 @@ public record RoundPurchase(BigDecimal shares, BigDecimal feeUsd, BigDecimal cos
   // 원화 금액만큼 삼(수수료를 뺀 달러로 소수 주)
   public static RoundPurchase byAmount(BigDecimal amountKrw, BigDecimal priceUsd, BigDecimal fxRate,
                                        BigDecimal feeRate) {
-    BigDecimal fee = BacktestCalculationUtils.calculatePurchaseFee(amountKrw, fxRate, feeRate);
-    BigDecimal shares = BacktestCalculationUtils.calculateSharesAfterFee(amountKrw, fxRate, priceUsd, fee);
+    BigDecimal fee = BacktestCalculations.calculatePurchaseFee(amountKrw, fxRate, feeRate);
+    BigDecimal shares = BacktestCalculations.calculateSharesAfterFee(amountKrw, fxRate, priceUsd, fee);
     return new RoundPurchase(shares, fee, amountKrw.divide(fxRate, 8, RoundingMode.HALF_UP), amountKrw);
   }
 

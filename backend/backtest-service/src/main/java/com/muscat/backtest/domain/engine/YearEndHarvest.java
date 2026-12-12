@@ -3,10 +3,12 @@ package com.muscat.backtest.domain.engine;
 import com.muscat.backtest.common.constants.BacktestConstants.CapitalGains;
 import com.muscat.backtest.common.constants.BacktestConstants.Money;
 import com.muscat.backtest.common.constants.BacktestConstants.TransactionTrigger;
+import com.muscat.backtest.common.enums.type.PeriodEnd;
 import com.muscat.backtest.common.util.PriceLookup;
 import com.muscat.backtest.common.util.Settlement;
-import com.muscat.backtest.domain.calculation.BacktestCalculationUtils;
+import com.muscat.backtest.domain.calculation.BacktestCalculations;
 import com.muscat.backtest.domain.calculation.CapitalGainsTaxCalculator;
+import com.muscat.backtest.domain.dto.response.CapitalGainsTax;
 import com.muscat.backtest.domain.model.StrategyTransaction;
 import com.muscat.commonlib.dto.OHLCPriceDto;
 import java.math.BigDecimal;
@@ -21,6 +23,7 @@ import java.util.Map;
 import java.util.NavigableSet;
 import java.util.TreeMap;
 import java.util.TreeSet;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 
 // 연말 정리: 결제가 같은 해 안에 끝나는 마지막 거래일에 같은 해 실현 이익을 연 공제에 맞추도록 이익 난 보유분(공제 채우기)이나 손실 난 보유분(손실 상계)을 팔고 판 돈 전부로 같은 값에 다시 삼
@@ -60,6 +63,14 @@ public final class YearEndHarvest {
   public static boolean compares(Boolean capitalGainsTax, Boolean yearEndHarvest, LocalDate start,
                                  LocalDate valuationDate) {
     return enabled(capitalGainsTax, yearEndHarvest) && !start.plusYears(2).isAfter(valuationDate);
+  }
+
+  // 기간 끝에 한 번에 판 양도세와 연말 정리하고 판 양도세 비교
+  public static CapitalGainsTax.HarvestComparison comparison(PeriodEnd periodEnd, BigDecimal currentTax,
+                                                             Function<Boolean, BigDecimal> taxOf) {
+    BigDecimal sellAtEndTax = taxOf.apply(false);
+    BigDecimal harvestTax = PeriodEnd.sells(periodEnd) ? currentTax : taxOf.apply(true);
+    return CapitalGainsTax.HarvestComparison.of(sellAtEndTax, harvestTax);
   }
 
   // 쓸 수 있는 일봉 날짜로 본 연말 정리 날
@@ -145,7 +156,7 @@ public final class YearEndHarvest {
   // 정한 주식을 판 거래의 원화 실현 이익(판 돈 × 환율 - 판 몫 원화 원가, 양도세 계산과 같은 반올림)
   private static BigDecimal realizedKrw(Holding holding, BigDecimal shares, BigDecimal feeRate, BigDecimal fxRate) {
     BigDecimal gross = shares.multiply(holding.price()).setScale(8, RoundingMode.HALF_UP);
-    BigDecimal proceeds = gross.subtract(BacktestCalculationUtils.calculateTradingFee(gross, feeRate));
+    BigDecimal proceeds = gross.subtract(BacktestCalculations.calculateTradingFee(gross, feeRate));
     BigDecimal soldCost = holding.costKrw().multiply(shares).divide(holding.shares(), 8, RoundingMode.HALF_UP);
     return proceeds.multiply(fxRate).subtract(soldCost);
   }
@@ -172,9 +183,9 @@ public final class YearEndHarvest {
       ? heldCostUsd
       : heldCostUsd.multiply(shares).divide(heldShares, Money.SHARES_SCALE, RoundingMode.HALF_UP);
     BigDecimal gross = shares.multiply(price).setScale(8, RoundingMode.HALF_UP);
-    BigDecimal sellFee = BacktestCalculationUtils.calculateTradingFee(gross, feeRate);
+    BigDecimal sellFee = BacktestCalculations.calculateTradingFee(gross, feeRate);
     BigDecimal proceeds = gross.subtract(sellFee);
-    BigDecimal buyFee = BacktestCalculationUtils.calculateTradingFee(proceeds, feeRate);
+    BigDecimal buyFee = BacktestCalculations.calculateTradingFee(proceeds, feeRate);
     StrategyTransaction saleTx = StrategyTransaction.harvestSale(order(date, price, fxRate,
         sale.gain() ? TransactionTrigger.HARVEST_GAIN_SELL : TransactionTrigger.HARVEST_LOSS_SELL),
       shares, sellFee, proceeds, proceeds.subtract(soldCost));

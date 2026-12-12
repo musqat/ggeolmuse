@@ -2,7 +2,6 @@ package com.muscat.backtest.domain.service.impl;
 
 import com.muscat.backtest.common.enums.response.BacktestResponse;
 import com.muscat.backtest.common.enums.type.BacktestType;
-import com.muscat.backtest.common.enums.type.PeriodEnd;
 import com.muscat.backtest.common.enums.type.StrategyType;
 import com.muscat.backtest.common.exception.BacktestException;
 import com.muscat.backtest.domain.calculation.ComparisonCalculationResult;
@@ -19,7 +18,6 @@ import com.muscat.backtest.domain.dto.request.SimulationRequest;
 import com.muscat.backtest.domain.dto.request.StrategyComparisonRequest;
 import com.muscat.backtest.domain.dto.request.StrategyRequest;
 import com.muscat.backtest.domain.dto.request.SymbolComparisonRequest;
-import com.muscat.backtest.domain.dto.response.CapitalGainsTax;
 import com.muscat.backtest.domain.dto.response.ComparisonResponse;
 import com.muscat.backtest.domain.dto.response.PortfolioResponse;
 import com.muscat.backtest.domain.dto.response.SimulationResponse;
@@ -32,7 +30,7 @@ import com.muscat.backtest.domain.model.ComparisonItem;
 import com.muscat.backtest.domain.model.StrategyParameter;
 import com.muscat.backtest.domain.service.BacktestAnalysisService;
 import com.muscat.backtest.domain.service.TradingSimulationService;
-import com.muscat.backtest.domain.service.support.BacktestHistoryUtils;
+import com.muscat.backtest.domain.service.support.BacktestHistoryRecorder;
 import com.muscat.backtest.domain.strategy.InvestmentStrategy;
 import com.muscat.backtest.domain.validation.BacktestRequestValidator;
 import com.muscat.backtest.domain.validation.PortfolioRequestValidator;
@@ -56,18 +54,18 @@ public class BacktestAnalysisServiceImpl implements BacktestAnalysisService {
   private final TradingSimulationService tradingSimulationService;
   private final Map<StrategyType, InvestmentStrategy> strategyMap;
   private final ResponseMapper responseMapper;
-  private final BacktestHistoryUtils backtestHistoryUtils;
+  private final BacktestHistoryRecorder backtestHistoryRecorder;
   private final PortfolioEngine portfolioEngine;
   private final Clock clock;
 
   public BacktestAnalysisServiceImpl(TradingSimulationService tradingSimulationService,
                                      List<InvestmentStrategy> strategies, ResponseMapper responseMapper,
-                                     BacktestHistoryUtils backtestHistoryUtils, PortfolioEngine portfolioEngine,
+                                     BacktestHistoryRecorder backtestHistoryRecorder, PortfolioEngine portfolioEngine,
                                      Clock clock) {
     this.tradingSimulationService = tradingSimulationService;
     this.clock = clock;
     this.responseMapper = responseMapper;
-    this.backtestHistoryUtils = backtestHistoryUtils;
+    this.backtestHistoryRecorder = backtestHistoryRecorder;
     this.portfolioEngine = portfolioEngine;
     this.strategyMap = strategies.stream()
       .collect(Collectors.toMap(InvestmentStrategy::getStrategyType, Function.identity()));
@@ -101,7 +99,7 @@ public class BacktestAnalysisServiceImpl implements BacktestAnalysisService {
     // 이동평균 · 밴드 줄의 빈 체결 시점을 정한 값으로(실행 뒤 저장하는 이력에도 그 값)
     request.setAssets(request.getAssets().stream().map(PortfolioAsset::withResolvedTiming).toList());
     PortfolioResponse response = compareYearEnd(request, PortfolioCalculator.of(request, portfolioEngine.run(request)));
-    backtestHistoryUtils.saveBacktestHistory(request.getUserId(), BacktestType.STRATEGY_SIMULATION, request);
+    backtestHistoryRecorder.saveBacktestHistory(request.getUserId(), BacktestType.STRATEGY_SIMULATION, request);
     log.info("포트폴리오 백테스팅 완료: {}개 종목, 수익률={}%, 실행시간={}ms", request.getAssets().size(),
       response.totalReturnPercent(), System.currentTimeMillis() - startTime);
     return response;
@@ -113,13 +111,10 @@ public class BacktestAnalysisServiceImpl implements BacktestAnalysisService {
       response.endDate())) {
       return response;
     }
-    BigDecimal sellAtEndTax = portfolioTax(request.yearEndVariant(false));
-    BigDecimal harvestTax = PeriodEnd.sells(request.getPeriodEnd())
-      ? response.capitalGainsTax().totalTaxKrw()
-      : portfolioTax(request.yearEndVariant(true));
     return response.toBuilder()
-      .capitalGainsTax(response.capitalGainsTax().withHarvestComparison(
-        CapitalGainsTax.HarvestComparison.of(sellAtEndTax, harvestTax)))
+      .capitalGainsTax(response.capitalGainsTax().withHarvestComparison(YearEndHarvest.comparison(
+        request.getPeriodEnd(), response.capitalGainsTax().totalTaxKrw(),
+        harvest -> portfolioTax(request.yearEndVariant(harvest)))))
       .build();
   }
 
@@ -135,7 +130,7 @@ public class BacktestAnalysisServiceImpl implements BacktestAnalysisService {
     try {
       StrategyResponse result = execute(request);
       compareYearEnd(request, result);
-      backtestHistoryUtils.saveBacktestHistory(request.getUserId(), BacktestType.STRATEGY_SIMULATION, request);
+      backtestHistoryRecorder.saveBacktestHistory(request.getUserId(), BacktestType.STRATEGY_SIMULATION, request);
       log.info("{} 전략 백테스팅 완료: 수익률={}%, 실행시간={}ms",
         label, result.getTotalReturnPercent(), System.currentTimeMillis() - startTime);
       return result;
@@ -154,12 +149,9 @@ public class BacktestAnalysisServiceImpl implements BacktestAnalysisService {
       valuationDate)) {
       return;
     }
-    BigDecimal sellAtEndTax = execute(request.yearEndVariant(false)).getCapitalGainsTax().totalTaxKrw();
-    BigDecimal harvestTax = PeriodEnd.sells(request.getPeriodEnd())
-      ? result.getCapitalGainsTax().totalTaxKrw()
-      : execute(request.yearEndVariant(true)).getCapitalGainsTax().totalTaxKrw();
-    result.setCapitalGainsTax(result.getCapitalGainsTax().withHarvestComparison(
-      CapitalGainsTax.HarvestComparison.of(sellAtEndTax, harvestTax)));
+    result.setCapitalGainsTax(result.getCapitalGainsTax().withHarvestComparison(YearEndHarvest.comparison(
+      request.getPeriodEnd(), result.getCapitalGainsTax().totalTaxKrw(),
+      harvest -> execute(request.yearEndVariant(harvest)).getCapitalGainsTax().totalTaxKrw())));
   }
 
   // 여러 종목의 동일 기간 투자 성과를 비교 분석
@@ -287,7 +279,7 @@ public class BacktestAnalysisServiceImpl implements BacktestAnalysisService {
     if (request.getUserId() == null) {
       return;
     }
-    backtestHistoryUtils.saveBacktestHistory(request.getUserId(), BacktestType.COMPARISON, request);
+    backtestHistoryRecorder.saveBacktestHistory(request.getUserId(), BacktestType.COMPARISON, request);
   }
 
 }

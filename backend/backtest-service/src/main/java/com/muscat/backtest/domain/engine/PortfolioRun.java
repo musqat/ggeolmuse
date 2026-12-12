@@ -12,7 +12,7 @@ import com.muscat.backtest.common.enums.type.TaxSale;
 import com.muscat.backtest.common.enums.type.TradeReason;
 import com.muscat.backtest.common.util.FxRates;
 import com.muscat.backtest.common.util.PriceLookup;
-import com.muscat.backtest.domain.calculation.BacktestCalculationUtils;
+import com.muscat.backtest.domain.calculation.BacktestCalculations;
 import com.muscat.backtest.domain.calculation.CapitalGainsTaxCalculator;
 import com.muscat.backtest.domain.dto.market.DividendHistoryDto.DividendPayment;
 import com.muscat.backtest.domain.dto.market.FxRateDto;
@@ -160,7 +160,7 @@ final class PortfolioRun {
           continue;
         }
         BigDecimal gross = payment.getAmount().multiply(held).setScale(2, RoundingMode.HALF_UP);
-        BigDecimal afterTax = BacktestCalculationUtils.afterDividendTax(gross, request.getDividendTaxRate(), true);
+        BigDecimal afterTax = BacktestCalculations.afterDividendTax(gross, request.getDividendTaxRate(), true);
         if (!Decimals.isPositive(afterTax)) {
           continue;
         }

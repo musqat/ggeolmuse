@@ -1,7 +1,7 @@
 package com.muscat.backtest.domain.engine;
 
 import com.muscat.backtest.common.constants.BacktestConstants;
-import com.muscat.backtest.domain.calculation.BacktestCalculationUtils;
+import com.muscat.backtest.domain.calculation.BacktestCalculations;
 import com.muscat.backtest.domain.dto.market.DividendHistoryDto;
 import com.muscat.backtest.domain.model.SimulationContext;
 import com.muscat.backtest.domain.model.StrategyTransaction;
@@ -44,7 +44,7 @@ final class SimulationDividends {
     // 배당락일이 매수 뒤 · 평가일까지인 배당을 배당락일 순서로
     var dividends = context.dividendHistory().getDividends().stream()
       .filter(d -> d.getExDate() != null)
-      .filter(d -> BacktestCalculationUtils.receivesDividend(purchaseDate, d.getExDate())
+      .filter(d -> BacktestCalculations.receivesDividend(purchaseDate, d.getExDate())
         && !d.getExDate().isAfter(context.valuationDate()))
       .sorted(Comparator.comparing(DividendHistoryDto.DividendPayment::getExDate))
       .toList();
@@ -61,7 +61,7 @@ final class SimulationDividends {
       }
       grossDividends = grossDividends.add(dividendAmount);
 
-      BigDecimal afterTaxDividend = BacktestCalculationUtils.afterDividendTax(dividendAmount, taxRate, true);
+      BigDecimal afterTaxDividend = BacktestCalculations.afterDividendTax(dividendAmount, taxRate, true);
       if (Decimals.isPositive(taxRate)) {
         log.info("배당 원천징수: {} - 배당금 ${} → 세후 ${} (세율 {}%)",
           dividend.getExDate(), dividendAmount, afterTaxDividend,
@@ -100,7 +100,7 @@ final class SimulationDividends {
       held = trail.harvestBefore(dividend.getExDate(), held, kept);
       BigDecimal gross = dividend.getAmount().multiply(held);
       grossDividends = grossDividends.add(gross);
-      kept = kept.add(BacktestCalculationUtils.afterDividendTax(gross, taxRate, false));
+      kept = kept.add(BacktestCalculations.afterDividendTax(gross, taxRate, false));
       trail.step(dividend.getExDate(), held, kept);
     }
     return new Result(held, kept, grossDividends, BigDecimal.ZERO, new ArrayList<>());
@@ -114,7 +114,7 @@ final class SimulationDividends {
     LocalDate purchaseDate = context.purchaseData().date();
     return context.dividendHistory().getDividends().stream()
       .filter(d -> d.getExDate() != null && d.getAmount() != null)
-      .filter(d -> BacktestCalculationUtils.receivesDividend(purchaseDate, d.getExDate())
+      .filter(d -> BacktestCalculations.receivesDividend(purchaseDate, d.getExDate())
         && !d.getExDate().isAfter(context.valuationDate()))
       .sorted(Comparator.comparing(DividendHistoryDto.DividendPayment::getExDate))
       .toList();

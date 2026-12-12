@@ -2,7 +2,7 @@ package com.muscat.backtest.domain.engine;
 
 import com.muscat.backtest.common.constants.BacktestConstants.TransactionTrigger;
 import com.muscat.backtest.common.util.PriceLookup;
-import com.muscat.backtest.domain.calculation.BacktestCalculationUtils;
+import com.muscat.backtest.domain.calculation.BacktestCalculations;
 import com.muscat.backtest.domain.model.StrategyTransaction;
 import com.muscat.commonlib.dto.OHLCPriceDto;
 import com.muscat.commonlib.util.Decimals;
@@ -33,7 +33,7 @@ public final class PeriodEndSale {
     LocalDate date = last.map(OHLCPriceDto::date).orElse(valuationDate);
     BigDecimal price = last.map(PriceLookup::effectiveClose).orElse(valuationPrice);
     BigDecimal gross = shares.multiply(price).setScale(8, RoundingMode.HALF_UP);
-    BigDecimal fee = BacktestCalculationUtils.calculateTradingFee(gross, feeRate);
+    BigDecimal fee = BacktestCalculations.calculateTradingFee(gross, feeRate);
     BigDecimal proceeds = gross.subtract(fee);
     return StrategyTransaction.sell(new StrategyTransaction.Order(null, null, date, date, price, fxRate, null,
       TransactionTrigger.PERIOD_END_SALE), shares, fee, proceeds, proceeds.subtract(costUsd));

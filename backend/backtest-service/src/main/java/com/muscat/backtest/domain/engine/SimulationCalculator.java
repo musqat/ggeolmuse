@@ -3,7 +3,7 @@ package com.muscat.backtest.domain.engine;
 import com.muscat.backtest.common.constants.BacktestConstants;
 import com.muscat.backtest.common.enums.type.PeriodEnd;
 import com.muscat.backtest.common.util.PriceLookup;
-import com.muscat.backtest.domain.calculation.BacktestCalculationUtils;
+import com.muscat.backtest.domain.calculation.BacktestCalculations;
 import com.muscat.backtest.domain.calculation.RoundPurchase;
 import com.muscat.backtest.domain.calculation.StrategyCalculator;
 import com.muscat.backtest.domain.dto.request.SimulationRequest;
@@ -68,13 +68,13 @@ public final class SimulationCalculator {
       ? dividends.gross()
       : dividends.gross().setScale(BacktestConstants.Money.SCALE, BacktestConstants.Money.ROUNDING_MODE);
 
-    BigDecimal dividendYield = BacktestCalculationUtils.calculateDividendYield(totalDividends, shares,
+    BigDecimal dividendYield = BacktestCalculations.calculateDividendYield(totalDividends, shares,
       currentPriceUsd);
 
     // 재투자를 끄면 세후 배당을 현금으로(켜면 이미 주식 수에 포함)
     BigDecimal cashDividendKrw = !reinvested && Decimals.isPositive(totalDividends)
       ? Amounts.convertUsdToKrw(
-      BacktestCalculationUtils.afterDividendTax(totalDividends, request.getDividendTaxRate(), false), currentFxRate)
+      BacktestCalculations.afterDividendTax(totalDividends, request.getDividendTaxRate(), false), currentFxRate)
       : BigDecimal.ZERO;
 
     // 기간 끝에 팔면 주식 0 · 판 돈은 남은 현금으로(환율은 평가일 환율)
@@ -127,11 +127,11 @@ public final class SimulationCalculator {
       return new Purchase(bought.amountKrw(), bought.costUsd(), bought.shares(), bought.feeUsd(), BigDecimal.ZERO);
     }
     BigDecimal usdAmount = Amounts.convertKrwToUsd(investmentKrw, fxRate);
-    BigDecimal boughtShares = BacktestCalculationUtils.calculateSharesWithFee(usdAmount, priceUsd, feeRate);
-    BigDecimal fee = BacktestCalculationUtils.calculateTradingFee(usdAmount, feeRate);
-    BigDecimal totalCost = BacktestCalculationUtils.calculateTotalCost(boughtShares, priceUsd, fee);
+    BigDecimal boughtShares = BacktestCalculations.calculateSharesWithFee(usdAmount, priceUsd, feeRate);
+    BigDecimal fee = BacktestCalculations.calculateTradingFee(usdAmount, feeRate);
+    BigDecimal totalCost = BacktestCalculations.calculateTotalCost(boughtShares, priceUsd, fee);
     return new Purchase(investmentKrw, usdAmount, boughtShares, fee,
-      BacktestCalculationUtils.calculateRemainingCash(usdAmount, totalCost));
+      BacktestCalculations.calculateRemainingCash(usdAmount, totalCost));
   }
 
   // 양도세와 연말 정리를 켜면 매수일 뒤 연말 정리 날, 아니면 null

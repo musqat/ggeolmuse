@@ -28,7 +28,7 @@ import com.muscat.backtest.domain.mapper.ResponseMapper;
 import com.muscat.backtest.domain.model.OptimalTiming;
 import com.muscat.backtest.domain.model.SimulationCalculationResult;
 import com.muscat.backtest.domain.port.MarketDataPort;
-import com.muscat.backtest.domain.service.support.BacktestHistoryUtils;
+import com.muscat.backtest.domain.service.support.BacktestHistoryRecorder;
 import com.muscat.commonlib.dto.OHLCPriceDto;
 import com.muscat.commonlib.dto.StockPriceDto;
 import java.math.BigDecimal;
@@ -62,7 +62,7 @@ class TradingSimulationServiceImplTest {
   private ResponseMapper responseMapper;
 
   @Mock
-  private BacktestHistoryUtils backtestHistoryUtils;
+  private BacktestHistoryRecorder backtestHistoryRecorder;
 
   private TradingSimulationServiceImpl tradingSimulationService;
 
@@ -73,7 +73,7 @@ class TradingSimulationServiceImplTest {
 
   @BeforeEach
   void setUp() {
-    tradingSimulationService = new TradingSimulationServiceImpl(marketDataPort, responseMapper, backtestHistoryUtils,
+    tradingSimulationService = new TradingSimulationServiceImpl(marketDataPort, responseMapper, backtestHistoryRecorder,
       Clock.systemDefaultZone());
     testSimulationRequest = SimulationRequest.builder().dividendTaxRate(BigDecimal.ZERO)
       .symbol(TEST_SYMBOL)
@@ -175,7 +175,7 @@ class TradingSimulationServiceImplTest {
         .extracting("code")
         .isEqualTo(BacktestResponse.INDEX_NOT_TRADABLE);
       verify(marketDataPort, never()).getOHLCPriceRange(anyString(), anyString(), anyString());
-      verify(backtestHistoryUtils, never()).saveBacktestHistory(any(), any(), any());
+      verify(backtestHistoryRecorder, never()).saveBacktestHistory(any(), any(), any());
     }
 
     @Test
@@ -212,7 +212,7 @@ class TradingSimulationServiceImplTest {
 
       // then
       assertThat(result).isNotNull();
-      verify(backtestHistoryUtils).saveBacktestHistory(TEST_USER_ID, BacktestType.COMPARISON,
+      verify(backtestHistoryRecorder).saveBacktestHistory(TEST_USER_ID, BacktestType.COMPARISON,
         testSimulationRequest);
     }
 
@@ -251,7 +251,7 @@ class TradingSimulationServiceImplTest {
       // then
       assertThat(result).isNotNull();
       assertThat(result).isEqualTo(expectedResponse);
-      verify(backtestHistoryUtils).saveBacktestHistory(TEST_USER_ID, BacktestType.COMPARISON,
+      verify(backtestHistoryRecorder).saveBacktestHistory(TEST_USER_ID, BacktestType.COMPARISON,
         testSimulationRequest);
       verify(marketDataPort, never()).getOHLCPrice(any(), any());
       verify(marketDataPort).getCurrentPrice(TEST_SYMBOL);
@@ -342,7 +342,7 @@ class TradingSimulationServiceImplTest {
 
       // then
       assertThat(result).isNotNull();
-      verify(backtestHistoryUtils, never()).saveBacktestHistory(any(), any(), any());
+      verify(backtestHistoryRecorder, never()).saveBacktestHistory(any(), any(), any());
     }
 
     @Test
@@ -429,7 +429,7 @@ class TradingSimulationServiceImplTest {
       // then
       assertThat(result).isNotNull();
       // userId가 null이므로 히스토리 저장 안 함
-      verify(backtestHistoryUtils, never()).saveBacktestHistory(any(), any(), any());
+      verify(backtestHistoryRecorder, never()).saveBacktestHistory(any(), any(), any());
     }
   }
 
@@ -612,7 +612,7 @@ class TradingSimulationServiceImplTest {
 
     @BeforeEach
     void setUpService() {
-      service = new TradingSimulationServiceImpl(marketDataPort, new ResponseMapper(), backtestHistoryUtils, Clock.systemDefaultZone());
+      service = new TradingSimulationServiceImpl(marketDataPort, new ResponseMapper(), backtestHistoryRecorder, Clock.systemDefaultZone());
     }
 
     private SimulationRequest request(LocalDate sale, boolean reinvest) {
@@ -836,7 +836,7 @@ class TradingSimulationServiceImplTest {
 
     @BeforeEach
     void setUpService() {
-      service = new TradingSimulationServiceImpl(marketDataPort, new ResponseMapper(), backtestHistoryUtils, Clock.systemDefaultZone());
+      service = new TradingSimulationServiceImpl(marketDataPort, new ResponseMapper(), backtestHistoryRecorder, Clock.systemDefaultZone());
     }
 
     private void stubPrice(String date, String close) {
@@ -913,7 +913,7 @@ class TradingSimulationServiceImplTest {
 
     @BeforeEach
     void setUpService() {
-      service = new TradingSimulationServiceImpl(marketDataPort, new ResponseMapper(), backtestHistoryUtils, Clock.systemDefaultZone());
+      service = new TradingSimulationServiceImpl(marketDataPort, new ResponseMapper(), backtestHistoryRecorder, Clock.systemDefaultZone());
     }
 
     // 130만원 · 환율 1300 · 매수가 100 → 10주, 매도일 평가가 150
@@ -1066,7 +1066,7 @@ class TradingSimulationServiceImplTest {
 
     @BeforeEach
     void setUpService() {
-      service = new TradingSimulationServiceImpl(marketDataPort, new ResponseMapper(), backtestHistoryUtils, Clock.systemDefaultZone());
+      service = new TradingSimulationServiceImpl(marketDataPort, new ResponseMapper(), backtestHistoryRecorder, Clock.systemDefaultZone());
       // 수동 환율 테스트는 시장 환율을 부르지 않음
       lenient().when(marketDataPort.getFxRate("2024-01-15")).thenReturn(new FxRateDto(purchaseDate, new BigDecimal("1300")));
       lenient().when(marketDataPort.getFxRate("2024-06-14")).thenReturn(new FxRateDto(saleDate, new BigDecimal("1300")));
@@ -1515,7 +1515,7 @@ class TradingSimulationServiceImplTest {
 
     @BeforeEach
     void setUpService() {
-      service = new TradingSimulationServiceImpl(marketDataPort, new ResponseMapper(), backtestHistoryUtils, Clock.systemDefaultZone());
+      service = new TradingSimulationServiceImpl(marketDataPort, new ResponseMapper(), backtestHistoryRecorder, Clock.systemDefaultZone());
       // 산 날 1300 · 평가일 1350, 그 사이 날은 기간 환율 1350(setUp), 테스트마다 바꿔 쓰는 준비라 lenient
       lenient().when(marketDataPort.getOHLCPriceRange(eq(TEST_SYMBOL), anyString(), anyString()))
         .thenReturn(List.of(

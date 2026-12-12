@@ -29,8 +29,8 @@ public class ComparisonCalculator {
       .map(ComparisonItem::getTotalReturnPercent)
       .toList();
 
-    BigDecimal averageReturn = BacktestCalculationUtils.calculateAverageReturn(returns);
-    BigDecimal medianReturn = BacktestCalculationUtils.calculateMedian(returns);
+    BigDecimal averageReturn = BacktestCalculations.calculateAverageReturn(returns);
+    BigDecimal medianReturn = BacktestCalculations.calculateMedian(returns);
 
     // 최고/최저 성과
     ComparisonItem bestPerformer = ranked.getFirst();

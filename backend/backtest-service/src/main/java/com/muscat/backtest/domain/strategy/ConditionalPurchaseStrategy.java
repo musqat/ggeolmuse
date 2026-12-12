@@ -20,7 +20,7 @@ import com.muscat.backtest.domain.mapper.ResponseMapper;
 import com.muscat.backtest.domain.model.SkippedRound;
 import com.muscat.backtest.domain.model.StrategyTransaction;
 import com.muscat.backtest.domain.port.MarketDataPort;
-import com.muscat.backtest.domain.service.support.BacktestDataUtils;
+import com.muscat.backtest.domain.service.support.BacktestDataLookups;
 import com.muscat.backtest.domain.validation.BacktestRequestValidator;
 import com.muscat.backtest.domain.validation.RoundLimit;
 import com.muscat.commonlib.dto.OHLCPriceDto;
@@ -196,7 +196,7 @@ public class ConditionalPurchaseStrategy implements InvestmentStrategy {
                                                             LocalDate actualEndDate) {
     // 기간 일봉을 한 번에 조회
     log.info("조건부 매수 전략 - Bulk 데이터 조회 시작: {} ~ {}", request.getStartDate(), actualEndDate);
-    java.util.Map<LocalDate, OHLCPriceDto> priceMap = BacktestDataUtils.buildPriceMap(
+    java.util.Map<LocalDate, OHLCPriceDto> priceMap = BacktestDataLookups.buildPriceMap(
       marketData, request.getSymbol(), request.getStartDate(), actualEndDate);
     if (priceMap.values().stream().noneMatch(PriceLookup::isUsable)) {
       throw new BacktestException(BacktestResponse.DATA_NOT_FOUND);
@@ -211,7 +211,7 @@ public class ConditionalPurchaseStrategy implements InvestmentStrategy {
       return FxRates.EMPTY;
     }
     LocalDate firstPrice = priceMap.keySet().stream().min(LocalDate::compareTo).orElse(actualEndDate);
-    FxRates fxRateMap = BacktestDataUtils.buildDailyFxRateMap(marketData, firstPrice, actualEndDate);
+    FxRates fxRateMap = BacktestDataLookups.buildDailyFxRateMap(marketData, firstPrice, actualEndDate);
     log.info("환율 데이터 조회 완료: {}개", fxRateMap.size());
     return fxRateMap;
   }
