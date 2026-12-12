@@ -242,7 +242,7 @@ services:
   backtestService:
     replicaCount: 2
     image:
-      tag: "3.1.4"
+      tag: "3.1.5"
     env:
       TZ: "Asia/Seoul"
     probes:
