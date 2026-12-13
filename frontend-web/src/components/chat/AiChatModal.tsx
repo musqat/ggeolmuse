@@ -347,7 +347,7 @@ const AiChatModal: React.FC<AiChatModalProps> = ({ onRequireLogin, onRunSettings
                 <li>투자 자문/권유가 아닙니다</li>
                 <li>실적·뉴스는 반영하지 않습니다</li>
                 <li>과거 데이터 기반이며 미래 수익을 보장하지 않습니다</li>
-                <li>대화 기록은 이 브라우저에만 임시 저장됩니다 (영구 저장 아님)</li>
+                <li>대화 기록은 이어 묻기를 위해 서버에 5시간, 이 브라우저에 최근 대화만 남습니다 (영구 저장 아님)</li>
               </ul>
             </div>
           ) : (

@@ -181,6 +181,14 @@ describe('AiChatModal', () => {
     expect(screen.getByRole('button', { name: '채팅 열기' })).toHaveFocus()
   })
 
+  it('대화 기록 안내가 서버 보관(5시간)과 브라우저 보관을 함께 알린다', async () => {
+    startConversation.mockResolvedValueOnce(started('AAPL', 'Apple Inc.'))
+    await openAndStart()
+
+    expect(await screen.findByText(/서버에 5시간/)).toBeInTheDocument()
+    expect(screen.queryByText(/이 브라우저에만/)).not.toBeInTheDocument()
+  })
+
   it('종목을 입력하면 대화를 시작하고 남은 횟수를 보인다', async () => {
     startConversation.mockResolvedValueOnce(started('AAPL', 'Apple Inc.'))
     await openAndStart()
