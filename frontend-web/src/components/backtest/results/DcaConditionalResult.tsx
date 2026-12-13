@@ -140,6 +140,7 @@ export const DcaConditionalResult: React.FC<DcaConditionalResultProps> = ({
         currency={currency}
         onCurrencyChange={setCurrency}
         timeWeighted
+        returnRateTestId="backtest-return-rate"
         extraCard={
           unused !== null && (
             <StatCard

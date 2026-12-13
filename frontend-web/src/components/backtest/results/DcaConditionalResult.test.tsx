@@ -107,6 +107,11 @@ describe('DcaConditionalResult', () => {
     expect(screen.getByText('차트 시작 2023-01-01')).toBeVisible()
   })
 
+  it('총 수익률 카드에 단순 매수 · 포트폴리오 결과와 같은 수익률 표시를 단다', () => {
+    render(<DcaConditionalResult result={result} {...props} kind="dca" />)
+    expect(screen.getByTestId('backtest-return-rate')).toHaveTextContent(/^[+-]?\d+\.\d{2}%$/)
+  })
+
   it('배당 기록을 받지 못했으면 배당 없이 계산한 종목 알림', () => {
     render(<DcaConditionalResult result={{ ...result, dividendUnavailableSymbols: ['AAPL'] }} {...props} />)
 
