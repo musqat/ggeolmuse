@@ -263,7 +263,7 @@ services:
   chatService:
     replicaCount: 2
     image:
-      tag: "3.3.6"
+      tag: "3.3.7"
     metrics:
       enabled: true
     probes:
