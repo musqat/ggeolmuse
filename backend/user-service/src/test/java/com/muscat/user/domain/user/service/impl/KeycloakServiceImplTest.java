@@ -29,6 +29,9 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
@@ -38,6 +41,7 @@ import org.springframework.test.web.client.MockRestServiceServer;
 import org.springframework.test.web.client.RequestMatcher;
 import org.springframework.web.client.RestClient;
 
+@ExtendWith(OutputCaptureExtension.class)
 @DisplayName("KeycloakService 단위 테스트")
 class KeycloakServiceImplTest {
 
@@ -539,6 +543,19 @@ class KeycloakServiceImplTest {
           .isInstanceOf(KeycloakException.class)
           .hasMessage(KeycloakResponse.API_ERROR.getMessage());
       }
+    }
+
+    @Test
+    @DisplayName("관리자 토큰 응답에 access_token 이 없으면 로그에 받은 칸 이름만 남기고 값은 남기지 않는다")
+    void adminToken_MissingAccessToken_LogsKeysOnly(CapturedOutput output) {
+      keycloak.expect(once(), requestTo(TOKEN_URL))
+        .andRespond(withSuccess("{\"refresh_token\":\"leaked-refresh-value\",\"token_type\":\"Bearer\"}",
+          MediaType.APPLICATION_JSON));
+
+      assertThatThrownBy(() -> keycloakService.resetPassword(TEST_KEYCLOAK_ID, "N3w-pass!"))
+        .isInstanceOf(KeycloakException.class);
+
+      assertThat(output).contains("refresh_token").doesNotContain("leaked-refresh-value");
     }
   }
 

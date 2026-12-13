@@ -521,7 +521,8 @@ public class KeycloakServiceImpl implements KeycloakService {
 
     String accessToken = (String) body.get("access_token");
     if (accessToken == null || accessToken.trim().isEmpty()) {
-      log.error("{} 응답에 access_token이 없습니다: {}", operation, body);
+      // 토큰 값이 섞일 수 있는 응답 본문 대신 받은 칸 이름만
+      log.error("{} 응답에 access_token이 없습니다: 받은 칸={}", operation, body.keySet());
       throw new KeycloakException(KeycloakResponse.API_ERROR);
     }
 
