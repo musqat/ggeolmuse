@@ -159,7 +159,7 @@ public class UserEmailServiceImpl implements UserEmailService {
       throw new UserException(UserResponse.PASSWORD_RESET_FAILED);
     }
 
-    // 로컬 해시를 바꾸고 재설정 링크를 다 지움
+    // DB 해시를 바꾸고 재설정 링크를 다 지움
     transactionTemplate.executeWithoutResult(status -> {
       user.changePassword(passwordEncoder.encode(newPassword));
       userRepository.save(user);

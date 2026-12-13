@@ -585,7 +585,7 @@ public class AccountServiceImpl implements AccountService {
     accountHistoryRepository.save(history);
   }
 
-  // 이벤트의 사용자 식별자(토큰 sub)로 로컬 사용자 ID
+  // 이벤트의 사용자 식별자(토큰 sub)로 DB 사용자 ID
   private Long resolveUserId(String keycloakId) {
     return userRepository.findByKeycloakId(keycloakId)
       .map(User::getId)

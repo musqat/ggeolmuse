@@ -264,7 +264,7 @@ class UserAdminServiceImplTest {
     }
 
     @Test
-    @DisplayName("Keycloak 활성 상태 변경이 실패하면 로컬도 그대로 둔다")
+    @DisplayName("Keycloak 활성 상태 변경이 실패하면 DB 도 그대로 둔다")
     void updateUserEnabled_KeycloakFailure_KeepsLocal() {
       given(userRepository.findById(1L)).willReturn(Optional.of(testUser));
       doThrow(new KeycloakException(KeycloakResponse.API_ERROR)).when(keycloakService).setEnabled(keycloakId, false);

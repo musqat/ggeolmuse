@@ -19,7 +19,7 @@ public interface UserService {
   // 닉네임 변경
   User updateProfile(String keycloakId, UpdateProfileRequestDto request);
 
-  // 비밀번호 변경(현재 비밀번호 대조 뒤 Keycloak 과 로컬 해시를 같이)
+  // 비밀번호 변경(현재 비밀번호 대조 뒤 Keycloak 과 DB 해시를 같이)
   void changePassword(String keycloakId, String currentPassword, String newPassword);
 
   // 회원 탈퇴(본인 확인은 비밀번호, 없으면 구글 토큰의 로그인 시각 authTime 이 최근인지)
