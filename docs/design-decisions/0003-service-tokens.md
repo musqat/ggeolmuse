@@ -19,7 +19,7 @@ NetworkPolicy 의 기본 거부에 더해 서비스끼리는 실제 호출 쌍�
 | 시세 현재가 | backtest · chat |
 | 시세 일괄 현재가 · 분할 | trade |
 | 시세 환율 | trade · user · backtest |
-| 사용자 관리자 역할 조회 | trade · market-data |
+| 사용자 관리자 역할 조회 | trade · market-data · backtest |
 | 사용자 환전 기록 | trade |
 
 - 토큰은 만료 30초 전까지 다시 쓰고 받기에 실패하면 5초 동안 다시 요청하지 않는다. 새로 받지 못해도 만료 전이면 받아 둔 토큰을 쓴다

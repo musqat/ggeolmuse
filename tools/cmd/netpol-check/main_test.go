@@ -127,7 +127,7 @@ func TestCallPairs(t *testing.T) {
 		svc("backtest-service", "8084") + svc("chat-service", "8000")
 	fromGateway := base + np(biz, fromGw, "[{port: 8080}, {port: 8082}, {port: 8083}, {port: 8084}, {port: 8000}]")
 	market := calls("market-data-service", "8083", "trade-service", "user-service", "backtest-service", "chat-service")
-	user := calls("user-service", "8080", "trade-service", "market-data-service")
+	user := calls("user-service", "8080", "trade-service", "market-data-service", "backtest-service")
 
 	cases := []struct {
 		name  string

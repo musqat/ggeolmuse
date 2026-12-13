@@ -56,9 +56,11 @@ class InternalUserControllerTest {
   }
 
   @Test
-  @DisplayName("관리자 역할 조회는 trade · market 호출자만 받는다")
+  @DisplayName("관리자 역할 조회는 trade · market · backtest 호출자만 받는다")
   void otherCallers_Forbidden() throws Exception {
     mockMvc.perform(get(ADMIN_ROLE).param("keycloakId", "kc-1").with(caller(ServiceSecurity.MARKET_CALLER)))
+      .andExpect(status().isOk());
+    mockMvc.perform(get(ADMIN_ROLE).param("keycloakId", "kc-1").with(caller(ServiceSecurity.BACKTEST_CALLER)))
       .andExpect(status().isOk());
     mockMvc.perform(get(ADMIN_ROLE).param("keycloakId", "kc-1").with(caller(ServiceSecurity.CHAT_CALLER)))
       .andExpect(status().isForbidden());

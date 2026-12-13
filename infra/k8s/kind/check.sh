@@ -24,17 +24,18 @@ probe() {
     curl -s -o /dev/null -w '%{http_code}' --max-time 3 "$3" 2>/dev/null | tr -dc '0-9'
 }
 user_url=http://user-service:8080/
+trade_url=http://trade-service:8082/
 keycloak_url=http://keycloak:8080/auth/realms/master
 for target in user-service="$user_url" keycloak="$keycloak_url"; do
   name="${target%%=*}"; url="${target#*=}"
   c="$(probe "deny-$name" role=probe "$url")"
   [ "${c:-000}" = 000 ] && ok "레이블 없는 파드 → $name 막힘" || bad "레이블 없는 파드 → $name $c"
 done
-# user-service 는 호출 쌍(trade · market-data)만 받음
-c="$(probe allow-user-service app=trade-service,tier=business-service "$user_url")"
-[ "${c:-000}" != 000 ] && ok "trade-service 레이블 파드 → user-service $c" || bad "trade-service 레이블 파드 → user-service 막힘"
-c="$(probe deny-user-service-pair app=backtest-service,tier=business-service "$user_url")"
-[ "${c:-000}" = 000 ] && ok "backtest-service 레이블 파드 → user-service 막힘" || bad "backtest-service 레이블 파드 → user-service $c"
+# user-service 는 호출 쌍(trade · market-data · backtest)만, trade-service 는 게이트웨이만 받음
+c="$(probe allow-user-service app=backtest-service,tier=business-service "$user_url")"
+[ "${c:-000}" != 000 ] && ok "backtest-service 레이블 파드 → user-service $c" || bad "backtest-service 레이블 파드 → user-service 막힘"
+c="$(probe deny-trade-service-pair app=backtest-service,tier=business-service "$trade_url")"
+[ "${c:-000}" = 000 ] && ok "backtest-service 레이블 파드 → trade-service 막힘" || bad "backtest-service 레이블 파드 → trade-service $c"
 c="$(probe allow-keycloak tier=business-service "$keycloak_url")"
 [ "${c:-000}" != 000 ] && ok "업무 서비스 레이블 파드 → keycloak $c" || bad "업무 서비스 레이블 파드 → keycloak 막힘"
 

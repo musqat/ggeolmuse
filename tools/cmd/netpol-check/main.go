@@ -153,7 +153,7 @@ func run(r io.Reader, w io.Writer) int {
 // business 서비스 사이 호출 쌍(받는 서비스 → 부르는 서비스, Feign · HTTP 클라이언트가 실제로 부르는 것)
 var callPairs = map[string][]string{
 	"market-data-service": {"trade-service", "user-service", "backtest-service", "chat-service"},
-	"user-service":        {"trade-service", "market-data-service"},
+	"user-service":        {"trade-service", "market-data-service", "backtest-service"},
 }
 
 // business 서비스끼리 열린 통신이 호출 쌍과 같은지(쌍 밖이 열리거나 쌍이 막히면 실패)
