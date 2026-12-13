@@ -129,3 +129,7 @@ class AiUnavailable(Exception):
 
 class AuthUnavailable(Exception):
     """인증 서버에서 공개키를 못 받음"""
+
+
+class AdminRoleUnavailable(Exception):
+    """user-service 에 관리자 역할을 묻지 못함"""

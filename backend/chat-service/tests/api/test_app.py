@@ -11,7 +11,8 @@ from redis.exceptions import TimeoutError as RedisTimeoutError
 from app.config import Settings
 from app.core.chat_service import ChatService
 from app.infra.jwks import JwksVerifier
-from app.main import app, build_market_http, build_openai, build_redis, build_verifier
+from app.infra.user_api import AdminRoleClient
+from app.main import app, build_openai, build_redis, build_service_http, build_verifier
 from tests.tokens import rsa_key, token
 
 
@@ -76,8 +77,8 @@ def test_verifier_takes_issuers_and_clients_from_settings():
             verify(token(pem, "k1", iss="http://keycloak:8080/auth/realms/r", azp="admin-cli"))
 
 
-async def test_market_client_sends_service_token_from_settings():
-    config = Settings(market_data_base_url="http://market-data-service:8083",
+async def test_market_and_user_clients_send_service_token_from_settings():
+    config = Settings(market_data_base_url="http://market-data-service:8083", user_service_base_url="http://user-service:8080",
                       keycloak_token_url="http://keycloak:8080/auth/realms/r/protocol/openid-connect/token",
                       keycloak_service_client_id="svc", keycloak_service_client_secret="s3cret")
     with respx.mock:
@@ -85,15 +86,20 @@ async def test_market_client_sends_service_token_from_settings():
             return_value=httpx.Response(200, json={"access_token": "t1", "expires_in": 300}))
         price = respx.get("http://market-data-service:8083/api/internal/market/price/AAPL").mock(
             return_value=httpx.Response(404))
-        http, token_http = build_market_http(config)
+        role = respx.get("http://user-service:8080/api/internal/users/admin-role").mock(
+            return_value=httpx.Response(200, json={"admin": False}))
+        http, user_http, token_http = build_service_http(config)
         try:
             await http.get("/api/internal/market/price/AAPL")
+            await user_http.get("/api/internal/users/admin-role", params={"keycloakId": "kc-1"})
         finally:
             await http.aclose()
+            await user_http.aclose()
             await token_http.aclose()
 
     assert "client_id=svc" in token.calls.last.request.content.decode()
     assert price.calls.last.request.headers["Authorization"] == "Bearer t1"
+    assert role.calls.last.request.headers["Authorization"] == "Bearer t1"
 
 
 def test_lifespan_builds_service_and_verifier():
@@ -101,3 +107,4 @@ def test_lifespan_builds_service_and_verifier():
         assert client.get("/health").status_code == 200
         assert isinstance(app.state.chat_service, ChatService)
         assert isinstance(app.state.verify_token, JwksVerifier)
+        assert isinstance(app.state.admin_lookup, AdminRoleClient)

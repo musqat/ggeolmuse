@@ -1,6 +1,7 @@
 package com.muscat.backtest.api.controller;
 
 import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -9,11 +10,14 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.muscat.backtest.common.exception.GlobalExceptionHandler;
+import com.muscat.backtest.config.AdminAccessConfig;
 import com.muscat.backtest.config.SecurityConfig;
 import com.muscat.backtest.domain.dto.response.BacktestStatsResponse;
 import com.muscat.backtest.domain.dto.response.BacktestStatsResponse.ModeSymbol;
 import com.muscat.backtest.domain.dto.response.BacktestStatsResponse.Ranked;
 import com.muscat.backtest.domain.service.BacktestStatsService;
+import com.muscat.backtest.infra.client.UserServiceClient;
+import com.muscat.backtest.infra.client.dto.AdminRoleDto;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
@@ -32,7 +36,8 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
 @WebMvcTest(BacktestAdminController.class)
-@ContextConfiguration(classes = {BacktestAdminController.class, GlobalExceptionHandler.class, SecurityConfig.class})
+@ContextConfiguration(classes = {BacktestAdminController.class, GlobalExceptionHandler.class, SecurityConfig.class,
+  AdminAccessConfig.class})
 @ActiveProfiles("test")
 @DisplayName("BacktestAdminController 통계")
 class BacktestAdminControllerTest {
@@ -40,6 +45,7 @@ class BacktestAdminControllerTest {
   private static final String URL = "/api/admin/backtest/stats";
   private static final String ADMIN = "admin-token";
   private static final String USER = "user-token";
+  private static final String DEMOTED = "demoted-token";
 
   @Autowired
   private MockMvc mockMvc;
@@ -50,10 +56,15 @@ class BacktestAdminControllerTest {
   @MockitoBean
   private JwtDecoder jwtDecoder;
 
+  @MockitoBean
+  private UserServiceClient userServiceClient;
+
   @BeforeEach
   void decodeTokens() {
     given(jwtDecoder.decode(ADMIN)).willReturn(token(ADMIN, List.of("user", "admin")));
     given(jwtDecoder.decode(USER)).willReturn(token(USER, List.of("user")));
+    given(jwtDecoder.decode(DEMOTED)).willReturn(token(DEMOTED, List.of("user", "admin")));
+    given(userServiceClient.getAdminRole(anyString())).willReturn(new AdminRoleDto(true));
   }
 
   private static Jwt token(String value, List<String> roles) {
@@ -95,6 +106,16 @@ class BacktestAdminControllerTest {
   void adminOnly() throws Exception {
     mockMvc.perform(get(URL).header(HttpHeaders.AUTHORIZATION, bearer(USER))).andExpect(status().isForbidden());
     mockMvc.perform(get(URL)).andExpect(status().isUnauthorized());
+
+    verify(backtestStatsService, never()).stats(anyInt());
+  }
+
+  @Test
+  @DisplayName("토큰에 admin 이 있어도 DB 에서 활성 관리자가 아니면 403 이고 서비스까지 가지 않는다")
+  void demotedAdminForbidden() throws Exception {
+    given(userServiceClient.getAdminRole("u-" + DEMOTED)).willReturn(new AdminRoleDto(false));
+
+    mockMvc.perform(get(URL).header(HttpHeaders.AUTHORIZATION, bearer(DEMOTED))).andExpect(status().isForbidden());
 
     verify(backtestStatsService, never()).stats(anyInt());
   }

@@ -31,6 +31,7 @@ from app.infra.quota import RateLimiter
 from app.infra.service_token import ServiceTokenAuth
 from app.infra.stats import PostgresStatStore, pg_dsn
 from app.infra.tracing import instrument_app, instrument_client, provider_from_env
+from app.infra.user_api import AdminRoleClient
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
 
@@ -63,13 +64,14 @@ def build_verifier(config: Settings) -> JwksVerifier:
                         client_ids=_csv(config.keycloak_client_ids))
 
 
-def build_market_http(config: Settings) -> tuple[httpx.AsyncClient, httpx.AsyncClient]:
-    """market-data 클라이언트(요청마다 서비스 토큰)와 서비스 토큰을 받는 Keycloak 클라이언트"""
+def build_service_http(config: Settings) -> tuple[httpx.AsyncClient, httpx.AsyncClient, httpx.AsyncClient]:
+    """market-data · user-service 클라이언트(요청마다 서비스 토큰)와 서비스 토큰을 받는 Keycloak 클라이언트"""
     token_http = httpx.AsyncClient(timeout=config.market_timeout_seconds)
     auth = ServiceTokenAuth(config.keycloak_token_url, config.keycloak_service_client_id,
                             config.keycloak_service_client_secret, token_http)
-    http = httpx.AsyncClient(base_url=config.market_data_base_url, timeout=config.market_timeout_seconds, auth=auth)
-    return http, token_http
+    market = httpx.AsyncClient(base_url=config.market_data_base_url, timeout=config.market_timeout_seconds, auth=auth)
+    user = httpx.AsyncClient(base_url=config.user_service_base_url, timeout=config.market_timeout_seconds, auth=auth)
+    return market, user, token_http
 
 
 def _csv(value: str) -> tuple[str, ...]:
@@ -124,11 +126,13 @@ request_metrics = RequestMetrics(REGISTRY)
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     redis = build_redis(settings)
-    http, token_http = build_market_http(settings)
+    http, user_http, token_http = build_service_http(settings)
     if tracer_provider:
         instrument_client(http, tracer_provider)
+        instrument_client(user_http, tracer_provider)
     openai = build_openai(settings)
     app.state.verify_token = build_verifier(settings)
+    app.state.admin_lookup = AdminRoleClient(user_http)
     db = await build_db_pool(settings)
     app.state.stat_store = PostgresStatStore(db)
     model = build_model(settings, openai)
@@ -137,6 +141,7 @@ async def lifespan(app: FastAPI):
     app.state.recommend_service = build_recommend_service(settings, redis, model, quota, app.state.stat_store)
     yield
     await http.aclose()
+    await user_http.aclose()
     await token_http.aclose()
     await redis.aclose()
     if db is not None:

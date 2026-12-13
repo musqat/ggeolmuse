@@ -15,6 +15,7 @@ ERRORS = {
     "QUOTA_EXCEEDED": "오늘 사용 한도를 초과했습니다.",
     "UNAUTHORIZED": "로그인이 필요합니다.",
     "ADMIN_ROLE_REQUIRED": "관리자 권한이 필요합니다.",
+    "ADMIN_ROLE_UNAVAILABLE": "관리자 역할을 확인할 수 없습니다. 잠시 후 다시 시도해 주세요.",
     "AUTH_UNAVAILABLE": "인증 서버에 연결할 수 없습니다.",
     "MARKET_UNAVAILABLE": "시세 데이터 조회에 실패했습니다.",
     "AI_UNAVAILABLE": "AI 응답 생성에 실패했습니다.",
