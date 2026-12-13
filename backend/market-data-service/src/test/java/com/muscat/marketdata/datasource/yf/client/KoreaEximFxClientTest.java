@@ -5,6 +5,7 @@ import static org.springframework.test.web.client.match.MockRestRequestMatchers.
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withServerError;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
 
+import com.muscat.marketdata.config.HttpClientConfig;
 import java.time.LocalDate;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -12,7 +13,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.http.MediaType;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.test.web.client.MockRestServiceServer;
-import org.springframework.web.client.RestTemplate;
+import org.springframework.web.client.RestClient;
 import tools.jackson.databind.ObjectMapper;
 
 // 수출입은행 환율 API(응답은 통화별 배열, USD 의 기준환율 쉼표 포함 문자열만 씀)
@@ -21,15 +22,14 @@ class KoreaEximFxClientTest {
 
   private static final String URL = "https://exim.test/exchangeJSON?searchdate=20240304&data=AP01&authkey=test-key";
 
-  private final RestTemplate restTemplate = new RestTemplate();
-  private final KoreaEximFxClient client = new KoreaEximFxClient(restTemplate, new ObjectMapper());
-  private MockRestServiceServer server;
+  private final RestClient.Builder builder = HttpClientConfig.restClientBuilder();
+  private final MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
+  private final KoreaEximFxClient client = new KoreaEximFxClient(builder.build(), new ObjectMapper());
 
   @BeforeEach
   void setUp() {
     ReflectionTestUtils.setField(client, "baseUrl", "https://exim.test/exchangeJSON");
     ReflectionTestUtils.setField(client, "authKey", "test-key");
-    server = MockRestServiceServer.bindTo(restTemplate).build();
   }
 
   private void respond(String body) {

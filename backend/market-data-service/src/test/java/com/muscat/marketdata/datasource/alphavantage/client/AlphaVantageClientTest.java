@@ -8,6 +8,7 @@ import static org.springframework.test.web.client.response.MockRestResponseCreat
 
 import com.muscat.marketdata.common.enums.response.MarketDataResponse;
 import com.muscat.marketdata.common.exception.AlphaVantageException;
+import com.muscat.marketdata.config.HttpClientConfig;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
@@ -18,7 +19,7 @@ import org.springframework.http.MediaType;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.test.web.client.MockRestServiceServer;
 import org.springframework.util.MultiValueMap;
-import org.springframework.web.client.RestTemplate;
+import org.springframework.web.client.RestClient;
 import org.springframework.web.util.UriComponentsBuilder;
 import tools.jackson.databind.ObjectMapper;
 
@@ -28,15 +29,14 @@ class AlphaVantageClientTest {
 
   private static final String BASE = "https://av.test/query";
 
-  private final RestTemplate restTemplate = new RestTemplate();
-  private final AlphaVantageClient client = new AlphaVantageClient(restTemplate, new ObjectMapper());
-  private MockRestServiceServer server;
+  private final RestClient.Builder builder = HttpClientConfig.restClientBuilder();
+  private final MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
+  private final AlphaVantageClient client = new AlphaVantageClient(builder.build(), new ObjectMapper());
 
   @BeforeEach
   void setUp() {
     ReflectionTestUtils.setField(client, "baseUrl", BASE);
     ReflectionTestUtils.setField(client, "apiKey", "test-key");
-    server = MockRestServiceServer.bindTo(restTemplate).build();
   }
 
   private static Map<String, String> params() {

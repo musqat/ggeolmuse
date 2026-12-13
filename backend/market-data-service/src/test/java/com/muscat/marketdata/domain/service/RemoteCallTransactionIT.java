@@ -121,7 +121,7 @@ class RemoteCallTransactionIT {
     assetService.updateAssetPrice("AAPL");
 
     assertThat(txDuringCall).containsExactly(false);
-    assertThat(candleRepository.existsBySymbolAndDate("AAPL", DAY)).isTrue();
+    assertThat(candleRepository.findBySymbolAndDate("AAPL", DAY)).isPresent();
     assertThat(assetRepository.findById("AAPL").orElseThrow().getLatestClose()).isEqualByComparingTo("1.5");
   }
 

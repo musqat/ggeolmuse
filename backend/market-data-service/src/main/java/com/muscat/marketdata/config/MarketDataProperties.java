@@ -13,7 +13,6 @@ public class MarketDataProperties {
 
   private Fx fx = new Fx();
   private Batch batch = new Batch();
-  private Database database = new Database();
   private Calculation calculation = new Calculation();
   private FxIngest fxIngest = new FxIngest();
   private DividendYield dividendYield = new DividendYield();
@@ -22,8 +21,6 @@ public class MarketDataProperties {
   @Data
   public static class Fx {
 
-    private BigDecimal defaultBaseRate = new BigDecimal("1350");
-    private int scale = 6;
     private int maxFallbackDays = 7;
   }
 
@@ -57,22 +54,12 @@ public class MarketDataProperties {
   }
 
   @Data
-  public static class Database {
-
-    private int symbolMaxLength = 16;
-    private int currencyLength = 3;
-    private int decimalPrecision = 19;
-    private int decimalScale = 8;
-  }
-
-  @Data
   public static class FxIngest {
 
     // 환율을 채울 첫날
     private LocalDate startDate = LocalDate.of(2014, 1, 1);
     private Backfill backfill = new Backfill();
     private Incremental incremental = new Incremental();
-    private Scheduler scheduler = new Scheduler();
 
     @Data
     public static class Backfill {
@@ -87,14 +74,6 @@ public class MarketDataProperties {
       private boolean enabled = true;
       // 시작 때 받을 빈 평일 최대 수(최근 날부터)
       private int defaultDays = 30;
-    }
-
-    @Data
-    public static class Scheduler {
-
-      private boolean enabled = true;
-      private String cron = "0 10 11 * * MON-FRI";
-      private String zone = "Asia/Seoul";
     }
   }
 }

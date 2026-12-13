@@ -2,6 +2,7 @@ package com.muscat.marketdata.datasource.yf.client;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.hamcrest.Matchers.containsString;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -12,6 +13,7 @@ import static org.springframework.test.web.client.response.MockRestResponseCreat
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withStatus;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
 
+import com.muscat.marketdata.config.HttpClientConfig;
 import com.muscat.marketdata.domain.service.support.CollectionStats;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -31,9 +33,9 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.test.web.client.MockRestServiceServer;
-import org.springframework.web.client.RestTemplate;
+import org.springframework.web.client.RestClient;
 
-// 실제 네트워크 없이 흉내 낸 RestTemplate 응답(404 는 빈 문자열, 그 밖의 실패는 예외, 수집 통계에 종류별로 셈)
+// 실제 네트워크 없이 흉내 낸 응답(404 는 빈 문자열, 그 밖의 실패는 예외, 수집 통계에 종류별로 셈)
 @DisplayName("야후 차트 클라이언트")
 class YahooFinanceClientTest {
 
@@ -44,17 +46,15 @@ class YahooFinanceClientTest {
   private static final String JSON = "{\"chart\":{\"result\":[]}}";
   private static final Instant T0 = Instant.parse("2024-03-06T00:00:00Z");
 
-  private final RestTemplate restTemplate = new RestTemplate();
+  private final RestClient.Builder builder = HttpClientConfig.restClientBuilder();
+  private final MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
   private final CollectionStats stats = mock(CollectionStats.class);
-  private final YahooFinanceClient client = new YahooFinanceClient(restTemplate, stats);
-  private MockRestServiceServer server;
+  private final YahooFinanceClient client = new YahooFinanceClient(builder.build(), stats);
 
   @BeforeEach
   void setUp() {
     ReflectionTestUtils.setField(client, "baseUrl", BASE);
-    ReflectionTestUtils.setField(client, "userAgent", "test-agent");
     ReflectionTestUtils.setField(client, "clock", Clock.fixed(T0, ZoneOffset.UTC));
-    server = MockRestServiceServer.bindTo(restTemplate).build();
   }
 
   private String fetch() {
@@ -76,7 +76,9 @@ class YahooFinanceClientTest {
   @Test
   @DisplayName("뉴욕 시각 기준 기간과 배당 · 분할 이벤트를 넣어 호출하고 본문을 그대로 돌려준다")
   void plainJson() {
-    server.expect(once(), requestTo(URL)).andExpect(header(HttpHeaders.USER_AGENT, "test-agent"))
+    server.expect(once(), requestTo(URL))
+      .andExpect(header(HttpHeaders.USER_AGENT, containsString("Chrome/")))
+      .andExpect(header(HttpHeaders.ACCEPT_ENCODING, "identity"))
       .andRespond(withSuccess(JSON, MediaType.APPLICATION_JSON));
 
     assertThat(fetch()).isEqualTo(JSON);

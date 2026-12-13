@@ -6,33 +6,28 @@ import static org.springframework.test.web.client.match.MockRestRequestMatchers.
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withServerError;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
 
-import org.junit.jupiter.api.BeforeEach;
+import com.muscat.marketdata.config.HttpClientConfig;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.client.MockRestServiceServer;
-import org.springframework.web.client.RestTemplate;
+import org.springframework.web.client.RestClient;
 
 @DisplayName("NASDAQ 스크리너 클라이언트")
 class NasdaqScreenerClientTest {
 
   private static final String BASE = "https://api.nasdaq.com/api/screener/stocks?tableonly=true";
 
-  private final RestTemplate restTemplate = new RestTemplate();
-  private final NasdaqScreenerClient client = new NasdaqScreenerClient(restTemplate);
-  private MockRestServiceServer server;
-
-  @BeforeEach
-  void setUp() {
-    server = MockRestServiceServer.bindTo(restTemplate).build();
-  }
+  private final RestClient.Builder builder = HttpClientConfig.restClientBuilder();
+  private final MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
+  private final NasdaqScreenerClient client = new NasdaqScreenerClient(builder.build());
 
   @Test
   @DisplayName("거래소는 대문자로, 시총 필터의 쉼표 · 파이프는 %7C 로 바꿔 넣고 본문을 그대로 돌려준다")
   void buildsUrl() {
     server.expect(requestTo(BASE + "&limit=100&offset=200&exchange=NASDAQ&marketcap=mega%7Clarge%7Cmid"))
-      .andExpect(header(HttpHeaders.ACCEPT, MediaType.APPLICATION_JSON_VALUE))
+      .andExpect(header(HttpHeaders.ACCEPT_ENCODING, "identity"))
       .andRespond(withSuccess("{\"data\":{}}", MediaType.APPLICATION_JSON));
 
     assertThat(client.getStocks("nasdaq", "Mega,Large|mid", 100, 200)).isEqualTo("{\"data\":{}}");
