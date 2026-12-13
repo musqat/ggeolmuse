@@ -30,7 +30,6 @@ services:
   userService:
     env:
       APP_BASE_URL: http://ggeolmuse.localhost:18080
-      APP_FRONTEND_URL: http://ggeolmuse.localhost:18080
       APP_MAIL_VERIFICATION_BASE_URL: http://ggeolmuse.localhost:18080
   # 외부 종목 수집 끔
   marketDataService:

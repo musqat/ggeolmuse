@@ -71,3 +71,20 @@ func TestRealmTemplateHasNoKeycloakPasswordReset(t *testing.T) {
 		t.Error("realm 템플릿이 Keycloak 비밀번호 찾기를 켬")
 	}
 }
+
+// 서비스 코드 · 설정 리포가 읽지 않는 env 를 차트가 넣지 않음
+func TestChartDoesNotPassUnreadUserEnv(t *testing.T) {
+	files := map[string]string{
+		"_javaDeployment.tpl": readRepoFile(t, "infra/k8s/charts/ggeolmuse/templates/_javaDeployment.tpl"),
+		"values.yaml":         readRepoFile(t, "infra/k8s/charts/ggeolmuse/values.yaml"),
+		"values-prod.yaml":    readRepoFile(t, "infra/k8s/charts/ggeolmuse/values-prod.yaml"),
+		"values-kind.yaml":    readRepoFile(t, "infra/k8s/charts/ggeolmuse/values-kind.yaml"),
+	}
+	for name, body := range files {
+		for _, unread := range []string{"KEYCLOAK_PUBLIC_URL", "KEYCLOAK_RESOURCE", "APP_FRONTEND_URL", "keycloakClientEnv"} {
+			if strings.Contains(body, unread) {
+				t.Errorf("%s 에 읽는 곳 없는 %s", name, unread)
+			}
+		}
+	}
+}
