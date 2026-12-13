@@ -41,6 +41,13 @@ COPY --from=build /app/dist /usr/share/nginx/html
 COPY nginx.conf /etc/nginx/nginx.conf
 COPY security-headers.conf /etc/nginx/security-headers.conf
 
+# 게이트웨이를 다른 출처로 부르는 빌드(compose · E2E)만 CSP connect-src 에 더하는 주소, 운영 이미지는 같은 출처만
+ARG CSP_CONNECT_SRC
+RUN if [ -n "$CSP_CONNECT_SRC" ]; then \
+      sed -i "s#connect-src 'self';#connect-src 'self' $CSP_CONNECT_SRC;#" /etc/nginx/security-headers.conf && \
+      grep -q "connect-src 'self' $CSP_CONNECT_SRC;" /etc/nginx/security-headers.conf; \
+    fi
+
 RUN chown -R 10001:10001 /var/cache/nginx
 
 USER 10001

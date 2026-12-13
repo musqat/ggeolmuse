@@ -72,6 +72,30 @@ func TestRealmTemplateHasNoKeycloakPasswordReset(t *testing.T) {
 	}
 }
 
+// 운영 realm 템플릿의 로그인 화면 클라이언트 · 운영 이미지 CSP 에 개발 주소 없음
+func TestProdConfigHasNoLocalhost(t *testing.T) {
+	for _, path := range []string{
+		"infra/k8s/charts/ggeolmuse/config-files/keycloak-realm-template.json",
+		"frontend-web/security-headers.conf",
+	} {
+		if strings.Contains(readRepoFile(t, path), "localhost") {
+			t.Errorf("%s 에 localhost 주소", path)
+		}
+	}
+}
+
+// compose 프론트가 게이트웨이를 다른 출처로 부르면 그 주소를 CSP connect-src 빌드 인자로도 넘김
+func TestComposeFrontendCspAllowsGateway(t *testing.T) {
+	compose := readRepoFile(t, "infra/compose/docker-compose.yml")
+	mustContain(t, "docker-compose.yml frontend-web", compose,
+		"VITE_API_URL=http://localhost:8070/api", "CSP_CONNECT_SRC=http://localhost:8070")
+	dockerfile := readRepoFile(t, "frontend-web/Dockerfile")
+	mustContain(t, "frontend-web Dockerfile", dockerfile, "ARG CSP_CONNECT_SRC")
+	if strings.Contains(dockerfile, "ARG CSP_CONNECT_SRC=") {
+		t.Error("frontend-web Dockerfile 의 CSP_CONNECT_SRC 에 기본값(운영 이미지 CSP 에 주소가 들어감)")
+	}
+}
+
 // 서비스 코드 · 설정 리포가 읽지 않는 env 를 차트가 넣지 않음
 func TestChartDoesNotPassUnreadUserEnv(t *testing.T) {
 	files := map[string]string{

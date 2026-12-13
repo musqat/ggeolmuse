@@ -554,6 +554,7 @@ services:
       dockerfile: Dockerfile
       args:
         - VITE_API_URL=http://localhost:8070/api
+        - CSP_CONNECT_SRC=http://localhost:8070
         - VITE_KEYCLOAK_URL=http://localhost:8080
         - VITE_KEYCLOAK_REALM=custom
         - VITE_KEYCLOAK_CLIENT_ID=ggeolmuse-frontend
