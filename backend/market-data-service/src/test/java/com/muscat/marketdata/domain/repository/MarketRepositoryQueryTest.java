@@ -278,15 +278,13 @@ class MarketRepositoryQueryTest {
     }
 
     @Test
-    @DisplayName("시총을 받을 종목 · 시총이 빈 종목 · 종목 수는 지수를 뺀다")
+    @DisplayName("시총을 받을 종목 · 종목 수는 지수를 뺀다")
     void marketCapTargetsSkipIndex() {
       assets();
       asset("^GSPC", "S&P 500", Asset.INDEX_TYPE, null, true);
 
       assertThat(assetRepository.findByActiveTrueAndAssetTypeNot(Asset.INDEX_TYPE)).extracting(Asset::getSymbol)
         .containsExactlyInAnyOrder("AAPL", "MSFT", "SPY", "NOCAP");
-      assertThat(assetRepository.findByMarketCapIsNullAndAssetTypeNot(Asset.INDEX_TYPE)).extracting(Asset::getSymbol)
-        .containsExactly("NOCAP");
       assertThat(assetRepository.countByAssetTypeNot(Asset.INDEX_TYPE)).isEqualTo(5);
     }
 

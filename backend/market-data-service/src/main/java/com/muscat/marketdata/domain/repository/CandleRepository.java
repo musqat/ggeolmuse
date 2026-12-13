@@ -12,18 +12,12 @@ import org.springframework.stereotype.Repository;
 @Repository
 public interface CandleRepository extends JpaRepository<Candle, Long>, CandleRepositoryCustom {
 
-  //특정 종목의 모든 캔들 데이터 조회 (중복 필터링용)
-  List<Candle> findBySymbol(String symbol);
-
   // 날짜 범위로 캔들 데이터 조회
   List<Candle> findBySymbolAndDateBetweenOrderByDateAsc(
     String symbol, LocalDate startDate, LocalDate endDate);
 
   //특정 날짜의 캔들 데이터 조회
   Optional<Candle> findBySymbolAndDate(String symbol, LocalDate date);
-
-  // 캔들 데이터 존재 여부 확인
-  boolean existsBySymbolAndDate(String symbol, LocalDate date);
 
   // 특정 종목의 가장 최신 캔들 데이터 조회 (증분 수집용)
   Optional<Candle> findFirstBySymbolOrderByDateDesc(String symbol);

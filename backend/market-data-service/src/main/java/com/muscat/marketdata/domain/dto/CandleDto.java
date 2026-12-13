@@ -1,6 +1,5 @@
 package com.muscat.marketdata.domain.dto;
 
-import com.muscat.marketdata.domain.entity.Candle;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -40,21 +39,4 @@ public class CandleDto {
   private BigDecimal splitCoefficient; // 주식분할 계수 (없으면 null)
   @Schema(description = "통화 코드", example = "USD")
   private String currency;        // 예: USD
-
-  public Candle toEntity() {
-    return Candle.builder()
-      .symbol(symbol)
-      .date(date)
-      .currency(currency != null ? currency : "USD")
-      .open(open)
-      .high(high)
-      .low(low)
-      .close(close)
-      .adjustedClose(adjustedClose != null ? adjustedClose : close)
-      .volume(volume != null ? volume : 0L)
-      .dividendAmount(dividendAmount != null ? dividendAmount : BigDecimal.ZERO)
-      .splitCoefficient(splitCoefficient != null ? splitCoefficient : BigDecimal.ONE)
-      .build();
-  }
-
 }
