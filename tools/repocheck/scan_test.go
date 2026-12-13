@@ -8,10 +8,10 @@ import (
 	"sigs.k8s.io/yaml"
 )
 
-// 스캔이 고친 버전 없는 취약점을 빼고, 판정은 남은 CRITICAL 이 있으면 Trivy 종료 코드로 실패
+// 스캔이 고친 버전 없는 취약점을 빼고, 판정은 남은 fail-severity(기본 CRITICAL) 가 있으면 Trivy 종료 코드로 실패
 func TestImageScanFailsOnFixableCritical(t *testing.T) {
 	action := readRepoFile(t, ".github/actions/trivy-image-scan/action.yml")
-	for _, want := range []string{"ignore-unfixed: true", "trivy convert --format table --severity CRITICAL --exit-code 1"} {
+	for _, want := range []string{"ignore-unfixed: true", "trivy convert --format table --severity ${{ inputs.fail-severity }} --exit-code 1", "default: CRITICAL"} {
 		if !strings.Contains(action, want) {
 			t.Errorf("이미지 스캔 action 에 %q 없음", want)
 		}
@@ -65,4 +65,12 @@ func TestScanUploadsNeedSecurityEventsWrite(t *testing.T) {
 func TestWeeklyScanReportsOneCategoryPerService(t *testing.T) {
 	mustContain(t, "security.yml prod-images-scan", job(t, workflow(t, "security.yml"), "prod-images-scan"),
 		`name=prod-$(sed -E 's#^muscathan/##; s#[:@].*##' <<<"$IMAGE")`)
+}
+
+// 운영 이미지 주간 검사는 고친 버전이 나온 HIGH 도 실패
+func TestProdImageScanFailsOnFixableHigh(t *testing.T) {
+	action := readRepoFile(t, ".github/actions/trivy-image-scan/action.yml")
+	mustContain(t, "trivy-image-scan", action, "fail-severity:", "--severity ${{ inputs.fail-severity }}")
+	mustContain(t, "security.yml prod-images-scan", job(t, workflow(t, "security.yml"), "prod-images-scan"),
+		"fail-severity: CRITICAL,HIGH")
 }
