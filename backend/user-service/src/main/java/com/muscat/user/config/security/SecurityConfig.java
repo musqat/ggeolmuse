@@ -1,6 +1,7 @@
 package com.muscat.user.config.security;
 
 import static com.muscat.commonlib.security.ServiceSecurity.BACKTEST_CALLER;
+import static com.muscat.commonlib.security.ServiceSecurity.CHAT_CALLER;
 import static com.muscat.commonlib.security.ServiceSecurity.MARKET_CALLER;
 import static com.muscat.commonlib.security.ServiceSecurity.TRADE_CALLER;
 
@@ -65,7 +66,7 @@ public class SecurityConfig {
   @Order(2)
   public SecurityFilterChain internalSecurityFilterChain(HttpSecurity http) throws Exception {
     return ServiceSecurity.internalChain(http, jwtAuthenticationConverter(),
-      InternalRoute.of("/api/internal/users/admin-role", TRADE_CALLER, MARKET_CALLER, BACKTEST_CALLER),
+      InternalRoute.of("/api/internal/users/admin-role", TRADE_CALLER, MARKET_CALLER, BACKTEST_CALLER, CHAT_CALLER),
       InternalRoute.of("/api/internal/accounts/exchanges", TRADE_CALLER));
   }
 

@@ -13,6 +13,7 @@ from fastapi.responses import JSONResponse
 
 from app.core.messages import ERRORS
 from app.core.models import (
+    AdminRoleUnavailable,
     AiUnavailable,
     AuthUnavailable,
     ConversationNotFound,
@@ -44,6 +45,7 @@ ERROR_CODES: dict[type[Exception], tuple[int, str]] = {
     Unauthorized: (401, "UNAUTHORIZED"),
     Forbidden: (403, "ADMIN_ROLE_REQUIRED"),
     AuthUnavailable: (503, "AUTH_UNAVAILABLE"),
+    AdminRoleUnavailable: (503, "ADMIN_ROLE_UNAVAILABLE"),
     MarketUnavailable: (503, "MARKET_UNAVAILABLE"),
     AiUnavailable: (503, "AI_UNAVAILABLE"),
     StoreUnavailable: (503, "STORE_UNAVAILABLE"),

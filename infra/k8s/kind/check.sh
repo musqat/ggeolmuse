@@ -31,7 +31,7 @@ for target in user-service="$user_url" keycloak="$keycloak_url"; do
   c="$(probe "deny-$name" role=probe "$url")"
   [ "${c:-000}" = 000 ] && ok "레이블 없는 파드 → $name 막힘" || bad "레이블 없는 파드 → $name $c"
 done
-# user-service 는 호출 쌍(trade · market-data · backtest)만, trade-service 는 게이트웨이만 받음
+# user-service 는 호출 쌍(trade · market-data · backtest · chat)만, trade-service 는 게이트웨이만 받음
 c="$(probe allow-user-service app=backtest-service,tier=business-service "$user_url")"
 [ "${c:-000}" != 000 ] && ok "backtest-service 레이블 파드 → user-service $c" || bad "backtest-service 레이블 파드 → user-service 막힘"
 c="$(probe deny-trade-service-pair app=backtest-service,tier=business-service "$trade_url")"

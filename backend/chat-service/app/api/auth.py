@@ -37,11 +37,14 @@ def current_user_id(request: Request, authorization: str | None = Header(default
     return extract_user_id(authorization, request.app.state.verify_token)
 
 
-def current_admin(request: Request, authorization: str | None = Header(default=None)) -> str:
-    """Keycloak realm 역할 admin 이 든 토큰의 sub(없으면 Forbidden)"""
+async def current_admin(request: Request, authorization: str | None = Header(default=None)) -> str:
+    """realm 역할 admin 이 든 토큰이고 user-service DB 에서도 활성 관리자인 사용자의 sub(아니면 Forbidden)"""
     claims = _claims(authorization, request.app.state.verify_token)
     access = claims.get("realm_access")
     roles = access.get("roles") if isinstance(access, dict) else None
     if not isinstance(roles, list) or "admin" not in roles:
         raise Forbidden("admin 역할 없음")
-    return str(claims.get("sub") or "")
+    sub = str(claims.get("sub") or "")
+    if not sub or not await request.app.state.admin_lookup.is_active_admin(sub):
+        raise Forbidden("DB 활성 관리자 아님")
+    return sub

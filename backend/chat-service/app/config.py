@@ -23,6 +23,7 @@ class Settings(BaseSettings):
     redis_password: str = ""  # 비어 있으면 안 보냄
 
     market_data_base_url: str = "http://market-data-service:8083"
+    user_service_base_url: str = "http://user-service:8080"
 
     keycloak_jwks_url: str = (
         "http://keycloak:8080/realms/muscathan/protocol/openid-connect/certs"

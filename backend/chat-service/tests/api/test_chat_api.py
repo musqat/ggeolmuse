@@ -10,7 +10,7 @@ from app.api.deps import get_chat_service, get_recommend_service, get_stat_store
 from app.core.answerer import Answerer
 from app.core.chat_service import ChatService
 from app.core.messages import DISCLAIMER
-from app.core.models import AiUnavailable, MarketUnavailable, StoreUnavailable
+from app.core.models import AdminRoleUnavailable, AiUnavailable, MarketUnavailable, StoreUnavailable
 from app.core.recommend import ASK_START, ASK_SYMBOL, REJECTED, Recommender, RecommendService
 from app.core.router import Router
 from app.core.tools.market import MarketTools
@@ -25,6 +25,19 @@ from tests.core.fakes import (
     MemoryStore,
     StubSkill,
 )
+
+
+class FakeAdminRoles:
+    """user-service 가 답하는 DB 활성 관리자 여부"""
+
+    def __init__(self):
+        self.admins = {"admin-1"}
+        self.down = False
+
+    async def is_active_admin(self, keycloak_id):
+        if self.down:
+            raise AdminRoleUnavailable("user-service 503")
+        return keycloak_id in self.admins
 
 
 class Env:
@@ -44,6 +57,7 @@ class Env:
         )
         self.recommend = RecommendService(Recommender(self.model, today=lambda: TODAY), self.quota, self.stats,
                                           MemoryDialogs())
+        self.admin_roles = FakeAdminRoles()
         self.client = TestClient(app)
 
     def start(self, symbol="AAPL"):
@@ -60,8 +74,10 @@ def env():
     app.dependency_overrides[get_chat_service] = lambda: env.service
     app.dependency_overrides[get_recommend_service] = lambda: env.recommend
     app.dependency_overrides[get_stat_store] = lambda: env.stats
+    app.state.admin_lookup = env.admin_roles
     yield env
     app.dependency_overrides.clear()
+    del app.state.admin_lookup
 
 
 def test_start_returns_conversation(env):
@@ -351,3 +367,23 @@ def test_stats_days_are_bounded(env, query):
     finally:
         del app.state.verify_token
     assert res.status_code == 400
+
+
+def test_stats_need_active_admin_in_db(env):
+    env.admin_roles.admins = set()
+    try:
+        res = env.client.get("/api/admin/chat/stats", headers=_as(ADMIN))
+    finally:
+        del app.state.verify_token
+
+    assert (res.status_code, res.json()["errorCode"]) == (403, "ADMIN_ROLE_REQUIRED")
+
+
+def test_stats_are_503_when_admin_role_cannot_be_checked(env):
+    env.admin_roles.down = True
+    try:
+        res = env.client.get("/api/admin/chat/stats", headers=_as(ADMIN))
+    finally:
+        del app.state.verify_token
+
+    assert (res.status_code, res.json()["errorCode"]) == (503, "ADMIN_ROLE_UNAVAILABLE")

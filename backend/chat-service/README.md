@@ -13,7 +13,7 @@ AI 종목 대화 서비스 (FastAPI + OpenAI)
 - 일일 사용 한도 (사용자당 5회/일, 한국 날짜, Redis 카운터). 거절은 하루 20번까지 세지 않는다
 - 막는 것은 셋: 투자 권유(사도 되는지 · 팔지) · 주가 예측 · 주식 · 시장과 상관없는 이야기. 한 종목씩, 실적/뉴스 미반영, 투자 자문 아님(면책 명시)
 
-**의존 서비스:** Market Data Service (현재가 · 일봉 · 배당 · 환율 내부 API, 서비스 토큰), Redis, Postgres(대화 통계), Keycloak (JWT 검증 · 서비스 토큰 발급)
+**의존 서비스:** Market Data Service (현재가 · 일봉 · 배당 · 환율 내부 API, 서비스 토큰), User Service (관리자 통계의 DB 관리자 확인, 서비스 토큰), Redis, Postgres(대화 통계), Keycloak (JWT 검증 · 서비스 토큰 발급)
 
 ## 구조
 
@@ -22,7 +22,7 @@ app/
   main.py   조립: 시작할 때 클라이언트를 만들어 흐름에 넣고, 끝날 때 닫는다
   api/      HTTP. 요청 · 응답 변환, 예외 → ProblemDetail, 요청 로그
   core/     흐름 · 스킬 고르기 · 답변 · 스킬 · 계산. FastAPI · OpenAI · Redis 를 모른다
-  infra/    OpenAI · market-data · Redis · Postgres · Keycloak 어댑터, 트레이스 · 요청 지표
+  infra/    OpenAI · market-data · user-service · Redis · Postgres · Keycloak 어댑터, 트레이스 · 요청 지표
 ```
 
 요청 지표는 `/metrics` 로 낸다. 이름 · 레이블이 자바 서비스(`http_server_requests_seconds`)와 같아 Grafana 서비스 대시보드에 그대로
