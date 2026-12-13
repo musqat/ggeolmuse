@@ -437,8 +437,7 @@ services:
       MAIL_PASSWORD: MAIL_PASSWORD
       MAIL_FROM: MAIL_FROM
       ADMIN_PASSWORD: KEYCLOAK_ADMIN_USER_PASSWORD
-    keycloakClientEnv: true
-    # env.APP_BASE_URL · APP_FRONTEND_URL · APP_MAIL_VERIFICATION_BASE_URL: 환경별 값 파일
+    # env.APP_BASE_URL · APP_MAIL_VERIFICATION_BASE_URL: 환경별 값 파일
     strategy:
       rollingUpdate:
         maxUnavailable: 0

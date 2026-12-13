@@ -131,8 +131,7 @@ spec:
 
 {{/*
 자바 서비스 Deployment 전체
-svc 값: secretFiles(prod 파일 이름 → 비밀 키) · extraSecrets(dev env 이름 = 비밀 키) · secretEnv(dev env 이름 → 비밀 키) ·
-keycloakClientEnv(공개 주소 · 클라이언트 ID) · env
+svc 값: secretFiles(prod 파일 이름 → 비밀 키) · extraSecrets(dev env 이름 = 비밀 키) · secretEnv(dev env 이름 → 비밀 키) · env
 인자: svc · Values · Chart
 */}}
 {{- define "ggeolmuse.javaDeployment" -}}
@@ -164,12 +163,6 @@ keycloakClientEnv(공개 주소 · 클라이언트 ID) · env
         - name: JAVA_OPTS
           value: {{ include "ggeolmuse.otelJavaOpts" (dict "Values" .Values "xmx" $svc.xmx) }}
         {{- include "ggeolmuse.otelEnv" (dict "Values" .Values "serviceName" $svc.name "version" $svc.image.tag) | nindent 8 }}
-        {{- if $svc.keycloakClientEnv }}
-        - name: KEYCLOAK_PUBLIC_URL
-          value: {{ .Values.global.keycloak.publicUrl | quote }}
-        - name: KEYCLOAK_RESOURCE
-          value: {{ .Values.global.keycloak.clientId | quote }}
-        {{- end }}
         {{- range $k, $v := $svc.env }}
         - name: {{ $k }}
           value: {{ $v | quote }}
