@@ -9,6 +9,7 @@ import static org.mockito.BDDMockito.given;
 import static org.mockito.BDDMockito.willDoNothing;
 import static org.mockito.BDDMockito.willThrow;
 import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -44,9 +45,11 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InOrder;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.dao.QueryTimeoutException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.util.ReflectionTestUtils;
 
@@ -777,6 +780,24 @@ class UserServiceImplTest {
       assertThat(testUser.getPasswordHash()).isEqualTo("$2a$10$encodedNewPassword");
       verify(userRepository).save(testUser);
       verify(keycloakService).logoutUserSessions(keycloakId);
+    }
+
+    @Test
+    @DisplayName("로컬 해시 저장이 실패하면 Keycloak 비밀번호를 현재 비밀번호로 되돌리고 실패로 끝낸다")
+    void changePassword_LocalSaveFails_RevertsKeycloak() {
+      given(userRepository.findByKeycloakId(keycloakId)).willReturn(Optional.of(testUser));
+      given(passwordEncoder.matches(testPassword, "$2a$10$encodedPassword")).willReturn(true);
+      given(passwordEncoder.encode("newPassw0rd!")).willReturn("$2a$10$encodedNewPassword");
+      given(userRepository.save(testUser)).willThrow(new QueryTimeoutException("db"));
+
+      assertThatThrownBy(() -> userService.changePassword(keycloakId, testPassword, "newPassw0rd!"))
+        .isInstanceOf(UserException.class)
+        .hasMessage(UserResponse.PASSWORD_CHANGE_FAILED.getMessage());
+
+      InOrder order = inOrder(keycloakService);
+      order.verify(keycloakService).resetPassword(keycloakId, "newPassw0rd!");
+      order.verify(keycloakService).resetPassword(keycloakId, testPassword);
+      verify(keycloakService, never()).logoutUserSessions(any());
     }
 
     @Test

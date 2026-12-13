@@ -211,9 +211,24 @@ public class UserServiceImpl implements UserService {
       throw new UserException(UserResponse.PASSWORD_CHANGE_FAILED);
     }
 
-    user.changePassword(passwordEncoder.encode(newPassword));
-    userRepository.save(user);
+    // 로컬 해시 저장 실패 시 Keycloak 비밀번호 원복
+    try {
+      user.changePassword(passwordEncoder.encode(newPassword));
+      userRepository.save(user);
+    } catch (RuntimeException e) {
+      log.error("로컬 비밀번호 저장 실패, Keycloak 을 되돌림: keycloakId={}", keycloakId, e);
+      revertKeycloakPasswordQuietly(user.getKeycloakId(), currentPassword);
+      throw new UserException(UserResponse.PASSWORD_CHANGE_FAILED);
+    }
     logoutSessionsQuietly(user.getKeycloakId());
+  }
+
+  private void revertKeycloakPasswordQuietly(String keycloakId, String password) {
+    try {
+      keycloakService.resetPassword(keycloakId, password);
+    } catch (KeycloakException e) {
+      log.error("Keycloak 비밀번호 되돌리기 실패, 손으로 맞춰야 함: keycloakId={}", keycloakId, e);
+    }
   }
 
   @Override
