@@ -64,15 +64,8 @@ class AuthServiceImplTest {
   @Mock
   private PasswordEncoder passwordEncoder;
 
-
-  @Mock
-  private com.muscat.user.common.util.RateLimitService rateLimitService;
-
   @Mock
   private com.muscat.user.domain.account.port.AccountEventPort accountEventPort;
-
-  @Mock
-  private com.muscat.user.domain.user.service.support.UserDeletionCleaner userDeletionCleaner;
 
   @org.mockito.Spy
   private org.springframework.transaction.support.TransactionTemplate transactionTemplate =
@@ -116,7 +109,7 @@ class AuthServiceImplTest {
     private final TokenResponseDto issued = new TokenResponseDto("access", "refresh", 3600, 7200);
 
     @Test
-    @DisplayName("Keycloak 이 비밀번호를 받아 주면 access · refresh token 을 그대로 돌려주고 로컬 해시는 보지 않는다")
+    @DisplayName("Keycloak 이 비밀번호를 받아 주면 access · refresh token 을 그대로 돌려주고 DB 해시는 보지 않는다")
     void login_Success() {
       ReflectionTestUtils.setField(testUser, "emailVerified", true);
       given(userRepository.findByEmail(testEmail)).willReturn(Optional.of(testUser));
@@ -186,7 +179,7 @@ class AuthServiceImplTest {
     }
 
     @Test
-    @DisplayName("Keycloak 이 비활성 계정이라 답하면 로컬 해시로 비밀번호가 맞을 때만 비활성으로 응답한다")
+    @DisplayName("Keycloak 이 비활성 계정이라 답하면 DB 해시로 비밀번호가 맞을 때만 비활성으로 응답한다")
     void login_DisabledInKeycloak_RevealsOnlyWithPassword() {
       ReflectionTestUtils.setField(testUser, "emailVerified", true);
       testUser.changeEnabledStatus(false);
@@ -205,7 +198,7 @@ class AuthServiceImplTest {
     }
 
     @Test
-    @DisplayName("로컬만 비활성이면 받은 세션을 닫고 비활성으로 응답한다")
+    @DisplayName("DB 만 비활성이면 받은 세션을 닫고 비활성으로 응답한다")
     void login_DisabledLocally_ClosesSession() {
       ReflectionTestUtils.setField(testUser, "emailVerified", true);
       testUser.changeEnabledStatus(false);

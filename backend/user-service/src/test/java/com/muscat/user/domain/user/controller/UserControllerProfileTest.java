@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.verify;
 
+import com.muscat.user.config.security.AuthUtil;
 import com.muscat.user.domain.user.dto.response.UserResponseDto;
 import com.muscat.user.domain.user.entity.User;
 import com.muscat.user.domain.user.service.UserService;
@@ -25,6 +26,9 @@ class UserControllerProfileTest {
   @Mock
   private UserService userService;
 
+  @Mock
+  private AuthUtil authUtil;
+
 
   private UserController controller;
 
@@ -37,7 +41,7 @@ class UserControllerProfileTest {
 
   @BeforeEach
   void setUp() {
-    controller = new UserController(userService);
+    controller = new UserController(userService, authUtil);
   }
 
   @Test

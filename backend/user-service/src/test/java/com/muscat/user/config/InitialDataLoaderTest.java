@@ -83,7 +83,7 @@ class InitialDataLoaderTest {
   }
 
   @Test
-  @DisplayName("Keycloak 에도 없으면 관리자를 만들고, 인증된 ADMIN 로컬 계정과 기본 계좌를 만든다")
+  @DisplayName("Keycloak 에도 없으면 관리자를 만들고, 인증된 ADMIN DB 계정과 기본 계좌를 만든다")
   void createsAdminWithAccount() {
     given(keycloakService.findUserIdByUsername(ADMIN_EMAIL)).willReturn(null);
     given(keycloakService.createAdminUser(ADMIN_EMAIL, "Adm1n-pass!")).willReturn("kc-admin");
@@ -103,7 +103,7 @@ class InitialDataLoaderTest {
   }
 
   @Test
-  @DisplayName("Keycloak 에서 email 을 바꾼 관리자는 사용자 이름으로 찾은 로컬 계정이 있으면 아무것도 만들지 않는다")
+  @DisplayName("Keycloak 에서 email 을 바꾼 관리자는 사용자 이름으로 찾은 DB 계정이 있으면 아무것도 만들지 않는다")
   void adminEmailChanged_FoundByUsername_DoesNothing() {
     given(keycloakService.findUserIdByUsername(ADMIN_EMAIL)).willReturn("kc-admin");
     given(userRepository.findByKeycloakId("kc-admin")).willReturn(Optional.of(User.builder().email("new@example.com").build()));
@@ -116,7 +116,7 @@ class InitialDataLoaderTest {
   }
 
   @Test
-  @DisplayName("Keycloak 에만 있는 관리자 계정은 admin 역할을 부여하고 로컬 계정을 만든다")
+  @DisplayName("Keycloak 에만 있는 관리자 계정은 admin 역할을 부여하고 DB 계정을 만든다")
   void keycloakOnlyAdmin_AssignsRoleAndSaves() {
     given(keycloakService.findUserIdByUsername(ADMIN_EMAIL)).willReturn("kc-admin");
     given(userRepository.findByKeycloakId("kc-admin")).willReturn(Optional.empty());
@@ -129,7 +129,7 @@ class InitialDataLoaderTest {
   }
 
   @Test
-  @DisplayName("Keycloak 호출이 실패하면 시작을 실패시키고 로컬 계정을 만들지 않는다")
+  @DisplayName("Keycloak 호출이 실패하면 시작을 실패시키고 DB 계정을 만들지 않는다")
   void keycloakFailure_Fails() {
     given(keycloakService.createAdminUser(ADMIN_EMAIL, "Adm1n-pass!"))
       .willThrow(new KeycloakException(KeycloakResponse.USER_CREATE_FAILED));

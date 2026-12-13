@@ -60,7 +60,7 @@ public class AuthServiceImpl implements AuthService {
     return token;
   }
 
-  // Keycloak 로그인 거절을 사용자 응답으로(비활성 계정은 로컬 해시로 비밀번호가 맞을 때만 비활성 안내)
+  // Keycloak 로그인 거절을 사용자 응답으로(비활성 계정은 DB 해시로 비밀번호가 맞을 때만 비활성 안내)
   private RuntimeException loginRejection(User user, String email, String password, KeycloakException e) {
     if (KeycloakResponse.LOGIN_ACCOUNT_DISABLED.name().equals(e.getErrorCode())) {
       boolean passwordMatches = user.getPasswordHash() != null && passwordEncoder.matches(password, user.getPasswordHash());

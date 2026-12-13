@@ -981,7 +981,7 @@ class AccountServiceImplTest {
     }
 
     @Test
-    @DisplayName("사용자 식별자가 로컬 숫자 ID 인 이벤트는 사용자 없음으로 막는다")
+    @DisplayName("사용자 식별자가 DB 숫자 ID 인 이벤트는 사용자 없음으로 막는다")
     void processTradeEvent_NumericUserId_Rejected() {
       Account account = usdAccount(20L, testUser, "1000.00");
       lenient().when(accountRepository.findByIdWithLock(20L)).thenReturn(Optional.of(account));

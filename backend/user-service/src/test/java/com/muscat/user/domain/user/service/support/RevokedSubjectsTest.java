@@ -1,4 +1,4 @@
-package com.muscat.user.common.util;
+package com.muscat.user.domain.user.service.support;
 
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.mockito.BDDMockito.given;

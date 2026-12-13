@@ -5,7 +5,7 @@ import com.muscat.user.domain.user.entity.User;
 // 이메일 인증 · 비밀번호 재설정
 public interface UserEmailService {
 
-  // 이메일 토큰 검증 + Keycloak · 로컬 이메일 인증 + 이메일 토큰 삭제
+  // 이메일 토큰 검증 + Keycloak · DB 이메일 인증 + 이메일 토큰 삭제
   User verifyEmail(String token);
 
   // 기존 이메일 토큰 삭제 + 새 이메일 토큰 생성 + 메일 재발송

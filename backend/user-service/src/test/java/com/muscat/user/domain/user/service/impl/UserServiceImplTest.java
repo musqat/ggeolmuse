@@ -9,6 +9,7 @@ import static org.mockito.BDDMockito.given;
 import static org.mockito.BDDMockito.willDoNothing;
 import static org.mockito.BDDMockito.willThrow;
 import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -29,6 +30,8 @@ import com.muscat.user.domain.user.entity.User;
 import com.muscat.user.domain.user.repository.EmailTokenRepository;
 import com.muscat.user.domain.user.repository.UserRepository;
 import com.muscat.user.domain.user.service.KeycloakService;
+import com.muscat.user.domain.user.service.support.RevokedSubjects;
+import com.muscat.user.domain.user.service.support.UserDeletionCleaner;
 import java.math.BigDecimal;
 import java.time.Duration;
 import java.time.Instant;
@@ -42,9 +45,11 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InOrder;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.dao.QueryTimeoutException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.util.ReflectionTestUtils;
 
@@ -73,18 +78,14 @@ class UserServiceImplTest {
   @Mock
   private PasswordEncoder passwordEncoder;
 
-
-  @Mock
-  private com.muscat.user.common.util.RateLimitService rateLimitService;
-
   @Mock
   private com.muscat.user.domain.account.port.AccountEventPort accountEventPort;
 
   @Mock
-  private com.muscat.user.domain.user.service.support.UserDeletionCleaner userDeletionCleaner;
+  private UserDeletionCleaner userDeletionCleaner;
 
   @Mock
-  private com.muscat.user.common.util.RevokedSubjects revokedSubjects;
+  private RevokedSubjects revokedSubjects;
 
   @org.mockito.Spy
   private org.springframework.transaction.support.TransactionTemplate transactionTemplate =
@@ -532,7 +533,7 @@ class UserServiceImplTest {
     }
 
     @Test
-    @DisplayName("탈퇴 기록은 로컬 삭제와 같은 트랜잭션에서 남기고, 정리는 커밋 뒤에 한다")
+    @DisplayName("탈퇴 기록은 DB 삭제와 같은 트랜잭션에서 남기고, 정리는 커밋 뒤에 한다")
     void deleteAccount_RecordsInTransactionAndCleansUpAfter() {
       ReflectionTestUtils.setField(testUser, "passwordHash", "$2a$10$encodedPassword");
       ReflectionTestUtils.setField(testUser, "accounts", new ArrayList<>());
@@ -767,7 +768,7 @@ class UserServiceImplTest {
   class ChangePasswordTests {
 
     @Test
-    @DisplayName("현재 비밀번호가 맞으면 Keycloak 과 로컬 해시를 같이 바꾼다")
+    @DisplayName("현재 비밀번호가 맞으면 Keycloak 과 DB 해시를 같이 바꾼다")
     void changePassword_UpdatesKeycloakAndLocalHash() {
       given(userRepository.findByKeycloakId(keycloakId)).willReturn(Optional.of(testUser));
       given(passwordEncoder.matches(testPassword, "$2a$10$encodedPassword")).willReturn(true);
@@ -779,6 +780,24 @@ class UserServiceImplTest {
       assertThat(testUser.getPasswordHash()).isEqualTo("$2a$10$encodedNewPassword");
       verify(userRepository).save(testUser);
       verify(keycloakService).logoutUserSessions(keycloakId);
+    }
+
+    @Test
+    @DisplayName("DB 해시 저장이 실패하면 Keycloak 비밀번호를 현재 비밀번호로 되돌리고 실패로 끝낸다")
+    void changePassword_LocalSaveFails_RevertsKeycloak() {
+      given(userRepository.findByKeycloakId(keycloakId)).willReturn(Optional.of(testUser));
+      given(passwordEncoder.matches(testPassword, "$2a$10$encodedPassword")).willReturn(true);
+      given(passwordEncoder.encode("newPassw0rd!")).willReturn("$2a$10$encodedNewPassword");
+      given(userRepository.save(testUser)).willThrow(new QueryTimeoutException("db"));
+
+      assertThatThrownBy(() -> userService.changePassword(keycloakId, testPassword, "newPassw0rd!"))
+        .isInstanceOf(UserException.class)
+        .hasMessage(UserResponse.PASSWORD_CHANGE_FAILED.getMessage());
+
+      InOrder order = inOrder(keycloakService);
+      order.verify(keycloakService).resetPassword(keycloakId, "newPassw0rd!");
+      order.verify(keycloakService).resetPassword(keycloakId, testPassword);
+      verify(keycloakService, never()).logoutUserSessions(any());
     }
 
     @Test
@@ -824,7 +843,7 @@ class UserServiceImplTest {
     }
 
     @Test
-    @DisplayName("Keycloak 변경이 실패하면 로컬 해시도 그대로 둔다")
+    @DisplayName("Keycloak 변경이 실패하면 DB 해시도 그대로 둔다")
     void changePassword_KeycloakFailure_KeepsLocalHash() {
       given(userRepository.findByKeycloakId(keycloakId)).willReturn(Optional.of(testUser));
       given(passwordEncoder.matches(testPassword, "$2a$10$encodedPassword")).willReturn(true);
@@ -865,7 +884,7 @@ class UserServiceImplTest {
     }
 
     @Test
-    @DisplayName("Keycloak 생성 뒤 로컬 저장이 실패하면 INTERNAL_SERVER_ERROR 이고 인증 메일을 보내지 않는다")
+    @DisplayName("Keycloak 생성 뒤 DB 저장이 실패하면 INTERNAL_SERVER_ERROR 이고 인증 메일을 보내지 않는다")
     void register_LocalSaveFails() {
       given(userRepository.existsByEmail(testEmail)).willReturn(false);
       given(keycloakService.createUser(testEmail, testPassword)).willReturn(keycloakId);
@@ -901,7 +920,7 @@ class UserServiceImplTest {
     }
 
     @Test
-    @DisplayName("관리자 비밀번호 변경도 Keycloak 이 실패하면 로컬 비밀번호를 바꾸지 않는다")
+    @DisplayName("관리자 비밀번호 변경도 Keycloak 이 실패하면 DB 비밀번호를 바꾸지 않는다")
     void adminUpdatePassword_KeycloakFails() {
       given(userRepository.findById(1L)).willReturn(Optional.of(testUser));
       doThrow(new KeycloakException(KeycloakResponse.API_ERROR)).when(keycloakService).resetPassword(keycloakId, "N3w-pass!");

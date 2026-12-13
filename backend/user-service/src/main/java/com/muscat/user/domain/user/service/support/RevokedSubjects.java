@@ -1,4 +1,4 @@
-package com.muscat.user.common.util;
+package com.muscat.user.domain.user.service.support;
 
 import java.time.Duration;
 import lombok.extern.slf4j.Slf4j;

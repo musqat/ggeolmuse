@@ -4,7 +4,6 @@ import com.muscat.user.common.enums.response.KeycloakResponse;
 import com.muscat.user.common.enums.response.UserResponse;
 import com.muscat.user.common.exception.KeycloakException;
 import com.muscat.user.common.exception.UserException;
-import com.muscat.user.common.util.RevokedSubjects;
 import com.muscat.user.common.validation.NicknameRule;
 import com.muscat.user.domain.account.entity.Account;
 import com.muscat.user.domain.account.port.AccountEventPort;
@@ -18,6 +17,7 @@ import com.muscat.user.domain.user.repository.UserRepository;
 import com.muscat.user.domain.user.service.KeycloakService;
 import com.muscat.user.domain.user.service.UserEmailService;
 import com.muscat.user.domain.user.service.UserService;
+import com.muscat.user.domain.user.service.support.RevokedSubjects;
 import com.muscat.user.domain.user.service.support.UserDeletionCleaner;
 import java.time.Duration;
 import java.time.Instant;
@@ -91,7 +91,7 @@ public class UserServiceImpl implements UserService {
       return savedUser;
 
     } catch (RuntimeException e) {
-      log.error("로컬 DB 저장 중 오류: {}", e.getMessage(), e);
+      log.error("DB 저장 중 오류: {}", e.getMessage(), e);
       deleteKeycloakUserQuietly(keycloakId);
       throw new UserException(UserResponse.INTERNAL_SERVER_ERROR);
     }
@@ -120,7 +120,7 @@ public class UserServiceImpl implements UserService {
   @Override
   @Transactional
   public User createUserFromKeycloak(String keycloakId, String email, String nickname, boolean emailVerified) {
-    // 이미 로컬 DB에 존재하는지 확인
+    // 이미 DB 에 있는지 확인
     if (userRepository.existsByEmail(email)) {
       log.warn("Keycloak 동기화 실패 - 이미 존재하는 이메일: {}", email);
       throw new UserException(UserResponse.EMAIL_ALREADY_EXISTS);
@@ -203,7 +203,7 @@ public class UserServiceImpl implements UserService {
       throw new UserException(UserResponse.INVALID_PASSWORD);
     }
 
-    // Keycloak 과 로컬 해시를 같이 변경(탈퇴 · 비밀번호 변경 확인이 로컬 해시를 봄)
+    // Keycloak 과 DB 해시를 같이 변경(탈퇴 · 비밀번호 변경 확인이 DB 해시를 봄)
     try {
       keycloakService.resetPassword(user.getKeycloakId(), newPassword);
     } catch (KeycloakException e) {
@@ -211,9 +211,24 @@ public class UserServiceImpl implements UserService {
       throw new UserException(UserResponse.PASSWORD_CHANGE_FAILED);
     }
 
-    user.changePassword(passwordEncoder.encode(newPassword));
-    userRepository.save(user);
+    // DB 해시 저장 실패 시 Keycloak 비밀번호 원복
+    try {
+      user.changePassword(passwordEncoder.encode(newPassword));
+      userRepository.save(user);
+    } catch (RuntimeException e) {
+      log.error("DB 비밀번호 저장 실패, Keycloak 을 되돌림: keycloakId={}", keycloakId, e);
+      revertKeycloakPasswordQuietly(user.getKeycloakId(), currentPassword);
+      throw new UserException(UserResponse.PASSWORD_CHANGE_FAILED);
+    }
     logoutSessionsQuietly(user.getKeycloakId());
+  }
+
+  private void revertKeycloakPasswordQuietly(String keycloakId, String password) {
+    try {
+      keycloakService.resetPassword(keycloakId, password);
+    } catch (KeycloakException e) {
+      log.error("Keycloak 비밀번호 되돌리기 실패, 손으로 맞춰야 함: keycloakId={}", keycloakId, e);
+    }
   }
 
   @Override
@@ -256,7 +271,7 @@ public class UserServiceImpl implements UserService {
       throw new UserException(UserResponse.INTERNAL_SERVER_ERROR);
     }
 
-    // 로컬 DB 비밀번호 해시 업데이트
+    // DB 비밀번호 해시 업데이트
     user.changePassword(passwordEncoder.encode(newPassword));
     userRepository.save(user);
     logoutSessionsQuietly(user.getKeycloakId());

@@ -21,7 +21,6 @@ import com.muscat.user.common.enums.type.AuthType;
 import com.muscat.user.common.enums.type.UserRole;
 import com.muscat.user.common.exception.KeycloakException;
 import com.muscat.user.common.exception.UserException;
-import com.muscat.user.common.util.RateLimitService;
 import com.muscat.user.config.mail.MailService;
 import com.muscat.user.domain.account.repository.AccountRepository;
 import com.muscat.user.domain.user.entity.EmailToken;
@@ -30,6 +29,7 @@ import com.muscat.user.domain.user.entity.User;
 import com.muscat.user.domain.user.repository.EmailTokenRepository;
 import com.muscat.user.domain.user.repository.UserRepository;
 import com.muscat.user.domain.user.service.KeycloakService;
+import com.muscat.user.domain.user.service.support.RateLimitService;
 import java.time.LocalDateTime;
 import java.util.Optional;
 import java.util.UUID;
@@ -72,15 +72,11 @@ class UserEmailServiceImplTest {
   @Mock
   private PasswordEncoder passwordEncoder;
 
-
   @Mock
-  private com.muscat.user.common.util.RateLimitService rateLimitService;
+  private RateLimitService rateLimitService;
 
   @Mock
   private com.muscat.user.domain.account.port.AccountEventPort accountEventPort;
-
-  @Mock
-  private com.muscat.user.domain.user.service.support.UserDeletionCleaner userDeletionCleaner;
 
   @org.mockito.Spy
   private org.springframework.transaction.support.TransactionTemplate transactionTemplate =
@@ -149,7 +145,7 @@ class UserEmailServiceImplTest {
     }
 
     @Test
-    @DisplayName("Keycloak 에 인증 표시를 못 하면 로컬 인증 없이 실패하고 이메일 인증 토큰은 남는다")
+    @DisplayName("Keycloak 에 인증 표시를 못 하면 DB 인증 없이 실패하고 이메일 인증 토큰은 남는다")
     void verifyEmail_KeycloakFails_KeepsToken() {
       String token = UUID.randomUUID().toString();
       EmailToken emailToken = new EmailToken();
@@ -304,7 +300,7 @@ class UserEmailServiceImplTest {
     }
 
     @Test
-    @DisplayName("관리자 강제 인증도 Keycloak 에 인증 표시를 못 하면 로컬 인증 없이 실패한다")
+    @DisplayName("관리자 강제 인증도 Keycloak 에 인증 표시를 못 하면 DB 인증 없이 실패한다")
     void adminVerifyEmail_KeycloakFails_Throws() {
       ReflectionTestUtils.setField(testUser, "emailVerified", false);
       given(userRepository.findById(1L)).willReturn(Optional.of(testUser));
@@ -496,7 +492,7 @@ class UserEmailServiceImplTest {
     }
 
     @Test
-    @DisplayName("Keycloak 비밀번호 재설정이 실패하면 로컬 비밀번호와 토큰을 그대로 둔다")
+    @DisplayName("Keycloak 비밀번호 재설정이 실패하면 DB 비밀번호와 토큰을 그대로 둔다")
     void resetPassword_KeycloakFails_KeepsLocalState() {
       PasswordResetToken resetToken = validResetToken("reset-token");
       given(passwordResetTokenRepository.findByTokenWithUserForUpdate(Hashes.sha256Hex("reset-token"))).willReturn(Optional.of(resetToken));

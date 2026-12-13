@@ -4,7 +4,6 @@ import com.muscat.commonlib.util.Hashes;
 import com.muscat.user.common.enums.response.UserResponse;
 import com.muscat.user.common.exception.KeycloakException;
 import com.muscat.user.common.exception.UserException;
-import com.muscat.user.common.util.RateLimitService;
 import com.muscat.user.config.mail.MailService;
 import com.muscat.user.domain.user.entity.EmailToken;
 import com.muscat.user.domain.user.entity.PasswordResetToken;
@@ -14,6 +13,7 @@ import com.muscat.user.domain.user.repository.PasswordResetTokenRepository;
 import com.muscat.user.domain.user.repository.UserRepository;
 import com.muscat.user.domain.user.service.KeycloakService;
 import com.muscat.user.domain.user.service.UserEmailService;
+import com.muscat.user.domain.user.service.support.RateLimitService;
 import java.time.LocalDateTime;
 import java.util.Objects;
 import java.util.Optional;
@@ -159,7 +159,7 @@ public class UserEmailServiceImpl implements UserEmailService {
       throw new UserException(UserResponse.PASSWORD_RESET_FAILED);
     }
 
-    // 로컬 해시를 바꾸고 재설정 링크를 다 지움
+    // DB 해시를 바꾸고 재설정 링크를 다 지움
     transactionTemplate.executeWithoutResult(status -> {
       user.changePassword(passwordEncoder.encode(newPassword));
       userRepository.save(user);

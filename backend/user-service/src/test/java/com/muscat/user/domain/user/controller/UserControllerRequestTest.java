@@ -16,6 +16,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.muscat.user.common.enums.response.UserResponse;
 import com.muscat.user.common.exception.GlobalExceptionHandler;
 import com.muscat.user.common.exception.UserException;
+import com.muscat.user.config.security.AuthUtil;
 import com.muscat.user.config.security.SecurityConfig;
 import com.muscat.user.domain.user.entity.User;
 import com.muscat.user.domain.user.service.UserService;
@@ -24,6 +25,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.http.MediaType;
+import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.ContextConfiguration;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
@@ -42,6 +44,9 @@ class UserControllerRequestTest {
 
   @MockitoBean
   private UserService userService;
+
+  @MockitoBean
+  private AuthUtil authUtil;
 
 
   private static RequestPostProcessor me() {
@@ -125,5 +130,24 @@ class UserControllerRequestTest {
         {"currentPassword":"wr0ngPass!","newPassword":"Passw0rd!"}
         """).with(me()))
       .andExpect(status().isBadRequest());
+  }
+
+  @Test
+  @DisplayName("DB 에서 정지된 사용자의 남은 토큰으로는 프로필 · 비밀번호를 바꾸지 못한다")
+  void disabledUser_Forbidden() throws Exception {
+    given(authUtil.requireUserId(any(Jwt.class)))
+      .willThrow(new UserException(UserResponse.ACCOUNT_DISABLED));
+
+    mockMvc.perform(json("/api/users/me", """
+        {"nickname":"새이름"}
+        """).with(me()))
+      .andExpect(status().isForbidden());
+    mockMvc.perform(json("/api/users/me/password", """
+        {"currentPassword":"0ldPassw0rd!","newPassword":"Passw0rd!"}
+        """).with(me()))
+      .andExpect(status().isForbidden());
+
+    verify(userService, never()).updateProfile(anyString(), any());
+    verify(userService, never()).changePassword(anyString(), anyString(), anyString());
   }
 }
