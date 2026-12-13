@@ -88,7 +88,7 @@ jobs:
             | grep -oE 'image: "?muscathan/[^" ]+' | sed -E 's/image: "?//' | sort -u | jq -R . | jq -sc .)
           echo "images=$images" >> "$GITHUB_OUTPUT"
 
-  # 고친 버전이 나온 CRITICAL 이 생기면 실패(실패 메일 · Security 탭)
+  # 고친 버전이 나온 CRITICAL · HIGH 가 생기면 실패(실패 메일 · Security 탭)
   prod-images-scan:
     needs: prod-images
     runs-on: ubuntu-latest
@@ -113,3 +113,4 @@ jobs:
           image: ${{ matrix.image }}
           name: ${{ steps.name.outputs.name }}
           require-report: 'true'
+          fail-severity: CRITICAL,HIGH

@@ -1,0 +1,38 @@
+name: Hub 태그 정리
+# 서비스 이미지 태그를 서비스마다 최근 10개와 운영 태그만 남기고 지움(주 1회 · 손으로 돌릴 때만, 손으로는 지울 태그만 볼 수 있음)
+on:
+  schedule:
+    - cron: '0 3 * * 0'
+  workflow_dispatch:
+    inputs:
+      dry-run:
+        description: 지울 태그만 보고 지우지 않음
+        required: false
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+jobs:
+  prune:
+    if: github.ref == 'refs/heads/master'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # 지우기 권한 토큰은 배포 키와 같은 환경에(배포 브랜치 master 만)
+    environment: release
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
+        with:
+          go-version-file: tools/go.mod
+          cache: false
+      - name: 태그 정리
+        working-directory: tools
+        env:
+          DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+          DOCKERHUB_PRUNE_TOKEN: ${{ secrets.DOCKERHUB_PRUNE_TOKEN }}
+          DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry-run }}
+        run: |
+          go run ./cmd/hub-prune -values ../infra/k8s/charts/ggeolmuse/values-prod.yaml -keep 10 -dry-run="${DRY_RUN:-false}" \
+            | tee -a "$GITHUB_STEP_SUMMARY"
