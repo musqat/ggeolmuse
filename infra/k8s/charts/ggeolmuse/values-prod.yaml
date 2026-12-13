@@ -126,7 +126,7 @@ configServer:
   env:
     springProfiles: git,prod
   # 읽을 설정 리포 브랜치 · 커밋(릴리스 봇이 그때 main 최신 커밋으로 바꿈)
-  gitLabel: 93b932eaf1de22397e5e25609b4a3c24b229073c
+  gitLabel: 4321cec89c11ed0c2e4daf9d5f6eb5f2e2ebb03d
   probes:
     startup:
       failureThreshold: 60
@@ -167,7 +167,7 @@ services:
   userService:
     replicaCount: 2
     image:
-      tag: "3.1.5"
+      tag: "3.1.6"
     env:
       # market-data 와 같은 한국 시각(저장 시각 · 오늘 날짜 기준, 옛 UTC 시각은 Flyway V6 이 옮김)
       TZ: "Asia/Seoul"
