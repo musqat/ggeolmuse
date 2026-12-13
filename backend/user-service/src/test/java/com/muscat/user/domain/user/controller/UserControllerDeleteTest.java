@@ -1,6 +1,9 @@
 package com.muscat.user.domain.user.controller;
 
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.BDDMockito.given;
 import static org.mockito.BDDMockito.willThrow;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -8,6 +11,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.muscat.user.common.enums.response.UserResponse;
 import com.muscat.user.common.exception.GlobalExceptionHandler;
 import com.muscat.user.common.exception.UserException;
+import com.muscat.user.config.security.AuthUtil;
 import com.muscat.user.domain.user.dto.request.DeleteAccountRequestDto;
 import com.muscat.user.domain.user.service.UserService;
 import java.time.Instant;
@@ -35,6 +39,9 @@ class UserControllerDeleteTest {
   @Mock
   private UserService userService;
 
+  @Mock
+  private AuthUtil authUtil;
+
 
   private MockMvc mockMvc;
 
@@ -43,7 +50,7 @@ class UserControllerDeleteTest {
 
   @BeforeEach
   void setUp() {
-    mockMvc = MockMvcBuilders.standaloneSetup(new UserController(userService))
+    mockMvc = MockMvcBuilders.standaloneSetup(new UserController(userService, authUtil))
       .setCustomArgumentResolvers(new AuthenticationPrincipalArgumentResolver())
       .setControllerAdvice(new GlobalExceptionHandler())
       .build();
@@ -92,5 +99,17 @@ class UserControllerDeleteTest {
 
     mockMvc.perform(delete("/api/users/me"))
       .andExpect(status().isForbidden());
+  }
+
+  @Test
+  @DisplayName("DB 에서 정지된 사용자의 남은 토큰으로는 탈퇴하지 못한다")
+  void delete_DisabledUser_Returns403() throws Exception {
+    given(authUtil.requireUserId(any(Jwt.class)))
+      .willThrow(new UserException(UserResponse.ACCOUNT_DISABLED));
+
+    mockMvc.perform(delete("/api/users/me"))
+      .andExpect(status().isForbidden());
+
+    verify(userService, never()).deleteAccount(any(), any(), any());
   }
 }

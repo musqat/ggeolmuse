@@ -1,5 +1,6 @@
 package com.muscat.user.domain.user.controller;
 
+import com.muscat.user.config.security.AuthUtil;
 import com.muscat.user.domain.user.dto.request.ChangePasswordRequestDto;
 import com.muscat.user.domain.user.dto.request.DeleteAccountRequestDto;
 import com.muscat.user.domain.user.dto.request.UpdateProfileRequestDto;
@@ -34,6 +35,7 @@ import org.springframework.web.bind.annotation.RestController;
 public class UserController {
 
   private final UserService userService;
+  private final AuthUtil authUtil;
 
   @Operation(summary = "내 프로필 조회", description = "로그인한 사용자의 프로필 정보를 조회합니다")
   @ApiResponses(value = {
@@ -66,6 +68,8 @@ public class UserController {
     @Parameter(hidden = true) @AuthenticationPrincipal Jwt jwt,
     @Valid @RequestBody UpdateProfileRequestDto request) {
 
+    // DB 활성 여부로 정지 사용자의 남은 토큰 차단
+    authUtil.requireUserId(jwt);
     String keycloakId = jwt.getSubject();
     User updatedUser = userService.updateProfile(keycloakId, request);
     UserResponseDto userDto = UserResponseDto.from(updatedUser);
@@ -85,6 +89,7 @@ public class UserController {
     @Parameter(hidden = true) @AuthenticationPrincipal Jwt jwt,
     @Valid @RequestBody ChangePasswordRequestDto request) {
 
+    authUtil.requireUserId(jwt);
     String keycloakId = jwt.getSubject();
 
     userService.changePassword(keycloakId, request.getCurrentPassword(), request.getNewPassword());
@@ -105,6 +110,7 @@ public class UserController {
     @Parameter(hidden = true) @AuthenticationPrincipal Jwt jwt,
     @RequestBody(required = false) DeleteAccountRequestDto request) {
 
+    authUtil.requireUserId(jwt);
     String keycloakId = jwt.getSubject();
     String password = request != null ? request.getPassword() : null;
     userService.deleteAccount(keycloakId, password, jwt.getClaimAsInstant("auth_time"));
