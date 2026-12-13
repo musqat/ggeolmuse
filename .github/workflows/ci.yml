@@ -744,6 +744,8 @@ jobs:
     # docker compose 명령마다 기본 파일 위에 E2E 덮어쓰기
     env:
       COMPOSE_FILE: docker-compose.yml:docker-compose.e2e.yml
+      # AI 대화 · 추천(chat-service 와 가짜 OpenAI)
+      COMPOSE_PROFILES: ai
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -879,6 +881,9 @@ jobs:
           for c in config-server gateway-server user-service trade-service market-data-service backtest-service; do
             (cd infra/compose && docker compose exec -T "$c" wget -qO- http://localhost:9090/actuator/prometheus) > "app-metrics/$c.prom"
           done
+          (cd infra/compose && docker compose exec -T chat-service python -c \
+            "import sys, urllib.request; sys.stdout.write(urllib.request.urlopen('http://localhost:8000/metrics').read().decode())") \
+            > app-metrics/chat-service.prom
           helm template ggeolmuse infra/k8s/charts/ggeolmuse -f infra/k8s/charts/ggeolmuse/values-prod.yaml \
             --show-only templates/monitoring/prometheusrule.yaml \
             | awk 'spec { sub(/^  /, ""); print } /^spec:$/ { spec = 1 }' > app-alert-rules.yaml

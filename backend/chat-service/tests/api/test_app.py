@@ -28,6 +28,7 @@ def test_scrape_serves_request_metrics():
 
     assert res.status_code == 200
     assert "# TYPE http_server_requests_seconds histogram" in res.text
+    assert 'chat_llm_calls_total{call="answer",outcome="quota"} 0.0' in res.text
 
 
 def test_openai_client_is_async_and_does_not_retry():

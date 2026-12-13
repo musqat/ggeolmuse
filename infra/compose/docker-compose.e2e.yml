@@ -1,4 +1,4 @@
-# E2E 스택 덮어쓰기(docker compose -f docker-compose.yml -f docker-compose.e2e.yml): 고정 시세
+# E2E 스택 덮어쓰기(docker compose -f docker-compose.yml -f docker-compose.e2e.yml): 고정 시세 · 가짜 OpenAI
 services:
 
   market-data-service:
@@ -9,3 +9,23 @@ services:
       SYMBOL_LOOKBACK_DAYS: "3650"
       FX_BACKFILL_ENABLED: "true"
       FX_BACKFILL_LOOKBACK: "3650"
+
+  # AI 대화 · 추천을 가짜 OpenAI 로(ai 프로필, CI 는 COMPOSE_PROFILES=ai)
+  chat-service:
+    environment:
+      OPENAI_API_KEY: e2e
+      OPENAI_BASE_URL: http://fake-openai:8080/v1
+      # 고정 시세(2023-07 ~ 2025-06)가 닿는 10년
+      OHLC_LOOKBACK_DAYS: "3650"
+    depends_on:
+      fake-openai:
+        condition: service_started
+
+  fake-openai:
+    image: python:3.12-slim@sha256:5e2bdb1b0d542d5039cffb8181c65930093949194a65c365dfb1b0fe13a4fa5b
+    profiles: ["ai"]
+    command: ["python", "/app/server.py"]
+    volumes:
+      - ../../tests/e2e/fake-openai/server.py:/app/server.py:ro
+    networks:
+      - ggeolmuse-network

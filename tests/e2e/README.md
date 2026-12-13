@@ -21,6 +21,7 @@
 | `compare-ui` | 종목 비교가 화면에서 끝까지 도는가 |
 | `exchange-ui` | 화면에서 입금 · 환전하면 잔액이 바뀌는가. 환전 창이 고정 환율 마지막 값을 현재 환율로 보이는가 |
 | `idempotency` | 같은 키로 보낸 입금 · 환전 · 매수가 한 번만 반영되는가. 같은 키에 다른 금액은 422 인가 |
+| `ai-chat` | 종목 대화가 라우터 → 일봉 자료 → 답변 모델까지 지나 답과 안내를 보이는가. 추천 대화가 채운 설정으로 백테스트 화면을 열어 끝까지 도는가 |
 
 `backtest-ui` 가 가장 중요하다. 요청 하나가 게이트웨이와 backtest-service 를 거쳐
 market-data 를 여러 번 부른다. 여기가 통과하면 시스템이 살아 있다는 뜻이다.
@@ -54,6 +55,10 @@ market-data 를 여러 번 부른다. 여기가 통과하면 시스템이 살아
 **환율도 고정 데이터다.** `docker-compose.e2e.yml` 이 환율 채우기를 켜서 거래일 환율과 현재 환율(고정 환율 마지막 날
 2025-06-30 의 1,346.17원)이 늘 있다. 환전은 허용 범위 가운데 값이나 정해 둔 1,300원을 수동 환율로 넣어 잔액을 원 단위까지 맞춘다.
 
+**AI 대화는 가짜 OpenAI 로 돈다.** `docker-compose.e2e.yml` 이 `ai` 프로필로 chat-service 와 가짜 OpenAI
+(`fake-openai/server.py`)를 띄운다. 라우터는 개요 스킬, 추천은 FQA 적립식(2024-01-02 ~ 2024-06-28 · 100만 원), 답변은 정해진
+문구를 준다. chat 의 자료 기간을 10년으로 늘려 고정 시세가 닿게 한다. 로컬에서 같이 띄우려면 `COMPOSE_PROFILES=ai` 를 준다.
+
 **되돌려서 확인한다.** 회귀 테스트를 쓰면 옛 코드로 되돌려 실제로 실패하는지 본다.
 
 **메일이 나가는 경로는 건드리지 않는다.** `forgot-password` 와 `resend-verification` 은
@@ -66,7 +71,7 @@ CI 워크플로의 `E2E` 잡이 PR 과 master push 에서 돈다. 시세 · 환�
 릴리스(`release.yml`)는 머지 커밋의 CI 와 E2E 가 둘 다 성공한 뒤에만 이미지를 내보낸다.
 
 **시크릿이 필요 없다.** `.env.example` 의 기본값만으로 뜬다.
-시세와 환율은 고정 데이터라 외부 키를 쓰지 않고, Keycloak 클라이언트 secret(KEYCLOAK_SECRET · KEYCLOAK_ADMIN_CLIENT_SECRET · KEYCLOAK_SERVICE_CLIENT_SECRET)은 compose 에 박혀 있다.
+시세와 환율은 고정 데이터, AI 대화는 가짜 OpenAI 라 외부 키를 쓰지 않고, Keycloak 클라이언트 secret(KEYCLOAK_SECRET · KEYCLOAK_ADMIN_CLIENT_SECRET · KEYCLOAK_SERVICE_CLIENT_SECRET)은 compose 에 박혀 있다.
 
 **실패하면 로그를 남긴다.** 컨테이너마다 마지막 200줄, market-data 기동 구간, 게이트웨이 경로별 서킷 상태와
 성공 · 실패 · 거절 수를 찍는다. 게이트웨이가 서킷 때문에 돌려주는 503 은 따로 로그가 없어 서킷 수치로 본다.
