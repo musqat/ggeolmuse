@@ -71,7 +71,7 @@ public class HoldingsServiceImpl implements HoldingsService {
         return dto.withTotalDividends(dividends.getOrDefault(position, BigDecimal.ZERO))
           .withSplitRatio(splitRatios.get(position));
       })
-      .collect(Collectors.toList());
+      .toList();
   }
 
   // 자리마다 지금 남은 매수 묶음 가운데 분할로 맞춘 가장 이른 체결의 누적 비율(없으면 자리 없음)

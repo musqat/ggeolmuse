@@ -99,9 +99,4 @@ public class Holdings {
     this.avgPurchasePrice = rebuilt.avgPurchasePrice;
     this.totalInvestedAmount = rebuilt.totalInvestedAmount;
   }
-
-  // 보유 여부 확인
-  public boolean hasShares() {
-    return this.totalQuantity.compareTo(BigDecimal.ZERO) > 0;
-  }
 }
