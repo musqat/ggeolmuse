@@ -4,6 +4,7 @@ import com.muscat.commonlib.util.Amounts;
 import com.muscat.marketdata.datasource.common.MarketDataProvider;
 import com.muscat.marketdata.domain.dto.KoreaEximRateItem;
 import java.math.BigDecimal;
+import java.net.URI;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
@@ -14,7 +15,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
-import org.springframework.web.client.RestTemplate;
+import org.springframework.web.client.RestClient;
 import org.springframework.web.util.UriComponentsBuilder;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.JsonNode;
@@ -38,7 +39,7 @@ public class KoreaEximFxClient implements MarketDataProvider.FxSource {
 
   private static final DateTimeFormatter DATE_FORMAT = DateTimeFormatter.ofPattern("yyyyMMdd");
 
-  private final RestTemplate restTemplate;
+  private final RestClient restClient;
   private final ObjectMapper objectMapper;
 
   @Override
@@ -59,8 +60,7 @@ public class KoreaEximFxClient implements MarketDataProvider.FxSource {
 
   public Optional<KoreaEximRateItem> fetchFxRate(LocalDate date) {
     try {
-      String url = buildUrl(date);
-      String response = restTemplate.getForObject(url, String.class);
+      String response = restClient.get().uri(buildUri(date)).retrieve().body(String.class);
 
       if (response == null || response.trim().isEmpty()) {
         log.warn("Korea Exim API - No data for date: {}", date);
@@ -80,13 +80,13 @@ public class KoreaEximFxClient implements MarketDataProvider.FxSource {
     }
   }
 
-  private String buildUrl(LocalDate date) {
+  private URI buildUri(LocalDate date) {
     return UriComponentsBuilder.fromUriString(baseUrl)
       .queryParam("searchdate", date.format(DATE_FORMAT))
       .queryParam("data", "AP01")
       .queryParam("authkey", authKey)
       .build(true)
-      .toUriString();
+      .toUri();
   }
 
   private List<KoreaEximRateItem> parseResponse(String json) throws JacksonException {

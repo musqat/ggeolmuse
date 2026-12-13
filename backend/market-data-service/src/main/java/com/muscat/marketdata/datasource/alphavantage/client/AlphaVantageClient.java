@@ -9,7 +9,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
-import org.springframework.web.client.RestTemplate;
+import org.springframework.web.client.RestClient;
 import org.springframework.web.util.UriUtils;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
@@ -22,7 +22,7 @@ import tools.jackson.databind.ObjectMapper;
 @RequiredArgsConstructor
 public class AlphaVantageClient {
 
-  private final RestTemplate restTemplate;
+  private final RestClient restClient;
   private final ObjectMapper objectMapper;
 
   @Value("${alphavantage.base-url:https://www.alphavantage.co/query}")
@@ -35,7 +35,7 @@ public class AlphaVantageClient {
     URI uri = buildUri(function, params);
 
     try {
-      String response = restTemplate.getForObject(uri, String.class);
+      String response = restClient.get().uri(uri).retrieve().body(String.class);
       if (response == null || response.isEmpty()) {
         throw new AlphaVantageException(MarketDataResponse.ALPHA_VANTAGE_ERROR);
       }
@@ -68,7 +68,7 @@ public class AlphaVantageClient {
     URI uri = buildUri(function, params);
 
     try {
-      String response = restTemplate.getForObject(uri, String.class);
+      String response = restClient.get().uri(uri).retrieve().body(String.class);
       if (response == null || response.isEmpty()) {
         throw new AlphaVantageException(MarketDataResponse.ALPHA_VANTAGE_ERROR);
       }

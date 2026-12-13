@@ -3,12 +3,8 @@ package com.muscat.marketdata.datasource.yf.client;
 import java.net.URI;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.http.HttpHeaders;
-import org.springframework.http.MediaType;
-import org.springframework.http.RequestEntity;
-import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Component;
-import org.springframework.web.client.RestTemplate;
+import org.springframework.web.client.RestClient;
 
 // NASDAQ Screener API 클라이언트
 @Slf4j
@@ -17,9 +13,8 @@ import org.springframework.web.client.RestTemplate;
 public class NasdaqScreenerClient {
 
   private static final String BASE_URL = "https://api.nasdaq.com/api/screener/stocks";
-  private static final String USER_AGENT = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36";
 
-  private final RestTemplate restTemplate;
+  private final RestClient restClient;
 
   public String getStocks(String exchange, String marketCap, int limit, int offset) {
     String url = buildUrl(exchange, marketCap, limit, offset);
@@ -27,14 +22,7 @@ public class NasdaqScreenerClient {
       exchange, marketCap, limit, offset, url);
 
     try {
-      HttpHeaders headers = createHeaders();
-      RequestEntity<Void> request = RequestEntity
-        .get(URI.create(url))
-        .headers(headers)
-        .build();
-
-      ResponseEntity<String> response = restTemplate.exchange(request, String.class);
-      String body = response.getBody();
+      String body = restClient.get().uri(URI.create(url)).retrieve().body(String.class);
 
       if (body == null || body.isEmpty()) {
         log.warn("NASDAQ Screener API 빈 응답: exchange={}", exchange);
@@ -81,14 +69,5 @@ public class NasdaqScreenerClient {
     }
 
     return url.toString();
-  }
-
-  private HttpHeaders createHeaders() {
-    HttpHeaders headers = new HttpHeaders();
-    headers.set(HttpHeaders.ACCEPT, MediaType.APPLICATION_JSON_VALUE);
-    headers.set(HttpHeaders.USER_AGENT, USER_AGENT);
-    headers.set(HttpHeaders.ACCEPT_ENCODING, "gzip, deflate, br");
-    headers.set(HttpHeaders.ACCEPT_LANGUAGE, "en-US,en;q=0.9");
-    return headers;
   }
 }

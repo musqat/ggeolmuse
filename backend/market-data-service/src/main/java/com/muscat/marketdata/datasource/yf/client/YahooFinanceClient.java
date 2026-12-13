@@ -18,13 +18,11 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
-import org.springframework.http.MediaType;
-import org.springframework.http.RequestEntity;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.HttpStatusCodeException;
 import org.springframework.web.client.ResourceAccessException;
-import org.springframework.web.client.RestTemplate;
+import org.springframework.web.client.RestClient;
 import org.springframework.web.util.UriUtils;
 
 @Slf4j
@@ -34,8 +32,6 @@ public class YahooFinanceClient {
 
   @Value("${yahoo.finance.base-url:https://query1.finance.yahoo.com}")
   private String baseUrl;
-  @Value("${yahoo.finance.user-agent:Mozilla/5.0 (Market Data Service)}")
-  private String userAgent;
   private static final String CHART_BASE_PATH = "/v8/finance/chart/";
   private static final String QUERY_PARAMS = "?interval=1d&events=div,splits&includeAdjustedClose=true";
   private static final ZoneId MARKET_TIMEZONE = ZoneId.of("America/New_York");
@@ -44,7 +40,7 @@ public class YahooFinanceClient {
   private static final int MAX_PREVIEW_LENGTH = 200;
   private static final Duration REUSE_WINDOW = Duration.ofMinutes(1);
 
-  private final RestTemplate restTemplate;
+  private final RestClient restClient;
   private final CollectionStats collectionStats;
   // 같은 스레드가 같은 차트를 곧바로 다시 부르면(캔들 뒤 배당) 받은 응답 · 404 를 다시 씀
   private final ThreadLocal<LastChart> lastChart = new ThreadLocal<>();
@@ -72,12 +68,11 @@ public class YahooFinanceClient {
     log.debug("Yahoo Finance 차트 API 호출: symbol={}, url={}", symbol, url);
     ResponseEntity<byte[]> response;
     try {
-      RequestEntity<Void> request = RequestEntity.get(URI.create(url)).headers(createHeaders()).build();
-      response = restTemplate.exchange(request, byte[].class);
+      response = restClient.get().uri(URI.create(url)).retrieve().toEntity(byte[].class);
     } catch (HttpStatusCodeException e) {
       return handleStatusError(symbol, e);
     } catch (ResourceAccessException e) {
-      // 연결 실패와 타임아웃(스택이 매번 같은 RestTemplate 프레임이라 메시지만)
+      // 연결 실패와 타임아웃(스택이 매번 같아 메시지만)
       collectionStats.recordRequestUnreachable();
       log.warn("Yahoo Finance 차트 연결 실패: symbol={}, error={}", symbol, e.getMessage());
       throw new YahooUnavailableException(symbol, e);
@@ -123,13 +118,6 @@ public class YahooFinanceClient {
     return baseUrl + CHART_BASE_PATH + UriUtils.encodePathSegment(symbol, StandardCharsets.UTF_8) + QUERY_PARAMS +
       "&period1=" + startEpoch +
       "&period2=" + endEpoch;
-  }
-
-  private HttpHeaders createHeaders() {
-    HttpHeaders headers = new HttpHeaders();
-    headers.set(HttpHeaders.ACCEPT, MediaType.APPLICATION_JSON_VALUE);
-    headers.set(HttpHeaders.USER_AGENT, userAgent);
-    return headers;
   }
 
   private String extractContent(ResponseEntity<byte[]> response, byte[] responseBody)
