@@ -485,3 +485,15 @@ func TestReleaseKeepsLatestFive(t *testing.T) {
 		t.Errorf("지운 것 %v, 기대 %v\n%s", names, want, log)
 	}
 }
+
+// Hub 태그 정리는 주 1회 · 손으로만 돌고, 운영 값 파일의 태그와 최근 10개를 남기며 토큰은 release 환경에서 받는다
+func TestHubPruneKeepsProdAndRecentTags(t *testing.T) {
+	wf := workflow(t, "hub-prune.yml")
+	mustContain(t, "hub-prune.yml", wf, "schedule:", "workflow_dispatch:", "environment: release",
+		"secrets.DOCKERHUB_PRUNE_TOKEN", "go run ./cmd/hub-prune -values ../infra/k8s/charts/ggeolmuse/values-prod.yaml -keep 10")
+	for _, other := range []string{"\n  push:", "\n  pull_request:"} {
+		if strings.Contains(wf, other) {
+			t.Errorf("hub-prune.yml 이 %q 로도 시작됨", strings.TrimSpace(other))
+		}
+	}
+}
