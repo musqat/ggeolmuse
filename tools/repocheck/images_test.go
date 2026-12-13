@@ -72,6 +72,18 @@ func TestRealmTemplateHasNoKeycloakPasswordReset(t *testing.T) {
 	}
 }
 
+// 운영 realm 템플릿의 로그인 화면 클라이언트 · 운영 이미지 CSP 에 개발 주소 없음
+func TestProdConfigHasNoLocalhost(t *testing.T) {
+	for _, path := range []string{
+		"infra/k8s/charts/ggeolmuse/config-files/keycloak-realm-template.json",
+		"frontend-web/security-headers.conf",
+	} {
+		if strings.Contains(readRepoFile(t, path), "localhost") {
+			t.Errorf("%s 에 localhost 주소", path)
+		}
+	}
+}
+
 // 서비스 코드 · 설정 리포가 읽지 않는 env 를 차트가 넣지 않음
 func TestChartDoesNotPassUnreadUserEnv(t *testing.T) {
 	files := map[string]string{
