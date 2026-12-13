@@ -64,15 +64,8 @@ class AuthServiceImplTest {
   @Mock
   private PasswordEncoder passwordEncoder;
 
-
-  @Mock
-  private com.muscat.user.common.util.RateLimitService rateLimitService;
-
   @Mock
   private com.muscat.user.domain.account.port.AccountEventPort accountEventPort;
-
-  @Mock
-  private com.muscat.user.domain.user.service.support.UserDeletionCleaner userDeletionCleaner;
 
   @org.mockito.Spy
   private org.springframework.transaction.support.TransactionTemplate transactionTemplate =

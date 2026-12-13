@@ -29,6 +29,8 @@ import com.muscat.user.domain.user.entity.User;
 import com.muscat.user.domain.user.repository.EmailTokenRepository;
 import com.muscat.user.domain.user.repository.UserRepository;
 import com.muscat.user.domain.user.service.KeycloakService;
+import com.muscat.user.domain.user.service.support.RevokedSubjects;
+import com.muscat.user.domain.user.service.support.UserDeletionCleaner;
 import java.math.BigDecimal;
 import java.time.Duration;
 import java.time.Instant;
@@ -73,18 +75,14 @@ class UserServiceImplTest {
   @Mock
   private PasswordEncoder passwordEncoder;
 
-
-  @Mock
-  private com.muscat.user.common.util.RateLimitService rateLimitService;
-
   @Mock
   private com.muscat.user.domain.account.port.AccountEventPort accountEventPort;
 
   @Mock
-  private com.muscat.user.domain.user.service.support.UserDeletionCleaner userDeletionCleaner;
+  private UserDeletionCleaner userDeletionCleaner;
 
   @Mock
-  private com.muscat.user.common.util.RevokedSubjects revokedSubjects;
+  private RevokedSubjects revokedSubjects;
 
   @org.mockito.Spy
   private org.springframework.transaction.support.TransactionTemplate transactionTemplate =

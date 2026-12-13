@@ -21,7 +21,6 @@ import com.muscat.user.common.enums.type.AuthType;
 import com.muscat.user.common.enums.type.UserRole;
 import com.muscat.user.common.exception.KeycloakException;
 import com.muscat.user.common.exception.UserException;
-import com.muscat.user.common.util.RateLimitService;
 import com.muscat.user.config.mail.MailService;
 import com.muscat.user.domain.account.repository.AccountRepository;
 import com.muscat.user.domain.user.entity.EmailToken;
@@ -30,6 +29,7 @@ import com.muscat.user.domain.user.entity.User;
 import com.muscat.user.domain.user.repository.EmailTokenRepository;
 import com.muscat.user.domain.user.repository.UserRepository;
 import com.muscat.user.domain.user.service.KeycloakService;
+import com.muscat.user.domain.user.service.support.RateLimitService;
 import java.time.LocalDateTime;
 import java.util.Optional;
 import java.util.UUID;
@@ -72,15 +72,11 @@ class UserEmailServiceImplTest {
   @Mock
   private PasswordEncoder passwordEncoder;
 
-
   @Mock
-  private com.muscat.user.common.util.RateLimitService rateLimitService;
+  private RateLimitService rateLimitService;
 
   @Mock
   private com.muscat.user.domain.account.port.AccountEventPort accountEventPort;
-
-  @Mock
-  private com.muscat.user.domain.user.service.support.UserDeletionCleaner userDeletionCleaner;
 
   @org.mockito.Spy
   private org.springframework.transaction.support.TransactionTemplate transactionTemplate =
