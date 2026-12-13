@@ -140,6 +140,52 @@ tests:
               description: "portfolio 백테스트 평균 15.0초 · 10분 창 · 5분 지속 · 게이트웨이 응답 제한 30초"
               runbook_url: "https://github.com/musqat/ggeolmuse/blob/master/infra/k8s/monitoring/RUNBOOK.md#backtestslow"
 
+  # AI 대화 모델 호출: 10분에 20건 중 15건 실패
+  - interval: 1m
+    input_series:
+      - series: 'chat_llm_calls_total{job="chat-service", call="answer", outcome="ok"}'
+        values: '0+1x20'
+      - series: 'chat_llm_calls_total{job="chat-service", call="answer", outcome="timeout"}'
+        values: '0+3x20'
+      - series: 'chat_llm_calls_total{job="chat-service", call="answer", outcome="quota"}'
+        values: '0x20'
+    alert_rule_test:
+      - eval_time: 20m
+        alertname: ChatLlmFailing
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              category: ai
+            exp_annotations:
+              summary: "AI 대화 모델 호출 실패가 절반 넘음"
+              description: "최근 10분 OpenAI 호출 실패 비율 75% · 5분 지속 · 결과별 수는 chat_llm_calls_total"
+              runbook_url: "https://github.com/musqat/ggeolmuse/blob/master/infra/k8s/monitoring/RUNBOOK.md#chatllmfailing"
+      - eval_time: 20m
+        alertname: ChatLlmQuotaExhausted
+        exp_alerts: []
+
+  # 호출이 적은 창(10분에 3건 모두 실패)과 한도 소진 거절
+  - interval: 1m
+    input_series:
+      - series: 'chat_llm_calls_total{job="chat-service", call="answer", outcome="error"}'
+        values: '0 0 0 0 0 0 0 0 0 0 0 1 1 1 2 2 2 3 3 3 3'
+      - series: 'chat_llm_calls_total{job="chat-service", call="router", outcome="quota"}'
+        values: '0x15 1 1 1 1 1'
+    alert_rule_test:
+      - eval_time: 20m
+        alertname: ChatLlmFailing
+        exp_alerts: []
+      - eval_time: 20m
+        alertname: ChatLlmQuotaExhausted
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              category: ai
+            exp_annotations:
+              summary: "OpenAI 계정 한도 소진"
+              description: "최근 10분 한도 소진 거절 1건 · OpenAI 대시보드의 예산 · 결제 확인"
+              runbook_url: "https://github.com/musqat/ggeolmuse/blob/master/infra/k8s/monitoring/RUNBOOK.md#chatllmquotaexhausted"
+
   # 실행이 없는 시간
   - interval: 1m
     input_series:

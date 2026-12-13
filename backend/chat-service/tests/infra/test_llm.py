@@ -4,9 +4,10 @@ from types import SimpleNamespace
 import httpx
 import openai
 import pytest
+from prometheus_client import CollectorRegistry
 
 from app.core.models import AiUnavailable
-from app.infra.llm import ChatModel
+from app.infra.llm import ChatModel, LlmMetrics
 
 
 class _FakeCompletions:
@@ -83,3 +84,48 @@ async def test_extract_uses_router_model_json_and_room_for_settings():
     call = completions.calls[0]
     assert (call["model"], call["timeout"], call["max_tokens"], call["temperature"]) == ("mini", 5.0, 300, 0)
     assert call["response_format"] == {"type": "json_object"}
+
+
+def _status_error(kind, status, body=None):
+    request = httpx.Request("POST", "https://api.openai.com/v1/chat/completions")
+    response = httpx.Response(status, request=request)
+    return kind("오류", response=response, body=body)
+
+
+def _metered(completions):
+    metrics = LlmMetrics(CollectorRegistry())
+    client = SimpleNamespace(chat=SimpleNamespace(completions=completions))
+    model = ChatModel(client, router_model="mini", main_model="main", router_timeout=5.0,
+                      answer_timeout=15.0, max_answer_tokens=700, metrics=metrics)
+    return model, metrics
+
+
+def _calls(metrics, call, outcome):
+    return metrics.registry.get_sample_value("chat_llm_calls_total", {"call": call, "outcome": outcome})
+
+
+async def test_calls_are_counted_by_kind_and_outcome_from_zero():
+    model, metrics = _metered(_FakeCompletions())
+    assert _calls(metrics, "answer", "timeout") == 0.0
+
+    await model.choose([])
+    await model.answer([])
+
+    assert (_calls(metrics, "router", "ok"), _calls(metrics, "answer", "ok"), _calls(metrics, "extract", "ok")) == (
+        1.0, 1.0, 0.0)
+    assert metrics.registry.get_sample_value("chat_llm_call_seconds_count", {"call": "answer"}) == 1.0
+
+
+@pytest.mark.parametrize("error, outcome", [
+    (openai.APITimeoutError(request=httpx.Request("POST", "https://api.openai.com")), "timeout"),
+    (_status_error(openai.RateLimitError, 429, {"error": {"code": "rate_limit_exceeded"}}), "rate_limited"),
+    (_status_error(openai.RateLimitError, 429, {"code": "insufficient_quota"}), "quota"),
+    (_status_error(openai.InternalServerError, 500), "error"),
+    (openai.APIConnectionError(request=httpx.Request("POST", "https://api.openai.com")), "error"),
+])
+async def test_failed_calls_are_counted_by_outcome(error, outcome):
+    model, metrics = _metered(_FakeCompletions(error=error))
+    with pytest.raises(AiUnavailable):
+        await model.answer([])
+    assert _calls(metrics, "answer", outcome) == 1.0
+    assert metrics.registry.get_sample_value("chat_llm_call_seconds_count", {"call": "answer"}) == 1.0

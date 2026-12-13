@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import logging
+import os
 from contextlib import asynccontextmanager
 
 import asyncpg
@@ -24,7 +25,8 @@ from app.core.tools.market import MarketTools
 from app.infra.conversations import RedisConversationStore
 from app.infra.dialogs import RedisDialogStore
 from app.infra.jwks import JwksVerifier
-from app.infra.llm import ChatModel
+from app.infra.llm import ChatModel, LlmMetrics
+from app.infra.logs import configure as configure_logs
 from app.infra.market_api import MarketClient
 from app.infra.metrics import MetricsMiddleware, RequestMetrics
 from app.infra.quota import RateLimiter
@@ -33,7 +35,7 @@ from app.infra.stats import PostgresStatStore, pg_dsn
 from app.infra.tracing import instrument_app, instrument_client, provider_from_env
 from app.infra.user_api import AdminRoleClient
 
-logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
+configure_logs(os.getenv("OTEL_SERVICE_NAME", "chat-service"), logging.INFO)
 
 
 def build_openai(config: Settings) -> AsyncOpenAI:
@@ -78,7 +80,7 @@ def _csv(value: str) -> tuple[str, ...]:
     return tuple(part.strip() for part in value.split(",") if part.strip())
 
 
-def build_model(config: Settings, openai: AsyncOpenAI) -> ChatModel:
+def build_model(config: Settings, openai: AsyncOpenAI, metrics: LlmMetrics | None = None) -> ChatModel:
     return ChatModel(
         openai,
         router_model=config.openai_model_router,
@@ -86,6 +88,7 @@ def build_model(config: Settings, openai: AsyncOpenAI) -> ChatModel:
         router_timeout=config.router_timeout_seconds,
         answer_timeout=config.answer_timeout_seconds,
         max_answer_tokens=config.max_answer_tokens,
+        metrics=metrics,
     )
 
 
@@ -121,6 +124,7 @@ def build_recommend_service(config: Settings, redis, model: ChatModel, quota: Ra
 
 tracer_provider = provider_from_env()
 request_metrics = RequestMetrics(REGISTRY)
+llm_metrics = LlmMetrics(REGISTRY)
 
 
 @asynccontextmanager
@@ -135,7 +139,7 @@ async def lifespan(app: FastAPI):
     app.state.admin_lookup = AdminRoleClient(user_http)
     db = await build_db_pool(settings)
     app.state.stat_store = PostgresStatStore(db)
-    model = build_model(settings, openai)
+    model = build_model(settings, openai, llm_metrics)
     quota = build_quota(settings, redis)
     app.state.chat_service = build_chat_service(settings, redis, http, model, quota, app.state.stat_store)
     app.state.recommend_service = build_recommend_service(settings, redis, model, quota, app.state.stat_store)

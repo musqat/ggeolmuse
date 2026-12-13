@@ -22,11 +22,14 @@ app/
   main.py   조립: 시작할 때 클라이언트를 만들어 흐름에 넣고, 끝날 때 닫는다
   api/      HTTP. 요청 · 응답 변환, 예외 → ProblemDetail, 요청 로그
   core/     흐름 · 스킬 고르기 · 답변 · 스킬 · 계산. FastAPI · OpenAI · Redis 를 모른다
-  infra/    OpenAI · market-data · user-service · Redis · Postgres · Keycloak 어댑터, 트레이스 · 요청 지표
+  infra/    OpenAI · market-data · user-service · Redis · Postgres · Keycloak 어댑터, 트레이스 · 요청 · 모델 호출 지표 · JSON 로그
 ```
 
 요청 지표는 `/metrics` 로 낸다. 이름 · 레이블이 자바 서비스(`http_server_requests_seconds`)와 같아 Grafana 서비스 대시보드에 그대로
 들어간다. 헬스 체크와 지표 수집 요청은 지표 · 트레이스에 남기지 않는다.
+OpenAI 호출은 종류(router · extract · answer) · 결과(ok · timeout · rate_limited · quota · error)별 수와 걸린 시간을
+`chat_llm_calls_total` · `chat_llm_call_seconds` 로 낸다. 로그는 자바 서비스와 같은 칸의 JSON 한 줄이고 지금 스팬의
+`trace_id` 를 실어 Grafana 에서 그 요청의 트레이스로 넘어간다.
 
 의존 방향은 `api → core ← infra` 다. core 는 `core/ports.py` 의 Protocol 만 보고 infra 가 구현한다.
 스킬을 더할 때는 `core/skills/` 에 파일 하나를 더하고 `build_skills` 에 넣는다. 스킬 고르기 프롬프트는 스킬의 이름 · 설명으로 만든다.

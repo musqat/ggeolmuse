@@ -62,6 +62,20 @@ GC 뒤 남는 힙(`jvm_gc_live_data_size_bytes`)이 오래 사는 힙 영역 최
 3분의 1 이다. 그 10분 동안 실행이 없으면 값이 없어 울리지 않는다. 시세 조회(market-data 응답 시간)와 백테스트 CPU
 한도를 본다.
 
+## AI 대화
+
+### ChatLlmFailing
+
+chat-service 의 OpenAI 호출이 10분 동안 절반 넘게 실패하고 5분 이어진다(호출 5건 미만인 창은 울리지 않음).
+`chat_llm_calls_total` 의 `outcome` 으로 종류를 가른다. `timeout` 이 많으면 OpenAI 응답 지연(상태 페이지)과 호출 시간
+제한(`answer_timeout_seconds` · `router_timeout_seconds`), `rate_limited` 면 분당 요청 · 토큰 한도, `error` 면 chat 로그의
+`error.type` 을 본다. 로그 줄의 `trace_id` 로 그 요청의 트레이스를 연다.
+
+### ChatLlmQuotaExhausted
+
+OpenAI 가 계정 한도 소진(`insufficient_quota`)으로 호출을 거절했다. 이 상태가 풀릴 때까지 AI 대화 · 추천이 모두 503 이다.
+OpenAI 대시보드의 월 예산 · 결제 수단을 확인하고, 예산을 올리지 않을 거면 공지로 알린다.
+
 ## SLO
 
 게이트웨이 경로 지표(`spring_cloud_gateway_requests_seconds`)로 가용성 99.5%(5xx 아닌 응답)와 요청의 95% 1초 안
