@@ -5,6 +5,7 @@ import com.muscat.user.common.enums.response.AccountResponse;
 import com.muscat.user.common.exception.AccountException;
 import com.muscat.user.domain.account.entity.IdempotencyRecord;
 import com.muscat.user.domain.account.repository.IdempotencyRecordRepository;
+import java.time.Clock;
 import java.time.LocalDateTime;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -17,6 +18,7 @@ import org.springframework.stereotype.Component;
 public class IdempotencyGuard {
 
   private final IdempotencyRecordRepository repository;
+  private final Clock clock;
 
   // 같은 키 · 같은 요청이 이미 끝났으면 true, 같은 키에 다른 요청이면 422
   public boolean isDone(Long userId, IdempotencyKey key, String fingerprint) {
@@ -33,6 +35,6 @@ public class IdempotencyGuard {
 
   // 트랜잭션 안에서 키 행 넣기(같은 키가 이미 있거나 다른 트랜잭션이 넣는 중이면 그 커밋 뒤 키 충돌)
   public void claim(Long userId, IdempotencyKey key, String fingerprint) {
-    repository.saveAndFlush(IdempotencyRecord.of(userId, key.value(), fingerprint, LocalDateTime.now()));
+    repository.saveAndFlush(IdempotencyRecord.of(userId, key.value(), fingerprint, LocalDateTime.now(clock)));
   }
 }

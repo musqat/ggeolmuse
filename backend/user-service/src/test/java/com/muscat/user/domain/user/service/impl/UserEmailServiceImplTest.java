@@ -30,6 +30,7 @@ import com.muscat.user.domain.user.repository.EmailTokenRepository;
 import com.muscat.user.domain.user.repository.UserRepository;
 import com.muscat.user.domain.user.service.KeycloakService;
 import com.muscat.user.domain.user.service.support.RateLimitService;
+import java.time.Clock;
 import java.time.LocalDateTime;
 import java.util.Optional;
 import java.util.UUID;
@@ -42,6 +43,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.slf4j.LoggerFactory;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -82,6 +84,9 @@ class UserEmailServiceImplTest {
   private org.springframework.transaction.support.TransactionTemplate transactionTemplate =
     new org.springframework.transaction.support.TransactionTemplate(
       org.mockito.Mockito.mock(org.springframework.transaction.PlatformTransactionManager.class));
+
+  @Spy
+  private Clock clock = Clock.systemDefaultZone();
 
   @InjectMocks
   private UserEmailServiceImpl userEmailService;
@@ -502,7 +507,7 @@ class UserEmailServiceImplTest {
         .isInstanceOf(UserException.class)
         .hasMessage(UserResponse.PASSWORD_RESET_FAILED.getMessage());
       assertThat(testUser.getPasswordHash()).isEqualTo("$2a$10$encodedPassword");
-      assertThat(resetToken.isValid()).isTrue();
+      assertThat(resetToken.isValid(LocalDateTime.now())).isTrue();
       verify(userRepository, never()).save(any());
     }
 

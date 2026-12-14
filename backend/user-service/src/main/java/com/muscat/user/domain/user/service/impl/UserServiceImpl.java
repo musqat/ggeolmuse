@@ -19,6 +19,7 @@ import com.muscat.user.domain.user.service.UserEmailService;
 import com.muscat.user.domain.user.service.UserService;
 import com.muscat.user.domain.user.service.support.RevokedSubjects;
 import com.muscat.user.domain.user.service.support.UserDeletionCleaner;
+import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
@@ -49,6 +50,7 @@ public class UserServiceImpl implements UserService {
   private final UserDeletionCleaner userDeletionCleaner;
   private final UserEmailService userEmailService;
   private final AccountService accountService;
+  private final Clock clock;
 
   // 비밀번호 없는 사용자(구글)의 탈퇴 허용 로그인 시간(훔친 access token 만으로는 탈퇴 불가)
   private static final Duration REAUTH_WINDOW = Duration.ofMinutes(5);
@@ -178,7 +180,7 @@ public class UserServiceImpl implements UserService {
           log.warn("계정 삭제 실패 - 비밀번호 불일치: keycloakId={}", keycloakId);
           throw new UserException(UserResponse.INVALID_PASSWORD);
         }
-      } else if (authTime == null || authTime.isBefore(Instant.now().minus(REAUTH_WINDOW))) {
+      } else if (authTime == null || authTime.isBefore(clock.instant().minus(REAUTH_WINDOW))) {
         log.warn("계정 삭제 실패 - 다시 로그인 필요: keycloakId={}", keycloakId);
         throw new UserException(UserResponse.REAUTH_REQUIRED);
       }
