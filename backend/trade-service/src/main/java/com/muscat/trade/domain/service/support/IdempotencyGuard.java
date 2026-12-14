@@ -7,6 +7,7 @@ import com.muscat.trade.domain.entity.IdempotencyRecord;
 import com.muscat.trade.domain.entity.Trade;
 import com.muscat.trade.domain.repository.IdempotencyRecordRepository;
 import com.muscat.trade.domain.repository.TradeRepository;
+import java.time.Clock;
 import java.time.LocalDateTime;
 import java.util.Optional;
 import lombok.RequiredArgsConstructor;
@@ -21,6 +22,7 @@ public class IdempotencyGuard {
 
   private final IdempotencyRecordRepository repository;
   private final TradeRepository tradeRepository;
+  private final Clock clock;
 
   // 같은 키 · 같은 주문이 이미 끝났으면 그 체결의 지금 상태, 같은 키에 다른 주문이면 422
   public Optional<Trade> findDone(String userId, IdempotencyKey key, String fingerprint) {
@@ -37,6 +39,6 @@ public class IdempotencyGuard {
 
   // 트랜잭션 안에서 키 행 넣기(같은 키가 이미 있거나 다른 트랜잭션이 넣는 중이면 그 커밋 뒤 키 충돌)
   public IdempotencyRecord claim(String userId, IdempotencyKey key, String fingerprint) {
-    return repository.saveAndFlush(IdempotencyRecord.of(userId, key.value(), fingerprint, LocalDateTime.now()));
+    return repository.saveAndFlush(IdempotencyRecord.of(userId, key.value(), fingerprint, LocalDateTime.now(clock)));
   }
 }

@@ -24,6 +24,7 @@ import com.muscat.trade.domain.port.MarketDataPort;
 import com.muscat.trade.domain.repository.DividendPayoutRepository;
 import com.muscat.trade.domain.repository.TradeRepository;
 import java.math.BigDecimal;
+import java.time.Clock;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
@@ -32,6 +33,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 @ExtendWith(MockitoExtension.class)
@@ -54,6 +56,9 @@ class DividendBackfillServiceImplTest {
 
   @Mock
   private DividendReconcilePort dividendReconcilePort;
+
+  @Spy
+  private Clock clock = Clock.systemDefaultZone();
 
   @InjectMocks
   private DividendBackfillServiceImpl dividendBackfillService;

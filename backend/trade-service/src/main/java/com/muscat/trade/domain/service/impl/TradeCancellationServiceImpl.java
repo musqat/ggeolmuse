@@ -7,6 +7,7 @@ import com.muscat.trade.domain.event.TradeCancelledEvent;
 import com.muscat.trade.domain.repository.TradeRepository;
 import com.muscat.trade.domain.service.TradeCancellationService;
 import com.muscat.trade.domain.service.support.HoldingsRebuilder;
+import java.time.Clock;
 import java.time.LocalDateTime;
 import java.util.Optional;
 import lombok.RequiredArgsConstructor;
@@ -23,6 +24,7 @@ public class TradeCancellationServiceImpl implements TradeCancellationService {
   private final TradeRepository tradeRepository;
   private final HoldingsRebuilder holdingsRebuilder;
   private final ApplicationEventPublisher eventPublisher;
+  private final Clock clock;
 
   // 체결 잠금으로 같은 반영 실패가 두 번 와도 한 번만 취소
   @Override
@@ -46,7 +48,7 @@ public class TradeCancellationServiceImpl implements TradeCancellationService {
 
     // 대기 매수는 보유에 들어간 적이 없어, 다시 쌓다 찾은 보유보다 많은 매도는 옛것이라 세지 않음
     boolean reviewUncovered = trade.getStatus() != TradeStatus.PENDING;
-    trade.cancel(event.getReasonCode(), LocalDateTime.now());
+    trade.cancel(event.getReasonCode(), LocalDateTime.now(clock));
     holdingsRebuilder.rebuild(trade.getUserId(), trade.getAccountId(), trade.getSymbol(), reviewUncovered);
     eventPublisher.publishEvent(new TradeCancelledEvent(trade.getUserId(), trade.getAccountId(), trade.getSymbol()));
     log.info("잔액 반영 실패로 체결 취소: tradeId={}, reason={}", trade.getId(), event.getReasonCode());

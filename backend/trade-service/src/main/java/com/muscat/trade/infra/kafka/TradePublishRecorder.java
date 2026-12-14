@@ -1,6 +1,7 @@
 package com.muscat.trade.infra.kafka;
 
 import com.muscat.trade.domain.repository.TradeRepository;
+import java.time.Clock;
 import java.time.LocalDateTime;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
@@ -13,9 +14,10 @@ import org.springframework.transaction.annotation.Transactional;
 public class TradePublishRecorder {
 
   private final TradeRepository tradeRepository;
+  private final Clock clock;
 
   @Transactional(propagation = Propagation.REQUIRES_NEW)
   public void recordPublished(Long tradeId) {
-    tradeRepository.markEventPublished(tradeId, LocalDateTime.now());
+    tradeRepository.markEventPublished(tradeId, LocalDateTime.now(clock));
   }
 }

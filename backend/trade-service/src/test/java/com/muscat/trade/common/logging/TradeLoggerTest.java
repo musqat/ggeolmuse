@@ -9,6 +9,7 @@ import static org.mockito.Mockito.verify;
 import com.muscat.commonlib.logging.StructuredLogger;
 import com.muscat.trade.common.enums.type.TradeType;
 import java.math.BigDecimal;
+import java.time.Clock;
 import java.time.LocalDate;
 import java.util.Map;
 import org.junit.jupiter.api.DisplayName;
@@ -21,7 +22,7 @@ import org.slf4j.Marker;
 class TradeLoggerTest {
 
   private final StructuredLogger structuredLogger = mock(StructuredLogger.class);
-  private final TradeLogger tradeLogger = new TradeLogger(structuredLogger);
+  private final TradeLogger tradeLogger = new TradeLogger(structuredLogger, Clock.systemDefaultZone());
 
   @SuppressWarnings("unchecked")
   private Map<String, Object> logged(String action) {
@@ -65,7 +66,7 @@ class TradeLoggerTest {
     assertThat(logged("MARKET_DATA_REQUESTED")).containsEntry("success", true).doesNotContainKey("error");
 
     StructuredLogger other = mock(StructuredLogger.class);
-    new TradeLogger(other).logMarketDataRequest("AAPL", "PRICE", false, "timeout");
+    new TradeLogger(other, Clock.systemDefaultZone()).logMarketDataRequest("AAPL", "PRICE", false, "timeout");
     assertThat(loggedOn(other, "MARKET_DATA_REQUESTED")).containsEntry("success", false).containsEntry("error", "timeout");
   }
 
@@ -76,7 +77,7 @@ class TradeLoggerTest {
     assertThat(logged("PORTFOLIO_ACCESSED")).containsEntry("recordCount", 3).doesNotContainKey("target");
 
     StructuredLogger other = mock(StructuredLogger.class);
-    new TradeLogger(other).logPortfolioAccess("user-1", "DETAIL", "AAPL", 1);
+    new TradeLogger(other, Clock.systemDefaultZone()).logPortfolioAccess("user-1", "DETAIL", "AAPL", 1);
     assertThat(loggedOn(other, "PORTFOLIO_ACCESSED")).containsEntry("target", "AAPL");
   }
 

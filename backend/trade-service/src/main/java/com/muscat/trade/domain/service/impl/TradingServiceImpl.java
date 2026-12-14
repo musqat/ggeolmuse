@@ -32,6 +32,7 @@ import com.muscat.trade.domain.service.support.IdempotencyGuard;
 import com.muscat.trade.domain.service.support.TradeAccountSupport;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
@@ -63,6 +64,7 @@ public class TradingServiceImpl implements TradingService {
   private final TradeMetrics tradeMetrics;
   private final IdempotencyGuard idempotencyGuard;
   private final HoldingsRebuilder holdingsRebuilder;
+  private final Clock clock;
 
   // 키가 있으면 끝난 주문인지 먼저 보고, 키 충돌은 먼저 끝난 체결
   @Override
@@ -383,7 +385,7 @@ public class TradingServiceImpl implements TradingService {
       .totalAmount(prepared.amounts().total())
       .fee(prepared.amounts().fee())
       .tradeDate(tradeDate)
-      .executedAt(LocalDateTime.now())
+      .executedAt(LocalDateTime.now(clock))
       .status(tradeType == TradeType.BUY ? TradeStatus.PENDING : TradeStatus.COMPLETED)
       .build();
 

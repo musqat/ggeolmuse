@@ -3,6 +3,7 @@ package com.muscat.trade.common.logging;
 import com.muscat.commonlib.logging.StructuredLogger;
 import com.muscat.trade.common.enums.type.TradeType;
 import java.math.BigDecimal;
+import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.HashMap;
@@ -20,6 +21,7 @@ public class TradeLogger {
 
   private static final Marker TRADE_EVENT = MarkerFactory.getMarker("TRADE_EVENT");
   private final StructuredLogger structuredLogger;
+  private final Clock clock;
 
   public void logTrade(Long tradeId, String userId, String accountId, String symbol,
                        TradeType tradeType, BigDecimal quantity, BigDecimal price,
@@ -37,7 +39,7 @@ public class TradeLogger {
     tradeLog.put("fee", fee);
     tradeLog.put("totalAmount", totalAmount);
     tradeLog.put("tradeDate", tradeDate);
-    tradeLog.put("executedAt", LocalDateTime.now());
+    tradeLog.put("executedAt", LocalDateTime.now(clock));
 
     structuredLogger.logStructured(TRADE_EVENT, "TRADE_EXECUTED", tradeLog);
   }
@@ -56,7 +58,7 @@ public class TradeLogger {
     holdingsLog.put("newQuantity", newQuantity);
     holdingsLog.put("oldAvgPrice", oldAvgPrice);
     holdingsLog.put("newAvgPrice", newAvgPrice);
-    holdingsLog.put("updatedAt", LocalDateTime.now());
+    holdingsLog.put("updatedAt", LocalDateTime.now(clock));
 
     structuredLogger.logStructured(TRADE_EVENT, "HOLDINGS_UPDATED", holdingsLog);
   }
@@ -70,7 +72,7 @@ public class TradeLogger {
     feeLog.put("tradeAmount", tradeAmount);
     feeLog.put("commissionRate", commissionRate);
     feeLog.put("calculatedFee", fee);
-    feeLog.put("calculatedAt", LocalDateTime.now());
+    feeLog.put("calculatedAt", LocalDateTime.now(clock));
 
     structuredLogger.logStructured(TRADE_EVENT, "FEE_CALCULATED", feeLog);
   }
@@ -85,7 +87,7 @@ public class TradeLogger {
     if (error != null) {
       marketLog.put("error", error);
     }
-    marketLog.put("requestedAt", LocalDateTime.now());
+    marketLog.put("requestedAt", LocalDateTime.now(clock));
 
     structuredLogger.logStructured(TRADE_EVENT, "MARKET_DATA_REQUESTED", marketLog);
   }
@@ -100,7 +102,7 @@ public class TradeLogger {
     balanceLog.put("requiredAmount", requiredAmount);
     balanceLog.put("availableAmount", availableAmount);
     balanceLog.put("sufficient", sufficient);
-    balanceLog.put("checkedAt", LocalDateTime.now());
+    balanceLog.put("checkedAt", LocalDateTime.now(clock));
 
     structuredLogger.logStructured(TRADE_EVENT, "BALANCE_CHECKED", balanceLog);
   }
@@ -115,7 +117,7 @@ public class TradeLogger {
       portfolioLog.put("target", target);
     }
     portfolioLog.put("recordCount", recordCount);
-    portfolioLog.put("accessedAt", LocalDateTime.now());
+    portfolioLog.put("accessedAt", LocalDateTime.now(clock));
 
     structuredLogger.logStructured(TRADE_EVENT, "PORTFOLIO_ACCESSED", portfolioLog);
   }

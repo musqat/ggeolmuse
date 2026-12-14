@@ -13,6 +13,7 @@ import com.muscat.trade.domain.service.DividendPayoutService;
 import com.muscat.trade.domain.service.support.DividendAmounts;
 import com.muscat.trade.domain.service.support.DividendEntitlement;
 import java.math.BigDecimal;
+import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.Collection;
@@ -40,6 +41,7 @@ public class DividendPayoutServiceImpl implements DividendPayoutService {
   private final MarketDataPort marketDataPort;
   private final DividendPayoutPort dividendPayoutPort;
   private final TransactionTemplate transactionTemplate;
+  private final Clock clock;
 
   @Override
   public int reconcile(String userId, Long accountId, String symbol) {
@@ -72,7 +74,7 @@ public class DividendPayoutServiceImpl implements DividendPayoutService {
         DividendAmounts.of(row != null ? row.getDividendPerShare() : BigDecimal.ZERO, BigDecimal.ZERO));
     }
 
-    LocalDateTime now = LocalDateTime.now();
+    LocalDateTime now = LocalDateTime.now(clock);
     int changed = 0;
     int resent = 0;
     for (Map.Entry<LocalDate, DividendAmounts> target : targets.entrySet()) {
@@ -119,9 +121,9 @@ public class DividendPayoutServiceImpl implements DividendPayoutService {
   }
 
   // 지금 남은 매수 묶음은 매수일 뒤 배당을 다 받은 셈(판 주식이 받은 배당은 뺌)
-  private static BigDecimal heldDividends(List<Trade> trades, List<DividendPayout> payouts) {
+  private BigDecimal heldDividends(List<Trade> trades, List<DividendPayout> payouts) {
     BigDecimal total = BigDecimal.ZERO;
-    for (DividendEntitlement.HeldBuy lot : DividendEntitlement.remainingByBuyBefore(trades, LocalDate.now().plusDays(1))) {
+    for (DividendEntitlement.HeldBuy lot : DividendEntitlement.remainingByBuyBefore(trades, LocalDate.now(clock).plusDays(1))) {
       for (DividendPayout payout : payouts) {
         if (payout.getShares().signum() > 0 && lot.buy().getTradeDate().isBefore(payout.getExDate())) {
           total = total.add(DividendAmounts.of(payout.getDividendPerShare(), lot.shares()).netAmount());
@@ -133,7 +135,7 @@ public class DividendPayoutServiceImpl implements DividendPayoutService {
 
   private List<DividendDto> fetchDividends(String symbol, List<Trade> trades) {
     LocalDate firstTradeDate = trades.stream().map(Trade::getTradeDate).min(Comparator.naturalOrder()).orElseThrow();
-    return marketDataPort.getDividends(symbol, firstTradeDate.toString(), LocalDate.now().toString());
+    return marketDataPort.getDividends(symbol, firstTradeDate.toString(), LocalDate.now(clock).toString());
   }
 
   private void saveAndPublish(DividendPayout row) {
