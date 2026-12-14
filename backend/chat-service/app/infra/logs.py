@@ -32,7 +32,11 @@ class JsonFormatter(logging.Formatter):
 
 
 def configure(service: str, level: int = logging.INFO) -> None:
-    """루트 로거가 표준 출력에 JSON 한 줄씩"""
+    """루트 로거와 실행기(uvicorn) 로거가 표준 출력에 JSON 한 줄씩"""
     handler = logging.StreamHandler()
     handler.setFormatter(JsonFormatter(service))
     logging.basicConfig(level=level, handlers=[handler], force=True)
+    for name in ("uvicorn", "uvicorn.error", "uvicorn.access"):
+        logger = logging.getLogger(name)
+        logger.handlers.clear()
+        logger.propagate = True
