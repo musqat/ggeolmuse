@@ -1,0 +1,49 @@
+name: 아침 롤아웃 다시 확인
+# 평일 아침 기동 뒤 master 값 파일의 서비스 태그가 모두 배포됐는지와 공개 스모크를 다시 확인(밤 · 주말 릴리스는 운영 시간 밖이라 건너뜀, 실패는 메일로)
+on:
+  schedule:
+    # 07:40 KST(EC2 07:00 기동 · 07:20 아침 확인 뒤)
+    - cron: '40 22 * * 0-4'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  recheck:
+    if: github.ref == 'refs/heads/master'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    # 읽기 전용 ArgoCD 토큰 시크릿이 있는 환경
+    environment: release
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: refs/heads/master
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
+        with:
+          go-version-file: tools/go.mod
+          cache: false
+
+      - name: 롤아웃 · 스모크 다시 확인
+        working-directory: tools
+        env:
+          ARGOCD_TOKEN: ${{ secrets.ARGOCD_TOKEN }}
+          # ArgoCD 앞 Cloudflare Access 서비스 토큰
+          CF_ACCESS_CLIENT_ID: ${{ secrets.CF_ACCESS_CLIENT_ID }}
+          CF_ACCESS_CLIENT_SECRET: ${{ secrets.CF_ACCESS_CLIENT_SECRET }}
+        run: |
+          if [ -z "$ARGOCD_TOKEN" ]; then
+            echo "::error::환경 release 에 ARGOCD_TOKEN 없음"
+            exit 1
+          fi
+          {
+            echo "### 아침 롤아웃 다시 확인"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          set +e
+          go run ./cmd/rollout-check -values ../infra/k8s/charts/ggeolmuse/values-prod.yaml -argocd https://argocd.ggeolmuse.com \
+            -site https://ggeolmuse.com -wait 10m | tee -a "$GITHUB_STEP_SUMMARY"
+          code=${PIPESTATUS[0]}
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+          exit "$code"
