@@ -97,6 +97,34 @@ func TestRunPublicRolledOut(t *testing.T) {
 	)
 }
 
+// 노드 정지로 끝난 옛 파드의 이미지가 목록에 남아도 기대 태그가 있으면 반영
+func TestRunPublicPassesWithLeftoverOldPodImage(t *testing.T) {
+	var calls atomic.Int32
+	argo := argocd(t, &calls, app("Synced", "Healthy", "muscathan/frontend-web:3.3.0", "muscathan/frontend-web:3.4.0", "muscathan/frontend-web:3.4.4"))
+	pub := site(t, http.StatusOK, page, http.StatusOK, stocks)
+
+	code, out := check(argo, pub, time.Second, map[string]string{"frontend-web": "3.4.4"})
+
+	if code != 0 {
+		t.Fatalf("종료 코드 %d, 기대 0\n%s", code, out)
+	}
+	expectLines(t, out, "ok    frontend-web · 3.4.4")
+}
+
+// 기대 태그가 목록에 없으면 남은 태그를 모두 보이고 실패
+func TestRunPublicListsEveryTagWhenExpectedMissing(t *testing.T) {
+	var calls atomic.Int32
+	argo := argocd(t, &calls, app("Synced", "Healthy", "muscathan/frontend-web:3.3.0", "muscathan/frontend-web:3.4.3"))
+	pub := site(t, http.StatusOK, page, http.StatusOK, stocks)
+
+	code, out := check(argo, pub, 20*time.Millisecond, map[string]string{"frontend-web": "3.4.4"})
+
+	if code != 1 {
+		t.Fatalf("종료 코드 %d, 기대 1\n%s", code, out)
+	}
+	expectLines(t, out, "FAIL  frontend-web · 3.3.0 · 3.4.3 · 기대 3.4.4")
+}
+
 func TestRunPublicFrontAndAuthFail(t *testing.T) {
 	var calls atomic.Int32
 	argo := argocd(t, &calls, app("Synced", "Healthy", "muscathan/backtest-service:1.8.11"))

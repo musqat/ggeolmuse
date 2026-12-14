@@ -15,7 +15,7 @@ CI · 릴리스 · 운영 확인에 쓰는 Go 명령이다.
 | `cmd/image-check` | 렌더한 이미지 태그가 Docker Hub 에 있는지 본다 |
 | `cmd/probe-check` | 렌더한 Deployment · StatefulSet 의 컨테이너(네이티브 사이드카 포함)마다 준비 · 생존 검사가 있는지 본다 |
 | `cmd/alert-rules-coverage` | 렌더한 알림 규칙마다 대응 문서 주소(`#<알림 이름 소문자>`)와 울리는 promtool 테스트가 있는지 본다 |
-| `cmd/rollout-check` | Deployment 마다 이미지 태그 · 준비 · 재시작 수를 보고 운영 값 파일의 태그와 대조한다. `-argocd` 를 주면 클러스터 대신 ArgoCD API 로 반영 · 상태를 기다린 뒤 공개 주소의 첫 화면 · Keycloak realm 설정 · 공개 종목 API 에 스모크 요청(운영 시간 밖 안내면 건너뜀, 뒤 릴리스가 태그를 바꿨으면 그 태그로 통과, 릴리스 끝에서 씀) |
+| `cmd/rollout-check` | Deployment 마다 이미지 태그 · 준비 · 재시작 수를 보고 운영 값 파일의 태그와 대조한다. `-argocd` 를 주면 클러스터 대신 ArgoCD API 로 반영 · 상태를 기다린 뒤 공개 주소의 첫 화면 · Keycloak realm 설정 · 공개 종목 API 에 스모크 요청(운영 시간 밖 안내면 건너뜀, 이미지 목록에 끝난 옛 파드의 태그가 남아도 기대 태그가 있으면 반영, 뒤 릴리스가 태그를 바꿨으면 그 태그로 통과, 릴리스 끝과 평일 07:40 아침 다시 확인에서 씀) |
 | `cmd/db-check` | 읽기 전용 계정으로 임시 파드를 띄워 운영 DB 쿼리 결과(숫자)만 받는다. `-restore` 를 주면 S3 에서 받은 덤프를 로컬 임시 Postgres 컨테이너(네트워크 없음)에 복원해 테이블마다 덤프 · 복원 행 수를 대조하고 복원 시간을 낸다 |
 | `internal/release` | 봇 커밋 제목 만들기 · 읽기 |
 | `internal/values` | 값 파일 읽기 · 쓰기 |
