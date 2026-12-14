@@ -66,6 +66,7 @@ public class SecurityConfig {
           org.springframework.security.web.server.util.matcher.ServerWebExchangeMatcher.MatchResult.match() :
           org.springframework.security.web.server.util.matcher.ServerWebExchangeMatcher.MatchResult.notMatch();
       })
+      // 쿠키 세션 없이 Authorization 헤더의 JWT 만 받는 stateless API 라 CSRF 토큰 검사 끔
       .csrf(ServerHttpSecurity.CsrfSpec::disable)
       .cors(cors -> cors.configurationSource(corsConfigurationSource()))
       .authorizeExchange(exchanges -> exchanges
@@ -80,6 +81,7 @@ public class SecurityConfig {
   @org.springframework.core.annotation.Order(2)
   public SecurityWebFilterChain protectedSecurityWebFilterChain(ServerHttpSecurity http, ReactiveJwtDecoder jwtDecoder) {
     http
+      // 쿠키 세션 없이 Authorization 헤더의 JWT 만 받는 stateless API 라 CSRF 토큰 검사 끔
       .csrf(ServerHttpSecurity.CsrfSpec::disable)
       .cors(cors -> cors.configurationSource(corsConfigurationSource()))
       .authorizeExchange(exchanges -> exchanges

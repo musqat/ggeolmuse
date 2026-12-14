@@ -42,6 +42,13 @@ master 머지는 필수 검사 셋(`ci-result` · `E2E` · `gitleaks`)이 통과
 
 <br>
 
+## 운영 terraform
+
+`infra/terraform/ops` 에 변수를 더하면 저장소 시크릿 `TERRAFORM_TFVARS` 도 지금 변수 파일로 바꾼다. PR plan 과 주 1회 drift 검사가 이 시크릿의
+값으로 돌아서, 새 변수가 빠지면 기본값으로 계산해 운영과 다르다고 실패한다.
+
+<br>
+
 ## 되돌리기
 
 배포한 서비스가 잘못되면 Actions 의 **되돌리기** 워크플로에서 서비스와 돌아갈 이미지 태그(Docker Hub 에 남은 것)를 고른다. 설정 리포 커밋을

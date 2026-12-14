@@ -84,4 +84,13 @@ public class SecurityConfig {
       );
     return http.build();
   }
+
+  // 위 체인 밖 경로는 모두 거부
+  @Bean
+  @Order(4)
+  public SecurityFilterChain fallbackSecurityFilterChain(HttpSecurity http) throws Exception {
+    ServiceSecurity.statelessApi(http)
+      .authorizeHttpRequests(auth -> auth.anyRequest().denyAll());
+    return http.build();
+  }
 }
