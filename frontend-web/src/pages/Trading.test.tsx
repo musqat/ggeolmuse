@@ -12,7 +12,7 @@ import { notify } from '@/components/common/notify'
 
 vi.mock('../services/api', () => ({
   stockApi: { getAllSymbols: vi.fn(), getOHLCData: vi.fn() },
-  tradeApi: { buy: vi.fn(), sell: vi.fn() },
+  tradeApi: { buy: vi.fn(), sell: vi.fn(), getTrade: vi.fn() },
 }))
 vi.mock('../hooks/useAuth', () => ({ useAuth: vi.fn() }))
 vi.mock('@/hooks/useAccounts', () => ({ useAccounts: vi.fn() }))
@@ -25,7 +25,7 @@ const OHLC = [
   { symbol: 'AAPL', date: '2026-10-08', openPrice: 100, highPrice: 110, lowPrice: 95, closePrice: 105, adjustedClose: 105, volume: 1 },
   { symbol: 'AAPL', date: '2026-10-09', openPrice: 106, highPrice: 112, lowPrice: 101, closePrice: 108, adjustedClose: 108, volume: 1 },
 ]
-const TRADE = { tradeType: 'BUY', symbol: 'AAPL', quantity: 10, price: 108, fee: 1.08, totalAmount: 1081.08, tradeDate: '2026-10-09' }
+const TRADE = { id: 41, tradeType: 'BUY', symbol: 'AAPL', quantity: 10, price: 108, fee: 1.08, totalAmount: 1081.08, tradeDate: '2026-10-09' }
 const httpError = (detail: string, errorCode?: string) =>
   new AxiosError('fail', 'ERR', undefined, undefined, { status: 400, data: { detail, errorCode }, statusText: '', headers: {}, config: {} } as AxiosResponse)
 
@@ -157,10 +157,11 @@ describe('Trading 주문', () => {
     await waitFor(() => expect(screen.queryByText('$1,080.00')).toBeNull())
   })
 
-  it('정산 전 매수면 접수 문구를 띄우고 2초 뒤 보유 · 거래 · 계좌 조회를 한 번 더 받는다', async () => {
+  it('정산 전 매수면 접수 문구를 띄우고, 1초 뒤 체결을 다시 물어 정산이 끝났으면 보유 · 거래 · 계좌를 한 번 더 받고 알린다', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
     try {
       vi.mocked(tradeApi.buy).mockResolvedValue({ data: { ...TRADE, status: 'PENDING' } } as never)
+      vi.mocked(tradeApi.getTrade).mockResolvedValue({ data: { ...TRADE, status: 'COMPLETED' } } as never)
       const { invalidate } = renderPage()
       await waitForChart()
 
@@ -170,10 +171,32 @@ describe('Trading 주문', () => {
       expect(refreshes('portfolio')).toBe(1)
       expect(refreshes('account')).toBe(1)
 
-      await vi.advanceTimersByTimeAsync(2000)
+      await vi.advanceTimersByTimeAsync(1000)
 
+      expect(tradeApi.getTrade).toHaveBeenCalledWith(TRADE.id)
       expect(refreshes('portfolio')).toBe(2)
       expect(refreshes('account')).toBe(2)
+      expect(alertSpy).toHaveBeenLastCalledWith(expect.stringContaining('매수 정산이 끝나 보유에 반영했습니다.'))
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('정산 대기 매수가 취소되면 사유와 함께 실패로 알린다', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    try {
+      vi.mocked(tradeApi.buy).mockResolvedValue({ data: { ...TRADE, status: 'PENDING' } } as never)
+      vi.mocked(tradeApi.getTrade).mockResolvedValue({
+        data: { ...TRADE, status: 'CANCELLED', cancelReason: 'INSUFFICIENT_BALANCE' },
+      } as never)
+      renderPage()
+      await waitForChart()
+
+      await userEvent.click(submitButton())
+      await waitFor(() => expect(alertSpy).toHaveBeenCalled())
+      await vi.advanceTimersByTimeAsync(1000)
+
+      expect(errorSpy).toHaveBeenCalledWith(expect.stringContaining('매수가 취소되었습니다('))
     } finally {
       vi.useRealTimers()
     }
