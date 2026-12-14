@@ -9,9 +9,9 @@ import com.muscat.marketdata.domain.entity.FxRate;
 import com.muscat.marketdata.domain.repository.FxRateRepository;
 import jakarta.annotation.PostConstruct;
 import java.math.BigDecimal;
+import java.time.Clock;
 import java.time.DayOfWeek;
 import java.time.Duration;
-import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.ArrayList;
@@ -42,6 +42,7 @@ public class FxDataCollector {
   private final FxRateRepository fxRateRepository;
   private final MarketDataProperties properties;
   private final LockProvider lockProvider;
+  private final Clock clock;
 
   private static final ZoneId KST = ZoneId.of("Asia/Seoul");
   // 시작 때 채우기를 멈추는 연속 실패 날 수(공휴일은 폴백이 앞 영업일 값으로 채워 실패로 안 셈)
@@ -61,7 +62,7 @@ public class FxDataCollector {
   @Async
   @EventListener(ApplicationReadyEvent.class)
   public void collectOnStartup() {
-    LockConfiguration lock = new LockConfiguration(Instant.now(), STARTUP_LOCK, STARTUP_LOCK_AT_MOST, Duration.ZERO);
+    LockConfiguration lock = new LockConfiguration(clock.instant(), STARTUP_LOCK, STARTUP_LOCK_AT_MOST, Duration.ZERO);
     try {
       TaskResult<Void> result = new DefaultLockingTaskExecutor(lockProvider).executeWithLock(() -> {
         collectAll();
@@ -87,7 +88,7 @@ public class FxDataCollector {
 
   @Transactional
   protected void runHistoricalCollection() {
-    LocalDate endDate = LocalDate.now(KST);
+    LocalDate endDate = LocalDate.now(clock.withZone(KST));
     LocalDate startDate = endDate.minusDays(properties.getFxIngest().getBackfill().getLookbackDays());
 
     log.info("[환율수집] 과거데이터 시작: {} ~ {}", startDate, endDate);
@@ -141,7 +142,7 @@ public class FxDataCollector {
   // 시작일 ~ 오늘 평일 중 저장 안 된 날을 최근 날부터 최대 defaultDays 일
   @Transactional
   protected void runIncrementalCollection() {
-    LocalDate today = LocalDate.now(KST);
+    LocalDate today = LocalDate.now(clock.withZone(KST));
     List<LocalDate> missing = missingWeekdays(properties.getFxIngest().getStartDate(), today);
     if (missing.isEmpty()) {
       log.info("[환율수집] 증분수집 스킵: 빈 날 없음 (오늘={})", today);

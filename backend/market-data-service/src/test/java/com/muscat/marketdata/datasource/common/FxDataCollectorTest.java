@@ -18,6 +18,7 @@ import com.muscat.marketdata.datasource.common.MarketDataProvider.FxSource;
 import com.muscat.marketdata.domain.entity.FxRate;
 import com.muscat.marketdata.domain.repository.FxRateRepository;
 import java.math.BigDecimal;
+import java.time.Clock;
 import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -99,7 +100,7 @@ class FxDataCollectorTest {
     // 기본은 이 파드가 기동 수집 락을 얻음
     lenient().when(lockProvider.lock(any())).thenReturn(Optional.of(startupLock));
 
-    collector = new FxDataCollector(fxSource, fxRateRepository, properties, lockProvider);
+    collector = new FxDataCollector(fxSource, fxRateRepository, properties, lockProvider, Clock.systemDefaultZone());
   }
 
   @Nested

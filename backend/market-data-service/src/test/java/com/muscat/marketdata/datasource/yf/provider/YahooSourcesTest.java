@@ -15,6 +15,7 @@ import com.muscat.marketdata.domain.dto.DividendDto;
 import com.muscat.marketdata.domain.entity.Asset;
 import com.muscat.marketdata.domain.entity.Candle;
 import java.math.BigDecimal;
+import java.time.Clock;
 import java.time.LocalDate;
 import java.util.List;
 import org.junit.jupiter.api.DisplayName;
@@ -107,7 +108,7 @@ class YahooSourcesTest {
   @DisplayName("종목 목록 · 종목 정보")
   class SymbolSourceTests {
 
-    private final YfSymbolSource source = new YfSymbolSource(yahooClient, yahooParser);
+    private final YfSymbolSource source = new YfSymbolSource(yahooClient, yahooParser, Clock.systemDefaultZone());
 
     private Asset asset(String symbol) {
       return Asset.builder().symbol(symbol).build();

@@ -2,6 +2,7 @@ package com.muscat.marketdata.domain.service.support;
 
 import com.muscat.marketdata.common.enums.response.MarketDataResponse;
 import com.muscat.marketdata.common.exception.MarketDataException;
+import java.time.Clock;
 import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.Optional;
@@ -20,15 +21,17 @@ public class AdminJobState {
 
   private final JdbcTemplate jdbc;
   private final ObjectMapper mapper;
+  private final Clock clock;
 
-  public AdminJobState(JdbcTemplate jdbc, ObjectMapper mapper) {
+  public AdminJobState(JdbcTemplate jdbc, ObjectMapper mapper, Clock clock) {
     this.jdbc = jdbc;
     this.mapper = mapper;
+    this.clock = clock;
   }
 
   // 진행 중이 아니거나 갱신이 멈췄으면 진행 중으로 표시(표시했으면 true)
   public boolean tryStart(String name) {
-    LocalDateTime now = LocalDateTime.now();
+    LocalDateTime now = LocalDateTime.now(clock);
     insertIfAbsent(name, false, null, now);
     return jdbc.update("UPDATE admin_job_state SET running = TRUE, heartbeat_at = ? "
       + "WHERE name = ? AND (running = FALSE OR heartbeat_at < ?)", now, name, now.minus(STALE_AFTER)) == 1;
@@ -37,12 +40,12 @@ public class AdminJobState {
   // 진행 상태 저장 · 갱신 시각 기록
   public void save(String name, Object detail) {
     jdbc.update("UPDATE admin_job_state SET detail = ?, heartbeat_at = ? WHERE name = ?",
-      json(detail), LocalDateTime.now(), name);
+      json(detail), LocalDateTime.now(clock), name);
   }
 
   // 끝 표시와 마지막 상태
   public void finish(String name, Object detail) {
-    LocalDateTime now = LocalDateTime.now();
+    LocalDateTime now = LocalDateTime.now(clock);
     String value = json(detail);
     if (jdbc.update("UPDATE admin_job_state SET running = FALSE, detail = ?, heartbeat_at = ? WHERE name = ?",
       value, now, name) == 0) {
@@ -51,7 +54,7 @@ public class AdminJobState {
   }
 
   public boolean isRunning(String name) {
-    LocalDateTime staleBefore = LocalDateTime.now().minus(STALE_AFTER);
+    LocalDateTime staleBefore = LocalDateTime.now(clock).minus(STALE_AFTER);
     return Boolean.TRUE.equals(jdbc.query("SELECT running, heartbeat_at FROM admin_job_state WHERE name = ?",
       rs -> rs.next() && rs.getBoolean(1) && rs.getTimestamp(2).toLocalDateTime().isAfter(staleBefore), name));
   }

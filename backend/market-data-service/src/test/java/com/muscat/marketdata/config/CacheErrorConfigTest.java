@@ -16,6 +16,7 @@ import com.muscat.marketdata.domain.service.impl.CandleServiceImpl;
 import com.muscat.marketdata.domain.service.support.CurrentPriceReader;
 import com.muscat.marketdata.domain.service.support.DividendYieldOrder;
 import java.math.BigDecimal;
+import java.time.Clock;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
@@ -78,7 +79,7 @@ class CacheErrorConfigTest {
     CandleService candleService(CandleRepository candleRepository, CacheManager cacheManager) {
       return new CandleServiceImpl(candleRepository, mock(AssetRepository.class), mock(DividendRepository.class),
         new MarketDataProperties(), mock(DividendYieldOrder.class), cacheManager,
-        new CurrentPriceReader(candleRepository, mock(AssetRepository.class), new MarketDataProperties()));
+        new CurrentPriceReader(candleRepository, mock(AssetRepository.class), new MarketDataProperties()), Clock.systemDefaultZone());
     }
   }
 

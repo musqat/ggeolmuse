@@ -12,11 +12,13 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.muscat.marketdata.common.exception.GlobalExceptionHandler;
+import com.muscat.marketdata.config.ClockConfig;
 import com.muscat.marketdata.config.security.SecurityConfig;
 import com.muscat.marketdata.datasource.common.CandleBatchService;
 import com.muscat.marketdata.domain.dto.BatchResult;
 import com.muscat.marketdata.domain.service.CandleService;
 import com.muscat.marketdata.domain.service.CandleUpdateService;
+import java.time.Clock;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.List;
@@ -48,7 +50,7 @@ class DataCollectionControllerTest {
     private final CandleBatchService batchService = mock(CandleBatchService.class);
     private final CandleUpdateService updateService = mock(CandleUpdateService.class);
     private final CandleService candleService = mock(CandleService.class);
-    private final DataCollectionController controller = new DataCollectionController(batchService, updateService, candleService);
+    private final DataCollectionController controller = new DataCollectionController(batchService, updateService, candleService, Clock.systemDefaultZone());
     private final LocalDate today = LocalDate.now(ZoneId.of("America/New_York"));
 
     {
@@ -111,7 +113,8 @@ class DataCollectionControllerTest {
 
   @Nested
   @WebMvcTest(DataCollectionController.class)
-  @ContextConfiguration(classes = {DataCollectionController.class, GlobalExceptionHandler.class, SecurityConfig.class})
+  @ContextConfiguration(classes = {DataCollectionController.class, GlobalExceptionHandler.class, SecurityConfig.class,
+    ClockConfig.class})
   @TestPropertySource(properties = "marketdata.provider=alphavantage")
   @ActiveProfiles("test")
   @DisplayName("보안")

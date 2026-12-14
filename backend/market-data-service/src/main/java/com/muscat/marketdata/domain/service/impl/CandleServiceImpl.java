@@ -16,6 +16,7 @@ import com.muscat.marketdata.domain.service.support.CurrentPriceReader;
 import com.muscat.marketdata.domain.service.support.DividendYieldOrder;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.time.Clock;
 import java.time.LocalDate;
 import java.util.Collection;
 import java.util.HashMap;
@@ -51,6 +52,7 @@ public class CandleServiceImpl implements CandleService {
   private final DividendYieldOrder dividendYieldOrder;
   private final CacheManager cacheManager;
   private final CurrentPriceReader currentPriceReader;
+  private final Clock clock;
 
   // 날짜 하나씩 지우는 상한(넘으면 일자별 캐시 전체를 비움)
   static final int MAX_OHLC_KEY_EVICTS = 1000;
@@ -250,7 +252,7 @@ public class CandleServiceImpl implements CandleService {
   // 최근 1년, 특별 배당 · 수익률 상한은 설정의 % 를 비율로
   private DividendYieldRule dividendYieldRule() {
     MarketDataProperties.DividendYield limits = properties.getDividendYield();
-    return new DividendYieldRule(LocalDate.now().minusYears(1),
+    return new DividendYieldRule(LocalDate.now(clock).minusYears(1),
       limits.getSpecialPaymentPercent().movePointLeft(2), limits.getMaxYieldPercent().movePointLeft(2));
   }
 

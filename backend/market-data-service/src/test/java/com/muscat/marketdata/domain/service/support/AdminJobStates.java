@@ -1,6 +1,7 @@
 package com.muscat.marketdata.domain.service.support;
 
 import com.muscat.marketdata.support.ScratchPostgres;
+import java.time.Clock;
 import javax.sql.DataSource;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.embedded.EmbeddedDatabase;
@@ -17,6 +18,6 @@ public final class AdminJobStates {
   }
 
   public static AdminJobState pod(DataSource dataSource) {
-    return new AdminJobState(new JdbcTemplate(dataSource), new ObjectMapper());
+    return new AdminJobState(new JdbcTemplate(dataSource), new ObjectMapper(), Clock.systemDefaultZone());
   }
 }

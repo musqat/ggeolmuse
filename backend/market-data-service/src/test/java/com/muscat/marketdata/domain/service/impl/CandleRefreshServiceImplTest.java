@@ -18,6 +18,7 @@ import com.muscat.marketdata.domain.repository.AdminJobRunRepository;
 import com.muscat.marketdata.domain.repository.AssetRepository;
 import com.muscat.marketdata.domain.service.CandleRefreshService;
 import com.muscat.marketdata.domain.service.support.CandleRefreshAllPublisher;
+import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
@@ -29,6 +30,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InOrder;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 @ExtendWith(MockitoExtension.class)
@@ -41,6 +43,8 @@ class CandleRefreshServiceImplTest {
   @Mock private AssetEventPort assetEventPort;
   @Mock private AdminJobRunRepository adminJobRunRepository;
   @Mock private CandleRefreshAllPublisher refreshAllPublisher;
+
+  @Spy private Clock clock = Clock.systemDefaultZone();
 
   @InjectMocks private CandleRefreshServiceImpl service;
 

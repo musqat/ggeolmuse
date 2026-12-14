@@ -22,6 +22,7 @@ import com.muscat.marketdata.domain.entity.Candle;
 import com.muscat.marketdata.domain.port.AssetEventPort;
 import com.muscat.marketdata.domain.repository.AssetRepository;
 import com.muscat.marketdata.domain.repository.CandleRepository;
+import java.time.Clock;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
@@ -84,7 +85,7 @@ class AssetServiceImplTest {
       .assetType(TEST_ASSET_TYPE)
       .build();
 
-    assetService = new AssetServiceImpl(assetRepository, candleRepository, assetEventPort, new TransactionTemplate(mock(PlatformTransactionManager.class)));
+    assetService = new AssetServiceImpl(assetRepository, candleRepository, assetEventPort, new TransactionTemplate(mock(PlatformTransactionManager.class)), Clock.systemDefaultZone());
     setField(assetService, "assetInfoSource", assetInfoSource);
     setField(assetService, "marketCapUpdater", marketCapUpdater);
     setField(assetService, "candleSource", candleSource);
@@ -131,7 +132,7 @@ class AssetServiceImplTest {
     void previewSymbol_SymbolSourceNull_ReturnsEmpty() {
       // given
       AssetServiceImpl serviceWithNullSource = new AssetServiceImpl(
-        assetRepository, candleRepository, assetEventPort, new TransactionTemplate(mock(PlatformTransactionManager.class)));
+        assetRepository, candleRepository, assetEventPort, new TransactionTemplate(mock(PlatformTransactionManager.class)), Clock.systemDefaultZone());
 
       // when
       Optional<Asset> result = serviceWithNullSource.previewSymbol(TEST_SYMBOL);
@@ -332,7 +333,7 @@ class AssetServiceImplTest {
     void createAsset_SymbolSourceNullAndMissingInfo_ThrowsException() {
       // given
       AssetServiceImpl serviceWithNullSource = new AssetServiceImpl(
-        assetRepository, candleRepository, assetEventPort, new TransactionTemplate(mock(PlatformTransactionManager.class)));
+        assetRepository, candleRepository, assetEventPort, new TransactionTemplate(mock(PlatformTransactionManager.class)), Clock.systemDefaultZone());
 
       given(assetRepository.findById(TEST_SYMBOL)).willReturn(Optional.empty());
 

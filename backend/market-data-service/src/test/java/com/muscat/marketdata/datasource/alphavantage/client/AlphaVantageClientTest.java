@@ -9,6 +9,7 @@ import static org.springframework.test.web.client.response.MockRestResponseCreat
 import com.muscat.marketdata.common.enums.response.MarketDataResponse;
 import com.muscat.marketdata.common.exception.AlphaVantageException;
 import com.muscat.marketdata.config.HttpClientConfig;
+import java.time.Clock;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
@@ -153,7 +154,7 @@ class AlphaVantageClientTest {
     @Test
     @DisplayName("분당 호출 수에서 나온 간격보다 빨리 부르면 남은 시간만큼 기다린다")
     void waitsBetweenCalls() {
-      AlphaVantageRateLimiter limiter = new AlphaVantageRateLimiter(300);
+      AlphaVantageRateLimiter limiter = new AlphaVantageRateLimiter(300, Clock.systemDefaultZone());
 
       long start = System.nanoTime();
       limiter.waitIfNeeded();

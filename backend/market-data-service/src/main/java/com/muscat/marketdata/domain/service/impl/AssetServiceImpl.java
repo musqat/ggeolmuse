@@ -12,6 +12,7 @@ import com.muscat.marketdata.domain.port.AssetEventPort;
 import com.muscat.marketdata.domain.repository.AssetRepository;
 import com.muscat.marketdata.domain.repository.CandleRepository;
 import com.muscat.marketdata.domain.service.AssetService;
+import java.time.Clock;
 import java.time.LocalDate;
 import java.util.Comparator;
 import java.util.List;
@@ -37,6 +38,7 @@ public class AssetServiceImpl implements AssetService {
   private final CandleRepository candleRepository;
   private final AssetEventPort assetEventPort;
   private final TransactionTemplate transactionTemplate;
+  private final Clock clock;
 
   // 켜진 공급원의 구현 하나만 주입됨(marketdata.provider)
   @Autowired(required = false)
@@ -52,11 +54,13 @@ public class AssetServiceImpl implements AssetService {
     AssetRepository assetRepository,
     CandleRepository candleRepository,
     AssetEventPort assetEventPort,
-    TransactionTemplate transactionTemplate) {
+    TransactionTemplate transactionTemplate,
+    Clock clock) {
     this.assetRepository = assetRepository;
     this.candleRepository = candleRepository;
     this.assetEventPort = assetEventPort;
     this.transactionTemplate = transactionTemplate;
+    this.clock = clock;
   }
 
   // 공급원 호출뿐이라 트랜잭션 없음
@@ -246,7 +250,7 @@ public class AssetServiceImpl implements AssetService {
     }
 
     // 최근 1개월치 캔들 데이터 수집
-    LocalDate to = LocalDate.now();
+    LocalDate to = LocalDate.now(clock);
     LocalDate from = to.minusMonths(1);
 
     List<Candle> candles;
@@ -346,7 +350,7 @@ public class AssetServiceImpl implements AssetService {
       .orElseThrow(() -> new MarketDataException(MarketDataResponse.SYMBOL_NOT_FOUND));
 
     // Soft delete: active를 false로 설정하고 delistedDate 기록
-    asset.delist(LocalDate.now());
+    asset.delist(LocalDate.now(clock));
     assetRepository.save(asset);
 
     log.info("종목 삭제 성공 (soft delete): symbol={}, delistedDate={}",
@@ -384,7 +388,7 @@ public class AssetServiceImpl implements AssetService {
       .collect(Collectors.toList());
 
     List<Asset> assets = assetRepository.findAllById(upper);
-    LocalDate now = LocalDate.now();
+    LocalDate now = LocalDate.now(clock);
     for (Asset asset : assets) {
       asset.delist(now);
     }
