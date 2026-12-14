@@ -6,12 +6,18 @@ import com.muscat.backtest.domain.dto.response.PerformanceMetrics;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDate;
+import java.time.Year;
+import java.time.YearMonth;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.function.Function;
 import org.jspecify.annotations.Nullable;
 
-// 일별 가치 지수로 연평균 수익률 · 최대 낙폭 · 변동성 · 샤프 비율을 내는 계산기
+// 일별 가치 지수로 연평균 수익률 · 최대 낙폭 · 변동성 · 샤프 · 소르티노 · 칼마 · 낙폭 기간 · 기간 수익률을 내는 계산기
 public final class PerformanceCalculator {
 
   // 샤프 비율의 무위험 수익률(연)
@@ -43,14 +49,25 @@ public final class PerformanceCalculator {
       ? null
       : (mean(returns) * TRADING_DAYS - RISK_FREE_RATE) / volatility;
 
+    @Nullable Double cagr = cagr(dates, index, requestStart);
+    @Nullable Double calmar = cagr == null || drawdown.mdd() > -ROUNDS_TO_ZERO ? null : cagr / -drawdown.mdd();
+    List<PerformanceMetrics.PeriodReturn> months = periodReturns(dates, index, YearMonth::from);
+    List<PerformanceMetrics.PeriodReturn> years = periodReturns(dates, index, date -> Year.of(date.getYear()));
+
     return new PerformanceMetrics(
-      percent(cagr(dates, index, requestStart)),
+      percent(cagr),
       percent(drawdown.mdd()),
       drawdown.peak(),
       drawdown.trough(),
       drawdown.recovery(),
       percent(volatility),
-      ratio(sharpe));
+      ratio(sharpe),
+      ratio(sortino(returns)),
+      ratio(calmar),
+      longestDrawdownDays(dates, index),
+      months,
+      worst(months),
+      worst(years));
   }
 
   // 지수의 날마다 전고점 대비 낙폭(%)
@@ -105,6 +122,63 @@ public final class PerformanceCalculator {
       }
     }
     return new Drawdown(worst, dates.get(worstPeak), dates.get(worstTrough), recovery);
+  }
+
+  // 연 초과 수익 ÷ 내린 날만의 편차(오른 날은 0 으로 센 제곱 평균의 제곱근 × √252), 내린 날이 없으면 없음
+  private static @Nullable Double sortino(double[] returns) {
+    double downside = 0;
+    for (double r : returns) {
+      double down = Math.min(r, 0);
+      downside += down * down;
+    }
+    double deviation = Math.sqrt(downside / returns.length) * Math.sqrt(TRADING_DAYS);
+
+    if (deviation < ROUNDS_TO_ZERO) {
+      return null;
+    }
+    return (mean(returns) * TRADING_DAYS - RISK_FREE_RATE) / deviation;
+  }
+
+  // 고점에서 그 가치로 돌아올 때까지(아직이면 마지막 날까지) 가장 긴 달력 일수
+  private static int longestDrawdownDays(List<LocalDate> dates, List<Double> index) {
+    long longest = 0;
+    int peak = 0;
+    for (int i = 1; i < index.size(); i++) {
+      if (index.get(i) < index.get(peak)) {
+        continue;
+      }
+      if (i > peak + 1) {
+        longest = Math.max(longest, ChronoUnit.DAYS.between(dates.get(peak), dates.get(i)));
+      }
+      peak = i;
+    }
+    if (index.getLast() < index.get(peak)) {
+      longest = Math.max(longest, ChronoUnit.DAYS.between(dates.get(peak), dates.getLast()));
+    }
+    return Math.toIntExact(longest);
+  }
+
+  // 기간마다 마지막 지수 ÷ 앞 기간 마지막 지수(첫 기간은 첫 점)
+  private static List<PerformanceMetrics.PeriodReturn> periodReturns(List<LocalDate> dates, List<Double> index,
+                                                                     Function<LocalDate, Object> periodOf) {
+    Map<Object, Double> lastByPeriod = new LinkedHashMap<>();
+    for (int i = 0; i < dates.size(); i++) {
+      lastByPeriod.put(periodOf.apply(dates.get(i)), index.get(i));
+    }
+    List<PerformanceMetrics.PeriodReturn> result = new ArrayList<>();
+    double previous = index.getFirst();
+    for (Map.Entry<Object, Double> entry : lastByPeriod.entrySet()) {
+      BigDecimal value = percent(entry.getValue() / previous - 1);
+      if (value != null) {
+        result.add(new PerformanceMetrics.PeriodReturn(entry.getKey().toString(), value));
+      }
+      previous = entry.getValue();
+    }
+    return result;
+  }
+
+  private static PerformanceMetrics.@Nullable PeriodReturn worst(List<PerformanceMetrics.PeriodReturn> returns) {
+    return returns.stream().min(Comparator.comparing(PerformanceMetrics.PeriodReturn::returnPercent)).orElse(null);
   }
 
   private static double[] dailyReturns(List<Double> index) {
