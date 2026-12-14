@@ -1,0 +1,117 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="600" viewBox="0 0 960 600" role="img">
+  <title>서비스 구성 — 들어오는 길 · 서비스 · 데이터</title>
+  <style>
+  .bg { fill: #FFFFFF; }
+  .zg { fill: #FAF9F5; stroke: #D3D1C7; stroke-width: 1; }
+  .zp { fill: #F3FBF8; stroke: #9FE1CB; stroke-width: 1; }
+  .zb { fill: #F4F8FD; stroke: #B5D4F4; stroke-width: 1; }
+  .zt { font: 600 12px -apple-system, 'Segoe UI', 'Apple SD Gothic Neo', 'Malgun Gothic', 'Noto Sans KR', sans-serif; fill: #5F5E5A; letter-spacing: .02em; }
+  .ng { fill: #F1EFE8; stroke: #B4B2A9; stroke-width: 1; }
+  .np { fill: #E1F5EE; stroke: #5DCAA5; stroke-width: 1; }
+  .nb { fill: #E6F1FB; stroke: #85B7EB; stroke-width: 1; }
+  .tg { font: 600 14px -apple-system, 'Segoe UI', 'Apple SD Gothic Neo', 'Malgun Gothic', 'Noto Sans KR', sans-serif; fill: #2C2C2A; }
+  .tp { font: 600 14px -apple-system, 'Segoe UI', 'Apple SD Gothic Neo', 'Malgun Gothic', 'Noto Sans KR', sans-serif; fill: #085041; }
+  .tb { font: 600 14px -apple-system, 'Segoe UI', 'Apple SD Gothic Neo', 'Malgun Gothic', 'Noto Sans KR', sans-serif; fill: #0C447C; }
+  .sg { font: 400 12px -apple-system, 'Segoe UI', 'Apple SD Gothic Neo', 'Malgun Gothic', 'Noto Sans KR', sans-serif; fill: #5F5E5A; }
+  .sp { font: 400 12px -apple-system, 'Segoe UI', 'Apple SD Gothic Neo', 'Malgun Gothic', 'Noto Sans KR', sans-serif; fill: #0F6E56; }
+  .sb { font: 400 12px -apple-system, 'Segoe UI', 'Apple SD Gothic Neo', 'Malgun Gothic', 'Noto Sans KR', sans-serif; fill: #185FA5; }
+  .ar { stroke: #888780; stroke-width: 1.4; fill: none; }
+  .ah { fill: #888780; }
+  .pill { fill: #FFFFFF; stroke: #D3D1C7; stroke-width: 1; }
+  .al { font: 500 11px -apple-system, 'Segoe UI', 'Apple SD Gothic Neo', 'Malgun Gothic', 'Noto Sans KR', sans-serif; fill: #5F5E5A; }
+  .note { font: 400 12px -apple-system, 'Segoe UI', 'Apple SD Gothic Neo', 'Malgun Gothic', 'Noto Sans KR', sans-serif; fill: #5F5E5A; }
+  @media (prefers-color-scheme: dark) {
+    .bg { fill: #1F1F1E; }
+    .zg { fill: #262624; stroke: #5F5E5A; }
+    .zp { fill: #0B2A23; stroke: #0F6E56; }
+    .zb { fill: #0E2235; stroke: #185FA5; }
+    .zt, .sg, .al, .note { fill: #B4B2A9; }
+    .ng { fill: #2C2C2A; stroke: #5F5E5A; }
+    .np { fill: #04342C; stroke: #1D9E75; }
+    .nb { fill: #0C2A47; stroke: #378ADD; }
+    .tg { fill: #F1EFE8; } .tp { fill: #E1F5EE; } .tb { fill: #E6F1FB; }
+    .sp { fill: #9FE1CB; } .sb { fill: #B5D4F4; }
+    .pill { fill: #262624; stroke: #5F5E5A; }
+  }
+  </style>
+  <rect class="bg" width="960" height="600" rx="14"/>
+  <rect class="nb" x="40" y="28" width="150" height="52" rx="9"/>
+  <text class="tb" x="115.0" y="59.0" text-anchor="middle">브라우저</text>
+  <rect class="nb" x="250" y="28" width="260" height="52" rx="9"/>
+  <text class="tb" x="380.0" y="59.0" text-anchor="middle">Cloudflare</text>
+  <path class="ar" d="M190 54 L250 54"/>
+  <path class="ah" d="M250 54 L242 49.5 L242 58.5 Z"/>
+  <rect class="zp" x="24" y="112" width="912" height="344" rx="12"/>
+  <text class="zt" x="38" y="132">kubeadm 클러스터</text>
+  <rect class="zg" x="44" y="146" width="240" height="292" rx="12"/>
+  <text class="zt" x="58" y="166">입구</text>
+  <rect class="np" x="64" y="176" width="200" height="50" rx="9"/>
+  <text class="tp" x="164.0" y="206.0" text-anchor="middle">cloudflared</text>
+  <path class="ar" d="M380 80 L380 98 L164 98 L164 176"/>
+  <path class="ah" d="M164 176 L159.5 168 L168.5 168 Z"/>
+  <rect class="pill" x="244.2" y="88" width="55.599999999999994" height="20" rx="10"/>
+  <text class="al" x="272" y="102" text-anchor="middle">Tunnel</text>
+  <rect class="np" x="98" y="246" width="166" height="50" rx="9"/>
+  <text class="tp" x="181.0" y="268.5" text-anchor="middle">frontend-web</text>
+  <text class="sp" x="181.0" y="285.5" text-anchor="middle">/</text>
+  <path class="ar" d="M80 226 L80 271 L98 271"/>
+  <path class="ah" d="M98 271 L90 266.5 L90 275.5 Z"/>
+  <rect class="np" x="98" y="310" width="166" height="50" rx="9"/>
+  <text class="tp" x="181.0" y="332.5" text-anchor="middle">Gateway</text>
+  <text class="sp" x="181.0" y="349.5" text-anchor="middle">/api</text>
+  <path class="ar" d="M80 226 L80 335 L98 335"/>
+  <path class="ah" d="M98 335 L90 330.5 L90 339.5 Z"/>
+  <rect class="np" x="98" y="374" width="166" height="50" rx="9"/>
+  <text class="tp" x="181.0" y="396.5" text-anchor="middle">Keycloak</text>
+  <text class="sp" x="181.0" y="413.5" text-anchor="middle">/auth</text>
+  <path class="ar" d="M80 226 L80 399 L98 399"/>
+  <path class="ah" d="M98 399 L90 394.5 L90 403.5 Z"/>
+  <rect class="zg" x="312" y="146" width="392" height="292" rx="12"/>
+  <text class="zt" x="326" y="166">서비스</text>
+  <rect class="np" x="332" y="176" width="166" height="52" rx="9"/>
+  <text class="tp" x="415.0" y="199.5" text-anchor="middle">User</text>
+  <text class="sp" x="415.0" y="216.5" text-anchor="middle">계좌</text>
+  <rect class="np" x="518" y="176" width="166" height="52" rx="9"/>
+  <text class="tp" x="601.0" y="199.5" text-anchor="middle">Trade</text>
+  <text class="sp" x="601.0" y="216.5" text-anchor="middle">모의 매매</text>
+  <rect class="np" x="332" y="246" width="166" height="52" rx="9"/>
+  <text class="tp" x="415.0" y="269.5" text-anchor="middle">Backtest</text>
+  <text class="sp" x="415.0" y="286.5" text-anchor="middle">전략</text>
+  <rect class="np" x="518" y="246" width="166" height="52" rx="9"/>
+  <text class="tp" x="601.0" y="269.5" text-anchor="middle">Market-Data</text>
+  <text class="sp" x="601.0" y="286.5" text-anchor="middle">시세</text>
+  <rect class="np" x="332" y="316" width="166" height="52" rx="9"/>
+  <text class="tp" x="415.0" y="339.5" text-anchor="middle">Chat</text>
+  <text class="sp" x="415.0" y="356.5" text-anchor="middle">AI</text>
+  <path class="ar" d="M264 335 L312 335"/>
+  <path class="ah" d="M312 335 L304 330.5 L304 339.5 Z"/>
+  <rect class="pill" x="270.1" y="302" width="35.8" height="20" rx="10"/>
+  <text class="al" x="288" y="316" text-anchor="middle">JWT</text>
+  <rect class="zg" x="732" y="146" width="184" height="292" rx="12"/>
+  <text class="zt" x="746" y="166">공용 부품</text>
+  <rect class="np" x="750" y="176" width="148" height="52" rx="9"/>
+  <text class="tp" x="824.0" y="207.0" text-anchor="middle">Kafka</text>
+  <rect class="np" x="750" y="246" width="148" height="52" rx="9"/>
+  <text class="tp" x="824.0" y="277.0" text-anchor="middle">Redis</text>
+  <rect class="np" x="750" y="316" width="148" height="52" rx="9"/>
+  <text class="tp" x="824.0" y="347.0" text-anchor="middle">Config Server</text>
+  <path class="ar" d="M704 292 L732 292"/>
+  <path class="ah" d="M732 292 L724 287.5 L724 296.5 Z"/>
+  <path class="ah" d="M704 292 L712 287.5 L712 296.5 Z"/>
+  <rect class="ng" x="312" y="500" width="200" height="64" rx="9"/>
+  <text class="tg" x="412.0" y="537.0" text-anchor="middle">RDS PostgreSQL</text>
+  <rect class="ng" x="532" y="500" width="200" height="64" rx="9"/>
+  <text class="tg" x="632.0" y="537.0" text-anchor="middle">시세 · 환율 API</text>
+  <rect class="ng" x="752" y="500" width="164" height="64" rx="9"/>
+  <text class="tg" x="834.0" y="537.0" text-anchor="middle">OpenAI</text>
+  <rect class="ng" x="44" y="500" width="240" height="64" rx="9"/>
+  <text class="tg" x="164.0" y="537.0" text-anchor="middle">S3</text>
+  <path class="ar" d="M412 438 L412 500"/>
+  <path class="ah" d="M412 500 L407.5 492 L416.5 492 Z"/>
+  <path class="ar" d="M632 438 L632 500"/>
+  <path class="ah" d="M632 500 L627.5 492 L636.5 492 Z"/>
+  <path class="ar" d="M834 456 L834 500"/>
+  <path class="ah" d="M834 500 L829.5 492 L838.5 492 Z"/>
+  <path class="ar" d="M312 532 L284 532"/>
+  <path class="ah" d="M284 532 L292 527.5 L292 536.5 Z"/>
+</svg>
