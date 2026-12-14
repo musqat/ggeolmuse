@@ -191,7 +191,7 @@ services:
   tradeService:
     replicaCount: 2
     image:
-      tag: "3.1.6"
+      tag: "3.1.8"
     env:
       TZ: "Asia/Seoul"
     probes:
@@ -283,7 +283,7 @@ services:
 frontend:
   replicaCount: 2
   image:
-    tag: "3.4.6"
+    tag: "3.4.7"
   env:
     apiUrl: https://ggeolmuse.com/api
     keycloakUrl: https://ggeolmuse.com/auth
