@@ -175,6 +175,19 @@ func TestDesignDecisionIndexListsEveryDecision(t *testing.T) {
 	}
 }
 
+// 설계 결정마다 제목 바로 아래 기록일 · 상태 줄(대체됨이면 대신한 편)
+func TestDesignDecisionHasDateAndStatus(t *testing.T) {
+	line := regexp.MustCompile(`^기록 \d{4}-\d{2}-\d{2} · 상태 (채택|대체됨 → \[\d{4}\]\(\d{4}-[^)]+\.md\))$`)
+	for _, f := range repoFiles(t, "docs/design-decisions", func(name string) bool {
+		return regexp.MustCompile(`^\d{4}-.+\.md$`).MatchString(name)
+	}) {
+		lines := strings.Split(strings.ReplaceAll(readRepoFile(t, f), "\r\n", "\n"), "\n")
+		if len(lines) < 3 || !line.MatchString(lines[2]) {
+			t.Errorf("%s 제목 아래 셋째 줄이 '기록 YYYY-MM-DD · 상태 채택' 꼴이 아님", path.Base(f))
+		}
+	}
+}
+
 // 같은 제목은 -1 부터, 코드 블록 안의 # 줄은 제목 아님
 func TestAnchorsNumberRepeatsAndSkipFences(t *testing.T) {
 	got := anchors("## 확인\n\n```\n# 주석\n```\n\n### 확인\n")
