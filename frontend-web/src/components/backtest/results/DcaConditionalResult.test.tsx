@@ -86,14 +86,14 @@ describe('DcaConditionalResult', () => {
     expect(screen.getByText('차트 시작 2023-01-01')).toBeVisible()
   })
 
-  it('한 번 연 주가 추이 탭은 숨겨 둔 채 두고, 화살표로 탭을 옮긴다', async () => {
+  it('한 번 연 주가 추이 탭은 숨겨 둔 채 두고, 첫 탭에서 왼쪽 화살표로 마지막 탭에 간다', async () => {
     render(<DcaConditionalResult result={result} {...props} />)
     await priceTab()
     await userEvent.click(screen.getByRole('tab', { name: '자산 추이' }))
 
     expect(screen.getByText('차트 시작 2023-01-01')).not.toBeVisible()
 
-    await userEvent.keyboard('{ArrowRight}')
+    await userEvent.keyboard('{ArrowLeft}')
 
     expect(screen.getByRole('tab', { name: '주가 추이' })).toHaveFocus()
     expect(screen.getByText('차트 시작 2023-01-01')).toBeVisible()
@@ -144,7 +144,7 @@ describe('DcaConditionalResult', () => {
       <DcaConditionalResult result={{ ...result, signalChart }} {...props} kind="ma-cross" windows={{ short: 5, long: 120 }} />
     )
 
-    expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual(['자산 추이', '이동평균선', '주가 추이'])
+    expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual(['자산 추이', '낙폭', '월별 수익률', '이동평균선', '주가 추이'])
     expect(screen.queryByText(/이동평균 차트/)).toBeNull()
 
     await userEvent.click(screen.getByRole('tab', { name: '이동평균선' }))
@@ -155,7 +155,7 @@ describe('DcaConditionalResult', () => {
   it('적립식 · 조건부 결과에는 이동평균선 탭이 없다', () => {
     const { rerender } = render(<DcaConditionalResult result={result} {...props} />)
 
-    expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual(['자산 추이', '주가 추이'])
+    expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual(['자산 추이', '낙폭', '월별 수익률', '주가 추이'])
 
     rerender(<DcaConditionalResult result={result} {...props} kind="dca" />)
     expect(screen.queryByRole('tab', { name: '이동평균선' })).toBeNull()
@@ -179,7 +179,7 @@ describe('DcaConditionalResult', () => {
       />
     )
 
-    expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual(['자산 추이', '밴드', '주가 추이'])
+    expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual(['자산 추이', '낙폭', '월별 수익률', '밴드', '주가 추이'])
     expect(screen.queryByText(/사고파는 것은/)).toBeNull()
 
     await userEvent.click(screen.getByRole('tab', { name: '밴드' }))
@@ -201,7 +201,7 @@ describe('DcaConditionalResult', () => {
     )
 
     expect(screen.getByRole('note')).toHaveTextContent('신호는 S&P 500(^GSPC), 사고파는 것은 SPY')
-    expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual(['자산 추이', '이동평균선 · ^GSPC', '주가 추이'])
+    expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual(['자산 추이', '낙폭', '월별 수익률', '이동평균선 · ^GSPC', '주가 추이'])
 
     rerender(
       <DcaConditionalResult
@@ -211,7 +211,7 @@ describe('DcaConditionalResult', () => {
       />
     )
     expect(screen.getByRole('note')).toHaveTextContent('신호는 QQQ, 사고파는 것은 TQQQ')
-    expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual(['자산 추이', '밴드 · QQQ', '주가 추이'])
+    expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual(['자산 추이', '낙폭', '월별 수익률', '밴드 · QQQ', '주가 추이'])
   })
 
   it('밴드 매수 0회는 밴드 위로 올라선 날이 없다고 알리고, 수익률 기준은 원금, 미매수가 없으면 세지 않는다', () => {

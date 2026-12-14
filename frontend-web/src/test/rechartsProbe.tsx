@@ -91,6 +91,11 @@ export const ReferenceLine = ({ y, yAxisId, ifOverflow }: { y?: number; yAxisId?
   <i data-testid="ref-line" data-ref={JSON.stringify({ y, yAxisId, ifOverflow })} />
 );
 
+// 칠한 가로 구간(x1 ~ x2)
+export const ReferenceArea = ({ x1, x2 }: { x1?: string; x2?: string }) => (
+  <i data-testid="ref-area" data-area={JSON.stringify({ x1, x2 })} />
+);
+
 const Nothing = () => null;
 export const CartesianGrid = Nothing;
 export const Legend = Nothing;

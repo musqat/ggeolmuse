@@ -35,6 +35,13 @@ export function assetSeries(values: DailyValue[], deposits: Deposit[], currency:
   });
 }
 
+// 고른 통화의 날마다 고점 대비 낙폭(%), 값이 없는 날은 뺌
+export const drawdownSeries = (values: DailyValue[], currency: MetricCurrency): { date: string; drawdown: number }[] =>
+  values.flatMap((day) => {
+    const drawdown = currency === 'KRW' ? day.drawdownKrw : day.drawdownUsd;
+    return drawdown == null ? [] : [{ date: day.date, drawdown }];
+  });
+
 // 매수한 날의 점(그 날짜의 일별 값이 없으면 다음 날, 같은 날은 하나)
 export function depositPoints(points: AssetPoint[], deposits: Deposit[]): AssetPoint[] {
   const picked = new Set<AssetPoint>();

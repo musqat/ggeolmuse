@@ -4,6 +4,8 @@ import { CurrencyToggle, type MetricCurrency } from './CurrencyToggle';
 import { SummaryCards } from './SummaryCards';
 import { AssetChart } from './AssetChart';
 import { ChartTabs } from './ChartTabs';
+import { DrawdownChart } from './DrawdownChart';
+import { MonthlyReturnsTable } from './MonthlyReturnsTable';
 import type { Deposit } from './assetSeries';
 import { pickMetrics } from './resultValues';
 
@@ -89,6 +91,16 @@ export const ResultOverview: React.FC<ResultOverviewProps> = ({
               key: 'asset',
               label: '자산 추이',
               render: () => <AssetChart dailyValues={result.dailyValues} deposits={deposits} currency={assetCurrency} plain />,
+            },
+            {
+              key: 'drawdown',
+              label: '낙폭',
+              render: () => <DrawdownChart dailyValues={result.dailyValues} currency={assetCurrency} metrics={metrics} />,
+            },
+            {
+              key: 'monthly',
+              label: '월별 수익률',
+              render: () => <MonthlyReturnsTable returns={metrics?.monthlyReturns} />,
             },
             ...chartTabs,
           ]}

@@ -203,6 +203,35 @@ describe('ResultOverview', () => {
     expect(screen.getByTestId('line-chart')).not.toBeVisible()
   })
 
+  it('자산 추이 다음에 낙폭 · 월별 수익률 탭을 두고 고른 통화 지표로 그린다', async () => {
+    const dailyValues = [
+      { date: '2024-01-15', valueUsd: 1000, valueKrw: 1300000, drawdownKrw: 0, drawdownUsd: 0 },
+      { date: '2024-02-15', valueUsd: 900, valueKrw: 1200000, drawdownKrw: -7.69, drawdownUsd: -10 },
+    ]
+    render(
+      <ResultOverview
+        result={{
+          ...result,
+          dailyValues,
+          metricsKrw: { mdd: -7.69, monthlyReturns: [{ period: '2024-02', returnPercent: -7.69 }] },
+          metricsUsd: { mdd: -10 },
+        }}
+        investedLabel="초기 투자금"
+        invested={1300000}
+        chartTabs={[{ key: 'price', label: '주가 추이', render: () => <p>주가 차트</p> }]}
+      />,
+    )
+
+    expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual(['자산 추이', '낙폭', '월별 수익률', '주가 추이'])
+    await userEvent.click(screen.getByRole('tab', { name: '낙폭' }))
+    expect(readCharts()[1].points).toEqual([
+      { date: '2024-01-15', drawdown: 0 },
+      { date: '2024-02-15', drawdown: -7.69 },
+    ])
+    await userEvent.click(screen.getByRole('tab', { name: '월별 수익률' }))
+    expect(screen.getByRole('table')).toHaveTextContent('-7.69%')
+  })
+
   it('새 결과가 오면 마지막에 연 탭 대신 자산 추이 탭으로 돌아간다', async () => {
     const chartTabs = [{ key: 'price', label: '주가 추이', render: () => <p>주가 차트</p> }]
     const { rerender } = render(<ResultOverview result={result} investedLabel="초기 투자금" invested={1300000} chartTabs={chartTabs} />)

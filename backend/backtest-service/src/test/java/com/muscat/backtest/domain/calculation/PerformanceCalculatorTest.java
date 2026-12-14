@@ -234,4 +234,61 @@ class PerformanceCalculatorTest {
     assertThat(metrics.volatility()).isNull();
     assertThat(metrics.sharpe()).isNull();
   }
+
+  @Test
+  @DisplayName("소르티노는 연 초과 수익을 내린 날만의 편차로 나눈 값")
+  void sortino() {
+    PerformanceMetrics metrics = compute(days(5), indexOf(0.01, -0.02, 0.03, -0.01));
+
+    assertThat(metrics.sortino()).isEqualByComparingTo("3.38");
+  }
+
+  @Test
+  @DisplayName("내린 날이 없으면 소르티노는 내지 않는다")
+  void sortinoWithoutDownDays() {
+    PerformanceMetrics metrics = compute(days(4), indexOf(0.01, 0.02, 0.005));
+
+    assertThat(metrics.sortino()).isNull();
+  }
+
+  @Test
+  @DisplayName("칼마는 연평균 수익률을 최대 낙폭 크기로 나눈 값, 1년 미만이면 없음")
+  void calmar() {
+    List<LocalDate> dates = List.of(D0, D0.plusMonths(6), D0.plusYears(1), D0.plusYears(2));
+    PerformanceMetrics metrics = compute(dates, List.of(1.0, 0.8, 1.1, 1.21));
+    PerformanceMetrics shortRun = compute(days(3), List.of(1.0, 0.8, 1.1));
+
+    assertThat(metrics.calmar().doubleValue())
+      .isCloseTo(metrics.cagr().doubleValue() / metrics.mdd().abs().doubleValue(), org.assertj.core.data.Offset.offset(0.01));
+    assertThat(shortRun.calmar()).isNull();
+  }
+
+  @Test
+  @DisplayName("가장 긴 낙폭 기간은 고점에서 그 가치로 돌아올 때까지의 일수, 아직이면 마지막 날까지")
+  void longestDrawdownDays() {
+    PerformanceMetrics recovered = compute(days(8), List.of(1.0, 1.1, 1.0, 0.9, 1.1, 1.2, 1.15, 1.25));
+    PerformanceMetrics stillDown = compute(days(4), List.of(1.0, 1.2, 1.0, 1.05));
+    PerformanceMetrics neverDown = compute(days(3), List.of(1.0, 1.1, 1.2));
+
+    assertThat(recovered.longestDrawdownDays()).isEqualTo(3);
+    assertThat(stillDown.longestDrawdownDays()).isEqualTo(2);
+    assertThat(neverDown.longestDrawdownDays()).isZero();
+  }
+
+  @Test
+  @DisplayName("달 · 해 수익률은 그 기간 마지막 지수를 앞 기간 마지막 지수(첫 기간은 첫 점)로 나눈 값")
+  void periodReturns() {
+    List<LocalDate> dates = List.of(LocalDate.of(2024, 1, 30), LocalDate.of(2024, 1, 31), LocalDate.of(2024, 2, 28),
+      LocalDate.of(2024, 2, 29), LocalDate.of(2024, 3, 1), LocalDate.of(2025, 1, 2));
+    PerformanceMetrics metrics = compute(dates, List.of(1.0, 1.1, 0.99, 1.0, 1.05, 0.945));
+
+    assertThat(metrics.monthlyReturns()).extracting(PerformanceMetrics.PeriodReturn::period)
+      .containsExactly("2024-01", "2024-02", "2024-03", "2025-01");
+    assertThat(metrics.monthlyReturns()).extracting(PerformanceMetrics.PeriodReturn::returnPercent)
+      .usingElementComparator(java.math.BigDecimal::compareTo)
+      .containsExactly(new java.math.BigDecimal("10.00"), new java.math.BigDecimal("-9.09"),
+        new java.math.BigDecimal("5.00"), new java.math.BigDecimal("-10.00"));
+    assertThat(metrics.worstMonth()).isEqualTo(new PerformanceMetrics.PeriodReturn("2025-01", new java.math.BigDecimal("-10.00")));
+    assertThat(metrics.worstYear()).isEqualTo(new PerformanceMetrics.PeriodReturn("2025", new java.math.BigDecimal("-10.00")));
+  }
 }

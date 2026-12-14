@@ -80,6 +80,18 @@ export type PerformanceMetrics = {
   mddRecoveryDate?: string | null;      // 고점 가치로 돌아온 날(아직이면 없음)
   volatility?: number | null;           // 연 변동성
   sharpe?: number | null;               // 샤프 비율(무위험 연 3%)
+  sortino?: number | null;              // 소르티노 비율(내린 날만의 편차)
+  calmar?: number | null;               // 칼마 비율(연평균 수익률 ÷ 최대 낙폭 크기)
+  longestDrawdownDays?: number | null;  // 가장 긴 낙폭 기간(달력 일수)
+  monthlyReturns?: PeriodReturn[];      // 달마다 수익률
+  worstMonth?: PeriodReturn | null;
+  worstYear?: PeriodReturn | null;
+};
+
+// 기간(달은 2024-03, 해는 2024)의 수익률(%)
+export type PeriodReturn = {
+  period: string;
+  returnPercent: number;
 };
 
 // 하루 평가 가치와 같은 날짜까지 고점 대비 낙폭(%)

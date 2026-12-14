@@ -157,7 +157,8 @@ class PortfolioCalculatorTest {
   @DisplayName("합계 · 매수와 매도 수 · 지표 · 일별 가치 · 거래 · 기본 환율 날을 싣고 판 거래가 있으면 종목마다 사이클인 매매 통계를 낸다")
   void totalsAndTradeStats() {
     DailyValue first = new DailyValue(START, number("10000"), number("10000000"));
-    PerformanceMetrics metrics = new PerformanceMetrics(number("7.33"), number("-24.10"), null, null, null, null, null);
+    PerformanceMetrics metrics = new PerformanceMetrics(number("7.33"), number("-24.10"), null, null, null, null, null, null, null, null,
+      java.util.List.of(), null, null);
     PortfolioEngine.Result result = soldOne(new StrategyPerformance.Result(List.of(first), metrics, metrics));
 
     PortfolioResponse response = PortfolioCalculator.of(

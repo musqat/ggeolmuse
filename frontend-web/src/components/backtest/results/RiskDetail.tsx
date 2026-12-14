@@ -1,5 +1,6 @@
 import React from 'react';
-import type { PerformanceMetrics } from '../../../services/api';
+import type { PerformanceMetrics, PeriodReturn } from '../../../services/api';
+import { NO_VALUE, formatPercent } from '../../../utils/format';
 import { percentOrDash, ratioOrDash } from './resultValues';
 import { DetailRow, DetailSection } from './DetailSection';
 
@@ -10,7 +11,10 @@ interface RiskDetailProps {
   timeWeighted?: boolean;
 }
 
-// 상세 칸 "위험": 변동성 · 샤프 비율과 쉬운 설명
+const periodOrDash = (value: PeriodReturn | null | undefined) =>
+  value ? `${value.period} ${formatPercent(value.returnPercent)}` : NO_VALUE;
+
+// 상세 칸 "위험": 변동성 · 샤프 · 소르티노 · 칼마 · 낙폭 기간 · 가장 나빴던 달과 해, 쉬운 설명
 export const RiskDetail: React.FC<RiskDetailProps> = ({ metrics, other, otherLabel, timeWeighted }) => (
   <DetailSection title="위험">
     <DetailRow label="변동성(연)" value={percentOrDash(metrics?.volatility)} />
@@ -21,6 +25,16 @@ export const RiskDetail: React.FC<RiskDetailProps> = ({ metrics, other, otherLab
     <p className="text-xs text-tx-2 pb-2">
       출렁임 대비 수익, 1 넘으면 좋은 편(무위험 연 3%) · {otherLabel} 기준 {ratioOrDash(other?.sharpe)}
     </p>
+    <DetailRow label="소르티노 비율" value={ratioOrDash(metrics?.sortino)} />
+    <p className="text-xs text-tx-2 pb-2">내린 날의 출렁임만 대비한 수익 · {otherLabel} 기준 {ratioOrDash(other?.sortino)}</p>
+    <DetailRow label="칼마 비율" value={ratioOrDash(metrics?.calmar)} />
+    <p className="text-xs text-tx-2 pb-2">최대 낙폭 대비 연평균 수익 · {otherLabel} 기준 {ratioOrDash(other?.calmar)}</p>
+    <DetailRow
+      label="가장 긴 낙폭 기간"
+      value={metrics?.longestDrawdownDays != null ? `${metrics.longestDrawdownDays}일` : NO_VALUE}
+    />
+    <DetailRow label="가장 나빴던 달" value={periodOrDash(metrics?.worstMonth)} />
+    <DetailRow label="가장 나빴던 해" value={periodOrDash(metrics?.worstYear)} />
     {timeWeighted && <p className="text-xs text-tx-2">입금을 뺀 시간가중 수익률로 셈</p>}
   </DetailSection>
 );
