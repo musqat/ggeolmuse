@@ -38,6 +38,7 @@ import com.muscat.user.domain.user.entity.User;
 import com.muscat.user.domain.user.repository.UserRepository;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
@@ -74,6 +75,7 @@ public class AccountServiceImpl implements AccountService {
   private final TransactionTemplate transactionTemplate;
   private final IdempotencyGuard idempotencyGuard;
   private final AppProperties appProperties;
+  private final Clock clock;
 
 
   // 새 계좌 생성 (초기 KRW 잔액 설정)
@@ -498,10 +500,10 @@ public class AccountServiceImpl implements AccountService {
     }
 
     if (settlement.isPresent()) {
-      settlement.get().changeAmount(target, LocalDateTime.now());
+      settlement.get().changeAmount(target, LocalDateTime.now(clock));
     } else if (target.signum() > 0) {
       dividendSettlementRepository.saveAndFlush(
-        DividendSettlement.of(account.getId(), event.getSymbol(), exDate, target, LocalDateTime.now()));
+        DividendSettlement.of(account.getId(), event.getSymbol(), exDate, target, LocalDateTime.now(clock)));
     }
     log.info("배당 몫 반영: accountId={}, symbol={}, exDate={}, 목표={}, 차이={}",
       account.getId(), event.getSymbol(), exDate, target, delta);

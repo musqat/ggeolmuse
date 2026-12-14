@@ -26,6 +26,7 @@ import com.muscat.user.domain.user.entity.User;
 import com.muscat.user.domain.user.repository.EmailTokenRepository;
 import com.muscat.user.domain.user.repository.UserRepository;
 import com.muscat.user.domain.user.service.KeycloakService;
+import java.time.Clock;
 import java.time.LocalDateTime;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
@@ -35,6 +36,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.util.ReflectionTestUtils;
@@ -71,6 +73,9 @@ class AuthServiceImplTest {
   private org.springframework.transaction.support.TransactionTemplate transactionTemplate =
     new org.springframework.transaction.support.TransactionTemplate(
       org.mockito.Mockito.mock(org.springframework.transaction.PlatformTransactionManager.class));
+
+  @Spy
+  private Clock clock = Clock.systemDefaultZone();
 
   @InjectMocks
   private AuthServiceImpl authService;

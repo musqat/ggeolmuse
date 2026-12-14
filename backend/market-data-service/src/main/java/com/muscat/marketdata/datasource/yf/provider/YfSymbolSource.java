@@ -4,6 +4,7 @@ import com.muscat.marketdata.datasource.common.MarketDataProvider;
 import com.muscat.marketdata.datasource.yf.client.YahooFinanceClient;
 import com.muscat.marketdata.datasource.yf.client.YahooParser;
 import com.muscat.marketdata.domain.entity.Asset;
+import java.time.Clock;
 import java.time.LocalDate;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -22,13 +23,14 @@ public class YfSymbolSource implements MarketDataProvider.AssetInfoSource {
 
   private final YahooFinanceClient yahooClient;
   private final YahooParser yahooParser;
+  private final Clock clock;
 
   @Override
   public Asset getAsset(String symbol) {
     try {
       String upper = symbol.toUpperCase();
       // 최근 5일 범위로 chart 조회 (meta만 필요)
-      LocalDate to = LocalDate.now();
+      LocalDate to = LocalDate.now(clock);
       LocalDate from = to.minusDays(5);
       String raw = yahooClient.getDailyChartRaw(upper, from, to);
       if (raw == null || raw.isBlank()) {

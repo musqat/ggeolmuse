@@ -39,6 +39,7 @@ import com.muscat.trade.domain.service.support.IdempotencyGuard;
 import com.muscat.trade.domain.service.support.TradeAccountSupport;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
@@ -90,6 +91,9 @@ class TradingServiceImplTest {
   @Spy
   private TransactionTemplate transactionTemplate =
     new TransactionTemplate(org.mockito.Mockito.mock(PlatformTransactionManager.class));
+
+  @Spy
+  private Clock clock = Clock.systemDefaultZone();
 
   @InjectMocks
   private TradingServiceImpl tradingService;

@@ -9,6 +9,7 @@ import com.muscat.trade.domain.event.TradeConfirmedEvent;
 import com.muscat.trade.domain.repository.TradeRepository;
 import com.muscat.trade.domain.service.TradeConfirmationService;
 import com.muscat.trade.domain.service.support.HoldingsRebuilder;
+import java.time.Clock;
 import java.time.LocalDateTime;
 import java.util.Optional;
 import lombok.RequiredArgsConstructor;
@@ -26,6 +27,7 @@ public class TradeConfirmationServiceImpl implements TradeConfirmationService {
   private final HoldingsRebuilder holdingsRebuilder;
   private final ApplicationEventPublisher eventPublisher;
   private final TradeMetrics tradeMetrics;
+  private final Clock clock;
 
   // 체결을 잠가 같은 정산됨이 두 번 와도 한 번만 완료
   @Override
@@ -43,7 +45,7 @@ public class TradeConfirmationServiceImpl implements TradeConfirmationService {
       return;
     }
     if (trade.getTradeType() == TradeType.SELL && trade.getStatus() == TradeStatus.COMPLETED) {
-      trade.markSettled(LocalDateTime.now());
+      trade.markSettled(LocalDateTime.now(clock));
       return;
     }
     if (trade.getStatus() != TradeStatus.PENDING) {
@@ -52,7 +54,7 @@ public class TradeConfirmationServiceImpl implements TradeConfirmationService {
     }
 
     trade.complete();
-    trade.markSettled(LocalDateTime.now());
+    trade.markSettled(LocalDateTime.now(clock));
     holdingsRebuilder.rebuild(trade.getUserId(), trade.getAccountId(), trade.getSymbol(), false);
     eventPublisher.publishEvent(new TradeConfirmedEvent(trade.getUserId(), trade.getAccountId(), trade.getSymbol()));
     tradeMetrics.recordCompleted(trade.getTradeType(), trade.getTotalAmount());

@@ -10,6 +10,7 @@ import com.muscat.user.domain.user.entity.User;
 import com.muscat.user.domain.user.repository.UserRepository;
 import com.muscat.user.domain.user.service.AuthService;
 import com.muscat.user.domain.user.service.KeycloakService;
+import java.time.Clock;
 import java.time.LocalDateTime;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -25,6 +26,7 @@ public class AuthServiceImpl implements AuthService {
   private final UserRepository userRepository;
   private final KeycloakService keycloakService;
   private final PasswordEncoder passwordEncoder;
+  private final Clock clock;
 
   @Override
   public TokenResponseDto login(String email, String password) {
@@ -86,7 +88,7 @@ public class AuthServiceImpl implements AuthService {
   // 마지막 로그인 시각 기록(실패해도 발급한 토큰은 그대로)
   private void recordLastLoginQuietly(User user) {
     try {
-      userRepository.updateLastLoginAt(user.getId(), LocalDateTime.now());
+      userRepository.updateLastLoginAt(user.getId(), LocalDateTime.now(clock));
     } catch (RuntimeException e) {
       log.warn("마지막 로그인 시각 기록 실패: userId={}, error={}", user.getId(), e.getMessage());
     }

@@ -20,6 +20,7 @@ import com.muscat.marketdata.domain.service.FxCollectionService.Mode;
 import com.muscat.marketdata.domain.service.support.AdminJobState;
 import com.muscat.marketdata.domain.service.support.AdminJobStates;
 import java.math.BigDecimal;
+import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
@@ -81,7 +82,7 @@ class FxCollectionServiceImplTest {
     properties.getFxIngest().setStartDate(START);
     db = AdminJobStates.database();
     service = new FxCollectionServiceImpl(collector, fxRateRepository, adminJobRunRepository, properties,
-      AdminJobStates.pod(db));
+      AdminJobStates.pod(db), Clock.systemDefaultZone());
   }
 
   @AfterEach

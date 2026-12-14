@@ -17,6 +17,7 @@ import com.muscat.marketdata.domain.repository.DividendRepository;
 import com.muscat.marketdata.domain.service.support.CurrentPriceReader;
 import com.muscat.marketdata.domain.service.support.DividendYieldOrder;
 import java.math.BigDecimal;
+import java.time.Clock;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
@@ -29,6 +30,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
@@ -54,6 +56,9 @@ class CandleServiceImplTest {
 
   @Mock
   private DividendYieldOrder dividendYieldOrder;
+
+  @Spy
+  private Clock clock = Clock.systemDefaultZone();
 
   @InjectMocks
   private CandleServiceImpl candleService;

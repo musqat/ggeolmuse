@@ -14,6 +14,7 @@ import com.muscat.user.domain.user.repository.UserRepository;
 import com.muscat.user.domain.user.service.KeycloakService;
 import com.muscat.user.domain.user.service.UserEmailService;
 import com.muscat.user.domain.user.service.support.RateLimitService;
+import java.time.Clock;
 import java.time.LocalDateTime;
 import java.util.Objects;
 import java.util.Optional;
@@ -40,6 +41,7 @@ public class UserEmailServiceImpl implements UserEmailService {
   private final PasswordEncoder passwordEncoder;
   private final RateLimitService rateLimitService;
   private final TransactionTemplate transactionTemplate;
+  private final Clock clock;
 
   @Value("${app.mail.verification.expiry-hours:24}")
   private int expiryHours;
@@ -55,7 +57,7 @@ public class UserEmailServiceImpl implements UserEmailService {
         return new UserException(UserResponse.EMAIL_TOKEN_INVALID);
       });
 
-    if (emailToken.isExpired()) {
+    if (emailToken.isExpired(LocalDateTime.now(clock))) {
       log.warn("만료된 이메일 인증 토큰: userId={}", emailToken.getUser().getId());
       throw new UserException(UserResponse.EMAIL_TOKEN_EXPIRED);
     }
@@ -135,7 +137,7 @@ public class UserEmailServiceImpl implements UserEmailService {
           log.warn("유효하지 않은 비밀번호 재설정 토큰");
           return new UserException(UserResponse.PASSWORD_RESET_TOKEN_INVALID);
         });
-      if (!found.isValid()) {
+      if (!found.isValid(LocalDateTime.now(clock))) {
         log.warn("만료되었거나 이미 사용된 비밀번호 재설정 토큰: userId={}", found.getUser().getId());
         throw new UserException(UserResponse.PASSWORD_RESET_TOKEN_EXPIRED);
       }
@@ -197,7 +199,7 @@ public class UserEmailServiceImpl implements UserEmailService {
     emailTokenRepository.deleteByUser(user);
 
     String rawToken = UUID.randomUUID().toString();
-    EmailToken token = EmailToken.issue(user, Hashes.sha256Hex(rawToken), LocalDateTime.now().plusHours(expiryHours));
+    EmailToken token = EmailToken.issue(user, Hashes.sha256Hex(rawToken), LocalDateTime.now(clock).plusHours(expiryHours));
 
     emailTokenRepository.save(token);
 
@@ -208,7 +210,7 @@ public class UserEmailServiceImpl implements UserEmailService {
   private void createAndSendPasswordResetToken(User user) {
     String rawToken = UUID.randomUUID().toString();
     PasswordResetToken token = PasswordResetToken.issue(user, Hashes.sha256Hex(rawToken),
-      LocalDateTime.now().plusMinutes(passwordResetExpiryMinutes));
+      LocalDateTime.now(clock).plusMinutes(passwordResetExpiryMinutes));
 
     passwordResetTokenRepository.save(token);
 

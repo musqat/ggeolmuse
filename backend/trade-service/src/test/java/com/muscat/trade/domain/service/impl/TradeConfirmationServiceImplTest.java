@@ -15,6 +15,7 @@ import com.muscat.trade.domain.entity.Trade;
 import com.muscat.trade.domain.event.TradeConfirmedEvent;
 import com.muscat.trade.domain.repository.TradeRepository;
 import com.muscat.trade.domain.service.support.HoldingsRebuilder;
+import java.time.Clock;
 import java.time.LocalDateTime;
 import java.util.Optional;
 import org.junit.jupiter.api.DisplayName;
@@ -22,6 +23,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.context.ApplicationEventPublisher;
 
@@ -40,6 +42,9 @@ class TradeConfirmationServiceImplTest {
 
   @Mock
   private TradeMetrics tradeMetrics;
+
+  @Spy
+  private Clock clock = Clock.systemDefaultZone();
 
   @InjectMocks
   private TradeConfirmationServiceImpl service;

@@ -175,6 +175,7 @@ ggeolmuse/
 
 - 패키지 모양 — user 는 기능별(`domain/account` · `domain/user`), trade · market-data · backtest 는 계층별(`api` · `domain` · `infra`) · `PackageLayoutTest`
 - 참조 방향 — domain → infra · common → domain · infra 참조 금지, 바깥 호출 · Kafka 발행은 `domain/port` 인터페이스 · `LayerDependencyTest`
+- 지금 시각 — 주입한 `Clock` 만(trade · market-data · user) · `ClockUsageTest`
 
 </details>
 

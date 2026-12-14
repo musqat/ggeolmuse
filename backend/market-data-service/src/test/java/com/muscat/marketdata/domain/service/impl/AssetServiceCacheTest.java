@@ -15,6 +15,7 @@ import com.muscat.marketdata.domain.repository.AssetRepository;
 import com.muscat.marketdata.domain.repository.CandleRepository;
 import com.muscat.marketdata.domain.service.AssetService;
 import java.math.BigDecimal;
+import java.time.Clock;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
@@ -59,7 +60,7 @@ class AssetServiceCacheTest {
 
     @Bean
     AssetService assetService(AssetRepository assetRepository) {
-      return new AssetServiceImpl(assetRepository, mock(CandleRepository.class), mock(AssetEventPort.class), new TransactionTemplate(mock(PlatformTransactionManager.class)));
+      return new AssetServiceImpl(assetRepository, mock(CandleRepository.class), mock(AssetEventPort.class), new TransactionTemplate(mock(PlatformTransactionManager.class)), Clock.systemDefaultZone());
     }
   }
 

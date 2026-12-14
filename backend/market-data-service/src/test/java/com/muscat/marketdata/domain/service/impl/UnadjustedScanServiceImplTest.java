@@ -9,6 +9,7 @@ import static org.mockito.Mockito.verify;
 import com.muscat.marketdata.domain.repository.CandleRepository;
 import com.muscat.marketdata.domain.service.UnadjustedScanService;
 import com.muscat.marketdata.domain.service.support.AdminJobStates;
+import java.time.Clock;
 import java.time.LocalDate;
 import java.util.List;
 import org.junit.jupiter.api.AfterEach;
@@ -36,7 +37,7 @@ class UnadjustedScanServiceImplTest {
   @BeforeEach
   void setUp() {
     db = AdminJobStates.database();
-    service = new UnadjustedScanServiceImpl(candleRepository, AdminJobStates.pod(db));
+    service = new UnadjustedScanServiceImpl(candleRepository, AdminJobStates.pod(db), Clock.systemDefaultZone());
     ReflectionTestUtils.setField(service, "self", service);
   }
 
@@ -83,7 +84,7 @@ class UnadjustedScanServiceImplTest {
   @DisplayName("다른 파드가 끝낸 탐색 결과가 이 파드에서 보인다")
   void otherPodResultVisible() {
     given(candleRepository.findSymbolsWithSplits(FROM)).willReturn(List.of("AAPL"));
-    UnadjustedScanService otherPod = new UnadjustedScanServiceImpl(candleRepository, AdminJobStates.pod(db));
+    UnadjustedScanService otherPod = new UnadjustedScanServiceImpl(candleRepository, AdminJobStates.pod(db), Clock.systemDefaultZone());
 
     otherPod.scan(FROM);
 

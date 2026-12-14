@@ -26,6 +26,7 @@ import com.muscat.trade.domain.repository.DividendPayoutRepository;
 import com.muscat.trade.domain.repository.TradeRepository;
 import com.muscat.trade.domain.service.support.DividendAmounts;
 import java.math.BigDecimal;
+import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
@@ -70,6 +71,9 @@ class DividendPayoutServiceImplTest {
   @Spy
   private TransactionTemplate transactionTemplate =
     new TransactionTemplate(org.mockito.Mockito.mock(PlatformTransactionManager.class));
+
+  @Spy
+  private Clock clock = Clock.systemDefaultZone();
 
   @InjectMocks
   private DividendPayoutServiceImpl dividendPayoutService;

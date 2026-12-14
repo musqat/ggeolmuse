@@ -7,6 +7,7 @@ import com.muscat.marketdata.domain.repository.AdminJobRunRepository;
 import com.muscat.marketdata.domain.repository.AssetRepository;
 import com.muscat.marketdata.domain.service.CandleRefreshService;
 import com.muscat.marketdata.domain.service.support.CandleRefreshAllPublisher;
+import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
@@ -32,12 +33,13 @@ public class CandleRefreshServiceImpl implements CandleRefreshService {
   private final AssetEventPort assetEventPort;
   private final AdminJobRunRepository adminJobRunRepository;
   private final CandleRefreshAllPublisher refreshAllPublisher;
+  private final Clock clock;
 
   // 지정한 종목만 배당까지 다시 수집(발행 뒤 Kafka 컨슈머가 비동기로 처리)
   @Override
   public RefreshResult refresh(List<String> symbols, LocalDate from) {
     LocalDate start = from != null ? from : FULL_FROM;
-    LocalDate to = LocalDate.now(NEW_YORK);
+    LocalDate to = LocalDate.now(clock.withZone(NEW_YORK));
     List<String> requested = symbols != null ? symbols : List.of();
     int published = 0;
     int delisted = 0;
@@ -68,9 +70,9 @@ public class CandleRefreshServiceImpl implements CandleRefreshService {
   @Override
   public AdminJobRun refreshAll() {
     List<Asset> assets = assetRepository.findByActiveTrue();
-    AdminJobRun run = adminJobRunRepository.save(new AdminJobRun(REFRESH_ALL_JOB, LocalDateTime.now(KST), assets.size()));
+    AdminJobRun run = adminJobRunRepository.save(new AdminJobRun(REFRESH_ALL_JOB, LocalDateTime.now(clock.withZone(KST)), assets.size()));
 
-    refreshAllPublisher.publish(assets, FULL_FROM, LocalDate.now(NEW_YORK));
+    refreshAllPublisher.publish(assets, FULL_FROM, LocalDate.now(clock.withZone(NEW_YORK)));
     log.info("전체 캔들 재수집 요청: 대상 {}개, from={}", assets.size(), FULL_FROM);
     return run;
   }

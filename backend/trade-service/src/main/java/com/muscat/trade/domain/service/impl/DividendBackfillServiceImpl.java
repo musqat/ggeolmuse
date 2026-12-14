@@ -16,6 +16,7 @@ import com.muscat.trade.domain.repository.TradeRepository;
 import com.muscat.trade.domain.service.DividendBackfillService;
 import com.muscat.trade.domain.service.support.DividendEntitlement;
 import java.math.BigDecimal;
+import java.time.Clock;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -43,6 +44,7 @@ public class DividendBackfillServiceImpl implements DividendBackfillService {
   private final MarketDataPort marketDataPort;
   private final AccountPort accountPort;
   private final DividendReconcilePort dividendReconcilePort;
+  private final Clock clock;
 
   // 자리마다 다시 보내기 재계산 요청(그 자리의 정산된 배당락일 포함)
   @Override
@@ -147,7 +149,7 @@ public class DividendBackfillServiceImpl implements DividendBackfillService {
     tradesByPosition.forEach((p, trades) -> trades.forEach(t ->
       firstTradeDate.merge(p.symbol(), t.getTradeDate(), (a, b) -> a.isBefore(b) ? a : b)));
     Map<String, List<DividendDto>> dividends = new HashMap<>();
-    String today = LocalDate.now().toString();
+    String today = LocalDate.now(clock).toString();
     firstTradeDate.forEach((symbol, from) ->
       dividends.put(symbol, marketDataPort.getDividends(symbol, from.toString(), today)));
     return dividends;

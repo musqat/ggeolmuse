@@ -8,6 +8,7 @@ import static org.mockito.Mockito.inOrder;
 import com.muscat.user.UserApplication;
 import com.muscat.user.domain.account.repository.IdempotencyRecordRepository;
 import java.lang.reflect.Method;
+import java.time.Clock;
 import java.time.LocalDateTime;
 import net.javacrumbs.shedlock.spring.annotation.SchedulerLock;
 import org.junit.jupiter.api.DisplayName;
@@ -17,6 +18,7 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.InOrder;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.scheduling.annotation.EnableScheduling;
 import org.springframework.scheduling.annotation.Scheduled;
@@ -28,6 +30,9 @@ class IdempotencyKeyCleanerTest {
 
   @Mock
   private IdempotencyRecordRepository idempotencyRecordRepository;
+
+  @Spy
+  private Clock clock = Clock.systemDefaultZone();
 
   @InjectMocks
   private IdempotencyKeyCleaner cleaner;

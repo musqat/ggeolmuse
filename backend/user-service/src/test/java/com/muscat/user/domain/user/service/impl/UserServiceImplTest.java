@@ -33,6 +33,7 @@ import com.muscat.user.domain.user.service.KeycloakService;
 import com.muscat.user.domain.user.service.support.RevokedSubjects;
 import com.muscat.user.domain.user.service.support.UserDeletionCleaner;
 import java.math.BigDecimal;
+import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDateTime;
@@ -48,6 +49,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InOrder;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.dao.QueryTimeoutException;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -97,6 +99,9 @@ class UserServiceImplTest {
 
   @Mock
   private com.muscat.user.domain.account.service.AccountService accountService;
+
+  @Spy
+  private Clock clock = Clock.systemDefaultZone();
 
   @InjectMocks
   private UserServiceImpl userService;

@@ -21,6 +21,7 @@ import com.muscat.user.domain.account.port.TradeSettledPort;
 import com.muscat.user.domain.account.repository.TradeSettlementRepository;
 import com.muscat.user.domain.account.service.AccountService;
 import java.math.BigDecimal;
+import java.time.Clock;
 import java.time.LocalDateTime;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
@@ -65,7 +66,7 @@ class TradeSettlementServiceImplTest {
   @BeforeEach
   void setUp() {
     service = new TradeSettlementServiceImpl(accountService, tradeSettlementRepository,
-      tradeRejectedPort, tradeSettledPort, transactionManager);
+      tradeRejectedPort, tradeSettledPort, transactionManager, Clock.systemDefaultZone());
   }
 
   @Test

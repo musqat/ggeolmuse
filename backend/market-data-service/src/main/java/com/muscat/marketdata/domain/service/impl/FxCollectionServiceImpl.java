@@ -8,6 +8,7 @@ import com.muscat.marketdata.domain.repository.AdminJobRunRepository;
 import com.muscat.marketdata.domain.repository.FxRateRepository;
 import com.muscat.marketdata.domain.service.FxCollectionService;
 import com.muscat.marketdata.domain.service.support.AdminJobState;
+import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
@@ -37,6 +38,7 @@ public class FxCollectionServiceImpl implements FxCollectionService {
   private final AdminJobRunRepository adminJobRunRepository;
   private final MarketDataProperties properties;
   private final AdminJobState jobState;
+  private final Clock clock;
 
   // self-injection(같은 빈에서 직접 부르면 @Async 프록시를 안 탐)
   @Lazy
@@ -56,10 +58,10 @@ public class FxCollectionServiceImpl implements FxCollectionService {
   @Async
   @Override
   public void collect(Mode mode) {
-    Progress current = Progress.builder().mode(mode).startedAt(LocalDateTime.now(KST)).build();
+    Progress current = Progress.builder().mode(mode).startedAt(LocalDateTime.now(clock.withZone(KST))).build();
     jobState.save(JOB_NAME, current);
     try {
-      LocalDate today = LocalDate.now(KST);
+      LocalDate today = LocalDate.now(clock.withZone(KST));
       LocalDate start = properties.getFxIngest().getStartDate();
       List<LocalDate> dates = mode == Mode.MISSING
         ? collector.missingWeekdays(start, today)
@@ -87,13 +89,13 @@ public class FxCollectionServiceImpl implements FxCollectionService {
         jobState.save(JOB_NAME, current);
       }
 
-      current = current.toBuilder().finishedAt(LocalDateTime.now(KST)).build();
+      current = current.toBuilder().finishedAt(LocalDateTime.now(clock.withZone(KST))).build();
       adminJobRunRepository.save(new AdminJobRun(JOB_NAME, current.getFinishedAt(), current.getFilled()));
       log.info("[환율수집] 관리자 {} 끝: 처리 {} · 채움 {} · 실패 {}",
         mode, current.getProcessed(), current.getFilled(), current.getFailed());
     } catch (Exception e) {
       log.error("[환율수집] 관리자 {} 실패", mode, e);
-      current = current.toBuilder().finishedAt(LocalDateTime.now(KST)).stoppedReason(e.getMessage()).build();
+      current = current.toBuilder().finishedAt(LocalDateTime.now(clock.withZone(KST))).stoppedReason(e.getMessage()).build();
     } finally {
       jobState.finish(JOB_NAME, current);
     }
@@ -123,7 +125,7 @@ public class FxCollectionServiceImpl implements FxCollectionService {
 
   @Override
   public Status status() {
-    List<LocalDate> missing = collector.missingWeekdays(properties.getFxIngest().getStartDate(), LocalDate.now(KST));
+    List<LocalDate> missing = collector.missingWeekdays(properties.getFxIngest().getStartDate(), LocalDate.now(clock.withZone(KST)));
     Progress last = lastProgress();
     if (last == null) {
       last = adminJobRunRepository.findById(JOB_NAME)

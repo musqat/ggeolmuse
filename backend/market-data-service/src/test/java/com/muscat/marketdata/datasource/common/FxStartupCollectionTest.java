@@ -10,6 +10,7 @@ import com.muscat.marketdata.config.MarketDataProperties;
 import com.muscat.marketdata.datasource.common.MarketDataProvider.FxSource;
 import com.muscat.marketdata.domain.repository.FxRateRepository;
 import java.math.BigDecimal;
+import java.time.Clock;
 import java.time.Duration;
 import java.time.LocalDate;
 import java.time.ZoneId;
@@ -54,6 +55,7 @@ class FxStartupCollectionTest {
       .withBean(MarketDataProperties.class, () -> properties)
       // 이 파드가 기동 수집 락을 늘 얻음
       .withBean(LockProvider.class, () -> config -> Optional.of(() -> {}))
+      .withBean(Clock.class, Clock::systemDefaultZone)
       .withBean(FxDataCollector.class)
       .run(context -> {
         long begin = System.nanoTime();

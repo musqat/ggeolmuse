@@ -46,7 +46,7 @@ public class EmailToken {
   }
 
   // 토큰 만료 체크용
-  public boolean isExpired() {
-    return LocalDateTime.now().isAfter(expiryDate);
+  public boolean isExpired(LocalDateTime now) {
+    return now.isAfter(expiryDate);
   }
 }

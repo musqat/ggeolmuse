@@ -6,6 +6,7 @@ import com.muscat.marketdata.domain.repository.AssetRepository;
 import com.muscat.marketdata.domain.service.CandleService;
 import com.muscat.marketdata.domain.service.support.TaskRuns;
 import jakarta.annotation.PostConstruct;
+import java.time.Clock;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
@@ -34,6 +35,7 @@ public class SymbolCollector {
   private final AssetEventPort assetEventPort;
   private final CandleService candleService;
   private final TaskRuns taskRuns;
+  private final Clock clock;
 
   @Value("${marketdata.symbol-collection.enabled:false}")
   private boolean enabled;
@@ -60,7 +62,7 @@ public class SymbolCollector {
       return;
     }
 
-    LocalDate to = LocalDate.now();
+    LocalDate to = LocalDate.now(clock);
     LocalDate from = to.minusDays(lookbackDays);
 
     // 지수를 뺀 기존 종목 수
@@ -141,7 +143,7 @@ public class SymbolCollector {
       return;
     }
 
-    LocalDate to = LocalDate.now();
+    LocalDate to = LocalDate.now(clock);
     LocalDate from = to.minusDays(lookbackDays);
 
     log.info("[신규종목] 일일 확인 시작");
@@ -237,7 +239,7 @@ public class SymbolCollector {
       return;
     }
 
-    LocalDate today = LocalDate.now();
+    LocalDate today = LocalDate.now(clock);
     missing.forEach(a -> a.delist(today));
     assetRepository.saveAll(missing);
     candleService.evictDividendYieldOrder();

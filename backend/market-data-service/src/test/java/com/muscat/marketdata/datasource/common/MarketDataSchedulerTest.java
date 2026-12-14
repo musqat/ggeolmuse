@@ -19,6 +19,7 @@ import com.muscat.marketdata.domain.repository.FxRateRepository;
 import com.muscat.marketdata.domain.service.support.TaskRuns;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.math.BigDecimal;
+import java.time.Clock;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.List;
@@ -41,7 +42,7 @@ class MarketDataSchedulerTest {
   private final SimpleMeterRegistry registry = new SimpleMeterRegistry();
   private final MarketDataScheduler scheduler = new MarketDataScheduler(assetRepository, fxRateRepository, producer,
     candleSource, marketCapService, fxDataCollector, new InitialCollectionCheck(assetRepository),
-    new TaskRuns(registry, mock(JdbcTemplate.class)));
+    new TaskRuns(registry, mock(JdbcTemplate.class)), Clock.systemDefaultZone());
 
   private double lastSuccess(String task) {
     return registry.get("marketdata.task.last.success").tag("task", task).gauge().value();

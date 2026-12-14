@@ -4,6 +4,7 @@ import com.muscat.marketdata.datasource.common.CandleBatchService;
 import com.muscat.marketdata.domain.dto.BatchResult;
 import com.muscat.marketdata.domain.service.CandleService;
 import com.muscat.marketdata.domain.service.CandleUpdateService;
+import java.time.Clock;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.List;
@@ -43,6 +44,7 @@ public class DataCollectionController {
   private final CandleBatchService batchService;
   private final CandleUpdateService candleUpdateService;
   private final CandleService candleService;
+  private final Clock clock;
 
   @PostMapping("/candles")
   public ResponseEntity<Map<String, Object>> collectAllSymbols(
@@ -52,7 +54,7 @@ public class DataCollectionController {
 
     log.info("전체 심볼 데이터 수집 시작: from={}, to={}, includeDividends={}", from, to, includeDividends);
 
-    LocalDate endDate = to != null ? to : LocalDate.now(MARKET_TIMEZONE);
+    LocalDate endDate = to != null ? to : LocalDate.now(clock.withZone(MARKET_TIMEZONE));
     LocalDate startDate = from != null ? from : endDate.minusDays(defaultLookbackDaysAll);
 
     BatchResult result = batchService.collectAll(startDate, endDate, includeDividends);
@@ -81,7 +83,7 @@ public class DataCollectionController {
 
     log.info("단일 심볼 데이터 수집 시작: symbol={}, from={}, to={}", symbol, from, to);
 
-    LocalDate endDate = to != null ? to : LocalDate.now(MARKET_TIMEZONE);
+    LocalDate endDate = to != null ? to : LocalDate.now(clock.withZone(MARKET_TIMEZONE));
     LocalDate startDate = from != null ? from : endDate.minusDays(defaultLookbackDaysSingle);
 
     int savedRecords = includeDividends

@@ -3,7 +3,7 @@ package com.muscat.marketdata.domain.service.impl;
 import com.muscat.marketdata.domain.repository.CandleRepository;
 import com.muscat.marketdata.domain.service.UnadjustedScanService;
 import com.muscat.marketdata.domain.service.support.AdminJobState;
-import java.time.Instant;
+import java.time.Clock;
 import java.time.LocalDate;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
@@ -23,6 +23,7 @@ public class UnadjustedScanServiceImpl implements UnadjustedScanService {
 
   private final CandleRepository candleRepository;
   private final AdminJobState jobState;
+  private final Clock clock;
 
   // self-injection(같은 빈에서 직접 부르면 @Async 프록시를 안 탐)
   @Lazy
@@ -61,7 +62,7 @@ public class UnadjustedScanServiceImpl implements UnadjustedScanService {
         .from(from)
         .count(symbols.size())
         .symbols(symbols)
-        .finishedAt(Instant.now())
+        .finishedAt(clock.instant())
         .tookMillis(System.currentTimeMillis() - begin)
         .build();
       log.info("[분할탐색] 완료: {}개, {}ms", symbols.size(), System.currentTimeMillis() - begin);
@@ -71,7 +72,7 @@ public class UnadjustedScanServiceImpl implements UnadjustedScanService {
         .from(from)
         .count(0)
         .symbols(List.of())
-        .finishedAt(Instant.now())
+        .finishedAt(clock.instant())
         .tookMillis(System.currentTimeMillis() - begin)
         .error(e.getMessage())
         .build();

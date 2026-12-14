@@ -5,6 +5,7 @@ import com.muscat.trade.common.enums.type.TradeType;
 import com.muscat.trade.domain.entity.Trade;
 import com.muscat.trade.domain.repository.TradeRepository;
 import io.micrometer.core.instrument.MeterRegistry;
+import java.time.Clock;
 import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.List;
@@ -34,13 +35,15 @@ public class TradeEventRetryScheduler {
   private final AtomicLong unpublished;
   private final AtomicLong pendingBuys;
   private final AtomicLong unsettledSells;
+  private final Clock clock;
 
   public TradeEventRetryScheduler(TradeRepository tradeRepository,
                                   TradeEventProducer tradeEventProducer, TradePublishRecorder tradePublishRecorder,
-                                  MeterRegistry meterRegistry) {
+                                  MeterRegistry meterRegistry, Clock clock) {
     this.tradeRepository = tradeRepository;
     this.tradeEventProducer = tradeEventProducer;
     this.tradePublishRecorder = tradePublishRecorder;
+    this.clock = clock;
     this.unpublished = meterRegistry.gauge("trade.events.unpublished", new AtomicLong());
     this.pendingBuys = meterRegistry.gauge("trade.buys.pending", new AtomicLong());
     this.unsettledSells = meterRegistry.gauge("trade.sells.unsettled", new AtomicLong());
@@ -51,7 +54,7 @@ public class TradeEventRetryScheduler {
   @Scheduled(fixedDelay = 30_000)
   @SchedulerLock(name = LOCK_NAME, lockAtMostFor = "5m", lockAtLeastFor = "20s")
   public void resend() {
-    LocalDateTime now = LocalDateTime.now();
+    LocalDateTime now = LocalDateTime.now(clock);
     boolean sent = resendAll(tradeRepository
       .findTop100ByEventPublishedAtIsNullAndCreatedAtBeforeOrderByIdAsc(now.minus(RESEND_AFTER)));
     if (sent) {

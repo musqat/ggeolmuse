@@ -15,6 +15,7 @@ import com.muscat.trade.common.exception.TradeException;
 import com.muscat.trade.domain.entity.Trade;
 import com.muscat.trade.domain.repository.TradeRepository;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
+import java.time.Clock;
 import java.time.LocalDateTime;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
@@ -53,7 +54,7 @@ class TradeEventRetrySchedulerTest {
   @BeforeEach
   void setUp() {
     scheduler = new TradeEventRetryScheduler(
-      tradeRepository, tradeEventProducer, tradePublishRecorder, meterRegistry);
+      tradeRepository, tradeEventProducer, tradePublishRecorder, meterRegistry, Clock.systemDefaultZone());
   }
 
   @Test

@@ -49,15 +49,15 @@ public class PasswordResetToken {
     return issued;
   }
 
-  public boolean isExpired() {
-    return LocalDateTime.now().isAfter(expiryDate);
+  public boolean isExpired(LocalDateTime now) {
+    return now.isAfter(expiryDate);
   }
 
   /**
    * 토큰 유효성 검증 (만료 + 사용 여부)
    */
-  public boolean isValid() {
-    return !isExpired() && !used;
+  public boolean isValid(LocalDateTime now) {
+    return !isExpired(now) && !used;
   }
 
   /**

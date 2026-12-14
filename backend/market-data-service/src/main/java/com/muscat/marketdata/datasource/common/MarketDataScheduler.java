@@ -6,6 +6,7 @@ import com.muscat.marketdata.domain.port.AssetEventPort;
 import com.muscat.marketdata.domain.repository.AssetRepository;
 import com.muscat.marketdata.domain.repository.FxRateRepository;
 import com.muscat.marketdata.domain.service.support.TaskRuns;
+import java.time.Clock;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.List;
@@ -30,6 +31,7 @@ public class MarketDataScheduler {
   private final FxDataCollector fxDataCollector;
   private final InitialCollectionCheck initialCollectionCheck;
   private final TaskRuns taskRuns;
+  private final Clock clock;
 
   // 평소 1년(전 기간 백필은 이 값을 크게 잡고 한 번 돌린 뒤 되돌림)
   @Value("${yahoo.scheduler.candle.lookback-days:365}")
@@ -58,7 +60,7 @@ public class MarketDataScheduler {
       : assetRepository.findByActiveTrueAndAssetTypeNot(Asset.INDEX_TYPE);
     log.info("[스케줄러] 업데이트 대상 종목: {}개", assets.size());
 
-    LocalDate today = LocalDate.now(ZoneId.of("America/New_York"));
+    LocalDate today = LocalDate.now(clock.withZone(ZoneId.of("America/New_York")));
     LocalDate from = today.minusDays(candleLookbackDays);
 
     int published = 0;
@@ -106,7 +108,7 @@ public class MarketDataScheduler {
   public void updateFxRates() {
     log.info("=== [스케줄러] 환율 업데이트 시작 ===");
 
-    LocalDate today = LocalDate.now(KST);
+    LocalDate today = LocalDate.now(clock.withZone(KST));
     fxDataCollector.collectSingleDate(today, true).ifPresentOrElse(
       fxRate -> {
         fxRateRepository.save(fxRate);

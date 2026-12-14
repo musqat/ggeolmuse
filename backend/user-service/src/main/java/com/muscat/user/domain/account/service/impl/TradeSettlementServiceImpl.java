@@ -10,6 +10,7 @@ import com.muscat.user.domain.account.port.TradeSettledPort;
 import com.muscat.user.domain.account.repository.TradeSettlementRepository;
 import com.muscat.user.domain.account.service.AccountService;
 import com.muscat.user.domain.account.service.TradeSettlementService;
+import java.time.Clock;
 import java.time.LocalDateTime;
 import java.util.Arrays;
 import java.util.Objects;
@@ -28,17 +29,20 @@ public class TradeSettlementServiceImpl implements TradeSettlementService {
   private final TradeRejectedPort tradeRejectedPort;
   private final TradeSettledPort tradeSettledPort;
   private final TransactionTemplate transactionTemplate;
+  private final Clock clock;
 
   public TradeSettlementServiceImpl(AccountService accountService,
                                     TradeSettlementRepository tradeSettlementRepository,
                                     TradeRejectedPort tradeRejectedPort,
                                     TradeSettledPort tradeSettledPort,
-                                    PlatformTransactionManager transactionManager) {
+                                    PlatformTransactionManager transactionManager,
+                                    Clock clock) {
     this.accountService = accountService;
     this.tradeSettlementRepository = tradeSettlementRepository;
     this.tradeRejectedPort = tradeRejectedPort;
     this.tradeSettledPort = tradeSettledPort;
     this.transactionTemplate = new TransactionTemplate(transactionManager);
+    this.clock = clock;
   }
 
   // 업무 실패(4xx)면 잔액은 그대로 두고 반영 실패 기록, 그 밖의 예외는 그대로 나서 재시도
@@ -65,7 +69,7 @@ public class TradeSettlementServiceImpl implements TradeSettlementService {
     }
 
     accountService.processTradeEvent(event);
-    TradeSettlement applied = TradeSettlement.applied(event.getTradeId(), event.getAccountId(), LocalDateTime.now());
+    TradeSettlement applied = TradeSettlement.applied(event.getTradeId(), event.getAccountId(), LocalDateTime.now(clock));
     tradeSettlementRepository.saveAndFlush(applied);
     return applied;
   }
@@ -94,7 +98,7 @@ public class TradeSettlementServiceImpl implements TradeSettlementService {
       return done.get();
     }
     TradeSettlement rejected = TradeSettlement.rejected(
-      event.getTradeId(), event.getAccountId(), e.getErrorCode(), LocalDateTime.now());
+      event.getTradeId(), event.getAccountId(), e.getErrorCode(), LocalDateTime.now(clock));
     tradeSettlementRepository.saveAndFlush(rejected);
     log.warn("체결을 잔액에 반영하지 못함: tradeId={}, reason={}", event.getTradeId(), e.getErrorCode());
     return rejected;
