@@ -10,6 +10,9 @@ import { HoldingsTable } from '../components/portfolio/HoldingsTable';
 import { allocationItems, totalAssetsUsd } from '../utils/portfolioAllocation';
 import { formatKrw, formatUsd } from '../utils/format';
 import { LoadError } from '../components/common/LoadError';
+import { settingsFromRequest } from '../components/backtest/history/requestSettings';
+import { holdingsPortfolioRequest } from '../utils/backtestLinks';
+import { getTodayString } from '../utils/dateUtils';
 
 const Portfolio: React.FC = () => {
   const [searchParams] = useSearchParams();
@@ -52,6 +55,8 @@ const Portfolio: React.FC = () => {
   }
 
   const items = allocationItems(holdings, balance, exchangeRate);
+  // 보유 구성을 3년 전부터 들고 있었다면(평가액 큰 순 10개)
+  const holdingsRequest = holdingsPortfolioRequest(holdings, getTodayString());
   const totalAssets = totalAssetsUsd(summary, balance, exchangeRate);
 
   return (
@@ -71,6 +76,19 @@ const Portfolio: React.FC = () => {
               </p>
             )}
           </div>
+          {holdingsRequest && (
+            <button
+              type="button"
+              onClick={() =>
+                navigate('/backtest', {
+                  state: { settings: settingsFromRequest('PORTFOLIO', JSON.stringify(holdingsRequest)), from: 'portfolio' },
+                })
+              }
+              className="mt-3 md:mt-0 px-4 py-2 border border-brand text-brand rounded-lg hover:bg-brand-bg transition-colors text-sm font-semibold"
+            >
+              이 구성으로 백테스트
+            </button>
+          )}
         </div>
 
         <SummaryCards totalAssets={totalAssets} summary={summary} />

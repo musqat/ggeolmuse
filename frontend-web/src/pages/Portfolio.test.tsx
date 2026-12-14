@@ -25,9 +25,12 @@ const HOLDING = {
 }
 const BALANCE = { accountName: '연습', balanceKrw: 135_000, balanceUsd: 100, currentExchangeRate: 1350 }
 
-// 이동한 경로
+// 이동한 경로(넘긴 상태가 있으면 어디서 왔는지 · 포트폴리오 줄 종목도)
 function Where() {
-  return <p>{useLocation().pathname}</p>
+  const location = useLocation()
+  const state = location.state as { from?: string; settings?: { modes?: { portfolio?: { rows?: { symbol: string; weight: string }[] } } } } | null
+  const rows = state?.settings?.modes?.portfolio?.rows?.map((row) => `${row.symbol}:${row.weight}`).join(',')
+  return <p>{location.pathname}{state ? ` ${state.from} ${rows}` : ''}</p>
 }
 
 function renderPage({
@@ -128,6 +131,15 @@ describe('Portfolio', () => {
     const table = await screen.findByRole('table')
     await within(table).findByText('$90.00')
     expectRowCards(table)
+  })
+
+  it('이 구성으로 백테스트를 누르면 보유 비중을 포트폴리오 설정으로 백테스트에 넘긴다', async () => {
+    const user = userEvent.setup()
+    renderPage()
+
+    await user.click(await screen.findByRole('button', { name: '이 구성으로 백테스트' }))
+
+    expect(screen.getByText('/backtest portfolio AAPL:100')).toBeInTheDocument()
   })
 
   it('보유도 현금도 없으면 비었다고 보인다', async () => {

@@ -32,7 +32,7 @@ const httpError = (detail: string, errorCode?: string) =>
 let alertSpy: ReturnType<typeof vi.spyOn>
 let errorSpy: ReturnType<typeof vi.spyOn>
 
-function renderPage({ accounts = [{ accountId: 3, accountName: '연습' }] } = {}) {
+function renderPage({ accounts = [{ accountId: 3, accountName: '연습' }], path = '/trading' } = {}) {
   vi.mocked(useAuth).mockReturnValue({ isAuthenticated: true } as never)
   vi.mocked(useAccounts).mockReturnValue({
     accounts, selectedAccountId: accounts[0]?.accountId ?? null, setSelectedAccountId: vi.fn(),
@@ -41,7 +41,7 @@ function renderPage({ accounts = [{ accountId: 3, accountName: '연습' }] } = {
   const invalidate = vi.spyOn(client, 'invalidateQueries')
   render(
     <QueryClientProvider client={client}>
-      <MemoryRouter>
+      <MemoryRouter initialEntries={[path]}>
         <Trading />
       </MemoryRouter>
     </QueryClientProvider>
@@ -70,6 +70,15 @@ beforeEach(() => {
   confirmSpy = vi.spyOn(notify, 'confirm').mockResolvedValue(true)
 })
 afterEach(() => vi.restoreAllMocks())
+
+describe('Trading 주소의 종목', () => {
+  it('주소에 symbol 이 있으면 그 종목(대문자)으로 시작한다', async () => {
+    renderPage({ path: '/trading?symbol=msft' })
+
+    await waitFor(() => expect(stockApi.getOHLCData).toHaveBeenCalled())
+    expect(vi.mocked(stockApi.getOHLCData).mock.calls[0][0]).toBe('MSFT')
+  })
+})
 
 describe('Trading 주문', () => {
   it('종가 매수: 마지막 거래일 · 종가로 주문하고 체결 문구를 띄운 뒤 수량을 1 로 되돌린다', async () => {

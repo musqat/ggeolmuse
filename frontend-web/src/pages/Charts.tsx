@@ -1,5 +1,6 @@
 import React, { useState, useMemo } from 'react';
 import { useParams, useNavigate, useLocation, Navigate } from 'react-router-dom';
+import { chartBacktestSettings } from '../utils/backtestLinks';
 import { useQuery } from '@tanstack/react-query';
 import { stockApi } from '../services/api';
 import KLineChartComponent from '../components/charts/KLineChartComponent';
@@ -93,6 +94,8 @@ const Charts: React.FC = () => {
           summary={loading ? null : summary}
           onSearch={() => setShowSearchModal(true)}
           onAiAnalysis={() => openChat(symbol)}
+          onTrade={() => navigate(`/trading?symbol=${encodeURIComponent(symbol)}`)}
+          onBacktest={() => navigate('/backtest', { state: { settings: chartBacktestSettings(symbol, today), from: 'chart' } })}
         />
         <ChartPeriodBar
           period={period}
