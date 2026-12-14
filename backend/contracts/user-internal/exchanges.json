@@ -1,0 +1,11 @@
+[
+  {
+    "accountId": 3,
+    "exchangedAt": "2024-09-02T10:15:30",
+    "fromCurrency": "KRW",
+    "toCurrency": "USD",
+    "originalAmount": 1300000.00,
+    "exchangedAmount": 1000.00,
+    "exchangeRate": 1300.000000
+  }
+]

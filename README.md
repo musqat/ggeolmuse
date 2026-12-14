@@ -235,7 +235,7 @@ trade · market-data 엔티티는 공개 setter 없이 의도 메서드로만 �
 저장소 테스트는 Flyway 로 만든 Postgres 컨테이너에서 돌아서 로컬 `mvn test` 에도 Docker 가 필요하다. 체결 수량 · 가격 · 보유 수량 · 원화 잔액 같은
 값 범위는 애플리케이션 검사와 함께 DB 검사 제약으로도 막는다.
 서비스 사이 JSON 은 고정 파일로 두고 주는 쪽 · 받는 쪽이 같은 파일로 확인한다(Kafka 이벤트 `backend/messaging/src/test/resources/contracts/events`,
-market-data 내부 API `backend/contracts/market-internal`).
+market-data 내부 API `backend/contracts/market-internal`, user 내부 API `backend/contracts/user-internal`).
 
 자바 컴파일에는 Error Prone 기본 검사와 NullAway 가 붙어 오류면 빌드가 멈춘다. NullAway 는 `@NullMarked` 를 단 패키지(지금은 backtest 계산기)만
 보고, 빈 값이 올 수 있는 칸 · 반환은 `@Nullable` 로 적는다. import 순서와 안 쓰는 import 는 형식 검사(spotless)가 본다.
