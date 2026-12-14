@@ -59,6 +59,47 @@ NYSE · NASDAQ · NYSE ARCA 상장 12,000+ 종목의 일별 가격으로 투자 
 
 <br>
 
+## 로컬에서 띄우기
+
+Docker Desktop 하나면 운영 비밀값 없이 전체 스택이 뜬다. 화면은 http://localhost:3000, 게이트웨이는 http://localhost:8070, Grafana 는
+http://localhost:3001 이다. 포트 · DB · 관측 구성은 [Docker Compose](infra/compose/README.md), 테스트 실행은 [테스트](#테스트), 기여 규칙
+(브랜치 · 커밋 · PR 의 빌드할 서비스 칸)은 [CONTRIBUTING](CONTRIBUTING.md) 에 있다.
+
+<details>
+<summary><b>키가 없을 때 · 띄우는 명령</b></summary>
+
+<br>
+
+외부 시세 · OpenAI · 메일 키가 없으면 아래처럼 동작한다.
+
+| 외부 의존 | 키가 없으면 |
+|---|---|
+| 시세(AlphaVantage · 수출입은행) | `demo` 키로 제한적으로 받는다. E2E 스택은 jar 안 고정 시세(FQA · FQB · SPY)를 쓴다 |
+| OpenAI | AI 대화가 꺼진다. E2E 스택은 가짜 모델 서버로 대화 · 추천까지 돈다 |
+| 메일 | 로컬은 인증 메일을 건너뛴다 |
+| 구글 로그인 | 쓸 수 없다. 이메일 로그인만 된다 |
+
+**기본 스택**(실제 시세를 demo 키로)
+
+```bash
+bash infra/compose/local-up.sh        # .env 를 .env.example 로 만들고 빌드 · 기동, 끝에 시드 관리자 계정을 출력
+bash infra/compose/local-up.sh down   # 종료(DB 는 tmpfs 라 같이 사라짐)
+```
+
+**키 없이 전부**(CI 의 E2E 와 같은 스택: 고정 시세 + 가짜 OpenAI)
+
+```bash
+cd infra/compose
+cp -n .env.example .env
+COMPOSE_FILE=docker-compose.yml:docker-compose.e2e.yml COMPOSE_PROFILES=ai docker compose up --build -d
+```
+
+처음 빌드는 몇 분 걸린다.
+
+</details>
+
+<br>
+
 ## 구조
 
 서비스 일곱 개(Java 6 + Python 1). 서비스별 독립 배포와 스케일링을 다뤄보는 것이 목적이고
