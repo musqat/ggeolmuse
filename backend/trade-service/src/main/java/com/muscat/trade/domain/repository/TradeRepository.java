@@ -42,6 +42,9 @@ public interface TradeRepository extends JpaRepository<Trade, Long>, TradeReposi
   // 계좌 주인 찾기용(취소된 체결 포함)
   Optional<Trade> findFirstByAccountIdOrderByIdAsc(Long accountId);
 
+  // 사용자의 체결 한 건(남의 체결은 없음)
+  Optional<Trade> findByIdAndUserId(Long id, String userId);
+
   // 받은 날짜 전 한 종목의 가장 이른 체결(모든 상태)
   Optional<Trade> findFirstBySymbolAndTradeDateBeforeOrderByTradeDateAsc(String symbol, LocalDate before);
 

@@ -89,4 +89,23 @@ public class TradeApiController {
     return ResponseEntity.ok(trades);
   }
 
+  @Operation(
+    summary = "체결 한 건 조회",
+    description = "내 체결 한 건의 상태(대기 · 완료 · 취소)와 취소 사유를 조회합니다. 없거나 다른 사용자의 체결이면 404 입니다"
+  )
+  @ApiResponses(value = {
+    @ApiResponse(responseCode = "200", description = "조회 성공",
+      content = @Content(mediaType = "application/json", schema = @Schema(implementation = TradeResponseDto.class))),
+    @ApiResponse(responseCode = "404", description = "체결 없음")
+  })
+  @GetMapping("/trades/{tradeId}")
+  public ResponseEntity<TradeResponseDto> getTrade(
+    @Parameter(description = "JWT 토큰에서 추출되는 사용자 ID", hidden = true)
+    @AuthenticationPrincipal Jwt jwt,
+    @Parameter(description = "체결 ID", required = true, example = "7")
+    @PathVariable("tradeId") Long tradeId) {
+
+    return ResponseEntity.ok(tradingService.getTrade(jwt.getSubject(), tradeId));
+  }
+
 }

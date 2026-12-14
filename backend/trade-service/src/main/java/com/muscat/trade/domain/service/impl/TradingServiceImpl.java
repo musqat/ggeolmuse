@@ -135,6 +135,14 @@ public class TradingServiceImpl implements TradingService {
   }
 
   @Override
+  @Transactional(readOnly = true)
+  public TradeResponseDto getTrade(String userId, Long tradeId) {
+    return tradeRepository.findByIdAndUserId(tradeId, userId)
+      .map(TradeResponseDto::from)
+      .orElseThrow(() -> new TradeException(TradeResponse.TRADE_NOT_FOUND));
+  }
+
+  @Override
   public TradingCapacityResponseDto calculateBuyingCapacity(String userId,
                                                             TradingCapacityRequestDto request) {
     log.info("매수 가능 수량 계산 시작: userId={}, accountId={}, symbol={}, tradeDate={}",
