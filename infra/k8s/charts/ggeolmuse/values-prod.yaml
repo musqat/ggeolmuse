@@ -283,7 +283,7 @@ services:
 frontend:
   replicaCount: 2
   image:
-    tag: "3.4.3"
+    tag: "3.4.4"
   env:
     apiUrl: https://ggeolmuse.com/api
     keycloakUrl: https://ggeolmuse.com/auth
