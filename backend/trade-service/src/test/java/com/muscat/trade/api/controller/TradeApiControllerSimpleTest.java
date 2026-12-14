@@ -56,4 +56,14 @@ class TradeApiControllerSimpleTest {
 
     assertThat(response.getBody()).isSameAs(trades);
   }
+
+  @Test
+  @DisplayName("체결 한 건은 토큰의 사용자와 경로의 체결 ID 로 조회한다")
+  void oneTrade() {
+    given(tradingService.getTrade("test-user-123", 1L)).willReturn(trades.getFirst());
+
+    ResponseEntity<TradeResponseDto> response = controller.getTrade(jwt, 1L);
+
+    assertThat(response.getBody()).isSameAs(trades.getFirst());
+  }
 }

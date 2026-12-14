@@ -91,6 +91,10 @@ export const tradeApi = {
   canSell: (payload: TradingCapacityRequest) =>
     apiClient.post<TradingCapacityResponse>('/trade/can-sell', payload),
 
+  // 내 체결 한 건(상태 · 취소 사유)
+  getTrade: (tradeId: number) =>
+    apiClient.get<TradeResult>(`/trade-history/trades/${tradeId}`),
+
   // 통합 거래 내역 조회 (매수/매도/배당)
   history: () =>
     apiClient.get<TransactionHistoryItem[]>('/transactions/history'),

@@ -8,10 +8,9 @@ import { getApiErrorCode, getApiErrorMessage } from '../utils/apiError';
 import { TRADE_ERROR_GUIDES } from '../utils/tradeErrors';
 import { createIdempotencyKeys } from '../utils/idempotencyKey';
 import { cancelReasonLabel } from '../utils/tradeStatus';
+import { followPendingTrade } from '../utils/pendingTrade';
 import { notify } from '@/components/common/notify';
 
-// 정산 전 매수 뒤 보유 · 거래를 한 번 더 받을 때까지
-const SETTLE_REFRESH_MS = 2000;
 
 interface TradeOrderInput {
   accountId: number | null;
@@ -25,7 +24,7 @@ interface TradeOrderInput {
   ohlc: OHLCData | null;
 }
 
-// 체결가와 주문(지정가 범위 검사 · 주문 · 다시 받기 · 정산 전 재조회), 주문이 받아지면 true
+// 체결가와 주문(지정가 범위 검사 · 주문 · 다시 받기 · 정산 대기 체결 따라가기), 주문이 받아지면 true
 export const useTradeOrder = ({
   accountId,
   symbol,
@@ -88,9 +87,15 @@ export const useTradeOrder = ({
         notify.error(`주문 실패: 체결이 취소되었습니다(${cancelReasonLabel(trade.cancelReason)})`);
         return false;
       }
-      // 정산 전 매수는 정산이 끝나야 보유에 들어가 잠시 뒤 한 번 더 받음
+      // 정산 전 매수는 정산이 끝날 때까지 체결을 다시 보고, 끝나면 보유 · 거래 · 계좌를 다시 받아 결과를 알림
       if (trade.status === 'PENDING') {
-        setTimeout(() => refreshAfterSettlement(queryClient), SETTLE_REFRESH_MS);
+        void followPendingTrade(async () => (await tradeApi.getTrade(trade.id)).data).then((settled) => {
+          refreshAfterSettlement(queryClient);
+          if (settled?.status === 'COMPLETED') notify.success(`${trade.symbol} 매수 정산이 끝나 보유에 반영했습니다.`);
+          if (settled?.status === 'CANCELLED') {
+            notify.error(`${trade.symbol} 매수가 취소되었습니다(${cancelReasonLabel(settled.cancelReason)})`);
+          }
+        });
       }
       notify.success(formatTradeResult(trade));
       return true;

@@ -17,6 +17,9 @@ public interface TradingService {
   // 특정 종목 거래 내역 조회
   List<TradeResponseDto> getTradesBySymbol(String userId, String symbol);
 
+  // 사용자의 체결 한 건(없거나 남의 체결이면 TRADE_NOT_FOUND)
+  TradeResponseDto getTrade(String userId, Long tradeId);
+
   // 매수 가능한 주식 수량 계산
   TradingCapacityResponseDto calculateBuyingCapacity(String userId, TradingCapacityRequestDto request);
 
