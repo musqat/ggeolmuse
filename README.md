@@ -368,7 +368,7 @@ AI 대화는 5시간 TTL 로 사라지고, 백업 · 이벤트 기록에는 보�
 **공급망** — 외부 액션은 커밋 SHA, 베이스 이미지는 digest 로 고정하고 Dependabot 이 월 1회 부 · 수 버전 묶음 PR 을 연다(주 버전은 계획해서 따로).
 베이스 이미지보다 늦게 나온 OS 보안 패치는 이미지 빌드가 날짜마다 새로 받는다(같은 날 빌드는 캐시를 쓴다).
 이미지는 Trivy 로 스캔해 CRITICAL · HIGH 를 GitHub Security 탭에 올리고, 고친 버전이 나온 CRITICAL 이 있으면 PR · 릴리스를 막는다
-(예외는 `.trivyignore`). 운영 이미지도 주 1회 다시 스캔하고, 매니페스트 스캔은 보고만 한다. PR 커밋의 secret 은 gitleaks, 코드는 CodeQL 이 본다.
+(예외는 `.trivyignore`). 운영 렌더의 모든 이미지도 주 1회 다시 스캔하고(서비스 이미지는 고친 HIGH 부터, 가져다 쓰는 이미지는 CRITICAL 이면 실패), 매니페스트 스캔은 보고만 한다. PR 커밋의 secret 은 gitleaks, 코드는 CodeQL 이 본다.
 
 **운영 도구** — Kafka UI · Keycloak 관리 콘솔 · Grafana · ArgoCD 는 Cloudflare Access 뒤에 있어 허용한 계정만 들어간다.
 Kafka UI 는 그 안에서 로그인 폼을 한 번 더 거치고, 읽기 전용이라 토픽 · 메시지 · 클러스터 설정을 바꾸지 못한다.

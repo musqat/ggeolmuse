@@ -61,16 +61,27 @@ func TestScanUploadsNeedSecurityEventsWrite(t *testing.T) {
 	}
 }
 
-// 운영 이미지 스캔의 Security 탭 범주는 태그 없이 서비스마다 하나
+// 운영 이미지 스캔의 Security 탭 범주는 저장소 경로 · 태그 없이 이미지마다 하나
 func TestWeeklyScanReportsOneCategoryPerService(t *testing.T) {
 	mustContain(t, "security.yml prod-images-scan", job(t, workflow(t, "security.yml"), "prod-images-scan"),
-		`name=prod-$(sed -E 's#^muscathan/##; s#[:@].*##' <<<"$IMAGE")`)
+		`name=prod-$(sed -E 's#^.*/##; s#[:@].*##' <<<"$IMAGE")`)
 }
 
-// 운영 이미지 주간 검사는 고친 버전이 나온 HIGH 도 실패
+// 운영 렌더의 모든 이미지를 검사(서비스 이미지만 고르지 않음)
+func TestWeeklyScanCoversEveryProdImage(t *testing.T) {
+	list := job(t, workflow(t, "security.yml"), "prod-images")
+	mustContain(t, "security.yml prod-images", list, `grep -oE 'image: "?[^" ]+'`)
+	if strings.Contains(list, `muscathan/[^" ]+`) {
+		t.Error("security.yml prod-images 가 서비스 이미지만 고름")
+	}
+}
+
+// 서비스 이미지는 고친 버전이 나온 HIGH 도, 가져다 쓰는 이미지는 CRITICAL 만 실패(HIGH 는 Security 탭)
 func TestProdImageScanFailsOnFixableHigh(t *testing.T) {
 	action := readRepoFile(t, ".github/actions/trivy-image-scan/action.yml")
 	mustContain(t, "trivy-image-scan", action, "fail-severity:", "--severity ${{ inputs.fail-severity }}")
+	mustContain(t, "security.yml prod-images", job(t, workflow(t, "security.yml"), "prod-images"),
+		`if startswith("muscathan/") then "CRITICAL,HIGH" else "CRITICAL" end`)
 	mustContain(t, "security.yml prod-images-scan", job(t, workflow(t, "security.yml"), "prod-images-scan"),
-		"fail-severity: CRITICAL,HIGH")
+		"fail-severity: ${{ matrix.target.fail }}")
 }
