@@ -333,6 +333,17 @@ func TestConfigReleaseIsManualAndChecksRollout(t *testing.T) {
 	}
 }
 
+// 평일 아침 기동 뒤 master 값 파일의 모든 서비스 태그 · 공개 스모크를 다시 확인(운영 시간 밖에 건너뛴 릴리스 몫)
+func TestRolloutRecheckRunsWeekdayMornings(t *testing.T) {
+	wf := workflow(t, "rollout-recheck.yml")
+	mustContain(t, "rollout-recheck.yml", wf, "\n  schedule:\n", "cron: '40 22 * * 0-4'", "workflow_dispatch:",
+		"environment: release", "secrets.ARGOCD_TOKEN", "refs/heads/master",
+		"go run ./cmd/rollout-check -values ../infra/k8s/charts/ggeolmuse/values-prod.yaml -argocd")
+	if strings.Contains(wf, "-only") {
+		t.Error("rollout-recheck.yml 이 일부 서비스만 봄(값 파일 전부를 대조)")
+	}
+}
+
 // 운영 terraform 은 PR 말고도 주 1회 master 를 plan 해서 바뀐 것(drift)이 있으면 실패로 알린다
 func TestTerraformPlanRunsWeeklyForDrift(t *testing.T) {
 	plan := workflow(t, "terraform-plan.yml")

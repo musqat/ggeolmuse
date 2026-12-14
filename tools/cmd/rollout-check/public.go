@@ -153,40 +153,41 @@ func compare(status appStatus, err error, want, latest map[string]string) ([]str
 	}
 	slices.Sort(services)
 	for _, svc := range services {
-		tag, found := deployedTag(status.Status.Summary.Images, svc)
+		tags := deployedTags(status.Status.Summary.Images, svc)
 		switch {
-		case !found:
+		case len(tags) == 0:
 			lines, ok = append(lines, svc+" · 이미지 없음"), false
-		case tag != want[svc] && latest[svc] != "" && latest[svc] != want[svc] && tag == latest[svc]:
-			lines = append(lines, fmt.Sprintf("%s · %s · 뒤 릴리스가 덮음(기대 %s)", svc, tag, want[svc]))
-		case tag != want[svc]:
-			lines, ok = append(lines, fmt.Sprintf("%s · %s · 기대 %s", svc, tag, want[svc])), false
+		case slices.Contains(tags, want[svc]):
+			lines = append(lines, svc+" · "+want[svc])
+		case latest[svc] != "" && latest[svc] != want[svc] && slices.Contains(tags, latest[svc]):
+			lines = append(lines, fmt.Sprintf("%s · %s · 뒤 릴리스가 덮음(기대 %s)", svc, latest[svc], want[svc]))
 		default:
-			lines = append(lines, svc+" · "+tag)
+			lines, ok = append(lines, fmt.Sprintf("%s · %s · 기대 %s", svc, strings.Join(tags, " · "), want[svc])), false
 		}
 	}
 	return lines, ok
 }
 
-// tagDiffers 는 배포된 태그가 기대와 다른 서비스가 있는지
+// tagDiffers 는 이미지는 있는데 기대 태그가 없는 서비스가 있는지
 func tagDiffers(status appStatus, want map[string]string) bool {
 	for svc, tag := range want {
-		if deployed, found := deployedTag(status.Status.Summary.Images, svc); found && deployed != tag {
+		if tags := deployedTags(status.Status.Summary.Images, svc); len(tags) > 0 && !slices.Contains(tags, tag) {
 			return true
 		}
 	}
 	return false
 }
 
-// deployedTag 는 ArgoCD 이미지 목록에서 서비스 이미지 저장소의 태그
-func deployedTag(images []string, svc string) (string, bool) {
+// deployedTags 는 ArgoCD 이미지 목록에서 서비스 이미지 저장소의 태그 전부(끝난 옛 파드의 이미지도 목록에 남음)
+func deployedTags(images []string, svc string) []string {
+	var tags []string
 	for _, image := range images {
 		repo, tag := splitImage(image)
 		if repo == svc || strings.HasSuffix(repo, "/"+svc) {
-			return tag, true
+			tags = append(tags, tag)
 		}
 	}
-	return "", false
+	return tags
 }
 
 // status 는 ArgoCD 애플리케이션 조회(읽기 전용 계정 토큰, 리다이렉트 안 따라감)
