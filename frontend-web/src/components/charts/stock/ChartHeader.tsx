@@ -11,7 +11,13 @@ interface ChartHeaderProps {
   summary: PriceSummary | null;
   onSearch: () => void;
   onAiAnalysis: () => void;
+  // 있으면 이 종목으로 모의 매매 · 백테스트로 가는 단추
+  onTrade?: () => void;
+  onBacktest?: () => void;
 }
+
+const LINK_BUTTON =
+  'px-3 py-1.5 border border-line-strong text-tx-1 rounded-lg hover:bg-brand-bg transition-colors text-sm font-semibold shrink-0';
 
 const formatDay = (time: string) =>
   parseLocalDate(time).toLocaleDateString('ko-KR', { year: 'numeric', month: '2-digit', day: '2-digit' });
@@ -58,8 +64,8 @@ const PriceBlock = ({ summary: { last, change, changePercent } }: { summary: Pri
   </div>
 );
 
-// 검색 · 종목 · AI 분석 줄과 마지막 캔들 가격
-export const ChartHeader = ({ symbol, companyName, summary, onSearch, onAiAnalysis }: ChartHeaderProps) => (
+// 검색 · 종목 · AI 분석 · 모의 매매 · 백테스트 줄과 마지막 캔들 가격
+export const ChartHeader = ({ symbol, companyName, summary, onSearch, onAiAnalysis, onTrade, onBacktest }: ChartHeaderProps) => (
   <div className="min-w-0">
     {/* AI 버튼은 종목 이름 뒤(검색 버튼과 떨어지게) */}
     <div className="flex items-center gap-3">
@@ -85,6 +91,16 @@ export const ChartHeader = ({ symbol, companyName, summary, onSearch, onAiAnalys
         <Sparkles className="w-4 h-4" />
         AI 분석
       </button>
+      {onTrade && (
+        <button type="button" onClick={onTrade} className={LINK_BUTTON}>
+          모의 매매
+        </button>
+      )}
+      {onBacktest && (
+        <button type="button" onClick={onBacktest} className={LINK_BUTTON}>
+          백테스트
+        </button>
+      )}
     </div>
     {summary && <PriceBlock summary={summary} />}
   </div>

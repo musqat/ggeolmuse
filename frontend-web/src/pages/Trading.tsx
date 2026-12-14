@@ -2,7 +2,7 @@ import React, { useId, useRef, useState } from 'react';
 import { notify } from '@/components/common/notify';
 import { formatUsd } from '@/utils/format';
 import { NumberInput } from '@/components/common/NumberInput';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { useAuth } from '../hooks/useAuth';
 import TradeHistoryTab from '../components/trading/TradeHistoryTab';
@@ -40,7 +40,9 @@ const Trading: React.FC = () => {
   const tabButtons = useRef<Partial<Record<TradingTab, HTMLButtonElement | null>>>({});
   const id = useId();
   const tabId = (key: TradingTab) => `${id}-${key}`;
-  const [selectedStock, setSelectedStock] = useState('AAPL');
+  // 차트 화면에서 넘어오면 주소의 종목으로 시작
+  const [searchParams] = useSearchParams();
+  const [selectedStock, setSelectedStock] = useState(() => searchParams.get('symbol')?.trim().toUpperCase() || 'AAPL');
   const [orderType, setOrderType] = useState<'buy' | 'sell'>('buy');
   const [priceType, setPriceType] = useState<PriceType>('close');
   const [quantity, setQuantity] = useState('10');

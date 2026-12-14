@@ -38,6 +38,12 @@ const SUMMARY_ID = "backtest-summary";
 const DEFAULT_SYMBOL = "AAPL";
 // 설정 초기화가 돌아가는 값(빈 칸은 기본값)
 const DEFAULT_SETTINGS = makeSnapshot({ mode: "simple", symbol: DEFAULT_SYMBOL, period: undefined, options: undefined, modes: {} });
+// 다른 화면에서 넘긴 설정을 채운 뒤 되돌리기 안내(없으면 기록 화면)
+const INCOMING_LABEL: Record<string, string> = {
+  recommend: "AI 추천 설정을 불러옴",
+  portfolio: "보유 종목 구성을 불러옴",
+  chart: "차트의 종목을 불러옴",
+};
 // 오류 칸(세부 설정 안이면 연 뒤에 찾음)
 const INVALID = '[aria-invalid="true"], [data-bad="true"]';
 const TOOL = "inline-flex min-h-9 items-center gap-1 px-1.5 text-[13px] text-tx-2 hover:text-tx-1 sm:min-h-0";
@@ -166,7 +172,7 @@ const Backtest: React.FC = () => {
     offerUndo("직전 설정을 불러옴", before);
   };
 
-  // 기록 화면 · AI 추천에서 넘긴 설정은 한 번만 채우고 주소의 상태를 비움(새로고침해도 다시 채우지 않음, 열린 화면에도 채움)
+  // 기록 화면 · AI 추천 · 포트폴리오 · 차트에서 넘긴 설정은 한 번만 채우고 주소의 상태를 비움(새로고침해도 다시 채우지 않음, 열린 화면에도 채움)
   const location = useLocation();
   const navigate = useNavigate();
   useEffect(() => {
@@ -175,7 +181,7 @@ const Backtest: React.FC = () => {
     if (!incoming) return;
     const before = snapshot();
     apply(incoming);
-    offerUndo(state?.from === "recommend" ? "AI 추천 설정을 불러옴" : "기록의 설정을 불러옴", before);
+    offerUndo(INCOMING_LABEL[state?.from ?? ""] ?? "기록의 설정을 불러옴", before);
     navigate(location.pathname, { replace: true, state: null });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [location.key]);
