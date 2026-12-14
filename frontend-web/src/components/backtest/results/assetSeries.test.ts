@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { assetSeries, depositPoints, simpleDeposits, strategyDeposits } from './assetSeries'
+import { assetSeries, depositPoints, drawdownSeries, simpleDeposits, strategyDeposits } from './assetSeries'
 
 const values = [
   { date: '2024-01-02', valueUsd: 0, valueKrw: 0 },
@@ -31,6 +31,21 @@ describe('assetSeries', () => {
   it('달러 금액을 모르는 매수가 있으면 그 매수일부터 달러 넣은 돈을 비운다', () => {
     const usd = assetSeries(values, [deposits[0], { ...deposits[1], usd: null }], 'USD')
     expect(usd.map((p) => p.invested)).toEqual([null, 100, null, null])
+  })
+})
+
+describe('drawdownSeries', () => {
+  it('고른 통화의 낙폭을 날마다 싣고 값이 없는 날은 뺀다', () => {
+    const values = [
+      { date: '2024-01-02', valueUsd: 1, valueKrw: 1, drawdownUsd: 0, drawdownKrw: 0 },
+      { date: '2024-01-03', valueUsd: 1, valueKrw: 1, drawdownUsd: -5, drawdownKrw: null },
+    ]
+
+    expect(drawdownSeries(values, 'USD')).toEqual([
+      { date: '2024-01-02', drawdown: 0 },
+      { date: '2024-01-03', drawdown: -5 },
+    ])
+    expect(drawdownSeries(values, 'KRW')).toEqual([{ date: '2024-01-02', drawdown: 0 }])
   })
 })
 
