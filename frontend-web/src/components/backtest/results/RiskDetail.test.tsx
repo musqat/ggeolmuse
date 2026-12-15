@@ -36,4 +36,19 @@ describe('RiskDetail', () => {
     expect(row('가장 긴 낙폭 기간')).toHaveTextContent('-')
     expect(row('가장 나빴던 달')).toHaveTextContent('-')
   })
+
+  it('롤링 창마다 최저 · 가운데 · 최고와 수익 난 창 비율을 보인다', () => {
+    render(
+      <RiskDetail
+        metrics={{
+          rollingReturns: [{ years: 3, windows: 512, worst: -8.12, median: 11.4, best: 27.95, positivePercent: 88.28 }],
+        }}
+        other={null}
+        otherLabel="달러"
+      />,
+    )
+
+    expect(row('3년 롤링(연)')).toHaveTextContent('-8.12% · 11.40% · 27.95%')
+    expect(screen.getByText(/창 512개 가운데 88.28% 수익/)).toBeInTheDocument()
+  })
 })

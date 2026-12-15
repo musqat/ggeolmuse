@@ -19,6 +19,7 @@ import { detailMeta, pickMetrics, purchaseCount, sellCount } from './resultValue
 import { strategyDeposits } from './assetSeries';
 import { CapitalGainsTaxFold } from './CapitalGainsTaxFold';
 import { TradeStatsCard } from './TradeStatsCard';
+import { BenchmarkCard } from './BenchmarkCard';
 import type { BandSetting } from '../shared/maBand';
 import type { SellRules } from '../shared/backtestDisplay';
 import { isSeparateSignal, signalName } from '../shared/signalSymbol';
@@ -151,7 +152,12 @@ export const DcaConditionalResult: React.FC<DcaConditionalResultProps> = ({
             />
           )
         }
-        belowCards={result.tradeStats && <TradeStatsCard stats={result.tradeStats} sellRules={sellRules} />}
+        belowCards={
+          <>
+            {result.tradeStats && <TradeStatsCard stats={result.tradeStats} sellRules={sellRules} />}
+            {result.benchmark && <BenchmarkCard benchmark={result.benchmark} />}
+          </>
+        }
         chartTabs={[
           ...(kind === 'ma-cross'
             ? [

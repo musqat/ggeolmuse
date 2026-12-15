@@ -86,6 +86,26 @@ export type PerformanceMetrics = {
   monthlyReturns?: PeriodReturn[];      // 달마다 수익률
   worstMonth?: PeriodReturn | null;
   worstYear?: PeriodReturn | null;
+  rollingReturns?: RollingReturn[];     // 1 · 3 · 5년 롤링 수익률 분포(창이 없는 길이는 빠짐)
+};
+
+// 같은 길이 창을 하루씩 밀며 잰 연환산 수익률(%) 분포
+export type RollingReturn = {
+  years: number;
+  windows: number;                      // 창 수
+  worst: number;
+  median: number;
+  best: number;
+  positivePercent: number;              // 수익이 난 창 비율
+};
+
+// 그냥 들고 있었다면(첫 거래일 종가에 사서 평가일까지, 달러 · 배당 · 수수료 제외)
+export type Benchmark = {
+  totalReturnPercent: number;
+  cagr: number | null;                  // 1년 미만이면 없음
+  mdd: number | null;
+  excessCagr: number | null;            // 전략 연평균(달러) − 보유 연평균
+  exposurePercent: number;              // 주식을 든 거래일 비율
 };
 
 // 기간(달은 2024-03, 해는 2024)의 수익률(%)
@@ -387,6 +407,7 @@ export type StrategyResponse = {
   signalChart?: SignalChartData | null;     // 이동평균 교차 · 밴드만(비교 항목은 없음)
   executionTiming?: ExecutionTiming | null; // 이동평균 교차 · 밴드만(비교 항목은 없음)
   tradeStats?: TradeStats | null;           // 조건부 · 이동평균 교차 · 밴드만
+  benchmark?: Benchmark | null;             // 조건부 · 이동평균 교차 · 밴드만(비교 항목은 없음)
 };
 
 // 포트폴리오 줄 금액 방식(줄마다 원화 금액 · 총액 × 줄마다 비율)
