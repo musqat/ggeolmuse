@@ -146,7 +146,7 @@ class BacktestAnalysisServiceImplTest {
 
       assertThat(response.startDate()).isEqualTo(start);
       assertThat(response.assets()).extracting(PortfolioResponse.Asset::symbol).containsExactly("SPY");
-      verify(backtestHistoryRecorder).saveBacktestHistory("user123", BacktestType.STRATEGY_SIMULATION, request);
+      verify(backtestHistoryRecorder).saveBacktestHistory(eq("user123"), eq(BacktestType.STRATEGY_SIMULATION), eq(request), any());
     }
 
     @Test
@@ -158,7 +158,7 @@ class BacktestAnalysisServiceImplTest {
         .isEqualTo(BacktestResponse.INVALID_PORTFOLIO);
 
       verify(portfolioEngine, never()).run(any());
-      verify(backtestHistoryRecorder, never()).saveBacktestHistory(any(), any(), any());
+      verify(backtestHistoryRecorder, never()).saveBacktestHistory(any(), any(), any(), any());
     }
   }
 
@@ -187,7 +187,7 @@ class BacktestAnalysisServiceImplTest {
 
       given(dcaStrategy.execute(request)).willReturn(expectedResponse);
       willDoNothing().given(backtestHistoryRecorder)
-        .saveBacktestHistory(any(), any(BacktestType.class), any());
+        .saveBacktestHistory(any(), any(BacktestType.class), any(), any());
 
       // When
       StrategyResponse result = backtestAnalysisService.runDcaStrategy(request);
@@ -200,7 +200,8 @@ class BacktestAnalysisServiceImplTest {
       verify(backtestHistoryRecorder).saveBacktestHistory(
         eq("user123"),
         eq(BacktestType.STRATEGY_SIMULATION),
-        eq(request)
+        eq(request),
+        any()
       );
     }
 
@@ -265,7 +266,8 @@ class BacktestAnalysisServiceImplTest {
       verify(backtestHistoryRecorder).saveBacktestHistory(
         eq("user456"),
         eq(BacktestType.STRATEGY_SIMULATION),
-        eq(request)
+        eq(request),
+        any()
       );
     }
   }
@@ -296,7 +298,8 @@ class BacktestAnalysisServiceImplTest {
       verify(backtestHistoryRecorder).saveBacktestHistory(
         eq("user789"),
         eq(BacktestType.STRATEGY_SIMULATION),
-        eq(request)
+        eq(request),
+        any()
       );
     }
   }
@@ -324,7 +327,7 @@ class BacktestAnalysisServiceImplTest {
       StrategyResponse result = backtestAnalysisService.runMaBandStrategy(request);
 
       assertThat(result).isSameAs(expectedResponse);
-      verify(backtestHistoryRecorder).saveBacktestHistory("user789", BacktestType.STRATEGY_SIMULATION, request);
+      verify(backtestHistoryRecorder).saveBacktestHistory(eq("user789"), eq(BacktestType.STRATEGY_SIMULATION), eq(request), any());
     }
   }
 
@@ -401,7 +404,8 @@ class BacktestAnalysisServiceImplTest {
       verify(backtestHistoryRecorder).saveBacktestHistory(
         eq("user123"),
         eq(BacktestType.COMPARISON),
-        eq(request)
+        eq(request),
+        any()
       );
     }
 
@@ -442,7 +446,7 @@ class BacktestAnalysisServiceImplTest {
         .isInstanceOf(BacktestException.class)
         .extracting("code")
         .isEqualTo(BacktestResponse.MARKET_DATA_UNAVAILABLE);
-      verify(backtestHistoryRecorder, never()).saveBacktestHistory(any(), any(), any());
+      verify(backtestHistoryRecorder, never()).saveBacktestHistory(any(), any(), any(), any());
     }
 
     @Test
@@ -1059,7 +1063,7 @@ class BacktestAnalysisServiceImplTest {
 
       assertThatThrownBy(() -> backtestAnalysisService.runConditionalStrategy(conditionalRequest())).isSameAs(failure);
 
-      verify(backtestHistoryRecorder, never()).saveBacktestHistory(any(), any(), any());
+      verify(backtestHistoryRecorder, never()).saveBacktestHistory(any(), any(), any(), any());
     }
 
     @Test
@@ -1076,7 +1080,7 @@ class BacktestAnalysisServiceImplTest {
         .extracting("code")
         .isEqualTo(BacktestResponse.INDEX_NOT_TRADABLE);
       verify(tradingSimulationService, never()).runSimulation(any(), eq(false));
-      verify(backtestHistoryRecorder, never()).saveBacktestHistory(any(), any(), any());
+      verify(backtestHistoryRecorder, never()).saveBacktestHistory(any(), any(), any(), any());
     }
 
     @Test
@@ -1097,7 +1101,7 @@ class BacktestAnalysisServiceImplTest {
         .extracting("code")
         .isEqualTo(BacktestResponse.INDEX_NOT_TRADABLE);
       verify(maCrossStrategy, never()).execute(any());
-      verify(backtestHistoryRecorder, never()).saveBacktestHistory(any(), any(), any());
+      verify(backtestHistoryRecorder, never()).saveBacktestHistory(any(), any(), any(), any());
     }
 
     @Test
@@ -1144,7 +1148,7 @@ class BacktestAnalysisServiceImplTest {
       ArgumentCaptor<List<ComparisonItem>> items = ArgumentCaptor.forClass(List.class);
       verify(responseMapper).toComparisonResponse(eq(request), items.capture(), any());
       assertThat(items.getValue()).containsExactly(conditionalItem);
-      verify(backtestHistoryRecorder, never()).saveBacktestHistory(any(), any(), any());
+      verify(backtestHistoryRecorder, never()).saveBacktestHistory(any(), any(), any(), any());
     }
 
     @ParameterizedTest(name = "첫 매수일 {0}")
@@ -1174,7 +1178,7 @@ class BacktestAnalysisServiceImplTest {
         .isEqualTo(BacktestResponse.INVALID_FIRST_PURCHASE_DATE);
       verify(conditionalPurchaseStrategy, never()).execute(any());
       verify(dcaStrategy, never()).execute(any());
-      verify(backtestHistoryRecorder, never()).saveBacktestHistory(any(), any(), any());
+      verify(backtestHistoryRecorder, never()).saveBacktestHistory(any(), any(), any(), any());
     }
 
     @Test
@@ -1264,7 +1268,7 @@ class BacktestAnalysisServiceImplTest {
         org.assertj.core.api.Assertions.tuple(true, null, "user123"),
         org.assertj.core.api.Assertions.tuple(false, PeriodEnd.SELL_AT_END, null),
         org.assertj.core.api.Assertions.tuple(true, PeriodEnd.SELL_AT_END, null));
-      verify(backtestHistoryRecorder).saveBacktestHistory("user123", BacktestType.STRATEGY_SIMULATION, request);
+      verify(backtestHistoryRecorder).saveBacktestHistory(eq("user123"), eq(BacktestType.STRATEGY_SIMULATION), eq(request), any());
     }
 
     @Test
@@ -1392,7 +1396,7 @@ class BacktestAnalysisServiceImplTest {
       assertThat(response.capitalGainsTax().harvestComparison()).isEqualTo(expected);
       assertThat(sellAtEnd.capitalGainsTax().harvestComparison()).isEqualTo(expected);
       verify(portfolioEngine, times(5)).run(any());
-      verify(backtestHistoryRecorder).saveBacktestHistory("user123", BacktestType.STRATEGY_SIMULATION, request);
+      verify(backtestHistoryRecorder).saveBacktestHistory(eq("user123"), eq(BacktestType.STRATEGY_SIMULATION), eq(request), any());
     }
   }
 
@@ -1412,7 +1416,7 @@ class BacktestAnalysisServiceImplTest {
         .isInstanceOf(BacktestException.class)
         .extracting("code")
         .isEqualTo(BacktestResponse.STRATEGY_TYPE_MISMATCH);
-      verify(backtestHistoryRecorder, never()).saveBacktestHistory(any(), any(), any());
+      verify(backtestHistoryRecorder, never()).saveBacktestHistory(any(), any(), any(), any());
     }
   }
 }

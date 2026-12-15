@@ -177,7 +177,7 @@ class TradingSimulationServiceImplTest {
         .extracting("code")
         .isEqualTo(BacktestResponse.INDEX_NOT_TRADABLE);
       verify(marketDataPort, never()).getOHLCPriceRange(anyString(), anyString(), anyString());
-      verify(backtestHistoryRecorder, never()).saveBacktestHistory(any(), any(), any());
+      verify(backtestHistoryRecorder, never()).saveBacktestHistory(any(), any(), any(), any());
     }
 
     @Test
@@ -233,8 +233,8 @@ class TradingSimulationServiceImplTest {
 
       // then
       assertThat(result).isNotNull();
-      verify(backtestHistoryRecorder).saveBacktestHistory(TEST_USER_ID, BacktestType.COMPARISON,
-        testSimulationRequest);
+      verify(backtestHistoryRecorder).saveBacktestHistory(eq(TEST_USER_ID), eq(BacktestType.COMPARISON),
+        eq(testSimulationRequest), any());
     }
 
     @Test
@@ -272,8 +272,8 @@ class TradingSimulationServiceImplTest {
       // then
       assertThat(result).isNotNull();
       assertThat(result).isEqualTo(expectedResponse);
-      verify(backtestHistoryRecorder).saveBacktestHistory(TEST_USER_ID, BacktestType.COMPARISON,
-        testSimulationRequest);
+      verify(backtestHistoryRecorder).saveBacktestHistory(eq(TEST_USER_ID), eq(BacktestType.COMPARISON),
+        eq(testSimulationRequest), any());
       verify(marketDataPort, never()).getOHLCPrice(any(), any());
       verify(marketDataPort).getCurrentPrice(TEST_SYMBOL);
     }
@@ -363,7 +363,7 @@ class TradingSimulationServiceImplTest {
 
       // then
       assertThat(result).isNotNull();
-      verify(backtestHistoryRecorder, never()).saveBacktestHistory(any(), any(), any());
+      verify(backtestHistoryRecorder, never()).saveBacktestHistory(any(), any(), any(), any());
     }
 
     @Test
@@ -450,7 +450,7 @@ class TradingSimulationServiceImplTest {
       // then
       assertThat(result).isNotNull();
       // userId가 null이므로 히스토리 저장 안 함
-      verify(backtestHistoryRecorder, never()).saveBacktestHistory(any(), any(), any());
+      verify(backtestHistoryRecorder, never()).saveBacktestHistory(any(), any(), any(), any());
     }
   }
 

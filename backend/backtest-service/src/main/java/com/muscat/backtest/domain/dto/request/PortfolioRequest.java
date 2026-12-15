@@ -1,5 +1,6 @@
 package com.muscat.backtest.domain.dto.request;
 
+import com.fasterxml.jackson.annotation.JsonProperty;
 import com.muscat.backtest.common.constants.BacktestConstants.Money;
 import com.muscat.backtest.common.enums.type.DcaFrequency;
 import com.muscat.backtest.common.enums.type.PeriodEnd;
@@ -13,6 +14,7 @@ import com.muscat.commonlib.util.Decimals;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.DecimalMax;
 import jakarta.validation.constraints.DecimalMin;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Positive;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -28,7 +30,7 @@ import lombok.NoArgsConstructor;
 @Builder(toBuilder = true)
 @NoArgsConstructor
 @AllArgsConstructor
-public class PortfolioRequest {
+public class PortfolioRequest implements HistorySource {
 
 
   @Schema(description = "시작일", example = "2020-01-01", requiredMode = Schema.RequiredMode.REQUIRED)
@@ -39,6 +41,11 @@ public class PortfolioRequest {
 
   @Schema(description = "토큰의 subject 로 채움", accessMode = Schema.AccessMode.READ_ONLY)
   private String userId;
+
+  @Schema(description = "설정을 가져온 곳(recommend 는 AI 추천, 직접 넣었으면 비움), 이력의 출처 칸에만 남기고 요청 JSON 에는 넣지 않음", example = "recommend")
+  @Pattern(regexp = "recommend", message = "출처는 recommend 만 받습니다")
+  @JsonProperty(access = JsonProperty.Access.WRITE_ONLY)
+  private String source;
 
   @Schema(description = "줄 금액 방식 (AMOUNT 줄마다 금액, WEIGHT 총액 × 줄마다 비율, 비우면 AMOUNT)", example = "AMOUNT")
   private PortfolioAllocation allocation;

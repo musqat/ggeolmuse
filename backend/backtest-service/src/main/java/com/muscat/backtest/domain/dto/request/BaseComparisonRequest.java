@@ -1,5 +1,6 @@
 package com.muscat.backtest.domain.dto.request;
 
+import com.fasterxml.jackson.annotation.JsonProperty;
 import com.muscat.backtest.common.constants.BacktestConstants.Money;
 import com.muscat.backtest.common.enums.type.ComparisonType;
 import com.muscat.backtest.common.enums.type.PeriodEnd;
@@ -7,6 +8,7 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.DecimalMax;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Positive;
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -14,7 +16,7 @@ import lombok.Data;
 
 @Schema(description = "비교 분석 기본 요청")
 @Data
-public abstract class BaseComparisonRequest {
+public abstract class BaseComparisonRequest implements HistorySource {
 
   @Schema(description = "백테스트 시작일", example = "2024-01-01", requiredMode = Schema.RequiredMode.REQUIRED)
   @NotNull(message = "시작일은 필수입니다")
@@ -31,6 +33,11 @@ public abstract class BaseComparisonRequest {
 
   @Schema(description = "토큰의 subject 로 채움", accessMode = Schema.AccessMode.READ_ONLY)
   private String userId;
+
+  @Schema(description = "설정을 가져온 곳(recommend 는 AI 추천, 직접 넣었으면 비움), 이력의 출처 칸에만 남기고 요청 JSON 에는 넣지 않음", example = "recommend")
+  @Pattern(regexp = "recommend", message = "출처는 recommend 만 받습니다")
+  @JsonProperty(access = JsonProperty.Access.WRITE_ONLY)
+  private String source;
 
   @Schema(description = "매수 시 환율 (수동 설정 시, null이면 자동)", example = "1300.00")
   @Positive(message = "매수 환율은 0보다 커야 합니다")

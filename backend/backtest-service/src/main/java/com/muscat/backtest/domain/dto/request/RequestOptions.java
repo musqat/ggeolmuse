@@ -1,10 +1,12 @@
 package com.muscat.backtest.domain.dto.request;
 
+import com.fasterxml.jackson.annotation.JsonProperty;
 import com.muscat.backtest.common.constants.BacktestConstants.Money;
 import com.muscat.backtest.common.enums.type.PeriodEnd;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.DecimalMax;
 import jakarta.validation.constraints.DecimalMin;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Positive;
 import java.math.BigDecimal;
 import lombok.Builder;
@@ -16,7 +18,7 @@ import lombok.experimental.SuperBuilder;
 @Data
 @SuperBuilder(toBuilder = true)
 @NoArgsConstructor
-public abstract class RequestOptions {
+public abstract class RequestOptions implements HistorySource {
 
   @Schema(description = "매수 시 환율 (수동 설정 시, null이면 자동)", example = "1300.00")
   @Positive(message = "매수 환율은 0보다 커야 합니다")
@@ -49,6 +51,11 @@ public abstract class RequestOptions {
 
   @Schema(description = "연말 정리 (양도세를 켰을 때만, 해마다 결제가 그해 안에 끝나는 마지막 거래일에 실현 이익을 연 250만원 공제에 맞추도록 이익 난 보유분이나 손실 난 보유분을 팔고 같은 값에 다시 삼, 비우면 끔)", example = "true")
   private Boolean yearEndHarvest;
+
+  @Schema(description = "설정을 가져온 곳(recommend 는 AI 추천, 직접 넣었으면 비움), 이력의 출처 칸에만 남기고 요청 JSON 에는 넣지 않음", example = "recommend")
+  @Pattern(regexp = "recommend", message = "출처는 recommend 만 받습니다")
+  @JsonProperty(access = JsonProperty.Access.WRITE_ONLY)
+  private String source;
 
   // 비우면 미국 원천징수 15%
   public BigDecimal getDividendTaxRate() {
