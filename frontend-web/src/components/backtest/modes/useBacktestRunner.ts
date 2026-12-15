@@ -3,7 +3,7 @@ import { saveLocalBacktestHistory } from '@utils/localBacktestHistory';
 import { getApiErrorMessage } from '@utils/apiError';
 import { HISTORY_MODE_OF } from '../history/historyMode';
 import type { BacktestResult } from '../shared/backtestDisplay';
-import type { PreparedRun, RunInputs } from './types';
+import type { PreparedRun, RunInputs, RunSource } from './types';
 
 // 실행 상태 · 결과와 그 실행의 종목 · 기간 · 오류(비로그인이면 성공한 요청을 로컬 히스토리에 저장)
 export const useBacktestRunner = (isAuthenticated: boolean) => {
@@ -13,13 +13,13 @@ export const useBacktestRunner = (isAuthenticated: boolean) => {
   // 마지막 실행 번호(다시 실행하거나 지우면 앞 실행의 응답 · 오류는 버림)
   const latest = useRef(0);
 
-  const run = async (prepared: PreparedRun, inputs: RunInputs) => {
+  const run = async (prepared: PreparedRun, inputs: RunInputs, source?: RunSource) => {
     const id = ++latest.current;
     setIsRunning(true);
     setError(null);
     setOutcome(null);
     try {
-      const next = await prepared.execute();
+      const next = await prepared.execute(source);
       if (!isAuthenticated) {
         saveLocalBacktestHistory(prepared.historyType, prepared.params, prepared.fxMode, HISTORY_MODE_OF[prepared.mode]);
       }

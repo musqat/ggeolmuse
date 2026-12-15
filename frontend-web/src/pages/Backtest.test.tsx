@@ -2040,4 +2040,26 @@ describe('Backtest 페이지 AI 추천 설정', () => {
       symbol: 'MSFT', startDate: '2024-01-02', amountPerPurchase: 500000,
     })
   })
+
+  it('추천 설정으로 한 첫 실행에만 출처를 싣는다', async () => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    render(
+      <QueryClientProvider client={client}>
+        <MemoryRouter initialEntries={['/backtest']}>
+          <Backtest />
+          <RecommendButton />
+          <Notifications />
+        </MemoryRouter>
+      </QueryClientProvider>
+    )
+
+    await userEvent.click(screen.getByRole('button', { name: '추천 설정 넘기기' }))
+    await screen.findByText('AI 추천 설정을 불러옴')
+    await runBacktest()
+    await runBacktest()
+
+    const calls = vi.mocked(backtestApi.runDcaStrategy).mock.calls
+    expect(calls[0][0]).toMatchObject({ source: 'recommend' })
+    expect(calls[1][0]).not.toHaveProperty('source')
+  })
 })

@@ -27,6 +27,7 @@ import com.muscat.backtest.domain.port.MarketDataPort;
 import com.muscat.backtest.domain.service.TradingSimulationService;
 import com.muscat.backtest.domain.service.support.BacktestDataLookups;
 import com.muscat.backtest.domain.service.support.BacktestHistoryRecorder;
+import com.muscat.backtest.domain.service.support.HistoryResult;
 import com.muscat.backtest.domain.validation.BacktestRequestValidator;
 import com.muscat.commonlib.dto.OHLCPriceDto;
 import com.muscat.commonlib.util.Decimals;
@@ -68,7 +69,7 @@ public class TradingSimulationServiceImpl implements TradingSimulationService {
       compareYearEnd(request, response);
 
       if (recordHistory) {
-        recordSimulationHistory(request);
+        recordSimulationHistory(request, response);
       }
 
       return response;
@@ -290,11 +291,12 @@ public class TradingSimulationServiceImpl implements TradingSimulationService {
   }
 
   // 백테스트 이력 저장 (userId 없으면 skip)
-  private void recordSimulationHistory(SimulationRequest request) {
+  private void recordSimulationHistory(SimulationRequest request, SimulationResponse response) {
     if (request.getUserId() == null) {
       return;
     }
-    backtestHistoryRecorder.saveBacktestHistory(request.getUserId(), BacktestType.COMPARISON, request);
+    backtestHistoryRecorder.saveBacktestHistory(request.getUserId(), BacktestType.COMPARISON, request,
+      HistoryResult.of(response));
   }
 
 

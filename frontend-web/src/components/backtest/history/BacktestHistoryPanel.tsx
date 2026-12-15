@@ -1,7 +1,12 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { RotateCcw, Clock } from 'lucide-react';
 import type { BacktestHistoryDto } from '../../../services/api';
+import { formatPercent, formatSigned } from '../../../utils/format';
+import { gainLossClass } from '../../../utils/gainLoss';
 import { formatSavedDate } from '../shared/backtestDisplay';
+import { percentOrDash } from '../results/resultValues';
+import { HistoryCompare } from './HistoryCompare';
+import { type HistorySort, historyKey, sortHistory } from './historyRows';
 import { HISTORY_MODE_LABEL } from './historyMode';
 import { settingsFromRequest } from './requestSettings';
 import type { SettingsSnapshot } from '../settings/snapshot';
@@ -47,6 +52,18 @@ export const BacktestHistoryPanel: React.FC<BacktestHistoryPanelProps> = ({
   historyTotalPages,
   onLoadSettings,
 }) => {
+  const [sort, setSort] = useState<HistorySort>('recent');
+  // 비교로 고른 기록 번호(둘까지, 먼저 고른 것이 왼쪽)
+  const [picked, setPicked] = useState<string[]>([]);
+  const rowsToShow = sortHistory(historyData, sort);
+  const pickedRows = picked
+    .map((key) => historyData.find((history) => historyKey(history) === key))
+    .filter((history): history is BacktestHistoryDto => history !== undefined);
+  const togglePick = (key: string) =>
+    setPicked((current) =>
+      current.includes(key) ? current.filter((k) => k !== key) : current.length < 2 ? [...current, key] : current,
+    );
+
   return (
     <div className="bg-surface rounded-xl shadow-sm border border-line/50 p-6 mb-6">
       {historyLoading ? (
@@ -66,10 +83,31 @@ export const BacktestHistoryPanel: React.FC<BacktestHistoryPanelProps> = ({
         </div>
       ) : (
         <>
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <label className="flex items-center gap-2 text-sm text-tx-2">
+              정렬
+              <select
+                value={sort}
+                onChange={(e) => setSort(e.target.value as HistorySort)}
+                className="rounded-md border border-line-strong bg-surface px-2 py-1 text-sm text-tx-1"
+              >
+                <option value="recent">최근 순</option>
+                <option value="return">수익률 높은 순</option>
+                <option value="mdd">낙폭 얕은 순</option>
+              </select>
+            </label>
+            <span className="text-xs text-tx-2">두 기록을 고르면 나란히 비교</span>
+          </div>
+          {pickedRows.length === 2 && (
+            <HistoryCompare left={pickedRows[0]} right={pickedRows[1]} onClose={() => setPicked([])} />
+          )}
           <div className="overflow-x-auto">
             <table className="w-full">
               <thead className="bg-surface/50">
                 <tr>
+                  <th className="px-2 py-3 text-left text-xs font-medium text-tx-2">
+                    <span className="sr-only">비교</span>
+                  </th>
                   <th className="px-4 py-3 text-left text-xs font-medium text-tx-2 uppercase tracking-wider">
                     실행일시
                   </th>
@@ -82,6 +120,12 @@ export const BacktestHistoryPanel: React.FC<BacktestHistoryPanelProps> = ({
                   <th className="px-4 py-3 text-left text-xs font-medium text-tx-2 uppercase tracking-wider">
                     종목 및 기간
                   </th>
+                  <th className="px-4 py-3 text-right text-xs font-medium text-tx-2 uppercase tracking-wider">
+                    수익률
+                  </th>
+                  <th className="px-4 py-3 text-right text-xs font-medium text-tx-2 uppercase tracking-wider">
+                    MDD
+                  </th>
                   {onLoadSettings && (
                     <th className="px-4 py-3 text-left text-xs font-medium text-tx-2 uppercase tracking-wider">
                       <span className="sr-only">설정</span>
@@ -90,7 +134,7 @@ export const BacktestHistoryPanel: React.FC<BacktestHistoryPanelProps> = ({
                 </tr>
               </thead>
               <tbody className="bg-surface divide-y divide-line">
-                {historyData.map((history) => {
+                {rowsToShow.map((history) => {
                   // 저장된 요청 파라미터(JSON.parse 결과라 값 모양이 섞임)
                   let params: Record<string, string | number | boolean | string[]> = {};
                   try {
@@ -156,11 +200,22 @@ export const BacktestHistoryPanel: React.FC<BacktestHistoryPanelProps> = ({
                   backtestTypeLabel += sameDayCloseText(params, assets,
                     backtestTypeLabel === "이동평균 교차" || backtestTypeLabel === "이동평균 밴드");
 
+                  const key = historyKey(history);
+                  const isPicked = picked.includes(key);
                   return (
                     <tr
-                      key={history.backtestId}
+                      key={key}
                       className="hover:bg-surface/50"
                     >
+                      <td className="px-2 py-3">
+                        <input
+                          type="checkbox"
+                          checked={isPicked}
+                          disabled={!isPicked && picked.length >= 2}
+                          onChange={() => togglePick(key)}
+                          aria-label={`${formatSavedDate(history.createdAt)} 기록 비교`}
+                        />
+                      </td>
                       <td
                         className="px-4 py-3 whitespace-nowrap text-sm text-tx-1"
                         title={new Date(history.createdAt).toLocaleString("ko-KR")}
@@ -169,6 +224,9 @@ export const BacktestHistoryPanel: React.FC<BacktestHistoryPanelProps> = ({
                       </td>
                       <td className="px-4 py-3 whitespace-nowrap text-sm text-tx-1">
                         {backtestTypeLabel}
+                        {history.source === "recommend" && (
+                          <span className="ml-2 rounded-full bg-brand/10 px-2 py-0.5 text-xs text-brand">AI 추천</span>
+                        )}
                       </td>
                       <td className="px-4 py-3 whitespace-nowrap text-sm">
                         <span
@@ -206,6 +264,12 @@ export const BacktestHistoryPanel: React.FC<BacktestHistoryPanelProps> = ({
                             {` ~ ${params.endDate || params.saleDate || "현재"}`})
                           </span>
                         )}
+                      </td>
+                      <td className={`px-4 py-3 whitespace-nowrap text-right text-sm ${gainLossClass(history.totalReturnPercent) || "text-tx-1"}`}>
+                        {formatSigned(history.totalReturnPercent, formatPercent)}
+                      </td>
+                      <td className="px-4 py-3 whitespace-nowrap text-right text-sm text-tx-1">
+                        {percentOrDash(history.mdd)}
                       </td>
                       {onLoadSettings && (
                         <td className="px-4 py-3 whitespace-nowrap text-sm">

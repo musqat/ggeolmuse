@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { backtestApi } from '@services/api';
 import { SymbolComparisonForm } from '../../forms/SymbolComparisonForm';
 import { SymbolComparisonResult } from '../../results/SymbolComparisonResult';
-import type { ModeController, SharedModeProps } from '../types';
+import { type ModeController, type SharedModeProps, withSource } from '../types';
 import { commonFields } from '../commonFields';
 import { buildSymbolComparisonRequest } from './request';
 import { amountIssue, countErrors, symbolIssue, symbolsIssue } from '../../settings/checks';
@@ -82,8 +82,8 @@ export const useSymbolComparisonMode = (shared: SharedModeProps): ModeController
       if ('error' in built) return built;
       const { request } = built;
       return {
-        execute: async () => ({
-          ...(await backtestApi.compareSymbols(request)).data,
+        execute: async (source) => ({
+          ...(await backtestApi.compareSymbols(withSource(request, source))).data,
           mode: 'compare-symbols' as const,
         }),
         mode: 'compare-symbols',

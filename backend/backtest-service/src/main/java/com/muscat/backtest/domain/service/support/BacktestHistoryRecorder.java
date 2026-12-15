@@ -2,6 +2,7 @@ package com.muscat.backtest.domain.service.support;
 
 import com.muscat.backtest.common.enums.type.BacktestMode;
 import com.muscat.backtest.common.enums.type.BacktestType;
+import com.muscat.backtest.domain.dto.request.HistorySource;
 import com.muscat.backtest.domain.dto.request.PortfolioRequest;
 import com.muscat.backtest.domain.dto.request.StrategyComparisonRequest;
 import com.muscat.backtest.domain.dto.request.StrategyRequest;
@@ -25,8 +26,8 @@ public class BacktestHistoryRecorder {
     this.objectMapper = objectMapper;
   }
 
-  // 저장이 실패해도 예외를 내지 않음(백테스트 결과는 그대로)
-  public void saveBacktestHistory(String userId, BacktestType backtestType, Object requestParams) {
+  // 요청 · 결과 요약 · 출처를 남김, 저장이 실패해도 예외를 내지 않음(백테스트 결과는 그대로)
+  public void saveBacktestHistory(String userId, BacktestType backtestType, Object requestParams, HistoryResult result) {
     if (userId == null || userId.isBlank()) {
       log.debug("이력 주인이 없어 저장하지 않음: type={}", backtestType);
       return;
@@ -41,6 +42,11 @@ public class BacktestHistoryRecorder {
         .backtestMode(modeOf(requestParams))
         .requestParams(paramsJson)
         .fxRateMode(fxRateMode)
+        .totalReturnPercent(result.totalReturnPercent())
+        .finalAssetKrw(result.finalAssetKrw())
+        .cagr(result.cagr())
+        .mdd(result.mdd())
+        .source(requestParams instanceof HistorySource request ? request.getSource() : null)
         .build();
       backtestHistoryRepository.save(history);
       log.debug("백테스트 히스토리 저장 완료: userId={}, type={}, fxMode={}", userId, backtestType, fxRateMode);

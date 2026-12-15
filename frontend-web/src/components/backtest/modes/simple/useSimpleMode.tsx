@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { backtestApi } from '@services/api';
 import { SimpleStrategyForm } from '../../forms/SimpleStrategyForm';
 import { SimpleResult } from '../../results/SimpleResult';
-import type { ModeController, SharedModeProps } from '../types';
+import { type ModeController, type SharedModeProps, withSource } from '../types';
 import { commonFields } from '../commonFields';
 import { buildSimpleRequest } from './request';
 import { AMOUNT_UNITS, useAmountUnit, useRoundCost } from '../../shared/amountUnit';
@@ -79,8 +79,8 @@ export const useSimpleMode = (shared: SharedModeProps): ModeController => {
       if ('error' in built) return built;
       const { request } = built;
       return {
-        execute: async () => ({
-          ...(await backtestApi.runSimulation(request)).data,
+        execute: async (source) => ({
+          ...(await backtestApi.runSimulation(withSource(request, source))).data,
           mode: 'simple' as const,
         }),
         mode: 'simple',

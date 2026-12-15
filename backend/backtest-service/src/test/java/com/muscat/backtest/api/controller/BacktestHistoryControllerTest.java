@@ -61,7 +61,8 @@ class BacktestHistoryControllerTest {
   }
 
   private static BacktestHistoryDto history() {
-    return new BacktestHistoryDto(1L, USER, BacktestType.COMPARISON, BacktestMode.SIMPLE, "{}", "auto", LocalDateTime.of(2024, 5, 1, 9, 30));
+    return new BacktestHistoryDto(1L, USER, BacktestType.COMPARISON, BacktestMode.SIMPLE, "{}", "auto", LocalDateTime.of(2024, 5, 1, 9, 30),
+      null, null, null, null, null);
   }
 
   @Test

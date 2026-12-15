@@ -68,6 +68,26 @@ class BacktestMigrationIT {
     assertThat(backtestHistoryRepository.findById(old.getId())).get().extracting(BacktestHistory::getBacktestMode).isNull();
   }
 
+  @Test
+  @DisplayName("결과 요약 · 출처 칸은 소수 둘째 자리 값을 그대로 남기고 옛 이력처럼 비워 둘 수도 있다")
+  void resultSummaryColumns() {
+    BacktestHistory saved = backtestHistoryRepository.save(BacktestHistory.builder().userId("user-1")
+      .backtestType(BacktestType.STRATEGY_SIMULATION).requestParams("{}").fxRateMode("auto")
+      .totalReturnPercent(new java.math.BigDecimal("1234.56")).finalAssetKrw(new java.math.BigDecimal("98765432109.87"))
+      .cagr(new java.math.BigDecimal("12.40")).mdd(new java.math.BigDecimal("-23.85")).source("recommend").build());
+    BacktestHistory old = backtestHistoryRepository.save(BacktestHistory.builder().userId("user-1")
+      .backtestType(BacktestType.COMPARISON).requestParams("{}").fxRateMode("auto").build());
+
+    assertThat(backtestHistoryRepository.findById(saved.getId())).get().satisfies(history -> {
+      assertThat(history.getTotalReturnPercent()).isEqualByComparingTo("1234.56");
+      assertThat(history.getFinalAssetKrw()).isEqualByComparingTo("98765432109.87");
+      assertThat(history.getMdd()).isEqualByComparingTo("-23.85");
+      assertThat(history.getSource()).isEqualTo("recommend");
+    });
+    assertThat(backtestHistoryRepository.findById(old.getId())).get().extracting(BacktestHistory::getTotalReturnPercent)
+      .isNull();
+  }
+
   private boolean tableExists(String name) {
     Integer count = jdbcTemplate.queryForObject(
       "SELECT count(*) FROM information_schema.tables WHERE table_schema = 'public' AND table_name = ?",

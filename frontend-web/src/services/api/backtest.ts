@@ -605,13 +605,19 @@ export type BacktestHistoryMode =
   | 'STRATEGY_COMPARISON';
 
 export type BacktestHistoryDto = {
-  backtestId: string;
+  id?: number;                          // 서버 기록 번호
+  backtestId?: string;                  // 이 기기 기록 번호
   userId: string;
   backtestType: 'COMPARISON' | 'INVESTMENT_ANALYSIS' | 'STRATEGY_SIMULATION';  // 백테스트 유형
   backtestMode?: BacktestHistoryMode | null;  // 백테스트 모드(모드를 남기기 전 기록은 빈 값)
   requestParams: string;                // 요청 파라미터 (JSON)
   fxRateMode: 'auto' | 'manual';        // 환율 모드
   createdAt: string;                    // 생성일
+  totalReturnPercent?: number | null;   // 총 수익률(결과를 남기기 전 기록 · 이 기기 기록은 없음, 비교는 가장 좋은 항목)
+  finalAssetKrw?: number | null;        // 최종 자산(원)
+  cagr?: number | null;                 // 연평균 수익률(원화)
+  mdd?: number | null;                  // 최대 낙폭(원화)
+  source?: 'recommend' | null;          // 설정을 가져온 곳
 };
 
 // 백테스트 히스토리 페이지

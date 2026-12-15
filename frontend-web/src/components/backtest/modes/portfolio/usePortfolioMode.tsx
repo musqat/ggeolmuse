@@ -6,7 +6,7 @@ import {
   type PortfolioRebalance,
   type PortfolioTaxSale,
 } from '@services/api';
-import type { ModeController, SharedModeProps } from '../types';
+import { type ModeController, type SharedModeProps, withSource } from '../types';
 import { commonFields } from '../commonFields';
 import { PortfolioForm } from './PortfolioForm';
 import { PortfolioResult } from '../../results/portfolio/PortfolioResult';
@@ -206,7 +206,10 @@ export const usePortfolioMode = (shared: SharedModeProps): ModeController => {
       if ('error' in built) return built;
       const { request } = built;
       return {
-        execute: async () => ({ ...(await backtestApi.runPortfolio(request)).data, mode: 'portfolio' as const }),
+        execute: async (source) => ({
+          ...(await backtestApi.runPortfolio(withSource(request, source))).data,
+          mode: 'portfolio' as const,
+        }),
         mode: 'portfolio',
         historyType: 'STRATEGY_SIMULATION',
         params: request,
