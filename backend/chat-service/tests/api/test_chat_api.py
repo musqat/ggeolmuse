@@ -262,7 +262,7 @@ def test_recommend_start_then_reply_completes_with_settings(env):
 
     assert res.status_code == 200
     assert res.json() == {"dialog_id": body["dialog_id"], "ask": None, "mode": "DCA", "symbols": ["AAPL"],
-                          "start_date": "2021-10-16", "end_date": None, "amount": 1000000.0, "note": None,
+                          "start_date": "2021-10-16", "end_date": None, "amount": 1000000.0, "note": None, "options": {},
                           "rejected": None, "remaining": 4}
 
 

@@ -41,7 +41,8 @@ class RedisDialogStore:
         data = json.loads(raw)
         return RecommendDialog(id=dialog_id, user_id=user_id, mode=data["mode"], symbols=tuple(data["symbols"]),
                                start=_day(data["start"]), end=_day(data["end"]), amount=data["amount"],
-                               note=data["note"], beyond=data.get("beyond"), calls=data["calls"],
+                               note=data["note"], beyond=data.get("beyond"),
+                               options=tuple((key, number) for key, number in data.get("options", [])), calls=data["calls"],
                                last_ask=data["last_ask"])
 
     async def save(self, dialog: RecommendDialog) -> None:

@@ -7,6 +7,7 @@ import re
 from collections.abc import Callable
 from dataclasses import dataclass, replace
 from datetime import date
+from typing import TypeGuard
 
 from app.core.chat_service import SYMBOL_PATTERN, remaining_or_zero
 from app.core.models import DialogNotFound, QuotaExceeded, RecommendDialog
@@ -40,6 +41,14 @@ BEYOND = {
     "LEVERAGE": "레버리지 · 공매도",
     "OTHER": "기타",
 }
+# 모드마다 채울 수 있는 전략 칸(백테스트 요청 이름 그대로, 엔진 검증과 같은 범위)
+OPTION_KEYS = {
+    "MA_CROSS": ("shortWindow", "longWindow", "stopLossRate", "takeProfitRate"),
+    "MA_BAND": ("bandWindow", "stopLossRate", "takeProfitRate"),
+    "CONDITIONAL_PURCHASE": ("dropPercentage", "stopLossRate", "takeProfitRate"),
+}
+MIN_WINDOW, MAX_WINDOW = 2, 250
+MAX_TAKE_PROFIT = 10.0
 # 대화 하나의 모델 호출 상한(되묻기 셋 + 마지막 하나, 그때도 못 채우면 한도 없이 끝냄, 넘으면 모델을 안 부름)
 MAX_CALLS = 4
 
@@ -60,6 +69,7 @@ class Recommendation:
     amount: float | None  # 원, 적립식 · 조건 매수는 한 번 살 때 금액
     note: str | None  # 지금 모드로 안 되는 부분 한 줄
     beyond: str | None = None  # 안 되는 부분의 분류(BEYOND 키, note 가 있을 때만)
+    options: tuple[tuple[str, float], ...] = ()  # 엔진 요청 이름 그대로의 전략 칸(창 길이 · 손절 · 익절 · 하락률)
 
 
 @dataclass(frozen=True)
@@ -114,11 +124,14 @@ class Recommender:
             f"방금 사용자에게 물은 말: {dialog.last_ask or '없음'}\n"
             'JSON 으로만 답하라: {"mode": "<모드>" 또는 null, "symbols": ["AAPL"], "start_date": "YYYY-MM-DD" 또는 null, '
             '"end_date": "YYYY-MM-DD" 또는 null, "amount": 숫자 또는 null, "note": 글 또는 null, '
-            '"beyond": "<분류>" 또는 null}\n'
+            '"beyond": "<분류>" 또는 null, "options": {"shortWindow": 정수, "longWindow": 정수, "bandWindow": 정수, '
+            '"stopLossRate": 비율, "takeProfitRate": 비율, "dropPercentage": 비율} 중 말에 나온 것만}\n'
             "- 이번 말에 나온 값만 채운다. 종목 이름만 있는 짧은 답은 방금 물은 말에 대한 답이다\n"
             "- symbols 는 미국 종목 코드(대문자). 회사 이름만 있으면 코드로 바꾸고, 없으면 []\n"
             "- 기간 · 금액은 말에 나온 것만 채우고 없으면 null 로 둔다. 지어내지 않는다. '5년' 이면 오늘에서 5년 전부터\n"
             "- amount 는 원 단위 숫자. 적립식 · 조건 매수는 한 번 살 때 금액\n"
+            "- 이동평균 창 길이(shortWindow · longWindow · bandWindow, 일)와 손절 · 익절 · 하락률(비율, 10% 는 0.1)은 "
+            "MA_CROSS · MA_BAND · CONDITIONAL_PURCHASE 에서 options 로 채우고 note 에 쓰지 않는다\n"
             "- 지금 모드로 안 되는 부분이 있으면 가장 가까운 모드를 고르고 note 에 안 되는 부분을 한 줄로 쓴다. 없으면 null\n"
             f"- note 를 쓰면 beyond 에 안 되는 부분의 분류를 하나 고른다: {beyond}. note 가 null 이면 null\n"
             '- 백테스트와 상관없는 말이면 {"mode": null}'
@@ -144,8 +157,9 @@ class Recommender:
             amount=self._amount(data.get("amount")),
             note=note,
             beyond=_beyond(data.get("beyond")) if note else None,
+            options=_options(data.get("options")),
         )
-        if mode is None and not (found.symbols or found.start or found.end or found.amount):
+        if mode is None and not (found.symbols or found.start or found.end or found.amount or found.options):
             return None
         return found
 
@@ -180,6 +194,33 @@ def _beyond(value: object) -> str:
     return value if isinstance(value, str) and value in BEYOND else "OTHER"
 
 
+def _options(value: object) -> tuple[tuple[str, float], ...]:
+    """아는 전략 칸 가운데 엔진 범위 안의 값만(단기 · 장기 창은 짝이 맞을 때만)"""
+    if not isinstance(value, dict):
+        return ()
+
+    def window(x: object) -> TypeGuard[int]:
+        return isinstance(x, int) and not isinstance(x, bool) and MIN_WINDOW <= x <= MAX_WINDOW
+
+    def number(x: object) -> TypeGuard[int | float]:
+        return isinstance(x, (int, float)) and not isinstance(x, bool)
+
+    result: list[tuple[str, float]] = []
+    short, long = value.get("shortWindow"), value.get("longWindow")
+    if window(short) and window(long) and short < long:
+        result += [("shortWindow", short), ("longWindow", long)]
+    if window(value.get("bandWindow")):
+        result.append(("bandWindow", value["bandWindow"]))
+    for name in ("stopLossRate", "dropPercentage"):
+        x = value.get(name)
+        if number(x) and 0 < x < 1:
+            result.append((name, float(x)))
+    take = value.get("takeProfitRate")
+    if number(take) and 0 < take <= MAX_TAKE_PROFIT:
+        result.append(("takeProfitRate", float(take)))
+    return tuple(result)
+
+
 def _merge(dialog: RecommendDialog, found: Recommendation) -> RecommendDialog:
     """이번 말에 나온 값만 덮음(여러 종목 모드는 종목을 더하고, 한 종목 모드는 첫 종목으로 바꿈)"""
     mode = found.mode or dialog.mode
@@ -200,6 +241,7 @@ def _merge(dialog: RecommendDialog, found: Recommendation) -> RecommendDialog:
         amount=found.amount or dialog.amount,
         note=found.note or dialog.note,
         beyond=found.beyond or dialog.beyond,
+        options=tuple({**dict(dialog.options), **dict(found.options)}.items()),
     )
 
 
@@ -255,8 +297,9 @@ class RecommendService:
             await self._dialogs.save(merged)
             raise QuotaExceeded(user_id)
         symbols = merged.symbols if mode in MULTI_SYMBOL_MODES else merged.symbols[:1]
+        options = tuple((key, number) for key, number in merged.options if key in OPTION_KEYS.get(mode, ()))
         recommendation = Recommendation(mode=mode, symbols=symbols, start=merged.start, end=merged.end,
-                                        amount=merged.amount, note=merged.note, beyond=merged.beyond)
+                                        amount=merged.amount, note=merged.note, beyond=merged.beyond, options=options)
         await self._dialogs.delete(merged)
         await self._record(mode, merged.beyond)
         return await self._step(merged, recommendation=recommendation, tokens=tokens)
