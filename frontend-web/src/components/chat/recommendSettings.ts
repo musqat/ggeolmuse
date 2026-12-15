@@ -54,7 +54,7 @@ const requestOf = (mode: BacktestHistoryMode, rec: RecommendResponse) => {
     return { ...base, allocation: 'WEIGHT', totalAmount: amount, assets };
   }
   if (mode === 'SYMBOL_COMPARISON') return { ...base, symbols: rec.symbols, investmentAmount: amount };
-  return { ...base, symbol: rec.symbols[0], [AMOUNT_KEYS[mode] ?? 'investmentAmount']: amount };
+  return { ...base, symbol: rec.symbols[0], [AMOUNT_KEYS[mode] ?? 'investmentAmount']: amount, ...rec.options };
 };
 
 // 빈 글 · 빈 목록 칸을 빼서 화면 기본값이 남게(목록 안은 그대로)
