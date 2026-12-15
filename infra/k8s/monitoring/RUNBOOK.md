@@ -36,6 +36,14 @@ kafka-exporter 가 본 브로커 수가 0 이거나 지표가 10분 넘게 없�
 
 `OOMKilled` 면 힙 · 컨테이너 한도, 아니면 직전 로그의 예외를 본다.
 
+### CronJobStale
+
+정기 작업의 마지막 성공이 주기보다 오래됐고 1시간 이어진다. 월간 백업(db-backup)은 35일, 평일 아침 확인(morning-check)은 주말을 넣어 4일이
+기준이다.
+
+`kubectl get cronjob` 의 마지막 실행 · 정지 여부와 `kubectl get jobs` 의 실패 Job 로그를 본다. 백업이면 덤프 컨테이너가 덤프 목차를 못 읽어 멈췄는지
+(`pg_restore -l` 실패), S3 올리기 권한이 바뀌었는지 본다. 고친 뒤 `kubectl create job --from=cronjob/<이름> <이름>-manual` 로 한 번 돌린다.
+
 ## 자원
 
 ### HighCpuUsage

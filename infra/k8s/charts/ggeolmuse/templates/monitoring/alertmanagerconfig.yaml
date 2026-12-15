@@ -65,7 +65,7 @@ spec:
             *{{ `{{ .Labels.alertname }}` }}* ({{ `{{ .Labels.severity }}` }})
             {{ `{{ .Annotations.summary }}` }}
             {{ `{{ .Annotations.description }}` }}
-            {{ `{{ if .Annotations.runbook_url }}<{{ .Annotations.runbook_url }}|대응 문서>{{ end }}` }}
+            {{ `{{ if .Annotations.runbook_url }}<{{ .Annotations.runbook_url }}|대응 문서>{{ end }}{{ if .Annotations.dashboard_url }} · <{{ .Annotations.dashboard_url }}|대시보드>{{ end }}` }}
             {{ `{{ end }}` }}
       {{- if .Values.monitoring.heartbeat.enabled }}
       # 울릴 때만 문자
@@ -87,6 +87,6 @@ spec:
             {{ `{{ range .Alerts }}` }}
             *{{ `{{ .Labels.alertname }}` }}*
             {{ `{{ .Annotations.summary }}` }}
-            {{ `{{ if .Annotations.runbook_url }}<{{ .Annotations.runbook_url }}|대응 문서>{{ end }}` }}
+            {{ `{{ if .Annotations.runbook_url }}<{{ .Annotations.runbook_url }}|대응 문서>{{ end }}{{ if .Annotations.dashboard_url }} · <{{ .Annotations.dashboard_url }}|대시보드>{{ end }}` }}
             {{ `{{ end }}` }}
 {{- end }}

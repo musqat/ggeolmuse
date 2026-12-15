@@ -15,12 +15,14 @@ groups:
         annotations:
           summary: "다운"
           runbook_url: "https://example.test/RUNBOOK.md#servicedown"
+          dashboard_url: "https://grafana.example.test/d/ggeolmuse-services"
       - record: slo:errors:ratio_rate5m
         expr: vector(0)
       - alert: TradeBuysPending
         expr: vector(1)
         annotations:
           runbook_url: "https://example.test/RUNBOOK.md#tradebuyspending"
+          dashboard_url: "https://grafana.example.test/d/ggeolmuse-business"
 `
 
 const tests = `
@@ -58,6 +60,10 @@ func TestProblems(t *testing.T) {
 			strings.Replace(tests, "        alertname: TradeBuysPending\n        exp_alerts:\n          - exp_labels:\n              severity: warning\n",
 				"        alertname: TradeBuysPending\n        exp_alerts: []\n", 1),
 			[]string{"TradeBuysPending: 울리는 promtool 테스트 없음"}, 2},
+		{"알림마다 대시보드 주소(/d/대시보드)",
+			strings.Replace(strings.Replace(rules, "          dashboard_url: \"https://grafana.example.test/d/ggeolmuse-services\"\n", "", 1),
+				"/d/ggeolmuse-business", "/explore", 1), tests,
+			[]string{"ServiceDown: dashboard_url 없음", "TradeBuysPending: dashboard_url 이 대시보드(/d/) 주소가 아님(https://grafana.example.test/explore)"}, 2},
 		{"기록 규칙은 보지 않음",
 			strings.Replace(rules, "expr: vector(0)", "expr: vector(0)\n        labels:\n          team: none", 1), tests, nil, 2},
 	}

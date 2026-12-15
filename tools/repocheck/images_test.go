@@ -112,3 +112,9 @@ func TestChartDoesNotPassUnreadUserEnv(t *testing.T) {
 		}
 	}
 }
+
+// 월간 백업은 덤프마다 목차를 읽어 보고 테이블이 없으면 올리기 전에 멈춤
+func TestDbBackupReadsEachDumpBeforeUpload(t *testing.T) {
+	backup := readRepoFile(t, "infra/k8s/charts/ggeolmuse/templates/infrastructure/db-backup.yaml")
+	mustContain(t, "db-backup.yaml", backup, `pg_restore -l "$file"`, `grep -c ' TABLE '`)
+}
