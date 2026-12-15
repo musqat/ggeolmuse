@@ -7,6 +7,7 @@ import com.muscat.backtest.common.exception.BacktestException;
 import com.muscat.backtest.common.logging.BacktestLogger;
 import com.muscat.backtest.common.util.FxRates;
 import com.muscat.backtest.common.util.PriceLookup;
+import com.muscat.backtest.domain.calculation.BenchmarkCalculator;
 import com.muscat.backtest.domain.calculation.TradeStatsCalculator;
 import com.muscat.backtest.domain.dto.request.RequestOptions;
 import com.muscat.backtest.domain.dto.request.SignalStrategyRequest;
@@ -165,6 +166,8 @@ abstract class SignalStrategy<R extends RequestOptions & SignalStrategyRequest> 
       response.setSignalChart(signal.chart(signalSymbol, request.getStartDate()));
       response.setExecutionTiming(request.getExecutionTiming());
       response.setTradeStats(TradeStatsCalculator.of(finalized.transactions(), request.getStartDate(), actualEndDate));
+      response.setBenchmark(BenchmarkCalculator.of(trades.priceMap(), finalized.transactions(), request.getStartDate(),
+        actualEndDate, finalized.performance().metricsUsd()));
       return response;
 
     } finally {

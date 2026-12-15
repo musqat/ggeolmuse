@@ -29,6 +29,8 @@ public final class PerformanceCalculator {
   private static final double ROUNDS_TO_ZERO = 0.00005;
   // 요청 시작 뒤 첫 거래일을 찾는 일수
   private static final int FIRST_TRADE_DAYS = 7;
+  // 롤링 수익률 창 길이(년)
+  private static final int[] ROLLING_YEARS = {1, 3, 5};
 
   private PerformanceCalculator() {
   }
@@ -67,7 +69,8 @@ public final class PerformanceCalculator {
       longestDrawdownDays(dates, index),
       months,
       worst(months),
-      worst(years));
+      worst(years),
+      rollingReturns(dates, index));
   }
 
   // 지수의 날마다 전고점 대비 낙폭(%)
@@ -175,6 +178,43 @@ public final class PerformanceCalculator {
       previous = entry.getValue();
     }
     return result;
+  }
+
+  // 창 길이마다 끝날 지수 ÷ 창 길이 전 마지막 지수의 연환산 수익률 분포(창이 하나도 없으면 뺌)
+  static List<PerformanceMetrics.RollingReturn> rollingReturns(List<LocalDate> dates, List<Double> index) {
+    List<PerformanceMetrics.RollingReturn> result = new ArrayList<>();
+    for (int years : ROLLING_YEARS) {
+      List<Double> returns = new ArrayList<>();
+      int start = -1;
+
+      for (int end = 0; end < dates.size(); end++) {
+        LocalDate from = dates.get(end).minusYears(years);
+        while (start + 1 < dates.size() && !dates.get(start + 1).isAfter(from)) {
+          start++;
+        }
+
+        if (start >= 0) {
+          double r = Math.pow(index.get(end) / index.get(start), 1.0 / years) - 1;
+          if (Double.isFinite(r)){
+            returns.add(r);
+          }
+        }
+      }
+      if (!returns.isEmpty()) {
+        result.add(distribution(years, returns));
+      }
+    }
+    return result;
+  }
+
+  // 최저 · 가운데 · 최고 · 수익 난 창 비율
+  private static PerformanceMetrics.RollingReturn distribution(int years, List<Double> returns) {
+    List<Double> sorted = returns.stream().sorted().toList();
+    int n = sorted.size();
+    double median = n % 2 == 1 ? sorted.get(n / 2) : (sorted.get(n / 2 - 1) + sorted.get(n / 2)) / 2;
+    long positive = sorted.stream().filter(r -> r > 0).count();
+    return new PerformanceMetrics.RollingReturn(years, n, percent(sorted.getFirst()), percent(median),
+      percent(sorted.getLast()), percent((double) positive / n));
   }
 
   private static PerformanceMetrics.@Nullable PeriodReturn worst(List<PerformanceMetrics.PeriodReturn> returns) {

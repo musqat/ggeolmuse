@@ -24,6 +24,7 @@ import com.muscat.backtest.domain.dto.market.FxRateDto;
 import com.muscat.backtest.domain.dto.request.DcaStrategyRequest;
 import com.muscat.backtest.domain.dto.request.MaCrossStrategyRequest;
 import com.muscat.backtest.domain.dto.request.PartialTakeProfit;
+import com.muscat.backtest.domain.dto.response.Benchmark;
 import com.muscat.backtest.domain.dto.response.CapitalGainsTax;
 import com.muscat.backtest.domain.dto.response.SignalChart;
 import com.muscat.backtest.domain.dto.response.StrategyResponse;
@@ -318,6 +319,18 @@ class MaCrossStrategyTest {
         .withComparatorForType(Comparator.nullsFirst(BigDecimal::compareTo), BigDecimal.class)
         .isEqualTo(new TradeStats(2, 1, 1, true, 1, 0, new BigDecimal("100"), new BigDecimal("20"), null, null,
           new BigDecimal("3"), new BigDecimal("104.36"), 0, 0));
+    }
+
+    @Test
+    @DisplayName("기준선은 시작일 종가에 사서 평가일까지 든 수익률과 전략이 주식을 든 거래일 비율을 싣는다")
+    void benchmark() {
+      stubMarket(crossing());
+
+      Benchmark benchmark = strategy.execute(request(7).build()).getBenchmark();
+
+      // 8 에서 31, 여덟 거래일 가운데 1 ~ 3일째 · 6 ~ 7일째 보유
+      assertThat(benchmark.totalReturnPercent()).isEqualByComparingTo("287.50");
+      assertThat(benchmark.exposurePercent()).isEqualByComparingTo("62.50");
     }
 
     @Test
