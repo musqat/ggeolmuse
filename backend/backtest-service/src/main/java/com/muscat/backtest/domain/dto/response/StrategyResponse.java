@@ -88,6 +88,9 @@ public class StrategyResponse {
   @Schema(description = "사이클 승률 · 평균 익절 · 손절 · 손익비 · 평균 보유일 (조건부 · 이동평균 교차 · 밴드만, 단순 · 적립식은 null)")
   private TradeStats tradeStats;
 
+  @Schema(description = "그냥 들고 있었다면(보유 수익률 · 낙폭 · 초과 연수익 · 시장 노출, 조건부 · 이동평균 교차 · 밴드만, 다른 전략 · 전략 비교 항목은 null)")
+  private Benchmark benchmark;
+
   // 미매수 회차
   @Schema(description = "미매수 회차(계획된 매수일 · 이유)")
   private List<SkippedRound> skippedRounds;

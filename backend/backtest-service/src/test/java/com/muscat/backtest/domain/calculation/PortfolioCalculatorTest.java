@@ -158,7 +158,7 @@ class PortfolioCalculatorTest {
   void totalsAndTradeStats() {
     DailyValue first = new DailyValue(START, number("10000"), number("10000000"));
     PerformanceMetrics metrics = new PerformanceMetrics(number("7.33"), number("-24.10"), null, null, null, null, null, null, null, null,
-      java.util.List.of(), null, null);
+      java.util.List.of(), null, null, java.util.List.of());
     PortfolioEngine.Result result = soldOne(new StrategyPerformance.Result(List.of(first), metrics, metrics));
 
     PortfolioResponse response = PortfolioCalculator.of(

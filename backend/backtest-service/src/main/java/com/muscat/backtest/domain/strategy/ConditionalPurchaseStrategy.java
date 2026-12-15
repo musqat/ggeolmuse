@@ -9,6 +9,7 @@ import com.muscat.backtest.common.exception.BacktestException;
 import com.muscat.backtest.common.logging.BacktestLogger;
 import com.muscat.backtest.common.util.FxRates;
 import com.muscat.backtest.common.util.PriceLookup;
+import com.muscat.backtest.domain.calculation.BenchmarkCalculator;
 import com.muscat.backtest.domain.calculation.TradeStatsCalculator;
 import com.muscat.backtest.domain.dto.request.ConditionalStrategyRequest;
 import com.muscat.backtest.domain.dto.request.StrategyRequest;
@@ -104,6 +105,8 @@ public class ConditionalPurchaseStrategy implements InvestmentStrategy {
         ? finalized.capitalGainsTax(taxPayer.payments())
         : null);
       response.setTradeStats(TradeStatsCalculator.of(finalized.transactions(), request.getStartDate(), actualEndDate));
+      response.setBenchmark(BenchmarkCalculator.of(purchases.priceMap(), finalized.transactions(), request.getStartDate(),
+        actualEndDate, finalized.performance().metricsUsd()));
       return response;
 
     } finally {

@@ -32,11 +32,13 @@ public record PerformanceMetrics(
   @Schema(description = "가장 나빴던 달")
   PeriodReturn worstMonth,
   @Schema(description = "가장 나빴던 해(첫 해 · 마지막 해는 있는 날까지)")
-  PeriodReturn worstYear
+  PeriodReturn worstYear,
+  @Schema(description = "1 · 3 · 5년 롤링 수익률 분포(창이 하나도 없는 길이는 뺌)")
+  List<RollingReturn> rollingReturns
 ) {
 
   public static PerformanceMetrics empty() {
-    return new PerformanceMetrics(null, null, null, null, null, null, null, null, null, null, List.of(), null, null);
+    return new PerformanceMetrics(null, null, null, null, null, null, null, null, null, null, List.of(), null, null, List.of());
   }
 
   @Schema(description = "기간 수익률")
@@ -45,6 +47,23 @@ public record PerformanceMetrics(
     String period,
     @Schema(description = "수익률(%)", example = "-4.27")
     BigDecimal returnPercent
+  ) {
+  }
+
+  @Schema(description = "같은 길이 창을 하루씩 밀며 잰 연환산 수익률의 분포")
+  public record RollingReturn(
+    @Schema(description = "창 길이(년)", example = "3")
+    int years,
+    @Schema(description = "창 수(창 끝 거래일 수)", example = "512")
+    int windows,
+    @Schema(description = "가장 나쁜 창(%)", example = "-8.12")
+    BigDecimal worst,
+    @Schema(description = "가운데 창(%)", example = "11.40")
+    BigDecimal median,
+    @Schema(description = "가장 좋은 창(%)", example = "27.95")
+    BigDecimal best,
+    @Schema(description = "수익이 난 창 비율(%)", example = "88.28")
+    BigDecimal positivePercent
   ) {
   }
 }

@@ -291,4 +291,46 @@ class PerformanceCalculatorTest {
     assertThat(metrics.worstMonth()).isEqualTo(new PerformanceMetrics.PeriodReturn("2025-01", new java.math.BigDecimal("-10.00")));
     assertThat(metrics.worstYear()).isEqualTo(new PerformanceMetrics.PeriodReturn("2025", new java.math.BigDecimal("-10.00")));
   }
+
+  @Test
+  @DisplayName("1년 롤링은 창 끝날마다 1년 전 마지막 점 대비 수익률을 모아 최저 · 가운데 · 최고 · 수익 난 비율을 낸다")
+  void rollingOneYear() {
+    List<LocalDate> dates = List.of(LocalDate.of(2020, 1, 1), LocalDate.of(2020, 7, 1), LocalDate.of(2021, 1, 1),
+      LocalDate.of(2021, 7, 1), LocalDate.of(2022, 1, 3));
+    List<Double> index = List.of(1.0, 1.2, 1.1, 0.9, 1.21);
+
+    List<PerformanceMetrics.RollingReturn> rolling = PerformanceCalculator.rollingReturns(dates, index);
+
+    // 창 셋: 1.1 ÷ 1.0, 0.9 ÷ 1.2, 1.21 ÷ 1.1
+    assertThat(rolling).hasSize(1);
+    PerformanceMetrics.RollingReturn oneYear = rolling.getFirst();
+    assertThat(oneYear.years()).isEqualTo(1);
+    assertThat(oneYear.windows()).isEqualTo(3);
+    assertThat(oneYear.worst()).isEqualByComparingTo("-25.00");
+    assertThat(oneYear.median()).isEqualByComparingTo("10.00");
+    assertThat(oneYear.best()).isEqualByComparingTo("10.00");
+    assertThat(oneYear.positivePercent()).isEqualByComparingTo("66.67");
+  }
+
+  @Test
+  @DisplayName("3년 창은 연환산하고, 창이 하나도 없는 길이는 뺀다")
+  void rollingAnnualized() {
+    List<LocalDate> dates = List.of(LocalDate.of(2020, 1, 1), LocalDate.of(2023, 1, 1));
+    List<Double> index = List.of(1.0, 1.331);
+
+    List<PerformanceMetrics.RollingReturn> rolling = PerformanceCalculator.rollingReturns(dates, index);
+
+    assertThat(rolling).extracting(PerformanceMetrics.RollingReturn::years).containsExactly(1, 3);
+    assertThat(rolling.get(1).median()).isEqualByComparingTo("10.00");
+  }
+
+  @Test
+  @DisplayName("창 수가 짝수면 가운데 두 창의 평균")
+  void rollingEvenMedian() {
+    List<LocalDate> dates = List.of(LocalDate.of(2020, 1, 1), LocalDate.of(2020, 6, 1), LocalDate.of(2021, 1, 1),
+      LocalDate.of(2021, 6, 1));
+    List<Double> index = List.of(1.0, 1.0, 1.1, 1.3);
+
+    assertThat(PerformanceCalculator.rollingReturns(dates, index).getFirst().median()).isEqualByComparingTo("20.00");
+  }
 }
