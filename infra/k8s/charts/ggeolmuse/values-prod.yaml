@@ -241,7 +241,7 @@ services:
   backtestService:
     replicaCount: 2
     image:
-      tag: "3.1.7"
+      tag: "600ed87"
     env:
       TZ: "Asia/Seoul"
     probes:
