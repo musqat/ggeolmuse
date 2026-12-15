@@ -1,5 +1,5 @@
 // 램프 부하로 숫자가 깨지는 지점 찾기(실행: k6 run [-e MAX_VUS=100] tests/k6/load.js)
-// 부하 생성기와 대상이 같은 PC 라 절대 수치보다 같은 조건의 전후 비교만 봄
+// 절대 수치는 부하 생성기 · 구성마다 달라 같은 조건의 전후 비교만 봄
 import http from 'k6/http';
 import { check, group } from 'k6';
 import { Trend, Rate, Counter } from 'k6/metrics';
@@ -11,10 +11,16 @@ const MAX_VUS = Number(__ENV.MAX_VUS || 50);
 // -e ONLY=symbols|stocks|price|ohlc 면 그 그룹만 돌려 경로 하나의 상한을 잼(혼합 run 의 병목 경로를 가를 때)
 const ONLY = __ENV.ONLY || '';
 const wants = (name) => !ONLY || ONLY === name;
-// -e HOST=ggeolmuse.com 이면 Host 헤더를 붙임(같은 VPC 에서 EC2 사설 IP 로 Traefik 에 보낼 때)
+// -e HOST=ggeolmuse.com 이면 Host 헤더를 붙임
 const HOST = __ENV.HOST || '';
+// -e SPREAD_IPS=1 이면 VU 마다 다른 CF-Connecting-IP(게이트웨이 요청 상한이 클라이언트마다라 부하 생성기 한 대가 한 클라이언트로 묶이지 않게)
+const SPREAD_IPS = __ENV.SPREAD_IPS === '1';
+const headers = () => Object.assign(
+  HOST ? { Host: HOST } : {},
+  SPREAD_IPS ? { 'CF-Connecting-IP': `10.77.${Math.floor(__VU / 250)}.${(__VU % 250) + 1}` } : {},
+);
 // URL 에 종목 · 날짜가 들어도 지표를 경로 이름 하나로 묶는 name 태그
-const params = (endpoint) => ({ tags: { endpoint, name: endpoint }, headers: HOST ? { Host: HOST } : {} });
+const params = (endpoint) => ({ tags: { endpoint, name: endpoint }, headers: headers() });
 
 // 엔드포인트별 측정(전체 p95 하나만 보면 빠른 요청이 느린 요청을 가림)
 const symbolsTrend = new Trend('dur_symbols', true);
