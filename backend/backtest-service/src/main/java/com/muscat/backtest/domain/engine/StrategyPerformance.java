@@ -51,24 +51,22 @@ public final class StrategyPerformance {
       : cashDividends(transactions, dividendHistory, dividendTaxRate, valuationDate);
 
     List<Point> points = new ArrayList<>();
-    LocalDate previous = null;
+    Sweep sweep = new Sweep(transactions, cashDividends);
     for (OHLCPriceDto candle : priceMap.values().stream()
       .filter(c -> !c.date().isBefore(start) && c.date().isBefore(valuationDate))
       .filter(PriceLookup::isUsable)
       .sorted(Comparator.comparing(OHLCPriceDto::date))
       .toList()) {
       LocalDate date = candle.date();
-      BigDecimal rawUsd = PriceLookup.effectiveClose(candle)
-        .multiply(sharesOn(transactions, date)).add(cashOn(cashDividends, date)).add(tradeCashOn(transactions, date));
+      BigDecimal deposit = sweep.advanceTo(date);
+      BigDecimal rawUsd = PriceLookup.effectiveClose(candle).multiply(sweep.shares()).add(sweep.cash());
       BigDecimal valueUsd = Amounts.roundUsd(rawUsd);
       BigDecimal fxRate = fxOn.apply(date);
-      points.add(new Point(new DailyValue(date, valueUsd, DailyValue.toKrw(valueUsd, fxRate)), rawUsd,
-        depositUsd(transactions, previous, date), fxRate));
-      previous = date;
+      points.add(new Point(new DailyValue(date, valueUsd, DailyValue.toKrw(valueUsd, fxRate)), rawUsd, deposit, fxRate));
     }
     BigDecimal lastRawUsd = totalAssetKrw.divide(currentFxRate, MathContext.DECIMAL64);
     DailyValue last = new DailyValue(valuationDate, lastRawUsd.setScale(2, RoundingMode.HALF_UP), totalAssetKrw);
-    points.add(new Point(last, lastRawUsd, depositUsd(transactions, previous, valuationDate), currentFxRate));
+    points.add(new Point(last, lastRawUsd, sweep.advanceTo(valuationDate), currentFxRate));
 
     // 원화 지수의 기준은 첫 매수 환율
     BigDecimal firstFx = transactions.stream()
@@ -114,35 +112,46 @@ public final class StrategyPerformance {
     return index;
   }
 
-  // 받은 날짜 종가 기준 보유 주식 수(당일 산 것 포함)
-  private static BigDecimal sharesOn(List<StrategyTransaction> transactions, LocalDate date) {
-    return transactions.stream()
-      .filter(tx -> !tx.tradedOn().isAfter(date))
-      .map(StrategyTransaction::getShares)
-      .reduce(BigDecimal.ZERO, BigDecimal::add);
-  }
+  // 날짜를 앞으로만 옮기며 그날까지 보유 주식 수 · 현금(매매 · 배당)과 앞 날짜 뒤 입금을 한 번씩만 더하는 누적기
+  private static final class Sweep {
+    private final List<StrategyTransaction> trades;
+    private final List<CashDividend> dividends;
+    private int nextTrade;
+    private int nextDividend;
+    private BigDecimal shares = BigDecimal.ZERO;
+    private BigDecimal cash = BigDecimal.ZERO;
 
-  // 받은 날짜까지 매도로 받고 매수에 쓰고 남은 현금(USD)
-  private static BigDecimal tradeCashOn(List<StrategyTransaction> transactions, LocalDate date) {
-    return transactions.stream()
-      .filter(tx -> !tx.tradedOn().isAfter(date))
-      .map(StrategyTransaction::cashChange)
-      .reduce(BigDecimal.ZERO, BigDecimal::add);
-  }
+    Sweep(List<StrategyTransaction> transactions, List<CashDividend> cashDividends) {
+      this.trades = transactions.stream().sorted(Comparator.comparing(StrategyTransaction::tradedOn)).toList();
+      this.dividends = cashDividends.stream().sorted(Comparator.comparing(CashDividend::exDate)).toList();
+    }
 
-  // (from, to] 에 들어온 입금을 산 날 환율로 바꾼 반올림 전 달러
-  private static BigDecimal depositUsd(List<StrategyTransaction> transactions, LocalDate from, LocalDate to) {
-    return depositsBetween(transactions, from, to).stream()
-      .map(tx -> tx.getAmount().divide(tx.getFxRate(), MathContext.DECIMAL64))
-      .reduce(BigDecimal.ZERO, BigDecimal::add);
-  }
+    // date 까지(당일 포함) 새로 지난 거래 · 배당을 더하고, 그 사이 입금을 산 날 환율로 바꾼 반올림 전 달러
+    BigDecimal advanceTo(LocalDate date) {
+      BigDecimal deposit = BigDecimal.ZERO;
+      while (nextTrade < trades.size() && !trades.get(nextTrade).tradedOn().isAfter(date)) {
+        StrategyTransaction tx = trades.get(nextTrade);
+        shares = shares.add(tx.getShares());
+        cash = cash.add(tx.cashChange());
+        if (Decimals.isPositive(tx.getAmount())) {
+          deposit = deposit.add(tx.getAmount().divide(tx.getFxRate(), MathContext.DECIMAL64));
+        }
+        nextTrade++;
+      }
+      while (nextDividend < dividends.size() && !dividends.get(nextDividend).exDate().isAfter(date)) {
+        cash = cash.add(dividends.get(nextDividend).amountUsd());
+        nextDividend++;
+      }
+      return deposit;
+    }
 
-  private static List<StrategyTransaction> depositsBetween(List<StrategyTransaction> transactions,
-                                                           LocalDate from, LocalDate to) {
-    return transactions.stream()
-      .filter(tx -> Decimals.isPositive(tx.getAmount()))
-      .filter(tx -> (from == null || tx.tradedOn().isAfter(from)) && !tx.tradedOn().isAfter(to))
-      .toList();
+    BigDecimal shares() {
+      return shares;
+    }
+
+    BigDecimal cash() {
+      return cash;
+    }
   }
 
   // 배당락일과 세후 현금 배당(USD)
@@ -171,12 +180,5 @@ public final class StrategyPerformance {
       result.add(new CashDividend(exDate, afterTax));
     }
     return result;
-  }
-
-  private static BigDecimal cashOn(List<CashDividend> cashDividends, LocalDate date) {
-    return cashDividends.stream()
-      .filter(d -> !d.exDate().isAfter(date))
-      .map(CashDividend::amountUsd)
-      .reduce(BigDecimal.ZERO, BigDecimal::add);
   }
 }
