@@ -56,7 +56,7 @@ AWS RDS PostgreSQL(Single-AZ) · Secrets Manager · S3(월간 덤프)
 
 - 시크릿 — Secrets Manager → External Secrets, 파드마다 자기 키만 `/etc/secrets` 파일로
 - 노드 IAM — 파드의 인스턴스 메타데이터 차단(External Secrets · kube-system · DB 백업만 예외)
-- DB 백업 — 월 1회 CronJob `db-backup`, 덤프 확인 뒤 S3(RDS 자동 백업과 별도 사본)
+- DB 백업 — 월 1회 CronJob `db-backup`, 덤프 확인 뒤 S3(RDS 자동 백업과 별도 사본), 마지막 성공이 35일을 넘으면 알림
 
 <br>
 

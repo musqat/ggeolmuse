@@ -896,3 +896,30 @@ tests:
       - eval_time: 15m
         alertname: KafkaBrokerDown
         exp_alerts: []
+
+  # 정기 작업 마지막 성공이 오래됨(월간 백업 35일 · 평일 아침 확인 4일 넘으면, 값은 0 시각 기준 마지막 성공 시각)
+  - interval: 1m
+    input_series:
+      # 백업은 37일 전, 아침 확인은 3일 전에 성공
+      - series: 'kube_cronjob_status_last_successful_time{job="kube-state-metrics", namespace="default", cronjob="db-backup"}'
+        values: '-3196800x120'
+      - series: 'kube_cronjob_status_last_successful_time{job="kube-state-metrics", namespace="default", cronjob="morning-check"}'
+        values: '-259200x120'
+    alert_rule_test:
+      - eval_time: 30m
+        alertname: CronJobStale
+        exp_alerts: []
+      - eval_time: 61m
+        alertname: CronJobStale
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              category: availability
+              job: kube-state-metrics
+              namespace: default
+              cronjob: db-backup
+            exp_annotations:
+              summary: "정기 작업 db-backup 이 오래 성공하지 못함"
+              description: "마지막 성공 뒤 37d 1h 1m 0s"
+              runbook_url: "https://github.com/musqat/ggeolmuse/blob/master/infra/k8s/monitoring/RUNBOOK.md#cronjobstale"
+              dashboard_url: "https://grafana.ggeolmuse.com/d/ggeolmuse-services"
