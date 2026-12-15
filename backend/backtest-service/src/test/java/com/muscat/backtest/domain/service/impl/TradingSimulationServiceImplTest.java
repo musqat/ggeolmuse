@@ -17,6 +17,7 @@ import com.muscat.backtest.common.enums.response.BacktestResponse;
 import com.muscat.backtest.common.enums.type.BacktestType;
 import com.muscat.backtest.common.enums.type.PeriodEnd;
 import com.muscat.backtest.common.exception.BacktestException;
+import com.muscat.backtest.common.logging.BacktestLogger;
 import com.muscat.backtest.domain.dto.market.DividendDto;
 import com.muscat.backtest.domain.dto.market.FxRateDto;
 import com.muscat.backtest.domain.dto.request.SimulationRequest;
@@ -50,6 +51,7 @@ import org.junit.jupiter.params.provider.CsvSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.slf4j.MDC;
 
 @ExtendWith(MockitoExtension.class)
 @DisplayName("TradingSimulationService 단위 테스트")
@@ -176,6 +178,25 @@ class TradingSimulationServiceImplTest {
         .isEqualTo(BacktestResponse.INDEX_NOT_TRADABLE);
       verify(marketDataPort, never()).getOHLCPriceRange(anyString(), anyString(), anyString());
       verify(backtestHistoryRecorder, never()).saveBacktestHistory(any(), any(), any());
+    }
+
+    @Test
+    @DisplayName("실패로 끝나도 사용자 · 작업 · 종목 로그 컨텍스트는 남지 않고 추적 ID 는 남는다")
+    void runSimulation_Failure_ClearsLogContext() {
+      testSimulationRequest.setSymbol("^GSPC");
+      MDC.put("traceId", "trace-1");
+
+      try {
+        assertThatThrownBy(() -> tradingSimulationService.runSimulation(testSimulationRequest))
+          .isInstanceOf(BacktestException.class);
+
+        assertThat(MDC.get(BacktestLogger.USER_ID)).isNull();
+        assertThat(MDC.get(BacktestLogger.OPERATION)).isNull();
+        assertThat(MDC.get(BacktestLogger.SYMBOL)).isNull();
+        assertThat(MDC.get("traceId")).isEqualTo("trace-1");
+      } finally {
+        MDC.clear();
+      }
     }
 
     @Test

@@ -73,7 +73,7 @@ public class TradingSimulationServiceImpl implements TradingSimulationService {
 
       return response;
     } finally {
-      BacktestLogger.remove("operation");
+      BacktestLogger.clearContext();
     }
   }
 

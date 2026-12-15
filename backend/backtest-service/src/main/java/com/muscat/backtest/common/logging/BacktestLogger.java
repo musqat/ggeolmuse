@@ -10,6 +10,7 @@ public final class BacktestLogger {
 
   public static final String USER_ID = "userId";
   public static final String OPERATION = "operation";
+  public static final String SYMBOL = "symbol";
 
   // 사용자 ID를 MDC에 설정
   private static void setUserId(String userId) {
@@ -30,7 +31,7 @@ public final class BacktestLogger {
     setUserId(userId);
     setOperation(operation);
     if (symbol != null) {
-      MDC.put("symbol", symbol);
+      MDC.put(SYMBOL, symbol);
     }
   }
 
@@ -39,18 +40,15 @@ public final class BacktestLogger {
     setUserId(userId);
     setOperation("STRATEGY_" + strategyType);
     if (symbol != null) {
-      MDC.put("symbol", symbol);
+      MDC.put(SYMBOL, symbol);
     }
   }
 
-  // 특정 키만 제거
-  public static void remove(String key) {
-    MDC.remove(key);
-  }
-
-  // 모든 MDC 컨텍스트 정리
-  public static void clear() {
-    MDC.clear();
+  // 이 유틸리티가 넣은 키만 제거(추적 ID 등 다른 키는 유지)
+  public static void clearContext() {
+    MDC.remove(USER_ID);
+    MDC.remove(OPERATION);
+    MDC.remove(SYMBOL);
   }
 
 }

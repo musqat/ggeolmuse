@@ -97,7 +97,7 @@ public class DCAStrategy implements InvestmentStrategy {
       return response;
 
     } finally {
-      BacktestLogger.remove("operation");
+      BacktestLogger.clearContext();
     }
   }
 
