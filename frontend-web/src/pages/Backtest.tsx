@@ -15,6 +15,7 @@ import { useMaBandMode } from "@components/backtest/modes/maBand/useMaBandMode";
 import { usePortfolioMode } from "@components/backtest/modes/portfolio/usePortfolioMode";
 import { useSymbolComparisonMode } from "@components/backtest/modes/symbolComparison/useSymbolComparisonMode";
 import { useStrategyComparisonMode } from "@components/backtest/modes/strategyComparison/useStrategyComparisonMode";
+import type { RunSource } from "@components/backtest/modes/types";
 import { usePeriod } from "@components/backtest/settings/period";
 import { ModePicker } from "@components/backtest/settings/ModePicker";
 import { MODE_IDS } from "@components/backtest/settings/modeGroups";
@@ -175,12 +176,15 @@ const Backtest: React.FC = () => {
   // 기록 화면 · AI 추천 · 포트폴리오 · 차트에서 넘긴 설정은 한 번만 채우고 주소의 상태를 비움(새로고침해도 다시 채우지 않음, 열린 화면에도 채움)
   const location = useLocation();
   const navigate = useNavigate();
+  // 넘겨받은 설정의 출처(다음 실행 한 번만 요청에 실음)
+  const pendingSource = useRef<RunSource | undefined>(undefined);
   useEffect(() => {
     const state = location.state as { settings?: unknown; from?: string } | null;
     const incoming = parseSnapshot(JSON.stringify(state?.settings ?? null));
     if (!incoming) return;
     const before = snapshot();
     apply(incoming);
+    pendingSource.current = state?.from === "recommend" ? "recommend" : undefined;
     offerUndo(INCOMING_LABEL[state?.from ?? ""] ?? "기록의 설정을 불러옴", before);
     navigate(location.pathname, { replace: true, state: null });
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -209,7 +213,9 @@ const Backtest: React.FC = () => {
       return;
     }
     saveLastSettings(snapshot());
-    await runner.run(prepared, { symbol, start: period.start, end: period.end });
+    const source = pendingSource.current;
+    pendingSource.current = undefined;
+    await runner.run(prepared, { symbol, start: period.start, end: period.end }, source);
   };
 
   // 모드를 바꾸면 이전 결과 · 오류를 지움

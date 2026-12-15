@@ -225,4 +225,56 @@ describe('BacktestHistoryPanel', () => {
     await userEvent.click(buttons[0])
     expect(onLoadSettings).toHaveBeenCalledWith(expect.objectContaining({ mode: 'ma-cross', symbol: 'AAPL' }))
   })
+
+  describe('결과 열 · 정렬 · 비교', () => {
+    const record = (id: number, createdAt: string, extra: object) => ({
+      id,
+      userId: 'u',
+      backtestType: 'STRATEGY_SIMULATION' as const,
+      backtestMode: 'MA_CROSS' as const,
+      requestParams: JSON.stringify({ symbol: 'QQQ', shortWindow: id * 10, longWindow: 60 }),
+      fxRateMode: 'auto' as const,
+      createdAt,
+      ...extra,
+    })
+    const data = [
+      record(1, '2026-12-01T09:00:00', { totalReturnPercent: 12.5, mdd: -30.1, source: 'recommend' }),
+      record(2, '2026-12-02T09:00:00', { totalReturnPercent: 40, mdd: -8 }),
+      record(3, '2026-12-03T09:00:00', {}),
+    ]
+    const bodyRows = () => screen.getAllByRole('row').slice(1)
+
+    it('수익률 · MDD 열을 보이고 옛 기록은 빈 표시, AI 추천에서 온 기록은 표시를 단다', () => {
+      renderPanel({ historyData: data, historyTotalPages: 1 })
+
+      const rows = bodyRows()
+      expect(rows[0]).toHaveTextContent('--')
+      expect(rows[2]).toHaveTextContent('+12.50%')
+      expect(rows[2]).toHaveTextContent('-30.10%')
+      expect(rows[2]).toHaveTextContent('AI 추천')
+    })
+
+    it('수익률 높은 순으로 바꾸면 값이 없는 기록이 끝으로 간다', async () => {
+      renderPanel({ historyData: data, historyTotalPages: 1 })
+
+      await userEvent.selectOptions(screen.getByLabelText('정렬'), 'return')
+
+      const rows = bodyRows()
+      expect(rows[0]).toHaveTextContent('+40.00%')
+      expect(rows[1]).toHaveTextContent('+12.50%')
+    })
+
+    it('두 기록을 고르면 결과와 다른 설정 칸을 나란히 보이고, 셋째는 고를 수 없다', async () => {
+      renderPanel({ historyData: data, historyTotalPages: 1 })
+      const boxes = screen.getAllByRole('checkbox')
+
+      await userEvent.click(boxes[2])
+      await userEvent.click(boxes[1])
+
+      const compare = screen.getByRole('region', { name: '두 기록 비교' })
+      expect(compare).toHaveTextContent('shortWindow1020')
+      expect(compare).toHaveTextContent('총 수익률+12.50%+40.00%')
+      expect(boxes[0]).toBeDisabled()
+    })
+  })
 })

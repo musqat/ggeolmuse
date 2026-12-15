@@ -4,7 +4,7 @@ import { StrategyComparisonForm } from '../../forms/StrategyComparisonForm';
 import { StrategyComparisonResult } from '../../results/StrategyComparisonResult';
 import { COMPARISON_STRATEGIES, MAX_COMPARISON_STRATEGIES, strategyByType } from '../../comparison/catalog';
 import type { ComparisonStrategyType } from '../../comparison/types';
-import type { ModeController, SharedModeProps } from '../types';
+import { type ModeController, type SharedModeProps, withSource } from '../types';
 import { commonFields } from '../commonFields';
 import { buildStrategyComparisonRequest, type StrategyChip } from './request';
 import { hasSellRates } from '../../shared/sellRates';
@@ -191,8 +191,8 @@ export const useStrategyComparisonMode = (shared: SharedModeProps): ModeControll
       if ('error' in built) return built;
       const { request } = built;
       return {
-        execute: async () => ({
-          ...(await backtestApi.compareStrategies(request)).data,
+        execute: async (source) => ({
+          ...(await backtestApi.compareStrategies(withSource(request, source))).data,
           mode: 'compare-strategies' as const,
         }),
         mode: 'compare-strategies',

@@ -17,9 +17,16 @@ export interface RunContext {
 // 검사를 통과한 요청 또는 alert 문구
 export type BuildResult<T> = { request: T } | { error: string };
 
+// 설정을 가져온 곳(기록의 출처 칸)
+export type RunSource = 'recommend';
+
+// 요청에 출처를 실음(없으면 그대로)
+export const withSource = <T extends object>(request: T, source?: RunSource): T =>
+  source ? { ...request, source } : request;
+
 export interface PreparedRun {
-  // API 호출 + mode 태그
-  execute: () => Promise<BacktestResult>;
+  // API 호출 + mode 태그(출처를 받으면 요청에 실음)
+  execute: (source?: RunSource) => Promise<BacktestResult>;
   // 로컬 기록에 남기는 모드
   mode: RunMode;
   historyType: BacktestHistoryDto['backtestType'];

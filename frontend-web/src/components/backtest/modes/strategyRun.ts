@@ -1,5 +1,5 @@
 import type { PartialTakeProfitRequest, StrategyResponse, TrailingStopRequest } from '@services/api';
-import type { PreparedRun } from './types';
+import { type PreparedRun, withSource } from './types';
 import type { BandSetting } from '../shared/maBand';
 import type { SellRules } from '../shared/backtestDisplay';
 
@@ -37,8 +37,8 @@ export const strategyRun = <T extends PreparedRun['params']>({
   band,
   sellRules,
 }: StrategyRunInput<T>): PreparedRun => ({
-  execute: async () => ({
-    ...(await call(request)).data,
+  execute: async (source) => ({
+    ...(await call(withSource(request, source))).data,
     mode,
     ...(budget !== undefined && { budget }),
     ...(windows && { windows }),
