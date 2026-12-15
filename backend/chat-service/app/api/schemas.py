@@ -56,6 +56,7 @@ class RecommendResponse(BaseModel):
     end_date: date | None
     amount: float | None  # 원, 적립식 · 조건 매수는 한 번 살 때 금액
     note: str | None  # 지금 모드로 안 되는 부분 한 줄
+    options: dict[str, float] = {}  # 백테스트 요청 이름 그대로의 전략 칸(창 길이 · 손절 · 익절 · 하락률)
     rejected: str | None  # 백테스트 요청 없이 되묻기 상한에 닿으면 안내 문구
     remaining: int
 

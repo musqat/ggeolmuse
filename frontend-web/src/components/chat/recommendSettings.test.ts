@@ -49,6 +49,18 @@ describe('settingsFromRecommendation', () => {
     expect(settings?.modes['compare-strategies']).not.toHaveProperty('chips')
   })
 
+  it('이동평균 교차 · 조건부는 추천의 창 길이 · 손절 · 익절 · 하락률을 요청 칸 그대로 채운다', () => {
+    const cross = settingsFromRecommendation(
+      rec({ mode: 'MA_CROSS', symbols: ['AAPL'], options: { shortWindow: 20, longWindow: 60, stopLossRate: 0.1 } }),
+    )
+    const conditional = settingsFromRecommendation(
+      rec({ mode: 'CONDITIONAL_PURCHASE', symbols: ['AAPL'], options: { dropPercentage: 0.05, takeProfitRate: 0.3 } }),
+    )
+
+    expect(cross?.modes['ma-cross']).toMatchObject({ short: '20', long: '60', stopLoss: '10' })
+    expect(conditional?.modes.conditional).toMatchObject({ percent: '5', takeProfit: '30' })
+  })
+
   it('거절이면 설정이 없다', () => {
     expect(settingsFromRecommendation(rec({ mode: null, rejected: '전략을 말해 주세요' }))).toBeNull()
   })

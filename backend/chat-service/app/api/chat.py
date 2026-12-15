@@ -161,6 +161,7 @@ async def recommend(
         end_date=found.end if found else None,
         amount=found.amount if found else None,
         note=found.note if found else None,
+        options=dict(found.options) if found else {},
         rejected=step.rejected,
         remaining=step.remaining,
     )

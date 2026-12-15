@@ -95,6 +95,7 @@ class RecommendDialog:
     amount: float | None = None
     note: str | None = None
     beyond: str | None = None
+    options: tuple[tuple[str, float], ...] = ()  # 엔진 요청 이름 그대로의 전략 칸
     calls: int = 0
     last_ask: str | None = None
 

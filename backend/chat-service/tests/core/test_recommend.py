@@ -336,3 +336,43 @@ async def test_remaining_lookup_failure_still_gives_recommendation():
     step = await env.reply(start.dialog_id, mode="SIMPLE", symbols=["AAPL"])
 
     assert step.recommendation.mode == "SIMPLE" and step.remaining == 0
+
+
+@pytest.mark.parametrize("options, expected", [
+    ({"shortWindow": 20, "longWindow": 60, "stopLossRate": 0.1}, {"shortWindow": 20, "longWindow": 60, "stopLossRate": 0.1}),
+    ({"shortWindow": 60, "longWindow": 20}, {}),
+    ({"shortWindow": 1, "longWindow": 300}, {}),
+    ({"shortWindow": 20.5, "longWindow": 60}, {}),
+    ({"stopLossRate": 1.0, "takeProfitRate": 0.3, "dropPercentage": 0}, {"takeProfitRate": 0.3}),
+    ({"takeProfitRate": 11, "dropPercentage": 0.05, "leverage": 3}, {"dropPercentage": 0.05}),
+    ("손절 10%", {}),
+])
+async def test_options_keep_only_known_keys_within_engine_bounds(options, expected):
+    recommendation = await _recommend(mode="MA_CROSS", symbols=["AAPL"], options=options)
+
+    assert dict(recommendation.options) == expected
+
+
+async def test_options_are_kept_across_turns_and_filtered_by_final_mode():
+    env = Env()
+    start = await env.service.start("u1", None)
+    await env.reply(start.dialog_id, options={"shortWindow": 20, "longWindow": 60, "stopLossRate": 0.1, "dropPercentage": 0.1})
+    step = await env.reply(start.dialog_id, mode="MA_CROSS", symbols=["AAPL"])
+
+    assert dict(step.recommendation.options) == {"shortWindow": 20, "longWindow": 60, "stopLossRate": 0.1}
+
+
+async def test_options_need_a_mode_that_takes_them():
+    env = Env()
+    start = await env.service.start("u1", None)
+    step = await env.reply(start.dialog_id, mode="SIMPLE", symbols=["AAPL"], options={"stopLossRate": 0.1})
+
+    assert step.recommendation.options == ()
+
+
+async def test_prompt_lists_option_keys():
+    model = _model(mode=None)
+    messages = Recommender(model, today=lambda: TODAY).messages("요청", EMPTY)
+
+    for key in ("shortWindow", "longWindow", "bandWindow", "stopLossRate", "takeProfitRate", "dropPercentage"):
+        assert key in messages[0]["content"]

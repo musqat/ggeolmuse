@@ -50,6 +50,8 @@ export interface RecommendResponse {
   amount: number | null;
   // 지금 모드로 안 되는 부분 한 줄
   note: string | null;
+  // 백테스트 요청 이름 그대로의 전략 칸(이동평균 창 길이 · 손절 · 익절 · 하락률, 비율은 0.1 = 10%)
+  options?: Record<string, number>;
   rejected: string | null;
   remaining: number;
 }
