@@ -55,10 +55,10 @@ func main() {
 	if len(found) > 0 {
 		os.Exit(1)
 	}
-	fmt.Printf("알림 %d개 모두 대응 문서 주소 · 테스트 있음\n", alerts)
+	fmt.Printf("알림 %d개 모두 대응 문서 · 대시보드 주소 · 테스트 있음\n", alerts)
 }
 
-// 규칙 파일 순서대로 알림마다 빠진 대응 문서 주소 · 울리는 테스트와 알림 수
+// 규칙 파일 순서대로 알림마다 빠진 대응 문서 주소 · 대시보드 주소 · 울리는 테스트와 알림 수
 func problems(rulesYAML, testsYAML []byte) ([]string, int, error) {
 	var rf ruleFile
 	if err := yaml.Unmarshal(rulesYAML, &rf); err != nil {
@@ -90,6 +90,12 @@ func problems(rulesYAML, testsYAML []byte) ([]string, int, error) {
 				found = append(found, r.Alert+": runbook_url 없음")
 			} else if !strings.HasSuffix(url, anchor) {
 				found = append(found, fmt.Sprintf("%s: runbook_url 이 %s 로 끝나지 않음(%s)", r.Alert, anchor, url))
+			}
+			dash := r.Annotations["dashboard_url"]
+			if dash == "" {
+				found = append(found, r.Alert+": dashboard_url 없음")
+			} else if !strings.Contains(dash, "/d/") {
+				found = append(found, fmt.Sprintf("%s: dashboard_url 이 대시보드(/d/) 주소가 아님(%s)", r.Alert, dash))
 			}
 			if !fired[r.Alert] {
 				found = append(found, r.Alert+": 울리는 promtool 테스트 없음")
