@@ -263,7 +263,7 @@ services:
   chatService:
     replicaCount: 2
     image:
-      tag: "3.3.8"
+      tag: "6b38977"
     metrics:
       enabled: true
     probes:
@@ -283,7 +283,7 @@ services:
 frontend:
   replicaCount: 2
   image:
-    tag: "3.4.7"
+    tag: "6b38977"
   env:
     apiUrl: https://ggeolmuse.com/api
     keycloakUrl: https://ggeolmuse.com/auth
