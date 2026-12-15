@@ -264,4 +264,65 @@ class StrategyPerformanceTest {
       .shares(new BigDecimal(shares)).amount(new BigDecimal(amountKrw)).fxRate(FX).trigger("월정액")
       .fee(BigDecimal.ZERO).build();
   }
+
+  @Test
+  @DisplayName("긴 기간 · 매수 · 매도 · 현금 배당이 섞여도 날마다 가치가 그날까지 거래를 모두 다시 더한 값과 같다")
+  void dailyValuesMatchFullRecount() {
+    LocalDate start = LocalDate.of(2020, 1, 1);
+    List<OHLCPriceDto> candles = new java.util.ArrayList<>();
+    List<StrategyTransaction> txs = new java.util.ArrayList<>();
+    List<DividendDto> dividends = new java.util.ArrayList<>();
+    for (int day = 0; day < 600; day++) {
+      LocalDate date = start.plusDays(day);
+      candles.add(candle(date, String.valueOf(100 + (day * 37 % 23) - 11)));
+      if (day % 9 == 0) {
+        txs.add(buy(date, "100", "3"));
+      }
+      if (day % 31 == 5) {
+        txs.add(StrategyTransaction.builder().kind(TransactionKind.SELL).date(date).actualDate(date).price(new BigDecimal("100"))
+          .shares(new BigDecimal("-2")).amount(BigDecimal.ZERO).proceeds(new BigDecimal("200")).fxRate(FX).fee(BigDecimal.ZERO)
+          .trigger("매도").build());
+      }
+      if (day % 90 == 45) {
+        dividends.add(new DividendDto("AAPL", date, date.plusDays(14), null, new BigDecimal("0.5"), "USD", "test"));
+      }
+    }
+    LocalDate valuation = start.plusDays(600);
+    Map<LocalDate, OHLCPriceDto> priceMap = prices(candles.toArray(OHLCPriceDto[]::new));
+    DividendHistoryDto history = DividendHistoryDto.of("AAPL", dividends);
+
+    StrategyPerformance.Result result = StrategyPerformance.of(txs, priceMap, FIXED_FX, history, false,
+      new BigDecimal("0.15"), start, valuation, totalKrw("1000"), FX);
+
+    List<DailyValue> days = result.dailyValues().subList(0, result.dailyValues().size() - 1);
+    assertThat(days).hasSize(600);
+    for (DailyValue day : days) {
+      assertThat(day.valueUsd()).as(day.date().toString()).isEqualByComparingTo(recount(txs, priceMap.get(day.date()), history, day.date()));
+    }
+  }
+
+  // 그날까지 거래 · 배당을 처음부터 다시 더한 가치(달러, 둘째 자리)
+  private static BigDecimal recount(List<StrategyTransaction> txs, OHLCPriceDto candle, DividendHistoryDto history, LocalDate date) {
+    BigDecimal shares = BigDecimal.ZERO;
+    BigDecimal cash = BigDecimal.ZERO;
+    for (StrategyTransaction tx : txs) {
+      if (!tx.tradedOn().isAfter(date)) {
+        shares = shares.add(tx.getShares());
+        cash = cash.add(tx.cashChange());
+      }
+    }
+    for (DividendHistoryDto.DividendPayment dividend : history.getDividends()) {
+      if (!dividend.getExDate().isAfter(date)) {
+        BigDecimal held = BigDecimal.ZERO;
+        for (StrategyTransaction tx : txs) {
+          if (com.muscat.backtest.domain.calculation.BacktestCalculations.receivesDividend(tx.tradedOn(), dividend.getExDate())) {
+            held = held.add(tx.getShares());
+          }
+        }
+        cash = cash.add(com.muscat.backtest.domain.calculation.BacktestCalculations.afterDividendTax(
+          dividend.getAmount().multiply(held), new BigDecimal("0.15"), false));
+      }
+    }
+    return candle.closePrice().multiply(shares).add(cash).setScale(2, java.math.RoundingMode.HALF_UP);
+  }
 }
