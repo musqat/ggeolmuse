@@ -45,6 +45,7 @@
         <maven-compiler-plugin.version>3.16.0</maven-compiler-plugin.version>
         <maven-failsafe-plugin.version>3.6.1</maven-failsafe-plugin.version>
         <jacoco-maven-plugin.version>0.8.16</jacoco-maven-plugin.version>
+        <maven-dependency-plugin.version>3.11.0</maven-dependency-plugin.version>
 
         <!-- 모듈 전체 최소 커버리지(모듈 pom 에서 덮어씀) -->
         <jacoco.line.minimum>0.90</jacoco.line.minimum>
@@ -266,6 +267,19 @@
                             </path>
                         </annotationProcessorPaths>
                     </configuration>
+                    <!-- 처리기 경로를 go-offline 이 미리 받게 플러그인 의존성으로도 둠 -->
+                    <dependencies>
+                        <dependency>
+                            <groupId>com.google.errorprone</groupId>
+                            <artifactId>error_prone_core</artifactId>
+                            <version>${error-prone.version}</version>
+                        </dependency>
+                        <dependency>
+                            <groupId>com.uber.nullaway</groupId>
+                            <artifactId>nullaway</artifactId>
+                            <version>${nullaway.version}</version>
+                        </dependency>
+                    </dependencies>
                 </plugin>
 
                 <!-- 통합 테스트(*IT, verify 단계, Docker 필요) -->
@@ -285,6 +299,13 @@
                             </goals>
                         </execution>
                     </executions>
+                </plugin>
+
+                <!-- 이미지 빌드의 go-offline 이 관리 버전(테스트 범위 전이 의존성 포함)까지 미리 받음 -->
+                <plugin>
+                    <groupId>org.apache.maven.plugins</groupId>
+                    <artifactId>maven-dependency-plugin</artifactId>
+                    <version>${maven-dependency-plugin.version}</version>
                 </plugin>
 
                 <!-- 커버리지 보고서 · 최소 커버리지 검사(통합 테스트 뒤 verify 단계) -->
