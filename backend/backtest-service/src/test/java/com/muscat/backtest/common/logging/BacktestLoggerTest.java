@@ -12,7 +12,7 @@ class BacktestLoggerTest {
 
   @AfterEach
   void clear() {
-    BacktestLogger.clear();
+    MDC.clear();
   }
 
   @Test
@@ -22,7 +22,7 @@ class BacktestLoggerTest {
 
     assertThat(MDC.get(BacktestLogger.USER_ID)).isEqualTo("user-1");
     assertThat(MDC.get(BacktestLogger.OPERATION)).isEqualTo("SIMULATION");
-    assertThat(MDC.get("symbol")).isEqualTo("AAPL");
+    assertThat(MDC.get(BacktestLogger.SYMBOL)).isEqualTo("AAPL");
   }
 
   @Test
@@ -32,18 +32,21 @@ class BacktestLoggerTest {
     BacktestLogger.setStrategyContext(null, "DCA", null);
 
     assertThat(MDC.get(BacktestLogger.USER_ID)).isNull();
-    assertThat(MDC.get("symbol")).isNull();
+    assertThat(MDC.get(BacktestLogger.SYMBOL)).isNull();
     assertThat(MDC.get(BacktestLogger.OPERATION)).isEqualTo("STRATEGY_DCA");
   }
 
   @Test
-  @DisplayName("작업만 지우면 사용자는 남는다")
-  void removesOnlyKey() {
+  @DisplayName("컨텍스트를 지우면 사용자 · 작업 · 종목만 빠지고 추적 ID 는 남는다")
+  void clearsOwnKeysOnly() {
+    MDC.put("traceId", "trace-1");
     BacktestLogger.setStrategyContext("user-1", "DCA", "AAPL");
 
-    BacktestLogger.remove(BacktestLogger.OPERATION);
+    BacktestLogger.clearContext();
 
+    assertThat(MDC.get(BacktestLogger.USER_ID)).isNull();
     assertThat(MDC.get(BacktestLogger.OPERATION)).isNull();
-    assertThat(MDC.get(BacktestLogger.USER_ID)).isEqualTo("user-1");
+    assertThat(MDC.get(BacktestLogger.SYMBOL)).isNull();
+    assertThat(MDC.get("traceId")).isEqualTo("trace-1");
   }
 }

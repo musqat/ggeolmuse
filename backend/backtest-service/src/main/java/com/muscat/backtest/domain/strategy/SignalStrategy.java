@@ -168,7 +168,7 @@ abstract class SignalStrategy<R extends RequestOptions & SignalStrategyRequest> 
       return response;
 
     } finally {
-      BacktestLogger.remove("operation");
+      BacktestLogger.clearContext();
     }
   }
 

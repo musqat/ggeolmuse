@@ -107,7 +107,7 @@ public class ConditionalPurchaseStrategy implements InvestmentStrategy {
       return response;
 
     } finally {
-      BacktestLogger.remove("operation");
+      BacktestLogger.clearContext();
     }
   }
 
