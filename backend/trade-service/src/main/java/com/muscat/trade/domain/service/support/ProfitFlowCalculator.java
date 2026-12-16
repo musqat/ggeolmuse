@@ -137,10 +137,10 @@ public final class ProfitFlowCalculator {
       .toList();
   }
 
-  // 기간 안 수익 점의 최고 · 최저 · 현재 수익(같은 값이면 먼저 나온 날)
+  // 기간 안 수익 점의 최고 · 최저 · 현재 수익(같은 값이면 먼저 나온 날)과 위험 지표
   public static ProfitFlowResponse summarize(List<ProfitPoint> points) {
     if (points.isEmpty()) {
-      return new ProfitFlowResponse(List.of(), null, null, BigDecimal.ZERO);
+      return new ProfitFlowResponse(List.of(), null, null, BigDecimal.ZERO, null);
     }
     ProfitPoint best = points.getFirst();
     ProfitPoint worst = points.getFirst();
@@ -152,6 +152,6 @@ public final class ProfitFlowCalculator {
         worst = point;
       }
     }
-    return new ProfitFlowResponse(points, best, worst, points.getLast().profitKrw());
+    return new ProfitFlowResponse(points, best, worst, points.getLast().profitKrw(), AccountRiskCalculator.of(points));
   }
 }
