@@ -520,8 +520,8 @@ jobs:
             helm template ggeolmuse "$@" --show-only templates/monitoring/prometheusrule.yaml \
               | awk 'spec { sub(/^  /, ""); print } /^spec:$/ { spec = 1 }' > alert-rules.yaml
             promtool check rules alert-rules.yaml
-            promtool test rules infra/k8s/monitoring/alert-rules-test.yaml
-            (cd tools && go run ./cmd/alert-rules-coverage ../alert-rules.yaml ../infra/k8s/monitoring/alert-rules-test.yaml)
+            promtool test rules infra/k8s/monitoring/alert-rules-test/*.yaml
+            (cd tools && go run ./cmd/alert-rules-coverage ../alert-rules.yaml ../infra/k8s/monitoring/alert-rules-test/*.yaml)
           }
           rules infra/k8s/charts/ggeolmuse -f infra/k8s/charts/ggeolmuse/values-prod.yaml
 

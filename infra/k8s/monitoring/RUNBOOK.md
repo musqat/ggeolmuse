@@ -1,7 +1,7 @@
 # 알림 대응
 
-알림마다 뜻 · 볼 곳 · 할 일. 규칙은 `infra/k8s/charts/ggeolmuse/templates/monitoring/prometheusrule.yaml`, 테스트는
-[`alert-rules-test.yaml`](alert-rules-test.yaml), 알림 목록과 라우팅은 [README](README.md#알림) 에 있다. 슬랙 알림의
+알림마다 뜻 · 볼 곳 · 할 일. 규칙은 `infra/k8s/charts/ggeolmuse/templates/monitoring/rules/`, 테스트는
+[`alert-rules-test/`](alert-rules-test/), 알림 목록과 라우팅은 [README](README.md#알림) 에 있다. 슬랙 알림의
 `runbook_url` 이 이 문서의 알림 이름 제목을 가리킨다.
 
 ## 서비스 가용성

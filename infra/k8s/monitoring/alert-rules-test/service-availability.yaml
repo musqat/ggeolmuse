@@ -1,0 +1,206 @@
+# service-availability 알림 규칙 단위 테스트(promtool test rules, 규칙 파일은 렌더한 PrometheusRule 의 spec)
+rule_files:
+  - ../../../../alert-rules.yaml
+
+evaluation_interval: 30s
+
+tests:
+  # 서비스 응답 없음 · 크래시 루프
+  - interval: 1m
+    input_series:
+      # 레플리카 둘 다 응답 없음
+      - series: 'up{job="user-service", instance="10.42.0.15:9090"}'
+        values: '0x20'
+      - series: 'up{job="user-service", instance="10.42.0.25:9090"}'
+        values: '0x20'
+      # 레플리카 하나만 응답 없음
+      - series: 'up{job="trade-service", instance="10.42.0.16:9090"}'
+        values: '1x20'
+      - series: 'up{job="trade-service", instance="10.42.0.26:9090"}'
+        values: '0x20'
+      - series: 'up{job="config-server", instance="10.42.0.9:9090"}'
+        values: '1x20'
+      - series: 'up{job="gateway-server", instance="10.42.0.10:9090"}'
+        values: '1x20'
+      - series: 'up{job="market-data-service", instance="10.42.0.18:9090"}'
+        values: '1x20'
+      - series: 'up{job="backtest-service", instance="10.42.0.17:9090"}'
+        values: '1x20'
+      - series: 'up{job="chat-service", instance="10.42.0.19:8000"}'
+        values: '1x20'
+      # 목록 밖 서비스
+      - series: 'up{job="keycloak", instance="10.42.0.20:8080"}'
+        values: '0x20'
+      # 1분에 한 번씩 재시작
+      - series: 'kube_pod_container_status_restarts_total{job="kube-state-metrics", namespace="default", pod="trade-service-0", container="trade-service"}'
+        values: '0+1x20'
+      # 부팅 때 한 번
+      - series: 'kube_pod_container_status_restarts_total{job="kube-state-metrics", namespace="default", pod="user-service-0", container="user-service"}'
+        values: '1x20'
+    alert_rule_test:
+      - eval_time: 14m
+        alertname: ServiceDown
+        exp_alerts: []
+      - eval_time: 17m
+        alertname: ServiceDown
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+              category: availability
+              job: user-service
+            exp_annotations:
+              summary: "서비스 다운 감지: user-service"
+              description: "user-service 응답하는 파드 없음 · 15분 지속"
+              runbook_url: "https://github.com/musqat/ggeolmuse/blob/master/infra/k8s/monitoring/RUNBOOK.md#servicedown"
+              dashboard_url: "https://grafana.ggeolmuse.com/d/ggeolmuse-services"
+      - eval_time: 20m
+        alertname: ServiceRestarting
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              category: availability
+              job: kube-state-metrics
+              namespace: default
+              pod: trade-service-0
+              container: trade-service
+            exp_annotations:
+              summary: "Pod 재시작 감지: trade-service-0"
+              description: "trade-service-0 재시작 3회 초과 · 최근 15분"
+              runbook_url: "https://github.com/musqat/ggeolmuse/blob/master/infra/k8s/monitoring/RUNBOOK.md#servicerestarting"
+              dashboard_url: "https://grafana.ggeolmuse.com/d/ggeolmuse-services"
+              namespace: "default"
+              container: "trade-service"
+
+  # 수집 대상 자체가 사라진 서비스(파드 Pending · 없음)
+  - interval: 1m
+    input_series:
+      - series: 'up{job="config-server", instance="10.42.0.9:9090"}'
+        values: '1x20'
+      - series: 'up{job="gateway-server", instance="10.42.0.10:9090"}'
+        values: '1x20'
+      - series: 'up{job="user-service", instance="10.42.0.15:9090"}'
+        values: '1x20'
+      - series: 'up{job="trade-service", instance="10.42.0.16:9090"}'
+        values: '1x20'
+      - series: 'up{job="backtest-service", instance="10.42.0.17:9090"}'
+        values: '1x20'
+      - series: 'up{job="chat-service", instance="10.42.0.19:8000"}'
+        values: '1x20'
+    alert_rule_test:
+      - eval_time: 17m
+        alertname: ServiceDown
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+              category: availability
+              job: market-data-service
+            exp_annotations:
+              summary: "서비스 다운 감지: market-data-service"
+              description: "market-data-service 응답하는 파드 없음 · 15분 지속"
+              runbook_url: "https://github.com/musqat/ggeolmuse/blob/master/infra/k8s/monitoring/RUNBOOK.md#servicedown"
+              dashboard_url: "https://grafana.ggeolmuse.com/d/ggeolmuse-services"
+
+  # Redis · Kafka 브로커 응답 없음(exporter 값 0)
+  - interval: 1m
+    input_series:
+      - series: 'redis_up{job="redis", instance="10.42.0.30:9121"}'
+        values: '0x20'
+      - series: 'kafka_brokers{job="kafka-exporter", instance="10.42.0.31:9308"}'
+        values: '0x20'
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: RedisDown
+        exp_alerts: []
+      - eval_time: 15m
+        alertname: RedisDown
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+              category: availability
+            exp_annotations:
+              summary: "Redis 응답 없음"
+              description: "redis_up 0 또는 지표 없음 · 10분 지속 · redis 파드 상태 · 메모리 한도 확인"
+              runbook_url: "https://github.com/musqat/ggeolmuse/blob/master/infra/k8s/monitoring/RUNBOOK.md#redisdown"
+              dashboard_url: "https://grafana.ggeolmuse.com/d/ggeolmuse-services"
+      - eval_time: 15m
+        alertname: KafkaBrokerDown
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+              category: availability
+            exp_annotations:
+              summary: "Kafka 브로커 없음"
+              description: "kafka-exporter 가 보는 브로커 0 또는 지표 없음 · 10분 지속 · kafka · zookeeper 파드 확인"
+              runbook_url: "https://github.com/musqat/ggeolmuse/blob/master/infra/k8s/monitoring/RUNBOOK.md#kafkabrokerdown"
+              dashboard_url: "https://grafana.ggeolmuse.com/d/ggeolmuse-services"
+
+  # exporter 지표 자체가 없음
+  - interval: 1m
+    input_series:
+      - series: 'up{job="gateway-server", instance="10.42.0.10:9090"}'
+        values: '1x20'
+    alert_rule_test:
+      - eval_time: 15m
+        alertname: RedisDown
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+              category: availability
+            exp_annotations:
+              summary: "Redis 응답 없음"
+              description: "redis_up 0 또는 지표 없음 · 10분 지속 · redis 파드 상태 · 메모리 한도 확인"
+              runbook_url: "https://github.com/musqat/ggeolmuse/blob/master/infra/k8s/monitoring/RUNBOOK.md#redisdown"
+              dashboard_url: "https://grafana.ggeolmuse.com/d/ggeolmuse-services"
+      - eval_time: 15m
+        alertname: KafkaBrokerDown
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+              category: availability
+            exp_annotations:
+              summary: "Kafka 브로커 없음"
+              description: "kafka-exporter 가 보는 브로커 0 또는 지표 없음 · 10분 지속 · kafka · zookeeper 파드 확인"
+              runbook_url: "https://github.com/musqat/ggeolmuse/blob/master/infra/k8s/monitoring/RUNBOOK.md#kafkabrokerdown"
+              dashboard_url: "https://grafana.ggeolmuse.com/d/ggeolmuse-services"
+
+  # 둘 다 정상
+  - interval: 1m
+    input_series:
+      - series: 'redis_up{job="redis", instance="10.42.0.30:9121"}'
+        values: '1x20'
+      - series: 'kafka_brokers{job="kafka-exporter", instance="10.42.0.31:9308"}'
+        values: '1x20'
+    alert_rule_test:
+      - eval_time: 15m
+        alertname: RedisDown
+        exp_alerts: []
+      - eval_time: 15m
+        alertname: KafkaBrokerDown
+        exp_alerts: []
+
+  # 정기 작업 마지막 성공이 오래됨(월간 백업 35일 · 평일 아침 확인 4일 넘으면, 값은 0 시각 기준 마지막 성공 시각)
+  - interval: 1m
+    input_series:
+      # 백업은 37일 전, 아침 확인은 3일 전에 성공
+      - series: 'kube_cronjob_status_last_successful_time{job="kube-state-metrics", namespace="default", cronjob="db-backup"}'
+        values: '-3196800x120'
+      - series: 'kube_cronjob_status_last_successful_time{job="kube-state-metrics", namespace="default", cronjob="morning-check"}'
+        values: '-259200x120'
+    alert_rule_test:
+      - eval_time: 30m
+        alertname: CronJobStale
+        exp_alerts: []
+      - eval_time: 61m
+        alertname: CronJobStale
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              category: availability
+              job: kube-state-metrics
+              namespace: default
+              cronjob: db-backup
+            exp_annotations:
+              summary: "정기 작업 db-backup 이 오래 성공하지 못함"
+              description: "마지막 성공 뒤 37d 1h 1m 0s"
+              runbook_url: "https://github.com/musqat/ggeolmuse/blob/master/infra/k8s/monitoring/RUNBOOK.md#cronjobstale"
+              dashboard_url: "https://grafana.ggeolmuse.com/d/ggeolmuse-services"

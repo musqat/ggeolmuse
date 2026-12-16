@@ -413,41 +413,6 @@ spec:
     - protocol: TCP
       port: {{ $infra.kafkaUi.port }}
 {{- end }}
-{{- if $infra.tempo.enabled }}
----
-# Tempo: 같은 네임스페이스 파드의 트레이스, monitoring 의 조회
-apiVersion: networking.k8s.io/v1
-kind: NetworkPolicy
-metadata:
-  name: allow-tempo
-  labels:
-    {{- include "ggeolmuse.labels" . | nindent 4 }}
-spec:
-  podSelector:
-    matchLabels:
-      app: tempo
-  policyTypes:
-    - Ingress
-  ingress:
-  - from:
-    - podSelector: {}
-    ports:
-    - protocol: TCP
-      port: {{ $infra.tempo.ports.otlp }}
-    - protocol: TCP
-      port: {{ $infra.tempo.ports.otlpHttp }}
-    - protocol: TCP
-      port: {{ $infra.tempo.ports.zipkin }}
-    - protocol: TCP
-      port: {{ $infra.tempo.ports.jaeger }}
-  - from:
-    - namespaceSelector:
-        matchLabels:
-          name: monitoring
-    ports:
-    - protocol: TCP
-      port: 3200
-{{- end }}
 {{- if .Values.cloudflared.enabled }}
 ---
 # cloudflared: 밖으로만 연결해 받는 요청은 없고, monitoring 의 지표 수집만

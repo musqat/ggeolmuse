@@ -1,0 +1,92 @@
+# slo 알림 규칙 단위 테스트(promtool test rules, 규칙 파일은 렌더한 PrometheusRule 의 spec)
+rule_files:
+  - ../../../../alert-rules.yaml
+
+evaluation_interval: 30s
+
+tests:
+  # 게이트웨이 5xx 10%(가용성 예산 0.5% 의 20배), 모두 1초 안
+  - interval: 1m
+    input_series:
+      - series: 'spring_cloud_gateway_requests_seconds_count{job="gateway-server", routeId="trade-route", httpStatusCode="200"}'
+        values: '0+90x420'
+      - series: 'spring_cloud_gateway_requests_seconds_count{job="gateway-server", routeId="trade-route", httpStatusCode="500"}'
+        values: '0+10x420'
+      - series: 'spring_cloud_gateway_requests_seconds_bucket{job="gateway-server", routeId="trade-route", httpStatusCode="200", le="1.0"}'
+        values: '0+90x420'
+      - series: 'spring_cloud_gateway_requests_seconds_bucket{job="gateway-server", routeId="trade-route", httpStatusCode="500", le="1.0"}'
+        values: '0+10x420'
+    alert_rule_test:
+      - eval_time: 7h
+        alertname: AvailabilityBurnFast
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+              category: slo
+            exp_annotations:
+              summary: "가용성 예산 빠른 소진"
+              description: "게이트웨이 5xx 비율 1시간 10% · 5분 창도 넘음 · 예산(0.5%)을 14.4배 속도로 씀"
+              runbook_url: "https://github.com/musqat/ggeolmuse/blob/master/infra/k8s/monitoring/RUNBOOK.md#availabilityburnfast"
+              dashboard_url: "https://grafana.ggeolmuse.com/d/ggeolmuse-services"
+      - eval_time: 7h
+        alertname: AvailabilityBurnSlow
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              category: slo
+            exp_annotations:
+              summary: "가용성 예산 소진"
+              description: "게이트웨이 5xx 비율 6시간 10% · 30분 창도 넘음 · 예산(0.5%)을 6배 속도로 씀"
+              runbook_url: "https://github.com/musqat/ggeolmuse/blob/master/infra/k8s/monitoring/RUNBOOK.md#availabilityburnslow"
+              dashboard_url: "https://grafana.ggeolmuse.com/d/ggeolmuse-services"
+      - eval_time: 7h
+        alertname: LatencyBurnFast
+        exp_alerts: []
+
+  # 게이트웨이 요청의 80% 가 1초 넘음(지연 예산 5% 의 16배), 백테스트 경로는 빼고 셈
+  - interval: 1m
+    input_series:
+      - series: 'spring_cloud_gateway_requests_seconds_count{job="gateway-server", routeId="trade-route", httpStatusCode="200"}'
+        values: '0+100x420'
+      - series: 'spring_cloud_gateway_requests_seconds_bucket{job="gateway-server", routeId="trade-route", httpStatusCode="200", le="1.0"}'
+        values: '0+20x420'
+      - series: 'spring_cloud_gateway_requests_seconds_count{job="gateway-server", routeId="backtest-route", httpStatusCode="200"}'
+        values: '0+100x420'
+      - series: 'spring_cloud_gateway_requests_seconds_bucket{job="gateway-server", routeId="backtest-route", httpStatusCode="200", le="1.0"}'
+        values: '0+0x420'
+    alert_rule_test:
+      - eval_time: 7h
+        alertname: LatencyBurnFast
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+              category: slo
+            exp_annotations:
+              summary: "지연 예산 빠른 소진"
+              description: "게이트웨이 1초 넘은 요청 1시간 80% · 5분 창도 넘음 · 예산(5%)을 14.4배 속도로 씀"
+              runbook_url: "https://github.com/musqat/ggeolmuse/blob/master/infra/k8s/monitoring/RUNBOOK.md#latencyburnfast"
+              dashboard_url: "https://grafana.ggeolmuse.com/d/ggeolmuse-services"
+      - eval_time: 7h
+        alertname: LatencyBurnSlow
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              category: slo
+            exp_annotations:
+              summary: "지연 예산 소진"
+              description: "게이트웨이 1초 넘은 요청 6시간 80% · 30분 창도 넘음 · 예산(5%)을 6배 속도로 씀"
+              runbook_url: "https://github.com/musqat/ggeolmuse/blob/master/infra/k8s/monitoring/RUNBOOK.md#latencyburnslow"
+              dashboard_url: "https://grafana.ggeolmuse.com/d/ggeolmuse-services"
+      - eval_time: 7h
+        alertname: AvailabilityBurnFast
+        exp_alerts: []
+
+  # 요청 1시간 10건(20건 미만)은 5xx 비율이 높아도 보지 않음
+  - interval: 1m
+    input_series:
+      - series: 'spring_cloud_gateway_requests_seconds_count{job="gateway-server", routeId="trade-route", httpStatusCode="500"}'
+        values: '0+0.1666x120'
+    alert_rule_test:
+      - eval_time: 2h
+        alertname: AvailabilityBurnFast
+        exp_alerts: []

@@ -68,14 +68,6 @@ imagePullSecrets:
 {{- end -}}
 {{- end -}}
 
-{{- define "ggeolmuse.serviceAccountName" -}}
-{{- if .Values.serviceAccount.create }}
-{{- default (include "ggeolmuse.fullname" .) .Values.serviceAccount.name }}
-{{- else }}
-{{- default "default" .Values.serviceAccount.name }}
-{{- end }}
-{{- end }}
-
 {{/* 받는 토큰의 iss(Keycloak hostname 이 있으면 공개 주소, 없으면 토큰을 받은 요청의 주소) */}}
 {{- define "ggeolmuse.keycloakIssuers" -}}
 {{ .Values.global.keycloak.publicUrl }}/realms/{{ .Values.global.keycloak.realm }},{{ .Values.global.keycloak.authServerUrl }}/realms/{{ .Values.global.keycloak.realm }}

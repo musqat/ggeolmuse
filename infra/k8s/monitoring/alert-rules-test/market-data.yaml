@@ -1,0 +1,164 @@
+# market-data 알림 규칙 단위 테스트(promtool test rules, 규칙 파일은 렌더한 PrometheusRule 의 spec)
+rule_files:
+  - ../../../../alert-rules.yaml
+
+evaluation_interval: 30s
+
+tests:
+  # 캔들 수집 완료 시각(테스트 시각 0 = 1970-01-01 목요일 09:00 KST)
+  # 목요일 09:30 에 끝난 뒤 금요일 수집은 안 끝남
+  - interval: 2m
+    input_series:
+      - series: 'marketdata_task_last_success_seconds{job="market-data-service", instance="10.42.0.18:9090", task="candles"}'
+        values: '1800x1550'
+    alert_rule_test:
+      # 금요일 09:30 KST
+      - eval_time: 24h30m
+        alertname: CandleCollectionMissing
+        exp_alerts: []
+      # 금요일 11:00 KST
+      - eval_time: 26h
+        alertname: CandleCollectionMissing
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              category: collection
+            exp_annotations:
+              summary: "오늘 캔들 갱신 없음"
+              description: '평일 10시(KST)까지 오늘 7시 30분 캔들 수집이 끝나지 않았거나 종목 절반 이상이 실패 · market-data 로그의 "수집 완료" 줄 · Yahoo 응답 확인'
+              runbook_url: "https://github.com/musqat/ggeolmuse/blob/master/infra/k8s/monitoring/RUNBOOK.md#candlecollectionmissing"
+              dashboard_url: "https://grafana.ggeolmuse.com/d/ggeolmuse-business"
+      # 토요일 11:00 KST
+      - eval_time: 50h
+        alertname: CandleCollectionMissing
+        exp_alerts: []
+
+  # 금요일 08:00 KST 에 수집이 끝남
+  - interval: 2m
+    input_series:
+      - series: 'marketdata_task_last_success_seconds{job="market-data-service", instance="10.42.0.18:9090", task="candles"}'
+        values: '1800x690 82800x110'
+    alert_rule_test:
+      - eval_time: 26h
+        alertname: CandleCollectionMissing
+        exp_alerts: []
+
+  # 레플리카 둘: 금요일 08:00 에 수집을 끝낸 파드가 09:00 에 다시 떠(새 IP) 표의 08:00 을 읽어 냄, 다른 파드는 목요일부터 떠 있고 금요일 수집을 돌리지 않음
+  - interval: 2m
+    input_series:
+      - series: 'marketdata_task_last_success_seconds{job="market-data-service", instance="10.42.0.18:9090", task="candles"}'
+        values: '1800x690 82800x30 stale'
+      - series: 'marketdata_task_last_success_seconds{job="market-data-service", instance="10.42.0.21:9090", task="candles"}'
+        values: '_x720 82800x80'
+      - series: 'marketdata_task_last_success_seconds{job="market-data-service", instance="10.42.0.22:9090", task="candles"}'
+        values: '1800x800'
+    alert_rule_test:
+      - eval_time: 26h
+        alertname: CandleCollectionMissing
+        exp_alerts: []
+
+  # 금요일 09:00 KST 에 다시 뜬 파드가 표에서 목요일 성공만 읽음(금요일 07:30 수집이 끝나지 않음)
+  - interval: 2m
+    input_series:
+      - series: 'marketdata_task_last_success_seconds{job="market-data-service", instance="10.42.0.18:9090", task="candles"}'
+        values: '1800x720 stale'
+      - series: 'marketdata_task_last_success_seconds{job="market-data-service", instance="10.42.0.21:9090", task="candles"}'
+        values: '_x720 1800x80'
+    alert_rule_test:
+      - eval_time: 26h
+        alertname: CandleCollectionMissing
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              category: collection
+            exp_annotations:
+              summary: "오늘 캔들 갱신 없음"
+              description: '평일 10시(KST)까지 오늘 7시 30분 캔들 수집이 끝나지 않았거나 종목 절반 이상이 실패 · market-data 로그의 "수집 완료" 줄 · Yahoo 응답 확인'
+              runbook_url: "https://github.com/musqat/ggeolmuse/blob/master/infra/k8s/monitoring/RUNBOOK.md#candlecollectionmissing"
+              dashboard_url: "https://grafana.ggeolmuse.com/d/ggeolmuse-business"
+
+  # 수집 작업 마지막 성공 시각(테스트 시각 0 = 목요일 09:00 KST, 금요일 00:00 KST = 54000)
+  # 환율은 목요일 11:15 뒤로 없음, 시가총액은 금요일 10:20, 신규 상장은 뜬 뒤 성공 없음
+  - interval: 2m
+    input_series:
+      - series: 'marketdata_task_last_success_seconds{job="market-data-service", instance="10.42.0.18:9090", task="fx"}'
+        values: '8100x1600'
+      - series: 'marketdata_task_last_success_seconds{job="market-data-service", instance="10.42.0.18:9090", task="market_cap"}'
+        values: '0x760 91200x840'
+      - series: 'marketdata_task_last_success_seconds{job="market-data-service", instance="10.42.0.18:9090", task="new_listing"}'
+        values: '0x1600'
+    alert_rule_test:
+      # 금요일 11:40 KST — 신규 상장만(환율은 12시부터)
+      - eval_time: 26h40m
+        alertname: MarketDataTaskMissing
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              category: collection
+              task: new_listing
+            exp_annotations:
+              summary: "오늘 수집 작업 성공 없음: new_listing"
+              description: '평일 정한 시각까지 오늘 new_listing 작업이 성공하지 않음 · market-data 로그의 그 작업 줄 · 외부 응답 확인'
+              runbook_url: "https://github.com/musqat/ggeolmuse/blob/master/infra/k8s/monitoring/RUNBOOK.md#marketdatataskmissing"
+              dashboard_url: "https://grafana.ggeolmuse.com/d/ggeolmuse-business"
+      # 금요일 12:30 KST
+      - eval_time: 27h30m
+        alertname: MarketDataTaskMissing
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              category: collection
+              task: fx
+            exp_annotations:
+              summary: "오늘 수집 작업 성공 없음: fx"
+              description: '평일 정한 시각까지 오늘 fx 작업이 성공하지 않음 · market-data 로그의 그 작업 줄 · 외부 응답 확인'
+              runbook_url: "https://github.com/musqat/ggeolmuse/blob/master/infra/k8s/monitoring/RUNBOOK.md#marketdatataskmissing"
+              dashboard_url: "https://grafana.ggeolmuse.com/d/ggeolmuse-business"
+          - exp_labels:
+              severity: warning
+              category: collection
+              task: new_listing
+            exp_annotations:
+              summary: "오늘 수집 작업 성공 없음: new_listing"
+              description: '평일 정한 시각까지 오늘 new_listing 작업이 성공하지 않음 · market-data 로그의 그 작업 줄 · 외부 응답 확인'
+              runbook_url: "https://github.com/musqat/ggeolmuse/blob/master/infra/k8s/monitoring/RUNBOOK.md#marketdatataskmissing"
+              dashboard_url: "https://grafana.ggeolmuse.com/d/ggeolmuse-business"
+      # 토요일 12:30 KST
+      - eval_time: 51h30m
+        alertname: MarketDataTaskMissing
+        exp_alerts: []
+
+  # 금요일 11:30 KST 에 다시 뜬 파드가 표에서 목요일 환율 성공만 읽음(금요일 11:10 환율이 성공하지 않음)
+  - interval: 2m
+    input_series:
+      - series: 'marketdata_task_last_success_seconds{job="market-data-service", instance="10.42.0.18:9090", task="fx"}'
+        values: '8100x795 stale'
+      - series: 'marketdata_task_last_success_seconds{job="market-data-service", instance="10.42.0.19:9090", task="fx"}'
+        values: '_x795 8100x45'
+    alert_rule_test:
+      - eval_time: 27h30m
+        alertname: MarketDataTaskMissing
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              category: collection
+              task: fx
+            exp_annotations:
+              summary: "오늘 수집 작업 성공 없음: fx"
+              description: '평일 정한 시각까지 오늘 fx 작업이 성공하지 않음 · market-data 로그의 그 작업 줄 · 외부 응답 확인'
+              runbook_url: "https://github.com/musqat/ggeolmuse/blob/master/infra/k8s/monitoring/RUNBOOK.md#marketdatataskmissing"
+              dashboard_url: "https://grafana.ggeolmuse.com/d/ggeolmuse-business"
+
+  # 레플리카 둘: 금요일 11:10 에 환율을 받은 파드가 11:30 에 다시 떠(새 IP) 표의 11:10 을 읽어 냄, 다른 파드는 목요일부터 떠 있고 환율을 돌리지 않음
+  - interval: 2m
+    input_series:
+      - series: 'marketdata_task_last_success_seconds{job="market-data-service", instance="10.42.0.18:9090", task="fx"}'
+        values: '8100x784 94200x10 stale'
+      - series: 'marketdata_task_last_success_seconds{job="market-data-service", instance="10.42.0.21:9090", task="fx"}'
+        values: '_x795 94200x45'
+      - series: 'marketdata_task_last_success_seconds{job="market-data-service", instance="10.42.0.22:9090", task="fx"}'
+        values: '8100x840'
+    alert_rule_test:
+      - eval_time: 27h30m
+        alertname: MarketDataTaskMissing
+        exp_alerts: []

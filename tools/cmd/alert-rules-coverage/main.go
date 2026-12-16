@@ -30,8 +30,8 @@ type testFile struct {
 }
 
 func main() {
-	if len(os.Args) != 3 {
-		fmt.Fprintln(os.Stderr, "사용: alert-rules-coverage <규칙 파일> <테스트 파일>")
+	if len(os.Args) < 3 {
+		fmt.Fprintln(os.Stderr, "사용: alert-rules-coverage <규칙 파일> <테스트 파일>...")
 		os.Exit(2)
 	}
 	rulesYAML, err := os.ReadFile(os.Args[1])
@@ -39,12 +39,16 @@ func main() {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(2)
 	}
-	testsYAML, err := os.ReadFile(os.Args[2])
-	if err != nil {
-		fmt.Fprintln(os.Stderr, err)
-		os.Exit(2)
+	var testsYAMLs [][]byte
+	for _, path := range os.Args[2:] {
+		testsYAML, err := os.ReadFile(path)
+		if err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(2)
+		}
+		testsYAMLs = append(testsYAMLs, testsYAML)
 	}
-	found, alerts, err := problems(rulesYAML, testsYAML)
+	found, alerts, err := problems(rulesYAML, testsYAMLs...)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(2)
@@ -59,20 +63,22 @@ func main() {
 }
 
 // 규칙 파일 순서대로 알림마다 빠진 대응 문서 주소 · 대시보드 주소 · 울리는 테스트와 알림 수
-func problems(rulesYAML, testsYAML []byte) ([]string, int, error) {
+func problems(rulesYAML []byte, testsYAMLs ...[]byte) ([]string, int, error) {
 	var rf ruleFile
 	if err := yaml.Unmarshal(rulesYAML, &rf); err != nil {
 		return nil, 0, fmt.Errorf("규칙 파일: %w", err)
 	}
-	var tf testFile
-	if err := yaml.Unmarshal(testsYAML, &tf); err != nil {
-		return nil, 0, fmt.Errorf("테스트 파일: %w", err)
-	}
 	fired := map[string]bool{}
-	for _, t := range tf.Tests {
-		for _, c := range t.AlertRuleTest {
-			if len(c.ExpAlerts) > 0 {
-				fired[c.AlertName] = true
+	for i, testsYAML := range testsYAMLs {
+		var tf testFile
+		if err := yaml.Unmarshal(testsYAML, &tf); err != nil {
+			return nil, 0, fmt.Errorf("테스트 파일 %d: %w", i+1, err)
+		}
+		for _, t := range tf.Tests {
+			for _, c := range t.AlertRuleTest {
+				if len(c.ExpAlerts) > 0 {
+					fired[c.AlertName] = true
+				}
 			}
 		}
 	}

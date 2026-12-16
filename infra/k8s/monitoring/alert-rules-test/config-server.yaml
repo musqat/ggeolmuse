@@ -1,0 +1,90 @@
+# config-server 알림 규칙 단위 테스트(promtool test rules, 규칙 파일은 렌더한 PrometheusRule 의 spec)
+rule_files:
+  - ../../../../alert-rules.yaml
+
+evaluation_interval: 30s
+
+tests:
+  # config-server 응답 시간(가장 큰 구간 5초)
+  - interval: 1m
+    input_series:
+      # 1분에 20건 중 2건(10%)이 5초 넘음
+      - series: 'http_server_requests_seconds_bucket{job="config-server", instance="10.42.0.9:9090", application="config-server", method="GET", outcome="SUCCESS", status="200", uri="/{name}/{profiles}", le="0.1"}'
+        values: '0+5x20'
+      - series: 'http_server_requests_seconds_bucket{job="config-server", instance="10.42.0.9:9090", application="config-server", method="GET", outcome="SUCCESS", status="200", uri="/{name}/{profiles}", le="0.3"}'
+        values: '0+10x20'
+      - series: 'http_server_requests_seconds_bucket{job="config-server", instance="10.42.0.9:9090", application="config-server", method="GET", outcome="SUCCESS", status="200", uri="/{name}/{profiles}", le="1.0"}'
+        values: '0+15x20'
+      - series: 'http_server_requests_seconds_bucket{job="config-server", instance="10.42.0.9:9090", application="config-server", method="GET", outcome="SUCCESS", status="200", uri="/{name}/{profiles}", le="2.0"}'
+        values: '0+15x20'
+      - series: 'http_server_requests_seconds_bucket{job="config-server", instance="10.42.0.9:9090", application="config-server", method="GET", outcome="SUCCESS", status="200", uri="/{name}/{profiles}", le="5.0"}'
+        values: '0+18x20'
+      - series: 'http_server_requests_seconds_bucket{job="config-server", instance="10.42.0.9:9090", application="config-server", method="GET", outcome="SUCCESS", status="200", uri="/{name}/{profiles}", le="+Inf"}'
+        values: '0+20x20'
+      - series: 'http_server_requests_seconds_count{job="config-server", instance="10.42.0.9:9090", application="config-server", method="GET", outcome="SUCCESS", status="200", uri="/{name}/{profiles}"}'
+        values: '0+20x20'
+    alert_rule_test:
+      - eval_time: 15m
+        alertname: ConfigServerHighLatency
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              category: config
+            exp_annotations:
+              summary: "Config Server 응답 지연"
+              description: "config-server P95 응답 5초 초과 · 5분 지속 · 서비스 기동 지연"
+              runbook_url: "https://github.com/musqat/ggeolmuse/blob/master/infra/k8s/monitoring/RUNBOOK.md#configserverhighlatency"
+              dashboard_url: "https://grafana.ggeolmuse.com/d/ggeolmuse-services"
+
+  # config-server 1분에 100건 중 1건(1%)만 5초 넘음
+  - interval: 1m
+    input_series:
+      - series: 'http_server_requests_seconds_bucket{job="config-server", instance="10.42.0.9:9090", application="config-server", method="GET", outcome="SUCCESS", status="200", uri="/{name}/{profiles}", le="1.0"}'
+        values: '0+90x20'
+      - series: 'http_server_requests_seconds_bucket{job="config-server", instance="10.42.0.9:9090", application="config-server", method="GET", outcome="SUCCESS", status="200", uri="/{name}/{profiles}", le="2.0"}'
+        values: '0+95x20'
+      - series: 'http_server_requests_seconds_bucket{job="config-server", instance="10.42.0.9:9090", application="config-server", method="GET", outcome="SUCCESS", status="200", uri="/{name}/{profiles}", le="5.0"}'
+        values: '0+99x20'
+      - series: 'http_server_requests_seconds_bucket{job="config-server", instance="10.42.0.9:9090", application="config-server", method="GET", outcome="SUCCESS", status="200", uri="/{name}/{profiles}", le="+Inf"}'
+        values: '0+100x20'
+      - series: 'http_server_requests_seconds_count{job="config-server", instance="10.42.0.9:9090", application="config-server", method="GET", outcome="SUCCESS", status="200", uri="/{name}/{profiles}"}'
+        values: '0+100x20'
+    alert_rule_test:
+      - eval_time: 15m
+        alertname: ConfigServerHighLatency
+        exp_alerts: []
+
+  # config-server 응답 없음 · 401
+  - interval: 1m
+    input_series:
+      - series: 'up{job="config-server", instance="10.42.0.9:9090"}'
+        values: '0x20'
+      - series: 'http_server_requests_seconds_count{job="config-server", instance="10.42.0.9:9090", method="GET", outcome="CLIENT_ERROR", status="401", uri="UNKNOWN"}'
+        values: '0+2x20'
+      - series: 'http_server_requests_seconds_count{job="config-server", instance="10.42.0.9:9090", method="GET", outcome="SUCCESS", status="200", uri="/{name}/{profiles}"}'
+        values: '0+20x20'
+    alert_rule_test:
+      - eval_time: 7m
+        alertname: ConfigServerDown
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+              category: config
+              job: config-server
+              instance: 10.42.0.9:9090
+            exp_annotations:
+              summary: "Config Server 다운"
+              description: "config-server 응답 없음 · 5분 지속 · 나머지 서비스 설정 조회 불가"
+              runbook_url: "https://github.com/musqat/ggeolmuse/blob/master/infra/k8s/monitoring/RUNBOOK.md#configserverdown"
+              dashboard_url: "https://grafana.ggeolmuse.com/d/ggeolmuse-services"
+      - eval_time: 15m
+        alertname: ConfigServerUnauthorized
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+              category: config
+            exp_annotations:
+              summary: "Config Server 인증 실패"
+              description: "config-server 401 응답 · 5분 지속 · 분당 2회 · 클라이언트 비밀번호 불일치 의심"
+              runbook_url: "https://github.com/musqat/ggeolmuse/blob/master/infra/k8s/monitoring/RUNBOOK.md#configserverunauthorized"
+              dashboard_url: "https://grafana.ggeolmuse.com/d/ggeolmuse-services"
