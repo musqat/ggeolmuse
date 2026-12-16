@@ -1,4 +1,4 @@
-import type { PartialTakeProfitRequest, StrategyResponse, TrailingStopRequest } from '@services/api';
+import type { MaCrossStrategyRequest, PartialTakeProfitRequest, StrategyResponse, TrailingStopRequest } from '@services/api';
 import { type PreparedRun, withSource } from './types';
 import type { BandSetting } from '../shared/maBand';
 import type { SellRules } from '../shared/backtestDisplay';
@@ -13,6 +13,8 @@ interface StrategyRunInput<T extends PreparedRun['params']> {
   budget?: number;
   // 결과에 같이 담는 요청의 이동평균 짧은 · 긴 기간
   windows?: { short: number; long: number };
+  // 결과에 같이 담는 이동평균 교차 요청(기간 민감도 격자)
+  maCrossRequest?: MaCrossStrategyRequest;
   // 결과에 같이 담는 요청의 밴드 평균 기간 · 위 · 아래 비율
   band?: BandSetting;
   // 결과에 같이 담는 요청에서 켠 트레일링 스탑 · 부분 익절
@@ -34,6 +36,7 @@ export const strategyRun = <T extends PreparedRun['params']>({
   failureMessage,
   budget,
   windows,
+  maCrossRequest,
   band,
   sellRules,
 }: StrategyRunInput<T>): PreparedRun => ({
@@ -42,6 +45,7 @@ export const strategyRun = <T extends PreparedRun['params']>({
     mode,
     ...(budget !== undefined && { budget }),
     ...(windows && { windows }),
+    ...(maCrossRequest && { maCrossRequest }),
     ...(band && { band }),
     ...(sellRules && { sellRules }),
   }),

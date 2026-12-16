@@ -1,4 +1,4 @@
-import type { ComparisonResponse, PortfolioBacktestResponse, SimulationResponse, StrategyResponse } from "../../../services/api";
+import type { ComparisonResponse, PortfolioBacktestResponse, SimulationResponse, StrategyResponse, MaCrossStrategyRequest } from "../../../services/api";
 import type { BandSetting } from "./maBand";
 
 export type BacktestMode =
@@ -37,6 +37,8 @@ export type BacktestResult =
       mode: "dca" | "conditional" | "ma-cross" | "ma-band";
       budget?: number;
       windows?: { short: number; long: number };
+      // 기간 민감도 격자에 다시 쓰는 이동평균 교차 요청
+      maCrossRequest?: MaCrossStrategyRequest;
       band?: BandSetting;
       sellRules?: SellRules;
     })

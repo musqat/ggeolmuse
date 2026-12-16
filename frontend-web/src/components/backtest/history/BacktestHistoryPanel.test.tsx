@@ -272,7 +272,7 @@ describe('BacktestHistoryPanel', () => {
       await userEvent.click(boxes[1])
 
       const compare = screen.getByRole('region', { name: '두 기록 비교' })
-      expect(compare).toHaveTextContent('shortWindow1020')
+      expect(compare).toHaveTextContent('짧은 기간1020')
       expect(compare).toHaveTextContent('총 수익률+12.50%+40.00%')
       expect(boxes[0]).toBeDisabled()
     })

@@ -127,6 +127,7 @@ export const useMaCrossMode = (shared: SharedModeProps): ModeController => {
         fxMode: options.fxMode,
         failureMessage: '이동평균 교차 전략 실행에 실패했습니다.',
         windows: { short: built.request.shortWindow, long: built.request.longWindow },
+        maCrossRequest: built.request,
         sellRules: sellRulesOf(built.request),
       });
     },
@@ -138,6 +139,7 @@ export const useMaCrossMode = (shared: SharedModeProps): ModeController => {
           symbol={inputs.symbol}
           startDate={inputs.start}
           windows={result.windows}
+          maCrossRequest={result.maCrossRequest}
           sellRules={result.sellRules}
         />
       ) : null,
