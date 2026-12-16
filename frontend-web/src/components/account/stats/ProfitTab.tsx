@@ -13,6 +13,7 @@ import { gainLossClass } from '../../../utils/gainLoss';
 import { ChartCard } from '@components/charts/backtest/shared/ChartPanel';
 import { formatKrwTick, formatMonthTick } from '@components/charts/backtest/shared/chartStyle';
 import { SignedStat, StatsCards, StatsLoadError, StatsLoading, StatsNotice, ValueStat } from './StatsCards';
+import { RiskStats } from './RiskStats';
 import { StatsBarChart } from './StatsBarChart';
 import { StatsFold } from './StatsFold';
 import { StatsTable, type StatsColumn } from './StatsTable';
@@ -182,6 +183,7 @@ export const ProfitTab: React.FC<ProfitTabProps> = ({ accountId, period, flow, a
           <ProfitStat label="최저 수익" point={flow?.worst ?? null} />,
         ]}
       />
+      <RiskStats risk={flow?.risk} />
       {renderDetail()}
     </div>
   );
