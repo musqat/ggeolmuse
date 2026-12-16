@@ -70,6 +70,16 @@ public class Account {
   @Builder.Default
   private BigDecimal balanceUsd = BigDecimal.ZERO;
 
+  // 원장 시작 원화(개설 초기 원화, 잔액 = 시작 + 내역 변화 합)
+  @Column(name = "ledger_opening_krw", precision = 15, scale = 2, nullable = false)
+  @Builder.Default
+  private BigDecimal ledgerOpeningKrw = BigDecimal.ZERO;
+
+  // 원장 시작 달러
+  @Column(name = "ledger_opening_usd", precision = 15, scale = 2, nullable = false)
+  @Builder.Default
+  private BigDecimal ledgerOpeningUsd = BigDecimal.ZERO;
+
   // 총 환전된 KRW 금액 (평균 환율 계산용)
   @Column(name = "total_exchanged_krw", precision = 15, scale = 0, nullable = false)
   @Builder.Default

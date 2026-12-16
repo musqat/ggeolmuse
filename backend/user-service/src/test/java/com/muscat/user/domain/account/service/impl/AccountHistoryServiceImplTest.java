@@ -10,6 +10,7 @@ import static org.mockito.Mockito.verify;
 import com.muscat.commonlib.exception.BusinessException;
 import com.muscat.user.common.enums.response.AccountHistoryResponse;
 import com.muscat.user.common.enums.response.AccountResponse;
+import com.muscat.user.common.enums.type.LedgerSource;
 import com.muscat.user.common.enums.type.TransactionType;
 import com.muscat.user.common.exception.AccountException;
 import com.muscat.user.common.exception.AccountHistoryException;
@@ -122,6 +123,10 @@ class AccountHistoryServiceImplTest {
       assertThat(savedHistory.getReferenceId()).isEqualTo(referenceId);
       // 계좌는 입금이 이미 반영된 잔액
       assertThat(savedHistory.getBalanceAfter()).isEqualByComparingTo(testAccount.getBalanceKrw());
+      // 원장: 원화만 늘고 출처는 입금
+      assertThat(savedHistory.getDeltaKrw()).isEqualByComparingTo(amount);
+      assertThat(savedHistory.getDeltaUsd()).isZero();
+      assertThat(savedHistory.getSourceType()).isEqualTo(LedgerSource.DEPOSIT);
     }
 
     @Test
@@ -236,6 +241,10 @@ class AccountHistoryServiceImplTest {
       // 계좌는 환전이 이미 반영된 잔액
       assertThat(historyCaptor.getValue().getBalanceAfter())
         .isEqualByComparingTo(testAccount.getBalanceUsd());
+      // 원장: 낸 원화는 음수, 받은 달러는 양수
+      assertThat(historyCaptor.getValue().getDeltaKrw()).isEqualByComparingTo("-1000000");
+      assertThat(historyCaptor.getValue().getDeltaUsd()).isEqualByComparingTo("769.23");
+      assertThat(historyCaptor.getValue().getSourceType()).isEqualTo(LedgerSource.EXCHANGE);
     }
 
     @Test

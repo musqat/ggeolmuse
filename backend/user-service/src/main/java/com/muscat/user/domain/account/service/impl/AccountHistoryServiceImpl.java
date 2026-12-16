@@ -1,9 +1,13 @@
 package com.muscat.user.domain.account.service.impl;
 
+import static com.muscat.user.common.enums.type.CurrencyType.KRW;
+import static com.muscat.user.common.enums.type.CurrencyType.USD;
+
 import com.muscat.commonlib.util.Amounts;
 import com.muscat.user.common.enums.response.AccountHistoryResponse;
 import com.muscat.user.common.enums.response.AccountResponse;
 import com.muscat.user.common.enums.type.CurrencyType;
+import com.muscat.user.common.enums.type.LedgerSource;
 import com.muscat.user.common.enums.type.TransactionType;
 import com.muscat.user.common.exception.AccountException;
 import com.muscat.user.common.exception.AccountHistoryException;
@@ -55,6 +59,9 @@ public class AccountHistoryServiceImpl implements AccountHistoryService {
       .balanceAfter(balanceAfter)
       .description(description)
       .referenceId(referenceId)
+      .deltaKrw(KRW.is(currency) ? amount : BigDecimal.ZERO)
+      .deltaUsd(USD.is(currency) ? amount : BigDecimal.ZERO)
+      .sourceType(LedgerSource.DEPOSIT)
       .build();
 
     AccountHistory savedHistory = accountHistoryRepository.save(history);
@@ -91,6 +98,9 @@ public class AccountHistoryServiceImpl implements AccountHistoryService {
       .toCurrency(toCurrency)
       .exchangeRate(exchangeRate)
       .originalAmount(originalAmount)
+      .deltaKrw(KRW.is(fromCurrency) ? originalAmount.negate() : exchangedAmount)
+      .deltaUsd(USD.is(fromCurrency) ? originalAmount.negate() : exchangedAmount)
+      .sourceType(LedgerSource.EXCHANGE)
       .build();
 
     AccountHistory savedHistory = accountHistoryRepository.save(history);
