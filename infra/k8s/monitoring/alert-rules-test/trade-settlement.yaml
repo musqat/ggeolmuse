@@ -1,0 +1,154 @@
+# trade-settlement 알림 규칙 단위 테스트(promtool test rules, 규칙 파일은 렌더한 PrometheusRule 의 spec)
+rule_files:
+  - ../../../../alert-rules.yaml
+
+evaluation_interval: 30s
+
+tests:
+  # DLT 로 간 메시지 · 소비자 지연(종목 수집 토픽은 따로)
+  - interval: 1m
+    input_series:
+      # 6분에 한 건
+      - series: 'kafka_dlt_records_total{job="trade-service", instance="10.42.0.16:9090", topic="user.trade.settled"}'
+        values: '0x5 1x80'
+      - series: 'kafka_dlt_records_total{job="backtest-service", instance="10.42.0.17:9090", topic="user.deleted"}'
+        values: '0x5 1x80'
+      - series: 'kafka_consumergroup_lag{job="kafka-exporter", instance="10.42.0.31:9308", consumergroup="user-service-trade-consumer", topic="trading.trade.completed", partition="0"}'
+        values: '150x80'
+      - series: 'kafka_consumergroup_lag{job="kafka-exporter", instance="10.42.0.31:9308", consumergroup="market-data-collection-group", topic="market.asset.created", partition="0"}'
+        values: '2500x80'
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: KafkaDeadLetter
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              category: messaging
+              job: backtest-service
+            exp_annotations:
+              summary: "DLT 로 간 메시지: backtest-service"
+              description: 'backtest-service 최근 10분 1건 · 로그 "DLT 로 보냄" 확인'
+              runbook_url: "https://github.com/musqat/ggeolmuse/blob/master/infra/k8s/monitoring/RUNBOOK.md#kafkadeadletter"
+              dashboard_url: "https://grafana.ggeolmuse.com/d/ggeolmuse-business"
+          - exp_labels:
+              severity: warning
+              category: messaging
+              job: trade-service
+            exp_annotations:
+              summary: "DLT 로 간 메시지: trade-service"
+              description: 'trade-service 최근 10분 1건 · 로그 "DLT 로 보냄" 확인'
+              runbook_url: "https://github.com/musqat/ggeolmuse/blob/master/infra/k8s/monitoring/RUNBOOK.md#kafkadeadletter"
+              dashboard_url: "https://grafana.ggeolmuse.com/d/ggeolmuse-business"
+      - eval_time: 30m
+        alertname: KafkaDeadLetter
+        exp_alerts: []
+      - eval_time: 15m
+        alertname: KafkaConsumerLag
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              category: messaging
+              consumergroup: user-service-trade-consumer
+              topic: trading.trade.completed
+            exp_annotations:
+              summary: "소비자 지연: user-service-trade-consumer trading.trade.completed"
+              description: "trading.trade.completed 에 안 읽은 레코드 150건 · 10분 지속 · 그룹 이름 앞의 서비스 리스너 로그 · 처리 시간 확인"
+              runbook_url: "https://github.com/musqat/ggeolmuse/blob/master/infra/k8s/monitoring/RUNBOOK.md#kafkaconsumerlag"
+              dashboard_url: "https://grafana.ggeolmuse.com/d/ggeolmuse-business"
+      - eval_time: 30m
+        alertname: KafkaCollectionLag
+        exp_alerts: []
+      - eval_time: 70m
+        alertname: KafkaCollectionLag
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              category: messaging
+              consumergroup: market-data-collection-group
+              topic: market.asset.created
+            exp_annotations:
+              summary: "종목 수집 지연: market-data-collection-group"
+              description: "종목 수집 대기 2500건 · 1시간 지속 · 종목을 한꺼번에 더했는지, market-data 수집 로그 확인"
+              runbook_url: "https://github.com/musqat/ggeolmuse/blob/master/infra/k8s/monitoring/RUNBOOK.md#kafkacollectionlag"
+              dashboard_url: "https://grafana.ggeolmuse.com/d/ggeolmuse-business"
+
+  # 못 보낸 체결 이벤트 · 정산을 기다리는 매수 · 정산 확인이 없는 매도 · 되돌리지 못한 취소
+  - interval: 1m
+    input_series:
+      - series: 'trade_events_unpublished{job="trade-service", instance="10.42.0.16:9090"}'
+        values: '3x20'
+      - series: 'trade_buys_pending{job="trade-service", instance="10.42.0.16:9090"}'
+        values: '2x20'
+      - series: 'trade_sells_unsettled{job="trade-service", instance="10.42.0.16:9090"}'
+        values: '1x20'
+      - series: 'trade_cancel_review_total{job="trade-service", instance="10.42.0.16:9090", reason="uncovered_sell"}'
+        values: '0x5 1x15'
+    alert_rule_test:
+      - eval_time: 15m
+        alertname: TradeEventsUnpublished
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+              category: messaging
+            exp_annotations:
+              summary: "못 보낸 체결 이벤트"
+              description: "1분 넘게 못 보낸 체결 3건 · 10분 지속 · 카프카 상태 확인"
+              runbook_url: "https://github.com/musqat/ggeolmuse/blob/master/infra/k8s/monitoring/RUNBOOK.md#tradeeventsunpublished"
+              dashboard_url: "https://grafana.ggeolmuse.com/d/ggeolmuse-business"
+      - eval_time: 15m
+        alertname: TradeBuysPending
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              category: messaging
+            exp_annotations:
+              summary: "정산을 기다리는 매수"
+              description: "5분 넘게 대기 중인 매수 2건 · 10분 지속 · user 체결 소비자와 trading.trade.completed.DLT · user.trade.settled.DLT 확인"
+              runbook_url: "https://github.com/musqat/ggeolmuse/blob/master/infra/k8s/monitoring/RUNBOOK.md#tradebuyspending"
+              dashboard_url: "https://grafana.ggeolmuse.com/d/ggeolmuse-business"
+      - eval_time: 15m
+        alertname: TradeSellsUnsettled
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              category: messaging
+            exp_annotations:
+              summary: "정산 확인이 없는 매도"
+              description: "5분 넘게 정산 확인이 없는 매도 1건 · 10분 지속 · user 체결 소비자와 trading.trade.completed.DLT · user.trade.settled.DLT 확인"
+              runbook_url: "https://github.com/musqat/ggeolmuse/blob/master/infra/k8s/monitoring/RUNBOOK.md#tradesellsunsettled"
+              dashboard_url: "https://grafana.ggeolmuse.com/d/ggeolmuse-business"
+      - eval_time: 10m
+        alertname: TradeCancelNeedsReview
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              category: messaging
+              reason: uncovered_sell
+            exp_annotations:
+              summary: "체결 취소 확인 필요: uncovered_sell"
+              description: "trade-service 최근 10분 1건 · 로그에서 tradeId 확인 · 잔액 수동 확인"
+              runbook_url: "https://github.com/musqat/ggeolmuse/blob/master/infra/k8s/monitoring/RUNBOOK.md#tradecancelneedsreview"
+              dashboard_url: "https://grafana.ggeolmuse.com/d/ggeolmuse-business"
+
+  # 잔액과 원장 합이 다른 계좌
+  - interval: 1m
+    input_series:
+      - series: 'account_ledger_mismatch_accounts{job="user-service", instance="10.42.0.12:8081"}'
+        values: '0x5 2x10'
+      - series: 'account_ledger_mismatch_accounts{job="user-service", instance="10.42.0.13:8081"}'
+        values: '0x15'
+    alert_rule_test:
+      - eval_time: 3m
+        alertname: AccountLedgerMismatch
+        exp_alerts: []
+      - eval_time: 10m
+        alertname: AccountLedgerMismatch
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              category: messaging
+            exp_annotations:
+              summary: "잔액과 원장 합이 다른 계좌"
+              description: "user-service 대조에서 2개 계좌 · 로그의 accountId 와 차이 확인"
+              runbook_url: "https://github.com/musqat/ggeolmuse/blob/master/infra/k8s/monitoring/RUNBOOK.md#accountledgermismatch"
+              dashboard_url: "https://grafana.ggeolmuse.com/d/ggeolmuse-business"

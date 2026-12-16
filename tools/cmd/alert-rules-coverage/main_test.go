@@ -80,6 +80,21 @@ func TestProblems(t *testing.T) {
 	}
 }
 
+func TestProblemsAcrossTestFiles(t *testing.T) {
+	serviceDown, tradeBuys, _ := strings.Cut(tests, "      - eval_time: 5m\n        alertname: TradeBuysPending")
+	second := "tests:\n  - interval: 1m\n    alert_rule_test:\n      - eval_time: 5m\n        alertname: TradeBuysPending" + tradeBuys
+	got, alerts, err := problems([]byte(rules), []byte(serviceDown), []byte(second))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 0 || alerts != 2 {
+		t.Errorf("파일 둘에 나뉜 테스트: problems = %q · 알림 %d, 기대 없음 · 알림 2", got, alerts)
+	}
+	if _, _, err := problems([]byte(rules), []byte(serviceDown), []byte("tests: [")); err == nil {
+		t.Error("둘째 테스트 파일이 깨졌는데 오류 없음")
+	}
+}
+
 func TestProblemsRejectsBrokenYAML(t *testing.T) {
 	if _, _, err := problems([]byte("groups: ["), []byte(tests)); err == nil {
 		t.Error("깨진 규칙 파일인데 오류 없음")

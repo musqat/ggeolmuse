@@ -10,8 +10,8 @@ Prometheus · Grafana · AlertManager · Loki · Tempo, 자바 서비스는 Open
 
 ## 알림
 
-- 규칙 — `charts/ggeolmuse/templates/monitoring/prometheusrule.yaml`, 알림마다 대응 문서 · 대시보드 링크
-- 테스트 — [`alert-rules-test.yaml`](alert-rules-test.yaml)(promtool), 대응 문서 · 대시보드 링크 · 울리는 테스트가 빠지면 CI 실패
+- 규칙 — `charts/ggeolmuse/templates/monitoring/rules/`(그룹마다 한 파일, `prometheusrule.yaml` 이 모음), 알림마다 대응 문서 · 대시보드 링크
+- 테스트 — [`alert-rules-test/`](alert-rules-test/)(promtool, 규칙과 같은 그룹마다 한 파일), 대응 문서 · 대시보드 링크 · 울리는 테스트가 빠지면 CI 실패
 - 받는 곳 — Slack(AlertmanagerConfig), critical 은 문자도
 - 끈 차트 내장 알림 — 노드 정지 · 아침 기동 때 늘 울리는 것, 대신 30분 기준 노드 · 파드 준비 알림
 

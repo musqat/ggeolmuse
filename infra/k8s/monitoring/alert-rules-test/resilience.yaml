@@ -1,0 +1,72 @@
+# resilience 알림 규칙 단위 테스트(promtool test rules, 규칙 파일은 렌더한 PrometheusRule 의 spec)
+rule_files:
+  - ../../../../alert-rules.yaml
+
+evaluation_interval: 30s
+
+tests:
+  # 서킷 OPEN · 기대하는 서킷 지표 없음(user-service 의 marketDataService)
+  - interval: 1m
+    input_series:
+      - series: 'resilience4j_circuitbreaker_state{job="trade-service", name="marketService", state="open"}'
+        values: '1x20'
+      - series: 'resilience4j_circuitbreaker_state{job="trade-service", name="marketService", state="closed"}'
+        values: '0x20'
+      - series: 'resilience4j_circuitbreaker_state{job="trade-service", name="userService", state="closed"}'
+        values: '1x20'
+      - series: 'resilience4j_circuitbreaker_state{job="backtest-service", name="marketDataService", state="closed"}'
+        values: '1x20'
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: CircuitBreakerOpen
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              category: resilience
+              job: trade-service
+              name: marketService
+              state: open
+            exp_annotations:
+              summary: "서킷 OPEN: trade-service → marketService"
+              description: "trade-service → marketService 서킷 OPEN · 1분 지속 · 대상 서비스 호출 차단 중"
+              runbook_url: "https://github.com/musqat/ggeolmuse/blob/master/infra/k8s/monitoring/RUNBOOK.md#circuitbreakeropen"
+              dashboard_url: "https://grafana.ggeolmuse.com/d/ggeolmuse-resilience4j"
+      - eval_time: 10m
+        alertname: CircuitBreakerMissing
+        exp_alerts: []
+      - eval_time: 20m
+        alertname: CircuitBreakerMissing
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              category: resilience
+              job: user-service
+              name: marketDataService
+            exp_annotations:
+              summary: "서킷 메트릭 없음: user-service / marketDataService"
+              description: "user-service 에 marketDataService 서킷 메트릭 없음 · 15분 지속 · 설정 instances 이름과 @CircuitBreaker 이름 불일치 의심"
+              runbook_url: "https://github.com/musqat/ggeolmuse/blob/master/infra/k8s/monitoring/RUNBOOK.md#circuitbreakermissing"
+              dashboard_url: "https://grafana.ggeolmuse.com/d/ggeolmuse-resilience4j"
+
+  # 내부 호출 거부(서비스 클라이언트 역할 누락 · 호출 쌍 어긋남), 한 번 튄 거부는 알리지 않음
+  - interval: 1m
+    input_series:
+      - series: 'internal_call_rejected_total{job="trade-service", status="403"}'
+        values: '0+3x20'
+      - series: 'internal_call_rejected_total{job="user-service", status="403"}'
+        values: '0 1 1x18'
+      - series: 'internal_call_rejected_total{job="backtest-service", status="401"}'
+        values: '0x20'
+    alert_rule_test:
+      - eval_time: 15m
+        alertname: InternalCallRejected
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+              category: resilience
+              job: trade-service
+            exp_annotations:
+              summary: "내부 호출 거부: trade-service"
+              description: "trade-service 의 내부 호출이 401 · 403 으로 거부됨 · 5분 지속 · 5분에 15회 · Keycloak 서비스 클라이언트 역할 · 호출 쌍 확인"
+              runbook_url: "https://github.com/musqat/ggeolmuse/blob/master/infra/k8s/monitoring/RUNBOOK.md#internalcallrejected"
+              dashboard_url: "https://grafana.ggeolmuse.com/d/ggeolmuse-resilience4j"

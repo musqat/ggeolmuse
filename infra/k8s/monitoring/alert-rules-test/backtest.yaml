@@ -1,0 +1,45 @@
+# backtest 알림 규칙 단위 테스트(promtool test rules, 규칙 파일은 렌더한 PrometheusRule 의 spec)
+rule_files:
+  - ../../../../alert-rules.yaml
+
+evaluation_interval: 30s
+
+tests:
+  # 백테스트 종류별 평균 실행 시간
+  - interval: 1m
+    input_series:
+      # portfolio 1분에 한 번 15초
+      - series: 'backtest_run_seconds_count{job="backtest-service", kind="portfolio", outcome="success"}'
+        values: '0+1x30'
+      - series: 'backtest_run_seconds_sum{job="backtest-service", kind="portfolio", outcome="success"}'
+        values: '0+15x30'
+      # dca 1분에 한 번 1.5초
+      - series: 'backtest_run_seconds_count{job="backtest-service", kind="dca", outcome="success"}'
+        values: '0+1x30'
+      - series: 'backtest_run_seconds_sum{job="backtest-service", kind="dca", outcome="success"}'
+        values: '0+1.5x30'
+    alert_rule_test:
+      - eval_time: 20m
+        alertname: BacktestSlow
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              category: backtest
+              kind: portfolio
+            exp_annotations:
+              summary: "느린 백테스트: portfolio"
+              description: "portfolio 백테스트 평균 15.0초 · 10분 창 · 5분 지속 · 게이트웨이 응답 제한 30초"
+              runbook_url: "https://github.com/musqat/ggeolmuse/blob/master/infra/k8s/monitoring/RUNBOOK.md#backtestslow"
+              dashboard_url: "https://grafana.ggeolmuse.com/d/ggeolmuse-business"
+
+  # 실행이 없는 시간
+  - interval: 1m
+    input_series:
+      - series: 'backtest_run_seconds_count{job="backtest-service", kind="portfolio", outcome="success"}'
+        values: '3x30'
+      - series: 'backtest_run_seconds_sum{job="backtest-service", kind="portfolio", outcome="success"}'
+        values: '60x30'
+    alert_rule_test:
+      - eval_time: 20m
+        alertname: BacktestSlow
+        exp_alerts: []
