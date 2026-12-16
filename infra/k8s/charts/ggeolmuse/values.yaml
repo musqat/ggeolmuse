@@ -55,14 +55,6 @@ global:
   kafka:
     enabled: true
     bootstrapServers: kafka:9092
-    consumer:
-      groupIdPrefix: ggeolmuse
-      autoOffsetReset: earliest
-      enableAutoCommit: false
-    producer:
-      acks: all
-      retries: 3
-      compressionType: snappy
 
   # springProfiles: 환경별 값 파일
 

@@ -4,7 +4,6 @@ global:
   imagePullSecret:
     name: dockerhub
   domain: ggeolmuse.com
-  authDomain: ggeolmuse.com
   springProfiles: prod
 
   keycloak:

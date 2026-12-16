@@ -1,7 +1,6 @@
 # 로컬 kind 덧붙임(values-prod.yaml 다음, 시크릿 출처 · DB · 주소 · 모니터링을 바꿈)
 global:
   domain: ggeolmuse.localhost
-  authDomain: ggeolmuse.localhost
   imagePullPolicy: IfNotPresent
   keycloak:
     publicUrl: http://ggeolmuse.localhost:18080/auth
