@@ -10,6 +10,18 @@ tempo:
       cpu: 100m
       memory: 512Mi
 
+  # 메모리 한도의 약 80% 에서 GC 를 더 자주 돌림
+  extraEnv:
+    - name: GOMEMLIMIT
+      value: 1600MiB
+
+  # 사용 통계를 밖으로 보내지 않음
+  reportingEnabled: false
+
+  # WAL 을 블록으로 바꿀 때 한 번에 올리는 크기(기본 500MB)
+  ingester:
+    max_block_bytes: 104857600
+
   # flush 중 /ready 가 수십 초 막히는 것은 넘기고 오래 응답이 없을 때만
   livenessProbe:
     failureThreshold: 12
@@ -29,6 +41,11 @@ tempo:
         processors:
           - service-graphs
           - span-metrics
+      # 넘치는 스팬을 받지 않는 수집 상한
+      ingestion:
+        max_traces_per_user: 2000
+        rate_limit_bytes: 5000000
+        burst_size_bytes: 6000000
 
 # OTLP 받기(자바 OTel 에이전트)
 traces:
