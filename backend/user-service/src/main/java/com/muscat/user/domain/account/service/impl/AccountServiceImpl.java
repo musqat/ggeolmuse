@@ -13,6 +13,7 @@ import com.muscat.messaging.event.TradeCompletedEvent;
 import com.muscat.user.common.enums.response.AccountResponse;
 import com.muscat.user.common.enums.response.UserResponse;
 import com.muscat.user.common.enums.type.CurrencyType;
+import com.muscat.user.common.enums.type.LedgerSource;
 import com.muscat.user.common.enums.type.TransactionType;
 import com.muscat.user.common.exception.AccountException;
 import com.muscat.user.common.exception.UserException;
@@ -108,6 +109,7 @@ public class AccountServiceImpl implements AccountService {
       .accountNumber(generateUniqueAccountNumber())
       .accountName(accountName)
       .balanceKrw(Amounts.roundKrw(initialKrw))
+      .ledgerOpeningKrw(Amounts.roundKrw(initialKrw))
       .balanceUsd(BigDecimal.ZERO)
       .totalExchangedKrw(BigDecimal.ZERO)
       .avgExchangeRate(BigDecimal.ZERO)
@@ -344,12 +346,12 @@ public class AccountServiceImpl implements AccountService {
   public void updateUsdBalance(Long accountId, Long userId, BigDecimal usdAmount,
                                TransactionType type, String description) {
     requireUsdBalanceType(type);
-    changeUsdBalance(validateAccountAccess(accountId, userId), usdAmount, type, description, false);
+    changeUsdBalance(validateAccountAccess(accountId, userId), usdAmount, type, description, false, null);
   }
 
-  // 잠금으로 읽은 계좌의 USD 잔액 변경 · 내역
+  // 잠금으로 읽은 계좌의 USD 잔액 변경 · 내역(출처 번호는 체결 ID, 없으면 null)
   private void changeUsdBalance(Account account, BigDecimal usdAmount,
-                                TransactionType type, String description, boolean allowNegative) {
+                                TransactionType type, String description, boolean allowNegative, String sourceId) {
     BigDecimal validatedAmount = validateUsdAmount(usdAmount);
 
     // 검증 + 상태 변경
@@ -361,7 +363,7 @@ public class AccountServiceImpl implements AccountService {
     BigDecimal newBalance = account.getBalanceUsd();
 
     // 인프라 처리 (Service 책임)
-    createTradeHistory(account, validatedAmount, newBalance, type, description);
+    createTradeHistory(account, validatedAmount, newBalance, type, description, sourceId);
 
     log.info("USD 잔고 업데이트 완료: accountId={}, 변경금액={}, 변경후잔고={}",
       account.getId(), validatedAmount, newBalance);
@@ -466,7 +468,9 @@ public class AccountServiceImpl implements AccountService {
 
     log.debug("잔액 변경 계산: tradeType={}, balanceChange={}", event.getTradeType(), balanceChange);
 
-    updateUsdBalance(accountId, userId, balanceChange, type, description);
+    requireUsdBalanceType(type);
+    changeUsdBalance(validateAccountAccess(accountId, userId), balanceChange, type, description, false,
+      String.valueOf(event.getTradeId()));
     log.info("거래 이벤트 처리 완료: tradeId={}, userId={}, accountId={}, balanceChange={}",
       event.getTradeId(), userId, accountId, balanceChange);
   }
@@ -494,9 +498,9 @@ public class AccountServiceImpl implements AccountService {
       event.getSymbol(), event.getExDate(), event.getDividendPerShare(), event.getQuantity());
 
     if (delta.signum() > 0) {
-      changeUsdBalance(account, delta, TransactionType.DIVIDEND, "배당금 수령: " + basis, false);
+      changeUsdBalance(account, delta, TransactionType.DIVIDEND, "배당금 수령: " + basis, false, null);
     } else if (delta.signum() < 0) {
-      changeUsdBalance(account, delta, TransactionType.DIVIDEND_REVERSAL, "배당 반환: " + basis, true);
+      changeUsdBalance(account, delta, TransactionType.DIVIDEND_REVERSAL, "배당 반환: " + basis, true, null);
     }
 
     if (settlement.isPresent()) {
@@ -569,9 +573,9 @@ public class AccountServiceImpl implements AccountService {
     }
   }
 
-  // 거래 내역 생성
-  private void createTradeHistory(Account account, BigDecimal usdAmount,
-                                  BigDecimal newBalance, TransactionType transactionType, String description) {
+  // 매매 · 배당 내역 생성(달러 변화는 부호 그대로, 체결은 체결 ID 를 출처 번호로)
+  private void createTradeHistory(Account account, BigDecimal usdAmount, BigDecimal newBalance,
+                                  TransactionType transactionType, String description, String sourceId) {
     String referenceId = generateReferenceId(transactionType);
 
     AccountHistory history = AccountHistory.builder()
@@ -582,9 +586,16 @@ public class AccountServiceImpl implements AccountService {
       .balanceAfter(newBalance)
       .referenceId(referenceId)
       .description(description)
+      .deltaUsd(usdAmount)
+      .sourceType(isTrade(transactionType) ? LedgerSource.TRADE : LedgerSource.DIVIDEND)
+      .sourceId(sourceId)
       .build();
 
     accountHistoryRepository.save(history);
+  }
+
+  private static boolean isTrade(TransactionType type) {
+    return type == TransactionType.TRADE_BUY || type == TransactionType.TRADE_SELL;
   }
 
   // 이벤트의 사용자 식별자(토큰 sub)로 DB 사용자 ID

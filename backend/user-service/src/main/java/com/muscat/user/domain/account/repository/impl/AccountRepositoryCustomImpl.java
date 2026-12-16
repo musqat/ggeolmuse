@@ -2,12 +2,16 @@ package com.muscat.user.domain.account.repository.impl;
 
 import com.muscat.user.domain.account.entity.Account;
 import com.muscat.user.domain.account.entity.QAccount;
+import com.muscat.user.domain.account.entity.QAccountHistory;
 import com.muscat.user.domain.account.repository.AccountRepositoryCustom;
 import com.muscat.user.domain.user.entity.QUser;
+import com.querydsl.core.types.Projections;
+import com.querydsl.core.types.dsl.NumberExpression;
 import com.querydsl.jpa.impl.JPAQueryFactory;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.LockModeType;
 import jakarta.persistence.PersistenceContext;
+import java.math.BigDecimal;
 import java.util.List;
 import java.util.Optional;
 import lombok.RequiredArgsConstructor;
@@ -25,6 +29,7 @@ public class AccountRepositoryCustomImpl implements AccountRepositoryCustom {
   private EntityManager entityManager;
   private static final QAccount account = QAccount.account;
   private static final QUser user = QUser.user;
+  private static final QAccountHistory history = QAccountHistory.accountHistory;
 
   @Override
   public List<Account> findByUserIdWithUser(Long userId) {
@@ -101,6 +106,24 @@ public class AccountRepositoryCustomImpl implements AccountRepositoryCustom {
       entityManager.refresh(locked);
       return locked;
     }).toList();
+  }
+
+  @Override
+  public List<LedgerGap> findLedgerGaps() {
+    NumberExpression<BigDecimal> gapKrw = account.balanceKrw
+      .subtract(account.ledgerOpeningKrw)
+      .subtract(history.deltaKrw.sumBigDecimal().coalesce(BigDecimal.ZERO));
+    NumberExpression<BigDecimal> gapUsd = account.balanceUsd
+      .subtract(account.ledgerOpeningUsd)
+      .subtract(history.deltaUsd.sumBigDecimal().coalesce(BigDecimal.ZERO));
+    return queryFactory
+      .select(Projections.constructor(LedgerGap.class, account.id, gapKrw, gapUsd))
+      .from(account)
+      .leftJoin(history).on(history.account.eq(account))
+      .groupBy(account.id, account.balanceKrw, account.balanceUsd, account.ledgerOpeningKrw, account.ledgerOpeningUsd)
+      .having(gapKrw.ne(BigDecimal.ZERO).or(gapUsd.ne(BigDecimal.ZERO)))
+      .orderBy(account.id.asc())
+      .fetch();
   }
 
 }

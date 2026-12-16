@@ -1,5 +1,6 @@
 package com.muscat.user.domain.account.entity;
 
+import com.muscat.user.common.enums.type.LedgerSource;
 import com.muscat.user.common.enums.type.TransactionType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -83,4 +84,23 @@ public class AccountHistory {
   // 환전 전 금액
   @Column(precision = 15, scale = 2)
   private BigDecimal originalAmount;
+
+  // 원화 잔액 변화(부호 있음)
+  @Column(nullable = false, precision = 15, scale = 2)
+  @Builder.Default
+  private BigDecimal deltaKrw = BigDecimal.ZERO;
+
+  // 달러 잔액 변화(부호 있음)
+  @Column(nullable = false, precision = 15, scale = 2)
+  @Builder.Default
+  private BigDecimal deltaUsd = BigDecimal.ZERO;
+
+  // 출처 종류
+  @Enumerated(EnumType.STRING)
+  @Column(length = 20)
+  private LedgerSource sourceType;
+
+  // 출처 번호(체결 ID 등, 같은 출처는 한 번만)
+  @Column(length = 100)
+  private String sourceId;
 }

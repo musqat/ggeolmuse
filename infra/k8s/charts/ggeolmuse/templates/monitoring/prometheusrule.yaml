@@ -476,6 +476,18 @@ spec:
             description: 'trade-service 최근 10분 {{ `{{ $value | printf "%.0f" }}` }}건 · 로그에서 tradeId 확인 · 잔액 수동 확인'
             runbook_url: "{{ .Values.monitoring.prometheusRule.runbookUrl }}#tradecancelneedsreview"
             dashboard_url: "{{ .Values.monitoring.prometheusRule.grafanaUrl }}/d/ggeolmuse-business"
+
+        - alert: AccountLedgerMismatch
+          # 하루 한 번 대조에서 잔액과 원장 합이 다른 계좌(다음 대조까지 값 유지)
+          expr: max(account_ledger_mismatch_accounts{job="user-service"}) > 0
+          labels:
+            severity: warning
+            category: messaging
+          annotations:
+            summary: "잔액과 원장 합이 다른 계좌"
+            description: 'user-service 대조에서 {{ `{{ $value | printf "%.0f" }}` }}개 계좌 · 로그의 accountId 와 차이 확인'
+            runbook_url: "{{ .Values.monitoring.prometheusRule.runbookUrl }}#accountledgermismatch"
+            dashboard_url: "{{ .Values.monitoring.prometheusRule.grafanaUrl }}/d/ggeolmuse-business"
     # 시세 수집
     - name: market-data
       interval: 1m
