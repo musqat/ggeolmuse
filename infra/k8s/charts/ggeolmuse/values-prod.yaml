@@ -109,14 +109,6 @@ infrastructure:
         memory: 256Mi
         cpu: 50m
 
-  tempo:
-    enabled: false  # Tempo는 monitoring 네임스페이스에서 별도 실행
-    resources:
-      limits:
-        cpu: 500m
-      requests:
-        cpu: 250m
-
 # 상태 없는 앱은 워커마다 하나씩(레플리카 둘), 자바 앱 기동 검사는 노드 셋 동시 기동에 맞춘 10분
 # Config Server
 configServer:

@@ -310,27 +310,6 @@ infrastructure:
         memory: 256Mi
         cpu: 250m
 
-  tempo:
-    enabled: true
-    image: grafana/tempo:2.3.1@sha256:1c6fb7c74831474f82c9bde218c84b61e5269b676e6505e7dc3c1862dae9b5cc
-    replicas: 1
-    ports:
-      otlp: 4317      # OTLP gRPC
-      otlpHttp: 4318  # OTLP HTTP
-      zipkin: 9411    # Zipkin
-      jaeger: 14268   # Jaeger
-    service:
-      type: ClusterIP
-    storage:
-      data: 5Gi
-    resources:
-      limits:
-        memory: 1Gi
-        cpu: 1000m
-      requests:
-        memory: 512Mi
-        cpu: 500m
-
 # 설정 서버
 configServer:
   enabled: true
