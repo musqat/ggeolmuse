@@ -13,6 +13,7 @@ CI · 릴리스 · 운영 확인에 쓰는 Go 명령이다.
 | `cmd/chat-coverage` | chat 테스트의 줄 · 분기 커버리지를 최소치와 비교하고 표를 잡 요약에 남긴다 |
 | `cmd/error-codes` | 백엔드 main 자바의 예외가 백엔드에 선언한 예외를 문자열 문구 없이 쓰는지, 오류 코드 enum 상수를 main 코드가 쓰는지 본다 |
 | `cmd/image-check` | 렌더한 이미지 태그가 Docker Hub 에 있는지 본다 |
+| `cmd/render-diff` | 기준 브랜치(기본 `origin/master`)에서 갈라진 곳과 지금 작업 트리의 차트를 운영 · kind · 기본 값으로 렌더해 리소스마다 추가 · 삭제 · 변경을 보인다. `-v` 를 주면 바뀐 줄도, PR 에서는 CI 가 잡 요약에 남김 |
 | `cmd/probe-check` | 렌더한 Deployment · StatefulSet 의 컨테이너(네이티브 사이드카 포함)마다 준비 · 생존 검사가 있는지 본다 |
 | `cmd/alert-rules-coverage` | 렌더한 알림 규칙마다 대응 문서 주소(`#<알림 이름 소문자>`)와 울리는 promtool 테스트가 있는지 본다 |
 | `cmd/rollout-check` | Deployment 마다 이미지 태그 · 준비 · 재시작 수를 보고 운영 값 파일의 태그와 대조한다. `-argocd` 를 주면 클러스터 대신 ArgoCD API 로 반영 · 상태를 기다린 뒤 공개 주소의 첫 화면 · Keycloak realm 설정 · 공개 종목 API 에 스모크 요청(운영 시간 밖 안내면 건너뜀, 이미지 목록에 끝난 옛 파드의 태그가 남아도 기대 태그가 있으면 반영, 뒤 릴리스가 태그를 바꿨으면 그 태그로 통과, 릴리스 끝과 평일 07:40 아침 다시 확인에서 씀) |

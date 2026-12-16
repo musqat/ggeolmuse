@@ -353,6 +353,8 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
       - uses: azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e # v5
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
         with:
@@ -364,6 +366,20 @@ jobs:
 
       - name: 운영 값으로 렌더
         run: helm template ggeolmuse infra/k8s/charts/ggeolmuse -f infra/k8s/charts/ggeolmuse/values-prod.yaml > rendered-k8s.yaml
+
+      # PR 이 바꾸는 운영 · kind · 기본 렌더(리소스마다 추가 · 삭제 · 변경)를 잡 요약에
+      - name: 렌더 차이
+        if: github.event_name == 'pull_request'
+        working-directory: tools
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          {
+            echo '### 렌더 차이'
+            echo '```text'
+            go run ./cmd/render-diff -base "$BASE" -v
+            echo '```'
+          } | tee -a "$GITHUB_STEP_SUMMARY"
 
       # 기본 · 운영 · kind 값 렌더와 ArgoCD 묶음 · 부품 매니페스트를 쿠버네티스 · CRD 스키마로 검사(없는 칸 · 타입 · 키 중복)
       - name: kubeconform 매니페스트 검사
