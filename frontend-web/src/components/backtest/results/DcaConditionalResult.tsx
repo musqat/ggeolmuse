@@ -2,7 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { AccumulationChart } from '@components/charts/backtest/AccumulationChart';
 import { SignalChart } from '@components/charts/backtest/SignalChart';
 import { BandChart } from '@components/charts/backtest/BandChart';
-import type { StrategyResponse } from '../../../services/api';
+import type { StrategyResponse, MaCrossStrategyRequest } from '../../../services/api';
 import { gainLossClass } from '../../../utils/gainLoss';
 import { formatKrw, formatPercent, formatShares, formatSigned, formatUsd } from '../../../utils/format';
 import { ResultOverview } from './ResultOverview';
@@ -20,6 +20,7 @@ import { strategyDeposits } from './assetSeries';
 import { CapitalGainsTaxFold } from './CapitalGainsTaxFold';
 import { TradeStatsCard } from './TradeStatsCard';
 import { BenchmarkCard } from './BenchmarkCard';
+import { SensitivityGrid } from './SensitivityGrid';
 import type { BandSetting } from '../shared/maBand';
 import type { SellRules } from '../shared/backtestDisplay';
 import { isSeparateSignal, signalName } from '../shared/signalSymbol';
@@ -37,6 +38,8 @@ interface DcaConditionalResultProps {
   budget?: number;
   // 실행한 요청의 이동평균 짧은 · 긴 기간
   windows?: { short: number; long: number };
+  // 기간 민감도 탭의 이동평균 교차 요청(없으면 탭 없음)
+  maCrossRequest?: MaCrossStrategyRequest;
   // 실행한 요청의 밴드 평균 기간 · 위 · 아래 비율
   band?: BandSetting;
   // 실행한 요청에서 켠 트레일링 스탑 · 부분 익절
@@ -88,6 +91,7 @@ export const DcaConditionalResult: React.FC<DcaConditionalResultProps> = ({
   startDate,
   budget,
   windows,
+  maCrossRequest,
   band,
   sellRules,
 }) => {
@@ -167,6 +171,9 @@ export const DcaConditionalResult: React.FC<DcaConditionalResultProps> = ({
                   render: () => <SignalChart chart={result.signalChart} windows={windows} />,
                 },
               ]
+            : []),
+          ...(kind === 'ma-cross' && maCrossRequest
+            ? [{ key: 'sensitivity', label: '기간 민감도', render: () => <SensitivityGrid request={maCrossRequest} /> }]
             : []),
           ...(kind === 'ma-band'
             ? [

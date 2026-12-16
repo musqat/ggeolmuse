@@ -230,6 +230,35 @@ export type ConditionalStrategyRequest = BacktestCommonRequest & TrailingStopReq
 };
 
 // 이동평균 교차 전략 요청(골든 크로스에 가진 돈 전부로 사고 데드 크로스에 전부 팜)
+// 이동평균 교차 기간 민감도 격자 요청(짧은 · 긴 기간 후보 각 6개까지)
+export type MaSensitivityRequest = {
+  strategy: MaCrossStrategyRequest;
+  shortWindows: number[];
+  longWindows: number[];
+};
+
+// 격자 칸 하나(짧은 기간 ≥ 긴 기간이면 available false 에 지표 없음)
+export type MaSensitivityCell = {
+  shortWindow: number;
+  longWindow: number;
+  available: boolean;
+  totalReturnPercent: number | null;
+  cagr: number | null;
+  mdd: number | null;
+  sharpe: number | null;
+  cycles: number | null;
+  rank: number | null;                  // 총 수익률 순위(1 이 가장 높음)
+  selected: boolean;                    // 요청 설정의 기간 칸
+};
+
+// 짧은 기간 행 × 긴 기간 열 격자
+export type MaSensitivityResponse = {
+  shortWindows: number[];
+  longWindows: number[];
+  cells: MaSensitivityCell[];
+  selectedRank: number | null;
+};
+
 export type MaCrossStrategyRequest = BacktestCommonRequest & TrailingStopRequest & PartialTakeProfitRequest & TaxSaleRequest & YearEndHarvestRequest & ExecutionTimingRequest & {
   symbol: string;                       // 종목 심볼
   startDate: string;                    // 시작일
@@ -647,6 +676,10 @@ export const backtestApi = {
   // 이동평균 교차 전략 실행
   runMaCrossStrategy: (data: MaCrossStrategyRequest) =>
     apiClient.post<StrategyResponse>('/analysis/strategy/ma-cross', data),
+
+  // 이동평균 교차 기간 민감도 격자(이력에 남기지 않음)
+  runMaCrossSensitivity: (data: MaSensitivityRequest) =>
+    apiClient.post<MaSensitivityResponse>('/analysis/strategy/ma-cross/sensitivity', data),
 
   // 이동평균 밴드 전략 실행
   runMaBandStrategy: (data: MaBandStrategyRequest) =>
