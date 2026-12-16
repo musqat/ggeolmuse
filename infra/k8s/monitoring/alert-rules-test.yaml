@@ -923,3 +923,25 @@ tests:
               description: "마지막 성공 뒤 37d 1h 1m 0s"
               runbook_url: "https://github.com/musqat/ggeolmuse/blob/master/infra/k8s/monitoring/RUNBOOK.md#cronjobstale"
               dashboard_url: "https://grafana.ggeolmuse.com/d/ggeolmuse-services"
+  # 잔액과 원장 합이 다른 계좌
+  - interval: 1m
+    input_series:
+      - series: 'account_ledger_mismatch_accounts{job="user-service", instance="10.42.0.12:8081"}'
+        values: '0x5 2x10'
+      - series: 'account_ledger_mismatch_accounts{job="user-service", instance="10.42.0.13:8081"}'
+        values: '0x15'
+    alert_rule_test:
+      - eval_time: 3m
+        alertname: AccountLedgerMismatch
+        exp_alerts: []
+      - eval_time: 10m
+        alertname: AccountLedgerMismatch
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              category: messaging
+            exp_annotations:
+              summary: "잔액과 원장 합이 다른 계좌"
+              description: "user-service 대조에서 2개 계좌 · 로그의 accountId 와 차이 확인"
+              runbook_url: "https://github.com/musqat/ggeolmuse/blob/master/infra/k8s/monitoring/RUNBOOK.md#accountledgermismatch"
+              dashboard_url: "https://grafana.ggeolmuse.com/d/ggeolmuse-business"
