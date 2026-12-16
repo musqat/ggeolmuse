@@ -17,8 +17,36 @@ public record ProfitFlowResponse(
   ProfitPoint worst,
 
   @Schema(description = "마지막 거래일 원화 수익(점이 없으면 0)", example = "1250000")
-  BigDecimal currentProfitKrw
+  BigDecimal currentProfitKrw,
+
+  @Schema(description = "기간 안 시간가중 수익 지수의 위험 지표(점이 30개보다 적으면 null)")
+  Risk risk
 ) {
+
+  @Schema(description = "입금 · 추가 매수를 뺀 시간가중 수익 지수의 수익률 · 낙폭 · 변동성 · 샤프(백테스트와 같은 정의)")
+  public record Risk(
+    @Schema(description = "시간가중 수익률(%)", example = "12.40")
+    BigDecimal timeWeightedReturnPercent,
+
+    @Schema(description = "최대 낙폭(%), 0 이하", example = "-18.75")
+    BigDecimal mdd,
+
+    @Schema(description = "최대 낙폭의 고점 날짜", example = "2024-07-10")
+    LocalDate mddPeakDate,
+
+    @Schema(description = "최대 낙폭의 저점 날짜", example = "2024-08-05")
+    LocalDate mddTroughDate,
+
+    @Schema(description = "고점 지수로 돌아온 날, 아직이면 null", example = "2024-10-21")
+    LocalDate mddRecoveryDate,
+
+    @Schema(description = "연 변동성(%)", example = "21.30")
+    BigDecimal volatility,
+
+    @Schema(description = "샤프 비율(무위험 수익률 연 3%), 변동성이 0 이면 null", example = "0.71")
+    BigDecimal sharpe
+  ) {
+  }
 
   @Schema(description = "거래일 하나의 원화 수익")
   public record ProfitPoint(

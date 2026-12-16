@@ -41,6 +41,18 @@ export type ProfitFlowResponse = {
   best: ProfitPoint | null;
   worst: ProfitPoint | null;
   currentProfitKrw: number;
+  risk?: AccountRisk | null;            // 점이 30개보다 적으면 null
+};
+
+// 입금 · 추가 매수를 뺀 시간가중 수익 지수의 수익률 · 낙폭 · 변동성 · 샤프(백테스트와 같은 정의, %)
+export type AccountRisk = {
+  timeWeightedReturnPercent: number;
+  mdd: number;
+  mddPeakDate: string | null;
+  mddTroughDate: string | null;
+  mddRecoveryDate: string | null;     // 아직 회복 전이면 null
+  volatility: number | null;
+  sharpe: number | null;              // 변동성이 0 이면 null
 };
 
 // 달 하나(YYYY-MM)의 원화 수익 변화(그 달 마지막 점 − 앞 달 마지막 점)

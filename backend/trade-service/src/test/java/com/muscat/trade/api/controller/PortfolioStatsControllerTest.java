@@ -86,7 +86,7 @@ class PortfolioStatsControllerTest {
         new ProfitPoint(trough, new BigDecimal("-100"), new BigDecimal("1310000"))),
       new ProfitPoint(peak, new BigDecimal("300"), new BigDecimal("1300000")),
       new ProfitPoint(trough, new BigDecimal("-100"), new BigDecimal("1310000")),
-      new BigDecimal("-100")));
+      new BigDecimal("-100"), null));
 
     mockMvc.perform(get(FLOW).param("accountId", "all").param("period", code).with(jwt().jwt(t -> t.subject("user-1"))))
       .andExpect(status().isOk())
