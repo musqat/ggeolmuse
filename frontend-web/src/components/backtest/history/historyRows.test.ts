@@ -46,8 +46,8 @@ describe('settingDiff', () => {
     const right = JSON.stringify({ symbol: 'QQQ', shortWindow: 50, longWindow: 60, userId: 'b', trailingStopPercent: 10 })
 
     expect(settingDiff(left, right)).toEqual([
-      { key: 'shortWindow', left: '20', right: '50' },
-      { key: 'trailingStopPercent', left: '-', right: '10' },
+      { key: 'shortWindow', label: '짧은 기간', left: '20', right: '50' },
+      { key: 'trailingStopPercent', label: 'trailingStopPercent', left: '-', right: '10' },
     ])
   })
 
@@ -55,10 +55,17 @@ describe('settingDiff', () => {
     const left = JSON.stringify({ symbols: ['SPY', 'QQQ'] })
     const right = JSON.stringify({ symbols: ['SPY', 'QQQ'], assets: [{ symbol: 'SPY' }] })
 
-    expect(settingDiff(left, right)).toEqual([{ key: 'assets', left: '-', right: '[{"symbol":"SPY"}]' }])
+    expect(settingDiff(left, right)).toEqual([{ key: 'assets', label: '종목 구성', left: '-', right: '[{"symbol":"SPY"}]' }])
   })
 
   it('깨진 JSON 은 빈 설정으로 본다', () => {
-    expect(settingDiff('{broken', JSON.stringify({ symbol: 'SPY' }))).toEqual([{ key: 'symbol', left: '-', right: 'SPY' }])
+    expect(settingDiff('{broken', JSON.stringify({ symbol: 'SPY' }))).toEqual([{ key: 'symbol', label: '종목', left: '-', right: 'SPY' }])
+  })
+
+  it('null 과 칸 없음은 같은 빈 값으로 보고 줄을 만들지 않는다', () => {
+    const left = JSON.stringify({ symbol: 'AAPL', sharesPerPurchase: null, taxSale: null })
+    const right = JSON.stringify({ symbol: 'AAPL', executionTiming: null })
+
+    expect(settingDiff(left, right)).toEqual([])
   })
 })

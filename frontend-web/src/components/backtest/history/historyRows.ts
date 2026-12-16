@@ -24,8 +24,57 @@ export const sortHistory = (rows: BacktestHistoryDto[], by: HistorySort): Backte
   return [...rows].sort(byValue);
 };
 
-// 설정 한 칸의 두 값
-export type SettingDiff = { key: string; left: string; right: string };
+// 설정 한 칸의 두 값(이름은 화면 칸 이름, 모르는 칸은 요청 이름 그대로)
+export type SettingDiff = { key: string; label: string; left: string; right: string };
+
+// 요청 칸 이름 → 화면 칸 이름
+const SETTING_LABELS: Record<string, string> = {
+  symbol: '종목',
+  symbols: '종목',
+  assets: '종목 구성',
+  strategies: '전략',
+  startDate: '시작일',
+  endDate: '종료일',
+  purchaseDate: '매수일',
+  saleDate: '매도일',
+  investmentAmount: '원금',
+  amountPerPurchase: '회당 금액',
+  sharesPerPurchase: '회당 주식 수',
+  totalInvestment: '예산',
+  totalInvestmentLimit: '예산',
+  totalAmount: '총액',
+  allocation: '배분 방식',
+  method: '매수 방식',
+  frequency: '주기',
+  investmentInterval: '몇 개월마다',
+  purchaseDay: '투자일',
+  firstPurchaseDate: '첫 매수일',
+  direction: '방향',
+  dropPercentage: '하락 · 상승률',
+  maxPurchases: '최대 매수 횟수',
+  takeProfitRate: '익절',
+  stopLossRate: '손절',
+  shortWindow: '짧은 기간',
+  longWindow: '긴 기간',
+  bandWindow: '평균 기간',
+  upperRate: '위 선 비율',
+  lowerRate: '아래 선 비율',
+  signalSymbol: '신호 종목',
+  executionTiming: '체결 시점',
+  trailingStopRate: '고점 대비 하락',
+  trailingSellRate: '하락 때 팔 비율',
+  partialTakeProfits: '부분 익절',
+  rebalance: '리밸런싱',
+  taxSale: '세금 낼 때 팔기',
+  yearEndHarvest: '연말 정리',
+  capitalGainsTax: '양도세',
+  dividendTaxRate: '배당세율',
+  reinvestDividends: '배당 재투자',
+  tradingFeeRate: '수수료율',
+  periodEnd: '기간 끝',
+  purchaseFxRate: '매수 환율',
+  currentFxRate: '평가 환율',
+};
 
 const show = (value: unknown) =>
   value === undefined || value === null ? NO_VALUE : typeof value === 'object' ? JSON.stringify(value) : String(value);
@@ -45,6 +94,6 @@ export const settingDiff = (leftJson: string, rightJson: string): SettingDiff[] 
   const right = parse(rightJson);
   const keys = [...new Set([...Object.keys(left), ...Object.keys(right)])];
   return keys
-    .filter((key) => key !== 'userId' && JSON.stringify(left[key]) !== JSON.stringify(right[key]))
-    .map((key) => ({ key, left: show(left[key]), right: show(right[key]) }));
+    .filter((key) => key !== 'userId' && show(left[key]) !== show(right[key]))
+    .map((key) => ({ key, label: SETTING_LABELS[key] ?? key, left: show(left[key]), right: show(right[key]) }));
 };

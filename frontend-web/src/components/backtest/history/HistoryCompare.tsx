@@ -52,7 +52,7 @@ export const HistoryCompare: React.FC<{ left: BacktestHistoryDto; right: Backtes
           {diffs.map((diff) => (
             <tr key={diff.key}>
               <th scope="row" className="py-1 pr-4 text-left font-normal text-tx-2">
-                {diff.key}
+                {diff.label}
               </th>
               <td className="py-1 pr-4 break-all text-tx-1">{diff.left}</td>
               <td className="py-1 break-all text-tx-1">{diff.right}</td>
