@@ -65,9 +65,9 @@ interface PortfolioSummary {
 
 const REBALANCE_TEXT: Record<PortfolioRebalance, string> = {
   NONE: '',
-  YEARLY: '매년 처음 비중으로 리밸런싱',
-  QUARTERLY: '분기마다 처음 비중으로 리밸런싱',
-  MONTHLY: '매달 처음 비중으로 리밸런싱',
+  YEARLY: '매년 넣은 금액 비중으로 리밸런싱',
+  QUARTERLY: '분기마다 넣은 금액 비중으로 리밸런싱',
+  MONTHLY: '매달 넣은 금액 비중으로 리밸런싱',
 };
 
 const SIGNALS: readonly PortfolioStrategyType[] = ['MA_CROSS', 'MA_BAND'];

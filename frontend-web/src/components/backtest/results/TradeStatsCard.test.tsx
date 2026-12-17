@@ -32,14 +32,14 @@ describe('TradeStatsCard', () => {
     expect(screen.getByText('사이클 7번')).toBeInTheDocument()
   })
 
-  it('승률 · 평균 익절 · 손절 · 손익비 · 연평균 거래와 평균 보유 기간을 칸마다 보인다', () => {
+  it('승률 · 평균 익절 · 손절 · 손익비 · 연평균 사이클과 평균 보유 기간을 칸마다 보인다', () => {
     render(<TradeStatsCard stats={stats} />)
 
     expect(cell('승률')).toHaveTextContent('57.14%4승 3패')
     expect(within(cell('평균 익절 · 손절')).getByText('+12.35%')).toHaveClass('text-gain')
     expect(within(cell('평균 익절 · 손절')).getByText('-4.10%')).toHaveClass('text-loss')
     expect(cell('손익비')).toHaveTextContent('3.01')
-    expect(cell('연평균 거래')).toHaveTextContent('1.9번평균 보유 45.3일')
+    expect(cell('연평균 사이클')).toHaveTextContent('1.9번평균 보유 45.3일')
   })
 
   it('휴대폰은 두 칸 두 줄, 넓은 화면은 네 칸 한 줄로 둔다', () => {
@@ -64,7 +64,7 @@ describe('TradeStatsCard', () => {
 
     expect(within(cell('평균 익절 · 손절')).getByText('-')).toHaveClass('text-tx-3')
     expect(cell('손익비')).toHaveTextContent('-')
-    expect(cell('연평균 거래')).toHaveTextContent('연평균 거래-평균 보유 45.3일')
+    expect(cell('연평균 사이클')).toHaveTextContent('연평균 사이클-평균 보유 45.3일')
   })
 
   it('끝난 사이클이 없으면 칸 대신 안내 한 줄을 보인다', () => {

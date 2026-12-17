@@ -33,7 +33,7 @@ interface PortfolioFormProps {
   onRebalanceChange: (rebalance: PortfolioRebalance) => void;
 }
 
-// 포트폴리오: 종목 줄마다 금액(또는 총액 × 비율)을 줄 전략(비우면 방식)으로 사고팖, 현금 하나로 평가하고 고른 주기마다 처음 비중으로 리밸런싱
+// 포트폴리오: 종목 줄마다 금액(또는 총액 × 비율)을 줄 전략(비우면 방식)으로 사고팖, 현금 하나로 평가하고 고른 주기마다 넣은 금액 비중으로 리밸런싱
 export const PortfolioForm: React.FC<PortfolioFormProps> = ({
   assets,
   period,
