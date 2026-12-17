@@ -50,6 +50,9 @@ class SecurityConfigAuthorizationTest {
       Arguments.of("POST", "/api/trading-simulation/run", Caller.ANONYMOUS, 200),
       Arguments.of("POST", "/api/analysis/compare", Caller.ANONYMOUS, 200),
       Arguments.of("GET", "/api/analysis/compare", Caller.ANONYMOUS, 401),
+      // 이동평균 민감도 격자는 실행이 많아 로그인한 요청만
+      Arguments.of("POST", "/api/analysis/strategy/ma-cross/sensitivity", Caller.ANONYMOUS, 401),
+      Arguments.of("POST", "/api/analysis/strategy/ma-cross/sensitivity", Caller.USER, 200),
       // 개인 경로는 토큰 필요
       Arguments.of("GET", "/api/users/me", Caller.ANONYMOUS, 401),
       Arguments.of("GET", "/api/users/me", Caller.USER, 200),

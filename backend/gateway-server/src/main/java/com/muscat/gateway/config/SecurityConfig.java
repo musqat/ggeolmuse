@@ -95,7 +95,8 @@ public class SecurityConfig {
         // ===== Admin APIs (ADMIN 권한 필요) =====
         .pathMatchers("/api/admin/**").hasAuthority("admin")
 
-        // ===== Backtest public APIs (비로그인 허용) =====
+        // ===== Backtest APIs (민감도 격자만 로그인, 나머지 실행은 비로그인 허용) =====
+        .pathMatchers(HttpMethod.POST, "/api/analysis/strategy/ma-cross/sensitivity").authenticated()
         .pathMatchers(HttpMethod.POST, "/api/trading-simulation/**").permitAll()
         .pathMatchers(HttpMethod.POST, "/api/analysis/**").permitAll()
 
