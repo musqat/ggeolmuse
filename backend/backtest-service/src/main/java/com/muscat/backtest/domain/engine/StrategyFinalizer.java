@@ -30,6 +30,7 @@ import java.util.NavigableSet;
 import java.util.TreeSet;
 import java.util.function.Consumer;
 import java.util.function.Function;
+import org.jspecify.annotations.Nullable;
 
 // 전략 공통 마무리: 평가일 시세 · 환율 → 총투자 · 환율 합 → 배당 재투자 · 연말 정리 → 기간 끝 매도 → 계산
 public final class StrategyFinalizer {
@@ -60,7 +61,7 @@ public final class StrategyFinalizer {
     }
   }
 
-  // 마무리 계산에 쓰는 요청 값(종목 · 기간 · 오늘 · 수동 환율 · 배당 재투자 · 세율 · 수수료 · 기간 끝 · 연말 정리)
+  // 마무리 계산에 쓰는 요청 값(종목 · 기간 · 오늘 · 수동 환율 · 배당 재투자 · 세율 · 수수료 · 기간 끝 · 연말 정리 · 첫 매수 전 들고 있는 투자금)
   public record Settings(
     String symbol,
     LocalDate requestStart,
@@ -72,14 +73,21 @@ public final class StrategyFinalizer {
     BigDecimal dividendTaxRate,
     PeriodEnd periodEnd,
     BigDecimal tradingFeeRate,
-    boolean yearEndHarvest) {
+    boolean yearEndHarvest,
+    @Nullable BigDecimal waitingKrw) {
 
     // 요청 공통 옵션으로 만든 설정(배당 재투자 · 연말 정리는 전략마다 정함)
     public static <R extends RequestOptions & StrategyRequest> Settings of(
       R request, LocalDate valuationDate, LocalDate today, boolean reinvestEnabled, boolean yearEndHarvest) {
       return new Settings(request.getSymbol(), request.getStartDate(), valuationDate, today, request.getCurrentFxRate(),
         request.getPurchaseFxRate(), reinvestEnabled, request.getDividendTaxRate(), request.getPeriodEnd(),
-        request.getTradingFeeRate(), yearEndHarvest);
+        request.getTradingFeeRate(), yearEndHarvest, null);
+    }
+
+    // 첫 매수 전까지 투자금을 현금으로 들고 기다리는 전략의 설정
+    public Settings waitingWith(BigDecimal investmentKrw) {
+      return new Settings(symbol, requestStart, valuationDate, today, manualCurrentFxRate, manualPurchaseFxRate,
+        reinvestEnabled, dividendTaxRate, periodEnd, tradingFeeRate, yearEndHarvest, investmentKrw);
     }
   }
 
@@ -164,7 +172,7 @@ public final class StrategyFinalizer {
       manualCurrentFxRate, currentFxRate.rate(), dailyFx);
     StrategyPerformance.Result performance = StrategyPerformance.of(transactions, priceMap, fxOn,
       dividendHistory, Decimals.isPositive(dividendsReinvested), dividendTaxRate, requestStart, valuationDate,
-      calculation.getTotalAssetKrw(), currentFxRate.rate());
+      calculation.getTotalAssetKrw(), currentFxRate.rate(), settings.waitingKrw());
 
     return new Result(transactions, calculation, currentPrice, performance);
   }

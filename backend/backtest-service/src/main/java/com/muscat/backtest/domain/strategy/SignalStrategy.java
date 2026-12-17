@@ -152,7 +152,8 @@ abstract class SignalStrategy<R extends RequestOptions & SignalStrategyRequest> 
       StrategyPurchases trades = trade(request, priceMap, prices, signal, actualEndDate, taxPayer);
 
       StrategyFinalizer.Result finalized = StrategyFinalizer.run(
-        marketData, StrategyFinalizer.Settings.of(request, actualEndDate, today, false, false), trades.transactions(),
+        marketData, StrategyFinalizer.Settings.of(request, actualEndDate, today, false, false)
+          .waitingWith(request.getInvestmentAmount()), trades.transactions(),
         trades.priceMap(), trades.dailyFx());
 
       log.info("{} 전략 실행 완료: {} - 거래 {}건, 수익률 {}%",
