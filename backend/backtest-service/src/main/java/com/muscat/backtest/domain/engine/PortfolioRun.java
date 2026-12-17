@@ -193,6 +193,7 @@ final class PortfolioRun {
     TradeReason reason = lumpSum ? TradeReason.BUY : TradeReason.DCA_BUY;
     String trigger = lumpSum ? TransactionTrigger.LUMP_SUM_PURCHASE : DcaFrequency.orMonthly(request.getFrequency()).trigger();
     BigDecimal amount = line.plannedKrw;
+    line.contributedKrw = line.contributedKrw.add(amount);
     BigDecimal free = freeCash();
     if (!Decimals.isPositive(free)) {
       bought(line, ledger.buyWithDeposit(line.holding, planned, date, price, amount, trigger, reason));
@@ -294,6 +295,9 @@ final class PortfolioRun {
   // 신호 줄 매수: 첫 매수는 줄 금액을 새 돈으로, 이후 매수는 줄 몫 현금 전부로 받은 날짜 · 가격에 삼(계획일은 신호 난 날)
   private void buyOnSignal(Line line, LocalDate planned, LocalDate date, BigDecimal price) {
     String trigger = line.signal.buyTrigger();
+    if (line.share == null) {
+      line.contributedKrw = line.contributedKrw.add(line.plannedKrw);
+    }
     bought(line, line.share == null
       ? ledger.buyWithDeposit(line.holding, planned, date, price, line.plannedKrw, trigger, TradeReason.STRATEGY_BUY)
       : ledger.buyWithCash(line.holding, planned, date, price, line.share, trigger, TradeReason.STRATEGY_BUY));
@@ -326,13 +330,13 @@ final class PortfolioRun {
     return period > rebalance.period(allBought) && period > rebalancedPeriod;
   }
 
-  // 신호 줄 빼고 목표 = 신호 아닌 줄들 사이 처음 비중 × (신호 아닌 줄들 평가 합 + 공용 현금), 넘는 줄을 먼저 팔아 남은 양도세를 내고 모자란 줄을 요청 순서로 남은 공용 현금만큼 삼(1달러 미만 매매는 건너뜀)
+  // 신호 줄 빼고 목표 = 신호 아닌 줄들 사이 지금까지 넣기로 한 금액 비중 × (신호 아닌 줄들 평가 합 + 공용 현금), 넘는 줄을 먼저 팔아 남은 양도세를 내고 모자란 줄을 요청 순서로 남은 공용 현금만큼 삼(1달러 미만 매매는 건너뜀)
   private void rebalance(LocalDate date, BigDecimal fx) {
     rebalancedPeriod = rebalance.period(date);
-    BigDecimal plannedSum = targets.stream().map(line -> line.plannedKrw).reduce(BigDecimal.ZERO, BigDecimal::add);
+    BigDecimal targetSum = targets.stream().map(line -> line.contributedKrw).reduce(BigDecimal.ZERO, BigDecimal::add);
     BigDecimal base = targets.stream().map(Line::valueUsd).reduce(freeCash(), BigDecimal::add);
     List<BigDecimal> gaps = targets.stream()
-      .map(line -> base.multiply(line.plannedKrw).divide(plannedSum, 8, RoundingMode.HALF_UP).subtract(line.valueUsd()))
+      .map(line -> base.multiply(line.contributedKrw).divide(targetSum, 8, RoundingMode.HALF_UP).subtract(line.valueUsd()))
       .toList();
     for (int i = 0; i < targets.size(); i++) {
       BigDecimal excess = gaps.get(i).negate();
@@ -394,7 +398,7 @@ final class PortfolioRun {
     List<PortfolioTaxSalePlan.Candidate> candidates = lines.stream().map(line -> {
       boolean sellable = line.holding.held() && line.candles.containsKey(date);
       CapitalGainsTaxCalculator.HoldingKrw holding = sellable ? holdings.get(line.symbol) : null;
-      return new PortfolioTaxSalePlan.Candidate(line.valueUsd(), line.plannedKrw, line.taxSaleOrder,
+      return new PortfolioTaxSalePlan.Candidate(line.valueUsd(), line.contributedKrw, line.taxSaleOrder,
         holding == null ? null : holding.costKrw(), sellable);
     }).toList();
     for (PortfolioTaxSalePlan.Sale sale : taxSalePlan.plan(candidates, shortfallUsd, fx)) {
@@ -504,6 +508,8 @@ final class PortfolioRun {
     private int nextDividend;
     private BigDecimal lastClose;
     private LocalDate firstBought;
+    // 지금까지 넣기로 한 금액(원, 리밸런싱 · 양도세 판매의 목표 비중)
+    private BigDecimal contributedKrw = BigDecimal.ZERO;
     // 현금 가운데 이 신호 줄 몫(USD, 첫 매수 전은 null)
     private BigDecimal share;
     // 다음 거래일 시가에 체결할 신호(없으면 null)
