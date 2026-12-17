@@ -82,10 +82,14 @@ class PortfolioStatsControllerTest {
     LocalDate peak = LocalDate.of(2024, 1, 2);
     LocalDate trough = LocalDate.of(2024, 1, 3);
     given(profitFlowService.flow("user-1", "all", period)).willReturn(new ProfitFlowResponse(
-      List.of(new ProfitPoint(peak, new BigDecimal("300"), new BigDecimal("1300000")),
-        new ProfitPoint(trough, new BigDecimal("-100"), new BigDecimal("1310000"))),
-      new ProfitPoint(peak, new BigDecimal("300"), new BigDecimal("1300000")),
-      new ProfitPoint(trough, new BigDecimal("-100"), new BigDecimal("1310000")),
+      List.of(new ProfitPoint(peak, new BigDecimal("300"), new BigDecimal("1300000"), BigDecimal.ZERO,
+          BigDecimal.ZERO, BigDecimal.ZERO),
+        new ProfitPoint(trough, new BigDecimal("-100"), new BigDecimal("1310000"), BigDecimal.ZERO,
+          BigDecimal.ZERO, BigDecimal.ZERO)),
+      new ProfitPoint(peak, new BigDecimal("300"), new BigDecimal("1300000"), BigDecimal.ZERO,
+        BigDecimal.ZERO, BigDecimal.ZERO),
+      new ProfitPoint(trough, new BigDecimal("-100"), new BigDecimal("1310000"), BigDecimal.ZERO,
+        BigDecimal.ZERO, BigDecimal.ZERO),
       new BigDecimal("-100"), null));
 
     mockMvc.perform(get(FLOW).param("accountId", "all").param("period", code).with(jwt().jwt(t -> t.subject("user-1"))))

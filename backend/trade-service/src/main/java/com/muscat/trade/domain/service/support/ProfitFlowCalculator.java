@@ -19,6 +19,7 @@ import java.util.NavigableMap;
 import java.util.Objects;
 import java.util.TreeMap;
 import java.util.TreeSet;
+import java.util.function.Function;
 
 // 완료 체결 · 배당 몫 · 종가 · 환율로 거래일마다 계좌 수익 계산(USD 로 더한 뒤 그 날짜 환율로 원화)
 public final class ProfitFlowCalculator {
@@ -108,9 +109,7 @@ public final class ProfitFlowCalculator {
     return total;
   }
 
-
-
-  // 계좌마다의 점(수익 · 투자 원금)을 날짜마다 더함(그 날짜에 점이 없는 계좌는 직전 점, 첫 점 전은 0)
+  // 계좌마다의 점(원화 · 달러 수익 · 투자 원금 · 평가손익)을 날짜마다 더함(그 날짜에 점이 없는 계좌는 직전 점, 첫 점 전은 0)
   public static List<ProfitPoint> sumByDate(List<List<ProfitPoint>> series) {
     if (series.size() == 1) {
       return series.getFirst();
@@ -130,11 +129,15 @@ public final class ProfitFlowCalculator {
           .filter(Objects::nonNull)
           .map(Map.Entry::getValue)
           .toList();
-        return new ProfitPoint(date,
-          latest.stream().map(ProfitPoint::profitKrw).reduce(BigDecimal.ZERO, BigDecimal::add),
-          latest.stream().map(ProfitPoint::investedKrw).reduce(BigDecimal.ZERO, BigDecimal::add));
+        return new ProfitPoint(date, sum(latest, ProfitPoint::profitKrw), sum(latest, ProfitPoint::investedKrw),
+          sum(latest, ProfitPoint::profitUsd), sum(latest, ProfitPoint::investedUsd),
+          sum(latest, ProfitPoint::unrealizedUsd));
       })
       .toList();
+  }
+
+  private static BigDecimal sum(List<ProfitPoint> points, Function<ProfitPoint, BigDecimal> field) {
+    return points.stream().map(field).reduce(BigDecimal.ZERO, BigDecimal::add);
   }
 
   // 기간 안 수익 점의 최고 · 최저 · 현재 수익(같은 값이면 먼저 나온 날)과 위험 지표

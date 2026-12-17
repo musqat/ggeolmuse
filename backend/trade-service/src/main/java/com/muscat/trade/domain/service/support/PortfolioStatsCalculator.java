@@ -530,7 +530,8 @@ public final class PortfolioStatsCalculator {
       if (close == null || fxRate == null) {
         return null;
       }
-      points.add(new ProfitPoint(day, Amounts.usdToKrwOrZero(shares.multiply(close).subtract(cost).add(realized), fxRate), ZERO));
+      points.add(new ProfitPoint(day, Amounts.usdToKrwOrZero(shares.multiply(close).subtract(cost).add(realized), fxRate),
+        ZERO, ZERO, ZERO, ZERO));
     }
     return points;
   }

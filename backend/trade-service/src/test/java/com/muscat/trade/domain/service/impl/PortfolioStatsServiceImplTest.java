@@ -178,7 +178,8 @@ class PortfolioStatsServiceImplTest {
   }
 
   private static ProfitPoint point(LocalDate date, String profitKrw) {
-    return new ProfitPoint(date, new BigDecimal(profitKrw), BigDecimal.ZERO);
+    return new ProfitPoint(date, new BigDecimal(profitKrw), BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO,
+      BigDecimal.ZERO);
   }
 
   @Test

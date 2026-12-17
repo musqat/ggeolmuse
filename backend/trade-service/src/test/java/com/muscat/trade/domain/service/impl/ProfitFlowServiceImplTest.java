@@ -178,8 +178,10 @@ class ProfitFlowServiceImplTest {
     ProfitFlowResponse response = service.flow(USER, "20", FlowPeriod.ALL);
 
     assertThat(response.points()).containsExactly(
-      new ProfitPoint(D1, new BigDecimal("11700"), new BigDecimal("1300000")),
-      new ProfitPoint(D2, new BigDecimal("65500"), new BigDecimal("1310000")));
+      new ProfitPoint(D1, new BigDecimal("11700"), new BigDecimal("1300000"), new BigDecimal("9.00"),
+        new BigDecimal("1000.00"), new BigDecimal("10.00")),
+      new ProfitPoint(D2, new BigDecimal("65500"), new BigDecimal("1310000"), new BigDecimal("50.00"),
+        new BigDecimal("1000.00"), new BigDecimal("50.00")));
     assertThat(response.currentProfitKrw()).isEqualByComparingTo("65500");
     verify(accountProfitStore).replaceFrom(eq(ACCOUNT), eq(D1), rows.capture());
     assertThat(rows.getValue()).extracting(AccountProfitDaily::getTradeDate).containsExactly(D1, D2);
@@ -242,7 +244,8 @@ class ProfitFlowServiceImplTest {
     ProfitFlowResponse response = service.flow(USER, "20", FlowPeriod.ALL);
 
     assertThat(response.points().getLast())
-      .isEqualTo(new ProfitPoint(from, new BigDecimal("150"), new BigDecimal("1150")));
+      .isEqualTo(new ProfitPoint(from, new BigDecimal("150"), new BigDecimal("1150"), new BigDecimal("150.00"),
+        new BigDecimal("1150.00"), new BigDecimal("150.00")));
   }
 
   private void assertRecomputedFrom(List<Trade> extraTrades, List<DividendPayout> payouts, LocalDate expected) {
@@ -429,9 +432,12 @@ class ProfitFlowServiceImplTest {
     ProfitFlowResponse response = service.flow(USER, "all", FlowPeriod.ALL);
 
     assertThat(response.points()).containsExactly(
-      new ProfitPoint(D1, new BigDecimal("0"), new BigDecimal("100")),
-      new ProfitPoint(D2, new BigDecimal("5"), new BigDecimal("150")),
-      new ProfitPoint(D3, new BigDecimal("15"), new BigDecimal("150")));
+      new ProfitPoint(D1, new BigDecimal("0"), new BigDecimal("100"), new BigDecimal("0.00"),
+        new BigDecimal("100.00"), new BigDecimal("0.00")),
+      new ProfitPoint(D2, new BigDecimal("5"), new BigDecimal("150"), new BigDecimal("5.00"),
+        new BigDecimal("150.00"), new BigDecimal("5.00")),
+      new ProfitPoint(D3, new BigDecimal("15"), new BigDecimal("150"), new BigDecimal("15.00"),
+        new BigDecimal("150.00"), new BigDecimal("15.00")));
     verify(tradeRepository, never()).findFirstByAccountIdOrderByIdAsc(any());
   }
 

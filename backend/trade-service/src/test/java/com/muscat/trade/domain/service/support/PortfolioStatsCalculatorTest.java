@@ -169,7 +169,7 @@ class PortfolioStatsCalculatorTest {
       List<ProfitPoint> points = new ArrayList<>();
       for (int i = 0; i < dateAndProfit.length; i += 2) {
         points.add(new ProfitPoint((LocalDate) dateAndProfit[i], new BigDecimal((String) dateAndProfit[i + 1]),
-          BigDecimal.ZERO));
+          BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO));
       }
       return points;
     }
@@ -801,7 +801,8 @@ class PortfolioStatsCalculatorTest {
       D3, new BigDecimal("1320"), D4, new BigDecimal("1330"));
 
     private static List<ProfitPoint> flowPoints(LocalDate... dates) {
-      return Stream.of(dates).map(date -> new ProfitPoint(date, BigDecimal.ZERO, BigDecimal.ZERO)).toList();
+      return Stream.of(dates).map(date -> new ProfitPoint(date, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO,
+        BigDecimal.ZERO, BigDecimal.ZERO)).toList();
     }
 
     private static MarketComparisonResponse market(List<AccountFlow> accounts,
