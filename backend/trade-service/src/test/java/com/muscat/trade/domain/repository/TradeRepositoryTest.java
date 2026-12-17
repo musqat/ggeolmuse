@@ -3,6 +3,7 @@ package com.muscat.trade.domain.repository;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.muscat.jpatest.TradePostgresJpaTest;
+import com.muscat.trade.common.enums.type.PriceType;
 import com.muscat.trade.common.enums.type.TradeStatus;
 import com.muscat.trade.common.enums.type.TradeType;
 import com.muscat.trade.domain.dto.TradePosition;
@@ -64,6 +65,29 @@ class TradeRepositoryTest {
 
     assertThat(tradeRepository.findTop100ByEventPublishedAtIsNullAndCreatedAtBeforeOrderByIdAsc(
       LocalDateTime.now().minusMinutes(1))).isEmpty();
+  }
+
+  @Test
+  @DisplayName("가격 유형을 남기고 다시 읽으며 옛 체결처럼 비워 둘 수도 있다")
+  void priceType_RoundTripsAndAllowsNull() {
+    Trade high = tradeRepository.save(Trade.builder()
+      .userId("user-1")
+      .accountId(20L)
+      .symbol("AAPL")
+      .tradeType(TradeType.SELL)
+      .quantity(BigDecimal.ONE)
+      .price(new BigDecimal("340.00"))
+      .priceType(PriceType.HIGH)
+      .totalAmount(new BigDecimal("340.00"))
+      .tradeDate(LocalDate.of(2026, 10, 8))
+      .executedAt(LocalDateTime.of(2026, 10, 8, 9, 30))
+      .build());
+    Trade old = trade(null);
+    entityManager.flush();
+    entityManager.clear();
+
+    assertThat(tradeRepository.findById(high.getId()).orElseThrow().getPriceType()).isEqualTo(PriceType.HIGH);
+    assertThat(tradeRepository.findById(old.getId()).orElseThrow().getPriceType()).isNull();
   }
 
   @Test

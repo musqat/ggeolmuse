@@ -10,6 +10,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.muscat.trade.common.enums.response.TradeResponse;
 import com.muscat.trade.common.enums.type.FlowPeriod;
+import com.muscat.trade.common.enums.type.PriceType;
 import com.muscat.trade.common.exception.GlobalExceptionHandler;
 import com.muscat.trade.common.exception.TradeException;
 import com.muscat.trade.config.security.SecurityConfig;
@@ -31,6 +32,7 @@ import com.muscat.trade.domain.dto.response.ProfitFlowResponse.ProfitPoint;
 import com.muscat.trade.domain.dto.response.SymbolContributionResponse;
 import com.muscat.trade.domain.dto.response.SymbolContributionResponse.SymbolContribution;
 import com.muscat.trade.domain.dto.response.TradingHabitsResponse;
+import com.muscat.trade.domain.dto.response.TradingHabitsResponse.PriceTypeTrades;
 import com.muscat.trade.domain.dto.response.TradingHabitsResponse.SymbolTrades;
 import com.muscat.trade.domain.dto.response.TradingHabitsResponse.WeekdayTrades;
 import com.muscat.trade.domain.service.PortfolioStatsService;
@@ -279,7 +281,8 @@ class PortfolioStatsControllerTest {
     given(portfolioStatsService.habits("user-1", "3", FlowPeriod.THREE_MONTHS)).willReturn(new TradingHabitsResponse(
       12, 4, 10, new BigDecimal("42.5"), 3, 1, new BigDecimal("75.00"),
       List.of(new WeekdayTrades(DayOfWeek.MONDAY, 3), new WeekdayTrades(DayOfWeek.TUESDAY, 0)),
-      List.of(new SymbolTrades("AAPL", 6, 4, 2, new BigDecimal("2450.30")))));
+      List.of(new SymbolTrades("AAPL", 6, 4, 2, new BigDecimal("2450.30"))),
+      List.of(new PriceTypeTrades(PriceType.HIGH, 2)), 8));
 
     mockMvc.perform(get(HABITS).param("accountId", "3").param("period", "3M")
         .with(jwt().jwt(t -> t.subject("user-1"))))
@@ -299,7 +302,10 @@ class PortfolioStatsControllerTest {
       .andExpect(jsonPath("$.topSymbols[0].tradeCount").value(6))
       .andExpect(jsonPath("$.topSymbols[0].buyCount").value(4))
       .andExpect(jsonPath("$.topSymbols[0].sellCount").value(2))
-      .andExpect(jsonPath("$.topSymbols[0].amountUsd").value(2450.30));
+      .andExpect(jsonPath("$.topSymbols[0].amountUsd").value(2450.30))
+      .andExpect(jsonPath("$.nonClosePrices[0].priceType").value("HIGH"))
+      .andExpect(jsonPath("$.nonClosePrices[0].count").value(2))
+      .andExpect(jsonPath("$.unrecordedPriceCount").value(8));
   }
 
   @Test

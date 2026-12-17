@@ -2,6 +2,7 @@ package com.muscat.trade.domain.service.support;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.muscat.trade.common.enums.type.PriceType;
 import com.muscat.trade.common.enums.type.TradeStatus;
 import com.muscat.trade.common.enums.type.TradeType;
 import com.muscat.trade.domain.dto.account.ExchangeRecordDto;
@@ -22,6 +23,7 @@ import com.muscat.trade.domain.dto.response.ProfitFlowResponse.ProfitPoint;
 import com.muscat.trade.domain.dto.response.SymbolContributionResponse;
 import com.muscat.trade.domain.dto.response.SymbolContributionResponse.SymbolContribution;
 import com.muscat.trade.domain.dto.response.TradingHabitsResponse;
+import com.muscat.trade.domain.dto.response.TradingHabitsResponse.PriceTypeTrades;
 import com.muscat.trade.domain.dto.response.TradingHabitsResponse.SymbolTrades;
 import com.muscat.trade.domain.dto.response.TradingHabitsResponse.WeekdayTrades;
 import com.muscat.trade.domain.entity.DividendPayout;
@@ -670,6 +672,42 @@ class PortfolioStatsCalculatorTest {
       return trade(4L, type, symbol, quantity, price, "0.00", tradeDate, TradeStatus.COMPLETED);
     }
 
+    // 그 가격 유형으로 1주 산 완료 체결
+    private Trade priced(PriceType priceType, LocalDate tradeDate) {
+      return Trade.builder()
+        .id(ids++)
+        .userId("user-1")
+        .accountId(3L)
+        .symbol("AAPL")
+        .tradeType(TradeType.BUY)
+        .quantity(BigDecimal.ONE)
+        .price(new BigDecimal("100.00"))
+        .priceType(priceType)
+        .fee(BigDecimal.ZERO)
+        .totalAmount(BigDecimal.ZERO)
+        .tradeDate(tradeDate)
+        .executedAt(tradeDate.atTime(10, 0))
+        .status(TradeStatus.COMPLETED)
+        .build();
+    }
+
+    @Test
+    @DisplayName("기간 안 체결을 시가 · 고가 · 저가 · 직접 입력 순으로 세고 가격 유형이 없는 옛 체결은 따로 센다")
+    void habits_CountsNonClosePriceTypes() {
+      TradingHabitsResponse response = habits(List.of(
+        priced(PriceType.CLOSE, START),
+        priced(PriceType.HIGH, START),
+        priced(PriceType.HIGH, START.plusDays(3)),
+        priced(PriceType.MANUAL, START.plusDays(4)),
+        priced(PriceType.LOW, BEFORE),
+        priced(null, START)));
+
+      assertThat(response.nonClosePrices()).extracting(PriceTypeTrades::priceType)
+        .containsExactly(PriceType.OPEN, PriceType.HIGH, PriceType.LOW, PriceType.MANUAL);
+      assertThat(response.nonClosePrices()).extracting(PriceTypeTrades::count).containsExactly(0, 2, 0, 1);
+      assertThat(response.unrecordedPriceCount()).isEqualTo(1);
+    }
+
     @Test
     @DisplayName("기간 첫 날부터 오늘까지 거래일의 완료 체결만 매수 · 매도 수 · 거래한 날 · 요일마다 체결 수로 세고 요일은 월요일부터 일요일까지 7개다")
     void habits_CountsTradesInPeriod() {
@@ -784,7 +822,9 @@ class PortfolioStatsCalculatorTest {
     @DisplayName("기간 안 체결이 없으면 수는 0 · 평균 보유 기간과 승률은 비우고 요일 7개는 모두 0 · 많이 거래한 종목은 빈 목록이다")
     void habits_NoTradesInPeriod() {
       TradingHabitsResponse empty = new TradingHabitsResponse(0, 0, 0, null, 0, 0, null,
-        Stream.of(DayOfWeek.values()).map(weekday -> new WeekdayTrades(weekday, 0)).toList(), List.of());
+        Stream.of(DayOfWeek.values()).map(weekday -> new WeekdayTrades(weekday, 0)).toList(), List.of(),
+        Stream.of(PriceType.OPEN, PriceType.HIGH, PriceType.LOW, PriceType.MANUAL)
+          .map(priceType -> new PriceTypeTrades(priceType, 0)).toList(), 0);
 
       assertThat(PortfolioStatsCalculator.habits(List.of(), START, TODAY, 2)).isEqualTo(empty);
       assertThat(habits(List.of(

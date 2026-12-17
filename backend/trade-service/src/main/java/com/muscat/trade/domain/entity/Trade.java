@@ -1,5 +1,6 @@
 package com.muscat.trade.domain.entity;
 
+import com.muscat.trade.common.enums.type.PriceType;
 import com.muscat.trade.common.enums.type.TradeStatus;
 import com.muscat.trade.common.enums.type.TradeType;
 import jakarta.persistence.Column;
@@ -60,6 +61,10 @@ public class Trade {
 
   @Column(nullable = false, precision = 19, scale = 6)
   private BigDecimal price; // 체결가 (USD)
+
+  @Enumerated(EnumType.STRING)
+  @Column(length = 10)
+  private PriceType priceType; // 체결가를 정한 방식(옛 체결은 null)
 
   @Column(nullable = false, precision = 15, scale = 2)
   private BigDecimal totalAmount; // 총 거래금액 (수수료 포함)
