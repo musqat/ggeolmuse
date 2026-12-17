@@ -44,7 +44,7 @@ export type ProfitFlowResponse = {
   risk?: AccountRisk | null;            // 점이 30개보다 적으면 null
 };
 
-// 입금 · 추가 매수를 뺀 시간가중 수익 지수의 수익률 · 낙폭 · 변동성 · 샤프(백테스트와 같은 정의, %)
+// 추가 매수를 뺀 달러 시간가중 수익 지수의 수익률 · 낙폭 · 변동성 · 샤프(백테스트와 같은 정의, %)
 export type AccountRisk = {
   timeWeightedReturnPercent: number;
   mdd: number;

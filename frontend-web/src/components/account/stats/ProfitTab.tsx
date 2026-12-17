@@ -82,7 +82,7 @@ const HOLDING_COLUMNS: StatsColumn<ProfitHolding>[] = [
   },
 ];
 
-// 수익 금액과 그 날짜 투자 원금 대비 %, 날짜 · 원금(원금이 0 이면 날짜만)
+// 수익 금액과 그 날짜 투자 원금 대비 %, 날짜 · 그날 환율로 바꾼 원금(원금이 0 이면 날짜만)
 const ProfitStat: React.FC<{ label: string; point: ProfitPoint | null; dateSuffix?: string }> = ({
   label,
   point,
@@ -94,7 +94,7 @@ const ProfitStat: React.FC<{ label: string; point: ProfitPoint | null; dateSuffi
       label={label}
       amount={point?.profitKrw ?? null}
       percent={point && invested ? (point.profitKrw / invested) * 100 : null}
-      details={point ? [`${point.date}${dateSuffix}`, invested ? `원금 ${formatKrw(Math.round(invested))}` : null] : []}
+      details={point ? [`${point.date}${dateSuffix}`, invested ? `원금 ${formatKrw(Math.round(invested))}(그날 환율)` : null] : []}
     />
   );
 };

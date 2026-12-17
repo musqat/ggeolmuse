@@ -25,7 +25,7 @@ export const RiskStats: React.FC<{ risk: AccountRisk | null | undefined }> = ({ 
   <section aria-label="위험 지표" className={STAT_CARD_CLASS}>
     <div className="mb-3 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
       <h3 className="text-base font-semibold text-tx-1">위험</h3>
-      <span className="text-xs text-tx-2">입금 · 추가 매수를 뺀 시간가중 수익률로 셈 · 백테스트와 같은 정의</span>
+      <span className="text-xs text-tx-2">달러 기준 · 추가 매수를 뺀 시간가중 수익률 · 백테스트와 같은 정의</span>
     </div>
     {risk ? (
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
