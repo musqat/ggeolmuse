@@ -137,10 +137,12 @@ test.describe('계좌 통계', () => {
     const flow = await statsOf('flow');
     // 매수일부터 고정 시세 마지막 날까지 거래일마다 한 점
     expect(flow.points).toHaveLength(250);
-    expect(flow.points[0]).toEqual({ date: '2024-07-01', profitKrw: -3266, investedKrw: 3087406 });
-    expect(flow.points[249]).toEqual({ date: '2025-06-30', profitKrw: 433359, investedKrw: 2429325 });
-    expect(flow.best).toEqual({ date: '2025-04-16', profitKrw: 493457, investedKrw: 2336784 });
-    expect(flow.worst).toEqual({ date: '2024-09-19', profitKrw: -190542, investedKrw: 2994216 });
+    expect(flow.points[0]).toEqual({
+      date: '2024-07-01', profitKrw: -3266, investedKrw: 3087406, profitUsd: -2.4, investedUsd: 2268.5, unrealizedUsd: -2.4,
+    });
+    expect(flow.points[249]).toMatchObject({ date: '2025-06-30', profitKrw: 433359, investedKrw: 2429325 });
+    expect(flow.best).toMatchObject({ date: '2025-04-16', profitKrw: 493457, investedKrw: 2336784 });
+    expect(flow.worst).toMatchObject({ date: '2024-09-19', profitKrw: -190542, investedKrw: 2994216 });
     expect(flow.currentProfitKrw).toBe(433359);
     await expectRejected('flow', 'accountId=all&period=2Y');
 
@@ -243,6 +245,11 @@ test.describe('계좌 통계', () => {
       ['FQA', 2],
       ['FQB', 1],
     ]);
+    // 세 체결 모두 종가 주문이라 종가 아닌 가격 체결 · 가격 유형 기록 전 체결이 없음
+    expect(habits.nonClosePrices.map((p: { priceType: string; count: number }) => [p.priceType, p.count])).toEqual([
+      ['OPEN', 0], ['HIGH', 0], ['LOW', 0], ['MANUAL', 0],
+    ]);
+    expect(habits.unrecordedPriceCount).toBe(0);
     await expectRejected('habits', 'accountId=abc&period=ALL');
 
     await openStats(page);
