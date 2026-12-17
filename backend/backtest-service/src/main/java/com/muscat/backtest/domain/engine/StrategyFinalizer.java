@@ -137,8 +137,8 @@ public final class StrategyFinalizer {
     NavigableSet<LocalDate> harvestDates = yearEndHarvest
       ? YearEndHarvest.dates(priceMap, requestStart, valuationDate)
       : new TreeSet<>();
-    Consumer<LocalDate> harvestBefore = exDate -> {
-      while (!harvestDates.isEmpty() && harvestDates.first().isBefore(exDate)) {
+    Consumer<LocalDate> harvestBefore = reinvestDate -> {
+      while (!harvestDates.isEmpty() && harvestDates.first().isBefore(reinvestDate)) {
         harvest(transactions, harvestDates.pollFirst(), priceMap, manualPurchaseFxRate, dailyFx, tradingFeeRate);
       }
     };
