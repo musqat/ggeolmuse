@@ -34,7 +34,7 @@ public final class CapitalGainsTaxCalculator {
     private BigDecimal cost = BigDecimal.ZERO;
   }
 
-  // 판 거래마다 판 날 환율로 바꾼 판 돈(수수료 뺌) - 판 종목 보유분 평균 원가(산 날 환율, 수수료 포함, 종목이 없으면 한 묶음), 거래일 순서
+  // 판 거래마다 결제일 환율(없으면 판 날 환율)로 바꾼 판 돈(수수료 뺌) - 판 종목 보유분 평균 원가(산 날 환율, 수수료 포함, 종목이 없으면 한 묶음), 거래일 순서
   public static List<Gain> realizedGains(List<StrategyTransaction> transactions) {
     List<Gain> gains = new ArrayList<>();
     walk(transactions, gains);
@@ -67,8 +67,9 @@ public final class CapitalGainsTaxCalculator {
       BigDecimal soldCost = Decimals.isPositive(holding.shares)
         ? holding.cost.multiply(sold.min(holding.shares)).divide(holding.shares, 8, RoundingMode.HALF_UP)
         : BigDecimal.ZERO;
+      BigDecimal saleFx = tx.getSettlementFxRate() != null ? tx.getSettlementFxRate() : tx.getFxRate();
       gains.add(new Gain(Settlement.date(tx.tradedOn()),
-        tx.getProceeds().multiply(tx.getFxRate()).subtract(soldCost)));
+        tx.getProceeds().multiply(saleFx).subtract(soldCost)));
       holding.shares = holding.shares.subtract(sold);
       holding.cost = holding.cost.subtract(soldCost);
     }

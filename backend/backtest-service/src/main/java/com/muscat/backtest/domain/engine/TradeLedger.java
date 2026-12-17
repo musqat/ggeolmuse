@@ -5,6 +5,7 @@ import com.muscat.backtest.common.constants.BacktestConstants.TransactionTrigger
 import com.muscat.backtest.common.enums.type.TaxSale;
 import com.muscat.backtest.common.enums.type.TradeReason;
 import com.muscat.backtest.common.util.FxRates;
+import com.muscat.backtest.common.util.Settlement;
 import com.muscat.backtest.domain.calculation.BacktestCalculations;
 import com.muscat.backtest.domain.calculation.RoundPurchase;
 import com.muscat.backtest.domain.model.StrategyTransaction;
@@ -82,6 +83,11 @@ public final class TradeLedger {
     return fxRates.isDefault(date) ? date : null;
   }
 
+  // 그 날짜에 판 거래의 결제일 환율(수동 환율이 있으면 수동 환율, 결제일 환율이 없으면 null)
+  public BigDecimal settlementFxOn(LocalDate date) {
+    return manualFxRate != null ? manualFxRate : fxRates.get(Settlement.date(date));
+  }
+
   // 판 날의 기본 환율 날(양도세를 켰을 때만)
   public LocalDate saleDefaultFxDate(LocalDate date) {
     return capitalGainsTax ? defaultFxDate(date) : null;
@@ -126,7 +132,7 @@ public final class TradeLedger {
     BigDecimal fee = fee(gross);
     BigDecimal proceeds = gross.subtract(fee);
     StrategyTransaction sale = StrategyTransaction.sell(order(holding, planned, date, price, saleDefaultFxDate(date),
-      trigger, reason), shares, fee, proceeds, proceeds.subtract(soldCost));
+      trigger, reason), shares, fee, proceeds, proceeds.subtract(soldCost)).withSettlementFxRate(settlementFxOn(date));
     transactions.add(sale);
     cash = cash.add(proceeds);
     holding.shares = holding.shares.subtract(shares);
