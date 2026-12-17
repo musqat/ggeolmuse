@@ -54,6 +54,8 @@ export interface SharedModeProps {
   options: BacktestOptionsState;
   // 세부 설정을 열고 환율 직접 입력의 매수 환율 칸으로
   openManualFx: () => void;
+  // 로그인했는지(이동평균 교차 결과의 기간 민감도 탭)
+  isAuthenticated: boolean;
 }
 
 export interface ModeController {

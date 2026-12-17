@@ -99,7 +99,7 @@ const Backtest: React.FC = () => {
     focusLater('input[aria-label="매수 환율(원)"]');
   };
 
-  const shared = { symbol, setSymbol, supportedSymbols, period, options, openManualFx };
+  const shared = { symbol, setSymbol, supportedSymbols, period, options, openManualFx, isAuthenticated };
   const simple = useSimpleMode(shared);
   const dca = useDcaMode(shared);
   const conditional = useConditionalMode(shared);

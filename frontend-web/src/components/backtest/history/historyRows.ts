@@ -1,5 +1,6 @@
 import type { BacktestHistoryDto } from '../../../services/api';
-import { NO_VALUE } from '../../../utils/format';
+import { formatKrw, NO_VALUE } from '../../../utils/format';
+import { EXECUTION_LABELS } from '../shared/executionTiming';
 
 // 기록 목록 정렬 기준(최근 · 수익률 높은 순 · 낙폭 얕은 순)
 export type HistorySort = 'recent' | 'return' | 'mdd';
@@ -79,6 +80,21 @@ const SETTING_LABELS: Record<string, string> = {
 const show = (value: unknown) =>
   value === undefined || value === null ? NO_VALUE : typeof value === 'object' ? JSON.stringify(value) : String(value);
 
+// 원 단위로 보일 금액 칸 · 백분율로 보일 비율 칸(요청 값은 0.1 = 10%)
+const AMOUNT_KEYS = new Set(['investmentAmount', 'amountPerPurchase', 'totalInvestment', 'totalInvestmentLimit', 'totalAmount']);
+const RATE_KEYS = new Set([
+  'dropPercentage', 'takeProfitRate', 'stopLossRate', 'trailingStopRate', 'trailingSellRate', 'upperRate', 'lowerRate',
+  'dividendTaxRate', 'tradingFeeRate',
+]);
+
+// 칸 값의 화면 표기(체결 시점은 이름, 금액은 원, 비율은 백분율, 그 밖은 그대로)
+const display = (key: string, value: unknown) => {
+  if (key === 'executionTiming' && (value === 'NEXT_DAY_OPEN' || value === 'SAME_DAY_CLOSE')) return EXECUTION_LABELS[value];
+  if (typeof value === 'number' && AMOUNT_KEYS.has(key)) return formatKrw(value);
+  if (typeof value === 'number' && RATE_KEYS.has(key)) return `${Number((value * 100).toFixed(4))}%`;
+  return show(value);
+};
+
 const parse = (json: string): Record<string, unknown> => {
   try {
     const value: unknown = JSON.parse(json);
@@ -88,12 +104,12 @@ const parse = (json: string): Record<string, unknown> => {
   }
 };
 
-// 두 요청 JSON 에서 값이 다른 칸(왼쪽에 먼저 나온 차례, 그다음 오른쪽에만 있는 칸, 주인 칸은 뺌)
+// 두 요청 JSON 에서 값이 다른 칸과 화면 표기(왼쪽에 먼저 나온 차례, 그다음 오른쪽에만 있는 칸, 주인 칸은 뺌)
 export const settingDiff = (leftJson: string, rightJson: string): SettingDiff[] => {
   const left = parse(leftJson);
   const right = parse(rightJson);
   const keys = [...new Set([...Object.keys(left), ...Object.keys(right)])];
   return keys
     .filter((key) => key !== 'userId' && show(left[key]) !== show(right[key]))
-    .map((key) => ({ key, label: SETTING_LABELS[key] ?? key, left: show(left[key]), right: show(right[key]) }));
+    .map((key) => ({ key, label: SETTING_LABELS[key] ?? key, left: display(key, left[key]), right: display(key, right[key]) }));
 };

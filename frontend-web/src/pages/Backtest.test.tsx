@@ -58,6 +58,7 @@ vi.mock('@components/backtest/results/DcaConditionalResult', () => ({
     windows,
     band,
     sellRules,
+    maCrossRequest,
   }: {
     result: { mode: string };
     symbol: string;
@@ -66,6 +67,7 @@ vi.mock('@components/backtest/results/DcaConditionalResult', () => ({
     windows?: { short: number; long: number };
     band?: { window: number; upperRate: number; lowerRate: number };
     sellRules?: { trailing: boolean; partial: boolean };
+    maCrossRequest?: unknown;
   }) => (
     <>
       <div>결과: {result.mode}</div>
@@ -74,6 +76,7 @@ vi.mock('@components/backtest/results/DcaConditionalResult', () => ({
       {windows && <div>이동평균 기간: {`${windows.short} · ${windows.long}`}</div>}
       {band && <div>밴드: {`${band.window} · ${band.upperRate} · ${band.lowerRate}`}</div>}
       {sellRules && <div>켠 매도 규칙: {`트레일링 ${sellRules.trailing} · 부분 익절 ${sellRules.partial}`}</div>}
+      {maCrossRequest !== undefined && <div>기간 민감도 탭</div>}
     </>
   ),
 }))
@@ -545,6 +548,18 @@ describe('Backtest 페이지 실행', () => {
     expect(await screen.findByText('결과: ma-cross')).toBeInTheDocument()
     expect(screen.getByText('이동평균 기간: 20 · 60')).toBeInTheDocument()
     expect(screen.queryByText(/예산:/)).toBeNull()
+    expect(screen.getByText('기간 민감도 탭')).toBeInTheDocument()
+  })
+
+  it('이동평균 교차: 비로그인이면 결과에 기간 민감도 탭을 두지 않는다', async () => {
+    auth.isAuthenticated = false
+    auth.user = null
+    renderPage()
+    await selectMode('이동평균 교차')
+    await runBacktest()
+
+    expect(await screen.findByText('결과: ma-cross')).toBeInTheDocument()
+    expect(screen.queryByText('기간 민감도 탭')).toBeNull()
   })
 
   it('이동평균 교차: 바꾼 원금 · 기간과 마지막 거래일에 팔기로 요청한다', async () => {

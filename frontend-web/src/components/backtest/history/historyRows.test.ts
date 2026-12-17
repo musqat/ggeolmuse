@@ -62,6 +62,18 @@ describe('settingDiff', () => {
     expect(settingDiff('{broken', JSON.stringify({ symbol: 'SPY' }))).toEqual([{ key: 'symbol', label: '종목', left: '-', right: 'SPY' }])
   })
 
+  it('체결 시점은 화면 이름으로, 금액은 원 단위로, 비율은 백분율로 보인다', () => {
+    const left = JSON.stringify({ executionTiming: 'NEXT_DAY_OPEN', investmentAmount: 1000000, takeProfitRate: 0.2, tradingFeeRate: 0.001 })
+    const right = JSON.stringify({ executionTiming: 'SAME_DAY_CLOSE', investmentAmount: 3000000, takeProfitRate: 0.15 })
+
+    expect(settingDiff(left, right)).toEqual([
+      { key: 'executionTiming', label: '체결 시점', left: '다음 거래일 시가', right: '신호 난 날 종가' },
+      { key: 'investmentAmount', label: '원금', left: '₩1,000,000', right: '₩3,000,000' },
+      { key: 'takeProfitRate', label: '익절', left: '20%', right: '15%' },
+      { key: 'tradingFeeRate', label: '수수료율', left: '0.1%', right: '-' },
+    ])
+  })
+
   it('null 과 칸 없음은 같은 빈 값으로 보고 줄을 만들지 않는다', () => {
     const left = JSON.stringify({ symbol: 'AAPL', sharesPerPurchase: null, taxSale: null })
     const right = JSON.stringify({ symbol: 'AAPL', executionTiming: null })
