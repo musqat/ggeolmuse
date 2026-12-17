@@ -92,7 +92,7 @@ const FX: FxStatsResponse = {
   exchanges: [
     {
       date: '2026-07-01', accountId: 3, direction: 'KRW_TO_USD', krwAmount: 1_300_000, usdAmount: 1000,
-      rate: 1300, effectKrw: 50_000,
+      rate: 1300, marketRate: 1310, effectKrw: 50_000,
     },
   ],
 }
@@ -105,6 +105,11 @@ const HABITS: TradingHabitsResponse = {
     { weekday: 'SUNDAY', count: 0 },
   ],
   topSymbols: [{ symbol: 'AAPL', tradeCount: 3, buyCount: 2, sellCount: 1, amountUsd: 5_955 }],
+  nonClosePrices: [
+    { priceType: 'OPEN', count: 0 }, { priceType: 'HIGH', count: 0 }, { priceType: 'LOW', count: 0 },
+    { priceType: 'MANUAL', count: 0 },
+  ],
+  unrecordedPriceCount: 0,
 }
 
 const MARKET: MarketComparisonResponse = {

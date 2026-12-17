@@ -33,6 +33,7 @@ const exchangeColumns = (hasRate: boolean): StatsColumn<ExchangeRow>[] => [
   { header: '원화', numeric: true, cell: (row) => krw(row.krwAmount) },
   { header: '달러', numeric: true, cell: (row) => formatUsd(row.usdAmount) },
   { header: '환율', numeric: true, cell: (row) => formatFxRate(row.rate) },
+  { header: '그날 시장 환율', numeric: true, cell: (row) => rate(row.marketRate) },
   {
     header: '지금 기준 효과 ₩',
     numeric: true,
