@@ -326,7 +326,7 @@ public final class PortfolioStatsCalculator {
       } else {
         BigDecimal won = sold ? exchange.exchangedAmount() : exchange.originalAmount();
         rows.addFirst(new Exchange(date, exchange.accountId(), sold ? Direction.USD_TO_KRW : Direction.KRW_TO_USD,
-          won.setScale(0, RoundingMode.HALF_UP), Amounts.roundUsd(usd), rate(exchangeRate),
+          won.setScale(0, RoundingMode.HALF_UP), Amounts.roundUsd(usd), rate(exchangeRate), rate(fxRates.get(date)),
           effect(signed, endRate, exchangeRate).setScale(0, RoundingMode.HALF_UP)));
       }
     }

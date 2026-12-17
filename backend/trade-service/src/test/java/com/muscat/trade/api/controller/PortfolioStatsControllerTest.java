@@ -242,7 +242,8 @@ class PortfolioStatsControllerTest {
     given(portfolioStatsService.fx("user-1", "all", FlowPeriod.ALL)).willReturn(new FxStatsResponse(
       new BigDecimal("152000"), new BigDecimal("1385.20"), null, new BigDecimal("0.00"), new BigDecimal("3000000"),
       new BigDecimal("300.00"), 4, List.of(new Exchange(LocalDate.of(2024, 9, 2), 3L, Direction.KRW_TO_USD,
-      new BigDecimal("1300000"), new BigDecimal("1000.00"), new BigDecimal("1300.00"), new BigDecimal("85200")))));
+      new BigDecimal("1300000"), new BigDecimal("1000.00"), new BigDecimal("1300.00"), new BigDecimal("1352.40"),
+      new BigDecimal("85200")))));
 
     mockMvc.perform(get(FX).param("accountId", "all").param("period", "ALL")
         .with(jwt().jwt(t -> t.subject("user-1"))))
@@ -260,6 +261,7 @@ class PortfolioStatsControllerTest {
       .andExpect(jsonPath("$.exchanges[0].krwAmount").value(1300000))
       .andExpect(jsonPath("$.exchanges[0].usdAmount").value(1000.00))
       .andExpect(jsonPath("$.exchanges[0].rate").value(1300.00))
+      .andExpect(jsonPath("$.exchanges[0].marketRate").value(1352.40))
       .andExpect(jsonPath("$.exchanges[0].effectKrw").value(85200));
   }
 

@@ -59,6 +59,9 @@ public record FxStatsResponse(
     @Schema(description = "환전 환율", example = "1300.00")
     BigDecimal rate,
 
+    @Schema(description = "그 날짜 이하 가장 늦은 시장 환율(없으면 null)", example = "1352.40")
+    BigDecimal marketRate,
+
     @Schema(description = "환전 달러(판 달러는 음수) × (기간 끝 환율 − 환전 환율)", example = "85200")
     BigDecimal effectKrw
   ) {

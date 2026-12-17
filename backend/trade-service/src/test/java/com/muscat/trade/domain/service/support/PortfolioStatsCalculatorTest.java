@@ -39,6 +39,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.YearMonth;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.NavigableMap;
@@ -541,6 +542,18 @@ class PortfolioStatsCalculatorTest {
         krwToUsd(3L, LocalDateTime.of(2024, 9, 2, 10, 15, 30), "1300000.00", "1000.00", "1300.000000"),
         krwToUsd(3L, LocalDateTime.of(2024, 10, 20, 9, 0), "1350000.00", "1000.00", "1350.000000"),
         usdToKrw(4L, LocalDateTime.of(2024, 11, 1, 14, 0), "300.00", "414000.00", "1380.000000"));
+    }
+
+    @Test
+    @DisplayName("기간 안 환전마다 그 날짜 시장 환율을 함께 내고 환율이 없는 날짜는 비운다")
+    void fx_MarketRateOfExchangeDate() {
+      Map<LocalDate, BigDecimal> rates = new HashMap<>(RATES);
+      rates.put(LocalDate.of(2024, 11, 1), new BigDecimal("1382.456"));
+
+      FxStatsResponse response = PortfolioStatsCalculator.fx(exchanges(), START, TODAY, rates);
+
+      assertThat(response.exchanges()).extracting(Exchange::marketRate)
+        .containsExactly(new BigDecimal("1382.46"), null);
     }
 
     @Test
