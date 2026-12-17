@@ -92,7 +92,7 @@ const FX: FxStatsResponse = {
   exchanges: [
     {
       date: '2026-07-01', accountId: 3, direction: 'KRW_TO_USD', krwAmount: 1_300_000, usdAmount: 1000,
-      rate: 1300, effectKrw: 50_000,
+      rate: 1300, marketRate: 1310, effectKrw: 50_000,
     },
   ],
 }
@@ -105,6 +105,11 @@ const HABITS: TradingHabitsResponse = {
     { weekday: 'SUNDAY', count: 0 },
   ],
   topSymbols: [{ symbol: 'AAPL', tradeCount: 3, buyCount: 2, sellCount: 1, amountUsd: 5_955 }],
+  nonClosePrices: [
+    { priceType: 'OPEN', count: 0 }, { priceType: 'HIGH', count: 0 }, { priceType: 'LOW', count: 0 },
+    { priceType: 'MANUAL', count: 0 },
+  ],
+  unrecordedPriceCount: 0,
 }
 
 const MARKET: MarketComparisonResponse = {
@@ -171,9 +176,9 @@ describe('AccountStats', () => {
     expect(await screen.findByText('+₩250,000')).toBeInTheDocument()
     expect(portfolioApi.getProfitFlow).toHaveBeenCalledWith('all', 'ALL')
     expect(statLabels()).toEqual(['오늘 총자산', '현재 수익', '최고 수익', '최저 수익'])
-    expect(stat('현재 수익')).toHaveTextContent('현재 수익+₩250,000(+10.00%)2026-07-06 기준 · 원금 ₩2,500,000')
-    expect(stat('최고 수익')).toHaveTextContent('최고 수익+₩400,000(+20.00%)2026-07-02 · 원금 ₩2,000,000')
-    expect(stat('최저 수익')).toHaveTextContent('최저 수익-₩50,000(-2.00%)2026-07-03 · 원금 ₩2,500,000')
+    expect(stat('현재 수익')).toHaveTextContent('현재 수익+₩250,000(+10.00%)2026-07-06 기준 · 원금 ₩2,500,000(그날 환율)')
+    expect(stat('최고 수익')).toHaveTextContent('최고 수익+₩400,000(+20.00%)2026-07-02 · 원금 ₩2,000,000(그날 환율)')
+    expect(stat('최저 수익')).toHaveTextContent('최저 수익-₩50,000(-2.00%)2026-07-03 · 원금 ₩2,500,000(그날 환율)')
     expect(screen.getByRole('tab', { name: '수익' })).toHaveAttribute('aria-selected', 'true')
     expect(screen.getByRole('button', { name: '전체' })).toHaveAttribute('aria-pressed', 'true')
   })

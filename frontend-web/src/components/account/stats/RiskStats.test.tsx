@@ -26,6 +26,12 @@ describe('RiskStats', () => {
     expect(stat('샤프 비율')).toHaveTextContent('0.71')
   })
 
+  it('달러 기준 수익률임을 이름 줄에 적는다', () => {
+    render(<RiskStats risk={null} />)
+
+    expect(screen.getByText('달러 기준 · 추가 매수를 뺀 시간가중 수익률 · 백테스트와 같은 정의')).toBeInTheDocument()
+  })
+
   it('지표가 없으면 30일부터 보인다는 안내를 보인다', () => {
     render(<RiskStats risk={null} />)
 

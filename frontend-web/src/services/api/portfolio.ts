@@ -44,7 +44,7 @@ export type ProfitFlowResponse = {
   risk?: AccountRisk | null;            // 점이 30개보다 적으면 null
 };
 
-// 입금 · 추가 매수를 뺀 시간가중 수익 지수의 수익률 · 낙폭 · 변동성 · 샤프(백테스트와 같은 정의, %)
+// 추가 매수를 뺀 달러 시간가중 수익 지수의 수익률 · 낙폭 · 변동성 · 샤프(백테스트와 같은 정의, %)
 export type AccountRisk = {
   timeWeightedReturnPercent: number;
   mdd: number;
@@ -159,6 +159,7 @@ export type FxExchange = {
   krwAmount: number;
   usdAmount: number;
   rate: number;
+  marketRate: number | null;            // 그 날짜 이하 가장 늦은 시장 환율
   effectKrw: number;
 };
 
@@ -199,7 +200,14 @@ export type TradingHabitsResponse = {
   winRatePercent: number | null;
   weekdays: WeekdayTrades[];
   topSymbols: SymbolTrades[];
+  nonClosePrices: PriceTypeTrades[];     // 시가 · 고가 · 저가 · 직접 입력 순 4개
+  unrecordedPriceCount: number;         // 가격 유형이 남지 않은 옛 체결 수
 };
+
+export type NonClosePriceType = 'OPEN' | 'HIGH' | 'LOW' | 'MANUAL';
+
+// 종가 아닌 가격 유형 하나의 체결 수
+export type PriceTypeTrades = { priceType: NonClosePriceType; count: number };
 
 // 거래일 하나의 SPY 원화 수익
 export type MarketPoint = { date: string; profitKrw: number };

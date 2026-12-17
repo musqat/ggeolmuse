@@ -51,6 +51,13 @@ const HABITS: TradingHabitsResponse = {
     { symbol: 'TSLA', tradeCount: 6, buyCount: 5, sellCount: 1, amountUsd: 1820 },
     { symbol: 'KO', tradeCount: 4, buyCount: 3, sellCount: 1, amountUsd: 12345.67 },
   ],
+  nonClosePrices: [
+    { priceType: 'OPEN', count: 0 },
+    { priceType: 'HIGH', count: 2 },
+    { priceType: 'LOW', count: 0 },
+    { priceType: 'MANUAL', count: 1 },
+  ],
+  unrecordedPriceCount: 8,
 }
 
 const EMPTY: TradingHabitsResponse = {
@@ -63,6 +70,8 @@ const EMPTY: TradingHabitsResponse = {
   winRatePercent: null,
   weekdays: HABITS.weekdays.map((day) => ({ ...day, count: 0 })),
   topSymbols: [],
+  nonClosePrices: HABITS.nonClosePrices.map((price) => ({ ...price, count: 0 })),
+  unrecordedPriceCount: 0,
 }
 
 function renderTab() {
@@ -91,8 +100,20 @@ describe('HabitsTab', () => {
 
     await screen.findByTestId('bars')
     expect(portfolioApi.getTradingHabits).toHaveBeenCalledWith('all', 'ALL')
-    expect(stat('거래 횟수')).toHaveTextContent('거래 횟수매수 12회 · 매도 4회')
+    expect(stat('거래 횟수')).toHaveTextContent(
+      '거래 횟수매수 12회 · 매도 4회종가 아닌 가격 3회(고가 2 · 직접 입력 1) · 가격 유형 기록 전 체결 8회'
+    )
     expect(stat('거래한 날')).toHaveTextContent('거래한 날10일체결이 있는 거래일')
+  })
+
+  it('종가 아닌 가격 체결이 없고 가격 유형 기록 전 체결도 없으면 거래 횟수 아래 줄은 종가 아닌 가격 0회이다', async () => {
+    vi.mocked(portfolioApi.getTradingHabits).mockResolvedValue({
+      data: { ...HABITS, nonClosePrices: EMPTY.nonClosePrices, unrecordedPriceCount: 0 },
+    } as never)
+    renderTab()
+
+    await screen.findByTestId('bars')
+    expect(stat('거래 횟수')).toHaveTextContent(/^거래 횟수매수 12회 · 매도 4회종가 아닌 가격 0회$/)
   })
 
   it('아래 카드는 평균 보유 기간과 승률 · 승패 수이다', async () => {

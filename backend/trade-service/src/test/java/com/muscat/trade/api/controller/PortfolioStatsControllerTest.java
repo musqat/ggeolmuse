@@ -10,6 +10,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.muscat.trade.common.enums.response.TradeResponse;
 import com.muscat.trade.common.enums.type.FlowPeriod;
+import com.muscat.trade.common.enums.type.PriceType;
 import com.muscat.trade.common.exception.GlobalExceptionHandler;
 import com.muscat.trade.common.exception.TradeException;
 import com.muscat.trade.config.security.SecurityConfig;
@@ -31,6 +32,7 @@ import com.muscat.trade.domain.dto.response.ProfitFlowResponse.ProfitPoint;
 import com.muscat.trade.domain.dto.response.SymbolContributionResponse;
 import com.muscat.trade.domain.dto.response.SymbolContributionResponse.SymbolContribution;
 import com.muscat.trade.domain.dto.response.TradingHabitsResponse;
+import com.muscat.trade.domain.dto.response.TradingHabitsResponse.PriceTypeTrades;
 import com.muscat.trade.domain.dto.response.TradingHabitsResponse.SymbolTrades;
 import com.muscat.trade.domain.dto.response.TradingHabitsResponse.WeekdayTrades;
 import com.muscat.trade.domain.service.PortfolioStatsService;
@@ -82,10 +84,14 @@ class PortfolioStatsControllerTest {
     LocalDate peak = LocalDate.of(2024, 1, 2);
     LocalDate trough = LocalDate.of(2024, 1, 3);
     given(profitFlowService.flow("user-1", "all", period)).willReturn(new ProfitFlowResponse(
-      List.of(new ProfitPoint(peak, new BigDecimal("300"), new BigDecimal("1300000")),
-        new ProfitPoint(trough, new BigDecimal("-100"), new BigDecimal("1310000"))),
-      new ProfitPoint(peak, new BigDecimal("300"), new BigDecimal("1300000")),
-      new ProfitPoint(trough, new BigDecimal("-100"), new BigDecimal("1310000")),
+      List.of(new ProfitPoint(peak, new BigDecimal("300"), new BigDecimal("1300000"), BigDecimal.ZERO,
+          BigDecimal.ZERO, BigDecimal.ZERO),
+        new ProfitPoint(trough, new BigDecimal("-100"), new BigDecimal("1310000"), BigDecimal.ZERO,
+          BigDecimal.ZERO, BigDecimal.ZERO)),
+      new ProfitPoint(peak, new BigDecimal("300"), new BigDecimal("1300000"), BigDecimal.ZERO,
+        BigDecimal.ZERO, BigDecimal.ZERO),
+      new ProfitPoint(trough, new BigDecimal("-100"), new BigDecimal("1310000"), BigDecimal.ZERO,
+        BigDecimal.ZERO, BigDecimal.ZERO),
       new BigDecimal("-100"), null));
 
     mockMvc.perform(get(FLOW).param("accountId", "all").param("period", code).with(jwt().jwt(t -> t.subject("user-1"))))
@@ -236,7 +242,8 @@ class PortfolioStatsControllerTest {
     given(portfolioStatsService.fx("user-1", "all", FlowPeriod.ALL)).willReturn(new FxStatsResponse(
       new BigDecimal("152000"), new BigDecimal("1385.20"), null, new BigDecimal("0.00"), new BigDecimal("3000000"),
       new BigDecimal("300.00"), 4, List.of(new Exchange(LocalDate.of(2024, 9, 2), 3L, Direction.KRW_TO_USD,
-      new BigDecimal("1300000"), new BigDecimal("1000.00"), new BigDecimal("1300.00"), new BigDecimal("85200")))));
+      new BigDecimal("1300000"), new BigDecimal("1000.00"), new BigDecimal("1300.00"), new BigDecimal("1352.40"),
+      new BigDecimal("85200")))));
 
     mockMvc.perform(get(FX).param("accountId", "all").param("period", "ALL")
         .with(jwt().jwt(t -> t.subject("user-1"))))
@@ -254,6 +261,7 @@ class PortfolioStatsControllerTest {
       .andExpect(jsonPath("$.exchanges[0].krwAmount").value(1300000))
       .andExpect(jsonPath("$.exchanges[0].usdAmount").value(1000.00))
       .andExpect(jsonPath("$.exchanges[0].rate").value(1300.00))
+      .andExpect(jsonPath("$.exchanges[0].marketRate").value(1352.40))
       .andExpect(jsonPath("$.exchanges[0].effectKrw").value(85200));
   }
 
@@ -275,7 +283,8 @@ class PortfolioStatsControllerTest {
     given(portfolioStatsService.habits("user-1", "3", FlowPeriod.THREE_MONTHS)).willReturn(new TradingHabitsResponse(
       12, 4, 10, new BigDecimal("42.5"), 3, 1, new BigDecimal("75.00"),
       List.of(new WeekdayTrades(DayOfWeek.MONDAY, 3), new WeekdayTrades(DayOfWeek.TUESDAY, 0)),
-      List.of(new SymbolTrades("AAPL", 6, 4, 2, new BigDecimal("2450.30")))));
+      List.of(new SymbolTrades("AAPL", 6, 4, 2, new BigDecimal("2450.30"))),
+      List.of(new PriceTypeTrades(PriceType.HIGH, 2)), 8));
 
     mockMvc.perform(get(HABITS).param("accountId", "3").param("period", "3M")
         .with(jwt().jwt(t -> t.subject("user-1"))))
@@ -295,7 +304,10 @@ class PortfolioStatsControllerTest {
       .andExpect(jsonPath("$.topSymbols[0].tradeCount").value(6))
       .andExpect(jsonPath("$.topSymbols[0].buyCount").value(4))
       .andExpect(jsonPath("$.topSymbols[0].sellCount").value(2))
-      .andExpect(jsonPath("$.topSymbols[0].amountUsd").value(2450.30));
+      .andExpect(jsonPath("$.topSymbols[0].amountUsd").value(2450.30))
+      .andExpect(jsonPath("$.nonClosePrices[0].priceType").value("HIGH"))
+      .andExpect(jsonPath("$.nonClosePrices[0].count").value(2))
+      .andExpect(jsonPath("$.unrecordedPriceCount").value(8));
   }
 
   @Test

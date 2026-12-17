@@ -9,7 +9,7 @@ import java.util.List;
 import org.jspecify.annotations.Nullable;
 
 /**
- * 계좌 수익 흐름을 시간가중 수익 지수로 바꿔 백테스트와 같은 정의의 낙폭 · 변동성 · 샤프를 내는 계산기
+ * 계좌 달러 수익 흐름을 시간가중 수익 지수로 바꿔 백테스트와 같은 정의의 낙폭 · 변동성 · 샤프를 내는 계산기
  */
 public final class AccountRiskCalculator {
 
@@ -72,17 +72,18 @@ public final class AccountRiskCalculator {
       volatility == null ? null : percent(volatility), sharpe == null ? null : ratio(sharpe));
   }
 
-  // 날마다 (오늘 수익 − 어제 수익) ÷ (어제 투자 원금 + 어제 수익), 어제 투자 원금이 0 이거나 나눌 몫이 0 이하면 0
+  // 날마다 (오늘 달러 수익 − 어제 달러 수익) ÷ (어제 원금 + 어제 평가손익 + 오늘 늘어난 원금), 나눌 몫이 0 이하면 0
   static double[] dailyReturns(List<ProfitPoint> points) {
     double[] returns = new double[points.size() - 1];
     for (int i = 1; i < points.size(); i++) {
       ProfitPoint before = points.get(i - 1);
       ProfitPoint today = points.get(i);
-      BigDecimal base = before.investedKrw().add(before.profitKrw());
-      if (before.investedKrw().signum() <= 0 || base.signum() <= 0) {
+      BigDecimal added = today.investedUsd().subtract(before.investedUsd()).max(BigDecimal.ZERO);
+      BigDecimal base = before.investedUsd().add(before.unrealizedUsd()).add(added);
+      if (base.signum() <= 0) {
         continue;
       }
-      returns[i - 1] = today.profitKrw().subtract(before.profitKrw()).doubleValue() / base.doubleValue();
+      returns[i - 1] = today.profitUsd().subtract(before.profitUsd()).doubleValue() / base.doubleValue();
     }
     return returns;
   }

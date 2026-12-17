@@ -178,7 +178,8 @@ class PortfolioStatsServiceImplTest {
   }
 
   private static ProfitPoint point(LocalDate date, String profitKrw) {
-    return new ProfitPoint(date, new BigDecimal(profitKrw), BigDecimal.ZERO);
+    return new ProfitPoint(date, new BigDecimal(profitKrw), BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO,
+      BigDecimal.ZERO);
   }
 
   @Test
@@ -396,14 +397,15 @@ class PortfolioStatsServiceImplTest {
   }
 
   @Test
-  @DisplayName("환율 효과는 조회한 계좌의 환전 기록만 오늘과 기간 시작 전날 환율로 내고 체결이 없는 계좌도 낸다")
+  @DisplayName("환율 효과는 조회한 계좌의 환전 기록만 오늘과 기간 시작 전날 환율로 내고 기간 안 환전 날짜의 시장 환율도 함께 받으며 체결이 없는 계좌도 낸다")
   void fx_OneAccountWithDayBeforePeriod() {
     given(tradeRepository.findFirstByAccountIdOrderByIdAsc(ACCOUNT)).willReturn(Optional.empty());
     given(accountPort.getExchangeRecords(USER)).willReturn(List.of(
       krwToUsd(ACCOUNT, LocalDate.of(2024, 9, 2), "1000.00", "1300"),
       krwToUsd(4L, LocalDate.of(2024, 10, 20), "500.00", "1350"),
       krwToUsd(ACCOUNT, LocalDate.of(2024, 10, 20), "1000.00", "1350")));
-    fx(Map.of("2024-10-10", new BigDecimal("1340"), "2024-11-10", new BigDecimal("1385.2")));
+    fx(Map.of("2024-10-10", new BigDecimal("1340"), "2024-10-20", new BigDecimal("1352.4"),
+      "2024-11-10", new BigDecimal("1385.2")));
 
     FxStatsResponse response = service.fx(USER, "3", FlowPeriod.ONE_MONTH);
 
@@ -413,17 +415,19 @@ class PortfolioStatsServiceImplTest {
     assertThat(response.currentRate()).isEqualByComparingTo("1385.20");
     assertThat(response.exchanges()).extracting(Exchange::accountId).containsExactly(ACCOUNT);
     assertThat(response.exchanges().getFirst().effectKrw()).isEqualByComparingTo("35200");
+    assertThat(response.exchanges().getFirst().marketRate()).isEqualByComparingTo("1352.40");
     verify(tradeRepository, never()).findByUserIdAndAccountId(any(), any());
     verifyNoInteractions(dividendPayoutRepository, profitFlowService);
   }
 
   @Test
-  @DisplayName("전체 계좌 · 전체 기간 환율 효과는 모든 계좌의 환전 기록을 오늘 환율 하나로 낸다")
+  @DisplayName("전체 계좌 · 전체 기간 환율 효과는 모든 계좌의 환전 기록을 오늘 환율로 내고 환전 날짜마다 시장 환율을 함께 낸다")
   void fx_AllAccountsAllPeriod() {
     given(accountPort.getExchangeRecords(USER)).willReturn(List.of(
       krwToUsd(ACCOUNT, LocalDate.of(2024, 9, 2), "1000.00", "1300"),
       usdToKrw(4L, LocalDate.of(2024, 11, 1), "300.00", "1380")));
-    fx(Map.of("2024-11-10", new BigDecimal("1385.2")));
+    fx(Map.of("2024-09-02", new BigDecimal("1310"), "2024-11-01", new BigDecimal("1382"),
+      "2024-11-10", new BigDecimal("1385.2")));
 
     FxStatsResponse response = service.fx(USER, "all", FlowPeriod.ALL);
 
@@ -431,6 +435,8 @@ class PortfolioStatsServiceImplTest {
     assertThat(response.exchangeCount()).isEqualTo(2);
     assertThat(response.krwToUsdKrw()).isEqualByComparingTo("1300000");
     assertThat(response.usdToKrwUsd()).isEqualByComparingTo("300.00");
+    assertThat(response.exchanges()).extracting(Exchange::marketRate)
+      .containsExactly(new BigDecimal("1382.00"), new BigDecimal("1310.00"));
     verifyNoInteractions(tradeRepository);
   }
 

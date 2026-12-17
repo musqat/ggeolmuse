@@ -3,6 +3,7 @@ package com.muscat.trade.domain.service.support;
 import static java.math.BigDecimal.ZERO;
 
 import com.muscat.commonlib.util.Amounts;
+import com.muscat.trade.common.enums.type.PriceType;
 import com.muscat.trade.common.enums.type.TradeStatus;
 import com.muscat.trade.common.enums.type.TradeType;
 import com.muscat.trade.domain.dto.account.ExchangeRecordDto;
@@ -23,6 +24,7 @@ import com.muscat.trade.domain.dto.response.ProfitFlowResponse.ProfitPoint;
 import com.muscat.trade.domain.dto.response.SymbolContributionResponse;
 import com.muscat.trade.domain.dto.response.SymbolContributionResponse.SymbolContribution;
 import com.muscat.trade.domain.dto.response.TradingHabitsResponse;
+import com.muscat.trade.domain.dto.response.TradingHabitsResponse.PriceTypeTrades;
 import com.muscat.trade.domain.dto.response.TradingHabitsResponse.SymbolTrades;
 import com.muscat.trade.domain.dto.response.TradingHabitsResponse.WeekdayTrades;
 import com.muscat.trade.domain.entity.DividendPayout;
@@ -324,7 +326,7 @@ public final class PortfolioStatsCalculator {
       } else {
         BigDecimal won = sold ? exchange.exchangedAmount() : exchange.originalAmount();
         rows.addFirst(new Exchange(date, exchange.accountId(), sold ? Direction.USD_TO_KRW : Direction.KRW_TO_USD,
-          won.setScale(0, RoundingMode.HALF_UP), Amounts.roundUsd(usd), rate(exchangeRate),
+          won.setScale(0, RoundingMode.HALF_UP), Amounts.roundUsd(usd), rate(exchangeRate), rate(fxRates.get(date)),
           effect(signed, endRate, exchangeRate).setScale(0, RoundingMode.HALF_UP)));
       }
     }
@@ -379,7 +381,19 @@ public final class PortfolioStatsCalculator {
       (int) traded.stream().map(Trade::getTradeDate).distinct().count(), held.average(), winCount,
       sells.size() - winCount,
       sells.isEmpty() ? null : Amounts.percent(BigDecimal.valueOf(winCount), BigDecimal.valueOf(sells.size())),
-      weekdays, topSymbols);
+      weekdays, topSymbols, nonClosePrices(traded),
+      (int) traded.stream().filter(trade -> trade.getPriceType() == null).count());
+  }
+
+  // 시가 · 고가 · 저가 · 직접 입력 순으로 그 가격 유형 체결 수(없는 유형은 0)
+  private static List<PriceTypeTrades> nonClosePrices(List<Trade> traded) {
+    Map<PriceType, Long> byType = traded.stream()
+      .filter(trade -> trade.getPriceType() != null)
+      .collect(Collectors.groupingBy(Trade::getPriceType, Collectors.counting()));
+
+    return Stream.of(PriceType.OPEN, PriceType.HIGH, PriceType.LOW, PriceType.MANUAL)
+      .map(type -> new PriceTypeTrades(type, byType.getOrDefault(type, 0L).intValue()))
+      .toList();
   }
 
   // 짝지은 매수 수량 합과 수량 × 보유 일수 합
@@ -530,7 +544,8 @@ public final class PortfolioStatsCalculator {
       if (close == null || fxRate == null) {
         return null;
       }
-      points.add(new ProfitPoint(day, Amounts.usdToKrwOrZero(shares.multiply(close).subtract(cost).add(realized), fxRate), ZERO));
+      points.add(new ProfitPoint(day, Amounts.usdToKrwOrZero(shares.multiply(close).subtract(cost).add(realized), fxRate),
+        ZERO, ZERO, ZERO, ZERO));
     }
     return points;
   }

@@ -67,6 +67,7 @@ class TradeTest {
       TradeType.SELL,
       new BigDecimal("5"),
       new BigDecimal("300.00"),
+      null,
       new BigDecimal("1500.00"),
       new BigDecimal("1.00"),
       LocalDate.of(2024, 1, 16),

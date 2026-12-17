@@ -97,9 +97,21 @@ public class ProfitFlowServiceImpl implements ProfitFlowService {
     return Stream.concat(
         stored.stream()
           .filter(row -> row.getTradeDate().isBefore(from))
-          .map(row -> new ProfitPoint(row.getTradeDate(), row.getProfitKrw(), row.getInvestedKrw())),
-        computed.stream().map(day -> new ProfitPoint(day.date(), day.profitKrw(), day.investedKrw())))
+          .map(ProfitFlowServiceImpl::point),
+        computed.stream().map(ProfitFlowServiceImpl::point))
       .toList();
+  }
+
+  private static ProfitPoint point(AccountProfitDaily row) {
+    return new ProfitPoint(row.getTradeDate(), row.getProfitKrw(), row.getInvestedKrw(),
+      row.getUnrealizedUsd().add(row.getRealizedUsd()).add(row.getDividendUsd()).subtract(row.getFeeUsd()),
+      row.getInvestedUsd(), row.getUnrealizedUsd());
+  }
+
+  private static ProfitPoint point(DailyProfit day) {
+    return new ProfitPoint(day.date(), day.profitKrw(), day.investedKrw(),
+      day.unrealizedUsd().add(day.realizedUsd()).add(day.dividendUsd()).subtract(day.feeUsd()),
+      day.investedUsd(), day.unrealizedUsd());
   }
 
   // 저장분이 없으면 첫 거래일, 있으면 최근 7거래일과 마지막 계산 뒤 생긴 체결 · 취소 · 분할 반영 · 배당 몫 변경 중 가장 이른 날짜

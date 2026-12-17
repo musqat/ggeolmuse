@@ -1,5 +1,6 @@
 package com.muscat.trade.domain.dto.response;
 
+import com.muscat.trade.common.enums.type.PriceType;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.math.BigDecimal;
 import java.time.DayOfWeek;
@@ -33,8 +34,24 @@ public record TradingHabitsResponse(
   List<WeekdayTrades> weekdays,
 
   @Schema(description = "체결 수 많은 종목 5개(같으면 체결 금액 큰 것, 그다음 종목 이름 순)")
-  List<SymbolTrades> topSymbols
+  List<SymbolTrades> topSymbols,
+
+  @Schema(description = "종가 아닌 가격 유형마다 체결 수(시가 · 고가 · 저가 · 직접 입력 순 4개)")
+  List<PriceTypeTrades> nonClosePrices,
+
+  @Schema(description = "가격 유형이 남지 않은 옛 체결 수", example = "8")
+  int unrecordedPriceCount
 ) {
+
+  @Schema(description = "가격 유형 하나의 체결 수")
+  public record PriceTypeTrades(
+    @Schema(description = "가격 유형", example = "HIGH")
+    PriceType priceType,
+
+    @Schema(description = "체결 수", example = "2")
+    int count
+  ) {
+  }
 
   @Schema(description = "요일 하나의 체결 수")
   public record WeekdayTrades(

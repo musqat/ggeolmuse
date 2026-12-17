@@ -190,7 +190,8 @@ class ProfitFlowCalculatorTest {
     private static List<ProfitPoint> points(long... profits) {
       List<ProfitPoint> points = new ArrayList<>();
       for (int i = 0; i < profits.length; i++) {
-        points.add(new ProfitPoint(START.plusDays(i), BigDecimal.valueOf(profits[i]), BigDecimal.ZERO));
+        points.add(new ProfitPoint(START.plusDays(i), BigDecimal.valueOf(profits[i]), BigDecimal.ZERO,
+          BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO));
       }
       return points;
     }
@@ -202,9 +203,11 @@ class ProfitFlowCalculatorTest {
 
       assertThat(response.points()).hasSize(6);
       assertThat(response.best())
-        .isEqualTo(new ProfitPoint(START.plusDays(1), BigDecimal.valueOf(300), BigDecimal.ZERO));
+        .isEqualTo(new ProfitPoint(START.plusDays(1), BigDecimal.valueOf(300), BigDecimal.ZERO, BigDecimal.ZERO,
+          BigDecimal.ZERO, BigDecimal.ZERO));
       assertThat(response.worst())
-        .isEqualTo(new ProfitPoint(START.plusDays(4), BigDecimal.valueOf(-100), BigDecimal.ZERO));
+        .isEqualTo(new ProfitPoint(START.plusDays(4), BigDecimal.valueOf(-100), BigDecimal.ZERO, BigDecimal.ZERO,
+          BigDecimal.ZERO, BigDecimal.ZERO));
       assertThat(response.currentProfitKrw()).isEqualByComparingTo("150");
     }
 

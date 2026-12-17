@@ -119,7 +119,7 @@ public class PortfolioStatsServiceImpl implements PortfolioStatsService {
       paid.stream().map(DividendPayout::getExDate).collect(Collectors.toCollection(TreeSet::new))));
   }
 
-  // 환전한 원금의 환율 효과(기간 끝 − 기간 시작 전날), accountId 는 계좌 ID 또는 all
+  // 환전한 원금의 환율 효과(기간 끝 − 기간 시작 전날)와 기간 안 환전 날짜의 시장 환율, accountId 는 계좌 ID 또는 all
   @Override
   public FxStatsResponse fx(String userId, String accountId, FlowPeriod period) {
     Long account = portfolioStatsReader.account(userId, accountId);
@@ -129,6 +129,9 @@ public class PortfolioStatsServiceImpl implements PortfolioStatsService {
     LocalDate today = LocalDate.now(clock);
     LocalDate start = period.startFrom(today);
     Set<LocalDate> fxDates = new TreeSet<>(Set.of(today));
+    exchanges.stream().map(exchange -> exchange.exchangedAt().toLocalDate())
+      .filter(date -> start == null || !date.isBefore(start))
+      .forEach(fxDates::add);
     if (start != null
       && exchanges.stream().anyMatch(exchange -> exchange.exchangedAt().toLocalDate().isBefore(start))) {
       fxDates.add(start.minusDays(1));

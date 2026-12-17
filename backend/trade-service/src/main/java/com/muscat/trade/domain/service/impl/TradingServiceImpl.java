@@ -390,6 +390,7 @@ public class TradingServiceImpl implements TradingService {
       .tradeType(tradeType)
       .quantity(order.quantity())
       .price(prepared.tradePrice())
+      .priceType(order.priceType())
       .totalAmount(prepared.amounts().total())
       .fee(prepared.amounts().fee())
       .tradeDate(tradeDate)

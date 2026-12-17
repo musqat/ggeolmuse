@@ -201,7 +201,7 @@ class TradingServiceImplTest {
     }
 
     @Test
-    @DisplayName("직접 입력 가격에는 슬리피지를 반영하지 않는다")
+    @DisplayName("직접 입력 가격에는 슬리피지를 반영하지 않고 가격 유형을 체결에 남긴다")
     void buyStock_ManualPrice_KeepsInputPrice() {
       // given
       BigDecimal manualPrice = new BigDecimal("100.00");
@@ -229,6 +229,7 @@ class TradingServiceImplTest {
       ArgumentCaptor<Trade> tradeCaptor = ArgumentCaptor.forClass(Trade.class);
       verify(tradeRepository).save(tradeCaptor.capture());
       assertThat(tradeCaptor.getValue().getPrice()).isEqualByComparingTo(manualPrice);
+      assertThat(tradeCaptor.getValue().getPriceType()).isEqualTo(PriceType.MANUAL);
     }
 
     @Test
