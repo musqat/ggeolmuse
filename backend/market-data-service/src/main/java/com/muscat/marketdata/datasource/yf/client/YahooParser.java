@@ -207,7 +207,7 @@ public class YahooParser {
       ? getDecimalValueAt(data.adjustedClose(), index)
       : null;
 
-    if (adjustedClose == null) {
+    if (adjustedClose == null || adjustedClose.signum() <= 0) {
       adjustedClose = close;
     }
 

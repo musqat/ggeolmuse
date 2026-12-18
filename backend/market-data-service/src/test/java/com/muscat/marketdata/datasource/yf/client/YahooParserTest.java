@@ -8,6 +8,7 @@ import com.muscat.marketdata.common.exception.YahooFinanceException;
 import com.muscat.marketdata.domain.dto.CandleDto;
 import com.muscat.marketdata.domain.dto.DividendDto;
 import com.muscat.marketdata.domain.entity.Asset;
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
@@ -130,6 +131,32 @@ class YahooParserTest {
       List<CandleDto> result = parser.parseDailyAdjusted(json, SYMBOL, null, null);
 
       assertThat(result).extracting(CandleDto::getDate).containsExactly(LocalDate.of(2024, 9, 19));
+    }
+
+    @Test
+    @DisplayName("조정 종가가 0 이하면 종가로 채운다")
+    void 조정종가_0이하() {
+      String json = """
+        {
+          "chart": { "result": [{
+            "meta": { "symbol": "AVZO", "currency": "USD" },
+            "timestamp": [1726444800, 1726531200],
+            "indicators": {
+              "quote": [{
+                "open": [15.51, 15.6], "high": [15.7, 15.8], "low": [15.11, 15.2],
+                "close": [15.47, 15.55], "volume": [1, 1]
+              }],
+              "adjclose": [{ "adjclose": [-12.33, 0] }]
+            }
+          }] }
+        }
+        """;
+
+      List<CandleDto> result = parser.parseDailyAdjusted(json, SYMBOL, null, null);
+
+      assertThat(result).extracting(CandleDto::getAdjustedClose)
+        .usingElementComparator(BigDecimal::compareTo)
+        .containsExactly(new BigDecimal("15.47"), new BigDecimal("15.55"));
     }
 
     @Test
