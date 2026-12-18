@@ -32,7 +32,7 @@ class SymbolCatalogTest {
 
   @BeforeEach
   void setUp() {
-    setPatterns("warrant, units,rights,preferred,depositary,notes due");
+    setPatterns(SymbolCatalog.DEFAULT_EXCLUDE_NAME_PATTERNS);
     ReflectionTestUtils.setField(catalog, "symbolMaxLength", 16);
     ReflectionTestUtils.setField(catalog, "csvFallback", false);
   }
@@ -114,8 +114,12 @@ class SymbolCatalogTest {
   }
 
   private static Asset asset(String symbol, String name) {
+    return asset(symbol, name, "EQUITY");
+  }
+
+  private static Asset asset(String symbol, String name, String type) {
     return Asset.builder().symbol(symbol).name(name).country("US")
-      .currency("USD").assetType("EQUITY").build();
+      .currency("USD").assetType(type).build();
   }
 
   @ParameterizedTest
@@ -123,8 +127,12 @@ class SymbolCatalogTest {
   @ValueSource(strings = {
     "EVgo Inc - Warrants (28/06/2026)",
     "Quetta Acquisition Corp - Units (1 1 Rights)",
-    "Hennessy Advisors Inc Preferred Series A",
-    "Some Corp Depositary Shares",
+    "Valley National Bancorp 625 FixedtoFloating Rate Series A NonCumulative Perpetual Preferred Stock",
+    "Compass Diversified Holdings 7250 Series A Preferred Shares representing beneficial interest in",
+    "Cohen & Steers Tax-Advantaged Preferred Securities & Income Fund",
+    "Athene Holding Ltd. Depositary Shares Series B",
+    "Calisa Acquisition Corp Right",
+    "Abacus Life Inc Warrant",
     "Acme Corp 5.5% Notes due 2030"
   })
   void 제외(String name) {
@@ -142,7 +150,13 @@ class SymbolCatalogTest {
     "International Seaways Inc",
     "FS Bancorp Inc",
     "SPDR S&P 500 ETF Trust",
-    "Vanguard Total Stock Market ETF"
+    "Vanguard Total Stock Market ETF",
+    "Preferred Bank",
+    "BrightSpire Capital Inc - Class A",
+    "BrightSpring Health Services Inc",
+    "BrightSphere Investment Group Inc",
+    "XChange TEC.Inc American Depositary Shares",
+    "Nuveen Variable Rate Preferred & Income Fund"
   })
   void 유지(String name) {
     given(listingSource.fetch()).willReturn(List.of(asset("X", name)));
@@ -151,9 +165,8 @@ class SymbolCatalogTest {
   }
 
   @Test
-  @DisplayName("United 는 ' units' 에 걸리지 않는다")
+  @DisplayName("United 는 unit 에 걸리지 않는다")
   void united_오탐_없음() {
-    // 패턴의 앞 공백이 막는 경우(공백을 지우면 실패)
     given(listingSource.fetch()).willReturn(List.of(
       asset("UAL", "United Airlines Holdings Inc"),
       asset("UNH", "UnitedHealth Group Inc"),
@@ -172,6 +185,18 @@ class SymbolCatalogTest {
       asset("HIBL", "Direxion Daily S&P 500 High Beta Bull 3X ETF")));
 
     assertThat(catalog.fetchAll()).hasSize(3);
+  }
+
+  @Test
+  @DisplayName("이름에 우선주 · 유닛 같은 말이 든 ETF · 펀드도 이름으로 거르지 않는다")
+  void etf_이름_필터_안_함() {
+    given(listingSource.fetch()).willReturn(List.of(
+      asset("PFF", "iShares Preferred and Income Securities ETF", "ETF"),
+      asset("GPRF", "GOLDMAN SACHS ACCESS U.S. PREFERRED STOCK AND HYBRID SECURITIES ETF", "ETF"),
+      asset("JPC", "Nuveen Preferred & Income Opportunities Fund", "ETF"),
+      asset("USO", "United States Oil Fund LP Units", "ETF")));
+
+    assertThat(catalog.fetchAll()).extracting(Asset::getSymbol).containsExactly("PFF", "GPRF", "JPC", "USO");
   }
 
   @Test

@@ -4,6 +4,7 @@ package com.muscat.marketdata.datasource.common;
 import com.muscat.marketdata.datasource.common.MarketDataProvider.ListingSource;
 import com.muscat.marketdata.domain.entity.Asset;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Set;
@@ -39,9 +40,9 @@ public class SymbolCatalog {
   @Value("${marketdata.symbol-listing.csv-fallback:false}")
   private boolean csvFallback;
 
-  // 보통주가 아닌 종목(워런트 · 유닛 · 우선주 · 채권)을 거를 이름 패턴(티커 접미사 W · WS 는 LOW · GLW 도 잡아 안 씀)
-  // " units" 앞 공백은 United 제외용(지우면 United 도 걸림)
-  public static final String DEFAULT_EXCLUDE_NAME_PATTERNS = "warrant, units,rights,preferred,depositary,notes due";
+  // 보통주가 아닌 종목(워런트 · 유닛 · 권리 · 우선주 · 채권)을 거를 이름 낱말(티커 접미사 W · WS 는 LOW · GLW 도 잡아 안 씀)
+  public static final String DEFAULT_EXCLUDE_NAME_PATTERNS =
+    "warrant,unit,right,preferred stock,preferred share,preferred securities,depositary shares series,notes due";
 
   @Value("${marketdata.symbol-loader.exclude-name-patterns:" + DEFAULT_EXCLUDE_NAME_PATTERNS + "}")
   private String excludeNamePatterns;
@@ -165,14 +166,15 @@ public class SymbolCatalog {
     return kept;
   }
 
-  // 이름에 패턴(쉼표 구분)이 든 종목 제외
+  // 이름에 패턴(쉼표 구분)이 낱말로 든 종목 제외(ETF 는 남김)
   public static List<Asset> excludeByNamePatterns(List<Asset> assets, String patternsCsv) {
     if (patternsCsv == null) {
       return assets;
     }
-    List<String> patterns = java.util.Arrays.stream(patternsCsv.split(","))
-      .map(String::toLowerCase)
+    List<Pattern> patterns = Arrays.stream(patternsCsv.split(","))
+      .map(p -> p.strip().toLowerCase())
       .filter(p -> !p.isBlank())
+      .map(p -> Pattern.compile("(?<![a-z0-9])" + Pattern.quote(p) + "s?(?![a-z0-9])"))
       .toList();
 
     if (patterns.isEmpty()) {
@@ -181,12 +183,15 @@ public class SymbolCatalog {
 
     return assets.stream()
       .filter(a -> {
+        if ("ETF".equals(a.getAssetType())) {
+          return true;
+        }
         String name = a.getName();
         if (name == null) {
           return true;   // 이름이 없으면 판단 근거가 없어 남김
         }
         String lower = name.toLowerCase();
-        return patterns.stream().noneMatch(lower::contains);
+        return patterns.stream().noneMatch(p -> p.matcher(lower).find());
       })
       .toList();
   }
