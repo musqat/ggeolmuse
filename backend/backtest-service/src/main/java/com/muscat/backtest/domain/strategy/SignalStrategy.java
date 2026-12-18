@@ -105,6 +105,14 @@ abstract class SignalStrategy<R extends RequestOptions & SignalStrategyRequest> 
     this.clock = clock;
   }
 
+  @Override
+  public InvestmentStrategy withMarket(MarketDataPort market) {
+    return copy(market, responseMapper, clock);
+  }
+
+  // 같은 종류 전략을 주어진 포트 · 매퍼 · 시계로
+  abstract InvestmentStrategy copy(MarketDataPort market, ResponseMapper responseMapper, Clock clock);
+
   // 로그 · 오류 문구의 전략 이름
   abstract String label();
 

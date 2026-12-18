@@ -10,6 +10,7 @@ import static org.mockito.BDDMockito.never;
 import static org.mockito.BDDMockito.times;
 import static org.mockito.BDDMockito.verify;
 import static org.mockito.BDDMockito.willDoNothing;
+import static org.mockito.Mockito.lenient;
 
 import com.muscat.backtest.common.enums.response.BacktestResponse;
 import com.muscat.backtest.common.enums.type.BacktestType;
@@ -43,8 +44,10 @@ import com.muscat.backtest.domain.mapper.ResponseMapper;
 import com.muscat.backtest.domain.model.ComparisonItem;
 import com.muscat.backtest.domain.model.StrategyParameter;
 import com.muscat.backtest.domain.model.StrategyTransaction;
+import com.muscat.backtest.domain.port.MarketDataPort;
 import com.muscat.backtest.domain.service.TradingSimulationService;
 import com.muscat.backtest.domain.service.support.BacktestHistoryRecorder;
+import com.muscat.backtest.domain.service.support.RunMarketData;
 import com.muscat.backtest.domain.strategy.ConditionalPurchaseStrategy;
 import com.muscat.backtest.domain.strategy.DCAStrategy;
 import com.muscat.backtest.domain.strategy.InvestmentStrategy;
@@ -87,6 +90,9 @@ class BacktestAnalysisServiceImplTest {
   private MaBandStrategy maBandStrategy;
 
   @Mock
+  private MarketDataPort marketDataPort;
+
+  @Mock
   private ResponseMapper responseMapper;
 
   @Mock
@@ -107,10 +113,13 @@ class BacktestAnalysisServiceImplTest {
 
     List<InvestmentStrategy> strategies = Arrays.asList(dcaStrategy, conditionalPurchaseStrategy, maCrossStrategy,
       maBandStrategy);
+    // 요청마다 시세 포트만 바꾼 사본 대신 같은 목 객체(실행 단위 시세 캐시는 RunMarket 에서 확인)
+    strategies.forEach(strategy -> lenient().when(strategy.withMarket(any())).thenReturn(strategy));
 
     backtestAnalysisService = new BacktestAnalysisServiceImpl(
       tradingSimulationService,
       strategies,
+      marketDataPort,
       responseMapper,
       backtestHistoryRecorder,
       portfolioEngine,
@@ -503,6 +512,65 @@ class BacktestAnalysisServiceImplTest {
       // Then
       assertThat(result).isNotNull();
       assertThat(result.getBestPerformer().getName()).isEqualTo("MSFT");
+    }
+  }
+
+  @Nested
+  @DisplayName("요청 하나의 시세 캐시")
+  class RunMarket {
+
+    private StrategyComparisonRequest compareDcaAndMaCross() {
+      StrategyParameter dca = new StrategyParameter();
+      dca.setStrategyType(StrategyType.DCA);
+      dca.setName("적립식");
+      dca.setAmountPerPurchase(BigDecimal.valueOf(1000));
+      dca.setPurchaseDay(1);
+      StrategyParameter cross = new StrategyParameter();
+      cross.setStrategyType(StrategyType.MA_CROSS);
+      cross.setName("교차");
+      StrategyComparisonRequest request = new StrategyComparisonRequest();
+      request.setSymbol("AAPL");
+      request.setStartDate(LocalDate.of(2023, 1, 1));
+      request.setEndDate(LocalDate.of(2024, 1, 1));
+      request.setInvestmentAmount(BigDecimal.valueOf(12000));
+      request.setStrategies(Arrays.asList(dca, cross));
+      request.setUserId("user123");
+      return request;
+    }
+
+    @Test
+    @DisplayName("전략 비교 한 번은 모든 전략이 원래 포트를 감싼 같은 시세 캐시를 쓴다")
+    void comparisonSharesOneRunCache() {
+      given(dcaStrategy.execute(any())).willReturn(StrategyResponse.builder().symbol("AAPL").build());
+      given(maCrossStrategy.execute(any())).willReturn(StrategyResponse.builder().symbol("AAPL").build());
+      given(responseMapper.toComparisonItemFromStrategy(any(), any()))
+        .willReturn(ComparisonItem.builder().name("x").totalReturnPercent(BigDecimal.ONE).build());
+      given(responseMapper.toComparisonResponse(any(), any(), any())).willReturn(ComparisonResponse.builder().build());
+
+      backtestAnalysisService.compareStrategies(compareDcaAndMaCross());
+
+      ArgumentCaptor<MarketDataPort> dcaMarket = ArgumentCaptor.forClass(MarketDataPort.class);
+      ArgumentCaptor<MarketDataPort> crossMarket = ArgumentCaptor.forClass(MarketDataPort.class);
+      verify(dcaStrategy).withMarket(dcaMarket.capture());
+      verify(maCrossStrategy).withMarket(crossMarket.capture());
+      assertThat(dcaMarket.getValue()).isInstanceOf(RunMarketData.class).isSameAs(crossMarket.getValue());
+      assertThat(dcaMarket.getValue()).isNotSameAs(marketDataPort);
+    }
+
+    @Test
+    @DisplayName("다음 요청은 새 시세 캐시를 쓴다(앞 요청에서 받은 시세를 이어 쓰지 않음)")
+    void nextRequestGetsNewCache() {
+      DcaStrategyRequest request = DcaStrategyRequest.builder().symbol("AAPL").startDate(LocalDate.of(2023, 1, 1))
+        .endDate(LocalDate.of(2024, 1, 1)).amountPerPurchase(BigDecimal.valueOf(1000)).purchaseDay(1)
+        .userId("user123").build();
+      given(dcaStrategy.execute(request)).willReturn(StrategyResponse.builder().symbol("AAPL").build());
+
+      backtestAnalysisService.runDcaStrategy(request);
+      backtestAnalysisService.runDcaStrategy(request);
+
+      ArgumentCaptor<MarketDataPort> markets = ArgumentCaptor.forClass(MarketDataPort.class);
+      verify(dcaStrategy, times(2)).withMarket(markets.capture());
+      assertThat(markets.getAllValues().get(0)).isNotSameAs(markets.getAllValues().get(1));
     }
   }
 
@@ -1108,7 +1176,8 @@ class BacktestAnalysisServiceImplTest {
     @DisplayName("등록된 전략이 없으면 STRATEGY_TYPE_MISMATCH")
     void missingStrategy() {
       BacktestAnalysisServiceImpl dcaOnly = new BacktestAnalysisServiceImpl(tradingSimulationService,
-        List.of(dcaStrategy), responseMapper, backtestHistoryRecorder, portfolioEngine, Clock.systemDefaultZone());
+        List.of(dcaStrategy), marketDataPort, responseMapper, backtestHistoryRecorder, portfolioEngine,
+        Clock.systemDefaultZone());
 
       assertThatThrownBy(() -> dcaOnly.runConditionalStrategy(conditionalRequest()))
         .isInstanceOf(BacktestException.class)
@@ -1408,7 +1477,8 @@ class BacktestAnalysisServiceImplTest {
     @DisplayName("요청 타입의 전략이 등록되지 않았으면 전략 타입 불일치로 막는다")
     void runDcaStrategy_NoRegisteredStrategy_Rejected() {
       BacktestAnalysisServiceImpl onlyConditional = new BacktestAnalysisServiceImpl(tradingSimulationService,
-        List.of(conditionalPurchaseStrategy), responseMapper, backtestHistoryRecorder, portfolioEngine, Clock.systemDefaultZone());
+        List.of(conditionalPurchaseStrategy), marketDataPort, responseMapper, backtestHistoryRecorder, portfolioEngine,
+        Clock.systemDefaultZone());
       DcaStrategyRequest request = DcaStrategyRequest.builder().symbol("AAPL").startDate(LocalDate.of(2023, 1, 1))
         .endDate(LocalDate.of(2024, 1, 1)).amountPerPurchase(BigDecimal.valueOf(1000)).purchaseDay(1).userId("user123").build();
 
