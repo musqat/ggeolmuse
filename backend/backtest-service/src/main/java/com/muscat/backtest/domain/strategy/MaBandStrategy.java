@@ -18,6 +18,11 @@ public class MaBandStrategy extends SignalStrategy<MaBandStrategyRequest> {
   }
 
   @Override
+  InvestmentStrategy copy(MarketDataPort market, ResponseMapper responseMapper, Clock clock) {
+    return new MaBandStrategy(market, responseMapper, clock);
+  }
+
+  @Override
   public StrategyType getStrategyType() {
     return StrategyType.MA_BAND;
   }

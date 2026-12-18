@@ -46,6 +46,11 @@ public class DCAStrategy implements InvestmentStrategy {
   private final Clock clock;
 
   @Override
+  public InvestmentStrategy withMarket(MarketDataPort market) {
+    return new DCAStrategy(market, responseMapper, clock);
+  }
+
+  @Override
   public StrategyType getStrategyType() {
     return StrategyType.DCA;
   }

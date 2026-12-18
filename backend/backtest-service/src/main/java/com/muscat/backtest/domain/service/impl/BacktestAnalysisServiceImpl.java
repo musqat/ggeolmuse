@@ -28,10 +28,12 @@ import com.muscat.backtest.domain.mapper.ComparisonRequestMapper;
 import com.muscat.backtest.domain.mapper.ResponseMapper;
 import com.muscat.backtest.domain.model.ComparisonItem;
 import com.muscat.backtest.domain.model.StrategyParameter;
+import com.muscat.backtest.domain.port.MarketDataPort;
 import com.muscat.backtest.domain.service.BacktestAnalysisService;
 import com.muscat.backtest.domain.service.TradingSimulationService;
 import com.muscat.backtest.domain.service.support.BacktestHistoryRecorder;
 import com.muscat.backtest.domain.service.support.HistoryResult;
+import com.muscat.backtest.domain.service.support.RunMarketData;
 import com.muscat.backtest.domain.strategy.InvestmentStrategy;
 import com.muscat.backtest.domain.validation.BacktestRequestValidator;
 import com.muscat.backtest.domain.validation.PortfolioRequestValidator;
@@ -40,6 +42,7 @@ import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.BiConsumer;
@@ -54,16 +57,19 @@ public class BacktestAnalysisServiceImpl implements BacktestAnalysisService {
 
   private final TradingSimulationService tradingSimulationService;
   private final Map<StrategyType, InvestmentStrategy> strategyMap;
+  private final MarketDataPort marketDataPort;
   private final ResponseMapper responseMapper;
   private final BacktestHistoryRecorder backtestHistoryRecorder;
   private final PortfolioEngine portfolioEngine;
   private final Clock clock;
 
   public BacktestAnalysisServiceImpl(TradingSimulationService tradingSimulationService,
-                                     List<InvestmentStrategy> strategies, ResponseMapper responseMapper,
+                                     List<InvestmentStrategy> strategies, MarketDataPort marketDataPort,
+                                     ResponseMapper responseMapper,
                                      BacktestHistoryRecorder backtestHistoryRecorder, PortfolioEngine portfolioEngine,
                                      Clock clock) {
     this.tradingSimulationService = tradingSimulationService;
+    this.marketDataPort = marketDataPort;
     this.clock = clock;
     this.responseMapper = responseMapper;
     this.backtestHistoryRecorder = backtestHistoryRecorder;
@@ -130,8 +136,9 @@ public class BacktestAnalysisServiceImpl implements BacktestAnalysisService {
     long startTime = System.currentTimeMillis();
     log.info("{} 전략 백테스팅 시작: symbol={}", label, request.getSymbol());
     try {
-      StrategyResponse result = execute(request);
-      compareYearEnd(request, result);
+      Map<StrategyType, InvestmentStrategy> strategies = runStrategies();
+      StrategyResponse result = execute(strategies, request);
+      compareYearEnd(strategies, request, result);
       backtestHistoryRecorder.saveBacktestHistory(request.getUserId(), BacktestType.STRATEGY_SIMULATION, request,
         HistoryResult.of(result));
       log.info("{} 전략 백테스팅 완료: 수익률={}%, 실행시간={}ms",
@@ -145,7 +152,8 @@ public class BacktestAnalysisServiceImpl implements BacktestAnalysisService {
   }
 
   // 연말 정리를 켠 2년 이상 결과에 기간 끝에 한 번에 판 양도세와 연말 정리하고 기간 끝에 판 양도세 비교를 더함
-  private void compareYearEnd(StrategyRequest request, StrategyResponse result) {
+  private void compareYearEnd(Map<StrategyType, InvestmentStrategy> strategies, StrategyRequest request,
+                              StrategyResponse result) {
     LocalDate today = LocalDate.now(clock);
     LocalDate valuationDate = request.getEndDate().isAfter(today) ? today : request.getEndDate();
     if (!YearEndHarvest.compares(request.getCapitalGainsTax(), request.getYearEndHarvest(), request.getStartDate(),
@@ -154,7 +162,7 @@ public class BacktestAnalysisServiceImpl implements BacktestAnalysisService {
     }
     result.setCapitalGainsTax(result.getCapitalGainsTax().withHarvestComparison(YearEndHarvest.comparison(
       request.getPeriodEnd(), result.getCapitalGainsTax().totalTaxKrw(),
-      harvest -> execute(request.yearEndVariant(harvest)).getCapitalGainsTax().totalTaxKrw())));
+      harvest -> execute(strategies, request.yearEndVariant(harvest)).getCapitalGainsTax().totalTaxKrw())));
   }
 
   // 여러 종목의 동일 기간 투자 성과를 비교 분석
@@ -188,9 +196,10 @@ public class BacktestAnalysisServiceImpl implements BacktestAnalysisService {
     requireFirstPurchasesInPeriod(request);
     RoundLimit.requireComparison(roundChips(request), LocalDate.now(clock));
 
+    Map<StrategyType, InvestmentStrategy> strategies = runStrategies();
     List<ComparisonItem> items = collectComparisonItems(
       request.getStrategies(),
-      strategyConfig -> buildStrategyComparisonItem(request, strategyConfig),
+      strategyConfig -> buildStrategyComparisonItem(strategies, request, strategyConfig),
       (strategyConfig, e) -> log.warn("전략 {} 실행 실패: {}",
         strategyConfig.getName() != null ? strategyConfig.getName()
           : strategyConfig.getStrategyType(),
@@ -219,9 +228,17 @@ public class BacktestAnalysisServiceImpl implements BacktestAnalysisService {
       .toList();
   }
 
+  // 요청 하나 동안 쓸 전략(네 전략이 한 번 받은 시세 · 환율 · 배당을 같이 씀)
+  private Map<StrategyType, InvestmentStrategy> runStrategies() {
+    RunMarketData run = new RunMarketData(marketDataPort);
+    Map<StrategyType, InvestmentStrategy> strategies = new EnumMap<>(StrategyType.class);
+    strategyMap.forEach((type, strategy) -> strategies.put(type, strategy.withMarket(run)));
+    return strategies;
+  }
+
   // 요청의 전략 타입에 맞는 전략으로 실행
-  private StrategyResponse execute(StrategyRequest request) {
-    InvestmentStrategy strategy = strategyMap.get(request.getStrategyType());
+  private static StrategyResponse execute(Map<StrategyType, InvestmentStrategy> strategies, StrategyRequest request) {
+    InvestmentStrategy strategy = strategies.get(request.getStrategyType());
     if (strategy == null) {
       throw new BacktestException(BacktestResponse.STRATEGY_TYPE_MISMATCH);
     }
@@ -238,7 +255,8 @@ public class BacktestAnalysisServiceImpl implements BacktestAnalysisService {
     return responseMapper.toComparisonResponse(request, items, calculation);
   }
 
-  private ComparisonItem buildStrategyComparisonItem(StrategyComparisonRequest request,
+  private ComparisonItem buildStrategyComparisonItem(Map<StrategyType, InvestmentStrategy> strategies,
+                                                     StrategyComparisonRequest request,
                                                      StrategyParameter strategyConfig) {
     StrategyType strategyType = strategyConfig.getStrategyType();
     String strategyName = strategyConfig.getName() != null ? strategyConfig.getName()
@@ -252,7 +270,7 @@ public class BacktestAnalysisServiceImpl implements BacktestAnalysisService {
       return responseMapper.toComparisonItemFromSimulation(result, strategyName);
     }
 
-    StrategyResponse result = execute(ComparisonRequestMapper.strategyRequest(request, strategyConfig));
+    StrategyResponse result = execute(strategies, ComparisonRequestMapper.strategyRequest(request, strategyConfig));
     return responseMapper.toComparisonItemFromStrategy(result, strategyName);
   }
 

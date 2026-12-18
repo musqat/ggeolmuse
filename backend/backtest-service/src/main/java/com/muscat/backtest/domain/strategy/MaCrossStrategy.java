@@ -18,6 +18,11 @@ public class MaCrossStrategy extends SignalStrategy<MaCrossStrategyRequest> {
   }
 
   @Override
+  InvestmentStrategy copy(MarketDataPort market, ResponseMapper responseMapper, Clock clock) {
+    return new MaCrossStrategy(market, responseMapper, clock);
+  }
+
+  @Override
   public StrategyType getStrategyType() {
     return StrategyType.MA_CROSS;
   }
