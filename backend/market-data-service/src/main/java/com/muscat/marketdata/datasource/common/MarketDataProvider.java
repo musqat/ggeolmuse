@@ -20,6 +20,7 @@ public final class MarketDataProvider {
    */
   public interface CandleSource {
 
+    // 공급원에 종목이 없으면 SymbolNotFoundException
     List<Candle> fetchDailyAdjusted(String symbol, LocalDate from, LocalDate to);
 
     // 지수 표기(^GSPC 등)도 받는지

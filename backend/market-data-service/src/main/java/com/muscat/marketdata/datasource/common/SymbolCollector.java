@@ -13,6 +13,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import net.javacrumbs.shedlock.spring.annotation.SchedulerLock;
@@ -160,7 +161,7 @@ public class SymbolCollector {
     }
   }
 
-  // 목록 이름 갱신 · 목록에서 빠진 종목 내림 · DB 에 없는 심볼 추가(목록 조회가 실패해도 예외를 밖으로 내지 않음, 목록을 받아 처리했으면 true)
+  // 목록 이름 갱신 · 목록에서 빠진 종목 내림 · 걸러진 종목 비활성 · DB 에 없는 심볼 추가(목록 조회가 실패해도 예외를 밖으로 내지 않음, 목록을 받아 처리했으면 true)
   private boolean collectNewlyListed(LocalDate from, LocalDate to) {
     try {
       SymbolCatalog.Listing listing = symbolCatalog.fetchListing();
@@ -212,7 +213,7 @@ public class SymbolCollector {
     }
   }
 
-  // 거르기 전 상장 목록에 없는 활성 종목 내림(목록 이름이 없는 관리자 추가 종목 · 지수는 둠)
+  // 거르기 전 상장 목록에 없는 활성 종목 내림 · 걸러진 활성 종목 비활성(목록 이름이 없는 관리자 추가 종목 · 지수는 둠)
   private void delistMissing(SymbolCatalog.Listing listing, List<Asset> stored) {
     if (!listing.complete()) {
       log.info("[상장폐지] 상한 · 대체 목록이라 건너뛴다");
@@ -235,16 +236,31 @@ public class SymbolCollector {
       .filter(a -> a.getSourceName() != null && !listed.contains(a.getSymbol()))
       .toList();
 
-    if (missing.isEmpty()) {
+    // 목록에는 있지만 보통주 · ETF 가 아니라 걸러진 활성 종목(아직 상장이라 폐지일 없이 비활성)
+    Set<String> kept = listing.assets().stream()
+      .map(Asset::getSymbol)
+      .collect(Collectors.toSet());
+    List<Asset> filtered = active.stream()
+      .filter(a -> a.getSourceName() != null && listed.contains(a.getSymbol()) && !kept.contains(a.getSymbol()))
+      .toList();
+
+    if (missing.isEmpty() && filtered.isEmpty()) {
       return;
     }
 
     LocalDate today = LocalDate.now(clock);
     missing.forEach(a -> a.delist(today));
-    assetRepository.saveAll(missing);
+    filtered.forEach(Asset::deactivate);
+    assetRepository.saveAll(Stream.concat(missing.stream(), filtered.stream()).toList());
     candleService.evictDividendYieldOrder();
-    log.info("[상장폐지] 목록에 없는 활성 종목 {}개 내림: {}", missing.size(),
-      missing.stream().map(Asset::getSymbol).toList());
+    if (!missing.isEmpty()) {
+      log.info("[상장폐지] 목록에 없는 활성 종목 {}개 내림: {}", missing.size(),
+        missing.stream().map(Asset::getSymbol).toList());
+    }
+    if (!filtered.isEmpty()) {
+      log.info("[종목목록] 보통주 · ETF 가 아닌 활성 종목 {}개 비활성: {}", filtered.size(),
+        filtered.stream().map(Asset::getSymbol).toList());
+    }
   }
 
   // 상장 목록 이름이 바뀐 기존 종목 따라 고침(손으로 고친 이름은 두고 목록 이름만 갱신)

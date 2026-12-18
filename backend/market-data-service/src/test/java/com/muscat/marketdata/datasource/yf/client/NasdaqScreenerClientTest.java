@@ -45,6 +45,19 @@ class NasdaqScreenerClientTest {
   }
 
   @Test
+  @DisplayName("브라우저가 보내는 Sec-Fetch 헤더 셋을 함께 보낸다")
+  void sendsFetchMetadata() {
+    server.expect(requestTo(BASE + "&limit=10000&offset=0&exchange=NYSE"))
+      .andExpect(header("Sec-Fetch-Site", "same-site"))
+      .andExpect(header("Sec-Fetch-Mode", "cors"))
+      .andExpect(header("Sec-Fetch-Dest", "empty"))
+      .andRespond(withSuccess("{\"data\":{}}", MediaType.APPLICATION_JSON));
+
+    assertThat(client.getAllStocks("nyse", null)).isEqualTo("{\"data\":{}}");
+    server.verify();
+  }
+
+  @Test
   @DisplayName("거래소를 비우면 거래소 조건을 빼고, 빈 응답이나 오류면 빈 객체 {} 를 돌려준다")
   void emptyAndError() {
     server.expect(requestTo(BASE + "&limit=10&offset=0")).andRespond(withSuccess());

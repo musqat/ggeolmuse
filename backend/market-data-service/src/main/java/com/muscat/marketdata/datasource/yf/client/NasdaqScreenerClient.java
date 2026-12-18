@@ -22,7 +22,12 @@ public class NasdaqScreenerClient {
       exchange, marketCap, limit, offset, url);
 
     try {
-      String body = restClient.get().uri(URI.create(url)).retrieve().body(String.class);
+      // 브라우저 Fetch 메타데이터 헤더 셋(하나라도 빠지면 응답 없이 시간 초과)
+      String body = restClient.get().uri(URI.create(url))
+        .header("Sec-Fetch-Site", "same-site")
+        .header("Sec-Fetch-Mode", "cors")
+        .header("Sec-Fetch-Dest", "empty")
+        .retrieve().body(String.class);
 
       if (body == null || body.isEmpty()) {
         log.warn("NASDAQ Screener API 빈 응답: exchange={}", exchange);
