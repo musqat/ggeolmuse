@@ -25,7 +25,7 @@ public class MaSensitivityController {
 
   @Operation(
     summary = "이동평균 교차 기간 민감도 격자",
-    description = "짧은 · 긴 기간 후보(각 6개까지)마다 같은 설정으로 이동평균 교차를 실행해 칸마다 수익률 · 낙폭 · 샤프 · 순위를 냅니다. 이력에는 남기지 않습니다"
+    description = "짧은 · 긴 기간 후보(각 6개까지)마다 같은 설정으로 이동평균 교차를 실행해 칸마다 수익률 · 낙폭 · 샤프 · 순위를 냅니다. 로그인한 요청만 받고 이력에는 남기지 않습니다"
   )
   @PostMapping("/strategy/ma-cross/sensitivity")
   public ResponseEntity<MaSensitivityResponse> sensitivity(@Valid @RequestBody MaSensitivityRequest request) {

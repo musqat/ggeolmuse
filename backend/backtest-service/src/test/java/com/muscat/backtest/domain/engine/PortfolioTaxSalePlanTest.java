@@ -15,9 +15,9 @@ class PortfolioTaxSalePlanTest {
 
   private static final BigDecimal FX = new BigDecimal("1000");
 
-  // 평가(USD) · 줄 금액(KRW) · 판매 순서 · 원화 원가 · 당일 팔 수 있는지
-  private static Candidate line(String valueUsd, String plannedKrw, Integer order, String costKrw, boolean sellable) {
-    return new Candidate(new BigDecimal(valueUsd), new BigDecimal(plannedKrw), order,
+  // 평가(USD) · 넣기로 한 금액(KRW) · 판매 순서 · 원화 원가 · 당일 팔 수 있는지
+  private static Candidate line(String valueUsd, String targetKrw, Integer order, String costKrw, boolean sellable) {
+    return new Candidate(new BigDecimal(valueUsd), new BigDecimal(targetKrw), order,
       costKrw == null ? null : new BigDecimal(costKrw), sellable);
   }
 

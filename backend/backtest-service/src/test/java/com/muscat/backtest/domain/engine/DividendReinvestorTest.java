@@ -82,6 +82,38 @@ class DividendReinvestorTest {
   }
 
   @Test
+  @DisplayName("지급일이 있으면 배당락일 보유 주식 수로 받은 배당을 지급일 종가 · 환율로 더 사고, 지급일이 오늘 뒤면 배당락일에 산다")
+  void reinvestsOnPayDate() {
+    LocalDate pay = LocalDate.of(2025, 6, 12);
+    OHLCPriceDto exDay = new OHLCPriceDto("AAPL", EX, new BigDecimal("50"), new BigDecimal("50"), new BigDecimal("50"),
+      new BigDecimal("50"), new BigDecimal("50"), 1L, "USD", true);
+    OHLCPriceDto payDay = new OHLCPriceDto("AAPL", pay, new BigDecimal("40"), new BigDecimal("40"), new BigDecimal("40"),
+      new BigDecimal("40"), new BigDecimal("40"), 1L, "USD", true);
+    given(client.getOHLCPriceRange(eq("AAPL"), any(), any())).willReturn(List.of(exDay, payDay));
+    given(client.getBulkFxRates(anyList())).willReturn(Map.of(EX.toString(), new BigDecimal("1300"),
+      pay.toString(), new BigDecimal("1350")));
+    DividendHistoryDto paidLater = history(new BigDecimal("2"));
+    paidLater.getDividends().getFirst().setPayDate(pay);
+    var txs = buyTransactions(10);
+
+    DividendReinvestor.reinvest(client, paidLater, txs, "AAPL", LocalDate.of(2025, 1, 1), true, BigDecimal.ZERO, null,
+      new BigDecimal("1300"), TODAY);
+
+    // 10주 × 2달러 = 20달러를 지급일 40달러에 0.5주
+    StrategyTransaction reinvested = txs.get(1);
+    assertThat(reinvested.getActualDate()).isEqualTo(pay);
+    assertThat(reinvested.getShares()).isEqualByComparingTo("0.5");
+    assertThat(reinvested.getFxRate()).isEqualByComparingTo("1350");
+
+    var early = buyTransactions(10);
+    DividendReinvestor.reinvest(client, paidLater, early, "AAPL", LocalDate.of(2025, 1, 1), true, BigDecimal.ZERO, null,
+      new BigDecimal("1300"), LocalDate.of(2025, 6, 10));
+
+    assertThat(early.get(1).getActualDate()).isEqualTo(EX);
+    assertThat(early.get(1).getShares()).isEqualByComparingTo("0.4");
+  }
+
+  @Test
   @DisplayName("원천징수세 적용: 세후 금액으로 재투자")
   void appliesTax() {
     var txs = buyTransactions(10);

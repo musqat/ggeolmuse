@@ -51,7 +51,7 @@ class MaSensitivityControllerTest {
   }
 
   @Test
-  @DisplayName("후보를 받아 격자를 돌려준다(로그인 없이도)")
+  @DisplayName("후보를 받아 격자를 돌려준다")
   void runsGrid() throws Exception {
     given(maSensitivityService.run(any())).willReturn(new MaSensitivityResponse(List.of(10), List.of(50), List.of(), null));
 

@@ -76,6 +76,40 @@ class StrategyPerformanceTest {
   }
 
   @Test
+  @DisplayName("투자금을 들고 기다리는 전략은 요청 시작일부터 첫 매수 전날까지 투자금을 현금으로 보이고 그 기간을 수익 0% 로 지표에 넣는다")
+  void waitingCashFromRequestStart() {
+    // D1 · D2 는 신호를 기다림(D1 환율 1250), D3 에 130만원으로 10주 @100 → D4 105 → 평가일 110
+    Function<LocalDate, BigDecimal> fx = date -> date.isBefore(D2) ? new BigDecimal("1250") : FX;
+
+    StrategyPerformance.Result result = StrategyPerformance.of(List.of(buy(D3, "100", "10")),
+      prices(candle(D1, "90"), candle(D2, "95"), candle(D3, "100"), candle(D4, "105")), fx, NO_DIVIDENDS, false, null,
+      D1, D5, totalKrw("1100"), FX, new BigDecimal("1300000"));
+
+    assertThat(result.dailyValues()).extracting(DailyValue::date).containsExactly(D1, D2, D3, D4, D5);
+    assertThat(result.dailyValues()).extracting(DailyValue::valueKrw)
+      .usingElementComparator(BigDecimal::compareTo)
+      .startsWith(new BigDecimal("1300000"), new BigDecimal("1300000"));
+    assertThat(result.dailyValues()).extracting(DailyValue::valueUsd)
+      .usingElementComparator(BigDecimal::compareTo)
+      .containsExactly(new BigDecimal("1040.00"), new BigDecimal("1000.00"), new BigDecimal("1000"),
+        new BigDecimal("1050"), new BigDecimal("1100"));
+    // 기다린 날 달러 가치가 1040 → 1000 으로 줄어도 지수는 1 이라 낙폭 없음
+    assertThat(result.dailyValues().get(1).drawdownUsd()).isEqualByComparingTo("0");
+    assertThat(result.metricsUsd().mdd()).isEqualByComparingTo("0.00");
+    assertThat(result.metricsUsd().volatility()).isPositive();
+  }
+
+  @Test
+  @DisplayName("기다리는 투자금이 없으면 첫 거래일부터 보인다")
+  void noWaitingCashStartsAtFirstTrade() {
+    StrategyPerformance.Result result = StrategyPerformance.of(List.of(buy(D3, "100", "10")),
+      prices(candle(D1, "90"), candle(D2, "95"), candle(D3, "100")), FIXED_FX, NO_DIVIDENDS, false, null,
+      D1, D4, totalKrw("1000"), FX);
+
+    assertThat(result.dailyValues()).extracting(DailyValue::date).containsExactly(D3, D4);
+  }
+
+  @Test
   @DisplayName("재투자를 끄면 배당락일부터 세후 배당이 현금으로 더해진다")
   void cashDividendFromExDate() {
     DividendHistoryDto dividends = DividendHistoryDto.of("AAPL",

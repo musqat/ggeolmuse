@@ -89,6 +89,26 @@ class TradeLedgerTest {
   }
 
   @Test
+  @DisplayName("판 거래에 결제일 환율을 남기고, 결제일 환율이 없으면 비우며 수동 환율이면 수동 환율을 남긴다")
+  void sellKeepsSettlementFx() {
+    // 2024-03-04 월요일 체결의 결제일은 둘째 평일 3월 6일
+    LocalDate settled = LocalDate.of(2024, 3, 6);
+    FxRates rates = new FxRates(Map.of(MARKET, new BigDecimal("1300"), settled, new BigDecimal("1320")), Set.of());
+
+    assertThat(soldOn(new TradeLedger(FEE_RATE, null, rates, true)).getSettlementFxRate()).isEqualByComparingTo("1320");
+    assertThat(soldOn(new TradeLedger(FEE_RATE, null, FX_RATES, true)).getSettlementFxRate()).isNull();
+    assertThat(soldOn(new TradeLedger(FEE_RATE, new BigDecimal("1250"), FxRates.EMPTY, true)).getSettlementFxRate())
+      .isEqualByComparingTo("1250");
+  }
+
+  // 10주를 사서 MARKET 에 4주 판 거래
+  private static StrategyTransaction soldOn(TradeLedger ledger) {
+    TradeLedger.Holding holding = new TradeLedger.Holding();
+    ledger.buy(holding, deposit(MARKET, 10, "100"));
+    return ledger.sell(holding, MARKET, MARKET, new BigDecimal("120"), new BigDecimal("4"), new BigDecimal("400"), "익절", null);
+  }
+
+  @Test
   @DisplayName("판 거래는 매도 수수료를 뺀 판 돈을 현금에 넣고 판 몫 원가 대비 실현 손익을 남기며 보유 · 원가를 판 몫만큼 줄임")
   void sell() {
     TradeLedger ledger = new TradeLedger(FEE_RATE, null, FX_RATES, false);

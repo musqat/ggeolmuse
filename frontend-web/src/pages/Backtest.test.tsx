@@ -11,6 +11,9 @@ import { saveLocalBacktestHistory } from '../utils/localBacktestHistory'
 import { dismissToast, notify, readToasts } from '@/components/common/notify'
 import { Notifications } from '@/components/common/Notifications'
 
+// 페이지 전체를 그리는 긴 사용자 흐름의 테스트마다 시간 상한 15초
+vi.setConfig({ testTimeout: 15_000 })
+
 vi.mock('../services/api', () => ({
   backtestApi: {
     runSimulation: vi.fn(),
@@ -55,6 +58,7 @@ vi.mock('@components/backtest/results/DcaConditionalResult', () => ({
     windows,
     band,
     sellRules,
+    maCrossRequest,
   }: {
     result: { mode: string };
     symbol: string;
@@ -63,6 +67,7 @@ vi.mock('@components/backtest/results/DcaConditionalResult', () => ({
     windows?: { short: number; long: number };
     band?: { window: number; upperRate: number; lowerRate: number };
     sellRules?: { trailing: boolean; partial: boolean };
+    maCrossRequest?: unknown;
   }) => (
     <>
       <div>결과: {result.mode}</div>
@@ -71,6 +76,7 @@ vi.mock('@components/backtest/results/DcaConditionalResult', () => ({
       {windows && <div>이동평균 기간: {`${windows.short} · ${windows.long}`}</div>}
       {band && <div>밴드: {`${band.window} · ${band.upperRate} · ${band.lowerRate}`}</div>}
       {sellRules && <div>켠 매도 규칙: {`트레일링 ${sellRules.trailing} · 부분 익절 ${sellRules.partial}`}</div>}
+      {maCrossRequest !== undefined && <div>기간 민감도 탭</div>}
     </>
   ),
 }))
@@ -542,6 +548,18 @@ describe('Backtest 페이지 실행', () => {
     expect(await screen.findByText('결과: ma-cross')).toBeInTheDocument()
     expect(screen.getByText('이동평균 기간: 20 · 60')).toBeInTheDocument()
     expect(screen.queryByText(/예산:/)).toBeNull()
+    expect(screen.getByText('기간 민감도 탭')).toBeInTheDocument()
+  })
+
+  it('이동평균 교차: 비로그인이면 결과에 기간 민감도 탭을 두지 않는다', async () => {
+    auth.isAuthenticated = false
+    auth.user = null
+    renderPage()
+    await selectMode('이동평균 교차')
+    await runBacktest()
+
+    expect(await screen.findByText('결과: ma-cross')).toBeInTheDocument()
+    expect(screen.queryByText('기간 민감도 탭')).toBeNull()
   })
 
   it('이동평균 교차: 바꾼 원금 · 기간과 마지막 거래일에 팔기로 요청한다', async () => {
@@ -1289,7 +1307,7 @@ describe('Backtest 페이지 포트폴리오', () => {
     expect(summary()).not.toHaveTextContent('리밸런싱')
     await userEvent.click(rebalance('분기마다'))
 
-    expect(summary()).toHaveTextContent('종목 1개 · 한 번에 1,000만원 · 분기마다 처음 비중으로 리밸런싱')
+    expect(summary()).toHaveTextContent('종목 1개 · 한 번에 1,000만원 · 분기마다 넣은 금액 비중으로 리밸런싱')
     await runBacktest()
     expect(backtestApi.runPortfolio).toHaveBeenCalledWith(expect.objectContaining({ method: 'LUMP_SUM', rebalance: 'QUARTERLY' }))
   })
@@ -1408,10 +1426,10 @@ describe('Backtest 페이지 포트폴리오', () => {
 
     expect(summary()).toHaveTextContent('종목 2개 · 한 번에 1개 1,000만원 · 이동평균 교차 1개 첫 매수 신호에 300만원')
     await userEvent.click(rebalance('매년'))
-    expect(summary()).toHaveTextContent('· 매년 처음 비중으로 리밸런싱(이동평균 교차 · 밴드 빼고)')
+    expect(summary()).toHaveTextContent('· 매년 넣은 금액 비중으로 리밸런싱(이동평균 교차 · 밴드 빼고)')
     await userEvent.selectOptions(rowStrategy(1), '적립식')
     expect(summary()).toHaveTextContent('종목 2개 · 적립식 1개 매달 8일 1,000만원 · 12회')
-    expect(summary()).toHaveTextContent('· 이동평균 교차 1개 첫 매수 신호에 300만원 · 매년 처음 비중으로 리밸런싱(이동평균 교차 · 밴드 빼고)')
+    expect(summary()).toHaveTextContent('· 이동평균 교차 1개 첫 매수 신호에 300만원 · 매년 넣은 금액 비중으로 리밸런싱(이동평균 교차 · 밴드 빼고)')
   })
 
   it('빈 줄이 있으면 빈 줄 종목 칸으로 가며 요청하지 않고, 비율 합이 100 이 아니면 고칠 칸으로 세어 첫 비율 칸으로 간다', async () => {

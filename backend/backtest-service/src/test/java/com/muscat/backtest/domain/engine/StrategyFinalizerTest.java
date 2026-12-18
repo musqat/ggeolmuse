@@ -210,7 +210,7 @@ class StrategyFinalizerTest {
   // 수동 환율 · 배당 재투자 · 연말 정리 없는 AAPL FIRST ~ VALUATION 마무리 설정
   private static StrategyFinalizer.Settings settings(PeriodEnd periodEnd, BigDecimal tradingFeeRate) {
     return new StrategyFinalizer.Settings("AAPL", FIRST, VALUATION, TODAY, null, null, false, BigDecimal.ZERO, periodEnd,
-      tradingFeeRate, false);
+      tradingFeeRate, false, null);
   }
 
   @Test
@@ -223,6 +223,6 @@ class StrategyFinalizerTest {
     StrategyFinalizer.Settings settings = StrategyFinalizer.Settings.of(request, VALUATION, TODAY, true, false);
 
     assertThat(settings).isEqualTo(new StrategyFinalizer.Settings("AAPL", FIRST, VALUATION, TODAY, new BigDecimal("1400"),
-      new BigDecimal("1300"), true, new BigDecimal("0.15"), PeriodEnd.HOLD, new BigDecimal("0.001"), false));
+      new BigDecimal("1300"), true, new BigDecimal("0.15"), PeriodEnd.HOLD, new BigDecimal("0.001"), false, null));
   }
 }

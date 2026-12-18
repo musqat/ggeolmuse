@@ -15,10 +15,12 @@ import java.math.MathContext;
 import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
+import org.jspecify.annotations.Nullable;
 
 // 전략 거래 내역으로 일별 평가 가치와 입금을 뺀 시간가중 수익 · 위험 지표를 내는 계산기
 public final class StrategyPerformance {
@@ -32,6 +34,7 @@ public final class StrategyPerformance {
 
   private StrategyPerformance() {}
 
+  // 첫 매수 전 기다린 날이 없는 전략(첫 거래일부터)
   public static Result of(
     List<StrategyTransaction> transactions,
     Map<LocalDate, OHLCPriceDto> priceMap,
@@ -43,6 +46,23 @@ public final class StrategyPerformance {
     LocalDate valuationDate,
     BigDecimal totalAssetKrw,
     BigDecimal currentFxRate) {
+    return of(transactions, priceMap, fxOn, dividendHistory, reinvested, dividendTaxRate, requestStart, valuationDate,
+      totalAssetKrw, currentFxRate, null);
+  }
+
+  // waitingKrw 가 있으면 요청 시작일부터 첫 거래 전날까지 그 투자금을 현금으로 두고 수익 0% 로 셈
+  public static Result of(
+    List<StrategyTransaction> transactions,
+    Map<LocalDate, OHLCPriceDto> priceMap,
+    Function<LocalDate, BigDecimal> fxOn,
+    DividendHistoryDto dividendHistory,
+    boolean reinvested,
+    BigDecimal dividendTaxRate,
+    LocalDate requestStart,
+    LocalDate valuationDate,
+    BigDecimal totalAssetKrw,
+    BigDecimal currentFxRate,
+    @Nullable BigDecimal waitingKrw) {
 
     LocalDate start = transactions.stream().map(StrategyTransaction::tradedOn)
       .min(Comparator.naturalOrder()).orElse(valuationDate);
@@ -74,20 +94,45 @@ public final class StrategyPerformance {
       .min(Comparator.comparing(StrategyTransaction::tradedOn))
       .map(StrategyTransaction::getFxRate)
       .orElse(points.getFirst().fxRate());
-    return measure(points, firstFx, requestStart);
+    List<DailyValue> waiting = waitingKrw == null
+      ? List.of()
+      : waiting(priceMap, fxOn, requestStart, start, waitingKrw);
+    return measure(points, firstFx, requestStart, waiting);
   }
 
-  // 날마다 평가 가치 · 입금의 낙폭을 채운 일별 가치와 입금을 뺀 시간가중 통화별 지표(원화 지수 기준은 firstFx)
+  // 요청 시작일부터 첫 거래 전날까지 일봉마다 투자금(원화 그대로 · 달러는 그날 환율로 바꾼 값, 환율이 0 인 날은 뺌)
+  private static List<DailyValue> waiting(Map<LocalDate, OHLCPriceDto> priceMap, Function<LocalDate, BigDecimal> fxOn,
+                                          LocalDate requestStart, LocalDate firstTrade, BigDecimal waitingKrw) {
+    return priceMap.values().stream()
+      .filter(c -> !c.date().isBefore(requestStart) && c.date().isBefore(firstTrade))
+      .filter(PriceLookup::isUsable)
+      .filter(c -> Decimals.isPositive(fxOn.apply(c.date())))
+      .sorted(Comparator.comparing(OHLCPriceDto::date))
+      .map(c -> new DailyValue(c.date(), Amounts.convertKrwToUsd(waitingKrw, fxOn.apply(c.date())), waitingKrw))
+      .toList();
+  }
+
+  // 기다린 날이 없는 일별 가치 · 지표
   public static Result measure(List<Point> points, BigDecimal firstFx, LocalDate requestStart) {
-    List<LocalDate> dates = points.stream().map(point -> point.value().date()).toList();
-    List<Double> usdIndex = timeWeighted(points);
-    List<Double> krwIndex = new ArrayList<>();
+    return measure(points, firstFx, requestStart, List.of());
+  }
+
+  // 날마다 평가 가치 · 입금의 낙폭을 채운 일별 가치와 입금을 뺀 시간가중 통화별 지표(원화 지수 기준은 firstFx, 기다린 날은 지수 1)
+  public static Result measure(List<Point> points, BigDecimal firstFx, LocalDate requestStart,
+                               List<DailyValue> waiting) {
+    List<DailyValue> values = new ArrayList<>(waiting);
+    points.forEach(point -> values.add(point.value()));
+    List<LocalDate> dates = values.stream().map(DailyValue::date).toList();
+    List<Double> usdIndex = new ArrayList<>(Collections.nCopies(waiting.size(), 1.0));
+    List<Double> krwIndex = new ArrayList<>(Collections.nCopies(waiting.size(), 1.0));
+    List<Double> timeWeighted = timeWeighted(points);
     for (int i = 0; i < points.size(); i++) {
-      krwIndex.add(usdIndex.get(i) * points.get(i).fxRate().doubleValue() / firstFx.doubleValue());
+      usdIndex.add(timeWeighted.get(i));
+      krwIndex.add(timeWeighted.get(i) * points.get(i).fxRate().doubleValue() / firstFx.doubleValue());
     }
 
     return new Result(
-      DailyValue.withDrawdowns(points.stream().map(Point::value).toList(),
+      DailyValue.withDrawdowns(values,
         PerformanceCalculator.drawdownPercents(usdIndex), PerformanceCalculator.drawdownPercents(krwIndex)),
       PerformanceCalculator.compute(dates, krwIndex, requestStart),
       PerformanceCalculator.compute(dates, usdIndex, requestStart));

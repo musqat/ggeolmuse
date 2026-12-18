@@ -445,7 +445,7 @@ export type PortfolioAllocation = 'AMOUNT' | 'WEIGHT';
 // 포트폴리오 매수 방식(줄마다 첫 거래일에 한 번에 · 적립식 회차마다)
 export type PortfolioMethod = 'LUMP_SUM' | 'DCA';
 
-// 포트폴리오 리밸런싱 주기(주기마다 처음 비중으로 팔고 삼)
+// 포트폴리오 리밸런싱 주기(주기마다 줄마다 넣기로 한 금액 비중으로 팔고 삼)
 export type PortfolioRebalance = 'NONE' | 'YEARLY' | 'QUARTERLY' | 'MONTHLY';
 
 // 포트폴리오에서 양도세 낼 현금이 모자랄 때 파는 방식(현금이 생길 때 냄 · 목표 비중보다 커진 종목부터 · 줄마다 정한 순서 · 손실 큰 종목부터 · 손실 · 이익을 섞어 판 이익 0)

@@ -49,6 +49,17 @@ class CapitalGainsTaxCalculatorTest {
   class RealizedGains {
 
     @Test
+    @DisplayName("판 거래에 결제일 환율이 있으면 판 돈을 결제일 환율로 바꾼다")
+    void saleKrwAtSettlementFx() {
+      // 판 날 1400원, 결제일 1450원 → 1200달러 × 1450 - 130만원
+      List<Gain> gains = CapitalGainsTaxCalculator.realizedGains(List.of(
+        buy(JAN, "10", "100", "1300000", "1300"),
+        sell(MAR, "10", "1200", "1400").withSettlementFxRate(new BigDecimal("1450"))));
+
+      assertThat(amounts(gains)).usingElementComparator(BigDecimal::compareTo).containsExactly(new BigDecimal("440000"));
+    }
+
+    @Test
     @DisplayName("판 날 환율로 바꾼 판 돈에서 산 날 넣은 원화 원가를 뺀다")
     void saleKrwMinusCost() {
       // 1300원에 130만원어치 10주, 1400원일 때 1200달러에 판매

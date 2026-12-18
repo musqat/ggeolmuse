@@ -315,7 +315,7 @@ describe('DcaConditionalResult', () => {
     expect(screen.getByText('· 매수 1회 · 미매수 5회')).toBeInTheDocument()
   })
 
-  it('매도가 있으면 매매 내역 · 매도 횟수 · 실현 손익 · 남은 현금을 보이고, 전량 매도면 평균 매수가는 비운다', async () => {
+  it('매도가 있으면 매매 내역 · 매도 횟수 · 실현 손익 · 판 돈 가운데 남은 현금을 보이고, 전량 매도면 평균 매수가는 비운다', async () => {
     const transactions = [
       ...result.transactions,
       { date: '2023-06-01', shares: -1, price: 160, amount: 0, fxRate: 1300, trigger: '14.3%익절', proceeds: 160, realizedProfit: 20 },
@@ -332,7 +332,7 @@ describe('DcaConditionalResult', () => {
     await open('상세')
     expect(screen.getByText('매도 횟수').nextElementSibling).toHaveTextContent('1회')
     expect(screen.getByText('실현 손익').nextElementSibling).toHaveTextContent('+$20.00')
-    expect(screen.getByText('남은 현금').nextElementSibling).toHaveTextContent('$160.00')
+    expect(screen.getByText('판 돈 남은 현금').nextElementSibling).toHaveTextContent('$160.00')
     expect(screen.getByText('평균 매수가').nextElementSibling).toHaveTextContent('-')
   })
 
@@ -341,7 +341,7 @@ describe('DcaConditionalResult', () => {
 
     await open('상세')
     expect(screen.queryByText('매도 횟수')).not.toBeInTheDocument()
-    expect(screen.queryByText('남은 현금')).not.toBeInTheDocument()
+    expect(screen.queryByText('판 돈 남은 현금')).not.toBeInTheDocument()
   })
 
   it('배당 재투자는 매수 횟수에 넣지 않는다', async () => {

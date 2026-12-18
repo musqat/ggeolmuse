@@ -252,7 +252,7 @@ export const DcaConditionalResult: React.FC<DcaConditionalResultProps> = ({
                   value={formatSigned(result.realizedProfit, formatUsd)}
                   valueClassName={`font-medium ${gainLossClass(result.realizedProfit)}`}
                 />
-                <DetailRow label="남은 현금" value={formatUsd(result.cashBalance ?? 0)} />
+                <DetailRow label="판 돈 남은 현금" value={formatUsd(result.cashBalance ?? 0)} />
               </>
             )}
             <DetailRow

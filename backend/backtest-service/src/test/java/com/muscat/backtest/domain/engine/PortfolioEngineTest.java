@@ -900,6 +900,23 @@ class PortfolioEngineTest {
     }
 
     @Test
+    @DisplayName("적립식 줄이 섞이면 목표 비중은 줄마다 지금까지 넣기로 한 금액이라 값이 그대로면 사고팔지 않는다")
+    void dcaLineTargetsContributedAmount() {
+      monthly("AAA", "10", "10", "10");
+      monthly("BBB", "10", "10", "10");
+
+      // 한 번에 13만원 · 매달 13만원, 5월 리밸런싱 때 넣기로 한 금액은 13만 : 26만 또는 39만이라 1 : 1 로 맞추지 않음
+      PortfolioEngine.Result result = engine.run(request(MAY, asset("AAA", "130000"),
+        planned("BBB", "130000", PortfolioStrategyType.DCA)).rebalance(PortfolioRebalance.MONTHLY).build());
+
+      assertThat(trades(result)).containsExactly(
+        tuple("AAA", TradeReason.BUY, START, "한 번에 매수", "10", "10", "130000"),
+        tuple("BBB", TradeReason.DCA_BUY, START, "월정액", "10", "10", "130000"),
+        tuple("BBB", TradeReason.DCA_BUY, APR, "월정액", "10", "10", "130000"),
+        tuple("BBB", TradeReason.DCA_BUY, MAY, "월정액", "10", "10", "130000"));
+    }
+
+    @Test
     @DisplayName("분기마다면 모든 종목의 처음 매수가 끝난 다음 분기부터 종목이 모두 일봉이 있는 첫 날 리밸런싱한다")
     void quarterlyAfterAllBought() {
       LocalDate july1 = LocalDate.of(2024, 7, 1);

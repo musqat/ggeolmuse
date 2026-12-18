@@ -25,7 +25,7 @@ const SignedLine: React.FC<{ value: number | null }> = ({ value }) => (
   <span className={`block ${gainLossClass(value) || 'text-tx-1'}`}>{formatSigned(value, formatPercent)}</span>
 );
 
-// 파는 전략 결과의 매매 통계 카드(승률 · 평균 익절 · 손절 · 손익비 · 연평균 거래, 끝난 사이클이 없으면 안내 한 줄)
+// 파는 전략 결과의 매매 통계 카드(승률 · 평균 익절 · 손절 · 손익비 · 연평균 사이클, 끝난 사이클이 없으면 안내 한 줄)
 export const TradeStatsCard: React.FC<{ stats: TradeStats; sellRules?: SellRules }> = ({ stats, sellRules }) => {
   // 카드 아래 트레일링 스탑 · 부분 익절 횟수(켠 규칙은 0번도, 아니면 판 거래가 있을 때만)
   const sold = [
@@ -54,7 +54,7 @@ export const TradeStatsCard: React.FC<{ stats: TradeStats; sellRules?: SellRules
           </Cell>
           <Cell label="손익비">{decimals(stats.profitLossRatio, 2)}</Cell>
           <Cell
-            label="연평균 거래"
+            label="연평균 사이클"
             detail={
               stats.averageHoldingDays != null &&
               `평균 보유 ${formatNumber(stats.averageHoldingDays, { maximumFractionDigits: 1 })}일`

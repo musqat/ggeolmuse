@@ -17,8 +17,8 @@ final class PortfolioTaxSalePlan {
   private final PortfolioTaxSale method;
   private final BigDecimal keptAfterFee;
 
-  // 줄 하나의 평가(USD) · 줄 금액(KRW) · 판매 순서 · 원화 원가(평가 손익을 쓰는 방식만) · 당일 팔 수 있는지
-  record Candidate(BigDecimal valueUsd, BigDecimal plannedKrw, Integer saleOrder, BigDecimal costKrw,
+  // 줄 하나의 평가(USD) · 목표 비중의 넣기로 한 금액(KRW) · 판매 순서 · 원화 원가(평가 손익을 쓰는 방식만) · 당일 팔 수 있는지
+  record Candidate(BigDecimal valueUsd, BigDecimal targetKrw, Integer saleOrder, BigDecimal costKrw,
                    boolean sellable) {}
 
   // 요청 줄 번호와 팔 달러
@@ -62,13 +62,13 @@ final class PortfolioTaxSalePlan {
     return plan;
   }
 
-  // 목표(줄 금액 비중 × 모든 줄 평가 합)보다 넘친 줄부터 넘친 만큼, 그래도 모자라면 남은 몫을 줄 금액 비중대로 나눔(줄마다 한 번, 요청 순서)
+  // 목표(넣기로 한 금액 비중 × 모든 줄 평가 합)보다 넘친 줄부터 넘친 만큼, 그래도 모자라면 남은 몫을 넣기로 한 금액 비중대로 나눔(줄마다 한 번, 요청 순서)
   private List<Sale> overTarget(List<Candidate> lines, List<Integer> sellable, BigDecimal needUsd) {
     List<Integer> all = IntStream.range(0, lines.size()).boxed().toList();
-    BigDecimal plannedSum = sum(all, i -> lines.get(i).plannedKrw());
+    BigDecimal targetSum = sum(all, i -> lines.get(i).targetKrw());
     BigDecimal stockUsd = sum(all, i -> lines.get(i).valueUsd());
     Function<Integer, BigDecimal> excess = i -> lines.get(i).valueUsd()
-      .subtract(stockUsd.multiply(lines.get(i).plannedKrw()).divide(plannedSum, 8, RoundingMode.HALF_UP));
+      .subtract(stockUsd.multiply(lines.get(i).targetKrw()).divide(targetSum, 8, RoundingMode.HALF_UP));
     List<Integer> over = sellable.stream()
       .filter(i -> excess.apply(i).signum() > 0)
       .sorted(Comparator.comparing(excess).reversed())
@@ -83,7 +83,7 @@ final class PortfolioTaxSalePlan {
       taken.put(i, take);
       left = left.subtract(take);
     }
-    spread(lines, sellable, i -> lines.get(i).plannedKrw(), left, taken);
+    spread(lines, sellable, i -> lines.get(i).targetKrw(), left, taken);
     return inLineOrder(lines, taken);
   }
 

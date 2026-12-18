@@ -51,6 +51,10 @@ public class StrategyTransaction {
   @JsonIgnore
   private final LocalDate defaultFxDate;
 
+  // 판 거래의 결제일 환율(모르면 null, 양도세 원화 이익에 씀)
+  @JsonIgnore
+  private final BigDecimal settlementFxRate;
+
   // 거래 종목 · 이유(포트폴리오만) · 계획일 · 실제 거래일 · 값(USD) · 환율 · 기본 환율 날 · 이유 문구
   public record Order(String symbol, TradeReason reason, LocalDate date, LocalDate actualDate, BigDecimal price,
                       BigDecimal fxRate, LocalDate defaultFxDate, String trigger) {}
@@ -127,6 +131,11 @@ public class StrategyTransaction {
   // 기본 환율 날만 바꾼 사본
   public StrategyTransaction withDefaultFxDate(LocalDate date) {
     return toBuilder().defaultFxDate(date).build();
+  }
+
+  // 결제일 환율만 바꾼 사본
+  public StrategyTransaction withSettlementFxRate(BigDecimal rate) {
+    return toBuilder().settlementFxRate(rate).build();
   }
 
   public TransactionKind kind() {

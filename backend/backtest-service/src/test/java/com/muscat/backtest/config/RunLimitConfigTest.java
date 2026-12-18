@@ -10,15 +10,19 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.muscat.backtest.api.controller.BacktestAnalysisController;
+import com.muscat.backtest.api.controller.MaSensitivityController;
 import com.muscat.backtest.common.enums.response.BacktestResponse;
 import com.muscat.backtest.common.enums.type.StrategyType;
 import com.muscat.backtest.common.exception.BacktestException;
 import com.muscat.backtest.common.exception.GlobalExceptionHandler;
 import com.muscat.backtest.common.metrics.BacktestMetrics;
+import com.muscat.backtest.domain.dto.response.MaSensitivityResponse;
 import com.muscat.backtest.domain.dto.response.StrategyResponse;
 import com.muscat.backtest.domain.service.BacktestAnalysisService;
+import com.muscat.backtest.domain.service.MaSensitivityService;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.math.BigDecimal;
+import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
@@ -36,8 +40,8 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 
 @WebMvcTest(BacktestAnalysisController.class)
-@ContextConfiguration(classes = {BacktestAnalysisController.class, GlobalExceptionHandler.class, SecurityConfig.class,
-  BacktestMetrics.class, SimpleMeterRegistry.class, RunLimitConfig.class})
+@ContextConfiguration(classes = {BacktestAnalysisController.class, MaSensitivityController.class,
+  GlobalExceptionHandler.class, SecurityConfig.class, BacktestMetrics.class, SimpleMeterRegistry.class, RunLimitConfig.class})
 @TestPropertySource(properties = {"backtest.run-limit.max-concurrent=1", "backtest.run-limit.wait=1s"})
 @ActiveProfiles("test")
 @DisplayName("백테스트 동시 실행 상한")
@@ -53,6 +57,9 @@ class RunLimitConfigTest {
 
   @MockitoBean
   private BacktestAnalysisService backtestAnalysisService;
+
+  @MockitoBean
+  private MaSensitivityService maSensitivityService;
 
   @MockitoBean
   private JwtDecoder jwtDecoder;
@@ -110,6 +117,17 @@ class RunLimitConfigTest {
     assertThat(first.get(5, TimeUnit.SECONDS)).isEqualTo(200);
     assertThat(second.get(5, TimeUnit.SECONDS)).isEqualTo(200);
     verify(backtestAnalysisService, times(2)).runDcaStrategy(any());
+  }
+
+  @Test
+  @DisplayName("민감도 격자는 정한 자리 수가 전체 자리보다 많아도 전체 자리만 받아 실행한다")
+  void sensitivityPermitsCappedAtTotal() throws Exception {
+    given(maSensitivityService.run(any())).willReturn(new MaSensitivityResponse(List.of(10), List.of(50), List.of(), null));
+
+    mockMvc.perform(post("/api/analysis/strategy/ma-cross/sensitivity").contentType(MediaType.APPLICATION_JSON)
+        .content("{\"strategy\":{\"symbol\":\"AAPL\",\"startDate\":\"2024-01-01\",\"endDate\":\"2024-06-30\","
+          + "\"investmentAmount\":10000000},\"shortWindows\":[10],\"longWindows\":[50]}"))
+      .andExpect(status().isOk());
   }
 
   @Test

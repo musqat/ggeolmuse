@@ -20,7 +20,7 @@ const LABEL = '원금';
 export const DEFAULTS = { amount: '1000000', short: MA_WINDOWS.short, long: MA_WINDOWS.long };
 
 export const useMaCrossMode = (shared: SharedModeProps): ModeController => {
-  const { symbol, supportedSymbols, period, options } = shared;
+  const { symbol, supportedSymbols, period, options, isAuthenticated } = shared;
   const [investment, setInvestment] = useState(DEFAULTS.amount);
   const [shortWindow, setShortWindow] = useState(DEFAULTS.short);
   const [longWindow, setLongWindow] = useState(DEFAULTS.long);
@@ -139,7 +139,7 @@ export const useMaCrossMode = (shared: SharedModeProps): ModeController => {
           symbol={inputs.symbol}
           startDate={inputs.start}
           windows={result.windows}
-          maCrossRequest={result.maCrossRequest}
+          maCrossRequest={isAuthenticated ? result.maCrossRequest : undefined}
           sellRules={result.sellRules}
         />
       ) : null,
