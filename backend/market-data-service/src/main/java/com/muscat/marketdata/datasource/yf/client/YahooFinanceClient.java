@@ -97,7 +97,7 @@ public class YahooFinanceClient {
     return content;
   }
 
-  // 404 는 상장폐지 · 티커 변경이라 빈 문자열(비활성으로 돌릴 종목 이름을 INFO 로), 그 밖의 상태는 실패
+  // 404 는 상장폐지 · 티커 변경이라 빈 문자열(종목 이름을 INFO 로), 그 밖의 상태는 실패
   private String handleStatusError(String symbol, HttpStatusCodeException e) {
     if (e.getStatusCode().value() == HttpStatus.NOT_FOUND.value()) {
       collectionStats.recordRequestNotFound();

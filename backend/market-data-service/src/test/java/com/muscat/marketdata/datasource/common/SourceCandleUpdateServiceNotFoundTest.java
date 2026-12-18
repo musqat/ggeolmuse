@@ -1,0 +1,122 @@
+package com.muscat.marketdata.datasource.common;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.BDDMockito.given;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+
+import com.muscat.marketdata.datasource.common.MarketDataProvider.CandleSource;
+import com.muscat.marketdata.datasource.common.MarketDataProvider.DividendSource;
+import com.muscat.marketdata.domain.entity.Asset;
+import com.muscat.marketdata.domain.port.AssetEventPort;
+import com.muscat.marketdata.domain.repository.AssetRepository;
+import com.muscat.marketdata.domain.repository.CandleRepository;
+import com.muscat.marketdata.domain.repository.DividendRepository;
+import com.muscat.marketdata.domain.service.CandleService;
+import com.muscat.marketdata.domain.service.support.CollectionStats;
+import com.muscat.marketdata.infra.kafka.DividendEventProducer;
+import com.muscat.marketdata.infra.kafka.SplitEventProducer;
+import java.math.BigDecimal;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneId;
+import java.util.Optional;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.test.util.ReflectionTestUtils;
+
+// 공급원에 종목이 없을 때(야후 404) 오래 멈춘 활성 종목만 상장폐지로 내림
+@ExtendWith(MockitoExtension.class)
+@DisplayName("캔들 저장 - 공급원에 종목 없음")
+class SourceCandleUpdateServiceNotFoundTest {
+
+  private static final String SYMBOL = "COLA";
+  private static final LocalDate TODAY = LocalDate.of(2026, 12, 18);
+  private static final LocalDate FROM = LocalDate.of(2026, 12, 11);
+  private static final Clock CLOCK = Clock.fixed(Instant.parse("2026-12-18T00:00:00Z"), ZoneId.of("Asia/Seoul"));
+
+  @Mock private CandleSource candleSource;
+  @Mock private DividendSource dividendSource;
+  @Mock private CandleRepository candleRepository;
+  @Mock private DividendRepository dividendRepository;
+  @Mock private AssetRepository assetRepository;
+  @Mock private DividendEventProducer dividendEventProducer;
+  @Mock private CollectionStats collectionStats;
+  @Mock private AssetEventPort assetEventPort;
+  @Mock private CandleService candleService;
+  @Mock private SplitEventProducer splitEventProducer;
+
+  @InjectMocks
+  private SourceCandleUpdateService service;
+
+  @BeforeEach
+  void setUp() {
+    ReflectionTestUtils.setField(service, "self", service);
+    ReflectionTestUtils.setField(service, "clock", CLOCK);
+    given(candleSource.fetchDailyAdjusted(SYMBOL, FROM, TODAY)).willThrow(new SymbolNotFoundException(SYMBOL));
+  }
+
+  private Asset stored(LocalDate latestDate) {
+    Asset asset = Asset.builder().symbol(SYMBOL).name("Columbus Acquisition Corp").build();
+    if (latestDate != null) {
+      asset.updateLatestClose(BigDecimal.TEN, latestDate);
+    }
+    given(assetRepository.findById(SYMBOL)).willReturn(Optional.of(asset));
+    return asset;
+  }
+
+  @Test
+  @DisplayName("마지막 일봉이 30일보다 오래됐으면 오늘 날짜로 상장폐지하고 0건을 돌려준다")
+  void 오래_멈춤_내림() {
+    Asset asset = stored(LocalDate.of(2026, 11, 17));
+
+    int saved = service.saveCandles(SYMBOL, FROM, TODAY);
+
+    assertThat(saved).isZero();
+    assertThat(asset.getActive()).isFalse();
+    assertThat(asset.getDelistedDate()).isEqualTo(TODAY);
+    verify(assetRepository).save(asset);
+    verify(candleService).evictDividendYieldOrder();
+  }
+
+  @Test
+  @DisplayName("마지막 일봉이 딱 30일 전이면 그대로 둔다")
+  void 삼십일_경계_유지() {
+    Asset asset = stored(LocalDate.of(2026, 11, 18));
+
+    assertThat(service.saveCandles(SYMBOL, FROM, TODAY)).isZero();
+
+    assertThat(asset.getActive()).isTrue();
+    verify(assetRepository, never()).save(any());
+  }
+
+  @Test
+  @DisplayName("일봉을 한 번도 받지 못한 종목은 막 상장했을 수 있어 그대로 둔다")
+  void 일봉_없음_유지() {
+    Asset asset = stored(null);
+
+    assertThat(service.saveCandles(SYMBOL, FROM, TODAY)).isZero();
+
+    assertThat(asset.getActive()).isTrue();
+    verify(assetRepository, never()).save(any());
+  }
+
+  @Test
+  @DisplayName("이미 내려간 종목은 다시 저장하지 않는다")
+  void 이미_내려감() {
+    Asset asset = stored(LocalDate.of(2026, 10, 1));
+    asset.delist(LocalDate.of(2026, 11, 1));
+
+    assertThat(service.saveCandles(SYMBOL, FROM, TODAY)).isZero();
+
+    assertThat(asset.getDelistedDate()).isEqualTo(LocalDate.of(2026, 11, 1));
+    verify(assetRepository, never()).save(any());
+  }
+}

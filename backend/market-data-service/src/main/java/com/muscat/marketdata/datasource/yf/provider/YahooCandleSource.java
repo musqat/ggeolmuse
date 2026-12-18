@@ -2,6 +2,7 @@ package com.muscat.marketdata.datasource.yf.provider;
 
 import com.muscat.marketdata.common.exception.YahooFinanceException;
 import com.muscat.marketdata.datasource.common.MarketDataProvider.CandleSource;
+import com.muscat.marketdata.datasource.common.SymbolNotFoundException;
 import com.muscat.marketdata.datasource.yf.client.YahooFinanceClient;
 import com.muscat.marketdata.datasource.yf.client.YahooParser;
 import com.muscat.marketdata.domain.dto.CandleDto;
@@ -33,6 +34,12 @@ public class YahooCandleSource implements CandleSource {
 
     try {
       String rawChartData = yahooClient.getDailyChartRaw(symbol, fromDate, toDate);
+
+      // 야후 404(빈 문자열)는 종목 없음
+      if (rawChartData.isEmpty()) {
+        throw new SymbolNotFoundException(symbol);
+      }
+
       List<CandleDto> dailyDtos = yahooParser.parseDailyAdjusted(rawChartData, symbol, fromDate,
         toDate);
 

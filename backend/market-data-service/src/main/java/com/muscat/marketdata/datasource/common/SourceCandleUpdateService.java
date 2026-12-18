@@ -17,6 +17,7 @@ import com.muscat.marketdata.infra.kafka.DividendEventProducer;
 import com.muscat.marketdata.infra.kafka.SplitEventProducer;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.time.Clock;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -56,6 +57,10 @@ public class SourceCandleUpdateService implements com.muscat.marketdata.domain.s
   private final AssetEventPort assetEventPort;
   private final CandleService candleService;
   private final SplitEventProducer splitEventProducer;
+  private final Clock clock;
+
+  // 공급원에 없는 종목을 상장폐지로 볼 마지막 일봉 뒤 경과 일수
+  private static final int STALE_DAYS = 30;
 
   // 관리자 재수집 기본값과 같음(이 날부터 받을 때는 과거 종가 비교 안 함)
   private static final LocalDate FULL_HISTORY_FROM = LocalDate.of(1970, 1, 1);
@@ -89,12 +94,31 @@ public class SourceCandleUpdateService implements com.muscat.marketdata.domain.s
       boolean newSplit = candles.stream().anyMatch(candle -> isSplit(candle.getSplitCoefficient()))
         && !newSplits(loadExisting(symbol, from, to), candles).isEmpty();
       dividends = newSplit ? dividendSource.fetchDividends(symbol, from, to) : List.of();
+    } catch (SymbolNotFoundException e) {
+      collectionStats.recordSymbolEmpty();
+      delistIfStale(symbol);
+      return 0;
     } catch (RestClientException | DataAccessException e) {
       collectionStats.recordSymbolFailed();
       log.warn("[캔들저장] 실패: symbol={}, error={}", symbol, e.getMessage());
       return 0;
     }
     return self.storeCandles(symbol, from, to, candles, dividends);
+  }
+
+  // 공급원에 없는 활성 종목 가운데 마지막 일봉이 오래된 것만 오늘 날짜로 상장폐지(일봉이 없던 종목은 둠)
+  private void delistIfStale(String symbol) {
+    LocalDate today = LocalDate.now(clock);
+    assetRepository.findById(symbol)
+      .filter(a -> Boolean.TRUE.equals(a.getActive())
+        && a.getLatestDate() != null
+        && a.getLatestDate().isBefore(today.minusDays(STALE_DAYS)))
+      .ifPresent(a -> {
+        a.delist(today);
+        assetRepository.save(a);
+        candleService.evictDividendYieldOrder();
+        log.info("[상장폐지] 공급원에 없고 마지막 일봉이 {}라 내림: symbol={}", a.getLatestDate(), symbol);
+      });
   }
 
   // 받은 봉 · 분할 기준 배당을 종목 하나의 트랜잭션으로 저장(실패하면 그 종목만 롤백)

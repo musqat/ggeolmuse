@@ -16,6 +16,7 @@ import com.muscat.marketdata.common.exception.MarketDataException;
 import com.muscat.marketdata.datasource.common.MarketCapUpdater;
 import com.muscat.marketdata.datasource.common.MarketDataProvider.AssetInfoSource;
 import com.muscat.marketdata.datasource.common.MarketDataProvider.CandleSource;
+import com.muscat.marketdata.datasource.common.SymbolNotFoundException;
 import com.muscat.marketdata.domain.dto.AssetSummaryDto;
 import com.muscat.marketdata.domain.entity.Asset;
 import com.muscat.marketdata.domain.entity.Candle;
@@ -641,6 +642,20 @@ class AssetServiceImplTest {
         .isInstanceOf(MarketDataException.class)
         .hasFieldOrPropertyWithValue("errorCode", "PRICE_DATA_NOT_FOUND")
         .hasMessage("가격 데이터를 찾을 수 없습니다");
+
+      verify(candleRepository, never()).insertIgnoringExisting(any());
+    }
+
+    @Test
+    @DisplayName("공급원에 종목이 없으면(야후 404) 가격 데이터 없음(404) 예외가 난다")
+    void updateAssetPrice_SymbolNotFound_ThrowsPriceDataNotFound() {
+      given(assetRepository.findById(TEST_SYMBOL)).willReturn(Optional.of(testAsset));
+      given(candleSource.fetchDailyAdjusted(eq(TEST_SYMBOL), any(LocalDate.class), any(LocalDate.class)))
+        .willThrow(new SymbolNotFoundException(TEST_SYMBOL));
+
+      assertThatThrownBy(() -> assetService.updateAssetPrice(TEST_SYMBOL))
+        .isInstanceOf(MarketDataException.class)
+        .hasFieldOrPropertyWithValue("errorCode", "PRICE_DATA_NOT_FOUND");
 
       verify(candleRepository, never()).insertIgnoringExisting(any());
     }

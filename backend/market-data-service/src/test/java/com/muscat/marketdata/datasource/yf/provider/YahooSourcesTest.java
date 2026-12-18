@@ -8,6 +8,7 @@ import static org.mockito.Mockito.mock;
 
 import com.muscat.marketdata.common.enums.response.MarketDataResponse;
 import com.muscat.marketdata.common.exception.YahooFinanceException;
+import com.muscat.marketdata.datasource.common.SymbolNotFoundException;
 import com.muscat.marketdata.datasource.yf.client.YahooFinanceClient;
 import com.muscat.marketdata.datasource.yf.client.YahooParser;
 import com.muscat.marketdata.domain.dto.CandleDto;
@@ -64,6 +65,15 @@ class YahooSourcesTest {
 
       assertThat(source.fetchDailyAdjusted("NEW", FROM, TO)).isEmpty();
       assertThat(source.fetchDailyAdjusted("GONE", FROM, TO)).isEmpty();
+    }
+
+    @Test
+    @DisplayName("야후가 404 로 빈 응답을 주면 종목 없음 예외")
+    void notFound() {
+      given(yahooClient.getDailyChartRaw("GONE", FROM, TO)).willReturn("");
+
+      assertThatThrownBy(() -> source.fetchDailyAdjusted("GONE", FROM, TO))
+        .isInstanceOf(SymbolNotFoundException.class);
     }
 
     @Test

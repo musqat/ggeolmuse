@@ -5,6 +5,7 @@ import com.muscat.marketdata.common.exception.MarketDataException;
 import com.muscat.marketdata.datasource.common.MarketCapUpdater;
 import com.muscat.marketdata.datasource.common.MarketDataProvider.AssetInfoSource;
 import com.muscat.marketdata.datasource.common.MarketDataProvider.CandleSource;
+import com.muscat.marketdata.datasource.common.SymbolNotFoundException;
 import com.muscat.marketdata.domain.dto.AssetSummaryDto;
 import com.muscat.marketdata.domain.entity.Asset;
 import com.muscat.marketdata.domain.entity.Candle;
@@ -256,11 +257,12 @@ public class AssetServiceImpl implements AssetService {
     List<Candle> candles;
     try {
       candles = candleSource.fetchDailyAdjusted(upperSymbol, from, to);
+    } catch (SymbolNotFoundException e) {
+      throw new MarketDataException(MarketDataResponse.PRICE_DATA_NOT_FOUND, e);
     } catch (RestClientException e) {
       throw new MarketDataException(MarketDataResponse.DATA_SOURCE_FAILED, e);
     }
 
-    // 야후 404 로그는 YahooFinanceClient 에
     if (candles.isEmpty()) {
       throw new MarketDataException(MarketDataResponse.PRICE_DATA_NOT_FOUND);
     }
