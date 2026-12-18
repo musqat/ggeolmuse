@@ -10,8 +10,10 @@ import java.time.LocalDate;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.function.Supplier;
+import org.jspecify.annotations.Nullable;
 
 /**
  * 실행 하나 동안 받은 시세 · 환율 · 배당을 다시 묻지 않는 시세 포트(일봉 구간은 받아 둔 넓은 구간에서 잘라 줌)
@@ -49,43 +51,43 @@ public final class RunMarketData implements MarketDataPort {
 
   @Override
   public BigDecimal defaultFxRate() {
-    return once("defaultFxRate", source::defaultFxRate);
+    return Objects.requireNonNull(once("defaultFxRate", source::defaultFxRate));
   }
 
   @Override
-  public OHLCPriceDto getOHLCPrice(String symbol, String date) {
+  public @Nullable OHLCPriceDto getOHLCPrice(String symbol, String date) {
     return once("price:" + symbol + ":" + date, () -> source.getOHLCPrice(symbol, date));
   }
 
   @Override
-  public StockPriceDto getCurrentPrice(String symbol) {
+  public @Nullable StockPriceDto getCurrentPrice(String symbol) {
     return once("current:" + symbol, () -> source.getCurrentPrice(symbol));
   }
 
   @Override
-  public List<DividendDto> getDividendHistory(String symbol, String startDate, String endDate) {
+  public @Nullable List<DividendDto> getDividendHistory(String symbol, String startDate, String endDate) {
     return once("dividends:" + symbol + ":" + startDate + ":" + endDate,
       () -> source.getDividendHistory(symbol, startDate, endDate));
   }
 
   @Override
-  public FxRateDto getFxRate(String date) {
+  public @Nullable FxRateDto getFxRate(String date) {
     return once("fx:" + date, () -> source.getFxRate(date));
   }
 
   @Override
   public Map<String, BigDecimal> getBulkFxRates(List<String> dates) {
-    return once("bulkFx:" + String.join(",", dates), () -> source.getBulkFxRates(dates));
+    return Objects.requireNonNull(once("bulkFx:" + String.join(",", dates), () -> source.getBulkFxRates(dates)));
   }
 
   @Override
-  public FxRateDto getLatestFxRate() {
+  public @Nullable FxRateDto getLatestFxRate() {
     return once("latestFx", source::getLatestFxRate);
   }
 
   // 같은 물음은 처음 답(없음도)을 다시 줌, 실패는 남기지 않음
   @SuppressWarnings("unchecked")
-  private <T> T once(String key, Supplier<T> call) {
+  private <T> @Nullable T once(String key, Supplier<@Nullable T> call) {
     Optional<Object> answer = answers.get(key);
     if (answer == null) {
       answer = Optional.ofNullable(call.get());
