@@ -20,6 +20,12 @@ func deny(types string) string {
 	return doc + "---\n"
 }
 
+// app 하나를 고르는 Egress 정책(목적지 · 포트는 YAML 흐름 표기)
+func egress(app, to, ports string) string {
+	return "apiVersion: networking.k8s.io/v1\nkind: NetworkPolicy\nmetadata:\n  name: egress-" + app + "\nspec:\n  podSelector:\n    matchLabels: {app: " + app +
+		"}\n  policyTypes: [Egress]\n  egress:\n  - to: " + to + "\n    ports: " + ports + "\n---\n"
+}
+
 // Deployment(파드 라벨 · 컨테이너 · initContainer 는 YAML 흐름 표기)
 func deploy(name, labels, containers, inits string) string {
 	return "apiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: " + name + "\nspec:\n  template:\n    metadata:\n      labels: " + labels +
@@ -35,8 +41,11 @@ var (
 	gateway  = deploy("gateway-server", "{app: gateway-server}", "[{name: app, ports: [{containerPort: 8080}]}]", "[]")
 	user     = deploy("user-service", "{tier: business-service, app: user-service}", "[{name: app, ports: [{containerPort: 8081}]}]", "[]")
 	keycloak = deploy("keycloak", "{app: keycloak}", "[{name: app, ports: [{containerPort: 8080}]}]", "[]")
-	// 기본 거부와 게이트웨이를 여는 정책
-	base = deny("[Ingress]") + np("{app: gateway-server}", "[]", "[{port: 8080}]")
+	// 메타데이터를 뺀 밖
+	outside = "[{ipBlock: {cidr: 0.0.0.0/0, except: [169.254.169.254/32]}}]"
+	// 기본 거부와 게이트웨이를 여는 정책, user-service 가 밖으로 표의 포트만 여는 정책
+	base = deny("[Ingress]") + np("{app: gateway-server}", "[]", "[{port: 8080}]") +
+		egress("user-service", outside, "[{port: 587}, {port: 5432}]")
 )
 
 func TestRun(t *testing.T) {
@@ -67,11 +76,11 @@ func TestRun(t *testing.T) {
 		{"빈 출처: 모든 출처", base + np(biz, "[]", "[{port: 8081}]") + gateway + user, 0, "ok    user-service 8081"},
 		{"네이티브 사이드카 포트: 대조",
 			base + np(biz, fromGw, "[{port: 8081}]") + gateway +
-				deploy("user-service", biz, "[{name: app, ports: [{containerPort: 8081}]}]", "[{name: proxy, restartPolicy: Always, ports: [{containerPort: 15001}]}]"),
+				deploy("user-service", "{tier: business-service, app: user-service}", "[{name: app, ports: [{containerPort: 8081}]}]", "[{name: proxy, restartPolicy: Always, ports: [{containerPort: 15001}]}]"),
 			1, "FAIL  user-service 15001 · 허용 목록에 없음"},
 		{"끝나는 initContainer 포트: 안 봄",
 			base + np(biz, fromGw, "[{port: 8081}]") + gateway +
-				deploy("user-service", biz, "[{name: app, ports: [{containerPort: 8081}]}]", "[{name: migrate, ports: [{containerPort: 9000}]}]"),
+				deploy("user-service", "{tier: business-service, app: user-service}", "[{name: app, ports: [{containerPort: 8081}]}]", "[{name: migrate, ports: [{containerPort: 9000}]}]"),
 			0, "ok    user-service 8081"},
 
 		{"기본 거부 있음: 통과", base + np(biz, fromGw, "[{port: 8081}]") + gateway + user, 0, "ok    기본 거부(Ingress)"},
@@ -79,7 +88,8 @@ func TestRun(t *testing.T) {
 			np("{app: gateway-server}", "[]", "[{port: 8080}]") + np(biz, fromGw, "[{port: 8081}]") + gateway + user, 1,
 			"FAIL  네임스페이스 기본 거부(Ingress) NetworkPolicy 없음"},
 		{"policyTypes 를 비운 빈 선택자 정책: 기본 거부",
-			deny("") + np("{app: gateway-server}", "[]", "[{port: 8080}]") + np(biz, fromGw, "[{port: 8081}]") + gateway + user, 0, "ok    기본 거부(Ingress)"},
+			deny("") + np("{app: gateway-server}", "[]", "[{port: 8080}]") + np(biz, fromGw, "[{port: 8081}]") +
+				egress("user-service", outside, "[{port: 587}, {port: 5432}]") + gateway + user, 0, "ok    기본 거부(Ingress)"},
 		{"Egress 만 막는 빈 선택자 정책: 기본 거부 아님",
 			deny("[Egress]") + np("{app: gateway-server}", "[]", "[{port: 8080}]") + np(biz, fromGw, "[{port: 8081}]") + gateway + user, 1,
 			"FAIL  네임스페이스 기본 거부(Ingress) NetworkPolicy 없음"},
@@ -128,6 +138,9 @@ func TestCallPairs(t *testing.T) {
 	fromGateway := base + np(biz, fromGw, "[{port: 8080}, {port: 8082}, {port: 8083}, {port: 8084}, {port: 8000}]")
 	market := calls("market-data-service", "8083", "trade-service", "user-service", "backtest-service", "chat-service")
 	user := calls("user-service", "8080", "trade-service", "market-data-service", "backtest-service", "chat-service")
+	// user-service 는 base 에, 나머지 넷이 밖으로 표의 포트만 여는 정책
+	out := egress("trade-service", outside, "[{port: 5432}]") + egress("backtest-service", outside, "[{port: 5432}]") +
+		egress("market-data-service", outside, "[{port: 443}, {port: 5432}]") + egress("chat-service", outside, "[{port: 443}, {port: 5432}]")
 
 	cases := []struct {
 		name  string
@@ -135,7 +148,7 @@ func TestCallPairs(t *testing.T) {
 		code  int
 		want  string
 	}{
-		{"호출 쌍만 연 정책: 통과", fromGateway + market + user + services, 0, "ok    trade-service → market-data-service"},
+		{"호출 쌍만 연 정책: 통과", fromGateway + market + user + out + services, 0, "ok    trade-service → market-data-service"},
 		{"business 끼리 전부 여는 정책: 호출 쌍 밖이 열려 실패",
 			fromGateway + market + user + np(biz, "[{podSelector: {matchLabels: {tier: business-service}}}]", "[]") + services, 1,
 			"FAIL  chat-service → trade-service 허용(호출 쌍 밖)"},
@@ -149,6 +162,41 @@ func TestCallPairs(t *testing.T) {
 			code := run(strings.NewReader(c.input), &out)
 			if code != c.code || !strings.Contains(out.String(), c.want) {
 				t.Fatalf("종료 코드 %d(기대 %d), 출력에 %q 기대\n%s", code, c.code, c.want, out.String())
+			}
+		})
+	}
+}
+
+func TestEgress(t *testing.T) {
+	ingress := deny("[Ingress]") + np("{app: gateway-server}", "[]", "[{port: 8080}]") + np(biz, fromGw, "[{port: 8081}]") + gateway + user
+	cases := []struct {
+		name  string
+		input string
+		code  int
+		want  string
+	}{
+		{"표의 포트만 밖으로: 통과", ingress + egress("user-service", outside, "[{port: 587}, {port: 5432}]"), 0, "ok    user-service 밖으로 [587 5432]"},
+		{"Egress 정책 없음: 실패", ingress, 1, "FAIL  user-service · Egress 정책 없음(밖으로 모두 열림)"},
+		{"표에 없는 443 도 밖으로: 실패", ingress + egress("user-service", outside, "[{port: 443}, {port: 587}, {port: 5432}]"), 1,
+			"FAIL  user-service · 밖으로 [443 587 5432] 열림(표 [587 5432])"},
+		{"메일 포트를 빠뜨림: 실패", ingress + egress("user-service", outside, "[{port: 5432}]"), 1, "FAIL  user-service · 밖으로 [5432] 열림(표 [587 5432])"},
+		{"밖으로 포트를 가리지 않음: 실패", ingress + egress("user-service", outside, "[]"), 1, "FAIL  user-service · 밖으로 모든 포트 열림"},
+		{"메타데이터를 빼지 않은 밖: 실패", ingress + egress("user-service", "[{ipBlock: {cidr: 0.0.0.0/0}}]", "[{port: 587}, {port: 5432}]"), 1,
+			"FAIL  user-service · 인스턴스 메타데이터로 열림"},
+		{"메타데이터만 막고 다 여는 정책이 같이 고름: 실패",
+			ingress + egress("user-service", outside, "[{port: 587}, {port: 5432}]") +
+				"apiVersion: networking.k8s.io/v1\nkind: NetworkPolicy\nmetadata:\n  name: deny-instance-metadata\nspec:\n  podSelector: {}\n  policyTypes: [Egress]\n  egress:\n  - to: " + outside + "\n---\n",
+			1, "FAIL  user-service · 밖으로 모든 포트 열림"},
+		{"같은 네임스페이스 · DNS 는 밖으로 세지 않음: 통과",
+			ingress + egress("user-service", "[{podSelector: {}}, {namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: kube-system}}}]", "[]") +
+				egress("user-service", outside, "[{port: 587}, {port: 5432}]"),
+			0, "ok    user-service 밖으로 [587 5432]"},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			var out strings.Builder
+			if code := run(strings.NewReader(c.input), &out); code != c.code || !strings.Contains(out.String(), c.want) {
+				t.Errorf("code = %d, want %d · output:\n%s\nwant %q", code, c.code, out.String(), c.want)
 			}
 		})
 	}

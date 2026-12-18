@@ -622,6 +622,20 @@ networkPolicy:
     block: true
     exemptApps:
       - db-backup
+  # business 서비스 egress 기본 거부(DNS · 같은 네임스페이스 · monitoring 트레이스 · 아래 표의 밖 포트만), 끄면 메타데이터만 막음
+  egress:
+    enabled: true
+    # Tempo OTLP(gRPC · HTTP)
+    monitoringPorts:
+      - 4317
+      - 4318
+    # 클러스터 밖으로 여는 포트(RDS 5432, 시세 · OpenAI 443, 메일 587, tools/cmd/netpol-check 의 표와 같게)
+    external:
+      market-data-service: [443, 5432]
+      chat-service: [443, 5432]
+      user-service: [587, 5432]
+      trade-service: [5432]
+      backtest-service: [5432]
 
 # Secret 설정
 secrets:

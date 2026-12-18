@@ -125,6 +125,11 @@ spec:
       {{- range .exemptApps }}
       - {{ . }}
       {{- end }}
+      {{- if $.Values.networkPolicy.egress.enabled }}
+      {{- range $app, $_ := $.Values.networkPolicy.egress.external }}
+      - {{ $app }}
+      {{- end }}
+      {{- end }}
   policyTypes:
     - Egress
   egress:
@@ -133,6 +138,56 @@ spec:
         cidr: 0.0.0.0/0
         except:
         - 169.254.169.254/32
+{{- end }}
+{{- end }}
+{{- $egress := .Values.networkPolicy.egress }}
+{{- if and .Values.networkPolicy.enabled $egress.enabled }}
+{{- range $app, $ports := $egress.external }}
+---
+# {{ $app }} 가 나가는 곳: DNS · 같은 네임스페이스 파드(받는 쪽 ingress 정책이 쌍을 막음) · 트레이스 · 클러스터 밖은 표의 포트만
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: egress-{{ $app }}
+  labels:
+    {{- include "ggeolmuse.labels" $ | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      app: {{ $app }}
+  policyTypes:
+    - Egress
+  egress:
+  - to:
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: kube-system
+    ports:
+    - protocol: UDP
+      port: 53
+    - protocol: TCP
+      port: 53
+  - to:
+    - podSelector: {}
+  - to:
+    - namespaceSelector:
+        matchLabels:
+          name: monitoring
+    ports:
+    {{- range $egress.monitoringPorts }}
+    - protocol: TCP
+      port: {{ . }}
+    {{- end }}
+  - to:
+    - ipBlock:
+        cidr: 0.0.0.0/0
+        except:
+        - 169.254.169.254/32
+    ports:
+    {{- range $ports }}
+    - protocol: TCP
+      port: {{ . }}
+    {{- end }}
 {{- end }}
 {{- end }}
 {{- $np := .Values.networkPolicy }}
