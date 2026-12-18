@@ -117,7 +117,7 @@ configServer:
   env:
     springProfiles: git,prod
   # 읽을 설정 리포 브랜치 · 커밋(릴리스 봇이 그때 main 최신 커밋으로 바꿈)
-  gitLabel: 4321cec89c11ed0c2e4daf9d5f6eb5f2e2ebb03d
+  gitLabel: 86bd9be4c6aa76ccc1d13a730ba9e908d506e1ea
   probes:
     startup:
       failureThreshold: 60
@@ -203,7 +203,7 @@ services:
   marketDataService:
     replicaCount: 2
     image:
-      tag: "3.1.9"
+      tag: "3.1.10"
     env:
       TZ: "Asia/Seoul"
       # 마켓 데이터 설정
@@ -274,7 +274,7 @@ services:
 frontend:
   replicaCount: 2
   image:
-    tag: "3.4.12"
+    tag: "3.4.13"
   env:
     apiUrl: https://ggeolmuse.com/api
     keycloakUrl: https://ggeolmuse.com/auth
