@@ -13,6 +13,8 @@ const PASSWORD = __ENV.PASSWORD;
 // -e HOST=ggeolmuse.com 이면 Host 헤더를 붙임
 const HOST = __ENV.HOST || '';
 const SYMBOL = __ENV.SYMBOL || 'AAPL';
+// -e SPREAD_IPS=1 이면 VU 마다 다른 클라이언트 IP 헤더
+const SPREAD_IPS = __ENV.SPREAD_IPS === '1';
 
 // 부하 구간(주문 · 환전 · 조회를 초당 정한 수로)
 const RATE = Number(__ENV.RATE || 5);
@@ -20,13 +22,18 @@ const READ_RATE = Number(__ENV.READ_RATE || RATE);
 const EXCHANGE_RATE = Number(__ENV.EXCHANGE_RATE || 1);
 const DURATION = __ENV.DURATION || '2m';
 const MAX_VUS = Number(__ENV.MAX_VUS || 50);
+// 부하를 나눌 계좌 수(매수 · 매도가 계좌 · 종목의 보유 행을 잠가 한 계좌면 주문이 한 줄로 섬)
+const LOAD_ACCOUNTS = Number(__ENV.LOAD_ACCOUNTS || 1);
+// 부하 계좌마다 미리 사 둘 매도 몫
+const POOL = Number(__ENV.POOL || 200);
 
 // 검사 구간(부하가 끝난 뒤 따로)
-const POOL = Number(__ENV.POOL || 200);
 const HELD = Number(__ENV.HELD || 5);
 const SELLERS = Number(__ENV.SELLERS || 10);
 const SAME_KEY = Number(__ENV.SAME_KEY || 5);
-const DEPOSIT_KRW = Number(__ENV.DEPOSIT_KRW || 100000000);
+// 입금 원화의 90% 를 달러로(보유 매수 · 부하 매수 몫)
+const DEPOSIT_KRW = Number(__ENV.DEPOSIT_KRW || 1000000000);
+const EXCHANGE_CHUNK_KRW = 50000000;
 const CHECK_START = __ENV.CHECK_START || '2m30s';
 
 const durBuy = new Trend('dur_buy', true);
@@ -44,6 +51,9 @@ const sellRejected = new Counter('same_sell_rejected');
 
 export const options = {
   summaryTrendStats: ['avg', 'med', 'p(95)', 'p(99)', 'max'],
+  // 부하 계좌마다 입금 · 환전 · 보유 매수 · 정산 대기
+  setupTimeout: '10m',
+  teardownTimeout: '3m',
   scenarios: {
     orders: {
       executor: 'constant-arrival-rate', exec: 'orders',
@@ -81,22 +91,35 @@ function uuidv4() {
   return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
 }
 
+// VU 마다 다른 CF-Connecting-IP(게이트웨이 요청 상한이 IP · 경로마다라 생성기 한 대가 한 클라이언트로 묶이지 않게, setup · teardown 은 VU 0)
+function clientIp() {
+  return `10.78.${Math.floor(__VU / 250)}.${(__VU % 250) + 1}`;
+}
+
 function headers(token, key) {
   return Object.assign(
     { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
     HOST ? { Host: HOST } : {},
+    SPREAD_IPS ? { 'CF-Connecting-IP': clientIp() } : {},
     key ? { 'Idempotency-Key': key } : {},
   );
 }
 
+// setup · teardown 은 상한(429)이 풀릴 때까지 다시 보냄(준비 · 검사가 상한에 막혀 끝나지 않게)
 function send(method, path, token, body, endpoint, key) {
-  return http.request(method, `${BASE}${path}`, body ? JSON.stringify(body) : null,
+  const call = () => http.request(method, `${BASE}${path}`, body ? JSON.stringify(body) : null,
     { headers: headers(token, key), tags: { endpoint, name: endpoint } });
+  let res = call();
+  for (let i = 0; __VU === 0 && res.status === 429 && i < 30; i++) {
+    sleep(1);
+    res = call();
+  }
+  return res;
 }
 
-// 정상 / 업무 거절 / 상한 / 서버 오류
+// 정상 / 업무 거절 / 상한 / 서버 오류(시간은 상한에 막히지 않은 응답만)
 function classify(res, trend) {
-  trend.add(res.timings.duration);
+  if (res.status !== 429) trend.add(res.timings.duration);
   if (res.status === 429) throttled.add(1);
   else if (res.status >= 500) serverErrors.add(1);
   else if (res.status >= 400) rejected.add(1);
@@ -107,7 +130,8 @@ function must(res, what) {
   if (res.status >= 300) {
     throw new Error(`${what} 실패: ${res.status} ${res.body}`);
   }
-  return res.json();
+  // 입금처럼 본문 없는 200 도 있음
+  return res.body ? res.json() : null;
 }
 
 function holdingQuantity(token, accountId) {
@@ -128,8 +152,11 @@ function waitHolding(token, accountId, expected) {
 function openAccount(token, name, rate, tradeDate, shares) {
   const account = must(send('POST', '/api/accounts', token, { accountName: name, commissionRate: 0.001 }, 'account'), '계좌 생성');
   must(send('POST', `/api/accounts/${account.id}/deposit`, token, { krwAmount: DEPOSIT_KRW }, 'deposit', uuidv4()), '입금');
-  must(send('POST', `/api/accounts/${account.id}/exchange`, token,
-    { fromCurrency: 'KRW', toCurrency: 'USD', originalAmount: DEPOSIT_KRW / 2, exchangeRate: rate }, 'exchange', uuidv4()), '환전');
+  // 1회 환전 상한(5천만 원)씩 나눠 바꿈
+  for (let left = Math.round(DEPOSIT_KRW * 0.9); left > 0; left -= EXCHANGE_CHUNK_KRW) {
+    must(send('POST', `/api/accounts/${account.id}/exchange`, token,
+      { fromCurrency: 'KRW', toCurrency: 'USD', originalAmount: Math.min(left, EXCHANGE_CHUNK_KRW), exchangeRate: rate }, 'exchange', uuidv4()), '환전');
+  }
   if (shares > 0) {
     must(send('POST', '/api/trade/buy', token,
       { accountId: String(account.id), symbol: SYMBOL, quantity: shares, tradeDate, priceType: 'CLOSE' }, 'buy', uuidv4()), '보유 매수');
@@ -159,31 +186,37 @@ export function setup() {
 
   const rate = Number(must(send('GET', '/api/accounts/exchange-rates/current', token, null, 'rate'), '환율'));
   const tag = Date.now().toString(36).slice(-6);
-  const loadAccount = openAccount(token, `k6 부하 ${tag}`, rate, tradeDate, POOL);
+  const loadAccounts = Array.from({ length: LOAD_ACCOUNTS },
+    (_, i) => openAccount(token, `k6 부하 ${tag}-${i + 1}`, rate, tradeDate, POOL));
   const checkAccount = openAccount(token, `k6 검사 ${tag}`, rate, tradeDate, HELD);
 
-  return { token, tradeDate, rate, loadAccount, checkAccount, sameKey: uuidv4() };
+  return { token, tradeDate, rate, loadAccounts, checkAccount, sameKey: uuidv4() };
+}
+
+function loadAccount(data) {
+  return data.loadAccounts[Math.floor(Math.random() * data.loadAccounts.length)];
 }
 
 // 부하 계좌에 1주씩 사거나 팜(반반, 매도는 미리 산 몫에서)
 export function orders(data) {
   const side = Math.random() < 0.5 ? 'buy' : 'sell';
-  const order = { accountId: String(data.loadAccount), symbol: SYMBOL, quantity: 1, tradeDate: data.tradeDate, priceType: 'CLOSE' };
+  const order = { accountId: String(loadAccount(data)), symbol: SYMBOL, quantity: 1, tradeDate: data.tradeDate, priceType: 'CLOSE' };
   const res = send('POST', `/api/trade/${side}`, data.token, order, side, uuidv4());
   classify(res, side === 'buy' ? durBuy : durSell);
 }
 
 // 부하 계좌의 원화 일부를 달러로
 export function exchanges(data) {
-  const res = send('POST', `/api/accounts/${data.loadAccount}/exchange`, data.token,
+  const res = send('POST', `/api/accounts/${loadAccount(data)}/exchange`, data.token,
     { fromCurrency: 'KRW', toCurrency: 'USD', originalAmount: 10000, exchangeRate: data.rate }, 'exchange', uuidv4());
   classify(res, durExchange);
 }
 
 // 주문이 몰리는 동안 계좌 화면(잔액은 user, 보유는 trade)
 export function reads(data) {
-  classify(send('GET', `/api/accounts/${data.loadAccount}/balance`, data.token, null, 'balance'), durBalance);
-  classify(send('GET', `/api/portfolio/account/${data.loadAccount}`, data.token, null, 'holdings'), durHoldings);
+  const account = loadAccount(data);
+  classify(send('GET', `/api/accounts/${account}/balance`, data.token, null, 'balance'), durBalance);
+  classify(send('GET', `/api/portfolio/account/${account}`, data.token, null, 'holdings'), durHoldings);
 }
 
 function checkOrder(data) {
@@ -206,7 +239,7 @@ export function sameKeyBuy(data) {
   check(res, { '같은 키 매수는 200': (r) => r.status === 200 });
 }
 
-// 검사 계좌의 체결 줄 · 보유가 맞는지(매수는 보유 매수 1 + 같은 키 1, 매도 수량 합 = HELD 를 넘지 않음)
+// 검사 계좌의 체결 줄 · 보유가 맞는지(매수는 보유 매수 1 + 같은 키 1, 같은 키 매수가 동시 매도 전에 정산되면 매도 가능 수량은 HELD + 1)
 export function teardown(data) {
   // 같은 키 매수의 정산까지
   sleep(10);
@@ -223,7 +256,7 @@ export function teardown(data) {
   console.log(`검사 계좌 ${data.checkAccount}: 매수 줄 ${buys.length}, 매도 수량 ${sold}, 남은 보유 ${held}`);
   check(null, {
     '같은 키 매수는 체결 한 줄': () => buys.length === 2,
-    '동시 매도가 보유를 넘지 않음': () => sold <= HELD,
+    '동시 매도가 산 수량을 넘지 않음': () => sold <= HELD + 1 && held >= 0,
     '보유 = 산 수량 - 판 수량': () => held === HELD + 1 - sold,
   });
 }
