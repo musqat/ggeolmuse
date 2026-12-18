@@ -31,6 +31,7 @@ import com.muscat.marketdata.config.security.AdminAccessConfig;
 import com.muscat.marketdata.config.security.SecurityConfig;
 import com.muscat.marketdata.datasource.common.SymbolCollector;
 import com.muscat.marketdata.domain.dto.AssetSummaryDto;
+import com.muscat.marketdata.domain.dto.admin.AssetListStatus;
 import com.muscat.marketdata.domain.entity.AdminJobRun;
 import com.muscat.marketdata.domain.entity.Asset;
 import com.muscat.marketdata.domain.service.AssetPriceBatchUpdater;
@@ -220,9 +221,9 @@ class AdminMarketControllerWebTest {
     }
 
     @Test
-    @DisplayName("요약은 기본이 활성 종목 첫 페이지 20건 · 종목 코드 오름차순이고 페이지 정보를 함께 준다")
+    @DisplayName("요약은 기본이 상장 탭 첫 페이지 20건 · 종목 코드 오름차순이고 페이지 정보를 함께 준다")
     void summaryDefaults() throws Exception {
-      given(assetService.getAllAssetSummaries(any(), anyBoolean())).willReturn(
+      given(assetService.getAllAssetSummaries(any(), any(AssetListStatus.class))).willReturn(
         new PageImpl<>(List.of(AssetSummaryDto.builder().symbol("AAPL").build()), PageRequest.of(0, 20), 41));
 
       asAdmin(get(BASE + "/assets/summary"))
@@ -232,7 +233,7 @@ class AdminMarketControllerWebTest {
         .andExpect(jsonPath("$.totalPages").value(3))
         .andExpect(jsonPath("$.first").value(true));
 
-      verify(assetService).getAllAssetSummaries(PageRequest.of(0, 20, Sort.by(Sort.Direction.ASC, "symbol")), true);
+      verify(assetService).getAllAssetSummaries(PageRequest.of(0, 20, Sort.by(Sort.Direction.ASC, "symbol")), AssetListStatus.LISTED);
     }
 
     @ParameterizedTest(name = "page={0} size={1}")
@@ -243,18 +244,28 @@ class AdminMarketControllerWebTest {
         .andExpect(status().isBadRequest())
         .andExpect(jsonPath("$.errorCode").value("INVALID_PARAMETER"));
 
-      verify(assetService, never()).getAllAssetSummaries(any(), anyBoolean());
+      verify(assetService, never()).getAllAssetSummaries(any(), any(AssetListStatus.class));
     }
 
     @Test
-    @DisplayName("요약은 정렬 방향 · 기준 · 비활성 여부를 그대로 넘긴다")
+    @DisplayName("요약은 정렬 방향 · 기준 · 목록 탭을 그대로 넘긴다")
     void summaryParams() throws Exception {
-      given(assetService.getAllAssetSummaries(any(), anyBoolean())).willReturn(new PageImpl<>(List.of()));
+      given(assetService.getAllAssetSummaries(any(), any(AssetListStatus.class))).willReturn(new PageImpl<>(List.of()));
 
       asAdmin(get(BASE + "/assets/summary").param("page", "1").param("size", "5").param("sortBy", "marketCap")
-        .param("direction", "DESC").param("active", "false")).andExpect(status().isOk());
+        .param("direction", "DESC").param("status", "EXCLUDED")).andExpect(status().isOk());
 
-      verify(assetService).getAllAssetSummaries(PageRequest.of(1, 5, Sort.by(Sort.Direction.DESC, "marketCap")), false);
+      verify(assetService).getAllAssetSummaries(PageRequest.of(1, 5, Sort.by(Sort.Direction.DESC, "marketCap")), AssetListStatus.EXCLUDED);
+    }
+
+    @Test
+    @DisplayName("모르는 목록 탭은 400 이고 서비스까지 가지 않는다")
+    void summaryUnknownStatus() throws Exception {
+      asAdmin(get(BASE + "/assets/summary").param("status", "GONE"))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.errorCode").value("INVALID_PARAMETER"));
+
+      verify(assetService, never()).getAllAssetSummaries(any(), any(AssetListStatus.class));
     }
   }
 
@@ -323,6 +334,21 @@ class AdminMarketControllerWebTest {
         .andExpect(jsonPath("$.deleted").value(1))
         .andExpect(jsonPath("$.message").value("1개 종목이 비활성화되었습니다."));
       asAdminJson(post(BASE + "/assets/bulk-delete"), "{}")
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.requested").value(0));
+    }
+
+    @Test
+    @DisplayName("일괄 복구는 요청 수와 실제로 되살린 수를 따로 준다")
+    void bulkRestore() throws Exception {
+      given(assetService.restoreAssets(List.of("PFF", "NOPE"))).willReturn(1);
+
+      asAdminJson(post(BASE + "/assets/bulk-restore"), "{\"symbols\":[\"PFF\",\"NOPE\"]}")
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.requested").value(2))
+        .andExpect(jsonPath("$.restored").value(1))
+        .andExpect(jsonPath("$.message").value("1개 종목을 되살렸습니다."));
+      asAdminJson(post(BASE + "/assets/bulk-restore"), "{}")
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.requested").value(0));
     }

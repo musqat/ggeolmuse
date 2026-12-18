@@ -95,9 +95,10 @@ export default function AdminMarket() {
           onRefresh={market.searchActive ? market.handleSearch : market.loadAssets}
           onDelete={market.handleDeleteAsset}
           onRestore={market.handleRestoreAsset}
-          listActive={market.listActive}
-          onListActiveChange={market.handleListActiveChange}
+          listStatus={market.listStatus}
+          onListStatusChange={market.handleListStatusChange}
           onBulkDelete={market.handleBulkDelete}
+          onBulkRestore={market.handleBulkRestore}
           onUpdatePrice={market.handleUpdatePrice}
           onUpdateMarketCap={market.handleUpdateMarketCap}
           onUpdateName={market.handleUpdateName}

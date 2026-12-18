@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
 import { marketAdminApi } from '@services/adminApi';
-import type { Asset, CompanyOverview } from '@services/adminApi';
+import type { Asset, AssetListStatus, CompanyOverview } from '@services/adminApi';
 import { getApiErrorMessage } from '../utils/apiError';
 import { getTodayString, subtractDays } from '../utils/dateUtils';
 import { notify } from '@/components/common/notify';
@@ -22,13 +22,13 @@ export const useAdminMarket = () => {
 
   const [searchActive, setSearchActive] = useState(false);
 
-  // 상장 목록 · 상장폐지 목록 중 보는 쪽
-  const [listActive, setListActive] = useState(true);
+  // 상장 · 상장폐지 · 제외 탭 중 보는 쪽
+  const [listStatus, setListStatus] = useState<AssetListStatus>('LISTED');
 
   // 종목 요약 목록(조건이 바뀌면 그 조건으로, 받는 동안은 앞 페이지를 그대로 보임)
   const list = useQuery({
-    queryKey: ['admin', 'assets', currentPage, pageSize, sortBy, sortDirection, listActive],
-    queryFn: () => marketAdminApi.getAllAssetSummaries(currentPage, pageSize, sortBy, sortDirection, listActive),
+    queryKey: ['admin', 'assets', currentPage, pageSize, sortBy, sortDirection, listStatus],
+    queryFn: () => marketAdminApi.getAllAssetSummaries(currentPage, pageSize, sortBy, sortDirection, listStatus),
     placeholderData: keepPreviousData,
   });
   const assets: Asset[] = list.data?.content ?? [];
@@ -134,6 +134,21 @@ export const useAdminMarket = () => {
     });
   };
 
+  // 고른 종목을 한 번에 상장으로 되돌리기(상장폐지 · 제외 탭)
+  const handleBulkRestore = async () => {
+    if (selected.size === 0) return;
+    await run({
+      confirm: { text: `${selected.size}개 종목을 상장 상태로 되돌리시겠습니까?` },
+      call: async () => {
+        const res = await marketAdminApi.bulkRestoreAssets([...selected]);
+        notify.success(res.message);
+        setSelected(new Set());
+        await loadAssets();
+      },
+      failure: () => '일괄 복구에 실패했습니다.',
+    });
+  };
+
   // 상장폐지 종목 되돌리기(수집 대상에 다시 들어감)
   const handleRestoreAsset = async (symbol: string) => {
     await run({
@@ -146,9 +161,9 @@ export const useAdminMarket = () => {
     });
   };
 
-  // 상장 목록 ↔ 상장폐지 목록 바꾸기
-  const handleListActiveChange = (active: boolean) => {
-    setListActive(active);
+  // 목록 탭 바꾸기(첫 페이지 · 고른 것 비움)
+  const handleListStatusChange = (status: AssetListStatus) => {
+    setListStatus(status);
     setCurrentPage(0);
     setSelected(new Set());
   };
@@ -284,10 +299,11 @@ export const useAdminMarket = () => {
     handleAddAsset,
     handleDeleteAsset,
     handleRestoreAsset,
-    listActive,
-    handleListActiveChange,
+    listStatus,
+    handleListStatusChange,
     handleUpdateName,
     handleBulkDelete,
+    handleBulkRestore,
     handleUpdatePrice,
     handleUpdateMarketCap,
     handleUpdateAllPrices,

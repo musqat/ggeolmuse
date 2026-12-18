@@ -3,6 +3,7 @@ package com.muscat.marketdata.domain.repository;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.tuple;
 
+import com.muscat.marketdata.domain.dto.admin.AssetListStatus;
 import com.muscat.marketdata.domain.entity.Asset;
 import com.muscat.marketdata.domain.entity.Candle;
 import com.muscat.marketdata.domain.entity.Dividend;
@@ -93,7 +94,10 @@ class MarketRepositoryQueryTest {
       asset("AAPL", "Apple Inc", "EQUITY", 3_000_000_000_000L, true);
       asset("SPY", "SPDR S&P 500 ETF", "ETF", 500_000_000_000L, true);
       asset("NOCAP", "No Cap Inc", "EQUITY", null, true);
-      asset("GONE", "Gone Apple Corp", "EQUITY", 1L, false);
+      Asset gone = Asset.builder().symbol("GONE").name("Gone Apple Corp").country("US").currency("USD").assetType("EQUITY")
+        .marketCap(1L).build();
+      gone.delist(LocalDate.of(2026, 1, 2));
+      assetRepository.save(gone);
     }
 
     @Test
@@ -272,7 +276,7 @@ class MarketRepositoryQueryTest {
       assertThat(indexType.getTotalElements()).isZero();
       assertThat(assetRepository.findActiveSymbolsByDividendYield(false, "ALL", rule))
         .containsExactlyInAnyOrder("AAPL", "MSFT", "NOCAP", "SPY");
-      assertThat(assetRepository.findSorted(PageRequest.of(0, 10, Sort.by("symbol")), true).getContent())
+      assertThat(assetRepository.findSorted(PageRequest.of(0, 10, Sort.by("symbol")), AssetListStatus.LISTED).getContent())
         .extracting(Asset::getSymbol).contains("^GSPC");
       assertThat(assetRepository.searchByKeyword("gspc", 10)).extracting(Asset::getSymbol).containsExactly("^GSPC");
     }
@@ -289,18 +293,25 @@ class MarketRepositoryQueryTest {
     }
 
     @Test
-    @DisplayName("요약 정렬은 허용한 기준만 쓰고 모르는 기준은 무시하며, 활성 여부로 거른다")
+    @DisplayName("요약 정렬은 허용한 기준만 쓰고 모르는 기준은 무시하며, 목록 탭(상장 · 상장폐지 · 제외)으로 거른다")
     void findSorted() {
       assets();
+      Asset warrant = Asset.builder().symbol("EVOXW").name("Evolution Global Acquisition Corp - Warrants").country("US").currency("USD")
+        .assetType("EQUITY").build();
+      warrant.deactivate();
+      assetRepository.save(warrant);
 
-      Page<Asset> byCap = assetRepository.findSorted(PageRequest.of(0, 10, Sort.by(Sort.Direction.DESC, "marketCap")), true);
-      Page<Asset> unknownSort = assetRepository.findSorted(PageRequest.of(0, 10, Sort.by("password")), true);
-      Page<Asset> delisted = assetRepository.findSorted(PageRequest.of(0, 10, Sort.by("name")), false);
+      Page<Asset> byCap = assetRepository.findSorted(PageRequest.of(0, 10, Sort.by(Sort.Direction.DESC, "marketCap")), AssetListStatus.LISTED);
+      Page<Asset> unknownSort = assetRepository.findSorted(PageRequest.of(0, 10, Sort.by("password")), AssetListStatus.LISTED);
+      Page<Asset> delisted = assetRepository.findSorted(PageRequest.of(0, 10, Sort.by("name")), AssetListStatus.DELISTED);
+      Page<Asset> excluded = assetRepository.findSorted(PageRequest.of(0, 10, Sort.by("name")), AssetListStatus.EXCLUDED);
 
       assertThat(byCap.getContent()).extracting(Asset::getSymbol).containsExactly("AAPL", "MSFT", "SPY", "NOCAP");
       assertThat(unknownSort.getContent()).extracting(Asset::getSymbol).containsExactly("AAPL", "MSFT", "NOCAP", "SPY");
       assertThat(delisted.getContent()).extracting(Asset::getSymbol).containsExactly("GONE");
       assertThat(delisted.getTotalElements()).isEqualTo(1);
+      assertThat(excluded.getContent()).extracting(Asset::getSymbol).containsExactly("EVOXW");
+      assertThat(excluded.getTotalElements()).isEqualTo(1);
     }
   }
 

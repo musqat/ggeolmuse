@@ -7,6 +7,7 @@ import com.muscat.marketdata.datasource.common.MarketDataProvider.AssetInfoSourc
 import com.muscat.marketdata.datasource.common.MarketDataProvider.CandleSource;
 import com.muscat.marketdata.datasource.common.SymbolNotFoundException;
 import com.muscat.marketdata.domain.dto.AssetSummaryDto;
+import com.muscat.marketdata.domain.dto.admin.AssetListStatus;
 import com.muscat.marketdata.domain.entity.Asset;
 import com.muscat.marketdata.domain.entity.Candle;
 import com.muscat.marketdata.domain.port.AssetEventPort;
@@ -194,21 +195,21 @@ public class AssetServiceImpl implements AssetService {
 
   @Override
   @Transactional(readOnly = true)
-  public Page<AssetSummaryDto> getAllAssetSummaries(Pageable pageable, boolean active) {
+  public Page<AssetSummaryDto> getAllAssetSummaries(Pageable pageable, AssetListStatus status) {
     log.debug("전체 종목 요약 정보 조회 요청 (페이지: {}, 크기: {})",
       pageable.getPageNumber(), pageable.getPageSize());
 
     // 최신가/최신날짜가 asset에 비정규화되어 있어 candle 조회 없이 DB에서 직접 정렬+페이징
     // (candle 2967만 행을 매 요청마다 조회하던 병목 제거)
     Pageable dbPageable = remapSort(pageable);
-    Page<Asset> page = assetRepository.findSorted(dbPageable, active);
+    Page<Asset> page = assetRepository.findSorted(dbPageable, status);
 
     List<AssetSummaryDto> content = page.getContent().stream()
       .map(AssetSummaryDto::from)
       .collect(Collectors.toList());
 
-    log.debug("종목 요약 조회 완료: active={}, page={}, totalElements={}",
-      active, pageable.getPageNumber(), page.getTotalElements());
+    log.debug("종목 요약 조회 완료: status={}, page={}, totalElements={}",
+      status, pageable.getPageNumber(), page.getTotalElements());
     return new PageImpl<>(content, pageable, page.getTotalElements());
   }
 
@@ -397,6 +398,30 @@ public class AssetServiceImpl implements AssetService {
     assetRepository.saveAll(assets);
 
     log.info("종목 일괄 삭제 완료 (soft delete): 요청 {}개, 처리 {}개", upper.size(), assets.size());
+    return assets.size();
+  }
+
+  @Override
+  @Transactional
+  @CacheEvict(cacheNames = "dividendYieldOrder", allEntries = true)
+  public int restoreAssets(List<String> symbols) {
+    if (symbols == null || symbols.isEmpty()) {
+      return 0;
+    }
+    log.info("종목 일괄 복구 요청: {}개", symbols.size());
+
+    List<String> upper = symbols.stream()
+      .filter(s -> s != null && !s.isBlank())
+      .map(String::toUpperCase)
+      .distinct()
+      .collect(Collectors.toList());
+
+    List<Asset> assets = assetRepository.findAllById(upper);
+
+    assets.forEach(Asset::restore);
+    assetRepository.saveAll(assets);
+
+    log.info("종목 일괄 복구 완료: 요청 {}개, 처리 {}개", upper.size(), assets.size());
     return assets.size();
   }
 

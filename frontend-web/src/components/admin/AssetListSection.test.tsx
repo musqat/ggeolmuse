@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from 'vitest'
 import { useState, type ComponentProps } from 'react'
-import { render, screen, within } from '@testing-library/react'
+import { cleanup, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import AssetListSection from './AssetListSection'
 
@@ -13,8 +13,8 @@ type Props = ComponentProps<typeof AssetListSection>
 
 function propsOf(over: Partial<Props> = {}): Props {
   return {
-    assets: ASSETS, loading: false, listActive: true,
-    onRefresh: vi.fn(), onDelete: vi.fn(), onRestore: vi.fn(), onListActiveChange: vi.fn(), onBulkDelete: vi.fn(),
+    assets: ASSETS, loading: false, listStatus: 'LISTED',
+    onRefresh: vi.fn(), onDelete: vi.fn(), onRestore: vi.fn(), onListStatusChange: vi.fn(), onBulkDelete: vi.fn(), onBulkRestore: vi.fn(),
     onUpdatePrice: vi.fn(), onUpdateMarketCap: vi.fn(), onUpdateName: vi.fn().mockResolvedValue(true),
     onUpdateAllPrices: vi.fn(), onUpdateAllMarketCaps: vi.fn(), onCollectNewSymbols: vi.fn(),
     currentPage: 0, pageSize: 20, totalPages: 3, totalElements: 50, sortBy: 'marketCap', sortDirection: 'desc',
@@ -66,14 +66,39 @@ describe('AssetListSection', () => {
     expect(rowOf('NEW').getAllByText('-')).toHaveLength(3)
   })
 
-  it('상장폐지 목록은 삭제 대신 복구를 부른다', async () => {
+  it.each(['DELISTED', 'EXCLUDED'] as const)('%s 탭은 삭제 대신 복구를 부른다', async (listStatus) => {
     const user = userEvent.setup()
-    const props = renderList({ listActive: false })
+    const props = renderList({ listStatus })
 
     expect(rowOf('AAPL').queryByRole('button', { name: '삭제' })).toBeNull()
     await user.click(rowOf('AAPL').getByRole('button', { name: '복구' }))
 
     expect(props.onRestore).toHaveBeenCalledWith('AAPL')
+  })
+
+  it('탭은 셋이고 누른 탭을 넘기며 지금 탭만 눌린 상태', async () => {
+    const user = userEvent.setup()
+    const props = renderList({ listStatus: 'DELISTED' })
+
+    expect(screen.getByRole('heading', { name: '상장폐지 심볼 목록' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '상장폐지' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByRole('button', { name: '상장' })).toHaveAttribute('aria-pressed', 'false')
+    await user.click(screen.getByRole('button', { name: '제외(우선주 · 워런트 등)' }))
+
+    expect(props.onListStatusChange).toHaveBeenCalledWith('EXCLUDED')
+  })
+
+  it('고른 것이 있으면 상장 탭은 선택 삭제, 다른 탭은 선택 복구', async () => {
+    const user = userEvent.setup()
+    const listed = renderList({ selected: new Set(['AAPL']) })
+    await user.click(screen.getByRole('button', { name: '선택 삭제 (1)' }))
+    expect(listed.onBulkDelete).toHaveBeenCalled()
+    cleanup()
+
+    const excluded = renderList({ listStatus: 'EXCLUDED', selected: new Set(['AAPL']) })
+    expect(screen.queryByRole('button', { name: /선택 삭제/ })).toBeNull()
+    await user.click(screen.getByRole('button', { name: '선택 복구 (1)' }))
+    expect(excluded.onBulkRestore).toHaveBeenCalled()
   })
 
   it('열 헤더를 누르면 오름차순, 같은 열을 다시 누르면 방향이 바뀐다', async () => {

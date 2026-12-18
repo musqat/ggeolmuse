@@ -6,9 +6,12 @@ import com.muscat.marketdata.common.exception.MarketDataException;
 import com.muscat.marketdata.datasource.common.SymbolCollector;
 import com.muscat.marketdata.domain.dto.AssetSummaryDto;
 import com.muscat.marketdata.domain.dto.admin.AdminAssetDto;
+import com.muscat.marketdata.domain.dto.admin.AssetListStatus;
 import com.muscat.marketdata.domain.dto.admin.AssetResponse;
 import com.muscat.marketdata.domain.dto.admin.BulkDeleteRequest;
 import com.muscat.marketdata.domain.dto.admin.BulkDeleteResponse;
+import com.muscat.marketdata.domain.dto.admin.BulkRestoreRequest;
+import com.muscat.marketdata.domain.dto.admin.BulkRestoreResponse;
 import com.muscat.marketdata.domain.dto.admin.CreateAssetRequest;
 import com.muscat.marketdata.domain.dto.admin.FxCollectResponse;
 import com.muscat.marketdata.domain.dto.admin.PageResponse;
@@ -84,16 +87,16 @@ public class AdminMarketController {
     @RequestParam(defaultValue = "20") @Min(1) @Max(CommonConstants.MAX_PAGE_SIZE) int size,
     @RequestParam(defaultValue = "symbol") String sortBy,
     @RequestParam(defaultValue = "asc") String direction,
-    @RequestParam(defaultValue = "true") boolean active) {
+    @RequestParam(defaultValue = "LISTED") AssetListStatus status) {
 
-    log.info("심볼 요약 조회 (active={}, page={}, size={}, sort={},{})",
-      active, page, size, sortBy, direction);
+    log.info("심볼 요약 조회 (status={}, page={}, size={}, sort={},{})",
+      status, page, size, sortBy, direction);
 
     Sort.Direction sortDirection = direction.equalsIgnoreCase("desc")
       ? Sort.Direction.DESC : Sort.Direction.ASC;
     Pageable pageable = PageRequest.of(page, size, Sort.by(sortDirection, sortBy));
 
-    Page<AssetSummaryDto> summaries = assetService.getAllAssetSummaries(pageable, active);
+    Page<AssetSummaryDto> summaries = assetService.getAllAssetSummaries(pageable, status);
     return ResponseEntity.ok(PageResponse.from(summaries));
   }
 
@@ -166,6 +169,20 @@ public class AdminMarketController {
       .requested(size)
       .deleted(deleted)
       .message(deleted + "개 종목이 비활성화되었습니다.")
+      .build());
+  }
+
+  // 여러 종목을 다시 상장 목록으로(폐지일을 지우고 수집 대상에 다시 넣음)
+  @PostMapping("/assets/bulk-restore")
+  public ResponseEntity<BulkRestoreResponse> bulkRestoreAssets(@Valid @RequestBody BulkRestoreRequest request) {
+    int size = request.getSymbols() == null ? 0 : request.getSymbols().size();
+    log.info("심볼 일괄 복구 요청: {}개", size);
+
+    int restored = assetService.restoreAssets(request.getSymbols());
+    return ResponseEntity.ok(BulkRestoreResponse.builder()
+      .requested(size)
+      .restored(restored)
+      .message(restored + "개 종목을 되살렸습니다.")
       .build());
   }
 

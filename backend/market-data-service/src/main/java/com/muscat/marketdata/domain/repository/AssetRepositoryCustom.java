@@ -1,5 +1,6 @@
 package com.muscat.marketdata.domain.repository;
 
+import com.muscat.marketdata.domain.dto.admin.AssetListStatus;
 import com.muscat.marketdata.domain.entity.Asset;
 import com.muscat.marketdata.domain.model.DividendYieldRule;
 import java.util.List;
@@ -27,6 +28,6 @@ public interface AssetRepositoryCustom {
   // 최신 캔들 날짜가 채워진 종목 수(지수 뺌, 캔들을 저장할 때 같이 채움)
   long countWithCandles();
 
-  // 상장 여부로 걸러 임의 정렬로 페이징 조회(NULL 은 항상 마지막)
-  Page<Asset> findSorted(Pageable pageable, boolean active);
+  // 목록 탭(상장 · 상장폐지 · 제외)으로 걸러 임의 정렬로 페이징 조회(NULL 은 항상 마지막)
+  Page<Asset> findSorted(Pageable pageable, AssetListStatus status);
 }

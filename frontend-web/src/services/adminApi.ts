@@ -21,6 +21,15 @@ interface BulkDeleteResponse {
   message: string;
 }
 
+interface BulkRestoreResponse {
+  requested: number;
+  restored: number;
+  message: string;
+}
+
+// 관리자 종목 목록의 탭(상장 · 상장폐지 · 폐지일 없이 내린 제외)
+export type AssetListStatus = 'LISTED' | 'DELISTED' | 'EXCLUDED';
+
 export interface PageResponse<T> {
   content: T[];
   totalPages: number;
@@ -70,10 +79,10 @@ export const marketAdminApi = {
     size = 20,
     sortBy = 'symbol',
     direction = 'asc',
-    active = true
+    status: AssetListStatus = 'LISTED'
   ): Promise<PageResponse<Asset>> => {
     const { data } = await api.get<PageResponse<Asset>>('/admin/market/assets/summary', {
-      params: { page, size, sortBy, direction, active },
+      params: { page, size, sortBy, direction, status },
     });
     return data;
   },
@@ -97,6 +106,14 @@ export const marketAdminApi = {
   bulkDeleteAssets: async (symbols: string[]): Promise<BulkDeleteResponse> => {
     const { data } = await api.post<BulkDeleteResponse>(
       '/admin/market/assets/bulk-delete',
+      { symbols }
+    );
+    return data;
+  },
+
+  bulkRestoreAssets: async (symbols: string[]): Promise<BulkRestoreResponse> => {
+    const { data } = await api.post<BulkRestoreResponse>(
+      '/admin/market/assets/bulk-restore',
       { symbols }
     );
     return data;

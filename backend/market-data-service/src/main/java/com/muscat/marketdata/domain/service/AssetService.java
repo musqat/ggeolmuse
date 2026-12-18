@@ -1,6 +1,7 @@
 package com.muscat.marketdata.domain.service;
 
 import com.muscat.marketdata.domain.dto.AssetSummaryDto;
+import com.muscat.marketdata.domain.dto.admin.AssetListStatus;
 import com.muscat.marketdata.domain.entity.Asset;
 import java.time.LocalDate;
 import java.util.List;
@@ -34,8 +35,8 @@ public interface AssetService {
 
   List<String> getActiveSymbols();
 
-  // 가격 · 최신 데이터 날짜를 더한 요약(active 가 false 면 상장폐지 종목)
-  Page<AssetSummaryDto> getAllAssetSummaries(Pageable pageable, boolean active);
+  // 가격 · 최신 데이터 날짜를 더한 요약(목록 탭: 상장 · 상장폐지 · 제외)
+  Page<AssetSummaryDto> getAllAssetSummaries(Pageable pageable, AssetListStatus status);
 
   void updateAssetPrice(String symbol);
 
@@ -55,4 +56,7 @@ public interface AssetService {
 
   // active 를 켜고 delistedDate 를 지움
   void restoreAsset(String symbol);
+
+  // 여러 종목을 되살림(실제로 켠 종목 수 반환)
+  int restoreAssets(java.util.List<String> symbols);
 }

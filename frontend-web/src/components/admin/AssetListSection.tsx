@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { RefreshCw, Trash2, DollarSign, TrendingUp, ArrowUpDown, ChevronLeft, ChevronRight, Pencil, Check, X, PlusCircle, Undo2 } from 'lucide-react';
-import type { Asset } from '@services/adminApi';
+import type { Asset, AssetListStatus } from '@services/adminApi';
 import { formatMarketCap, formatNumber, formatUsd, NO_VALUE } from '../../utils/format';
 import { SOLID_BUTTON } from '@/styles/buttons';
 
@@ -10,10 +10,11 @@ interface AssetListSectionProps {
   onRefresh: () => void;
   onDelete: (symbol: string) => void;
   onRestore: (symbol: string) => void;
-  // true 면 상장 목록, false 면 상장폐지 목록
-  listActive: boolean;
-  onListActiveChange: (active: boolean) => void;
+  // 보는 목록 탭(상장 · 상장폐지 · 제외)
+  listStatus: AssetListStatus;
+  onListStatusChange: (status: AssetListStatus) => void;
   onBulkDelete: () => void;
+  onBulkRestore: () => void;
   onUpdatePrice: (symbol: string) => void;
   onUpdateMarketCap: (symbol: string) => void;
   onUpdateName: (symbol: string, name: string) => Promise<boolean> | void;
@@ -37,6 +38,13 @@ interface AssetListSectionProps {
   // 검색 모드 (검색 결과 표시 — 페이지네이션 숨김)
   searchMode?: boolean;
 }
+
+// 목록 탭과 제목
+const LIST_TABS: { status: AssetListStatus; label: string; title: string }[] = [
+  { status: 'LISTED', label: '상장', title: '등록된 심볼 목록' },
+  { status: 'DELISTED', label: '상장폐지', title: '상장폐지 심볼 목록' },
+  { status: 'EXCLUDED', label: '제외(우선주 · 워런트 등)', title: '제외 심볼 목록' },
+];
 
 interface SortHeaderProps {
   field: string;
@@ -69,9 +77,10 @@ export default function AssetListSection({
   onRefresh,
   onDelete,
   onRestore,
-  listActive,
-  onListActiveChange,
+  listStatus,
+  onListStatusChange,
   onBulkDelete,
+  onBulkRestore,
   onUpdatePrice,
   onUpdateMarketCap,
   onUpdateName,
@@ -92,6 +101,8 @@ export default function AssetListSection({
   onToggleAll,
   searchMode = false,
 }: AssetListSectionProps) {
+  const listActive = listStatus === 'LISTED';
+  const listTitle = LIST_TABS.find(t => t.status === listStatus)?.title;
   const currentSymbols = assets.map(a => a.symbol);
   const allSelected = currentSymbols.length > 0 && currentSymbols.every(s => selected.has(s));
 
@@ -154,7 +165,7 @@ export default function AssetListSection({
       <div className="flex items-center justify-between mb-4">
         <div>
           <h2 className="text-xl font-semibold">
-            {searchMode ? '검색 결과' : listActive ? '등록된 심볼 목록' : '상장폐지 심볼 목록'}
+            {searchMode ? '검색 결과' : listTitle}
           </h2>
           <p className="text-sm text-tx-2 mt-1">
             {searchMode
@@ -163,20 +174,17 @@ export default function AssetListSection({
           </p>
           {!searchMode && (
             <div className="mt-3 inline-flex rounded-lg border border-line-strong overflow-hidden text-sm">
-              <button
-                onClick={() => onListActiveChange(true)}
-                disabled={loading}
-                className={`px-3 py-1.5 transition disabled:opacity-50 ${listActive ? 'bg-brand text-brand-ink' : 'text-tx-2 hover:bg-hover'}`}
-              >
-                상장
-              </button>
-              <button
-                onClick={() => onListActiveChange(false)}
-                disabled={loading}
-                className={`px-3 py-1.5 transition disabled:opacity-50 ${listActive ? 'text-tx-2 hover:bg-hover' : 'bg-brand text-brand-ink'}`}
-              >
-                상장폐지
-              </button>
+              {LIST_TABS.map(tab => (
+                <button
+                  key={tab.status}
+                  onClick={() => onListStatusChange(tab.status)}
+                  disabled={loading}
+                  aria-pressed={listStatus === tab.status}
+                  className={`px-3 py-1.5 transition disabled:opacity-50 ${listStatus === tab.status ? 'bg-brand text-brand-ink' : 'text-tx-2 hover:bg-hover'}`}
+                >
+                  {tab.label}
+                </button>
+              ))}
             </div>
           )}
         </div>
@@ -198,7 +206,7 @@ export default function AssetListSection({
               </select>
             </div>
           )}
-          {selected.size > 0 && (
+          {selected.size > 0 && listActive && (
             <button
               onClick={onBulkDelete}
               disabled={loading}
@@ -206,6 +214,16 @@ export default function AssetListSection({
             >
               <Trash2 className="w-5 h-5" />
               선택 삭제 ({selected.size})
+            </button>
+          )}
+          {selected.size > 0 && !listActive && (
+            <button
+              onClick={onBulkRestore}
+              disabled={loading}
+              className={`px-4 py-2 ${SOLID_BUTTON.confirm} rounded-lg flex items-center gap-2 transition disabled:opacity-50`}
+            >
+              <Undo2 className="w-5 h-5" />
+              선택 복구 ({selected.size})
             </button>
           )}
           <button
