@@ -328,7 +328,7 @@ ggeolmuse/
 - 운영 도구 — 관리 콘솔 · 대시보드는 Cloudflare Access 뒤, 읽기 전용 위주
 - 파드 — 비root · 읽기 전용 루트 · 권한 상승 금지 · capabilities 제거
 - secret — Secrets Manager → ExternalSecret, 파드마다 자기 키만 파일로, 환경변수 secret 없음
-- 노드 · 네트워크 — 노드 IAM 최소 권한, 파드의 인스턴스 메타데이터 차단, 들어오는 요청 기본 거부 · 호출 쌍만 허용
+- 노드 · 네트워크 — 노드 IAM 최소 권한, 파드의 인스턴스 메타데이터 차단, 들어오는 요청 기본 거부 · 호출 쌍만 허용, business 서비스의 나가는 요청은 서비스별 포트만
 - Kafka · Redis — 계정별 인증 · 권한, 비밀번호 · 시간 제한
 
 </details>
