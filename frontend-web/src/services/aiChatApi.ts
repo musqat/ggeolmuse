@@ -52,6 +52,8 @@ export interface RecommendResponse {
   note: string | null;
   // 백테스트 요청 이름 그대로의 전략 칸(이동평균 창 길이 · 손절 · 익절 · 하락률, 비율은 0.1 = 10%)
   options?: Record<string, number>;
+  // 말했지만 이 모드에 칸이 없어 뺀 전략 칸(이름은 options 와 같음)
+  dropped?: Record<string, number>;
   rejected: string | null;
   remaining: number;
 }

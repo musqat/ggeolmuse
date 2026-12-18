@@ -91,4 +91,23 @@ describe('describeRecommendation', () => {
       expect.arrayContaining(['종목: AAPL, MSFT', '금액: ₩10,000,000 (기본값)']),
     )
   })
+
+  it('추천한 창 길이 · 손절 · 익절 · 하락률을 한 줄씩 보인다', () => {
+    expect(describeRecommendation(rec({
+      mode: 'MA_CROSS', symbols: ['AAPL'], options: { shortWindow: 20, longWindow: 60, stopLossRate: 0.1, takeProfitRate: 0.25 },
+    }))).toEqual(expect.arrayContaining(['이동평균: 20일 · 60일', '손절: 10%', '익절: 25%']))
+    expect(describeRecommendation(rec({ mode: 'MA_BAND', symbols: ['AAPL'], options: { bandWindow: 30 } })))
+      .toContain('밴드 기간: 30일')
+    expect(describeRecommendation(rec({ mode: 'CONDITIONAL_PURCHASE', symbols: ['TSLA'], options: { dropPercentage: 0.07 } })))
+      .toContain('조건: 7% 떨어질 때마다')
+  })
+
+  it('모드에 칸이 없어 넣지 못한 값을 마지막 줄에 알린다', () => {
+    const lines = describeRecommendation(rec({
+      mode: 'SIMPLE', symbols: ['AAPL'], options: {}, dropped: { stopLossRate: 0.1, takeProfitRate: 0.2 },
+    }))
+
+    expect(lines.at(-1)).toBe('넣지 못한 값: 손절 10% · 익절 20% (단순 모드에 칸이 없어요)')
+    expect(describeRecommendation(rec({ mode: 'SIMPLE', symbols: ['AAPL'] })).some((line) => line.startsWith('넣지 못한'))).toBe(false)
+  })
 })
