@@ -28,7 +28,7 @@ public class DividendReconcileTrigger {
     this.executor = executor;
   }
 
-  @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+  @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
   public void onTradeSaved(TradeSavedEvent event) {
     Trade trade = event.trade();
     // 대기 매수는 보유가 그대로라 완료할 때 요청

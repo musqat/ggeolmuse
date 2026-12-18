@@ -6,6 +6,8 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.BDDMockito.willAnswer;
+import static org.mockito.Mockito.clearInvocations;
+import static org.mockito.Mockito.timeout;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 
@@ -24,6 +26,7 @@ import com.muscat.trade.domain.dto.response.TradeResponseDto;
 import com.muscat.trade.domain.entity.Holdings;
 import com.muscat.trade.domain.entity.Trade;
 import com.muscat.trade.domain.port.AccountPort;
+import com.muscat.trade.domain.port.DividendReconcilePort;
 import com.muscat.trade.domain.repository.HoldingsRepository;
 import com.muscat.trade.domain.repository.IdempotencyRecordRepository;
 import com.muscat.trade.domain.repository.TradeRepository;
@@ -33,6 +36,8 @@ import com.muscat.trade.domain.service.TradeConfirmationService;
 import com.muscat.trade.domain.service.support.IdempotencyGuard;
 import com.muscat.trade.domain.service.support.PortfolioStatsCalculator;
 import com.muscat.trade.domain.service.support.PortfolioStatsCalculator.SymbolTotals;
+import com.muscat.trade.infra.kafka.TradeEventProducer;
+import com.zaxxer.hikari.HikariDataSource;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.EntityManagerFactory;
 import java.math.BigDecimal;
@@ -47,6 +52,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
+import javax.sql.DataSource;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -113,8 +119,17 @@ class TradingServiceIT {
   @MockitoSpyBean
   private IdempotencyGuard idempotencyGuard;
 
+  @MockitoSpyBean
+  private TradeEventProducer tradeEventProducer;
+
+  @Autowired
+  private DataSource dataSource;
+
   @MockitoBean
   private AccountPort accountPort;
+
+  @MockitoBean
+  private DividendReconcilePort dividendReconcilePort;
 
   @MockitoBean
   private MarketDataService marketDataService;
@@ -514,6 +529,35 @@ class TradingServiceIT {
       assertThat(inTransaction).hasSize(2).containsOnly(false);
       assertThat(tradeRepository.findById(response.id())).get()
         .satisfies(trade -> assertThat(trade.getEventPublishedAt()).isNotNull());
+    }
+
+    @Test
+    @DisplayName("체결 이벤트를 보내는 동안 주문의 DB 커넥션을 쥐지 않는다")
+    void publishWithoutHoldingConnection() {
+      List<Integer> activeConnections = new ArrayList<>();
+      willAnswer(invocation -> {
+        activeConnections.add(dataSource.unwrap(HikariDataSource.class).getHikariPoolMXBean().getActiveConnections());
+        return invocation.callRealMethod();
+      }).given(tradeEventProducer).publishTradeCompleted(any(Trade.class));
+
+      TradeResponseDto response = buy(TEST_SYMBOL, "10");
+
+      assertThat(activeConnections).containsExactly(0);
+      assertThat(tradeRepository.findById(response.id())).get()
+        .satisfies(trade -> assertThat(trade.getEventPublishedAt()).isNotNull());
+    }
+
+    @Test
+    @DisplayName("커밋 뒤 알린 매도도 배당 몫 재계산을 요청한다")
+    void sellRequestsDividendReconcile() {
+      buyAndSettle(TEST_SYMBOL, "10");
+      // 정산 확인이 따로 보내는 요청이 다 온 뒤 비움
+      verify(dividendReconcilePort, timeout(5_000)).request(TEST_USER_ID, TEST_ACCOUNT_ID, TEST_SYMBOL);
+      clearInvocations(dividendReconcilePort);
+
+      tradingService.placeOrder(new OrderCommand(TEST_USER_ID, TEST_ACCOUNT_ID, TEST_SYMBOL, new BigDecimal("4"), LocalDate.now(), PriceType.CLOSE, null, TradeType.SELL, null));
+
+      verify(dividendReconcilePort, timeout(5_000)).request(TEST_USER_ID, TEST_ACCOUNT_ID, TEST_SYMBOL);
     }
   }
 
