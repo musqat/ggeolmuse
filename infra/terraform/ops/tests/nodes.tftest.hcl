@@ -355,11 +355,10 @@ run "schedule_failures_to_slack" {
 
   assert {
     condition = toset(jsondecode(aws_cloudwatch_event_rule.schedule_alarm_notice[0].event_pattern).detail.alarmName) == toset([
-      "ggeolmuse-scheduler-target-error", "ggeolmuse-scheduler-invocation-dropped",
-      "ggeolmuse-rds-scheduler-target-error", "ggeolmuse-rds-scheduler-invocation-dropped",
+      "ggeolmuse-scheduler-invocation-dropped", "ggeolmuse-rds-scheduler-invocation-dropped",
       "ggeolmuse-uptime-schedule-target-error", "ggeolmuse-uptime-schedule-invocation-dropped",
     ])
-    error_message = "EC2 · RDS · 사이트 확인 스케줄의 실패 알람 여섯을 슬랙 규칙 하나가 봄"
+    error_message = "EC2 · RDS 의 재시도 소진과 사이트 확인 일정의 실패 알람 넷을 슬랙 규칙 하나가 봄"
   }
   assert {
     condition     = jsondecode(aws_cloudwatch_event_rule.schedule_alarm_notice[0].event_pattern).detail.state.value == ["ALARM"]
