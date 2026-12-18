@@ -400,17 +400,49 @@ class SymbolCollectorTest {
     }
 
     @Test
-    @DisplayName("이름으로 걸러진 종목도 거르기 전 목록에 있으면 그대로 둔다")
-    void 이름_필터_종목_유지() {
+    @DisplayName("거르기 전 목록에만 있는 활성 종목은 폐지일 없이 비활성으로 내린다")
+    void 걸러진_종목_비활성() {
+      Asset apple = apple();
       Asset warrant = listed("EVOXW", "Evolution Global Acquisition Corp - Warrants", "EQUITY");
+      given(assetRepository.findAll()).willReturn(List.of(apple, warrant));
+      given(symbolCatalog.fetchListing()).willReturn(listing(List.of(apple()), "EVOXW"));
+
+      symbolCollector.collectNewlyListedDaily();
+
+      assertThat(warrant.getActive()).isFalse();
+      assertThat(warrant.getDelistedDate()).isNull();
+      assertThat(apple.getActive()).isTrue();
+      verify(assetRepository).saveAll(List.of(warrant));
+      verify(candleService).evictDividendYieldOrder();
+    }
+
+    @Test
+    @DisplayName("목록에서 빠진 종목은 내리고 걸러진 종목은 비활성으로 함께 저장한다")
+    void 빠진_종목과_걸러진_종목() {
+      Asset blfs = listed("BLFS", "BioLife Solutions Inc", "EQUITY");
+      Asset preferred = listed("LOB-P-B", "Live Oak Bancshares Inc", "EQUITY");
+      given(assetRepository.findAll()).willReturn(List.of(apple(), msft(), blfs, preferred));
+      given(symbolCatalog.fetchListing()).willReturn(listing(List.of(apple(), msft()), "LOB-P-B"));
+
+      symbolCollector.collectNewlyListedDaily();
+
+      assertThat(blfs.getActive()).isFalse();
+      assertThat(blfs.getDelistedDate()).isEqualTo(LocalDate.now());
+      assertThat(preferred.getActive()).isFalse();
+      assertThat(preferred.getDelistedDate()).isNull();
+    }
+
+    @Test
+    @DisplayName("이미 비활성인 걸러진 종목은 다시 저장하지 않는다")
+    void 걸러진_종목_이미_비활성() {
+      Asset warrant = listed("EVOXW", "Evolution Global Acquisition Corp - Warrants", "EQUITY");
+      warrant.deactivate();
       given(assetRepository.findAll()).willReturn(List.of(apple(), warrant));
       given(symbolCatalog.fetchListing()).willReturn(listing(List.of(apple()), "EVOXW"));
 
       symbolCollector.collectNewlyListedDaily();
 
-      assertThat(warrant.getActive()).isTrue();
       verify(assetRepository, never()).saveAll(any());
-      verify(candleService, never()).evictDividendYieldOrder();
     }
 
     @Test

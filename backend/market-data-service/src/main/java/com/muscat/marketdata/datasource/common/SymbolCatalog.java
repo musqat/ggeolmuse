@@ -26,6 +26,9 @@ public class SymbolCatalog {
   // 거래소 테스트 종목(이름이 빈 줄이 많아 기호로 거름, ETF 인 TEST 는 앞 글자가 없어 안 걸림)
   private static final Pattern TEST_ISSUE_SYMBOL = Pattern.compile("[A-Z]TEST(-[A-Z])?|ZTST|Z[A-Z]ZZT");
 
+  // 보통주가 아닌 기호 꼴(우선주 -P- · -P · /, 워런트 -WS, 유닛 -U · -UN, 발행 · 분배 전 거래 -W · -WD)
+  private static final Pattern NON_COMMON_SYMBOL = Pattern.compile(".*(-P-|/).*|.*-(W|WS|WD|U|UN|P)|.*-WS-.*");
+
   // 기호가 평범한 테스트 종목(CBO · CBX · IGZ · ZVV · ZBZX)은 이름으로 거름
   private static final String TEST_ISSUE_NAMES = "listed test,test stock";
 
@@ -152,6 +155,7 @@ public class SymbolCatalog {
   // 보통주가 아닌 종목 제외(ETF 는 남김, 만료 없이 주식처럼 거래)
   List<Asset> excludeNonCommonStock(List<Asset> assets) {
     List<Asset> kept = excludeByNamePatterns(assets, excludeNamePatterns);
+    kept = kept.stream().filter(a -> !NON_COMMON_SYMBOL.matcher(a.getSymbol()).matches()).toList();
 
     int removed = assets.size() - kept.size();
     if (removed > 0) {

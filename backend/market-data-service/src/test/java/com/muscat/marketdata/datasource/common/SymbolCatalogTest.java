@@ -244,6 +244,31 @@ class SymbolCatalogTest {
   }
 
   @Test
+  @DisplayName("우선주 · 워런트 · 유닛 · 발행 전 거래 기호 꼴은 이름이 평범해도 거른다")
+  void 보통주_아닌_기호() {
+    given(listingSource.fetch()).willReturn(List.of(
+      asset("LOB-P-B", "Live Oak Bancshares Inc"),
+      asset("LOB/PR/B", "Live Oak Bancshares Inc"),
+      asset("BC/PB", "Brunswick Corp"),
+      asset("BIPF-P-A", "Brookfield Infrastructure Partners L.P"),
+      asset("ACHR-WS", "Archer Aviation Inc Wt"),
+      asset("XYZ-WS-A", "Xyz Corp Wt Class A"),
+      asset("ALUB-U", "Alussa Energy Acquisition Corp II - Unit"),
+      asset("DGAC-UN", "Disciplined Growth Acquisition Corp"),
+      asset("MSGR-W", "MSG Rangers Corp Class A WhenIssued"),
+      asset("JNJ-WD", "Johnson & Johnson WhenDistributed"),
+      asset("NMZ-R-W", null),
+      asset("ETI-P", "Entergy Texas Inc"),
+      asset("BRK-B", "Berkshire Hathaway Inc"),
+      asset("BF.B", "Brown-Forman Corp"),
+      asset("MKC-V", "McCormick & Co. Inc"),
+      asset("PW", "Power REIT")));
+
+    assertThat(catalog.fetchAll()).extracting(Asset::getSymbol)
+      .containsExactly("BRK-B", "BF.B", "MKC-V", "PW");
+  }
+
+  @Test
   @DisplayName("심볼이 비었으면 버린다")
   void 빈_심볼() {
     given(listingSource.fetch()).willReturn(List.of(
