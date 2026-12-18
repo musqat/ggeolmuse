@@ -94,6 +94,20 @@ const DEFAULT_AMOUNTS: Record<BacktestHistoryMode, string> = {
 
 const DEFAULT_MARK = ' (기본값)';
 
+// 비율 → 퍼센트 글(0.1 → 10%)
+const percentText = (rate: number): string => `${Number((rate * 100).toFixed(2))}%`;
+
+// 전략 칸 이름과 보이는 값(이동평균 짝은 한 줄로)
+const optionTexts = (options: Record<string, number>): [string, string][] => {
+  const texts: [string, string][] = [];
+  if (options.shortWindow && options.longWindow) texts.push(['이동평균', `${options.shortWindow}일 · ${options.longWindow}일`]);
+  if (options.bandWindow) texts.push(['밴드 기간', `${options.bandWindow}일`]);
+  if (options.dropPercentage) texts.push(['하락률', percentText(options.dropPercentage)]);
+  if (options.stopLossRate) texts.push(['손절', percentText(options.stopLossRate)]);
+  if (options.takeProfitRate) texts.push(['익절', percentText(options.takeProfitRate)]);
+  return texts;
+};
+
 const periodText = (start: string | null, end: string | null): string => {
   if (start && end) return `${start} ~ ${end}`;
   if (start) return `${start} ~ 오늘`;
@@ -110,9 +124,18 @@ export const describeRecommendation = (rec: RecommendResponse): string[] => {
     `기간: ${periodText(rec.start_date, rec.end_date)}`,
     `금액: ${rec.amount ? formatKrw(rec.amount) : formatKrw(Number(DEFAULT_AMOUNTS[rec.mode])) + DEFAULT_MARK}`,
   ];
+  const { dropPercentage, ...rest } = rec.options ?? {};
   if (rec.mode === 'CONDITIONAL_PURCHASE') {
     const word = CONDITIONAL.direction === 'DROP' ? '떨어질' : '오를';
-    lines.push(`조건: ${CONDITIONAL.percent}% ${word} 때마다${DEFAULT_MARK}`);
+    lines.push(dropPercentage
+      ? `조건: ${percentText(dropPercentage)} 떨어질 때마다`
+      : `조건: ${CONDITIONAL.percent}% ${word} 때마다${DEFAULT_MARK}`);
+  }
+  lines.push(...optionTexts(rest).map(([label, value]) => `${label}: ${value}`));
+  const dropped = optionTexts(rec.dropped ?? {});
+  if (dropped.length > 0) {
+    const values = dropped.map(([label, value]) => `${label} ${value}`).join(' · ');
+    lines.push(`넣지 못한 값: ${values} (${MODE_LABELS[rec.mode]} 모드에 칸이 없어요)`);
   }
   return lines;
 };

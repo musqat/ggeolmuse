@@ -70,6 +70,7 @@ class Recommendation:
     note: str | None  # 지금 모드로 안 되는 부분 한 줄
     beyond: str | None = None  # 안 되는 부분의 분류(BEYOND 키, note 가 있을 때만)
     options: tuple[tuple[str, float], ...] = ()  # 엔진 요청 이름 그대로의 전략 칸(창 길이 · 손절 · 익절 · 하락률)
+    dropped: tuple[tuple[str, float], ...] = ()  # 말했지만 이 모드에 칸이 없어 뺀 전략 칸
 
 
 @dataclass(frozen=True)
@@ -297,9 +298,12 @@ class RecommendService:
             await self._dialogs.save(merged)
             raise QuotaExceeded(user_id)
         symbols = merged.symbols if mode in MULTI_SYMBOL_MODES else merged.symbols[:1]
-        options = tuple((key, number) for key, number in merged.options if key in OPTION_KEYS.get(mode, ()))
+        taken = OPTION_KEYS.get(mode, ())
+        options = tuple((key, number) for key, number in merged.options if key in taken)
+        dropped = tuple((key, number) for key, number in merged.options if key not in taken)
         recommendation = Recommendation(mode=mode, symbols=symbols, start=merged.start, end=merged.end,
-                                        amount=merged.amount, note=merged.note, beyond=merged.beyond, options=options)
+                                        amount=merged.amount, note=merged.note, beyond=merged.beyond, options=options,
+                                        dropped=dropped)
         await self._dialogs.delete(merged)
         await self._record(mode, merged.beyond)
         return await self._step(merged, recommendation=recommendation, tokens=tokens)

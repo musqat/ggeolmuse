@@ -263,7 +263,15 @@ def test_recommend_start_then_reply_completes_with_settings(env):
     assert res.status_code == 200
     assert res.json() == {"dialog_id": body["dialog_id"], "ask": None, "mode": "DCA", "symbols": ["AAPL"],
                           "start_date": "2021-10-16", "end_date": None, "amount": 1000000.0, "note": None, "options": {},
-                          "rejected": None, "remaining": 4}
+                          "dropped": {}, "rejected": None, "remaining": 4}
+
+
+def test_recommend_returns_options_the_mode_lacks_as_dropped(env):
+    dialog_id = env.client.post("/api/chat/recommend/start", json={}).json()["dialog_id"]
+
+    body = _reply(env, dialog_id, '{"mode": "SIMPLE", "symbols": ["AAPL"], "options": {"stopLossRate": 0.1}}').json()
+
+    assert (body["options"], body["dropped"]) == ({}, {"stopLossRate": 0.1})
 
 
 def test_recommend_asks_missing_symbol_without_quota(env, caplog):

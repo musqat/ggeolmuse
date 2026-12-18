@@ -360,14 +360,17 @@ async def test_options_are_kept_across_turns_and_filtered_by_final_mode():
     step = await env.reply(start.dialog_id, mode="MA_CROSS", symbols=["AAPL"])
 
     assert dict(step.recommendation.options) == {"shortWindow": 20, "longWindow": 60, "stopLossRate": 0.1}
+    assert dict(step.recommendation.dropped) == {"dropPercentage": 0.1}
 
 
-async def test_options_need_a_mode_that_takes_them():
+async def test_options_the_mode_lacks_are_returned_as_dropped():
     env = Env()
     start = await env.service.start("u1", None)
-    step = await env.reply(start.dialog_id, mode="SIMPLE", symbols=["AAPL"], options={"stopLossRate": 0.1})
+    step = await env.reply(start.dialog_id, mode="SIMPLE", symbols=["AAPL"],
+                           options={"stopLossRate": 0.1, "takeProfitRate": 0.2})
 
     assert step.recommendation.options == ()
+    assert dict(step.recommendation.dropped) == {"stopLossRate": 0.1, "takeProfitRate": 0.2}
 
 
 async def test_prompt_lists_option_keys():
