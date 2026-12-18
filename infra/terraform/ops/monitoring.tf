@@ -20,35 +20,7 @@ resource "aws_sns_topic_subscription" "alarms_email" {
   endpoint  = var.alarm_email
 }
 
-# 스케줄 대상 호출 오류(IAM 권한 깨짐 · 인스턴스 terminate)
-resource "aws_cloudwatch_metric_alarm" "scheduler_target_error" {
-  alarm_name        = "${var.project_name}-scheduler-target-error"
-  alarm_description = "EC2 시작/중지 스케줄이 EC2 API 호출에 실패"
-
-  namespace   = "AWS/Scheduler"
-  metric_name = "TargetErrorCount"
-
-  dimensions = {
-    ScheduleGroup = aws_scheduler_schedule_group.ec2_scheduler.name
-  }
-
-  statistic           = "Sum"
-  period              = 300
-  evaluation_periods  = 1
-  threshold           = 0
-  comparison_operator = "GreaterThanThreshold"
-  treat_missing_data  = "notBreaching"
-
-  alarm_actions = [aws_sns_topic.alarms.arn]
-
-  tags = {
-    Name        = "${var.project_name}-scheduler-target-error"
-    Environment = var.environment
-    ManagedBy   = "terraform"
-  }
-}
-
-# 재시도를 다 쓰고 버려진 호출(그날 스케줄이 아예 안 돎, 위보다 심각)
+# 재시도를 다 쓰고 버려진 EC2 시작 · 중지 호출(한 번 실패 뒤 재시도로 된 것은 알리지 않음)
 resource "aws_cloudwatch_metric_alarm" "scheduler_invocation_dropped" {
   alarm_name        = "${var.project_name}-scheduler-invocation-dropped"
   alarm_description = "재시도 소진으로 EC2 시작/중지 호출이 버려짐"
@@ -71,36 +43,6 @@ resource "aws_cloudwatch_metric_alarm" "scheduler_invocation_dropped" {
 
   tags = {
     Name        = "${var.project_name}-scheduler-invocation-dropped"
-    Environment = var.environment
-    ManagedBy   = "terraform"
-  }
-}
-
-# RDS 시작 · 중지 스케줄의 대상 호출 오류
-resource "aws_cloudwatch_metric_alarm" "rds_scheduler_target_error" {
-  count = local.rds_resource
-
-  alarm_name        = "${var.project_name}-rds-scheduler-target-error"
-  alarm_description = "RDS 시작/중지 스케줄이 RDS API 호출에 실패"
-
-  namespace   = "AWS/Scheduler"
-  metric_name = "TargetErrorCount"
-
-  dimensions = {
-    ScheduleGroup = aws_scheduler_schedule_group.rds_scheduler[0].name
-  }
-
-  statistic           = "Sum"
-  period              = 300
-  evaluation_periods  = 1
-  threshold           = 0
-  comparison_operator = "GreaterThanThreshold"
-  treat_missing_data  = "notBreaching"
-
-  alarm_actions = [aws_sns_topic.alarms.arn]
-
-  tags = {
-    Name        = "${var.project_name}-rds-scheduler-target-error"
     Environment = var.environment
     ManagedBy   = "terraform"
   }
@@ -178,8 +120,7 @@ resource "aws_cloudwatch_event_rule" "schedule_alarm_notice" {
     "detail-type" = ["CloudWatch Alarm State Change"]
     detail = {
       alarmName = concat(
-        [aws_cloudwatch_metric_alarm.scheduler_target_error.alarm_name, aws_cloudwatch_metric_alarm.scheduler_invocation_dropped.alarm_name],
-        aws_cloudwatch_metric_alarm.rds_scheduler_target_error[*].alarm_name,
+        [aws_cloudwatch_metric_alarm.scheduler_invocation_dropped.alarm_name],
         aws_cloudwatch_metric_alarm.rds_scheduler_invocation_dropped[*].alarm_name,
         [for a in aws_cloudwatch_metric_alarm.uptime_schedule : a.alarm_name],
       )
