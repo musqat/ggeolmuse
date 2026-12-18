@@ -33,6 +33,8 @@ import com.muscat.trade.domain.service.TradeConfirmationService;
 import com.muscat.trade.domain.service.support.IdempotencyGuard;
 import com.muscat.trade.domain.service.support.PortfolioStatsCalculator;
 import com.muscat.trade.domain.service.support.PortfolioStatsCalculator.SymbolTotals;
+import com.muscat.trade.infra.kafka.TradeEventProducer;
+import com.zaxxer.hikari.HikariDataSource;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.EntityManagerFactory;
 import java.math.BigDecimal;
@@ -47,6 +49,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
+import javax.sql.DataSource;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -112,6 +115,12 @@ class TradingServiceIT {
 
   @MockitoSpyBean
   private IdempotencyGuard idempotencyGuard;
+
+  @MockitoSpyBean
+  private TradeEventProducer tradeEventProducer;
+
+  @Autowired
+  private DataSource dataSource;
 
   @MockitoBean
   private AccountPort accountPort;
@@ -512,6 +521,22 @@ class TradingServiceIT {
       TradeResponseDto response = tradingService.placeOrder(new OrderCommand(TEST_USER_ID, TEST_ACCOUNT_ID, TEST_SYMBOL, new BigDecimal("10"), LocalDate.now(), PriceType.CLOSE, null, TradeType.BUY, null));
 
       assertThat(inTransaction).hasSize(2).containsOnly(false);
+      assertThat(tradeRepository.findById(response.id())).get()
+        .satisfies(trade -> assertThat(trade.getEventPublishedAt()).isNotNull());
+    }
+
+    @Test
+    @DisplayName("체결 이벤트를 보내는 동안 주문의 DB 커넥션을 쥐지 않는다")
+    void publishWithoutHoldingConnection() {
+      List<Integer> activeConnections = new ArrayList<>();
+      willAnswer(invocation -> {
+        activeConnections.add(dataSource.unwrap(HikariDataSource.class).getHikariPoolMXBean().getActiveConnections());
+        return invocation.callRealMethod();
+      }).given(tradeEventProducer).publishTradeCompleted(any(Trade.class));
+
+      TradeResponseDto response = buy(TEST_SYMBOL, "10");
+
+      assertThat(activeConnections).containsExactly(0);
       assertThat(tradeRepository.findById(response.id())).get()
         .satisfies(trade -> assertThat(trade.getEventPublishedAt()).isNotNull());
     }

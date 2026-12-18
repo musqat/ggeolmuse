@@ -343,11 +343,11 @@ public class TradingServiceImpl implements TradingService {
         if (claimed != null) {
           claimed.attachTrade(saved.getId());
         }
-        // 트랜잭션 안에서 알려야 커밋 뒤 리스너가 받음
-        eventPublisher.publishEvent(new TradeSavedEvent(saved));
         return saved;
       });
       log.info("거래 DB 트랜잭션 완료: tradeId={}", result.getId());
+      // 커넥션을 돌려준 뒤 알림(발행 · 발행 시각 저장이 주문 커넥션을 쥐지 않게)
+      eventPublisher.publishEvent(new TradeSavedEvent(result));
       if (result.getStatus() == TradeStatus.COMPLETED) {
         tradeMetrics.recordCompleted(result.getTradeType(), result.getTotalAmount());
       }

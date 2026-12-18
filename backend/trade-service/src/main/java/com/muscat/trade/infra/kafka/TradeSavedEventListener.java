@@ -4,9 +4,8 @@ import com.muscat.trade.domain.entity.Trade;
 import com.muscat.trade.domain.event.TradeSavedEvent;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Component;
-import org.springframework.transaction.event.TransactionPhase;
-import org.springframework.transaction.event.TransactionalEventListener;
 
 // 커밋된 체결을 trading.trade.completed 로 발행하고 발행 시각 저장(실패하면 시각이 빈 채로 남음)
 @Slf4j
@@ -17,7 +16,7 @@ public class TradeSavedEventListener {
   private final TradeEventProducer tradeEventProducer;
   private final TradePublishRecorder tradePublishRecorder;
 
-  @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+  @EventListener
   public void onTradeSaved(TradeSavedEvent event) {
     Trade trade = event.trade();
     try {
