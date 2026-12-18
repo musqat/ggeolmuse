@@ -6,6 +6,7 @@ import com.muscat.commonlib.dto.OHLCPriceDto;
 import feign.FeignException;
 import java.time.LocalDate;
 import java.util.Map;
+import org.jspecify.annotations.Nullable;
 
 /**
  * 주가 조회 + 시장 휴일(최대 N일) fallback 검색 단일화
@@ -15,7 +16,7 @@ public final class PriceLookup {
   /** 가격 fetcher: (symbol, dateStr) → OHLCPriceDto. client/wrapper의 getOHLCPrice 메서드 참조로 충족 */
   @FunctionalInterface
   public interface PriceFetcher {
-    OHLCPriceDto get(String symbol, String dateStr);
+    @Nullable OHLCPriceDto get(String symbol, String dateStr);
   }
 
   private PriceLookup() {}
@@ -73,7 +74,7 @@ public final class PriceLookup {
   /**
    * 인메모리 priceMap에서 maxDays 만큼 과거로 거슬러 첫 non-null을 반환
    */
-  public static OHLCPriceDto fromMap(Map<LocalDate, OHLCPriceDto> priceMap, LocalDate date, int maxDays) {
+  public static @Nullable OHLCPriceDto fromMap(Map<LocalDate, OHLCPriceDto> priceMap, LocalDate date, int maxDays) {
     LocalDate searchDate = date;
     for (int i = 0; i < maxDays; i++) {
       OHLCPriceDto p = priceMap.get(searchDate);
@@ -87,7 +88,7 @@ public final class PriceLookup {
 
   // date 부터 notAfter 까지(최대 maxDays) 앞으로 찾은 첫 available 시세(휴장일이면 다음 거래일), 없으면 null
   // 4xx 는 그 날짜 데이터가 없는 것이라 다음 날로, 그 밖의 실패는 예외 그대로
-  public static OHLCPriceDto nextAvailable(PriceFetcher fetcher, String symbol, LocalDate date,
+  public static @Nullable OHLCPriceDto nextAvailable(PriceFetcher fetcher, String symbol, LocalDate date,
                                            LocalDate notAfter, int maxDays) {
     LocalDate searchDate = date;
     for (int i = 0; i < maxDays && !searchDate.isAfter(notAfter); i++) {
@@ -105,7 +106,7 @@ public final class PriceLookup {
   }
 
   // 인메모리 priceMap 에서 date 부터 notAfter 까지(최대 maxDays) 앞으로 찾은 첫 시세, 없으면 null
-  public static OHLCPriceDto nextFromMap(Map<LocalDate, OHLCPriceDto> priceMap, LocalDate date,
+  public static @Nullable OHLCPriceDto nextFromMap(Map<LocalDate, OHLCPriceDto> priceMap, LocalDate date,
                                          LocalDate notAfter, int maxDays) {
     LocalDate searchDate = date;
     for (int i = 0; i < maxDays && !searchDate.isAfter(notAfter); i++) {

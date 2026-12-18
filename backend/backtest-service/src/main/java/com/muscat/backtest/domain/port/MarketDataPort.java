@@ -7,6 +7,7 @@ import com.muscat.commonlib.dto.StockPriceDto;
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.Map;
+import org.jspecify.annotations.Nullable;
 
 // 백테스트 시세 · 환율 · 배당 조회 포트
 public interface MarketDataPort {
@@ -15,20 +16,22 @@ public interface MarketDataPort {
   BigDecimal defaultFxRate();
 
   // 받은 날짜 일봉(없으면 null)
-  OHLCPriceDto getOHLCPrice(String symbol, String date);
+  @Nullable OHLCPriceDto getOHLCPrice(String symbol, String date);
 
   List<OHLCPriceDto> getOHLCPriceRange(String symbol, String startDate, String endDate);
 
-  StockPriceDto getCurrentPrice(String symbol);
+  // 현재가(못 받으면 null)
+  @Nullable StockPriceDto getCurrentPrice(String symbol);
 
   // 기간 배당 이력(못 받으면 null)
-  List<DividendDto> getDividendHistory(String symbol, String startDate, String endDate);
+  @Nullable List<DividendDto> getDividendHistory(String symbol, String startDate, String endDate);
 
   // 받은 날짜 환율(없으면 null)
-  FxRateDto getFxRate(String date);
+  @Nullable FxRateDto getFxRate(String date);
 
   // 날짜마다 환율(환율이 있는 날짜만)
   Map<String, BigDecimal> getBulkFxRates(List<String> dates);
 
-  FxRateDto getLatestFxRate();
+  // 저장된 가장 최근 환율(없으면 null)
+  @Nullable FxRateDto getLatestFxRate();
 }
