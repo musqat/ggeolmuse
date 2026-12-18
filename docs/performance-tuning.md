@@ -629,10 +629,13 @@ cloudflared 뿐이고 Cloudflare 가 이 헤더를 덮어써서 바깥에서 꾸
 로그에는 커넥션 대기 20초 초과(`Connection is not available`)가 331건, 서킷 · Feign 시간 초과는 0이었다. p95 가 커넥션 대기 한도(20초)
 근처에 모인다.
 
-**원인 추정.** 매수 · 매도는 커밋 뒤 리스너([TradeSavedEventListener](../backend/trade-service/src/main/java/com/muscat/trade/infra/kafka/TradeSavedEventListener.java))에서
-Kafka 를 브로커 확인까지 기다려 보내고, 발행 시각을 새 트랜잭션(`REQUIRES_NEW`)으로 적는다. 커밋 뒤 콜백이 끝날 때까지 원래 커넥션이
-반납되지 않으니 주문 하나가 커넥션 둘을 쓴다. 다섯 주문이 하나씩 쥐고 하나를 더 기다리면 풀 다섯이 서로를 기다리다 20초 뒤에야
-풀린다. 재현 테스트로 확인하기 전이다.
+**원인.** 고치기 전 매수 · 매도는 커밋 뒤 리스너([TradeSavedEventListener](../backend/trade-service/src/main/java/com/muscat/trade/infra/kafka/TradeSavedEventListener.java))에서
+Kafka 를 브로커 확인까지 기다려 보내고, 발행 시각을 새 트랜잭션(`REQUIRES_NEW`)으로 적었다. 커밋 뒤 콜백이 끝날 때까지 원래 커넥션이
+반납되지 않아 주문 하나가 커넥션 둘을 썼다. 다섯 주문이 하나씩 쥐고 하나를 더 기다리면 풀 다섯이 서로를 기다리다 20초 뒤에야
+풀렸다. 통합 테스트에서 체결 이벤트를 보내는 순간 주문의 커넥션이 아직 쥐여 있는 것을 확인했다.
+
+**고침.** 체결 알림을 트랜잭션이 끝나 커넥션을 돌려준 뒤에 내고, 발행 시각은 새 트랜잭션 하나로 적는다. 같은 테스트에서 발행 순간 쥔
+커넥션이 0 이 됐다. 배포 뒤 같은 조건으로 다시 잰 값은 아직 없다.
 
 **회복.** 무너진 뒤 대기 매수 · 정산 확인 없는 매도 · 못 보낸 체결(`trade.buys.pending` · `trade.sells.unsettled` · `trade.events.unpublished`)은
 모두 0으로 돌아왔다. 같은 계좌 동시 매도는 산 수량을 넘겨 팔지 않았고, 같은 키 매수는 매번 체결 한 줄이었다.
