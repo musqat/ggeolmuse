@@ -193,13 +193,18 @@ export function setup() {
   return { token, tradeDate, rate, loadAccounts, checkAccount, sameKey: uuidv4() };
 }
 
+// 0 ~ n-1 가운데 하나(요청 키와 같은 난수원)
+function randomIndex(n) {
+  return new Uint32Array(randomBytes(4))[0] % n;
+}
+
 function loadAccount(data) {
-  return data.loadAccounts[Math.floor(Math.random() * data.loadAccounts.length)];
+  return data.loadAccounts[randomIndex(data.loadAccounts.length)];
 }
 
 // 부하 계좌에 1주씩 사거나 팜(반반, 매도는 미리 산 몫에서)
 export function orders(data) {
-  const side = Math.random() < 0.5 ? 'buy' : 'sell';
+  const side = randomIndex(2) === 0 ? 'buy' : 'sell';
   const order = { accountId: String(loadAccount(data)), symbol: SYMBOL, quantity: 1, tradeDate: data.tradeDate, priceType: 'CLOSE' };
   const res = send('POST', `/api/trade/${side}`, data.token, order, side, uuidv4());
   classify(res, side === 'buy' ? durBuy : durSell);
