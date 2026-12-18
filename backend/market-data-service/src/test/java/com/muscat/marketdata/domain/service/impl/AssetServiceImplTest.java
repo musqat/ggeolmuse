@@ -3,7 +3,6 @@ package com.muscat.marketdata.domain.service.impl;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.BDDMockito.never;
@@ -18,6 +17,7 @@ import com.muscat.marketdata.datasource.common.MarketDataProvider.AssetInfoSourc
 import com.muscat.marketdata.datasource.common.MarketDataProvider.CandleSource;
 import com.muscat.marketdata.datasource.common.SymbolNotFoundException;
 import com.muscat.marketdata.domain.dto.AssetSummaryDto;
+import com.muscat.marketdata.domain.dto.admin.AssetListStatus;
 import com.muscat.marketdata.domain.entity.Asset;
 import com.muscat.marketdata.domain.entity.Candle;
 import com.muscat.marketdata.domain.port.AssetEventPort;
@@ -553,6 +553,32 @@ class AssetServiceImplTest {
       verify(assetRepository).findById(TEST_SYMBOL);
       verify(assetRepository, never()).save(any(Asset.class));
     }
+
+    @Test
+    @DisplayName("여러 종목을 되살리면 찾은 종목만 상장으로 돌리고 폐지일을 지워 그 수를 돌려준다")
+    void restoreAssets_FoundOnly() {
+      Asset gone = Asset.builder().symbol("PFF").name("iShares Preferred and Income Securities ETF").active(true).build();
+      gone.deactivate();
+      Asset delisted = Asset.builder().symbol("BLFS").name("BioLife Solutions Inc").active(true).build();
+      delisted.delist(LocalDate.of(2026, 1, 2));
+      given(assetRepository.findAllById(List.of("PFF", "BLFS", "NOPE"))).willReturn(List.of(gone, delisted));
+
+      int restored = assetService.restoreAssets(List.of("pff", "BLFS", "NOPE", "PFF", " "));
+
+      assertThat(restored).isEqualTo(2);
+      assertThat(gone.getActive()).isTrue();
+      assertThat(delisted.getActive()).isTrue();
+      assertThat(delisted.getDelistedDate()).isNull();
+      verify(assetRepository).saveAll(List.of(gone, delisted));
+    }
+
+    @Test
+    @DisplayName("되살릴 종목이 없으면 저장소를 부르지 않는다")
+    void restoreAssets_Empty() {
+      assertThat(assetService.restoreAssets(List.of())).isZero();
+      assertThat(assetService.restoreAssets(null)).isZero();
+      verify(assetRepository, never()).findAllById(any());
+    }
   }
 
   @Nested
@@ -560,24 +586,24 @@ class AssetServiceImplTest {
   class GetAllAssetSummariesTests {
 
     @Test
-    @DisplayName("활성 종목의 요약 정보를 페이징하여 조회한다")
+    @DisplayName("상장 탭 종목의 요약 정보를 페이징하여 조회한다")
     void getAllAssetSummaries_WithPaging_Success() {
       // given: 최신가/날짜는 asset에 비정규화되어 candle 조회 없이 DB 페이징
       Pageable pageable = org.springframework.data.domain.PageRequest.of(0, 10);
       Page<Asset> assetPage =
         new org.springframework.data.domain.PageImpl<>(List.of(testAsset), pageable, 1);
-      given(assetRepository.findSorted(any(Pageable.class), anyBoolean())).willReturn(assetPage);
+      given(assetRepository.findSorted(any(Pageable.class), any(AssetListStatus.class))).willReturn(assetPage);
 
       // when
       Page<AssetSummaryDto> result =
-        assetService.getAllAssetSummaries(pageable, true);
+        assetService.getAllAssetSummaries(pageable, AssetListStatus.LISTED);
 
       // then
       assertThat(result).isNotNull();
       assertThat(result.getContent()).hasSize(1);
       assertThat(result.getTotalElements()).isEqualTo(1);
 
-      verify(assetRepository).findSorted(any(Pageable.class), anyBoolean());
+      verify(assetRepository).findSorted(any(Pageable.class), any(AssetListStatus.class));
     }
   }
 
@@ -889,18 +915,18 @@ class AssetServiceImplTest {
     @Test
     @DisplayName("요약 정렬의 화면 필드 이름을 저장 필드 이름으로 바꿔 조회하고, 정렬이 없으면 그대로 넘긴다")
     void remapsSummarySort() {
-      given(assetRepository.findSorted(any(), anyBoolean())).willReturn(new PageImpl<>(List.of(testAsset)));
+      given(assetRepository.findSorted(any(), any(AssetListStatus.class))).willReturn(new PageImpl<>(List.of(testAsset)));
       Pageable byPrice = PageRequest.of(0, 20, Sort.by(Sort.Order.desc("currentPrice"), Sort.Order.asc("latestDataDate"),
         Sort.Order.asc("name")));
       Pageable unsorted = PageRequest.of(1, 5);
 
-      Page<AssetSummaryDto> page = assetService.getAllAssetSummaries(byPrice, true);
-      assetService.getAllAssetSummaries(unsorted, false);
+      Page<AssetSummaryDto> page = assetService.getAllAssetSummaries(byPrice, AssetListStatus.LISTED);
+      assetService.getAllAssetSummaries(unsorted, AssetListStatus.DELISTED);
 
       assertThat(page.getContent()).extracting(AssetSummaryDto::getSymbol).containsExactly(TEST_SYMBOL);
       verify(assetRepository).findSorted(PageRequest.of(0, 20,
-        Sort.by(Sort.Order.desc("latestClose"), Sort.Order.asc("latestDate"), Sort.Order.asc("name"))), true);
-      verify(assetRepository).findSorted(unsorted, false);
+        Sort.by(Sort.Order.desc("latestClose"), Sort.Order.asc("latestDate"), Sort.Order.asc("name"))), AssetListStatus.LISTED);
+      verify(assetRepository).findSorted(unsorted, AssetListStatus.DELISTED);
     }
 
     @Test

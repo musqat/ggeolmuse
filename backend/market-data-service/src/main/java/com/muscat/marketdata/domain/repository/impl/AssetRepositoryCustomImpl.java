@@ -1,5 +1,6 @@
 package com.muscat.marketdata.domain.repository.impl;
 
+import com.muscat.marketdata.domain.dto.admin.AssetListStatus;
 import com.muscat.marketdata.domain.entity.Asset;
 import com.muscat.marketdata.domain.entity.QAsset;
 import com.muscat.marketdata.domain.entity.QDividend;
@@ -150,7 +151,7 @@ public class AssetRepositoryCustomImpl implements AssetRepositoryCustom {
 
   // 파생 쿼리의 nullsLast 는 Criteria 가 처리하지 못해 QueryDSL 로 SQL 을 직접 만듦
   @Override
-  public Page<Asset> findSorted(Pageable pageable, boolean active) {
+  public Page<Asset> findSorted(Pageable pageable, AssetListStatus status) {
     List<OrderSpecifier<?>> orders = new ArrayList<>();
     for (Sort.Order order : pageable.getSort()) {
       ComparableExpressionBase<?> path = sortPath(order.getProperty());
@@ -163,7 +164,7 @@ public class AssetRepositoryCustomImpl implements AssetRepositoryCustom {
 
     List<Asset> content = queryFactory
       .selectFrom(asset)
-      .where(asset.active.eq(active))
+      .where(listed(status))
       .orderBy(orders.toArray(new OrderSpecifier[0]))
       .offset(pageable.getOffset())
       .limit(pageable.getPageSize())
@@ -172,10 +173,19 @@ public class AssetRepositoryCustomImpl implements AssetRepositoryCustom {
     Long total = queryFactory
       .select(asset.count())
       .from(asset)
-      .where(asset.active.eq(active))
+      .where(listed(status))
       .fetchOne();
 
     return new PageImpl<>(content, pageable, total != null ? total : 0L);
+  }
+
+  // 목록 탭의 조건(상장 = 활성, 상장폐지 = 폐지일 있는 비활성, 제외 = 폐지일 없는 비활성)
+  private BooleanExpression listed(AssetListStatus status) {
+    return switch (status) {
+      case LISTED -> asset.active.isTrue();
+      case DELISTED -> asset.active.isFalse().and(asset.delistedDate.isNotNull());
+      case EXCLUDED -> asset.active.isFalse().and(asset.delistedDate.isNull());
+    };
   }
 
   // 정렬 가능한 필드만(모르는 이름은 무시)

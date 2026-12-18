@@ -114,6 +114,16 @@ class AssetServiceCacheTest {
   }
 
   @Test
+  @DisplayName("여러 종목을 한 번에 되살리면 비운다")
+  void restoreManyEvicts() {
+    given(assetRepository.findAllById(List.of(SYMBOL))).willReturn(List.of(Asset.builder().symbol(SYMBOL).active(false).build()));
+
+    assetService.restoreAssets(List.of(SYMBOL));
+
+    assertThat(cached()).isFalse();
+  }
+
+  @Test
   @DisplayName("한 종목 가격을 다시 받으면 비운다")
   void updatePriceEvicts() {
     given(candleSource.fetchDailyAdjusted(eq(SYMBOL), any(), any())).willReturn(List.of(
