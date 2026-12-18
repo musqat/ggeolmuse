@@ -17,6 +17,7 @@ vi.mock('@services/adminApi', () => ({
     deleteAsset: vi.fn(),
     restoreAsset: vi.fn(),
     bulkDeleteAssets: vi.fn(),
+    bulkRestoreAssets: vi.fn(),
     updateAssetPrice: vi.fn(),
     updateAssetMarketCap: vi.fn(),
     updateAllPrices: vi.fn(),
@@ -62,7 +63,7 @@ describe('useAdminMarket 목록 불러오기', () => {
     await renderLoaded()
 
     expect(getAll).toHaveBeenCalledTimes(1)
-    expect(getAll).toHaveBeenCalledWith(0, 20, 'symbol', 'asc', true)
+    expect(getAll).toHaveBeenCalledWith(0, 20, 'symbol', 'asc', 'LISTED')
   })
 
   it('화면을 다시 열면 같은 조건의 목록은 받아 둔 것으로 그리고 다시 부르지 않는다', async () => {
@@ -82,7 +83,7 @@ describe('useAdminMarket 목록 불러오기', () => {
     act(() => result.current.handlePageSizeChange(50))
 
     await waitFor(() => expect(getAll).toHaveBeenCalledTimes(1))
-    expect(getAll).toHaveBeenCalledWith(0, 50, 'symbol', 'asc', true)
+    expect(getAll).toHaveBeenCalledWith(0, 50, 'symbol', 'asc', 'LISTED')
     expect(result.current.pageSize).toBe(50)
   })
 
@@ -93,7 +94,7 @@ describe('useAdminMarket 목록 불러오기', () => {
     act(() => result.current.handleSortChange('latestPrice', 'desc'))
 
     await waitFor(() => expect(getAll).toHaveBeenCalledTimes(1))
-    expect(getAll).toHaveBeenCalledWith(0, 20, 'latestPrice', 'desc', true)
+    expect(getAll).toHaveBeenCalledWith(0, 20, 'latestPrice', 'desc', 'LISTED')
   })
 
   it('받은 페이지 정보를 그대로 둔다', async () => {
@@ -113,18 +114,20 @@ describe('useAdminMarket 목록 불러오기', () => {
 
     act(() => result.current.handlePageChange(2))
 
-    await waitFor(() => expect(getAll).toHaveBeenCalledWith(2, 20, 'symbol', 'asc', true))
+    await waitFor(() => expect(getAll).toHaveBeenCalledWith(2, 20, 'symbol', 'asc', 'LISTED'))
     expect(result.current.selected.size).toBe(0)
   })
 
-  it('상장폐지 목록으로 바꾸면 active=false 로 첫 페이지를 받는다', async () => {
+  it('제외 탭으로 바꾸면 그 탭의 첫 페이지를 받고 고른 것을 비운다', async () => {
     const { result } = await renderLoaded()
     getAll.mockClear()
 
-    act(() => result.current.handleListActiveChange(false))
+    act(() => result.current.toggleOne('AAPL'))
+    act(() => result.current.handleListStatusChange('EXCLUDED'))
 
-    await waitFor(() => expect(getAll).toHaveBeenCalledWith(0, 20, 'symbol', 'asc', false))
-    expect(result.current.listActive).toBe(false)
+    await waitFor(() => expect(getAll).toHaveBeenCalledWith(0, 20, 'symbol', 'asc', 'EXCLUDED'))
+    expect(result.current.listStatus).toBe('EXCLUDED')
+    expect(result.current.selected.size).toBe(0)
   })
 
   it('목록을 못 받으면 오류 문구를 둔다', async () => {
@@ -311,6 +314,32 @@ describe('useAdminMarket 고르기 · 일괄 삭제', () => {
 
     expect(confirmSpy).not.toHaveBeenCalled()
     expect(api.bulkDeleteAssets).not.toHaveBeenCalled()
+  })
+
+  it('고른 종목을 한 번에 상장으로 되돌리고 서버 문구를 띄운 뒤 고른 것을 비운다', async () => {
+    api.bulkRestoreAssets.mockResolvedValue({ requested: 2, restored: 2, message: '2개 종목을 되살렸습니다.' })
+    const { result } = await renderLoaded()
+    act(() => result.current.toggleAll(['PFF', 'BRSP']))
+    getAll.mockClear()
+
+    await act(() => result.current.handleBulkRestore())
+
+    expect(api.bulkRestoreAssets).toHaveBeenCalledWith(['PFF', 'BRSP'])
+    expect(alertSpy).toHaveBeenCalledWith('2개 종목을 되살렸습니다.')
+    expect(result.current.selected.size).toBe(0)
+    await waitFor(() => expect(getAll).toHaveBeenCalled())
+  })
+
+  it('일괄 복구는 고른 것이 없거나 확인을 취소하면 부르지 않는다', async () => {
+    const { result } = await renderLoaded()
+
+    await act(() => result.current.handleBulkRestore())
+    confirmSpy.mockResolvedValue(false)
+    act(() => result.current.toggleOne('PFF'))
+    await act(() => result.current.handleBulkRestore())
+
+    expect(api.bulkRestoreAssets).not.toHaveBeenCalled()
+    expect(result.current.selected.size).toBe(1)
   })
 })
 
