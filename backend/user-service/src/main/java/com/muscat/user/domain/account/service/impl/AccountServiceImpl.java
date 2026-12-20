@@ -26,7 +26,6 @@ import com.muscat.user.domain.account.dto.response.ExchangeRateRangeDto;
 import com.muscat.user.domain.account.entity.Account;
 import com.muscat.user.domain.account.entity.AccountHistory;
 import com.muscat.user.domain.account.entity.DividendSettlement;
-import com.muscat.user.domain.account.port.AccountEventPort;
 import com.muscat.user.domain.account.port.MarketDataPort;
 import com.muscat.user.domain.account.repository.AccountHistoryRepository;
 import com.muscat.user.domain.account.repository.AccountRepository;
@@ -34,6 +33,7 @@ import com.muscat.user.domain.account.repository.DividendSettlementRepository;
 import com.muscat.user.domain.account.service.AccountHistoryService;
 import com.muscat.user.domain.account.service.AccountService;
 import com.muscat.user.domain.account.service.support.AccountCalculator;
+import com.muscat.user.domain.account.service.support.AccountDeletionPublisher;
 import com.muscat.user.domain.account.service.support.AccountLogger;
 import com.muscat.user.domain.account.service.support.IdempotencyGuard;
 import com.muscat.user.domain.user.entity.User;
@@ -72,7 +72,7 @@ public class AccountServiceImpl implements AccountService {
   private final AccountCalculator accountCalculator;
   private final AccountLogger accountLogger;
   private final MarketDataPort marketDataPort;
-  private final AccountEventPort accountEventPort;
+  private final AccountDeletionPublisher accountDeletionPublisher;
   private final DividendSettlementRepository dividendSettlementRepository;
   private final TransactionTemplate transactionTemplate;
   private final IdempotencyGuard idempotencyGuard;
@@ -145,32 +145,32 @@ public class AccountServiceImpl implements AccountService {
     return accountRepository.findByUserIdWithUser(userId);
   }
 
-  // 계좌 삭제
+  // 계좌 삭제(삭제 기록은 트랜잭션 안에서 남기고 이벤트는 커넥션을 돌려준 뒤 보냄)
   @Override
-  @Transactional
   public void deleteAccount(Long accountId, Long userId) {
-    Account account = accountRepository.findByIdAndUserIdWithLock(accountId, userId)
-      .orElseThrow(() -> new AccountException(AccountResponse.ACCOUNT_NOT_FOUND));
+    transactionTemplate.executeWithoutResult(status -> {
+      Account account = accountRepository.findByIdAndUserIdWithLock(accountId, userId)
+        .orElseThrow(() -> new AccountException(AccountResponse.ACCOUNT_NOT_FOUND));
 
-    // 잔액 확인 로직 제거 - 잔액이 있어도 삭제 가능
-    // 삭제 시 잔액 정보를 로그에 기록
-    log.info("계좌 삭제 요청: accountId={}, KRW잔액={}, USD잔액={}",
-      accountId, account.getBalanceKrw(), account.getBalanceUsd());
+      // 잔액이 있어도 지우고 잔액은 로그에 남김
+      log.info("계좌 삭제 요청: accountId={}, KRW잔액={}, USD잔액={}",
+        accountId, account.getBalanceKrw(), account.getBalanceUsd());
 
-    // 계좌 거래 내역 먼저 삭제 (외래 키 제약 조건 해결)
-    accountHistoryRepository.deleteByAccount(account);
-    log.debug("계좌 거래 내역 삭제 완료: accountId={}", accountId);
+      // 계좌 거래 내역 먼저 삭제 (외래 키 제약 조건 해결)
+      accountHistoryRepository.deleteByAccount(account);
+      log.debug("계좌 거래 내역 삭제 완료: accountId={}", accountId);
 
-    // Kafka 이벤트 발행: 계좌 삭제 (trade-service에서 거래 내역/보유 자산 삭제)
-    String deletionReason = String.format("사용자 요청 (KRW: %s, USD: %s)",
-      account.getBalanceKrw(), account.getBalanceUsd());
-    accountEventPort.publishAccountDeleted(account, deletionReason);
+      // trade 가 그 계좌의 체결 · 보유를 지우게 삭제 기록(계좌 행이 사라지기 전 값)
+      String deletionReason = String.format("사용자 요청 (KRW: %s, USD: %s)",
+        account.getBalanceKrw(), account.getBalanceUsd());
+      accountDeletionPublisher.record(account, deletionReason);
 
-    // 계좌 삭제
-    accountRepository.delete(account);
+      accountRepository.delete(account);
 
-    log.info("계좌 삭제 완료: 사용자={}, 계좌ID={}, 계좌번호={}",
-      userId, accountId, account.getAccountNumber());
+      log.info("계좌 삭제 완료: 사용자={}, 계좌ID={}, 계좌번호={}",
+        userId, accountId, account.getAccountNumber());
+    });
+    accountDeletionPublisher.publish(accountId);
   }
 
   // 계좌 잔액 조회 (현재 환율 기준 총 자산 포함)

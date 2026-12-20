@@ -30,7 +30,7 @@ import com.muscat.user.domain.account.dto.response.BalanceResponseDto;
 import com.muscat.user.domain.account.dto.response.ExchangeCalculationResult;
 import com.muscat.user.domain.account.entity.Account;
 import com.muscat.user.domain.account.entity.AccountHistory;
-import com.muscat.user.domain.account.port.AccountEventPort;
+import com.muscat.user.domain.account.service.support.AccountDeletionPublisher;
 import com.muscat.user.domain.account.port.MarketDataPort;
 import com.muscat.user.domain.account.repository.AccountHistoryRepository;
 import com.muscat.user.domain.account.repository.AccountRepository;
@@ -90,7 +90,7 @@ class AccountServiceImplTest {
   private MarketDataPort marketDataPort;
 
   @Mock
-  private AccountEventPort accountEventPort;
+  private AccountDeletionPublisher accountDeletionPublisher;
 
   @Mock
   private com.muscat.user.domain.account.repository.DividendSettlementRepository dividendSettlementRepository;
@@ -544,6 +544,12 @@ class AccountServiceImplTest {
       // then
       verify(accountHistoryRepository).deleteByAccount(emptyAccount);
       verify(accountRepository).delete(emptyAccount);
+      // 삭제 기록은 트랜잭션 안에서, 이벤트는 트랜잭션이 끝난 뒤(커넥션을 돌려준 뒤) 보냄
+      org.mockito.InOrder order = org.mockito.Mockito.inOrder(accountDeletionPublisher, accountRepository, transactionTemplate);
+      order.verify(accountDeletionPublisher).record(org.mockito.ArgumentMatchers.eq(emptyAccount), org.mockito.ArgumentMatchers.anyString());
+      order.verify(accountRepository).delete(emptyAccount);
+      order.verify(accountDeletionPublisher).publish(accountId);
+      verify(transactionTemplate).executeWithoutResult(org.mockito.ArgumentMatchers.any());
     }
 
     @Test
@@ -1144,7 +1150,7 @@ class AccountServiceImplTest {
 
       verify(accountLogger).logInsufficientBalance(accountId, "KRW", amount, new BigDecimal("1000000"));
       assertThat(testAccount.getBalanceKrw()).isEqualByComparingTo("1000000");
-      verifyNoInteractions(accountHistoryService, accountEventPort);
+      verifyNoInteractions(accountHistoryService, accountDeletionPublisher);
     }
 
     @Test
@@ -1209,7 +1215,7 @@ class AccountServiceImplTest {
         .hasMessage(AccountResponse.INVALID_TRANSACTION_TYPE.getMessage());
 
       assertThat(testAccount.getBalanceUsd()).isEqualByComparingTo("100");
-      verifyNoInteractions(accountHistoryRepository, accountEventPort);
+      verifyNoInteractions(accountHistoryRepository, accountDeletionPublisher);
     }
 
     @Test
