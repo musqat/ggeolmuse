@@ -1,4 +1,5 @@
 import React from 'react';
+import { priceDomain } from './shared/priceDomain';
 import { useQuery } from '@tanstack/react-query';
 import { Line, ReferenceDot, YAxis, Tooltip } from 'recharts';
 import { closeOf, fetchSymbolPrices } from './shared/prices';
@@ -76,11 +77,7 @@ export const CompareSymbolsChart: React.FC<SymbolComparisonChartProps> = ({ symb
         }
       }
       const chartData = [...byDate.values()].sort((a, b) => a.date.localeCompare(b.date));
-      const margin = (max - min) * 0.05;
-      const priceDomain: [number, number] = chartData.length
-        ? [Math.floor(min - margin), Math.ceil(max + margin)]
-        : DEFAULT_PRICE_DOMAIN;
-      return { chartData, priceDomain };
+      return { chartData, priceDomain: chartData.length && max >= min ? priceDomain([min, max]) : DEFAULT_PRICE_DOMAIN };
     },
   });
 

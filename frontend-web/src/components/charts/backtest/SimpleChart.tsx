@@ -1,4 +1,5 @@
 import React, { useMemo } from "react";
+import { priceDomain } from './shared/priceDomain';
 import { useQuery } from "@tanstack/react-query";
 import { Line, YAxis, Tooltip, ReferenceDot } from "recharts";
 import { closeOf, fetchSymbolPrices } from './shared/prices';
@@ -113,12 +114,7 @@ export const SimpleChart: React.FC<SimpleBacktestChartProps> = ({
     [chartData, dividendReinvestDates, chartStart],
   );
 
-  // Y축 범위(고점 · 저점에서 ±50)
-  const priceRange = useMemo(() => {
-    if (chartData.length === 0) return [0, 100];
-    const prices = chartData.map((d) => d.price);
-    return [Math.max(0, Math.min(...prices) - 50), Math.max(...prices) + 50];
-  }, [chartData]);
+  const priceRange = useMemo(() => priceDomain(chartData.map((d) => d.price)), [chartData]);
 
   // 안내도 기간 단추 아래에(시세 없는 기간을 골라도 다른 기간으로 돌아감)
   if (loading || chartData.length === 0) {

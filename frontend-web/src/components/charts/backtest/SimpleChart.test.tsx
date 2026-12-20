@@ -96,7 +96,7 @@ describe('SimpleChart 차트', () => {
       { x: '2026-03-03', y: 102, fill: '#10b981' },
       { x: '2026-03-04', y: 101, fill: '#10b981' },
     ])
-    expect(price.yDomains).toEqual([[50, 155]])
+    expect(price.yDomains).toEqual([[99, 106]])
     expect(stockApi.getExchangeRatesBulk).not.toHaveBeenCalled()
   })
 })

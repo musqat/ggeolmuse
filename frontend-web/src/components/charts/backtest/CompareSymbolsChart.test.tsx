@@ -60,7 +60,7 @@ describe('CompareSymbolsChart 차트', () => {
       { x: '2026-03-03', y: 90, fill: '#fbbf24' },
       { x: '2026-03-04', y: 110, fill: '#fbbf24' },
     ])
-    expect(price.yDomains).toEqual([[74, 426]])
+    expect(price.yDomains).toEqual([[58, 442]])
   })
 
   it('툴팁은 주가를 천 단위 쉼표 · 달러 소수 둘째 자리로 보여준다', async () => {

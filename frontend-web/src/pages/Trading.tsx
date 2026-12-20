@@ -263,7 +263,7 @@ const Trading: React.FC = () => {
 
             <button
               onClick={handleSubmitOrder}
-              disabled={order.submitting || !selectedStock || !quantity || !selectedAccountId || (priceType === 'limit' && !limitPrice)}
+              disabled={order.submitting || !selectedStock || !(Number(quantity) > 0) || !selectedAccountId || !order.priced}
               className={`w-full py-3 px-4 rounded-md font-medium transition-colors ${
                 orderType === 'buy'
                   ? SOLID_BUTTON.buy

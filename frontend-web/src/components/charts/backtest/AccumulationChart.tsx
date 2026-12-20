@@ -1,4 +1,5 @@
 import React, { useMemo } from "react";
+import { priceDomain } from './shared/priceDomain';
 import { useQuery } from "@tanstack/react-query";
 import { Line, YAxis, Tooltip } from "recharts";
 import { closeOf, fetchSymbolPrices } from './shared/prices';
@@ -98,12 +99,7 @@ export const AccumulationChart: React.FC<StrategyBacktestChartProps> = ({
 
   const xAxis = dateAxis(chartData.map((d) => d.date));
 
-  // Y축 범위(±50 여유)
-  const priceRange = useMemo(() => {
-    if (chartData.length === 0) return [0, 100];
-    const prices = chartData.map((d) => d.stockPrice);
-    return [Math.max(0, Math.min(...prices) - 50), Math.max(...prices) + 50];
-  }, [chartData]);
+  const priceRange = useMemo(() => priceDomain(chartData.map((d) => d.stockPrice)), [chartData]);
 
   const purchasePoints = useMemo(() => chartData.filter((d) => d.isPurchase), [chartData]);
   const dividendReinvestPoints = useMemo(() => chartData.filter((d) => d.isDividendReinvest), [chartData]);
