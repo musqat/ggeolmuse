@@ -215,7 +215,7 @@ func planRestore(dumps []string) ([]string, error) {
 	return dbs, nil
 }
 
-// runRestore 는 덤프를 차례로 복원해 테이블마다 행 수를 대조하고 종료 코드(0 같음 · 1 불일치나 실패 · 2 덤프 목록 오류)
+// runRestore 는 덤프를 차례로 복원해 테이블마다 행 수를 대조하고 종료 코드(0 같음 · 1 불일치 · 테이블 0개 · 실패 · 2 덤프 목록 오류)
 func runRestore(ctx context.Context, s scratch, dumps []string, w io.Writer) int {
 	dbs, err := planRestore(dumps)
 	if err != nil {
@@ -257,6 +257,11 @@ func runRestore(ctx context.Context, s scratch, dumps []string, w io.Writer) int
 		rows, mismatched := compareCounts(fromDump, fromDB)
 		var dbRows int64
 		fmt.Fprintf(w, "%s → %s · 복원 %.1f초\n", filepath.Base(strings.ReplaceAll(dump, `\`, "/")), db, took.Seconds())
+		if len(rows) == 0 {
+			fmt.Fprintln(w, "  FAIL  덤프 · 복원 모두 테이블 0개")
+			failed++
+			continue
+		}
 		for _, r := range rows {
 			if r.mismatch() {
 				fmt.Fprintf(w, "  FAIL  %s  덤프 %s · 복원 %s\n", r.table, countText(r.dump), countText(r.restored))

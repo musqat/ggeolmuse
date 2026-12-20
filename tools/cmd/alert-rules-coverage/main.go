@@ -108,5 +108,8 @@ func problems(rulesYAML []byte, testsYAMLs ...[]byte) ([]string, int, error) {
 			}
 		}
 	}
+	if alerts == 0 {
+		return nil, 0, fmt.Errorf("규칙 파일에 알림 0개(렌더 결과 확인)")
+	}
 	return found, alerts, nil
 }

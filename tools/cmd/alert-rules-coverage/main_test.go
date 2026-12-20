@@ -80,6 +80,18 @@ func TestProblems(t *testing.T) {
 	}
 }
 
+// 렌더가 비었거나 기록 규칙만 있으면 통과가 아님
+func TestProblemsNoAlerts(t *testing.T) {
+	for name, rulesYAML := range map[string]string{
+		"규칙 없음":  "groups: []\n",
+		"기록 규칙만": "groups:\n  - rules:\n      - record: slo:errors:ratio_rate5m\n        expr: vector(0)\n",
+	} {
+		if _, _, err := problems([]byte(rulesYAML), []byte(tests)); err == nil {
+			t.Errorf("%s: 알림 0개인데 오류 없음", name)
+		}
+	}
+}
+
 func TestProblemsAcrossTestFiles(t *testing.T) {
 	serviceDown, tradeBuys, _ := strings.Cut(tests, "      - eval_time: 5m\n        alertname: TradeBuysPending")
 	second := "tests:\n  - interval: 1m\n    alert_rule_test:\n      - eval_time: 5m\n        alertname: TradeBuysPending" + tradeBuys

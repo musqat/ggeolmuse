@@ -20,10 +20,20 @@ func deny(types string) string {
 	return doc + "---\n"
 }
 
-// app 하나를 고르는 Egress 정책(목적지 · 포트는 YAML 흐름 표기)
+// app 하나를 고르는 Egress 정책(목적지 · 포트는 YAML 흐름 표기, 트레이스를 보내는 Tempo 규칙 포함)
 func egress(app, to, ports string) string {
+	return egressRules(app, "  - to: "+to+"\n    ports: "+ports+"\n"+tempoRule("[{protocol: TCP, port: 4317}, {protocol: TCP, port: 4318}]"))
+}
+
+// app 하나를 고르는 Egress 정책(규칙 줄을 그대로)
+func egressRules(app, rules string) string {
 	return "apiVersion: networking.k8s.io/v1\nkind: NetworkPolicy\nmetadata:\n  name: egress-" + app + "\nspec:\n  podSelector:\n    matchLabels: {app: " + app +
-		"}\n  policyTypes: [Egress]\n  egress:\n  - to: " + to + "\n    ports: " + ports + "\n---\n"
+		"}\n  policyTypes: [Egress]\n  egress:\n" + rules + "---\n"
+}
+
+// monitoring 네임스페이스로 나가는 규칙 줄
+func tempoRule(ports string) string {
+	return "  - to: [{namespaceSelector: {matchLabels: {name: monitoring}}}]\n    ports: " + ports + "\n"
 }
 
 // Deployment(파드 라벨 · 컨테이너 · initContainer 는 YAML 흐름 표기)
@@ -191,6 +201,18 @@ func TestEgress(t *testing.T) {
 			ingress + egress("user-service", "[{podSelector: {}}, {namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: kube-system}}}]", "[]") +
 				egress("user-service", outside, "[{port: 587}, {port: 5432}]"),
 			0, "ok    user-service 밖으로 [587 5432]"},
+		{"Tempo 로 나가는 규칙 없음: 실패",
+			ingress + egressRules("user-service", "  - to: "+outside+"\n    ports: [{port: 587}, {port: 5432}]\n"), 1,
+			"FAIL  user-service · 트레이스를 보내는 monitoring 4318 막힘"},
+		{"Tempo 로 gRPC 포트만: 실패",
+			ingress + egressRules("user-service", "  - to: "+outside+"\n    ports: [{port: 587}, {port: 5432}]\n"+tempoRule("[{port: 4317}]")), 1,
+			"FAIL  user-service · 트레이스를 보내는 monitoring 4318 막힘"},
+		{"Tempo 로 UDP 4318 만: 실패",
+			ingress + egressRules("user-service", "  - to: "+outside+"\n    ports: [{port: 587}, {port: 5432}]\n"+tempoRule("[{protocol: UDP, port: 4318}]")), 1,
+			"FAIL  user-service · 트레이스를 보내는 monitoring 4318 막힘"},
+		{"Tempo 로 포트 구간: 통과",
+			ingress + egressRules("user-service", "  - to: "+outside+"\n    ports: [{port: 587}, {port: 5432}]\n"+tempoRule("[{port: 4300, endPort: 4400}]")), 0,
+			"ok    user-service 밖으로 [587 5432]"},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {

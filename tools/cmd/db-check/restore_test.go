@@ -192,6 +192,13 @@ func TestRunRestore(t *testing.T) {
 			"FAIL  ggeolmuse_trade 복원 실패: pg_restore: error: could not execute query\n",
 			"합계 · 덤프 2 · 테이블 1 · 행 3 · 불일치 테이블 0 · 복원 실패 1",
 		}},
+		{"테이블 없는 덤프(빈 DB · 엉뚱한 DB)", &fakeScratch{
+			dump: map[string]string{trade: "public.trades 42\n", user: ""},
+			db:   map[string]string{"ggeolmuse_trade": "public.trades 42\n", "ggeolmuse_user": ""},
+		}, 1, []string{
+			"  FAIL  덤프 · 복원 모두 테이블 0개\n",
+			"합계 · 덤프 2 · 테이블 1 · 행 42 · 불일치 테이블 0 · 복원 실패 1",
+		}},
 	}
 	for _, c := range cases {
 		var out strings.Builder
