@@ -78,8 +78,9 @@ public class KafkaProducerConfig {
     return new KafkaTemplate<>(userDeletedEventProducerFactory());
   }
 
+  // 큰 본문(메일 · 계좌 삭제)은 압축, 브로커를 못 찾으면 5초 안에 실패
   private Map<String, Object> gzipProps() {
-    Map<String, Object> props = KafkaFactories.producerProps(kafkaConnection);
+    Map<String, Object> props = fastFailProps();
     props.put(ProducerConfig.COMPRESSION_TYPE_CONFIG, "gzip");
     return props;
   }
