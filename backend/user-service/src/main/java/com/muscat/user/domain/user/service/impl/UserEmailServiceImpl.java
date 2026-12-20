@@ -161,12 +161,21 @@ public class UserEmailServiceImpl implements UserEmailService {
       throw new UserException(UserResponse.PASSWORD_RESET_FAILED);
     }
 
-    // DB 해시를 바꾸고 재설정 링크를 다 지움
-    transactionTemplate.executeWithoutResult(status -> {
-      user.changePassword(passwordEncoder.encode(newPassword));
-      userRepository.save(user);
-      passwordResetTokenRepository.deleteByUser(user);
-    });
+    // DB 해시를 바꾸고 재설정 링크를 다 지움(실패하면 링크를 다시 열어 같은 링크로 다시 시도)
+    try {
+      transactionTemplate.executeWithoutResult(status -> {
+        user.changePassword(passwordEncoder.encode(newPassword));
+        userRepository.save(user);
+        passwordResetTokenRepository.deleteByUser(user);
+      });
+    } catch (RuntimeException e) {
+      log.error("DB 비밀번호 저장 실패, 재설정 링크를 다시 엶: {}", user.getEmail(), e);
+      transactionTemplate.executeWithoutResult(status -> {
+        resetToken.reopen();
+        passwordResetTokenRepository.save(resetToken);
+      });
+      throw new UserException(UserResponse.PASSWORD_RESET_FAILED);
+    }
     logoutSessionsQuietly(user.getKeycloakId());
 
     log.info("비밀번호 재설정 완료: {}", user.getEmail());

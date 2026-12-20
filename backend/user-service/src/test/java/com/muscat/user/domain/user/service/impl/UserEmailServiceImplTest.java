@@ -512,6 +512,20 @@ class UserEmailServiceImplTest {
     }
 
     @Test
+    @DisplayName("Keycloak 은 바뀌었는데 DB 저장이 실패하면 재설정 링크를 다시 열어 다시 시도할 수 있다")
+    void resetPassword_DbFailsAfterKeycloak_ReopensToken() {
+      PasswordResetToken resetToken = validResetToken("reset-token");
+      given(passwordResetTokenRepository.findByTokenWithUserForUpdate(Hashes.sha256Hex("reset-token"))).willReturn(Optional.of(resetToken));
+      given(passwordEncoder.encode("N3w-pass!")).willReturn("encoded-new");
+      given(userRepository.save(testUser)).willThrow(new org.springframework.dao.DataAccessResourceFailureException("db down"));
+
+      assertThatThrownBy(() -> userEmailService.resetPassword("reset-token", "N3w-pass!"))
+        .isInstanceOf(UserException.class)
+        .hasMessage(UserResponse.PASSWORD_RESET_FAILED.getMessage());
+      assertThat(resetToken.isValid(LocalDateTime.now())).isTrue();
+    }
+
+    @Test
     @DisplayName("Keycloak 을 부르기 전에 토큰을 잠가 사용함으로 저장한다(같은 링크로 동시에 와도 하나만 바꿈)")
     void resetPassword_MarksTokenUsedBeforeKeycloak() {
       PasswordResetToken resetToken = validResetToken("reset-token");
