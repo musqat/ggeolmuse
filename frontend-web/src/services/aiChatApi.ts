@@ -54,6 +54,8 @@ export interface RecommendResponse {
   options?: Record<string, number>;
   // 말했지만 이 모드에 칸이 없어 뺀 전략 칸(이름은 options 와 같음)
   dropped?: Record<string, number>;
+  // 조건부 매수의 조건 방향(DROP 떨어질 때 · RISE 오를 때, 말에 없으면 null)
+  direction?: 'DROP' | 'RISE' | null;
   rejected: string | null;
   remaining: number;
 }

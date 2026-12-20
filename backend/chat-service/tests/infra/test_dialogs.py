@@ -11,7 +11,7 @@ async def test_create_then_load_round_trips_fields(fake_redis):
     store = RedisDialogStore(fake_redis, ttl_seconds=TTL)
     dialog = await store.create("u1", ("TSLA",))
     changed = replace(dialog, mode="DCA", start=date(2020, 1, 1), end=None, amount=1_000_000.0,
-                      note="배당주 고르기는 없어요", beyond="OTHER", options=(("stopLossRate", 0.1),), calls=2,
+                      note="배당주 고르기는 없어요", beyond="OTHER", options=(("stopLossRate", 0.1),), direction="RISE", calls=2,
                       last_ask="어떤 종목으로 해 볼까요? (예: 애플, AAPL)")
     await store.save(changed)
 
@@ -39,6 +39,17 @@ async def test_saved_before_options_loads_empty(fake_redis):
     await fake_redis.set(key, json.dumps(old))
 
     assert (await store.load("u1", dialog.id)).options == ()
+
+
+async def test_saved_before_direction_loads_without_it(fake_redis):
+    store = RedisDialogStore(fake_redis, ttl_seconds=TTL)
+    dialog = await store.create("u1", ())
+    key = f"aichat:rec:u1:{dialog.id}"
+    old = json.loads(await fake_redis.get(key))
+    del old["direction"]
+    await fake_redis.set(key, json.dumps(old))
+
+    assert (await store.load("u1", dialog.id)).direction is None
 
 
 async def test_other_user_cannot_load(fake_redis):

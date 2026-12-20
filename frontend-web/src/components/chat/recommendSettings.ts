@@ -54,7 +54,8 @@ const requestOf = (mode: BacktestHistoryMode, rec: RecommendResponse) => {
     return { ...base, allocation: 'WEIGHT', totalAmount: amount, assets };
   }
   if (mode === 'SYMBOL_COMPARISON') return { ...base, symbols: rec.symbols, investmentAmount: amount };
-  return { ...base, symbol: rec.symbols[0], [AMOUNT_KEYS[mode] ?? 'investmentAmount']: amount, ...rec.options };
+  const direction = mode === 'CONDITIONAL_PURCHASE' ? rec.direction ?? undefined : undefined;
+  return { ...base, symbol: rec.symbols[0], [AMOUNT_KEYS[mode] ?? 'investmentAmount']: amount, ...rec.options, direction };
 };
 
 // 빈 글 · 빈 목록 칸을 빼서 화면 기본값이 남게(목록 안은 그대로)
@@ -126,9 +127,9 @@ export const describeRecommendation = (rec: RecommendResponse): string[] => {
   ];
   const { dropPercentage, ...rest } = rec.options ?? {};
   if (rec.mode === 'CONDITIONAL_PURCHASE') {
-    const word = CONDITIONAL.direction === 'DROP' ? '떨어질' : '오를';
+    const word = (rec.direction ?? CONDITIONAL.direction) === 'DROP' ? '떨어질' : '오를';
     lines.push(dropPercentage
-      ? `조건: ${percentText(dropPercentage)} 떨어질 때마다`
+      ? `조건: ${percentText(dropPercentage)} ${word} 때마다`
       : `조건: ${CONDITIONAL.percent}% ${word} 때마다${DEFAULT_MARK}`);
   }
   lines.push(...optionTexts(rest).map(([label, value]) => `${label}: ${value}`));
