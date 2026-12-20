@@ -1162,7 +1162,7 @@ class PortfolioEngineTest {
     }
 
     @Test
-    @DisplayName("납부일이 배당락일이면 양도세를 먼저 내고(모자라면 판매 방식대로 팔고) 배당락일 배당은 납부 뒤에 받는다")
+    @DisplayName("납부일이 배당락일이면 양도세를 먼저 내고(모자라면 판매 방식대로 팔고) 배당은 그날 아침 보유 수로 받는다")
     void taxBeforeDividendOnDueDate() {
       dividends("AAA", dividend("AAA", DUE, "3"));
 
@@ -1177,8 +1177,8 @@ class PortfolioEngineTest {
       assertThat(dueTrades(sold)).containsExactly(tuple("BBB", TradeReason.TAX_SALE, "-100"),
         tuple("AAA", TradeReason.TAX_SALE, "-1.846"), tuple(null, TradeReason.TAX_PAYMENT, "0"));
       paidInFull(sold);
-      // AAA 는 판 뒤 남은 98.154주로 배당
-      assertThat(sold.dividends()).extracting(paid -> plain(paid.amountUsd())).containsExactly("294.46");
+      // AAA 는 납부용으로 판 1.846주까지 아침 보유 100주로 배당
+      assertThat(sold.dividends()).extracting(paid -> plain(paid.amountUsd())).containsExactly("300");
     }
 
     @Test

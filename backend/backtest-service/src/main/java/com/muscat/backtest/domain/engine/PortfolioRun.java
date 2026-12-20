@@ -90,8 +90,9 @@ final class PortfolioRun {
       }
     });
     Map<Line, BigDecimal> soldAtOpen = sellAtOpen(date);
+    Map<Line, BigDecimal> morning = morningShares(soldAtOpen);
     payDueTax(date, fx);
-    receiveDividends(date, Boolean.TRUE.equals(request.getReinvestDividends()), soldAtOpen);
+    receiveDividends(date, Boolean.TRUE.equals(request.getReinvestDividends()), morning, soldAtOpen.keySet());
     lines.forEach(line -> fill(line, date, true));
     lines.forEach(line -> sellOrFollow(line, date));
     for (Line line : lines) {
@@ -149,10 +150,17 @@ final class PortfolioRun {
     }
   }
 
-  // 배당락일이 당일까지 온 배당을 전날까지 든 주식(시가에 판 줄은 판 주식)으로 받아 세후 달러를 현금에, 재투자면 당일 종목 종가로 삼(시가에 판 줄은 빼고)
-  void receiveDividends(LocalDate date, boolean reinvest, Map<Line, BigDecimal> soldAtOpen) {
+  // 줄마다 당일 매도 전 보유 수(시가에 판 줄은 판 주식)
+  private Map<Line, BigDecimal> morningShares(Map<Line, BigDecimal> soldAtOpen) {
+    Map<Line, BigDecimal> morning = new HashMap<>();
+    lines.forEach(line -> morning.put(line, soldAtOpen.getOrDefault(line, line.holding.shares())));
+    return morning;
+  }
+
+  // 배당락일이 당일까지 온 배당을 전날까지 든 주식(당일 매도 전 보유 수, 없으면 지금 보유 수)으로 받아 세후 달러를 현금에, 재투자면 당일 종목 종가로 삼(시가에 판 줄은 빼고)
+  void receiveDividends(LocalDate date, boolean reinvest, Map<Line, BigDecimal> morning, Set<Line> soldAtOpen) {
     for (Line line : lines) {
-      BigDecimal held = soldAtOpen.getOrDefault(line, line.holding.shares());
+      BigDecimal held = morning.getOrDefault(line, line.holding.shares());
       while (line.nextDividend < line.dividends.size()
         && !line.dividends.get(line.nextDividend).getExDate().isAfter(date)) {
         DividendPayment payment = line.dividends.get(line.nextDividend++);
@@ -169,7 +177,7 @@ final class PortfolioRun {
         dividends.add(new Dividend(line.symbol, exDate, afterTax, fx));
         ledger.receiveDividend(afterTax);
         OHLCPriceDto candle = line.candles.get(date);
-        if (reinvest && candle != null && !soldAtOpen.containsKey(line)) {
+        if (reinvest && candle != null && !soldAtOpen.contains(line)) {
           reinvest(line, exDate, candle, afterTax);
         }
       }
