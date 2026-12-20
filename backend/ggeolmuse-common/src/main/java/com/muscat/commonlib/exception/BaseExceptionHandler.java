@@ -2,6 +2,7 @@ package com.muscat.commonlib.exception;
 
 import com.muscat.commonlib.enums.ErrorType;
 import com.muscat.commonlib.util.ProblemDetailUtils;
+import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.ConstraintViolation;
 import jakarta.validation.ConstraintViolationException;
@@ -17,6 +18,8 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.web.ErrorResponse;
+import org.springframework.web.ErrorResponseException;
 import org.springframework.web.HttpMediaTypeNotSupportedException;
 import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
@@ -199,6 +202,27 @@ public class BaseExceptionHandler {
       builder.allow(ex.getSupportedHttpMethods().toArray(HttpMethod[]::new));
     }
     return builder.body(problem);
+  }
+
+  // Spring 이 상태를 정해 둔 요청 오류(없는 주소 404 · 받을 수 없는 응답 형식 406 · 빠진 헤더 400 등, 5xx 는 500 응답으로)
+  @ExceptionHandler({ServletException.class, ErrorResponseException.class})
+  public ResponseEntity<ProblemDetail> handleSpringRequestError(Exception ex, HttpServletRequest request) {
+    HttpStatus status = ex instanceof ErrorResponse error ? HttpStatus.resolve(error.getStatusCode().value()) : null;
+    if (status == null || !status.is4xxClientError()) {
+      return systemError(ex, request);
+    }
+    log.warn("[REQUEST ERROR] {} {}", status.value(), ex.getClass().getSimpleName());
+
+    CommonResponse code = status == HttpStatus.NOT_FOUND ? CommonResponse.RESOURCE_NOT_FOUND : CommonResponse.REQUEST_REJECTED;
+    ProblemDetail problem = ProblemDetailUtils.createProblem(
+      status,
+      code.getMessage(),
+      code.name(),
+      request.getRequestURI(),
+      status.getReasonPhrase(),
+      Map.of("errorType", errorTypeOf(status).name())
+    );
+    return ResponseEntity.status(status).body(problem);
   }
 
   // 예상하지 못한 예외의 500 응답(예외 내용은 로그에만)

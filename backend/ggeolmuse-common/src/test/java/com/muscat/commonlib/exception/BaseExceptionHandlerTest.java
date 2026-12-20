@@ -33,13 +33,17 @@ import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.validation.BeanPropertyBindingResult;
 import org.springframework.validation.FieldError;
 import org.springframework.validation.ObjectError;
+import org.springframework.web.HttpMediaTypeNotAcceptableException;
 import org.springframework.web.HttpMediaTypeNotSupportedException;
 import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.MissingPathVariableException;
+import org.springframework.web.bind.MissingRequestHeaderException;
 import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.method.annotation.ExceptionHandlerMethodResolver;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 @DisplayName("BaseExceptionHandler 서비스 예외 응답")
 @ExtendWith(OutputCaptureExtension.class)
@@ -151,15 +155,19 @@ class BaseExceptionHandlerTest {
     ExceptionHandlerMethodResolver resolver = new ExceptionHandlerMethodResolver(CatchAllHandler.class);
     MethodParameter parameter = bodyParameter();
 
-    Map<Exception, String> expected = Map.of(
-      new MissingServletRequestParameterException("startDate", "LocalDate"), "handleMissingParameterException",
-      new MethodArgumentTypeMismatchException("abc", Long.class, "accountId", parameter, null), "handleTypeMismatch",
-      new HttpMessageNotReadableException("JSON parse error", new MockHttpInputMessage(new byte[0])), "handleNotReadable",
-      new HttpMediaTypeNotSupportedException(MediaType.TEXT_PLAIN, List.of(MediaType.APPLICATION_JSON)), "handleUnsupportedMediaType",
-      new HttpRequestMethodNotSupportedException("PATCH", List.of("GET", "POST")), "handleMethodNotSupported",
-      sortPropertyMissing(), "handleSortProperty",
-      invalid(new FieldError("requestDto", "quantity", "수량은 0보다 커야 합니다")), "handleValidationException",
-      new IllegalStateException("원인"), "handleGeneralException"
+    Map<Exception, String> expected = Map.ofEntries(
+      Map.entry(new MissingServletRequestParameterException("startDate", "LocalDate"), "handleMissingParameterException"),
+      Map.entry(new MethodArgumentTypeMismatchException("abc", Long.class, "accountId", parameter, null), "handleTypeMismatch"),
+      Map.entry(new HttpMessageNotReadableException("JSON parse error", new MockHttpInputMessage(new byte[0])), "handleNotReadable"),
+      Map.entry(new HttpMediaTypeNotSupportedException(MediaType.TEXT_PLAIN, List.of(MediaType.APPLICATION_JSON)),
+        "handleUnsupportedMediaType"),
+      Map.entry(new HttpRequestMethodNotSupportedException("PATCH", List.of("GET", "POST")), "handleMethodNotSupported"),
+      Map.entry(sortPropertyMissing(), "handleSortProperty"),
+      Map.entry(invalid(new FieldError("requestDto", "quantity", "수량은 0보다 커야 합니다")), "handleValidationException"),
+      Map.entry(new NoResourceFoundException(HttpMethod.GET, "/wp-admin", "wp-admin"), "handleSpringRequestError"),
+      Map.entry(new HttpMediaTypeNotAcceptableException(List.of(MediaType.APPLICATION_JSON)), "handleSpringRequestError"),
+      Map.entry(new MissingRequestHeaderException("Idempotency-Key", parameter), "handleSpringRequestError"),
+      Map.entry(new IllegalStateException("원인"), "handleGeneralException")
     );
 
     expected.forEach((exception, method) ->
@@ -305,6 +313,44 @@ class BaseExceptionHandlerTest {
     assertThat(method.getHeaders().getAllow()).containsExactlyInAnyOrder(HttpMethod.GET, HttpMethod.POST);
     assertThat(method.getBody()).isNotNull();
     assertThat(method.getBody().getProperties()).containsEntry("errorCode", "METHOD_NOT_ALLOWED");
+  }
+
+  @Test
+  @DisplayName("없는 주소는 서비스의 500 처리기가 있어도 404 RESOURCE_NOT_FOUND 이고 받은 경로는 detail 에 싣지 않는다")
+  void noResource_NotFound() {
+    ResponseEntity<ProblemDetail> response = new CatchAllHandler().handleSpringRequestError(
+      new NoResourceFoundException(HttpMethod.GET, "/wp-admin", "wp-admin"), request);
+
+    assertThat(response.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
+    assertThat(response.getBody()).isNotNull();
+    assertThat(response.getBody().getDetail()).isEqualTo("요청한 주소가 없습니다").doesNotContain("wp-admin");
+    assertThat(response.getBody().getTitle()).isEqualTo("Not Found");
+    assertThat(response.getBody().getProperties())
+      .containsEntry("errorCode", "RESOURCE_NOT_FOUND")
+      .containsEntry("errorType", "NOT_FOUND");
+  }
+
+  @Test
+  @DisplayName("Spring 이 4xx 로 정한 요청 오류는 그 상태로 REQUEST_REJECTED 이고, 5xx 로 정한 것은 500 처리로 넘긴다")
+  void springRequestErrors_KeepTheirStatus() throws Exception {
+    CatchAllHandler catchAll = new CatchAllHandler();
+
+    ResponseEntity<ProblemDetail> notAcceptable = catchAll.handleSpringRequestError(
+      new HttpMediaTypeNotAcceptableException(List.of(MediaType.APPLICATION_JSON)), request);
+    ResponseEntity<ProblemDetail> missingHeader = catchAll.handleSpringRequestError(
+      new MissingRequestHeaderException("Idempotency-Key", bodyParameter()), request);
+    ResponseEntity<ProblemDetail> missingPathVariable = catchAll.handleSpringRequestError(
+      new MissingPathVariableException("accountId", bodyParameter()), request);
+
+    assertThat(notAcceptable.getStatusCode()).isEqualTo(HttpStatus.NOT_ACCEPTABLE);
+    assertThat(notAcceptable.getBody()).isNotNull();
+    assertThat(notAcceptable.getBody().getProperties())
+      .containsEntry("errorCode", "REQUEST_REJECTED")
+      .containsEntry("errorType", "BUSINESS");
+    assertThat(missingHeader.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+    assertThat(missingPathVariable.getStatusCode()).isEqualTo(HttpStatus.INTERNAL_SERVER_ERROR);
+    assertThat(missingPathVariable.getBody()).isNotNull();
+    assertThat(missingPathVariable.getBody().getProperties()).containsEntry("errorCode", "INTERNAL_SERVER_ERROR");
   }
 
   @Test
