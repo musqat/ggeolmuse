@@ -1,6 +1,6 @@
 // netpol-check 는 NetworkPolicy 에 네임스페이스 기본 거부가 있는지, 포트를 선언한 워크로드마다 여는 허용 정책이 있는지,
 // 게이트웨이에서 business 서비스의 containerPort 로 오는 트래픽을 여는지, business 서비스끼리는 호출 쌍만 열리는지,
-// business 서비스가 클러스터 밖으로 표의 포트만 여는지 대조한다
+// business 서비스가 클러스터 밖으로 표의 포트만 열고 Tempo 로 트레이스를 보낼 수 있는지 대조한다
 package main
 
 import (

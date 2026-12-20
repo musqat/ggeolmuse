@@ -354,6 +354,38 @@ func TestTerraformPlanRunsWeeklyForDrift(t *testing.T) {
 	}
 }
 
+// 시크릿이 없으면 PR(포크 포함)은 건너뛰고, 주 1회 drift 실행은 감시가 꺼지지 않게 실패
+func TestTerraformPlanFailsScheduledRunWithoutSecrets(t *testing.T) {
+	script := stepRun(t, workflow(t, "terraform-plan.yml"), "plan", "시크릿 확인")
+	for _, c := range []struct {
+		event, role string
+		ok          bool
+		ready       bool
+	}{
+		{"pull_request", "", true, false},
+		{"schedule", "", false, false},
+		{"schedule", "arn:aws:iam::000000000000:role/plan", true, true},
+	} {
+		output := filepath.Join(t.TempDir(), "output")
+		cmd := exec.Command("bash", "--noprofile", "--norc", "-e", "-o", "pipefail", "-c", script)
+		cmd.Env = append(os.Environ(), "GITHUB_EVENT_NAME="+c.event, "GITHUB_OUTPUT="+output, "ROLE_ARN="+c.role, "TFVARS="+c.role)
+		out, err := cmd.CombinedOutput()
+		if (err == nil) != c.ok {
+			t.Errorf("%s · 역할 %q: 성공 %t, 기대 %t\n%s", c.event, c.role, err == nil, c.ok, out)
+		}
+		got, _ := os.ReadFile(output)
+		if strings.Contains(string(got), "ready=true") != c.ready {
+			t.Errorf("%s · 역할 %q: 출력 %q, ready 기대 %t", c.event, c.role, got, c.ready)
+		}
+	}
+}
+
+// plan 요약은 output 만 바뀐 plan 도 "No changes" 로 적지 않음
+func TestTerraformPlanSummaryListsOutputChanges(t *testing.T) {
+	script := stepRun(t, workflow(t, "terraform-plan.yml"), "plan", "요약")
+	mustContain(t, "terraform-plan.yml 요약", script, ".resource_changes[]?", ".output_changes // {}")
+}
+
 // 서비스 이미지 빌드(CI · 릴리스)는 받기가 한 번 실패해도 같은 빌드를 한 번 더 함
 func TestServiceImageBuildsRetryOnce(t *testing.T) {
 	for _, c := range []struct{ file, job string }{{"ci.yml", "build-services"}, {"release.yml", "build"}} {

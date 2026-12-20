@@ -29,13 +29,16 @@ jobs:
       ROLE_ARN: ${{ secrets.TERRAFORM_PLAN_ROLE_ARN }}
       TFVARS: ${{ secrets.TERRAFORM_TFVARS }}
     steps:
-      # 역할 · 변수 시크릿이 없으면(포크 PR 포함) 나머지 단계를 건너뜀
+      # 역할 · 변수 시크릿이 없으면 PR(포크 포함)은 나머지 단계를 건너뛰고 주 1회 실행은 실패
       - name: 시크릿 확인
         id: secrets
         working-directory: .
         run: |
           if [ -n "$ROLE_ARN" ] && [ -n "$TFVARS" ]; then
             echo "ready=true" >> "$GITHUB_OUTPUT"
+          elif [ "$GITHUB_EVENT_NAME" = schedule ]; then
+            echo "::error::TERRAFORM_PLAN_ROLE_ARN · TERRAFORM_TFVARS 시크릿이 없어 drift 를 못 봄"
+            exit 1
           else
             echo "::notice::TERRAFORM_PLAN_ROLE_ARN · TERRAFORM_TFVARS 시크릿이 없어 plan 을 건너뜀"
           fi
@@ -71,7 +74,7 @@ jobs:
           [ "$code" -ne 1 ] || exit 1
           echo "changes=$([ "$code" -eq 2 ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
 
-      # 공개 로그라 값은 빼고 동작 · 주소만 잡 요약에
+      # 공개 로그라 값은 빼고 리소스 · output 의 동작 · 주소만 잡 요약에
       - name: 요약
         if: steps.secrets.outputs.ready == 'true'
         run: |
@@ -80,10 +83,13 @@ jobs:
             echo "### terraform plan"
             echo
             jq -r '
-              [.resource_changes[]
+              [.resource_changes[]?
                 | select(.change.actions != ["no-op"] or .change.importing != null)
                 | ((if .change.importing != null then "import " else "" end) + (.change.actions | join("+"))) as $a
                 | "- `\($a)` \(.address)"]
+              + [.output_changes // {} | to_entries[]
+                | select(.value.actions != ["no-op"])
+                | "- `\(.value.actions | join("+"))` output.\(.key)"]
               | if length == 0 then "No changes. Your infrastructure matches the configuration." else .[] end' plan.json
           } >> "$GITHUB_STEP_SUMMARY"
           rm -f plan.json tfplan terraform.tfvars
