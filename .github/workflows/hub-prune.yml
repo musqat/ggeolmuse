@@ -14,6 +14,11 @@ on:
 permissions:
   contents: read
 
+# 파이프로 넘긴 도구가 실패하면 단계도 실패(pipefail)
+defaults:
+  run:
+    shell: bash
+
 jobs:
   prune:
     if: github.ref == 'refs/heads/master'

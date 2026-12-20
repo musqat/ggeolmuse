@@ -371,6 +371,7 @@ jobs:
       - name: 렌더 차이
         if: github.event_name == 'pull_request'
         working-directory: tools
+        shell: bash
         env:
           BASE: ${{ github.event.pull_request.base.sha }}
         run: |
@@ -530,6 +531,7 @@ jobs:
 
       # 운영 값으로 렌더한 PrometheusRule spec 을 규칙 파일로 꺼내 문법 검사 · 단위 테스트 · 알림별 대응 문서 주소 · 울리는 테스트 확인
       - name: promtool 알림 규칙 검사
+        shell: bash
         run: |
           promtool() { docker run --rm --network none -v "$PWD:/w" -w /w --entrypoint promtool prom/prometheus:v3.1.0 "$@"; }
           rules() {
@@ -892,6 +894,7 @@ jobs:
 
       # E2E 를 마친 서비스의 /actuator/prometheus 에 운영 알림 식이 읽는 지표 이름 · 레이블이 있는지(tools/cmd/app-metrics)
       - name: 알림 식의 앱 지표 확인
+        shell: bash
         run: |
           mkdir -p app-metrics
           for c in config-server gateway-server user-service trade-service market-data-service backtest-service; do
