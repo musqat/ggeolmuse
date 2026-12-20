@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 
@@ -15,8 +16,8 @@ import (
 )
 
 var (
-	// 레이블 조건이 붙은 지표 선택자
-	selector = regexp.MustCompile(`([a-zA-Z_:][a-zA-Z0-9_:]*)\{([^}]*)\}`)
+	// 레이블 조건이나 범위가 붙은 지표 선택자
+	selector = regexp.MustCompile(`([a-zA-Z_:][a-zA-Z0-9_:]*)(?:\{([^}]*)\}|\[)`)
 	matcher  = regexp.MustCompile(`([a-zA-Z_][a-zA-Z0-9_]*)\s*(=~|!~|!=|=)\s*"([^"]*)"`)
 	// 출력 한 줄의 레이블 이름(값 안의 쉼표 · 따옴표 포함)
 	outputLabel = regexp.MustCompile(`([a-zA-Z_][a-zA-Z0-9_]*)="(?:[^"\\]|\\.)*"`)
@@ -24,6 +25,9 @@ var (
 
 // 대상 상태라 앱 출력에 없는 지표
 var targetMetrics = map[string]bool{"up": true}
+
+// 앱이 아니라 쿠버네티스 · 노드 쪽이 내는 지표 이름 앞부분
+var infraPrefixes = []string{"kube_", "container_", "node_"}
 
 // 수집 쪽이 붙이는 레이블
 var targetLabels = map[string]bool{"job": true, "instance": true}
@@ -84,9 +88,12 @@ func problems(rulesYAML []byte, outputs map[string]string) ([]string, int, error
 		return nil, 0, fmt.Errorf("규칙 파일: %w", err)
 	}
 	byJob := map[string]map[string]map[string]bool{}
+	var allJobs []string
 	for job, body := range outputs {
 		byJob[job] = families(body)
+		allJobs = append(allJobs, job)
 	}
+	sort.Strings(allJobs)
 	var found []string
 	checked := 0
 	for _, g := range rf.Groups {
@@ -97,10 +104,13 @@ func problems(rulesYAML []byte, outputs map[string]string) ([]string, int, error
 			}
 			for _, m := range selector.FindAllStringSubmatch(r.Expr, -1) {
 				metric := m[1]
-				if targetMetrics[metric] {
+				if !appMetric(metric) {
 					continue
 				}
 				jobs, labels := parseMatchers(m[2])
+				if len(jobs) == 0 {
+					jobs = allJobs
+				}
 				var scraped []string
 				for _, j := range jobs {
 					if _, ok := byJob[j]; ok {
@@ -115,7 +125,18 @@ func problems(rulesYAML []byte, outputs map[string]string) ([]string, int, error
 			}
 		}
 	}
+	if checked == 0 {
+		return nil, 0, fmt.Errorf("대조한 앱 지표 선택자 0개(렌더 결과 · 출력 폴더의 job 이름 확인)")
+	}
 	return found, checked, nil
+}
+
+// 앱 출력에서 찾을 지표인지(대상 상태 · 기록 규칙 이름 · 쿠버네티스 지표가 아님)
+func appMetric(name string) bool {
+	if targetMetrics[name] || strings.Contains(name, ":") {
+		return false
+	}
+	return !slices.ContainsFunc(infraPrefixes, func(p string) bool { return strings.HasPrefix(name, p) })
 }
 
 // 지표가 출력에 있는 job 하나라도 있고, 그 job 들 가운데 하나에 레이블마다 있는지

@@ -29,6 +29,9 @@ var chatPaths = []string{"backend/chat-service/", "tools/cmd/chat-coverage/", "b
 var noE2E = []string{"docs/", "infra/k8s/", "infra/terraform/", "infra/cloudflare/", ".github/", "tools/",
 	".gitleaksignore", ".trivyignore", ".gitignore", ".git-blame-ignore-revs"}
 
+// 바뀌면 E2E 잡의 앱 지표 대조를 돌림(운영 알림 규칙 · 대조 명령)
+var appMetricPaths = []string{"infra/k8s/charts/ggeolmuse/templates/monitoring/prometheusrule.yaml", "tools/cmd/app-metrics/"}
+
 // 바뀌면 PR 에서 kind 3노드에 앱 차트를 올려 봄(kind 가 쓰는 차트 · 스크립트 · 부품 · 버전 · 그 워크플로)
 var kindPaths = []string{"infra/k8s/charts/", "infra/k8s/kind/", "infra/k8s/addons/", "infra/k8s/bootstrap/addons.sh",
 	"infra/k8s/versions.env", ".github/workflows/kind.yml"}
@@ -76,7 +79,9 @@ func pick(push bool, files []string) changes {
 	}
 	c.frontend = all || slices.ContainsFunc(files, func(f string) bool { return strings.HasPrefix(f, "frontend-web/") })
 	c.chat = all || slices.ContainsFunc(files, func(f string) bool { return under(f, chatPaths) })
-	c.e2e = all || slices.ContainsFunc(files, func(f string) bool { return !under(f, noE2E) && !strings.HasSuffix(f, ".md") })
+	c.e2e = all || slices.ContainsFunc(files, func(f string) bool {
+		return under(f, appMetricPaths) || !under(f, noE2E) && !strings.HasSuffix(f, ".md")
+	})
 	return c
 }
 
