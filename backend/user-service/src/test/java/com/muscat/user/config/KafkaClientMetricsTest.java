@@ -7,6 +7,7 @@ import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.List;
+import org.apache.kafka.clients.producer.ProducerConfig;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.context.annotation.Bean;
@@ -39,6 +40,20 @@ class KafkaClientMetricsTest {
 
     assertThat(factories).isNotEmpty().allSatisfy(factory ->
       assertThat(factory.getListeners()).hasAtLeastOneElementOfType(MicrometerProducerListener.class));
+  }
+
+  @Test
+  @DisplayName("프로듀서마다 브로커를 못 찾으면 5초 안에 실패한다(요청 스레드 · DB 커넥션을 60초 쥐지 않음)")
+  void everyProducerFailsFastWithoutBroker() throws Exception {
+    List<ProducerFactory<?, ?>> factories = new ArrayList<>();
+    for (Object bean : beans(producerConfig())) {
+      if (bean instanceof ProducerFactory<?, ?> factory) {
+        factories.add(factory);
+      }
+    }
+
+    assertThat(factories).isNotEmpty().allSatisfy(factory ->
+      assertThat(factory.getConfigurationProperties()).containsEntry(ProducerConfig.MAX_BLOCK_MS_CONFIG, 5000));
   }
 
   @Test

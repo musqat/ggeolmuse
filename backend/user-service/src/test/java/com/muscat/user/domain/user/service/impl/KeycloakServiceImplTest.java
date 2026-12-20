@@ -240,6 +240,24 @@ class KeycloakServiceImplTest {
     }
 
     @Test
+    @DisplayName("생성 응답을 못 받으면 Keycloak 에 만들어졌을 수 있는 계정을 찾아 지우고 생성 실패다")
+    void createUser_NoResponse_DeletesHalfCreatedUser() {
+      expectAdminToken();
+      keycloak.expect(once(), requestTo(USERS_URL)).andExpect(method(HttpMethod.POST))
+        .andRespond(withException(new IOException("read timed out")));
+      expectAdminToken();
+      keycloak.expect(once(), requestTo(USERS_URL + "?username=test%40example.com&exact=true"))
+        .andRespond(withSuccess("[{\"id\":\"" + TEST_KEYCLOAK_ID + "\"}]", MediaType.APPLICATION_JSON));
+      expectAdminToken();
+      keycloak.expect(once(), requestTo(USER_URL)).andExpect(method(HttpMethod.DELETE)).andRespond(withStatus(HttpStatus.NO_CONTENT));
+
+      assertThatThrownBy(() -> keycloakService.createUser(TEST_EMAIL, TEST_PASSWORD))
+        .isInstanceOf(KeycloakException.class)
+        .hasMessage(KeycloakResponse.USER_CREATE_FAILED.getMessage());
+      keycloak.verify();
+    }
+
+    @Test
     @DisplayName("Location 헤더가 없거나 ID 를 못 꺼내면 생성 실패다")
     void createUser_BadLocationHeader_ThrowsException() {
       expectAdminToken();
@@ -271,6 +289,9 @@ class KeycloakServiceImplTest {
       keycloak.expect(once(), requestTo(USERS_URL)).andRespond(withStatus(HttpStatus.CONFLICT));
       expectAdminToken();
       keycloak.expect(once(), requestTo(USERS_URL)).andRespond(withException(new IOException("connection reset")));
+      expectAdminToken();
+      keycloak.expect(once(), requestTo(USERS_URL + "?username=test%40example.com&exact=true"))
+        .andRespond(withSuccess("[]", MediaType.APPLICATION_JSON));
 
       assertThatThrownBy(() -> keycloakService.createUser(TEST_EMAIL, TEST_PASSWORD))
         .isInstanceOf(KeycloakException.class)
@@ -374,15 +395,25 @@ class KeycloakServiceImplTest {
     }
 
     @Test
-    @DisplayName("Keycloak 이 거절하거나 연결이 끊기면 TOKEN_REFRESH_FAILED")
+    @DisplayName("Keycloak 이 refresh token 을 거절하면 TOKEN_REFRESH_FAILED(다시 로그인)")
     void refreshToken_Rejected_Throws() {
       keycloak.expect(once(), requestTo(TOKEN_URL)).andRespond(withStatus(HttpStatus.BAD_REQUEST));
+
+      assertThatThrownBy(() -> keycloakService.refreshToken("expired"))
+        .isInstanceOf(KeycloakException.class)
+        .hasMessage(KeycloakResponse.TOKEN_REFRESH_FAILED.getMessage());
+    }
+
+    @Test
+    @DisplayName("Keycloak 연결이 끊기거나 5xx 면 API_ERROR(세션은 그대로 두고 다시 시도)")
+    void refreshToken_KeycloakDown_ApiError() {
       keycloak.expect(once(), requestTo(TOKEN_URL)).andRespond(withException(new IOException("connection reset")));
+      keycloak.expect(once(), requestTo(TOKEN_URL)).andRespond(withStatus(HttpStatus.SERVICE_UNAVAILABLE));
 
       for (int i = 0; i < 2; i++) {
-        assertThatThrownBy(() -> keycloakService.refreshToken("expired"))
+        assertThatThrownBy(() -> keycloakService.refreshToken("old-refresh"))
           .isInstanceOf(KeycloakException.class)
-          .hasMessage(KeycloakResponse.TOKEN_REFRESH_FAILED.getMessage());
+          .hasMessage(KeycloakResponse.API_ERROR.getMessage());
       }
     }
 

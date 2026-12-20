@@ -3,6 +3,7 @@ package com.muscat.user.domain.user.service.impl;
 import com.muscat.user.common.enums.response.KeycloakResponse;
 import com.muscat.user.common.enums.response.UserResponse;
 import com.muscat.user.common.exception.KeycloakException;
+import com.muscat.user.common.exception.UniqueViolations;
 import com.muscat.user.common.exception.UserException;
 import com.muscat.user.common.validation.NicknameRule;
 import com.muscat.user.domain.account.entity.Account;
@@ -23,10 +24,12 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
+import java.util.Locale;
 import java.util.Objects;
 import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -55,9 +58,14 @@ public class UserServiceImpl implements UserService {
   // 비밀번호 없는 사용자(구글)의 탈퇴 허용 로그인 시간(훔친 access token 만으로는 탈퇴 불가)
   private static final Duration REAUTH_WINDOW = Duration.ofMinutes(5);
 
+  // 닉네임 유일 제약 이름
+  private static final String NICKNAME_UNIQUE = "uk_users_nickname";
+
   @Override
-  public User registerUser(String email, String password, String nickname) {
-    if (userRepository.existsByEmail(email)) {
+  public User registerUser(String rawEmail, String password, String nickname) {
+    // 대소문자 · 앞뒤 공백만 다른 이메일은 같은 사용자
+    String email = rawEmail.strip().toLowerCase(Locale.ROOT);
+    if (userRepository.existsByEmailIgnoreCase(email)) {
       log.warn("회원가입 실패 - 이미 존재하는 이메일: {}", email);
       throw new UserException(UserResponse.EMAIL_ALREADY_EXISTS);
     }
@@ -95,6 +103,9 @@ public class UserServiceImpl implements UserService {
     } catch (RuntimeException e) {
       log.error("DB 저장 중 오류: {}", e.getMessage(), e);
       deleteKeycloakUserQuietly(keycloakId);
+      if (e instanceof DataIntegrityViolationException violation && UniqueViolations.of(violation, NICKNAME_UNIQUE)) {
+        throw new UserException(UserResponse.NICKNAME_ALREADY_EXISTS);
+      }
       throw new UserException(UserResponse.INTERNAL_SERVER_ERROR);
     }
   }
@@ -123,7 +134,7 @@ public class UserServiceImpl implements UserService {
   @Transactional
   public User createUserFromKeycloak(String keycloakId, String email, String nickname, boolean emailVerified) {
     // 이미 DB 에 있는지 확인
-    if (userRepository.existsByEmail(email)) {
+    if (userRepository.existsByEmailIgnoreCase(email)) {
       log.warn("Keycloak 동기화 실패 - 이미 존재하는 이메일: {}", email);
       throw new UserException(UserResponse.EMAIL_ALREADY_EXISTS);
     }
@@ -159,7 +170,7 @@ public class UserServiceImpl implements UserService {
     User user = found.get();
     if (email != null && !email.isBlank() && !email.equalsIgnoreCase(user.getEmail())) {
       // 그 email 을 다른 사용자가 쓰면 바꾸지 않음
-      if (userRepository.existsByEmail(email)) {
+      if (userRepository.existsByEmailIgnoreCase(email)) {
         log.warn("email 을 맞추지 못함 - 다른 사용자가 사용 중: keycloakId={}", keycloakId);
       } else {
         user.changeEmail(email);
@@ -252,6 +263,15 @@ public class UserServiceImpl implements UserService {
     }
 
     User updatedUser = userRepository.save(user);
+    // 확인과 저장 사이에 같은 닉네임이 먼저 들어오면 유일 제약이 막음
+    try {
+      userRepository.flush();
+    } catch (DataIntegrityViolationException e) {
+      if (UniqueViolations.of(e, NICKNAME_UNIQUE)) {
+        throw new UserException(UserResponse.NICKNAME_ALREADY_EXISTS);
+      }
+      throw e;
+    }
     log.debug("프로필 수정 완료: keycloakId={}", keycloakId);
 
     return updatedUser;

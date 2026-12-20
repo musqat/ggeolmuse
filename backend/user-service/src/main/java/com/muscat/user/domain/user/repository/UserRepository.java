@@ -11,11 +11,11 @@ import org.springframework.stereotype.Repository;
 @Repository
 public interface UserRepository extends JpaRepository<User, Long>, UserRepositoryCustom {
 
-  // 이메일로 사용자 조회
-  Optional<User> findByEmail(String email);
+  // 이메일로 사용자 조회(대소문자 무시)
+  Optional<User> findByEmailIgnoreCase(String email);
 
-  // 이메일 중복 확인
-  boolean existsByEmail(String email);
+  // 이메일 중복 확인(대소문자 무시)
+  boolean existsByEmailIgnoreCase(String email);
 
   // Keycloak ID로 사용자 조회
   Optional<User> findByKeycloakId(String keycloakId);

@@ -168,6 +168,7 @@ public class KeycloakServiceImpl implements KeycloakService {
       throw new KeycloakException(KeycloakResponse.USER_ALREADY_EXISTS);
     } catch (RestClientException e) {
       log.error("Keycloak 사용자 생성 호출 오류: {} | {}", email, e.getMessage());
+      deleteHalfCreatedQuietly(email);
       throw new KeycloakException(KeycloakResponse.USER_CREATE_FAILED);
     }
 
@@ -282,6 +283,19 @@ public class KeycloakServiceImpl implements KeycloakService {
       log.error("Keycloak 사용자 삭제 중 예상치 못한 오류: {} | Keycloak ID: {} | URL: {}",
         e.getMessage(), keycloakId, keycloakProperties.getAuthServerUrl(), e);
       throw new KeycloakException(KeycloakResponse.USER_DELETE_FAILED);
+    }
+  }
+
+  // 생성 응답을 못 받았을 때 Keycloak 에 생겼을 수 있는 계정 지우기(못 찾거나 못 지우면 로그만)
+  private void deleteHalfCreatedQuietly(String email) {
+    try {
+      String keycloakId = findUserIdByUsername(email);
+      if (keycloakId != null) {
+        deleteUser(keycloakId);
+        log.warn("응답 없이 만들어진 Keycloak 사용자를 지움: {}", email);
+      }
+    } catch (KeycloakException e) {
+      log.error("응답 없이 만들어졌을 수 있는 Keycloak 사용자를 못 지움: {}", email, e);
     }
   }
 
@@ -411,7 +425,7 @@ public class KeycloakServiceImpl implements KeycloakService {
       throw new KeycloakException(KeycloakResponse.TOKEN_REFRESH_FAILED);
     } catch (Exception e) {
       log.error("Keycloak 토큰 갱신 중 예상치 못한 오류: {}", e.getMessage(), e);
-      throw new KeycloakException(KeycloakResponse.TOKEN_REFRESH_FAILED);
+      throw new KeycloakException(KeycloakResponse.API_ERROR);
     }
   }
 

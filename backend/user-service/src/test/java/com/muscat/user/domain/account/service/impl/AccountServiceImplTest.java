@@ -30,12 +30,12 @@ import com.muscat.user.domain.account.dto.response.BalanceResponseDto;
 import com.muscat.user.domain.account.dto.response.ExchangeCalculationResult;
 import com.muscat.user.domain.account.entity.Account;
 import com.muscat.user.domain.account.entity.AccountHistory;
-import com.muscat.user.domain.account.port.AccountEventPort;
 import com.muscat.user.domain.account.port.MarketDataPort;
 import com.muscat.user.domain.account.repository.AccountHistoryRepository;
 import com.muscat.user.domain.account.repository.AccountRepository;
 import com.muscat.user.domain.account.service.AccountHistoryService;
 import com.muscat.user.domain.account.service.support.AccountCalculator;
+import com.muscat.user.domain.account.service.support.AccountDeletionPublisher;
 import com.muscat.user.domain.account.service.support.AccountLogger;
 import com.muscat.user.domain.account.service.support.IdempotencyGuard;
 import com.muscat.user.domain.user.entity.User;
@@ -90,7 +90,7 @@ class AccountServiceImplTest {
   private MarketDataPort marketDataPort;
 
   @Mock
-  private AccountEventPort accountEventPort;
+  private AccountDeletionPublisher accountDeletionPublisher;
 
   @Mock
   private com.muscat.user.domain.account.repository.DividendSettlementRepository dividendSettlementRepository;
@@ -144,6 +144,24 @@ class AccountServiceImplTest {
   @Nested
   @DisplayName("계좌 생성 테스트")
   class CreateAccountTests {
+
+    @Test
+    @DisplayName("같은 이름 확인을 지나 동시에 저장돼 유일 제약에 걸려도 중복 계좌명으로 답한다")
+    void createAccount_NameRace_Duplicate() {
+      CreateAccountRequestDto request = new CreateAccountRequestDto();
+      request.setAccountName("신규계좌");
+      request.setCommissionRate(new BigDecimal("0.001"));
+      given(userRepository.findById(userId)).willReturn(Optional.of(testUser));
+      given(accountRepository.existsByUserIdAndAccountName(userId, "신규계좌")).willReturn(false);
+      given(accountRepository.save(any(Account.class))).willAnswer(invocation -> invocation.getArgument(0));
+      org.mockito.BDDMockito.willThrow(new org.springframework.dao.DataIntegrityViolationException("dup",
+          new org.hibernate.exception.ConstraintViolationException("dup", new java.sql.SQLException("dup", "23505"), "ux_account_user_name")))
+        .given(accountRepository).flush();
+
+      assertThatThrownBy(() -> accountService.createAccount(userId, request))
+        .isInstanceOf(AccountException.class)
+        .hasFieldOrPropertyWithValue("errorCode", "DUPLICATE_ACCOUNT_NAME");
+    }
 
     @Test
     @DisplayName("정상적으로 계좌가 생성된다")
@@ -526,6 +544,12 @@ class AccountServiceImplTest {
       // then
       verify(accountHistoryRepository).deleteByAccount(emptyAccount);
       verify(accountRepository).delete(emptyAccount);
+      // 삭제 기록은 트랜잭션 안에서, 이벤트는 트랜잭션이 끝난 뒤(커넥션을 돌려준 뒤) 보냄
+      org.mockito.InOrder order = org.mockito.Mockito.inOrder(accountDeletionPublisher, accountRepository, transactionTemplate);
+      order.verify(accountDeletionPublisher).record(org.mockito.ArgumentMatchers.eq(emptyAccount), org.mockito.ArgumentMatchers.anyString());
+      order.verify(accountRepository).delete(emptyAccount);
+      order.verify(accountDeletionPublisher).publish(accountId);
+      verify(transactionTemplate).executeWithoutResult(org.mockito.ArgumentMatchers.any());
     }
 
     @Test
@@ -1126,7 +1150,7 @@ class AccountServiceImplTest {
 
       verify(accountLogger).logInsufficientBalance(accountId, "KRW", amount, new BigDecimal("1000000"));
       assertThat(testAccount.getBalanceKrw()).isEqualByComparingTo("1000000");
-      verifyNoInteractions(accountHistoryService, accountEventPort);
+      verifyNoInteractions(accountHistoryService, accountDeletionPublisher);
     }
 
     @Test
@@ -1191,7 +1215,7 @@ class AccountServiceImplTest {
         .hasMessage(AccountResponse.INVALID_TRANSACTION_TYPE.getMessage());
 
       assertThat(testAccount.getBalanceUsd()).isEqualByComparingTo("100");
-      verifyNoInteractions(accountHistoryRepository, accountEventPort);
+      verifyNoInteractions(accountHistoryRepository, accountDeletionPublisher);
     }
 
     @Test

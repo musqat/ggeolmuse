@@ -117,7 +117,7 @@ class AuthServiceImplTest {
     @DisplayName("Keycloak 이 비밀번호를 받아 주면 access · refresh token 을 그대로 돌려주고 DB 해시는 보지 않는다")
     void login_Success() {
       ReflectionTestUtils.setField(testUser, "emailVerified", true);
-      given(userRepository.findByEmail(testEmail)).willReturn(Optional.of(testUser));
+      given(userRepository.findByEmailIgnoreCase(testEmail)).willReturn(Optional.of(testUser));
       given(keycloakService.login(testEmail, testPassword)).willReturn(issued);
 
       assertThat(authService.login(testEmail, testPassword)).isEqualTo(issued);
@@ -129,7 +129,7 @@ class AuthServiceImplTest {
     @Test
     @DisplayName("존재하지 않는 사용자면 Keycloak 을 부르지 않고 인증 실패")
     void login_UserNotFound_ThrowsException() {
-      given(userRepository.findByEmail(testEmail)).willReturn(Optional.empty());
+      given(userRepository.findByEmailIgnoreCase(testEmail)).willReturn(Optional.empty());
 
       assertThatThrownBy(() -> authService.login(testEmail, testPassword))
         .isInstanceOf(AuthenticationException.class)
@@ -142,7 +142,7 @@ class AuthServiceImplTest {
     @DisplayName("틀린 비밀번호는 Keycloak 이 거절해 잠금 횟수에 들어가고 인증 실패로 응답한다")
     void login_WrongPassword_CountedByKeycloak() {
       ReflectionTestUtils.setField(testUser, "emailVerified", true);
-      given(userRepository.findByEmail(testEmail)).willReturn(Optional.of(testUser));
+      given(userRepository.findByEmailIgnoreCase(testEmail)).willReturn(Optional.of(testUser));
       given(keycloakService.login(testEmail, "wrongPassword"))
         .willThrow(new KeycloakException(KeycloakResponse.LOGIN_REJECTED));
 
@@ -159,7 +159,7 @@ class AuthServiceImplTest {
     @DisplayName("비밀번호가 맞아도 이메일 미인증이면 받은 세션을 닫고 미인증으로 응답한다")
     void login_EmailNotVerified_ClosesSession() {
       ReflectionTestUtils.setField(testUser, "emailVerified", false);
-      given(userRepository.findByEmail(testEmail)).willReturn(Optional.of(testUser));
+      given(userRepository.findByEmailIgnoreCase(testEmail)).willReturn(Optional.of(testUser));
       given(keycloakService.login(testEmail, testPassword)).willReturn(issued);
 
       assertThatThrownBy(() -> authService.login(testEmail, testPassword))
@@ -174,7 +174,7 @@ class AuthServiceImplTest {
     @DisplayName("미인증 사용자라도 비밀번호가 틀리면 인증 실패로 응답한다(가입 여부 노출 차단)")
     void login_EmailNotVerified_WrongPassword_HidesExistence() {
       ReflectionTestUtils.setField(testUser, "emailVerified", false);
-      given(userRepository.findByEmail(testEmail)).willReturn(Optional.of(testUser));
+      given(userRepository.findByEmailIgnoreCase(testEmail)).willReturn(Optional.of(testUser));
       given(keycloakService.login(testEmail, "wrongPassword"))
         .willThrow(new KeycloakException(KeycloakResponse.LOGIN_REJECTED));
 
@@ -188,7 +188,7 @@ class AuthServiceImplTest {
     void login_DisabledInKeycloak_RevealsOnlyWithPassword() {
       ReflectionTestUtils.setField(testUser, "emailVerified", true);
       testUser.changeEnabledStatus(false);
-      given(userRepository.findByEmail(testEmail)).willReturn(Optional.of(testUser));
+      given(userRepository.findByEmailIgnoreCase(testEmail)).willReturn(Optional.of(testUser));
       given(keycloakService.login(eq(testEmail), anyString()))
         .willThrow(new KeycloakException(KeycloakResponse.LOGIN_ACCOUNT_DISABLED));
       given(passwordEncoder.matches(testPassword, testUser.getPasswordHash())).willReturn(true);
@@ -207,7 +207,7 @@ class AuthServiceImplTest {
     void login_DisabledLocally_ClosesSession() {
       ReflectionTestUtils.setField(testUser, "emailVerified", true);
       testUser.changeEnabledStatus(false);
-      given(userRepository.findByEmail(testEmail)).willReturn(Optional.of(testUser));
+      given(userRepository.findByEmailIgnoreCase(testEmail)).willReturn(Optional.of(testUser));
       given(keycloakService.login(testEmail, testPassword)).willReturn(issued);
 
       assertThatThrownBy(() -> authService.login(testEmail, testPassword))
@@ -222,7 +222,7 @@ class AuthServiceImplTest {
     void login_NoPasswordUser_Rejected() {
       ReflectionTestUtils.setField(testUser, "passwordHash", null);
       ReflectionTestUtils.setField(testUser, "emailVerified", true);
-      given(userRepository.findByEmail(testEmail)).willReturn(Optional.of(testUser));
+      given(userRepository.findByEmailIgnoreCase(testEmail)).willReturn(Optional.of(testUser));
       given(keycloakService.login(testEmail, testPassword))
         .willThrow(new KeycloakException(KeycloakResponse.LOGIN_REJECTED));
 
@@ -235,7 +235,7 @@ class AuthServiceImplTest {
     @DisplayName("로그인에 성공하면 마지막 로그인 시각을 남긴다")
     void login_Success_RecordsLastLogin() {
       ReflectionTestUtils.setField(testUser, "emailVerified", true);
-      given(userRepository.findByEmail(testEmail)).willReturn(Optional.of(testUser));
+      given(userRepository.findByEmailIgnoreCase(testEmail)).willReturn(Optional.of(testUser));
       given(keycloakService.login(testEmail, testPassword)).willReturn(issued);
 
       authService.login(testEmail, testPassword);
@@ -247,7 +247,7 @@ class AuthServiceImplTest {
     @DisplayName("마지막 로그인 시각을 못 남겨도 받은 토큰은 그대로 돌려준다")
     void login_LastLoginWriteFails_StillReturnsToken() {
       ReflectionTestUtils.setField(testUser, "emailVerified", true);
-      given(userRepository.findByEmail(testEmail)).willReturn(Optional.of(testUser));
+      given(userRepository.findByEmailIgnoreCase(testEmail)).willReturn(Optional.of(testUser));
       given(keycloakService.login(testEmail, testPassword)).willReturn(issued);
       willThrow(new org.springframework.dao.DataAccessResourceFailureException("db down"))
         .given(userRepository).updateLastLoginAt(any(), any());
@@ -313,7 +313,7 @@ class AuthServiceImplTest {
     @Test
     @DisplayName("Keycloak 로그인 호출 오류는 그 예외가 그대로 나고 마지막 로그인을 남기지 않는다")
     void login_KeycloakError_Rethrows() {
-      given(userRepository.findByEmail(testEmail)).willReturn(Optional.of(testUser));
+      given(userRepository.findByEmailIgnoreCase(testEmail)).willReturn(Optional.of(testUser));
       KeycloakException failure = new KeycloakException(KeycloakResponse.API_ERROR);
       given(keycloakService.login(testEmail, testPassword)).willThrow(failure);
 

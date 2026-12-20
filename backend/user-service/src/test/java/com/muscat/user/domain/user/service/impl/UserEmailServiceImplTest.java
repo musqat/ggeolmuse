@@ -219,7 +219,7 @@ class UserEmailServiceImplTest {
       given(rateLimitService.tryAcquire(RateLimitService.Mail.VERIFICATION, testEmail)).willReturn(true);
       ReflectionTestUtils.setField(testUser, "emailVerified", false);
 
-      given(userRepository.findByEmail(testEmail)).willReturn(Optional.of(testUser));
+      given(userRepository.findByEmailIgnoreCase(testEmail)).willReturn(Optional.of(testUser));
       given(emailTokenRepository.save(any(EmailToken.class))).willReturn(new EmailToken());
 
       // when
@@ -237,7 +237,7 @@ class UserEmailServiceImplTest {
       // given
       given(rateLimitService.tryAcquire(RateLimitService.Mail.VERIFICATION, testEmail)).willReturn(true);
       ReflectionTestUtils.setField(testUser, "emailVerified", true);
-      given(userRepository.findByEmail(testEmail)).willReturn(Optional.of(testUser));
+      given(userRepository.findByEmailIgnoreCase(testEmail)).willReturn(Optional.of(testUser));
 
       // when
       userEmailService.resendVerificationEmail(testEmail);
@@ -252,7 +252,7 @@ class UserEmailServiceImplTest {
     void resendVerificationEmail_UserNotFound_SilentlyEnds() {
       // given
       given(rateLimitService.tryAcquire(RateLimitService.Mail.VERIFICATION, testEmail)).willReturn(true);
-      given(userRepository.findByEmail(testEmail)).willReturn(Optional.empty());
+      given(userRepository.findByEmailIgnoreCase(testEmail)).willReturn(Optional.empty());
 
       // when
       userEmailService.resendVerificationEmail(testEmail);
@@ -268,7 +268,7 @@ class UserEmailServiceImplTest {
       given(rateLimitService.tryAcquire(RateLimitService.Mail.VERIFICATION, testEmail)).willReturn(true);
       ReflectionTestUtils.setField(testUser, "emailVerified", false);
 
-      given(userRepository.findByEmail(testEmail)).willReturn(Optional.of(testUser));
+      given(userRepository.findByEmailIgnoreCase(testEmail)).willReturn(Optional.of(testUser));
       given(emailTokenRepository.save(any(EmailToken.class))).willReturn(new EmailToken());
 
       // when
@@ -330,13 +330,13 @@ class UserEmailServiceImplTest {
       // given
       ReflectionTestUtils.setField(testUser, "emailVerified", true);
       given(rateLimitService.tryAcquire(RateLimitService.Mail.PASSWORD_RESET, testEmail)).willReturn(true);
-      given(userRepository.findByEmail(testEmail)).willReturn(Optional.of(testUser));
+      given(userRepository.findByEmailIgnoreCase(testEmail)).willReturn(Optional.of(testUser));
 
       // when
       userEmailService.requestPasswordReset(testEmail);
 
       // then
-      verify(userRepository).findByEmail(testEmail);
+      verify(userRepository).findByEmailIgnoreCase(testEmail);
       verify(rateLimitService).tryAcquire(RateLimitService.Mail.PASSWORD_RESET, testEmail);
       verify(passwordResetTokenRepository, never()).deleteByUser(any());
     }
@@ -347,7 +347,7 @@ class UserEmailServiceImplTest {
       // given
       ReflectionTestUtils.setField(testUser, "emailVerified", false);
       given(rateLimitService.tryAcquire(RateLimitService.Mail.PASSWORD_RESET, testEmail)).willReturn(true);
-      given(userRepository.findByEmail(testEmail)).willReturn(Optional.of(testUser));
+      given(userRepository.findByEmailIgnoreCase(testEmail)).willReturn(Optional.of(testUser));
 
       // when
       userEmailService.requestPasswordReset(testEmail);
@@ -481,14 +481,14 @@ class UserEmailServiceImplTest {
       assertThatThrownBy(() -> userEmailService.resendVerificationEmail(testEmail))
         .isInstanceOf(UserException.class)
         .hasMessage(UserResponse.RATE_LIMIT_EXCEEDED.getMessage());
-      verify(userRepository, never()).findByEmail(anyString());
+      verify(userRepository, never()).findByEmailIgnoreCase(anyString());
     }
 
     @Test
     @DisplayName("없는 이메일로 비밀번호 재설정을 요청해도 같은 응답으로 끝내고 메일을 보내지 않는다")
     void requestPasswordReset_UserNotFound_SilentlyEnds() {
       given(rateLimitService.tryAcquire(RateLimitService.Mail.PASSWORD_RESET, testEmail)).willReturn(true);
-      given(userRepository.findByEmail(testEmail)).willReturn(Optional.empty());
+      given(userRepository.findByEmailIgnoreCase(testEmail)).willReturn(Optional.empty());
 
       userEmailService.requestPasswordReset(testEmail);
 
@@ -509,6 +509,20 @@ class UserEmailServiceImplTest {
       assertThat(testUser.getPasswordHash()).isEqualTo("$2a$10$encodedPassword");
       assertThat(resetToken.isValid(LocalDateTime.now())).isTrue();
       verify(userRepository, never()).save(any());
+    }
+
+    @Test
+    @DisplayName("Keycloak 은 바뀌었는데 DB 저장이 실패하면 재설정 링크를 다시 열어 다시 시도할 수 있다")
+    void resetPassword_DbFailsAfterKeycloak_ReopensToken() {
+      PasswordResetToken resetToken = validResetToken("reset-token");
+      given(passwordResetTokenRepository.findByTokenWithUserForUpdate(Hashes.sha256Hex("reset-token"))).willReturn(Optional.of(resetToken));
+      given(passwordEncoder.encode("N3w-pass!")).willReturn("encoded-new");
+      given(userRepository.save(testUser)).willThrow(new org.springframework.dao.DataAccessResourceFailureException("db down"));
+
+      assertThatThrownBy(() -> userEmailService.resetPassword("reset-token", "N3w-pass!"))
+        .isInstanceOf(UserException.class)
+        .hasMessage(UserResponse.PASSWORD_RESET_FAILED.getMessage());
+      assertThat(resetToken.isValid(LocalDateTime.now())).isTrue();
     }
 
     @Test
@@ -549,7 +563,7 @@ class UserEmailServiceImplTest {
     void verificationToken_StoresDigestOnly() {
       given(rateLimitService.tryAcquire(RateLimitService.Mail.VERIFICATION, testEmail)).willReturn(true);
       ReflectionTestUtils.setField(testUser, "emailVerified", false);
-      given(userRepository.findByEmail(testEmail)).willReturn(Optional.of(testUser));
+      given(userRepository.findByEmailIgnoreCase(testEmail)).willReturn(Optional.of(testUser));
       ArgumentCaptor<EmailToken> saved = ArgumentCaptor.forClass(EmailToken.class);
       ArgumentCaptor<String> mailed = ArgumentCaptor.forClass(String.class);
 
@@ -567,7 +581,7 @@ class UserEmailServiceImplTest {
     void resetToken_StoresDigestOnly() {
       ReflectionTestUtils.setField(testUser, "emailVerified", true);
       given(rateLimitService.tryAcquire(RateLimitService.Mail.PASSWORD_RESET, testEmail)).willReturn(true);
-      given(userRepository.findByEmail(testEmail)).willReturn(Optional.of(testUser));
+      given(userRepository.findByEmailIgnoreCase(testEmail)).willReturn(Optional.of(testUser));
       ArgumentCaptor<PasswordResetToken> saved = ArgumentCaptor.forClass(PasswordResetToken.class);
       ArgumentCaptor<String> mailed = ArgumentCaptor.forClass(String.class);
 

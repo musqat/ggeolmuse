@@ -30,7 +30,7 @@ public class AuthServiceImpl implements AuthService {
 
   @Override
   public TokenResponseDto login(String email, String password) {
-    User user = userRepository.findByEmail(email)
+    User user = userRepository.findByEmailIgnoreCase(email)
       .orElseThrow(() -> {
         log.warn("로그인 실패 - 사용자 없음: {}", email);
         return new AuthenticationException(UserResponse.INVALID_CREDENTIALS);

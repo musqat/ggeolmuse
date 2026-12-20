@@ -144,11 +144,11 @@ public class Account {
     this.balanceKrw = this.balanceKrw.add(amount);
   }
 
-  // USD 잔액 조정 (거래 서비스 전용: 양수/음수 모두 가능)
+  // USD 잔액 조정(거래 서비스 전용: 양수 · 음수 모두 가능, 빼서 마이너스가 될 때만 거절)
   public void adjustUsdBalance(BigDecimal amount) {
     BigDecimal newBalance = this.balanceUsd.add(amount);
 
-    if (newBalance.compareTo(BigDecimal.ZERO) < 0) {
+    if (amount.signum() < 0 && newBalance.compareTo(BigDecimal.ZERO) < 0) {
       throw new AccountException(
         AccountResponse.INSUFFICIENT_USD_BALANCE
       );

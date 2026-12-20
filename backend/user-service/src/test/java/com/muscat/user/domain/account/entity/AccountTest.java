@@ -51,6 +51,29 @@ class AccountTest {
     assertThat(account.getBalanceUsd()).isEqualByComparingTo("1.00");
   }
 
+  @Test
+  @DisplayName("배당 반환으로 마이너스가 된 계좌도 들어오는 돈은 받는다")
+  void adjustUsdBalance_AcceptsIncomingOnNegativeBalance() {
+    Account account = accountWithUsd("1.00");
+    account.applyDividendAdjustment(new BigDecimal("-5.00"));
+
+    account.adjustUsdBalance(new BigDecimal("3.00"));
+
+    assertThat(account.getBalanceUsd()).isEqualByComparingTo("-1.00");
+  }
+
+  @Test
+  @DisplayName("마이너스 잔액에서 더 빼면 잔액 부족으로 거절한다")
+  void adjustUsdBalance_RejectsOutgoingOnNegativeBalance() {
+    Account account = accountWithUsd("1.00");
+    account.applyDividendAdjustment(new BigDecimal("-5.00"));
+
+    assertThatThrownBy(() -> account.adjustUsdBalance(new BigDecimal("-1.00")))
+      .isInstanceOf(AccountException.class)
+      .hasFieldOrPropertyWithValue("errorCode", "INSUFFICIENT_USD_BALANCE");
+    assertThat(account.getBalanceUsd()).isEqualByComparingTo("-4.00");
+  }
+
   // 원화 → 달러 환전 누계 · 평균 환율이 있는 달러 잔액 계좌
   private static Account exchanged(String balanceUsd, String totalKrw, String totalUsd, String avgRate) {
     return Account.builder()
