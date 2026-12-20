@@ -14,6 +14,7 @@ import (
 	"sort"
 
 	appsv1 "k8s.io/api/apps/v1"
+	batchv1 "k8s.io/api/batch/v1"
 	corev1 "k8s.io/api/core/v1"
 	utilyaml "k8s.io/apimachinery/pkg/util/yaml"
 	"sigs.k8s.io/yaml"
@@ -44,6 +45,7 @@ var serviceClients = []struct {
 // secret 키마다 받는 워크로드(첫 워크로드는 반드시 받음, 목록 밖 워크로드가 받으면 실패)
 var secretOwners = func() []secretOwner {
 	owners := []secretOwner{
+		{"KEYCLOAK_CLIENT_SECRET", []string{keycloakName}},
 		{"KEYCLOAK_SECRET", []string{"user-service"}},
 		{"KEYCLOAK_ADMIN_CLIENT_SECRET", []string{"user-service", keycloakName}},
 	}
@@ -97,9 +99,10 @@ type realm struct {
 	ClientScopeMappings map[string][]scopeMapping `json:"clientScopeMappings"`
 }
 
-// 워크로드가 앱 secret 에서 받는 키 하나(볼륨 항목 · 환경변수)
+// 워크로드가 secret 에서 받는 키 하나(볼륨 항목 · 환경변수, key 가 비면 secret 전체)
 type secretUse struct {
 	workload string
+	secret   string
 	key      string
 	optional bool
 }
@@ -312,7 +315,7 @@ func load(r io.Reader) ([]secretUse, error) {
 	for {
 		doc, err := reader.Read()
 		if errors.Is(err, io.EOF) {
-			return uses, nil
+			return expandWhole(uses), nil
 		}
 		if err != nil {
 			return nil, err
@@ -337,11 +340,51 @@ func load(r io.Reader) ([]secretUse, error) {
 				return nil, err
 			}
 			uses = append(uses, secretUses(s.Name, s.Spec.Template.Spec)...)
+		case "DaemonSet":
+			var d appsv1.DaemonSet
+			if err := yaml.Unmarshal(doc, &d); err != nil {
+				return nil, err
+			}
+			uses = append(uses, secretUses(d.Name, d.Spec.Template.Spec)...)
+		case "Job":
+			var j batchv1.Job
+			if err := yaml.Unmarshal(doc, &j); err != nil {
+				return nil, err
+			}
+			uses = append(uses, secretUses(j.Name, j.Spec.Template.Spec)...)
+		case "CronJob":
+			var c batchv1.CronJob
+			if err := yaml.Unmarshal(doc, &c); err != nil {
+				return nil, err
+			}
+			uses = append(uses, secretUses(c.Name, c.Spec.JobTemplate.Spec.Template.Spec)...)
 		}
 	}
 }
 
-// secret 볼륨 항목과 secretKeyRef 환경변수로 받는 키
+// expandWhole 은 secret 전체를 받는 쓰임을 Keycloak 키가 든 secret 이면 그 키마다로 펼친 목록
+func expandWhole(uses []secretUse) []secretUse {
+	keycloakSecrets := map[string]bool{}
+	for _, u := range uses {
+		if slices.ContainsFunc(secretOwners, func(s secretOwner) bool { return s.key == u.key }) {
+			keycloakSecrets[u.secret] = true
+		}
+	}
+	var out []secretUse
+	for _, u := range uses {
+		switch {
+		case u.key != "":
+			out = append(out, u)
+		case keycloakSecrets[u.secret]:
+			for _, s := range secretOwners {
+				out = append(out, secretUse{u.workload, u.secret, s.key, u.optional})
+			}
+		}
+	}
+	return out
+}
+
+// secret 볼륨 항목 · secretKeyRef 환경변수로 받는 키와 키를 고르지 않은 볼륨 · envFrom 으로 받는 secret 전체
 func secretUses(name string, spec corev1.PodSpec) []secretUse {
 	var uses []secretUse
 	for _, v := range spec.Volumes {
@@ -349,8 +392,11 @@ func secretUses(name string, spec corev1.PodSpec) []secretUse {
 			continue
 		}
 		optional := v.Secret.Optional != nil && *v.Secret.Optional
+		if len(v.Secret.Items) == 0 {
+			uses = append(uses, secretUse{name, v.Secret.SecretName, "", optional})
+		}
 		for _, item := range v.Secret.Items {
-			uses = append(uses, secretUse{name, item.Key, optional})
+			uses = append(uses, secretUse{name, v.Secret.SecretName, item.Key, optional})
 		}
 	}
 	for _, c := range append(slices.Clone(spec.InitContainers), spec.Containers...) {
@@ -359,7 +405,12 @@ func secretUses(name string, spec corev1.PodSpec) []secretUse {
 				continue
 			}
 			ref := e.ValueFrom.SecretKeyRef
-			uses = append(uses, secretUse{name, ref.Key, ref.Optional != nil && *ref.Optional})
+			uses = append(uses, secretUse{name, ref.Name, ref.Key, ref.Optional != nil && *ref.Optional})
+		}
+		for _, from := range c.EnvFrom {
+			if from.SecretRef != nil {
+				uses = append(uses, secretUse{name, from.SecretRef.Name, "", from.SecretRef.Optional != nil && *from.SecretRef.Optional})
+			}
 		}
 	}
 	return uses

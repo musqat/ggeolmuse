@@ -7,6 +7,7 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"maps"
 	"os"
 	"os/signal"
 	"regexp"
@@ -66,7 +67,7 @@ func main() {
 	checks, err := parseArgs(flag.Args())
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
-		fmt.Fprintln(os.Stderr, "사용: db-check [-render] [-namespace 이름] [-timeout 3m] <DB> <쿼리> [<DB> <쿼리>]...  (DB: backtest · keycloak · market · trade · user)")
+		fmt.Fprintln(os.Stderr, usage())
 		os.Exit(2)
 	}
 	pod := manifest(fmt.Sprintf("db-check-%d", time.Now().Unix()), *namespace, checks)
@@ -119,6 +120,12 @@ func restoreMain(image string, dumps []string) int {
 	}
 	defer s.close()
 	return runRestore(ctx, s, dumps, os.Stdout)
+}
+
+// usage 는 사용법 한 줄(DB 목록은 databases 의 이름순)
+func usage() string {
+	names := slices.Sorted(maps.Keys(databases))
+	return "사용: db-check [-render] [-namespace 이름] [-timeout 3m] <DB> <쿼리> [<DB> <쿼리>]...  (DB: " + strings.Join(names, " · ") + ")"
 }
 
 // parseArgs 는 <DB> <쿼리> 쌍

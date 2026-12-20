@@ -142,6 +142,14 @@ func TestParseArgs(t *testing.T) {
 	}
 }
 
+// 사용법의 DB 목록이 고를 수 있는 DB 와 같음
+func TestUsageListsEveryDB(t *testing.T) {
+	want := "(DB: backtest · chat · keycloak · market · trade · user)"
+	if got := usage(); !strings.HasSuffix(got, want) {
+		t.Errorf("사용법 %q 이 %q 로 끝나지 않음", got, want)
+	}
+}
+
 func TestResults(t *testing.T) {
 	cases := []struct {
 		name, logs string

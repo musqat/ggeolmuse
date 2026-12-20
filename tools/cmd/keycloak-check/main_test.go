@@ -34,6 +34,12 @@ func deploy(name, env, volumes string) string {
 		"}]\n      volumes: " + volumes + "\n---\n"
 }
 
+// CronJob(컨테이너 env 는 YAML 흐름 표기)
+func cronJob(name, env string) string {
+	return "apiVersion: batch/v1\nkind: CronJob\nmetadata:\n  name: " + name + "\nspec:\n  schedule: '0 0 * * *'\n  jobTemplate:\n    spec:\n      template:\n        spec:\n" +
+		"          containers: [{name: app, env: " + env + "}]\n---\n"
+}
+
 // 앱 secret 에서 키만 골라 넣는 secret 볼륨
 func secretVol(name string, optional bool, keys ...string) string {
 	items := make([]string, len(keys))
@@ -142,9 +148,25 @@ func TestRun(t *testing.T) {
 			userSvc + callers + deploy("keycloak", "["+secretEnv("KEYCLOAK_SERVICE_CLIENT_SECRET_CHAT", false)+"]", "[]"), goodRealm,
 			1, "FAIL  keycloak · KEYCLOAK_SERVICE_CLIENT_SECRET_CHAT 를 반드시 있는 secret 으로 받음"},
 		{"Keycloak 이 optional 환경변수로 받으면 통과",
-			userSvc + callers + deploy("keycloak", "["+secretEnv("KEYCLOAK_SERVICE_CLIENT_SECRET_CHAT", true)+", "+secretEnv("KEYCLOAK_ADMIN_CLIENT_SECRET", true)+"]", "[]"),
+			userSvc + callers + deploy("keycloak", "["+secretEnv("KEYCLOAK_CLIENT_SECRET", false)+", "+secretEnv("KEYCLOAK_SERVICE_CLIENT_SECRET_CHAT", true)+", "+
+				secretEnv("KEYCLOAK_ADMIN_CLIENT_SECRET", true)+"]", "[]"),
 			goodRealm, 0, "ok    keycloak · KEYCLOAK_ADMIN_CLIENT_SECRET 없어도 기동"},
 		{"realm 파일이 JSON 이 아니면 실패", goodManifest, "{", 1, "FAIL  realm.json 읽기 실패"},
+		{"로그인 클라이언트 secret 을 Keycloak 밖에서 받으면 실패",
+			goodManifest + deploy("gateway-server", "["+secretEnv("KEYCLOAK_CLIENT_SECRET", false)+"]", "[]"), goodRealm,
+			1, "FAIL  gateway-server · KEYCLOAK_CLIENT_SECRET 받음(받는 곳은 [keycloak] 만)"},
+		{"CronJob 이 사용자 관리 secret 을 받으면 실패",
+			goodManifest + cronJob("db-backup", "["+secretEnv("KEYCLOAK_ADMIN_CLIENT_SECRET", false)+"]"), goodRealm,
+			1, "FAIL  db-backup · KEYCLOAK_ADMIN_CLIENT_SECRET 받음"},
+		{"envFrom 으로 앱 secret 전체를 받으면 실패",
+			goodManifest + deploy("gateway-server", "[], envFrom: [{secretRef: {name: app-secrets}}]", "[]"), goodRealm,
+			1, "FAIL  gateway-server · KEYCLOAK_SECRET 받음"},
+		{"키를 고르지 않은 앱 secret 볼륨이면 실패",
+			goodManifest + deploy("gateway-server", "[]", "[{name: secrets, secret: {secretName: app-secrets}}]"), goodRealm,
+			1, "FAIL  gateway-server · KEYCLOAK_ADMIN_CLIENT_SECRET 받음"},
+		{"Keycloak secret 이 없는 다른 secret 은 통째로 받아도 통과",
+			goodManifest + deploy("gateway-server", "[], envFrom: [{secretRef: {name: gateway-env}}]", "[{name: tls, secret: {secretName: gateway-tls}}]"), goodRealm,
+			0, "ok    KEYCLOAK_SECRET 받는 곳 [user-service]"},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
