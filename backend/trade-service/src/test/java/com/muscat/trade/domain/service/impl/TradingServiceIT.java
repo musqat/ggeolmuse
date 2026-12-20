@@ -3,6 +3,7 @@ package com.muscat.trade.domain.service.impl;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.BDDMockito.willAnswer;
@@ -22,6 +23,7 @@ import com.muscat.trade.common.exception.NotEnoughHoldingsException;
 import com.muscat.trade.common.exception.TradeException;
 import com.muscat.trade.domain.dto.OrderCommand;
 import com.muscat.trade.domain.dto.account.AccountBalanceDto;
+import com.muscat.trade.domain.dto.market.TradeQuote;
 import com.muscat.trade.domain.dto.response.TradeResponseDto;
 import com.muscat.trade.domain.entity.Holdings;
 import com.muscat.trade.domain.entity.Trade;
@@ -152,9 +154,8 @@ class TradingServiceIT {
       .build();
 
     // 거래일 확정은 받은 날짜 그대로(시세 서비스는 목)
-    given(marketDataService.resolveTradeDate(any(), any())).willAnswer(invocation -> invocation.getArgument(1));
-    given(marketDataService.determineTradePrice(eq(TEST_SYMBOL), any(LocalDate.class),
-      any(PriceType.class), any())).willReturn(STOCK_PRICE);
+    given(marketDataService.quoteOn(any(), any())).willAnswer(invocation -> new TradeQuote(invocation.getArgument(0), invocation.getArgument(1), null));
+    given(marketDataService.tradePrice(argThat(q -> q != null && TEST_SYMBOL.equals(q.symbol())), any(PriceType.class), any())).willReturn(STOCK_PRICE);
     given(accountPort.getAccountBalance(any(Long.class)))
       .willReturn(testAccountBalance);
   }
@@ -315,11 +316,9 @@ class TradingServiceIT {
     @Test
     @DisplayName("대기 중에 같은 종목을 팔고 나서 정산되면 보유를 거래일 · 체결 시각 순으로 다시 쌓는다(10주@100, 대기 10주@200, 10주 매도 → 10주@150)")
     void pendingBuy_SellInBetween_RebuildsInExecutionOrder() {
-      given(marketDataService.determineTradePrice(eq(TEST_SYMBOL), any(LocalDate.class),
-        any(PriceType.class), any())).willReturn(new BigDecimal("100.00"));
+      given(marketDataService.tradePrice(argThat(q -> q != null && TEST_SYMBOL.equals(q.symbol())), any(PriceType.class), any())).willReturn(new BigDecimal("100.00"));
       buyAndSettle(TEST_SYMBOL, "10");
-      given(marketDataService.determineTradePrice(eq(TEST_SYMBOL), any(LocalDate.class),
-        any(PriceType.class), any())).willReturn(new BigDecimal("200.00"));
+      given(marketDataService.tradePrice(argThat(q -> q != null && TEST_SYMBOL.equals(q.symbol())), any(PriceType.class), any())).willReturn(new BigDecimal("200.00"));
       TradeResponseDto pending = buy(TEST_SYMBOL, "10");
 
       tradingService.placeOrder(new OrderCommand(TEST_USER_ID, TEST_ACCOUNT_ID, TEST_SYMBOL, new BigDecimal("10"), LocalDate.now(), PriceType.CLOSE, null, TradeType.SELL, null));
@@ -414,8 +413,7 @@ class TradingServiceIT {
     @DisplayName("Holdings가 없는 종목 매도 시 예외 발생")
     void sellStock_NoHoldings_ThrowsException() {
       // given
-      given(marketDataService.determineTradePrice(eq("MSFT"), any(LocalDate.class),
-        any(PriceType.class), any())).willReturn(new BigDecimal("300.00"));
+      given(marketDataService.tradePrice(argThat(q -> q != null && "MSFT".equals(q.symbol())), any(PriceType.class), any())).willReturn(new BigDecimal("300.00"));
 
       // when & then
       assertThatThrownBy(() ->
@@ -479,8 +477,7 @@ class TradingServiceIT {
     @DisplayName("다중 종목 동시 거래가 독립적으로 관리된다")
     void multipleSymbols_IndependentManagement() {
       // given - MSFT 시세 설정
-      given(marketDataService.determineTradePrice(eq("MSFT"), any(LocalDate.class),
-        any(PriceType.class), any())).willReturn(new BigDecimal("300.00"));
+      given(marketDataService.tradePrice(argThat(q -> q != null && "MSFT".equals(q.symbol())), any(PriceType.class), any())).willReturn(new BigDecimal("300.00"));
 
       // 1. AAPL 매수
       buyAndSettle("AAPL", "10");
@@ -513,7 +510,7 @@ class TradingServiceIT {
     @DisplayName("시세 · 계좌 잔액은 트랜잭션 밖에서 부르고, 체결 이벤트는 커밋 뒤 발행돼 발행 시각이 남는다")
     void remoteCallsOutsideTransaction() {
       List<Boolean> inTransaction = new ArrayList<>();
-      given(marketDataService.determineTradePrice(eq(TEST_SYMBOL), any(LocalDate.class), any(PriceType.class), any()))
+      given(marketDataService.tradePrice(argThat(q -> q != null && TEST_SYMBOL.equals(q.symbol())), any(PriceType.class), any()))
         .willAnswer(invocation -> {
           inTransaction.add(TransactionSynchronizationManager.isActualTransactionActive());
           return STOCK_PRICE;
@@ -613,7 +610,7 @@ class TradingServiceIT {
   class AveragePriceOrderTests {
 
     private void priceAt(String price) {
-      given(marketDataService.determineTradePrice(eq(TEST_SYMBOL), any(LocalDate.class), any(PriceType.class), any()))
+      given(marketDataService.tradePrice(argThat(q -> q != null && TEST_SYMBOL.equals(q.symbol())), any(PriceType.class), any()))
         .willReturn(new BigDecimal(price));
     }
 
@@ -699,7 +696,7 @@ class TradingServiceIT {
       CountDownLatch firstChecked = new CountDownLatch(1);
       CountDownLatch otherSold = new CountDownLatch(1);
       // 먼저 온 매도는 보유를 읽은 뒤 가격을 정하는 자리에서 다른 매도가 끝나기를 기다림
-      given(marketDataService.determineTradePrice(eq(TEST_SYMBOL), any(LocalDate.class), any(PriceType.class), any()))
+      given(marketDataService.tradePrice(argThat(q -> q != null && TEST_SYMBOL.equals(q.symbol())), any(PriceType.class), any()))
         .willAnswer(invocation -> {
           if ("first-seller".equals(Thread.currentThread().getName())) {
             firstChecked.countDown();
@@ -726,7 +723,7 @@ class TradingServiceIT {
       buyAndSettle(TEST_SYMBOL, "10");
       CountDownLatch bothPriced = new CountDownLatch(2);
       // 둘 다 사전 검사를 지나 가격을 정한 뒤 같이 트랜잭션에 들어감
-      given(marketDataService.determineTradePrice(eq(TEST_SYMBOL), any(LocalDate.class), any(PriceType.class), any()))
+      given(marketDataService.tradePrice(argThat(q -> q != null && TEST_SYMBOL.equals(q.symbol())), any(PriceType.class), any()))
         .willAnswer(invocation -> {
           bothPriced.countDown();
           assertThat(bothPriced.await(10, TimeUnit.SECONDS)).isTrue();

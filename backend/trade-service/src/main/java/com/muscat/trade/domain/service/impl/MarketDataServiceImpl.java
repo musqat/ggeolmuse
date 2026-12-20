@@ -8,6 +8,7 @@ import com.muscat.trade.common.enums.response.TradeResponse;
 import com.muscat.trade.common.enums.type.PriceType;
 import com.muscat.trade.common.exception.TradeException;
 import com.muscat.trade.common.logging.TradeLogger;
+import com.muscat.trade.domain.dto.market.TradeQuote;
 import com.muscat.trade.domain.port.MarketDataPort;
 import com.muscat.trade.domain.service.MarketDataService;
 import java.math.BigDecimal;
@@ -37,7 +38,7 @@ public class MarketDataServiceImpl implements MarketDataService {
   private final Clock clock;
 
   @Override
-  public LocalDate resolveTradeDate(String symbol, LocalDate requested) {
+  public TradeQuote quoteOn(String symbol, LocalDate requested) {
     LocalDate today = LocalDate.now(clock.withZone(MARKET_ZONE));
     if (requested.isAfter(today)) {
       throw failure(symbol, TRADE_DATE, "Future trade date: " + requested, TradeResponse.FUTURE_DATE_NOT_ALLOWED);
@@ -45,8 +46,9 @@ public class MarketDataServiceImpl implements MarketDataService {
     boolean weekend = Dates.isWeekend(requested);
     LocalDate date = weekend ? previousWeekday(requested) : requested;
     for (int tried = 0; tried < MAX_BACKTRACK_DAYS; tried++) {
-      if (fetch(symbol, date, TRADE_DATE).isPresent()) {
-        return date;
+      Optional<StockPriceDto> found = fetch(symbol, date, TRADE_DATE);
+      if (found.isPresent()) {
+        return new TradeQuote(symbol, date, found.get());
       }
       if (fetch(TradeConstants.MARKET_REFERENCE_SYMBOL, date, TRADE_DATE).isPresent()) {
         throw failure(symbol, TRADE_DATE, "Market data not available", TradeResponse.PRICE_DATA_UNAVAILABLE);
@@ -90,21 +92,17 @@ public class MarketDataServiceImpl implements MarketDataService {
   }
 
   @Override
-  public BigDecimal determineTradePrice(String symbol, LocalDate tradeDate, PriceType priceType,
-                                        BigDecimal manualPrice) {
-    if (priceType == PriceType.MANUAL) {
-      // 직접입력인 경우 가격 범위 검증
-      return validateManualPrice(symbol, tradeDate, manualPrice);
-    } else {
-      // OHLC 가격 조회
-      return getOHLCPrice(symbol, tradeDate, priceType);
-    }
+  public BigDecimal tradePrice(TradeQuote quote, PriceType priceType, BigDecimal manualPrice) {
+    return priceType == PriceType.MANUAL
+      ? validateManualPrice(quote, manualPrice)
+      : ohlcPrice(quote, priceType);
   }
 
-  @Override
-  public BigDecimal getOHLCPrice(String symbol, LocalDate tradeDate, PriceType priceType) {
+  // 그 가격 유형의 시세(OPEN · HIGH · LOW · CLOSE)
+  private BigDecimal ohlcPrice(TradeQuote quote, PriceType priceType) {
+    String symbol = quote.symbol();
     String label = priceType.name();
-    StockPriceDto ohlc = fetchAvailable(symbol, tradeDate, label);
+    StockPriceDto ohlc = quote.ohlc();
     BigDecimal price = switch (priceType) {
       case OPEN -> ohlc.openPrice();
       case HIGH -> ohlc.highPrice();
@@ -120,14 +118,14 @@ public class MarketDataServiceImpl implements MarketDataService {
 
     tradeLogger.logMarketDataRequest(symbol, label, true, null);
     log.info("시장 가격 조회 성공: symbol={}, date={}, priceType={}, price={}",
-      symbol, tradeDate, priceType, price);
+      symbol, quote.tradeDate(), priceType, price);
     return price;
   }
 
-  @Override
-  public BigDecimal validateManualPrice(String symbol, LocalDate tradeDate,
-                                        BigDecimal manualPrice) {
-    StockPriceDto ohlc = fetchAvailable(symbol, tradeDate, MANUAL_VALIDATION);
+  // 직접 입력 가격이 그날 고가 · 저가 범위 안인지
+  private BigDecimal validateManualPrice(TradeQuote quote, BigDecimal manualPrice) {
+    String symbol = quote.symbol();
+    StockPriceDto ohlc = quote.ohlc();
     BigDecimal lowPrice = ohlc.lowPrice();
     BigDecimal highPrice = ohlc.highPrice();
     if (lowPrice == null || highPrice == null) {
@@ -141,14 +139,8 @@ public class MarketDataServiceImpl implements MarketDataService {
 
     tradeLogger.logMarketDataRequest(symbol, MANUAL_VALIDATION, true, null);
     log.info("직접입력 가격 검증 성공: symbol={}, date={}, price={}, 범위={}~{}",
-      symbol, tradeDate, manualPrice, lowPrice, highPrice);
+      symbol, quote.tradeDate(), manualPrice, lowPrice, highPrice);
     return manualPrice;
-  }
-
-  // 그 날짜 시세를 받아 쓸 수 있는 것만(없으면 시세 없음, 조회 실패는 시세 서비스 오류)
-  private StockPriceDto fetchAvailable(String symbol, LocalDate tradeDate, String label) {
-    return fetch(symbol, tradeDate, label).orElseThrow(() ->
-      failure(symbol, label, "Market data not available", TradeResponse.PRICE_DATA_UNAVAILABLE));
   }
 
   // 그 날짜의 쓸 수 있는 시세(없으면 빈 값, 조회 실패는 시세 서비스 오류)

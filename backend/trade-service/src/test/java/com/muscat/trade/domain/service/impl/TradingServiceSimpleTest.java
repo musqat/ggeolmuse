@@ -3,6 +3,7 @@ package com.muscat.trade.domain.service.impl;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.BDDMockito.given;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 
@@ -12,6 +13,7 @@ import com.muscat.trade.common.exception.NotEnoughHoldingsException;
 import com.muscat.trade.common.logging.TradeLogger;
 import com.muscat.trade.config.TradeProperties;
 import com.muscat.trade.domain.dto.OrderCommand;
+import com.muscat.trade.domain.dto.market.TradeQuote;
 import com.muscat.trade.domain.entity.Holdings;
 import com.muscat.trade.domain.entity.Trade;
 import com.muscat.trade.domain.port.AccountPort;
@@ -67,6 +69,9 @@ class TradingServiceSimpleTest {
     userId = "test-user-123";
     accountId = 1L;
     symbol = "AAPL";
+    // 거래일은 받은 날짜 그대로(시세는 없음)
+    lenient().when(marketDataService.quoteOn(any(), any()))
+      .thenAnswer(invocation -> new TradeQuote(invocation.getArgument(0), invocation.getArgument(1), null));
   }
 
   @Test
