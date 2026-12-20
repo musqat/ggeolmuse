@@ -3,14 +3,13 @@ package com.muscat.marketdata.datasource.common;
 import com.muscat.marketdata.datasource.common.MarketDataProvider.MarketCapSource;
 import com.muscat.marketdata.domain.entity.Asset;
 import com.muscat.marketdata.domain.repository.AssetRepository;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 
-// 시가총액 갱신(공급원에서 트랜잭션 밖으로 받고 바뀐 종목만 저장)
+// 시가총액 갱신(공급원에서 트랜잭션 밖으로 받고 받은 종목의 시가총액 칸만 바꿈)
 @Slf4j
 @Component
 @RequiredArgsConstructor
@@ -27,17 +26,16 @@ public class MarketCapUpdater {
       return 0;
     }
 
-    List<Asset> changed = new ArrayList<>();
+    // 읽어 둔 종목을 통째로 저장하면 그 사이 바뀐 최신 종가 · 활성 여부를 옛 값으로 덮음
+    int changed = 0;
     for (Asset asset : assets) {
       Long marketCap = caps.get(asset.getSymbol());
       if (marketCap != null && marketCap > 0) {
-        asset.updateMarketCap(marketCap);
-        changed.add(asset);
+        changed += assetRepository.updateMarketCap(asset.getSymbol(), marketCap);
       }
     }
-    assetRepository.saveAll(changed);
-    log.info("[시총] 전체 업데이트 완료: {}/{}개", changed.size(), assets.size());
-    return changed.size();
+    log.info("[시총] 전체 업데이트 완료: {}/{}개", changed, assets.size());
+    return changed;
   }
 
   // 공급원에 값이 없으면 false
@@ -49,11 +47,9 @@ public class MarketCapUpdater {
       return false;
     }
 
-    assetRepository.findById(upper).ifPresent(asset -> {
-      asset.updateMarketCap(marketCap);
-      assetRepository.save(asset);
+    if (assetRepository.updateMarketCap(upper, marketCap) > 0) {
       log.info("[시총] 업데이트: symbol={}, marketCap={}", upper, marketCap);
-    });
+    }
     return true;
   }
 }

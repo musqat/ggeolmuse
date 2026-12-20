@@ -23,10 +23,10 @@ public class FxRate {
   @Column(nullable = false)
   private LocalDate date;
 
-  @Column(nullable = false, precision = 18, scale = 6)
+  @Column(nullable = false, precision = 10, scale = 6)
   private BigDecimal rate;
 
-  @Column(name = "currency_pair", nullable = false, length = 10)
+  @Column(name = "currency_pair", nullable = false, length = 7)
   @Builder.Default
   private String currencyPair = "USD/KRW";
 

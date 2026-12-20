@@ -291,8 +291,9 @@ public class SourceCandleUpdateService implements com.muscat.marketdata.domain.s
       .filter(change -> !splitOnly(change, splits))
       .map(DividendMerge.Change::row)
       .toList();
+    // 트랜잭션 안에서 보내 발행이 실패하면 캔들 · 배당 저장도 되돌림
     if (!announced.isEmpty()) {
-      afterCommit(() -> dividendEventProducer.publishBatch(announced));
+      dividendEventProducer.publishBatch(announced);
     }
     collectionStats.recordDividends(rows.size());
   }

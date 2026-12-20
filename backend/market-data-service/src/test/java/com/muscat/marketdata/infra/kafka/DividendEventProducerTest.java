@@ -3,7 +3,7 @@ package com.muscat.marketdata.infra.kafka;
 import static com.muscat.marketdata.infra.kafka.KafkaSends.failed;
 import static com.muscat.marketdata.infra.kafka.KafkaSends.sent;
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatCode;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
@@ -21,6 +21,7 @@ import java.util.List;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
+import org.springframework.kafka.KafkaException;
 import org.springframework.kafka.core.KafkaTemplate;
 
 // trade-service 가 이 토픽을 읽어 보유자에게 배당 지급(토픽 · 키 · 필드가 바뀌면 지급 중단)
@@ -71,10 +72,11 @@ class DividendEventProducerTest {
   }
 
   @Test
-  @DisplayName("브로커가 받지 못해도 배당 수집 쪽에 예외를 내지 않는다")
-  void sendFails_DoesNotThrow() {
+  @DisplayName("브로커가 받지 못하면 KafkaException 으로 알려 배당 저장 트랜잭션을 되돌린다")
+  void sendFails_Throws() {
     given(template.send(anyString(), anyString(), any())).willReturn(failed());
 
-    assertThatCode(() -> producer.publishDividendUpdated(dividend("AAPL"))).doesNotThrowAnyException();
+    assertThatThrownBy(() -> producer.publishDividendUpdated(dividend("AAPL")))
+      .isInstanceOf(KafkaException.class);
   }
 }

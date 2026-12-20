@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.given;
+import static org.mockito.BDDMockito.willThrow;
 
 import com.muscat.marketdata.domain.dto.DividendDto;
 import com.muscat.marketdata.domain.entity.Candle;
@@ -21,6 +22,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.kafka.KafkaException;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
@@ -139,6 +141,24 @@ class SourceCandleUpdateServiceStoreTest {
     assertThat(inTransaction).containsExactly(false, false);
     assertThat(dividendRepository.findAll()).singleElement()
       .satisfies(d -> assertThat(d.getAmount()).isEqualByComparingTo("0.5"));
+  }
+
+  @Test
+  @DisplayName("분할 기준 배당 공시를 브로커가 받지 못하면 캔들 · 배당 저장을 되돌려 다음 수집이 다시 받는다")
+  void splitDividendPublishFailureRollsBack() {
+    Candle split = Candle.builder().symbol("WHLR").date(LocalDate.of(2026, 11, 2)).currency("USD")
+      .open(BigDecimal.TEN).high(BigDecimal.TEN).low(BigDecimal.TEN).close(BigDecimal.TEN)
+      .adjustedClose(BigDecimal.TEN).volume(1L).splitCoefficient(new BigDecimal("2")).build();
+    given(candleSource.fetchDailyAdjusted(eq("WHLR"), any(), any()))
+      .willReturn(List.of(candle(LocalDate.of(2026, 10, 30), new BigDecimal("20")), split));
+    given(dividendSource.fetchDividends(eq("WHLR"), any(), any()))
+      .willReturn(List.of(dividend(LocalDate.of(2026, 10, 1), new BigDecimal("0.5"))));
+    willThrow(new KafkaException("broker down")).given(dividendEventProducer).publishBatch(any());
+
+    assertThat(service.saveCandles("WHLR", FROM, TO)).isZero();
+
+    assertThat(candleRepository.findAll()).isEmpty();
+    assertThat(dividendRepository.findAll()).isEmpty();
   }
 
   private static DividendDto dividend(LocalDate exDate, BigDecimal amount) {

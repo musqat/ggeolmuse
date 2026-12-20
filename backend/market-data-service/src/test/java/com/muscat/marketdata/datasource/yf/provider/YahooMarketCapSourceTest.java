@@ -2,6 +2,7 @@ package com.muscat.marketdata.datasource.yf.provider;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.mock;
@@ -14,7 +15,6 @@ import com.muscat.marketdata.datasource.yf.client.NasdaqScreenerParser;
 import com.muscat.marketdata.domain.entity.Asset;
 import com.muscat.marketdata.domain.repository.AssetRepository;
 import java.util.List;
-import java.util.Optional;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -42,15 +42,13 @@ class YahooMarketCapSourceTest {
   @DisplayName("스크리너에 시총이 있는 종목만 덮어쓰고 바꾼 수를 돌려준다")
   void updatesAll() {
     screener();
-    Asset aapl = asset("AAPL", 1L);
-    Asset unknown = asset("ZZZ", 5L);
+    given(assetRepository.updateMarketCap(anyString(), anyLong())).willReturn(1);
 
-    int updated = service.updateAll(List.of(aapl, unknown, asset("NOCAP", 7L)));
+    int updated = service.updateAll(List.of(asset("AAPL", 1L), asset("ZZZ", 5L), asset("NOCAP", 7L)));
 
     assertThat(updated).isEqualTo(1);
-    assertThat(aapl.getMarketCap()).isEqualTo(3_000_000_000_000L);
-    assertThat(unknown.getMarketCap()).isEqualTo(5L);
-    verify(assetRepository).saveAll(List.of(aapl));
+    verify(assetRepository).updateMarketCap(anyString(), anyLong());
+    verify(assetRepository).updateMarketCap("AAPL", 3_000_000_000_000L);
   }
 
   @Test
@@ -66,11 +64,10 @@ class YahooMarketCapSourceTest {
   @DisplayName("한 종목 갱신은 대문자로 찾아 덮어쓰고, 스크리너에 없으면 false")
   void updatesOne() {
     screener();
-    Asset jpm = asset("JPM", 1L);
-    given(assetRepository.findById("JPM")).willReturn(Optional.of(jpm));
+    given(assetRepository.updateMarketCap("JPM", 600_000_000_000L)).willReturn(1);
 
     assertThat(service.updateOne("jpm")).isTrue();
-    assertThat(jpm.getMarketCap()).isEqualTo(600_000_000_000L);
     assertThat(service.updateOne("zzz")).isFalse();
+    verify(assetRepository).updateMarketCap(anyString(), anyLong());
   }
 }
