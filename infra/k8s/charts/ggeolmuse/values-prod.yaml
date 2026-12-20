@@ -203,7 +203,7 @@ services:
   marketDataService:
     replicaCount: 2
     image:
-      tag: "3.1.10"
+      tag: "3.1.11"
     env:
       TZ: "Asia/Seoul"
       # 마켓 데이터 설정
