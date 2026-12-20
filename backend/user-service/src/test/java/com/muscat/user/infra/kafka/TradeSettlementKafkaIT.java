@@ -19,6 +19,7 @@ import com.muscat.user.domain.user.repository.UserRepository;
 import com.muscat.user.infra.client.MarketDataServiceClientWrapper;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.math.BigDecimal;
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
@@ -27,12 +28,19 @@ import java.util.Optional;
 import org.apache.kafka.clients.consumer.Consumer;
 import org.apache.kafka.clients.consumer.ConsumerConfig;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
+import org.apache.kafka.clients.producer.ProducerConfig;
+import org.apache.kafka.common.serialization.ByteArrayDeserializer;
+import org.apache.kafka.common.serialization.ByteArraySerializer;
+import org.apache.kafka.common.serialization.StringDeserializer;
+import org.apache.kafka.common.serialization.StringSerializer;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.kafka.core.DefaultKafkaConsumerFactory;
+import org.springframework.kafka.core.DefaultKafkaProducerFactory;
 import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.kafka.test.context.EmbeddedKafka;
 import org.springframework.test.context.ActiveProfiles;
@@ -112,6 +120,41 @@ class TradeSettlementKafkaIT {
     assertThat(tradeSettlementRepository.findById(9001L)).get()
       .extracting(TradeSettlement::getStatus).isEqualTo(SettlementStatus.APPLIED);
     assertThat(accountRepository.findById(account.getId()).orElseThrow().getBalanceUsd()).isEqualByComparingTo("50.00");
+  }
+
+  @Test
+  @DisplayName("못 읽는 체결 메시지는 재시도 없이 DLT 로 넘기고 값은 받은 바이트 그대로 남긴다")
+  void unreadableMessageKeepsRawBytesInDlt() throws Exception {
+    KafkaConnection kafka = new KafkaConnection(brokers, "", "");
+    Map<String, Object> producerProps = kafka.props();
+    producerProps.put(ProducerConfig.KEY_SERIALIZER_CLASS_CONFIG, StringSerializer.class);
+    producerProps.put(ProducerConfig.VALUE_SERIALIZER_CLASS_CONFIG, ByteArraySerializer.class);
+    KafkaTemplate<String, byte[]> producer = new KafkaTemplate<>(new DefaultKafkaProducerFactory<>(producerProps));
+    byte[] raw = "{\"tradeId\": 9002, broken".getBytes(StandardCharsets.UTF_8);
+
+    Map<String, Object> consumerProps = kafka.props();
+    consumerProps.put(ConsumerConfig.GROUP_ID_CONFIG, "kafka-it-dlt");
+    consumerProps.put(ConsumerConfig.AUTO_OFFSET_RESET_CONFIG, "earliest");
+    consumerProps.put(ConsumerConfig.KEY_DESERIALIZER_CLASS_CONFIG, StringDeserializer.class);
+    consumerProps.put(ConsumerConfig.VALUE_DESERIALIZER_CLASS_CONFIG, ByteArrayDeserializer.class);
+    try (Consumer<String, byte[]> dlt = new DefaultKafkaConsumerFactory<String, byte[]>(consumerProps).createConsumer()) {
+      dlt.subscribe(List.of("trading.trade.completed.DLT"));
+      dlt.poll(Duration.ofMillis(500));
+
+      producer.send("trading.trade.completed", "broken-9002", raw).get();
+
+      Optional<byte[]> dead = Optional.empty();
+      Instant deadline = Instant.now().plus(Duration.ofSeconds(30));
+      while (dead.isEmpty() && Instant.now().isBefore(deadline)) {
+        for (ConsumerRecord<String, byte[]> record : dlt.poll(Duration.ofMillis(500))) {
+          if ("broken-9002".equals(record.key())) {
+            dead = Optional.of(record.value());
+          }
+        }
+      }
+      assertThat(dead).as("DLT 메시지").isPresent();
+      assertThat(dead.get()).isEqualTo(raw);
+    }
   }
 
   private static Map<String, Object> fromEarliest(Map<String, Object> props) {

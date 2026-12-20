@@ -20,6 +20,7 @@ import org.apache.kafka.clients.producer.ProducerConfig;
 import org.apache.kafka.clients.producer.ProducerRecord;
 import org.apache.kafka.common.config.SaslConfigs;
 import org.apache.kafka.common.serialization.Deserializer;
+import org.apache.kafka.common.serialization.Serializer;
 import org.apache.kafka.common.serialization.StringDeserializer;
 import org.apache.kafka.common.serialization.StringSerializer;
 import org.junit.jupiter.api.DisplayName;
@@ -160,15 +161,32 @@ class KafkaFactoriesTest {
   }
 
   @Test
-  @DisplayName("DLT 템플릿은 문자열 키 · JSON 값에 acks=all 로 보낸다")
+  @DisplayName("DLT 템플릿은 문자열 키로 acks=all 로 보낸다")
   void dltTemplate() {
-    KafkaTemplate<String, Object> template = KafkaFactories.dltTemplate(KAFKA, new SimpleMeterRegistry());
+    DefaultKafkaProducerFactory<String, Object> factory = dltFactory();
 
-    assertThat(template.getProducerFactory().getConfigurationProperties())
+    assertThat(factory.getConfigurationProperties())
       .containsEntry(ProducerConfig.BOOTSTRAP_SERVERS_CONFIG, BOOTSTRAP)
-      .containsEntry(ProducerConfig.KEY_SERIALIZER_CLASS_CONFIG, StringSerializer.class)
-      .containsEntry(ProducerConfig.VALUE_SERIALIZER_CLASS_CONFIG, JacksonJsonSerializer.class)
       .containsEntry(ProducerConfig.ACKS_CONFIG, "all");
+    assertThat(factory.getKeySerializerSupplier().get()).isInstanceOf(StringSerializer.class);
+  }
+
+  @Test
+  @DisplayName("DLT 값은 못 읽은 메시지 원문(byte[])이면 그대로, 객체면 JSON 으로 쓴다")
+  void dltTemplate_KeepsRawBytesAndWritesObjectsAsJson() {
+    Serializer<Object> value = dltFactory().getValueSerializerSupplier().get();
+    byte[] raw = "{\"userId\": broken".getBytes(StandardCharsets.UTF_8);
+
+    assertThat(value).isNotNull();
+    assertThat(value.serialize("user.account.deleted.DLT", raw)).isEqualTo(raw);
+    assertThat(new String(value.serialize("user.account.deleted.DLT", Map.of("userId", "u-1")), StandardCharsets.UTF_8))
+      .isEqualTo("{\"userId\":\"u-1\"}");
+  }
+
+  @SuppressWarnings("unchecked")
+  private static DefaultKafkaProducerFactory<String, Object> dltFactory() {
+    return (DefaultKafkaProducerFactory<String, Object>)
+      KafkaFactories.dltTemplate(KAFKA, new SimpleMeterRegistry()).getProducerFactory();
   }
 
   @Test
