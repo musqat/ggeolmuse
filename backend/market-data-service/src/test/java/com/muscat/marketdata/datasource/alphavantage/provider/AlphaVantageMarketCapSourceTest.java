@@ -1,7 +1,8 @@
 package com.muscat.marketdata.datasource.alphavantage.provider;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.times;
@@ -16,7 +17,6 @@ import com.muscat.marketdata.domain.entity.Asset;
 import com.muscat.marketdata.domain.repository.AssetRepository;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import tools.jackson.databind.ObjectMapper;
@@ -65,15 +65,12 @@ class AlphaVantageMarketCapSourceTest {
   @DisplayName("목록 갱신은 0 보다 큰 시총만 저장하고, 한 종목 갱신은 받으면 true · 못 받으면 false")
   void updatesThroughCommonUpdater() throws Exception {
     overviews();
-    Asset aapl = asset("AAPL");
-    given(assetRepository.findById("AAPL")).willReturn(Optional.of(asset("AAPL")));
+    given(assetRepository.updateMarketCap("AAPL", 3_000_000_000_000L)).willReturn(1);
 
-    assertThat(updater.updateAll(List.of(aapl, asset("ZERO"), asset("DOWN"), asset("NONE")))).isEqualTo(1);
-    assertThat(aapl.getMarketCap()).isEqualTo(3_000_000_000_000L);
-    verify(assetRepository).saveAll(List.of(aapl));
-
+    assertThat(updater.updateAll(List.of(asset("AAPL"), asset("ZERO"), asset("DOWN"), asset("NONE")))).isEqualTo(1);
     assertThat(updater.updateOne("aapl")).isTrue();
     assertThat(updater.updateOne("BAD")).isFalse();
-    verify(assetRepository, times(1)).save(any());
+    verify(assetRepository, times(2)).updateMarketCap(anyString(), anyLong());
+    verify(assetRepository, times(2)).updateMarketCap("AAPL", 3_000_000_000_000L);
   }
 }

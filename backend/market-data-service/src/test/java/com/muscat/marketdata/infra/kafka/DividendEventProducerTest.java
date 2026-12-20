@@ -3,7 +3,7 @@ package com.muscat.marketdata.infra.kafka;
 import static com.muscat.marketdata.infra.kafka.KafkaSends.failed;
 import static com.muscat.marketdata.infra.kafka.KafkaSends.sent;
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatCode;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
@@ -13,6 +13,8 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 
+import com.muscat.marketdata.common.enums.response.MarketDataResponse;
+import com.muscat.marketdata.common.exception.MarketDataException;
 import com.muscat.marketdata.domain.entity.Dividend;
 import com.muscat.messaging.event.DividendUpdatedEvent;
 import java.math.BigDecimal;
@@ -71,10 +73,12 @@ class DividendEventProducerTest {
   }
 
   @Test
-  @DisplayName("브로커가 받지 못해도 배당 수집 쪽에 예외를 내지 않는다")
-  void sendFails_DoesNotThrow() {
+  @DisplayName("브로커가 받지 못하면 EVENT_PUBLISH_FAILED 로 알려 배당 저장 트랜잭션을 되돌린다")
+  void sendFails_Throws() {
     given(template.send(anyString(), anyString(), any())).willReturn(failed());
 
-    assertThatCode(() -> producer.publishDividendUpdated(dividend("AAPL"))).doesNotThrowAnyException();
+    assertThatThrownBy(() -> producer.publishDividendUpdated(dividend("AAPL")))
+      .isInstanceOf(MarketDataException.class)
+      .extracting("code").isEqualTo(MarketDataResponse.EVENT_PUBLISH_FAILED);
   }
 }

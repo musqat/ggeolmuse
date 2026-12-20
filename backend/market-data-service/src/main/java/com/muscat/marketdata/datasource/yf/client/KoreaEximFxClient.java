@@ -1,6 +1,9 @@
 package com.muscat.marketdata.datasource.yf.client;
 
 import com.muscat.commonlib.util.Amounts;
+
+import com.muscat.marketdata.common.enums.response.MarketDataResponse;
+import com.muscat.marketdata.common.exception.MarketDataException;
 import com.muscat.marketdata.datasource.common.MarketDataProvider;
 import com.muscat.marketdata.domain.dto.KoreaEximRateItem;
 import java.math.BigDecimal;
@@ -58,6 +61,7 @@ public class KoreaEximFxClient implements MarketDataProvider.FxSource {
     return false;
   }
 
+  // 그 날짜 USD 항목(휴일 · 미게시면 빈 값, 서버 오류 · 오류 응답은 FX_SOURCE_FAILED)
   public Optional<KoreaEximRateItem> fetchFxRate(LocalDate date) {
     try {
       String response = restClient.get().uri(buildUri(date)).retrieve().body(String.class);
@@ -74,9 +78,11 @@ public class KoreaEximFxClient implements MarketDataProvider.FxSource {
         .filter(item -> item.parseRate() != null)
         .findFirst();
 
+    } catch (MarketDataException e) {
+      throw e;
     } catch (Exception e) {
       log.error("Korea Exim API - Failed to fetch rate for date: {} error: {}", date, e.getMessage());
-      return Optional.empty();
+      throw new MarketDataException(MarketDataResponse.FX_SOURCE_FAILED, e);
     }
   }
 
@@ -94,7 +100,7 @@ public class KoreaEximFxClient implements MarketDataProvider.FxSource {
 
     if (!root.isArray()) {
       log.warn("Korea Exim API - Unexpected response format");
-      return List.of();
+      throw new MarketDataException(MarketDataResponse.FX_SOURCE_FAILED);
     }
 
     return objectMapper.convertValue(root,

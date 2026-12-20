@@ -1,5 +1,6 @@
 package com.muscat.marketdata.datasource.common;
 
+import com.muscat.marketdata.common.exception.MarketDataException;
 import com.muscat.marketdata.datasource.common.MarketDataProvider.CandleSource;
 import com.muscat.marketdata.datasource.common.MarketDataProvider.DividendSource;
 import com.muscat.marketdata.domain.dto.DividendDto;
@@ -88,6 +89,7 @@ public class SourceCandleUpdateService implements com.muscat.marketdata.domain.s
       if (candles == null || candles.isEmpty()) {
         collectionStats.recordSymbolEmpty();
         log.debug("[캔들저장] 데이터 없음: symbol={}", symbol);
+        delistIfStale(symbol);
         return 0;
       }
       // 받은 봉에 처음 보는 분할이 있을 때만 분할 기준 배당도 받음
@@ -106,7 +108,7 @@ public class SourceCandleUpdateService implements com.muscat.marketdata.domain.s
     return self.storeCandles(symbol, from, to, candles, dividends);
   }
 
-  // 공급원에 없는 활성 종목 가운데 마지막 일봉이 오래된 것만 오늘 날짜로 상장폐지(일봉이 없던 종목은 둠)
+  // 공급원에 없거나 일봉을 비워 주는 활성 종목 가운데 마지막 일봉이 오래된 것만 오늘 날짜로 상장폐지(일봉이 없던 종목은 둠)
   private void delistIfStale(String symbol) {
     LocalDate today = LocalDate.now(clock);
     assetRepository.findById(symbol)
@@ -117,7 +119,7 @@ public class SourceCandleUpdateService implements com.muscat.marketdata.domain.s
         a.delist(today);
         assetRepository.save(a);
         candleService.evictDividendYieldOrder();
-        log.info("[상장폐지] 공급원에 없고 마지막 일봉이 {}라 내림: symbol={}", a.getLatestDate(), symbol);
+        log.info("[상장폐지] 공급원에 일봉이 없고 마지막 일봉이 {}라 내림: symbol={}", a.getLatestDate(), symbol);
       });
   }
 
@@ -168,7 +170,7 @@ public class SourceCandleUpdateService implements com.muscat.marketdata.domain.s
       log.debug("[캔들저장] 완료: symbol={}, 받음={}, 신규={}, 갱신={}",
         symbol, candles.size(), merged.inserted(), merged.updatedDates().size());
       return candles.size();
-    } catch (DataAccessException | KafkaException e) {
+    } catch (DataAccessException | KafkaException | MarketDataException e) {
       rollbackThisSymbol();
       collectionStats.recordSymbolFailed();
       log.warn("[캔들저장] 실패: symbol={}, error={}", symbol, e.getMessage());
@@ -211,7 +213,7 @@ public class SourceCandleUpdateService implements com.muscat.marketdata.domain.s
       log.debug("[배당저장] 완료: symbol={}, count={}", symbol, rows.size());
 
       return rows.size();
-    } catch (DataAccessException | KafkaException e) {
+    } catch (DataAccessException | KafkaException | MarketDataException e) {
       rollbackThisSymbol();
       log.warn("[배당저장] 실패: symbol={}, error={}", symbol, e.getMessage());
       return 0;
@@ -290,8 +292,9 @@ public class SourceCandleUpdateService implements com.muscat.marketdata.domain.s
       .filter(change -> !splitOnly(change, splits))
       .map(DividendMerge.Change::row)
       .toList();
+    // 트랜잭션 안에서 보내 발행이 실패하면 캔들 · 배당 저장도 되돌림
     if (!announced.isEmpty()) {
-      afterCommit(() -> dividendEventProducer.publishBatch(announced));
+      dividendEventProducer.publishBatch(announced);
     }
     collectionStats.recordDividends(rows.size());
   }

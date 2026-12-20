@@ -190,18 +190,15 @@ public class FxDataCollector {
     int attempts = 0;
 
     while (attempts <= properties.getFx().getMaxFallbackDays()) {
-      try {
-        Optional<BigDecimal> rateOpt = fxSource.fetchFx(currentDate);
-        if (rateOpt.isPresent()) {
-          BigDecimal rate = Amounts.roundExchangeRate(rateOpt.get());
-          return Optional.of(FxRate.builder()
-            .date(targetDate)
-            .rate(rate)
-            .currencyPair("USD/KRW")
-            .build());
-        }
-      } catch (Exception e) {
-        log.warn("[환율수집] 실패: date={}, error={}", currentDate, e.getMessage());
+      // 원천 조회 실패는 앞 영업일로 넘기지 않음(채우면 그 날이 빈 날 목록에서 빠져 다시 받지 않음)
+      Optional<BigDecimal> rateOpt = fxSource.fetchFx(currentDate);
+      if (rateOpt.isPresent()) {
+        BigDecimal rate = Amounts.roundExchangeRate(rateOpt.get());
+        return Optional.of(FxRate.builder()
+          .date(targetDate)
+          .rate(rate)
+          .currencyPair("USD/KRW")
+          .build());
       }
 
       if (!useBusinessDayFallback) {

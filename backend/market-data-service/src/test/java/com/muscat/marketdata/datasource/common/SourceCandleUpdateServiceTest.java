@@ -72,6 +72,7 @@ class SourceCandleUpdateServiceTest {
   @BeforeEach
   void setUp() {
     ReflectionTestUtils.setField(service, "self", service);
+    ReflectionTestUtils.setField(service, "clock", java.time.Clock.systemDefaultZone());
     given(assetRepository.findById(SYMBOL)).willReturn(Optional.of(asset));
   }
 
