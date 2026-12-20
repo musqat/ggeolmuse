@@ -18,6 +18,8 @@ public enum TradeResponse implements ErrorCode {
   INSUFFICIENT_SELLABLE_QUANTITY("매도 가능한 수량이 부족합니다.", HttpStatus.BAD_REQUEST),
   INVALID_IDEMPOTENCY_KEY("중복 요청 키는 64자 이하의 영문 · 숫자 · 하이픈입니다.", HttpStatus.BAD_REQUEST),
   INVALID_PERIOD("기간은 1M · 3M · 1Y · ALL 가운데 하나입니다.", HttpStatus.BAD_REQUEST),
+  TRADE_AMOUNT_TOO_SMALL("체결 금액이 0.01 달러보다 작습니다. 수량을 늘려 주세요.", HttpStatus.BAD_REQUEST),
+  HOLDING_QUANTITY_EXCEEDED("보유할 수 있는 수량을 넘습니다.", HttpStatus.BAD_REQUEST),
 
   // === 인증/인가 오류 (401, 403) ===
   ACCOUNT_ACCESS_DENIED("계좌에 접근할 권한이 없습니다.", HttpStatus.FORBIDDEN),

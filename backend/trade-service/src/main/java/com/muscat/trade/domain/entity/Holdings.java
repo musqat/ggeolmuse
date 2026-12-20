@@ -45,6 +45,9 @@ public class Holdings {
   @Column(nullable = false, length = 16)
   private String symbol; // 주식 심볼 (AAPL, MSFT)
 
+  // 보유량 칸(15, 6)에 들어가는 가장 큰 수량
+  public static final BigDecimal MAX_QUANTITY = new BigDecimal("999999999.999999");
+
   @Column(nullable = false, precision = 15, scale = 6)
   @Builder.Default
   private BigDecimal totalQuantity = BigDecimal.ZERO; // 현재 보유량

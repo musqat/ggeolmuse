@@ -292,13 +292,26 @@ public class TradingServiceImpl implements TradingService {
   private TradeAmounts calculateTradeAmounts(OrderCommand order, BigDecimal tradePrice,
                                              AccountBalanceDto accountBalance) {
     TradeAmounts amounts = amountsOf(order.quantity(), tradePrice, accountBalance, order.tradeType());
+    if (amounts.tradeAmount().signum() <= 0) {
+      throw new TradeException(TradeResponse.TRADE_AMOUNT_TOO_SMALL);
+    }
     String accountId = String.valueOf(order.accountId());
     if (order.tradeType() == TradeType.BUY) {
+      requireHoldingRoom(order);
       tradeAccountSupport.validateBuyBalance(order.userId(), accountId, amounts.total(), accountBalance);
     }
     tradeLogger.logFeeCalculation(accountId, amounts.tradeAmount(),
       accountBalance.getCommissionRate(), amounts.fee());
     return amounts;
+  }
+
+  // 지금 보유에 더해도 보유량 칸에 들어가는 매수인지(넘으면 HOLDING_QUANTITY_EXCEEDED)
+  private void requireHoldingRoom(OrderCommand order) {
+    BigDecimal held = holdingsRepository.findByUserIdAndAccountIdAndSymbol(order.userId(), order.accountId(),
+      order.symbol()).map(Holdings::getTotalQuantity).orElse(BigDecimal.ZERO);
+    if (held.add(order.quantity()).compareTo(Holdings.MAX_QUANTITY) > 0) {
+      throw new TradeException(TradeResponse.HOLDING_QUANTITY_EXCEEDED);
+    }
   }
 
   // 잔액 안에 드는 가장 큰 수량(체결 때와 같은 총액 수량 × 체결가 + 수수료로 이분 탐색)

@@ -233,6 +233,41 @@ class TradingServiceImplTest {
     }
 
     @Test
+    @DisplayName("수량 × 체결가가 센트 반올림으로 0 이면 주문 단계에서 TRADE_AMOUNT_TOO_SMALL")
+    void buyStock_ZeroAmount_Rejected() {
+      given(marketDataService.determineTradePrice(TEST_SYMBOL, TEST_TRADE_DATE, PriceType.CLOSE, null))
+        .willReturn(TEST_PRICE);
+      given(tradeAccountSupport.getAccountBalance(TEST_ACCOUNT_ID)).willReturn(testAccountBalance);
+      lenient().when(tradeAccountSupport.calculateFee(any(), any())).thenReturn(BigDecimal.ZERO);
+
+      // 0.000001주 × 150 달러 = 0.00015 → 0.00
+      assertThatThrownBy(() -> tradingService.placeOrder(new OrderCommand(TEST_USER_ID, TEST_ACCOUNT_ID, TEST_SYMBOL,
+        new BigDecimal("0.000001"), TEST_TRADE_DATE, PriceType.CLOSE, null, TradeType.BUY, null)))
+        .isInstanceOf(TradeException.class)
+        .extracting("code").isEqualTo(TradeResponse.TRADE_AMOUNT_TOO_SMALL);
+      verify(tradeRepository, never()).save(any(Trade.class));
+    }
+
+    @Test
+    @DisplayName("보유 수량에 더해 보유 칸 상한을 넘는 매수는 주문 단계에서 HOLDING_QUANTITY_EXCEEDED")
+    void buyStock_OverHoldingLimit_Rejected() {
+      Holdings held = Holdings.builder().userId(TEST_USER_ID).accountId(TEST_ACCOUNT_ID).symbol(TEST_SYMBOL)
+        .totalQuantity(new BigDecimal("999999995")).avgPurchasePrice(new BigDecimal("0.01")).build();
+      given(marketDataService.determineTradePrice(TEST_SYMBOL, TEST_TRADE_DATE, PriceType.CLOSE, null))
+        .willReturn(new BigDecimal("0.01"));
+      given(tradeAccountSupport.getAccountBalance(TEST_ACCOUNT_ID)).willReturn(testAccountBalance);
+      lenient().when(tradeAccountSupport.calculateFee(any(), any())).thenReturn(BigDecimal.ZERO);
+      given(holdingsRepository.findByUserIdAndAccountIdAndSymbol(TEST_USER_ID, TEST_ACCOUNT_ID, TEST_SYMBOL))
+        .willReturn(Optional.of(held));
+
+      assertThatThrownBy(() -> tradingService.placeOrder(new OrderCommand(TEST_USER_ID, TEST_ACCOUNT_ID, TEST_SYMBOL,
+        new BigDecimal("5"), TEST_TRADE_DATE, PriceType.CLOSE, null, TradeType.BUY, null)))
+        .isInstanceOf(TradeException.class)
+        .extracting("code").isEqualTo(TradeResponse.HOLDING_QUANTITY_EXCEEDED);
+      verify(tradeRepository, never()).save(any(Trade.class));
+    }
+
+    @Test
     @DisplayName("잔액 부족 시 매수 실패")
     void buyStock_InsufficientBalance_ThrowsException() {
       // given

@@ -52,6 +52,11 @@ public class TradeRequestDto {
     "CLOSE", "MANUAL"})
   private PriceType priceType = PriceType.CLOSE;
 
+  // null 을 보내면 칸을 뺀 것과 같이 종가
+  public void setPriceType(PriceType priceType) {
+    this.priceType = priceType == null ? PriceType.CLOSE : priceType;
+  }
+
   @Schema(description = "직접입력 가격 (priceType이 MANUAL일 때 필수)", example = "238.15")
   @DecimalMin(value = "0.01", message = "직접입력 가격은 0.01 이상이어야 합니다")
   private BigDecimal manualPrice;
