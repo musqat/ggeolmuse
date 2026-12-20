@@ -580,6 +580,46 @@ class BacktestAnalysisServiceImplTest {
   class CompareStrategiesTests {
 
     @Test
+    @DisplayName("비교 이력은 응답에서 세부를 지우기 전의 가장 좋은 전략 결과로 최종 자산 · 지표를 남긴다")
+    void compareStrategies_HistoryUsesBestStrategyResult() {
+      StrategyParameter dcaConfig = new StrategyParameter();
+      dcaConfig.setStrategyType(StrategyType.DCA);
+      dcaConfig.setName("적립식");
+      dcaConfig.setAmountPerPurchase(BigDecimal.valueOf(1000));
+      StrategyComparisonRequest request = new StrategyComparisonRequest();
+      request.setSymbol("AAPL");
+      request.setStartDate(LocalDate.of(2023, 1, 1));
+      request.setEndDate(LocalDate.of(2024, 1, 1));
+      request.setInvestmentAmount(BigDecimal.valueOf(12000));
+      request.setStrategies(List.of(dcaConfig));
+      request.setUserId("user123");
+
+      // 기간 끝에 다 팔아 주식 평가 0 · 총자산은 현금 1,250,000원
+      StrategyResponse dcaResponse = StrategyResponse.builder()
+        .totalReturnPercent(BigDecimal.valueOf(25))
+        .totalAssetKrw(BigDecimal.valueOf(1_250_000))
+        .currentValueKrw(BigDecimal.ZERO)
+        .build();
+      ComparisonItem dcaItem = ComparisonItem.builder()
+        .name("적립식")
+        .totalReturnPercent(BigDecimal.valueOf(25))
+        .currentValueKrw(BigDecimal.ZERO)
+        .additionalData(dcaResponse)
+        .build();
+      given(dcaStrategy.execute(any())).willReturn(dcaResponse);
+      given(responseMapper.toComparisonItemFromStrategy(dcaResponse, "적립식")).willReturn(dcaItem);
+      given(responseMapper.toComparisonResponse(eq(request), any(), any())).willReturn(ComparisonResponse.builder()
+        .bestPerformer(dcaItem.toBuilder().additionalData(null).build())
+        .build());
+
+      backtestAnalysisService.compareStrategies(request);
+
+      verify(backtestHistoryRecorder).saveBacktestHistory(eq("user123"), eq(BacktestType.COMPARISON), eq(request),
+        argThat(result -> result.finalAssetKrw() != null
+          && result.finalAssetKrw().compareTo(BigDecimal.valueOf(1_250_000)) == 0));
+    }
+
+    @Test
     @DisplayName("DCA와 조건부 매수 전략 비교 성공")
     void compareStrategies_DcaAndConditional_Success() {
       // Given

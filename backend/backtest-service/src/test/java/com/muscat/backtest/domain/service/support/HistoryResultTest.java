@@ -2,7 +2,6 @@ package com.muscat.backtest.domain.service.support;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.muscat.backtest.domain.dto.response.ComparisonResponse;
 import com.muscat.backtest.domain.dto.response.PerformanceMetrics;
 import com.muscat.backtest.domain.dto.response.SimulationResponse;
 import com.muscat.backtest.domain.dto.response.StrategyResponse;
@@ -57,9 +56,9 @@ class HistoryResultTest {
     ComparisonItem bare = ComparisonItem.builder().totalReturnPercent(new BigDecimal("7.00"))
       .currentValueKrw(new BigDecimal("1070000")).build();
 
-    assertThat(HistoryResult.of(ComparisonResponse.builder().bestPerformer(withResult).build()).cagr())
+    assertThat(HistoryResult.of(withResult).cagr())
       .isEqualByComparingTo("15.00");
-    assertThat(HistoryResult.of(ComparisonResponse.builder().bestPerformer(bare).build())).usingRecursiveComparison()
+    assertThat(HistoryResult.of(bare)).usingRecursiveComparison()
       .withComparatorForType(BigDecimal::compareTo, BigDecimal.class)
       .isEqualTo(summary("7.00", "1070000", null, null));
   }
@@ -67,6 +66,6 @@ class HistoryResultTest {
   @Test
   @DisplayName("가장 좋은 항목이 없으면 빈 요약")
   void noBest() {
-    assertThat(HistoryResult.of(ComparisonResponse.builder().build())).isEqualTo(HistoryResult.NONE);
+    assertThat(HistoryResult.of((ComparisonItem) null)).isEqualTo(HistoryResult.NONE);
   }
 }
