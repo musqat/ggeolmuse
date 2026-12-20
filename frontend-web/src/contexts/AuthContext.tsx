@@ -25,10 +25,13 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     return () => window.removeEventListener('auth:logout', handleGlobalLogout);
   }, [queryClient]);
 
-  // 다른 탭의 로그아웃 · 다른 계정 로그인을 따라감
+  // 다른 탭의 로그아웃 · 다른 계정 로그인을 따라감(같은 사용자의 토큰 갱신은 그대로)
   useEffect(() => {
+    const subOf = (token: string | null) => (token ? tokenManager.decodeToken(token)?.sub : undefined);
     const handleStorage = (event: StorageEvent) => {
       if (event.key !== TOKEN_STORAGE_KEY) return;
+      const before = subOf(event.oldValue);
+      if (before !== undefined && before === subOf(event.newValue)) return;
       queryClient.clear();
       if (event.newValue === null) {
         setIsAuthenticated(false);

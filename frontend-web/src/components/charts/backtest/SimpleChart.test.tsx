@@ -124,6 +124,23 @@ describe('SimpleChart 범위 밖 점', () => {
   })
 })
 
+describe('SimpleChart 기간', () => {
+  it('평가일이 1년보다 전이면 1년은 평가일에서 세고, 그 기간에 시세가 없어도 기간 단추를 남긴다', async () => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    render(
+      <QueryClientProvider client={client}>
+        <SimpleChart symbol="AAPL" purchaseDate="2019-01-02" endDate="2020-12-31" />
+      </QueryClientProvider>
+    )
+    expect(await screen.findByText('차트 데이터가 없습니다.')).toBeInTheDocument()
+
+    await userEvent.click(screen.getByRole('button', { name: '1년' }))
+
+    await waitFor(() => expect(getOHLCData).toHaveBeenLastCalledWith('AAPL', '2019-12-31', '2020-12-31'))
+    expect(screen.getByRole('button', { name: '매수일부터' })).toBeInTheDocument()
+  })
+})
+
 describe('SimpleChart 날짜 축', () => {
   it('기간이 1년을 넘으면 달마다 연.월 눈금', async () => {
     getOHLCData.mockResolvedValue({

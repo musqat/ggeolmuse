@@ -197,5 +197,6 @@ describe('AccumulationChart', () => {
     renderWithQuery(<AccumulationChart {...props} />)
 
     expect((await screen.findByText('차트 데이터가 없습니다.')).closest('.bg-surface')).toBeNull()
+    expect(screen.getByRole('button', { name: '1년' })).toBeInTheDocument()
   })
 })

@@ -89,7 +89,7 @@ export const SimpleChart: React.FC<SimpleBacktestChartProps> = ({
   const period = useChartPeriod("purchase");
   const { chartPeriod, customStartDate, getStartDateFromPeriod } = period;
 
-  const chartStart = getStartDateFromPeriod(chartPeriod, purchaseDate, customStartDate);
+  const chartStart = getStartDateFromPeriod(chartPeriod, purchaseDate, customStartDate, endDate);
   const { data: priceData = [], isLoading: loading } = useQuery({
     queryKey: ["backtest", "chart", "simple", symbol, purchaseDate, endDate, chartPeriod, customStartDate],
     queryFn: () => fetchSymbolPrices<RawOhlc>(symbol, chartStart, endDate || getTodayString()),
@@ -120,12 +120,13 @@ export const SimpleChart: React.FC<SimpleBacktestChartProps> = ({
     return [Math.max(0, Math.min(...prices) - 50), Math.max(...prices) + 50];
   }, [chartData]);
 
-  if (loading) {
-    return <ChartMessage plain>차트 데이터를 불러오는 중...</ChartMessage>;
-  }
-
-  if (chartData.length === 0) {
-    return <ChartMessage plain>차트 데이터가 없습니다.</ChartMessage>;
+  // 안내도 기간 단추 아래에(시세 없는 기간을 골라도 다른 기간으로 돌아감)
+  if (loading || chartData.length === 0) {
+    return (
+      <ChartCard period={period} plain>
+        <ChartMessage plain>{loading ? '차트 데이터를 불러오는 중...' : '차트 데이터가 없습니다.'}</ChartMessage>
+      </ChartCard>
+    );
   }
 
   return (
