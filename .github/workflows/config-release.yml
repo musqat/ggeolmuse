@@ -77,6 +77,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           ref: ${{ needs.config.outputs.commit }}
+          # ArgoCD 가 뒤 커밋을 반영했을 때 이 커밋을 품는지 이력으로 봄
+          fetch-depth: 0
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
         with:
           go-version-file: tools/go.mod
@@ -92,6 +94,8 @@ jobs:
             echo "::error::환경 release 에 ARGOCD_TOKEN 없음"
             exit 1
           fi
+          # 이미지 태그는 그대로라 ArgoCD 가 방금 넣은 설정 커밋을 반영했는지로 봄
           go run ./cmd/rollout-check -values ../infra/k8s/charts/ggeolmuse/values-prod.yaml \
             -only config-server,gateway-server,user-service,trade-service,market-data-service,backtest-service \
+            -revision "$(git rev-parse HEAD)" \
             -argocd https://argocd.ggeolmuse.com -site https://ggeolmuse.com -wait 20m | tee -a "$GITHUB_STEP_SUMMARY"
