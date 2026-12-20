@@ -104,7 +104,7 @@ public final class RoundLimit {
     LocalDate first = request.getFirstPurchaseDate() != null ? request.getFirstPurchaseDate() : request.getStartDate();
     long rounds = dcaRounds(orMonthly(request.getFrequency()), orOne(request.getInvestmentInterval()), first,
       request.getEndDate(), request.getPurchaseDay(), today);
-    if (rounds * weekdays(first, request.getEndDate(), today) > RequestLimit.MAX_ROUND_LOAD) {
+    if (times(rounds, weekdays(first, request.getEndDate(), today)) > RequestLimit.MAX_ROUND_LOAD) {
       throw new BacktestException(BacktestResponse.TOO_MANY_ROUNDS);
     }
   }
@@ -132,7 +132,7 @@ public final class RoundLimit {
       dcaRounds(orMonthly(request.getFrequency()), orOne(request.getInvestmentInterval()), first, request.getEndDate(),
         request.getPurchaseDay(), today),
       affordable(request.getAmountPerPurchase(), request.getTotalInvestmentLimit()));
-    return rounds * weekdays(first, request.getEndDate(), today);
+    return times(rounds, weekdays(first, request.getEndDate(), today));
   }
 
   // 평일마다 살 수 있다고 보고, 매도 규칙이 없으면 최대 횟수까지, 회당 금액이면 예산으로 살 수 있는 회차까지
@@ -143,7 +143,16 @@ public final class RoundLimit {
       rounds = Math.min(rounds, request.getMaxPurchases() != null ? request.getMaxPurchases() : Long.MAX_VALUE);
       rounds = Math.min(rounds, affordable(request.getAmountPerPurchase(), request.getTotalInvestment()));
     }
-    return rounds * days;
+    return times(rounds, days);
+  }
+
+  // long 을 넘는 곱은 Long.MAX_VALUE(상한을 넘은 것으로 셈)
+  private static long times(long rounds, long days) {
+    try {
+      return Math.multiplyExact(rounds, days);
+    } catch (ArithmeticException e) {
+      return Long.MAX_VALUE;
+    }
   }
 
   // 예산 ÷ 회당 금액(둘 중 하나가 없거나 몫이 long 범위를 넘으면 제한 없음)

@@ -2,6 +2,7 @@ package com.muscat.backtest.common.constants;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.time.LocalDate;
 import java.time.Month;
 import java.time.MonthDay;
 
@@ -115,6 +116,9 @@ public final class BacktestConstants {
   public static final class RequestLimit {
     private RequestLimit() {
     }
+
+    /** 가장 이른 시작일 */
+    public static final LocalDate MIN_START_DATE = LocalDate.of(1900, 1, 1);
 
     /** 단순 · 회당 주식 수 상한 */
     public static final int MAX_SHARES = 1_000_000;

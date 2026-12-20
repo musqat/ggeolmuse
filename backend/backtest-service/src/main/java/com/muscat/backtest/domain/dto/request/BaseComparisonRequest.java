@@ -55,7 +55,7 @@ public abstract class BaseComparisonRequest implements HistorySource {
   @DecimalMax(value = "1", inclusive = false, message = "수수료율은 0 이상 1 미만이어야 합니다")
   private BigDecimal tradingFeeRate;
 
-  @Schema(description = "배당 원천징수 세율 (15% = 0.15, null이면 0)", example = "0.15")
+  @Schema(description = "배당 원천징수세율 (미국 원천징수 15% = 0.15, 비우면 0.15, 떼지 않으려면 0)", example = "0.15")
   @DecimalMin(value = "0", message = "배당 세율은 0 이상 1 미만이어야 합니다")
   @DecimalMax(value = "1", inclusive = false, message = "배당 세율은 0 이상 1 미만이어야 합니다")
   private BigDecimal dividendTaxRate;

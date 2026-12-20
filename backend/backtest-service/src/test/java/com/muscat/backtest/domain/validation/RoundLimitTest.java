@@ -313,4 +313,31 @@ class RoundLimitTest {
       assertThat(BacktestResponse.TOO_MANY_COMPARISON_ROUNDS.getHttpStatus().value()).isEqualTo(400);
     }
   }
+
+  @Nested
+  @DisplayName("곱이 long 을 넘는 기간")
+  class Overflow {
+
+    // 매주 회차 약 15억 × 평일 약 78억(곱이 long 을 넘어 음수가 되는 기간)
+    private static final LocalDate ANCIENT = LocalDate.of(-30_000_000, 1, 1);
+
+    @Test
+    @DisplayName("적립식 · 조건부 · 포트폴리오 모두 곱이 넘치면 상한을 넘은 것으로 거절")
+    void saturates() {
+      assertRejected(() -> RoundLimit.requireDca(dca(DcaFrequency.WEEKLY, ANCIENT).build(), TODAY),
+        BacktestResponse.TOO_MANY_ROUNDS);
+      assertRejected(() -> RoundLimit.requireConditional(conditional(ANCIENT).build(), TODAY),
+        BacktestResponse.TOO_MANY_ROUNDS);
+      assertRejected(() -> RoundLimit.requirePortfolio(PortfolioRequest.builder().startDate(ANCIENT).endDate(END)
+          .method(PortfolioMethod.DCA).frequency(DcaFrequency.WEEKLY)
+          .assets(List.of(new PortfolioAsset("SPY", new BigDecimal("100000"), null, null, null, null, null))).build(), TODAY),
+        BacktestResponse.TOO_MANY_ROUNDS);
+    }
+
+    @Test
+    @DisplayName("칩마다 넘친 회차를 더해도 합이 다시 작아지지 않음")
+    void comparisonTotalSaturates() {
+      assertThat(RoundLimit.load(dca(DcaFrequency.WEEKLY, ANCIENT).build(), TODAY)).isEqualTo(Long.MAX_VALUE);
+    }
+  }
 }

@@ -193,7 +193,8 @@ public class BacktestAnalysisServiceImpl implements BacktestAnalysisService {
     log.info("전략 비교 분석: {} - {}개 전략", request.getSymbol(),
       request.getStrategies() != null ? request.getStrategies().size() : 0);
     BacktestRequestValidator.requireTradable(request.getSymbol());
-    requireFirstPurchasesInPeriod(request);
+    BacktestRequestValidator.requireDateRange(request.getStartDate(), request.getEndDate());
+    requirePurchasesInPeriod(request);
     RoundLimit.requireComparison(roundChips(request), LocalDate.now(clock));
 
     Map<StrategyType, InvestmentStrategy> strategies = runStrategies();
@@ -211,12 +212,17 @@ public class BacktestAnalysisServiceImpl implements BacktestAnalysisService {
     return response;
   }
 
-  // 적립식 칩 첫 매수일이 기간 밖이면 어느 전략도 돌리기 전에 비교 전체를 막음
-  private static void requireFirstPurchasesInPeriod(StrategyComparisonRequest request) {
-    request.getStrategies().stream()
-      .filter(strategy -> strategy.getStrategyType() == StrategyType.DCA)
-      .forEach(strategy -> BacktestRequestValidator.requireFirstPurchaseInPeriod(strategy.getFirstPurchaseDate(),
-        request.getStartDate(), request.getEndDate()));
+  // 적립식 칩 첫 매수일 · 단순 칩 매수일이 기간 밖이면 어느 전략도 돌리기 전에 비교 전체를 막음
+  private static void requirePurchasesInPeriod(StrategyComparisonRequest request) {
+    for (StrategyParameter strategy : request.getStrategies()) {
+      if (strategy.getStrategyType() == StrategyType.DCA) {
+        BacktestRequestValidator.requireFirstPurchaseInPeriod(strategy.getFirstPurchaseDate(),
+          request.getStartDate(), request.getEndDate());
+      } else if (strategy.getStrategyType() == StrategyType.SIMPLE) {
+        BacktestRequestValidator.requirePurchaseInPeriod(strategy.getPurchaseDate(),
+          request.getStartDate(), request.getEndDate());
+      }
+    }
   }
 
   // 회차 일정이 있는 칩(적립식 · 조건부)의 전략 요청
