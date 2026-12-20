@@ -242,6 +242,20 @@ class UserServiceImplTest {
     }
 
     @Test
+    @DisplayName("닉네임 확인을 지나 동시에 가입돼 유일 제약에 걸리면 Keycloak 계정을 지우고 닉네임 중복으로 답한다")
+    void registerUser_NicknameRace_Duplicate() {
+      given(userRepository.existsByEmailIgnoreCase(testEmail)).willReturn(false);
+      given(keycloakService.createUser(testEmail, testPassword)).willReturn(keycloakId);
+      given(passwordEncoder.encode(testPassword)).willReturn("encoded");
+      given(userRepository.save(any(User.class))).willThrow(nicknameViolation());
+
+      assertThatThrownBy(() -> userService.registerUser(testEmail, testPassword, testNickname))
+        .isInstanceOf(UserException.class)
+        .hasMessage(UserResponse.NICKNAME_ALREADY_EXISTS.getMessage());
+      verify(keycloakService).deleteUser(keycloakId);
+    }
+
+    @Test
     @DisplayName("DB 저장이 실패하면 먼저 만든 Keycloak 계정을 지운다")
     void registerUser_LocalSaveFailure_DeletesKeycloakUser() {
       // given
@@ -592,6 +606,21 @@ class UserServiceImplTest {
       // then
       assertThat(result.getNickname()).isEqualTo(newNickname);
       verify(userRepository).save(testUser);
+    }
+
+    @Test
+    @DisplayName("닉네임 확인을 지나 동시에 저장돼 유일 제약에 걸려도 닉네임 중복으로 답한다")
+    void updateProfile_NicknameRace_Duplicate() {
+      UpdateProfileRequestDto request = new UpdateProfileRequestDto();
+      request.setNickname("NewNick");
+      given(userRepository.findByKeycloakId(keycloakId)).willReturn(Optional.of(testUser));
+      given(userRepository.existsByNickname("NewNick")).willReturn(false);
+      given(userRepository.save(any(User.class))).willAnswer(invocation -> invocation.getArgument(0));
+      org.mockito.BDDMockito.willThrow(nicknameViolation()).given(userRepository).flush();
+
+      assertThatThrownBy(() -> userService.updateProfile(keycloakId, request))
+        .isInstanceOf(UserException.class)
+        .hasMessage(UserResponse.NICKNAME_ALREADY_EXISTS.getMessage());
     }
 
     @Test
@@ -951,5 +980,11 @@ class UserServiceImplTest {
       assertThat(testUser.getPasswordHash()).isEqualTo("$2a$10$encodedPassword");
       verify(userRepository, never()).save(any());
     }
+  }
+
+  // 닉네임 유일 제약 위반
+  private static org.springframework.dao.DataIntegrityViolationException nicknameViolation() {
+    return new org.springframework.dao.DataIntegrityViolationException("dup",
+      new org.hibernate.exception.ConstraintViolationException("dup", new java.sql.SQLException("dup", "23505"), "uk_users_nickname"));
   }
 }

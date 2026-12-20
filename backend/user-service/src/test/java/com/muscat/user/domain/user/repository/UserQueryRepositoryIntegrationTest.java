@@ -3,11 +3,13 @@ package com.muscat.user.domain.user.repository;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.muscat.user.common.exception.UniqueViolations;
 import com.muscat.user.domain.account.entity.Account;
 import com.muscat.user.domain.account.repository.AccountRepository;
 import com.muscat.user.domain.user.entity.EmailToken;
 import com.muscat.user.domain.user.entity.PasswordResetToken;
 import com.muscat.user.domain.user.entity.User;
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -50,6 +52,29 @@ class UserQueryRepositoryIntegrationTest {
     passwordResetTokenRepository.deleteAll();
     accountRepository.deleteAll();
     userRepository.deleteAll();
+  }
+
+  @Test
+  @DisplayName("같은 사용자의 같은 계좌 이름 · 같은 닉네임 저장은 그 유일 제약의 위반으로 가린다")
+  void uniqueViolation_NamesConstraint() {
+    accountRepository.saveAndFlush(account(user, "1001-0000-0001", "같은 이름"));
+
+    assertThatThrownBy(() -> accountRepository.saveAndFlush(account(user, "1001-0000-0002", "같은 이름")))
+      .isInstanceOfSatisfying(DataIntegrityViolationException.class, e -> {
+        assertThat(UniqueViolations.of(e, "ux_account_user_name")).isTrue();
+        assertThat(UniqueViolations.of(e, "uk_users_nickname")).isFalse();
+      });
+    assertThatThrownBy(() -> userRepository.saveAndFlush(
+      User.builder().email("other@example.com").nickname("조회").keycloakId("kc-other").build()))
+      .isInstanceOfSatisfying(DataIntegrityViolationException.class,
+        e -> assertThat(UniqueViolations.of(e, "uk_users_nickname")).isTrue());
+  }
+
+  private static Account account(User owner, String number, String name) {
+    return Account.builder().user(owner).accountNumber(number).accountName(name)
+      .balanceKrw(BigDecimal.ZERO).ledgerOpeningKrw(BigDecimal.ZERO).balanceUsd(BigDecimal.ZERO)
+      .totalExchangedKrw(BigDecimal.ZERO).avgExchangeRate(BigDecimal.ZERO)
+      .commissionRate(new BigDecimal("0.001")).slippageRate(new BigDecimal("0.001")).build();
   }
 
   @Test

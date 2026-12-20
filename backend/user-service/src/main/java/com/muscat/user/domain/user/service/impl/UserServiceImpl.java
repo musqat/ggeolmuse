@@ -3,6 +3,7 @@ package com.muscat.user.domain.user.service.impl;
 import com.muscat.user.common.enums.response.KeycloakResponse;
 import com.muscat.user.common.enums.response.UserResponse;
 import com.muscat.user.common.exception.KeycloakException;
+import com.muscat.user.common.exception.UniqueViolations;
 import com.muscat.user.common.exception.UserException;
 import com.muscat.user.common.validation.NicknameRule;
 import com.muscat.user.domain.account.entity.Account;
@@ -28,6 +29,7 @@ import java.util.Objects;
 import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -55,6 +57,9 @@ public class UserServiceImpl implements UserService {
 
   // 비밀번호 없는 사용자(구글)의 탈퇴 허용 로그인 시간(훔친 access token 만으로는 탈퇴 불가)
   private static final Duration REAUTH_WINDOW = Duration.ofMinutes(5);
+
+  // 닉네임 유일 제약 이름
+  private static final String NICKNAME_UNIQUE = "uk_users_nickname";
 
   @Override
   public User registerUser(String rawEmail, String password, String nickname) {
@@ -98,6 +103,9 @@ public class UserServiceImpl implements UserService {
     } catch (RuntimeException e) {
       log.error("DB 저장 중 오류: {}", e.getMessage(), e);
       deleteKeycloakUserQuietly(keycloakId);
+      if (e instanceof DataIntegrityViolationException violation && UniqueViolations.of(violation, NICKNAME_UNIQUE)) {
+        throw new UserException(UserResponse.NICKNAME_ALREADY_EXISTS);
+      }
       throw new UserException(UserResponse.INTERNAL_SERVER_ERROR);
     }
   }
@@ -255,6 +263,15 @@ public class UserServiceImpl implements UserService {
     }
 
     User updatedUser = userRepository.save(user);
+    // 확인과 저장 사이에 같은 닉네임이 먼저 들어오면 유일 제약이 막음
+    try {
+      userRepository.flush();
+    } catch (DataIntegrityViolationException e) {
+      if (UniqueViolations.of(e, NICKNAME_UNIQUE)) {
+        throw new UserException(UserResponse.NICKNAME_ALREADY_EXISTS);
+      }
+      throw e;
+    }
     log.debug("프로필 수정 완료: keycloakId={}", keycloakId);
 
     return updatedUser;

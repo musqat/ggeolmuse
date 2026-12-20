@@ -146,6 +146,24 @@ class AccountServiceImplTest {
   class CreateAccountTests {
 
     @Test
+    @DisplayName("같은 이름 확인을 지나 동시에 저장돼 유일 제약에 걸려도 중복 계좌명으로 답한다")
+    void createAccount_NameRace_Duplicate() {
+      CreateAccountRequestDto request = new CreateAccountRequestDto();
+      request.setAccountName("신규계좌");
+      request.setCommissionRate(new BigDecimal("0.001"));
+      given(userRepository.findById(userId)).willReturn(Optional.of(testUser));
+      given(accountRepository.existsByUserIdAndAccountName(userId, "신규계좌")).willReturn(false);
+      given(accountRepository.save(any(Account.class))).willAnswer(invocation -> invocation.getArgument(0));
+      org.mockito.BDDMockito.willThrow(new org.springframework.dao.DataIntegrityViolationException("dup",
+          new org.hibernate.exception.ConstraintViolationException("dup", new java.sql.SQLException("dup", "23505"), "ux_account_user_name")))
+        .given(accountRepository).flush();
+
+      assertThatThrownBy(() -> accountService.createAccount(userId, request))
+        .isInstanceOf(AccountException.class)
+        .hasFieldOrPropertyWithValue("errorCode", "DUPLICATE_ACCOUNT_NAME");
+    }
+
+    @Test
     @DisplayName("정상적으로 계좌가 생성된다")
     void createAccount_Success() {
       // given

@@ -16,6 +16,7 @@ import com.muscat.user.common.enums.type.CurrencyType;
 import com.muscat.user.common.enums.type.LedgerSource;
 import com.muscat.user.common.enums.type.TransactionType;
 import com.muscat.user.common.exception.AccountException;
+import com.muscat.user.common.exception.UniqueViolations;
 import com.muscat.user.common.exception.UserException;
 import com.muscat.user.config.AppProperties;
 import com.muscat.user.domain.account.dto.request.CreateAccountRequestDto;
@@ -90,8 +91,16 @@ public class AccountServiceImpl implements AccountService {
       throw new AccountException(AccountResponse.DUPLICATE_ACCOUNT_NAME);
     }
 
-    return saveNewAccount(user, request.getAccountName(), request.getCommissionRate(),
-      request.getSlippageRate() != null ? request.getSlippageRate() : Account.DEFAULT_SLIPPAGE_RATE);
+    // 확인과 저장 사이에 같은 이름이 먼저 들어오면 유일 제약이 막음
+    try {
+      return saveNewAccount(user, request.getAccountName(), request.getCommissionRate(),
+        request.getSlippageRate() != null ? request.getSlippageRate() : Account.DEFAULT_SLIPPAGE_RATE);
+    } catch (DataIntegrityViolationException e) {
+      if (UniqueViolations.of(e, "ux_account_user_name")) {
+        throw new AccountException(AccountResponse.DUPLICATE_ACCOUNT_NAME);
+      }
+      throw e;
+    }
   }
 
   @Override
@@ -118,6 +127,7 @@ public class AccountServiceImpl implements AccountService {
       .build();
 
     Account savedAccount = accountRepository.save(account);
+    accountRepository.flush();
 
     accountLogger.logAccountCreation(userId, savedAccount.getId(),
       savedAccount.getAccountNumber(), initialKrw);
