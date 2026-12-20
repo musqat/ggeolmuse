@@ -30,13 +30,45 @@ class RateLimiterConfigTest {
   }
 
   @Test
-  @DisplayName("CF-Connecting-IP 는 IPv6 도 그대로 쓴다")
-  void cloudflareIpv6() {
-    String key = keyOf(MockServerHttpRequest.get("/api/auth/login")
-      .header("CF-Connecting-IP", "2001:db8::1")
+  @DisplayName("IPv6 는 /64 하나를 한 버킷으로 묶는다(한 가입자가 받는 대역에서 주소만 바꿔 상한을 피하지 못하게)")
+  void cloudflareIpv6_GroupsBy64() {
+    String first = keyOf(MockServerHttpRequest.get("/api/auth/login")
+      .header("CF-Connecting-IP", "2001:db8:1:2::1")
+      .header("X-Forwarded-For", INTERNAL));
+    String second = keyOf(MockServerHttpRequest.get("/api/auth/login")
+      .header("CF-Connecting-IP", "2001:db8:1:2:ffff:ffff:ffff:fffe")
+      .header("X-Forwarded-For", INTERNAL));
+    String otherPrefix = keyOf(MockServerHttpRequest.get("/api/auth/login")
+      .header("CF-Connecting-IP", "2001:db8:1:3::1")
       .header("X-Forwarded-For", INTERNAL));
 
-    assertThat(key).isEqualTo("2001:db8::1:" + ROUTE);
+    assertThat(first).isEqualTo("2001:db8:1:2:0:0:0:0/64:" + ROUTE).isEqualTo(second);
+    assertThat(otherPrefix).isEqualTo("2001:db8:1:3:0:0:0:0/64:" + ROUTE);
+  }
+
+  @Test
+  @DisplayName("IPv4 를 담은 IPv6 주소는 IPv4 로 나눈다")
+  void ipv4MappedIpv6_UsesIpv4() {
+    String key = keyOf(MockServerHttpRequest.get("/api/auth/login")
+      .header("CF-Connecting-IP", "::ffff:203.0.113.7")
+      .header("X-Forwarded-For", INTERNAL));
+
+    assertThat(key).isEqualTo("203.0.113.7:" + ROUTE);
+  }
+
+  @Test
+  @DisplayName("콜론이 있어도 IPv6 가 아닌 값은 그대로 쓴다")
+  void invalidIpv6_KeptAsIs() {
+    assertThat(RateLimiterConfig.bucket("1:2:3")).isEqualTo("1:2:3");
+  }
+
+  @Test
+  @DisplayName("소켓 주소가 IPv6 여도 /64 로 묶는다")
+  void socketIpv6_GroupsBy64() {
+    MockServerWebExchange exchange = MockServerWebExchange.from(MockServerHttpRequest.get("/api/auth/login")
+      .remoteAddress(new InetSocketAddress("2001:db8:aa:bb:1:2:3:4", 40000)).build());
+
+    assertThat(config.ipKeyResolver().resolve(exchange).block()).isEqualTo("2001:db8:aa:bb:0:0:0:0/64:unknown");
   }
 
   @Test
