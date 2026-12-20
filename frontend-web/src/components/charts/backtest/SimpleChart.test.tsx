@@ -96,7 +96,7 @@ describe('SimpleChart 차트', () => {
       { x: '2026-03-03', y: 102, fill: '#10b981' },
       { x: '2026-03-04', y: 101, fill: '#10b981' },
     ])
-    expect(price.yDomains).toEqual([[50, 155]])
+    expect(price.yDomains).toEqual([[99, 106]])
     expect(stockApi.getExchangeRatesBulk).not.toHaveBeenCalled()
   })
 })
@@ -121,6 +121,23 @@ describe('SimpleChart 범위 밖 점', () => {
 
     await waitFor(() => expect(getOHLCData).toHaveBeenLastCalledWith('AAPL', '2025-10-09', '2026-10-09'))
     expect(readCharts()[0].dots).toEqual([{ x: '2026-03-03', y: 102, fill: '#10b981' }])
+  })
+})
+
+describe('SimpleChart 기간', () => {
+  it('평가일이 1년보다 전이면 1년은 평가일에서 세고, 그 기간에 시세가 없어도 기간 단추를 남긴다', async () => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    render(
+      <QueryClientProvider client={client}>
+        <SimpleChart symbol="AAPL" purchaseDate="2019-01-02" endDate="2020-12-31" />
+      </QueryClientProvider>
+    )
+    expect(await screen.findByText('차트 데이터가 없습니다.')).toBeInTheDocument()
+
+    await userEvent.click(screen.getByRole('button', { name: '1년' }))
+
+    await waitFor(() => expect(getOHLCData).toHaveBeenLastCalledWith('AAPL', '2019-12-31', '2020-12-31'))
+    expect(screen.getByRole('button', { name: '매수일부터' })).toBeInTheDocument()
   })
 })
 

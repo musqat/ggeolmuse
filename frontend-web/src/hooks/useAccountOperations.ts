@@ -49,10 +49,11 @@ export const useAccountOperations = (
     try {
       setLoading(true);
       await call();
-      // 계좌별 잔액 · 주문 가능 수량 캐시(계좌 목록은 onSuccess 가 다시 불러옴)
+      // 계좌별 잔액 · 주문 가능 수량 · 통계(환전 기록) 캐시(계좌 목록은 onSuccess 가 다시 불러옴)
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ['account', 'balance'] }),
         queryClient.invalidateQueries({ queryKey: ['trade', 'capacity'] }),
+        queryClient.invalidateQueries({ queryKey: ['portfolio'] }),
       ]);
 
       if (onSuccess) {

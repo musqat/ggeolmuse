@@ -127,4 +127,12 @@ describe('CompareStrategiesChart', () => {
     await waitFor(() => expect(screen.getAllByTestId('line-chart')).toHaveLength(1))
     expect(readCharts()[0].dots.map((d: { x: string }) => d.x)).toEqual(['2026-03-02', '2026-03-02', '2026-03-04'])
   })
+
+  it('고른 기간에 시세가 없어도 기간 단추를 남겨 다른 기간으로 돌아갈 수 있다', async () => {
+    getOHLCData.mockResolvedValue({ data: [] } as never)
+    renderWithQuery(<CompareStrategiesChart strategies={strategies} strategyNames={{}} />)
+
+    expect(await screen.findByText('차트 데이터가 없습니다.')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '1년' })).toBeInTheDocument()
+  })
 })

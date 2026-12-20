@@ -230,6 +230,22 @@ describe('AuthProvider 로그아웃', () => {
     expect(client.getQueryData(['accounts', 'list'])).toBeUndefined()
   })
 
+  it('logout · auth:logout 모두 이 기기에 남은 AI 대화를 지운다', async () => {
+    const saved = JSON.stringify({ conversationId: 'c', symbol: 'AAPL', turns: [], updatedAt: Date.now() })
+    localStorage.setItem('accessToken', validToken())
+    api.getCurrentUser.mockResolvedValue(ok(USER) as never)
+    api.logout.mockResolvedValue(ok(undefined) as never)
+    const { result } = await renderAuth()
+
+    localStorage.setItem('ggeolmuse_ai_chat', saved)
+    act(() => result.current.logout())
+    expect(localStorage.getItem('ggeolmuse_ai_chat')).toBeNull()
+
+    localStorage.setItem('ggeolmuse_ai_chat', saved)
+    act(() => { window.dispatchEvent(new Event('auth:logout')) })
+    expect(localStorage.getItem('ggeolmuse_ai_chat')).toBeNull()
+  })
+
   it('auth:logout 이벤트로 로그아웃해도 쿼리 캐시를 비운다', async () => {
     const { result } = await loggedIn()
     client.setQueryData(['accounts', 'list'], [{ accountId: 1 }])
@@ -242,8 +258,27 @@ describe('AuthProvider 로그아웃', () => {
 })
 
 describe('AuthProvider 다른 탭', () => {
-  const storageEvent = (newValue: string | null) =>
-    window.dispatchEvent(new StorageEvent('storage', { key: 'accessToken', newValue }))
+  const storageEvent = (newValue: string | null, oldValue: string | null = null) =>
+    window.dispatchEvent(new StorageEvent('storage', { key: 'accessToken', newValue, oldValue }))
+  // 그 사용자(sub)의 유효한 토큰(같은 사용자도 갱신마다 글자가 다름)
+  const tokenOf = (sub: string, n = 0) =>
+    `h.${btoa(JSON.stringify({ sub, exp: Math.floor(Date.now() / 1000) + 3600 + n }))}.s`
+
+  it('다른 탭이 같은 사용자 토큰만 갱신하면 캐시를 그대로 두고 내 정보도 다시 받지 않는다', async () => {
+    const first = tokenOf('kc-1')
+    localStorage.setItem('accessToken', first)
+    api.getCurrentUser.mockResolvedValue(ok(USER) as never)
+    await renderAuth()
+    client.setQueryData(['accounts'], [1])
+    api.getCurrentUser.mockClear()
+
+    const renewed = tokenOf('kc-1', 60)
+    localStorage.setItem('accessToken', renewed)
+    act(() => storageEvent(renewed, first))
+
+    expect(client.getQueryData(['accounts'])).toEqual([1])
+    expect(api.getCurrentUser).not.toHaveBeenCalled()
+  })
 
   it('다른 탭이 로그아웃하면 이 탭도 로그아웃하고 캐시를 비운다', async () => {
     localStorage.setItem('accessToken', validToken())
@@ -266,9 +301,9 @@ describe('AuthProvider 다른 탭', () => {
     const other = { ...USER, id: 2, email: 'o@example.local' }
     api.getCurrentUser.mockResolvedValueOnce(ok(other) as never)
 
-    const next = validToken().replace('.s', '.t')
+    const next = tokenOf('kc-2')
     localStorage.setItem('accessToken', next)
-    act(() => storageEvent(next))
+    act(() => storageEvent(next, tokenOf('kc-1')))
 
     await waitFor(() => expect(result.current.user).toEqual(other))
     expect(client.getQueryData(['accounts'])).toBeUndefined()

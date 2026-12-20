@@ -1,4 +1,5 @@
 import React, { useMemo } from "react";
+import { priceDomain } from './shared/priceDomain';
 import { useQuery } from "@tanstack/react-query";
 import { Line, YAxis, Tooltip } from "recharts";
 import { closeOf, fetchSymbolPrices } from './shared/prices';
@@ -58,8 +59,8 @@ export const AccumulationChart: React.FC<StrategyBacktestChartProps> = ({
   const firstPurchaseDate = transactions[0]?.actualDate || transactions[0]?.date || startDate;
 
   const chartStartDate = useMemo(
-    () => getStartDateFromPeriod(chartPeriod, firstPurchaseDate, customStartDate),
-    [chartPeriod, customStartDate, firstPurchaseDate, getStartDateFromPeriod],
+    () => getStartDateFromPeriod(chartPeriod, firstPurchaseDate, customStartDate, endDate),
+    [chartPeriod, customStartDate, firstPurchaseDate, endDate, getStartDateFromPeriod],
   );
 
   const { data: priceData, isLoading: loading, error } = useQuery({
@@ -98,27 +99,21 @@ export const AccumulationChart: React.FC<StrategyBacktestChartProps> = ({
 
   const xAxis = dateAxis(chartData.map((d) => d.date));
 
-  // Y축 범위(±50 여유)
-  const priceRange = useMemo(() => {
-    if (chartData.length === 0) return [0, 100];
-    const prices = chartData.map((d) => d.stockPrice);
-    return [Math.max(0, Math.min(...prices) - 50), Math.max(...prices) + 50];
-  }, [chartData]);
+  const priceRange = useMemo(() => priceDomain(chartData.map((d) => d.stockPrice)), [chartData]);
 
   const purchasePoints = useMemo(() => chartData.filter((d) => d.isPurchase), [chartData]);
   const dividendReinvestPoints = useMemo(() => chartData.filter((d) => d.isDividendReinvest), [chartData]);
   const salePoints = useMemo(() => chartData.filter((d) => d.isSale), [chartData]);
 
-  if (loading) {
-    return <ChartMessage plain>차트 데이터를 불러오는 중...</ChartMessage>;
-  }
-
-  if (errorMessage) {
-    return <ChartMessage tone="error" plain>{errorMessage}</ChartMessage>;
-  }
-
-  if (chartData.length === 0) {
-    return <ChartMessage plain>차트 데이터가 없습니다.</ChartMessage>;
+  // 안내도 기간 단추 아래에(시세 없는 기간을 골라도 다른 기간으로 돌아감)
+  if (loading || errorMessage || chartData.length === 0) {
+    return (
+      <ChartCard period={period} plain>
+        <ChartMessage tone={errorMessage && !loading ? 'error' : 'muted'} plain>
+          {loading ? '차트 데이터를 불러오는 중...' : errorMessage || '차트 데이터가 없습니다.'}
+        </ChartMessage>
+      </ChartCard>
+    );
   }
 
   const bought = transactions.filter(isPurchase).length;

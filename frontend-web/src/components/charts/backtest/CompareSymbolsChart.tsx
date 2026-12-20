@@ -1,4 +1,5 @@
 import React from 'react';
+import { priceDomain } from './shared/priceDomain';
 import { useQuery } from '@tanstack/react-query';
 import { Line, ReferenceDot, YAxis, Tooltip } from 'recharts';
 import { closeOf, fetchSymbolPrices } from './shared/prices';
@@ -45,8 +46,8 @@ export const CompareSymbolsChart: React.FC<SymbolComparisonChartProps> = ({ symb
   const period = useChartPeriod('purchase');
   const { chartPeriod, customStartDate, getStartDateFromPeriod } = period;
 
-  const chartStart = getStartDateFromPeriod(chartPeriod, startDate, customStartDate);
   const lastDate = endDate || getTodayString();
+  const chartStart = getStartDateFromPeriod(chartPeriod, startDate, customStartDate, lastDate);
 
   const { data, isLoading: loading, error } = useQuery({
     queryKey: ['backtest', 'chart', 'symbols', symbols.map((s) => s.symbol), chartStart, lastDate],
@@ -76,11 +77,7 @@ export const CompareSymbolsChart: React.FC<SymbolComparisonChartProps> = ({ symb
         }
       }
       const chartData = [...byDate.values()].sort((a, b) => a.date.localeCompare(b.date));
-      const margin = (max - min) * 0.05;
-      const priceDomain: [number, number] = chartData.length
-        ? [Math.floor(min - margin), Math.ceil(max + margin)]
-        : DEFAULT_PRICE_DOMAIN;
-      return { chartData, priceDomain };
+      return { chartData, priceDomain: chartData.length && max >= min ? priceDomain([min, max]) : DEFAULT_PRICE_DOMAIN };
     },
   });
 
@@ -94,16 +91,15 @@ export const CompareSymbolsChart: React.FC<SymbolComparisonChartProps> = ({ symb
     return point ? [{ date: point.date, price: point[`${symbol}_price`] as number }] : [];
   });
 
-  if (loading) {
-    return <ChartMessage>차트 데이터 로딩 중...</ChartMessage>;
-  }
-
-  if (error) {
-    return <ChartMessage tone="error">차트 데이터를 가져오는데 실패했습니다.</ChartMessage>;
-  }
-
-  if (chartData.length === 0) {
-    return <ChartMessage>차트 데이터가 없습니다.</ChartMessage>;
+  // 안내도 기간 단추 아래에(시세 없는 기간을 골라도 다른 기간으로 돌아감)
+  if (loading || error || chartData.length === 0) {
+    return (
+      <ChartCard title="종목별 주가(달러)" period={period} plain>
+        <ChartMessage tone={error && !loading ? 'error' : 'muted'}>
+          {loading ? '차트 데이터 로딩 중...' : error ? '차트 데이터를 가져오는데 실패했습니다.' : '차트 데이터가 없습니다.'}
+        </ChartMessage>
+      </ChartCard>
+    );
   }
 
   return (

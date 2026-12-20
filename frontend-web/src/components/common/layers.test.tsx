@@ -9,6 +9,7 @@ import { notify, dismissToast, settleConfirm, readToasts } from './notify'
 vi.mock('../chat/AiChatModal', () => ({ default: () => null }))
 vi.mock('../../hooks/useAuthModal', () => ({ useAuthModal: () => ({ openLogin: vi.fn(), openSignup: vi.fn() }) }))
 vi.mock('../../hooks/useAiChat', () => ({ useAiChat: () => ({ openChat: vi.fn(), closeChat: vi.fn() }) }))
+vi.mock('../../hooks/useAuth', () => ({ useAuth: () => ({ user: null }) }))
 
 afterEach(() => {
   readToasts().forEach((t) => dismissToast(t.id))

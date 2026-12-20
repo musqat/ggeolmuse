@@ -155,6 +155,17 @@ describe('Trading 주문', () => {
 
     await waitFor(() => expect(stockApi.getOHLCData).toHaveBeenCalledWith('MSFT', expect.any(String), expect.any(String)))
     await waitFor(() => expect(screen.queryByText('$1,080.00')).toBeNull())
+    // 기준가가 없으니 $0.00 확인창을 띄우지 않게 주문 단추를 막음
+    expect(submitButton()).toBeDisabled()
+  })
+
+  it.each(['0', '.'])('수량이 %s 처럼 0 보다 크지 않으면 주문 단추를 막는다', async (quantity) => {
+    renderPage()
+    await waitForChart()
+
+    fireEvent.change(screen.getByLabelText('수량'), { target: { value: quantity } })
+
+    expect(submitButton()).toBeDisabled()
   })
 
   it('정산 전 매수면 접수 문구를 띄우고, 1초 뒤 체결을 다시 물어 정산이 끝났으면 보유 · 거래 · 계좌를 한 번 더 받고 알린다', async () => {

@@ -59,11 +59,15 @@ const BandTooltip: React.FC<BandTooltipProps> = ({ active, payload, label, names
   );
 };
 
-// 매수(수량 > 0) · 매도(수량 < 0) 거래의 신호 난 날마다 그 날짜 수정 종가(차트에 없는 날은 뺌)
-const tradeDots = (points: SignalPoint[], transactions: StrategyTransaction[], sign: 1 | -1) => {
+// 밴드 신호로 사고판 거래의 이유(배당 재투자 · 기간 끝 매도 · 트레일링 스탑 · 연말 정리는 신호가 아님)
+const BAND_BUY = '밴드 위 매수';
+const BAND_SELL = '밴드 아래 매도';
+
+// 그 신호로 사고판 거래의 신호 난 날마다 그 날짜 수정 종가(차트에 없는 날은 뺌)
+const tradeDots = (points: SignalPoint[], transactions: StrategyTransaction[], trigger: string) => {
   const closeOn = new Map(points.map((point) => [point.date, point.close]));
   return transactions
-    .filter((tx) => Math.sign(tx.shares) === sign)
+    .filter((tx) => tx.trigger === trigger)
     .flatMap((tx) => {
       const value = closeOn.get(tx.date);
       return value == null ? [] : [{ date: tx.date, value }];
@@ -80,8 +84,8 @@ export const BandChart: React.FC<BandChartProps> = ({ chart, transactions, band 
   };
   const points = useMemo(() => chart?.points ?? [], [chart]);
   const xAxis = useMemo(() => dateAxis(points.map((point) => point.date)), [points]);
-  const buys = useMemo(() => tradeDots(points, transactions, 1), [points, transactions]);
-  const sells = useMemo(() => tradeDots(points, transactions, -1), [points, transactions]);
+  const buys = useMemo(() => tradeDots(points, transactions, BAND_BUY), [points, transactions]);
+  const sells = useMemo(() => tradeDots(points, transactions, BAND_SELL), [points, transactions]);
 
   if (points.length < 2) {
     return <ChartMessage plain>이 결과에는 밴드 값이 없습니다</ChartMessage>;

@@ -2,7 +2,7 @@ import { useCallback, useState } from 'react';
 import type { ChartPeriod } from '../types';
 import { getTodayString, subtractMonths } from '../../../../utils/dateUtils';
 
-// 기간별로 오늘에서 뺄 개월 수
+// 기간별로 끝 날짜(없으면 오늘)에서 뺄 개월 수
 const PERIOD_MONTHS: Partial<Record<ChartPeriod, number>> = {
   '1y': 12,
   '3y': 36,
@@ -19,10 +19,11 @@ export const useChartPeriod = (initialPeriod: ChartPeriod = 'purchase') => {
   const getStartDateFromPeriod = useCallback((
     period: ChartPeriod,
     originalStartDate: string,
-    customDate?: string
+    customDate?: string,
+    endDate?: string | null
   ): string => {
     const months = PERIOD_MONTHS[period];
-    if (months) return subtractMonths(getTodayString(), months);
+    if (months) return subtractMonths(endDate || getTodayString(), months);
     if (period === 'custom') return customDate || originalStartDate;
     return originalStartDate;
   }, []);

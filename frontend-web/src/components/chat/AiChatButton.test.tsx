@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, useLocation } from 'react-router-dom'
 import { useAuth } from '../../hooks/useAuth'
@@ -9,14 +9,23 @@ import AiChatButton from './AiChatButton'
 
 vi.mock('../../hooks/useAuth', () => ({ useAuth: vi.fn() }))
 vi.mock('../../hooks/useAiChat', () => ({ useAiChat: vi.fn() }))
-vi.mock('./AiChatModal', () => ({
-  default: ({ onRequireLogin, onRunSettings }: { onRequireLogin: () => void; onRunSettings: (settings: object) => void }) => (
-    <>
-      <button onClick={onRequireLogin}>로그인 요구</button>
-      <button onClick={() => onRunSettings({ v: 1, mode: 'dca' })}>설정 돌려 보기</button>
-    </>
-  ),
-}))
+// 창이 새로 마운트된 횟수(창 안의 대화 상태가 새로 시작했는지)
+const mounts = vi.hoisted(() => ({ count: 0 }))
+vi.mock('./AiChatModal', async () => {
+  const { useState } = await vi.importActual<typeof import('react')>('react')
+  return {
+    default: function MockAiChatModal({ onRequireLogin, onRunSettings }: { onRequireLogin: () => void; onRunSettings: (settings: object) => void }) {
+      const [mount] = useState(() => ++mounts.count)
+      return (
+        <>
+          <button onClick={onRequireLogin}>로그인 요구</button>
+          <button onClick={() => onRunSettings({ v: 1, mode: 'dca' })}>설정 돌려 보기</button>
+          <p>{`창 ${mount}`}</p>
+        </>
+      )
+    },
+  }
+})
 
 // 지금 주소와 넘긴 상태
 function Where() {
@@ -83,5 +92,24 @@ describe('AiChatButton', () => {
 
     expect(screen.getByRole('button', { name: 'AI 대화' })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: '로그인 요구' })).not.toBeInTheDocument()
+  })
+
+  it('로그인한 사용자가 바뀌면 채팅 창을 새로 띄워 앞 사용자의 대화가 화면에 남지 않는다', async () => {
+    const auth = { login: vi.fn(), signup: vi.fn(), forgotPassword: vi.fn(), loginWithGoogle: vi.fn(), resendVerificationEmail: vi.fn() }
+    const ui = () => (
+      <MemoryRouter>
+        <AuthModalProvider>
+          <AiChatButton />
+        </AuthModalProvider>
+      </MemoryRouter>
+    )
+    vi.mocked(useAuth).mockReturnValue({ ...auth, user: { id: 1 } } as never)
+    const { rerender } = render(ui())
+    const first = (await screen.findByText(/^창 \d+$/)).textContent
+
+    vi.mocked(useAuth).mockReturnValue({ ...auth, user: null } as never)
+    rerender(ui())
+
+    await waitFor(() => expect(screen.getByText(/^창 \d+$/).textContent).not.toBe(first))
   })
 })

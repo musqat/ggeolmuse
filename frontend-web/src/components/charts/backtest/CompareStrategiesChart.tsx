@@ -48,7 +48,9 @@ export const CompareStrategiesChart: React.FC<StockPriceWithStrategyChartProps> 
   const symbol = first?.symbol;
   const originalStartDate = first?.startDate || first?.purchaseDate;
   const endDate = first?.endDate || first?.currentDate;
-  const chartStart = originalStartDate ? getStartDateFromPeriod(chartPeriod, originalStartDate, customStartDate) : undefined;
+  const chartStart = originalStartDate
+    ? getStartDateFromPeriod(chartPeriod, originalStartDate, customStartDate, endDate)
+    : undefined;
 
   const { data: prices = EMPTY_PRICES, isLoading: loading } = useQuery({
     queryKey: ['backtest', 'chart', 'strategies', symbol, chartStart, endDate],
@@ -74,12 +76,13 @@ export const CompareStrategiesChart: React.FC<StockPriceWithStrategyChartProps> 
     [strategies, chartData, chartStart],
   );
 
-  if (loading) {
-    return <ChartMessage>차트 데이터를 불러오는 중...</ChartMessage>;
-  }
-
-  if (chartData.length === 0) {
-    return <ChartMessage>차트 데이터가 없습니다.</ChartMessage>;
+  // 안내도 기간 단추 아래에(시세 없는 기간을 골라도 다른 기간으로 돌아감)
+  if (loading || chartData.length === 0) {
+    return (
+      <ChartCard title={`${symbol} 주가(달러)`} period={period} plain>
+        <ChartMessage>{loading ? '차트 데이터를 불러오는 중...' : '차트 데이터가 없습니다.'}</ChartMessage>
+      </ChartCard>
+    );
   }
 
   return (

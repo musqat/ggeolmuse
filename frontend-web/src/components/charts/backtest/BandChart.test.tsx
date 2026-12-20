@@ -51,6 +51,27 @@ describe('BandChart', () => {
     ])
   })
 
+  it('밴드 신호가 아닌 거래(배당 재투자 · 기간 끝 매도 · 트레일링 스탑 · 연말 정리)는 신호 점으로 찍지 않는다', () => {
+    render(
+      <BandChart
+        chart={chart}
+        transactions={[
+          ...transactions,
+          trade('2024-01-03', 0.1, '배당 재투자'),
+          trade('2024-01-05', -5, '트레일링 스탑 5.0%'),
+          trade('2024-01-05', 5, '손실 상계 재매수'),
+          trade('2024-01-08', -1, '기간 끝 매도'),
+        ]}
+        band={band}
+      />
+    )
+
+    expect(readCharts()[0].dots).toEqual([
+      { x: '2024-01-04', y: 490.2, fill: '#8b5cf6' },
+      { x: '2024-01-08', y: 455, fill: '#ef4444' },
+    ])
+  })
+
   it('다음 거래일 시가에 사고판 거래도 체결한 날이 아닌 신호 난 날 수정 종가 위에 점을 찍는다', () => {
     render(
       <BandChart

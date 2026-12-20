@@ -27,6 +27,13 @@ describe('useChartPeriod 시작일', () => {
     expect(result.current.getStartDateFromPeriod('purchase', '2020-01-15')).toBe('2020-01-15')
   })
 
+  it('끝 날짜(평가일)를 주면 그 날에서 센다', () => {
+    const { result } = renderHook(() => useChartPeriod())
+
+    expect(result.current.getStartDateFromPeriod('1y', '2019-01-02', undefined, '2020-12-31')).toBe('2019-12-31')
+    expect(result.current.getStartDateFromPeriod('1y', '2019-01-02', undefined, '')).toBe('2025-03-31')
+  })
+
   it('직접설정은 고른 날을 쓰고, 안 골랐으면 원래 시작일을 쓴다', () => {
     const { result } = renderHook(() => useChartPeriod())
 

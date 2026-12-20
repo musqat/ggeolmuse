@@ -60,7 +60,7 @@ describe('CompareSymbolsChart 차트', () => {
       { x: '2026-03-03', y: 90, fill: '#fbbf24' },
       { x: '2026-03-04', y: 110, fill: '#fbbf24' },
     ])
-    expect(price.yDomains).toEqual([[74, 426]])
+    expect(price.yDomains).toEqual([[58, 442]])
   })
 
   it('툴팁은 주가를 천 단위 쉼표 · 달러 소수 둘째 자리로 보여준다', async () => {
@@ -78,5 +78,13 @@ describe('CompareSymbolsChart 차트', () => {
 
     await waitFor(() => expect(screen.getAllByTestId('line-chart')).toHaveLength(1))
     expect(readXAxes()).toEqual([{ ticks: ['2023-01-03', '2024-03-04'], first: '23.1' }])
+  })
+
+  it('고른 기간에 시세가 없어도 기간 단추를 남겨 다른 기간으로 돌아갈 수 있다', async () => {
+    getOHLCData.mockResolvedValue({ data: [] } as never)
+    renderWithQuery(<CompareSymbolsChart symbols={symbols} startDate="2026-03-02" endDate="2026-03-04" />)
+
+    expect(await screen.findByText('차트 데이터가 없습니다.')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '1년' })).toBeInTheDocument()
   })
 })

@@ -80,7 +80,7 @@ describe('AccumulationChart', () => {
       { fill: '#8b5cf6', x: '2026-03-04', y: 101 },
       { fill: '#10b981', x: '2026-03-05', y: 105 },
     ])
-    expect(price.yDomains).toEqual([[50, 155]])
+    expect(price.yDomains).toEqual([[99, 106]])
     expect(screen.getByText(/보라 점 = 매수/)).toHaveTextContent('파란 선 = 주가 | 보라 점 = 매수(2개) | 녹색 점 = 배당 재투자(1개)')
   })
 
@@ -197,5 +197,6 @@ describe('AccumulationChart', () => {
     renderWithQuery(<AccumulationChart {...props} />)
 
     expect((await screen.findByText('차트 데이터가 없습니다.')).closest('.bg-surface')).toBeNull()
+    expect(screen.getByRole('button', { name: '1년' })).toBeInTheDocument()
   })
 })

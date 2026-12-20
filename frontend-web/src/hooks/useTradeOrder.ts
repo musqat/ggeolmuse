@@ -106,5 +106,8 @@ export const useTradeOrder = ({
     }
   };
 
-  return { executionPrice, submit, submitting };
+  // 기준가를 셀 거래일 일봉(지정가는 입력 가격)이 있는지(없으면 $0 으로 주문 확인을 띄우지 않게)
+  const priced = executionPrice > 0;
+
+  return { executionPrice, priced, submit, submitting };
 };

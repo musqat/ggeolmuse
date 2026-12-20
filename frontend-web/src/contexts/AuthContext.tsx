@@ -1,9 +1,10 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { authApi, refreshAccessToken, type User } from '../services/api';
 import { tokenManager, checkAuthStatus, endsSession, TOKEN_STORAGE_KEY } from '../utils/auth';
 import { buildGoogleLoginUrl, type GoogleLoginOptions } from '../utils/googleLogin';
 import { AuthContext, type AuthContextType } from '../hooks/useAuth';
+import { saveChatSession } from '../utils/aiChatHistory';
 
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [isAuthenticated, setIsAuthenticated] = useState(false);
@@ -11,6 +12,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [user, setUser] = useState<User | null>(null);
   // 사용자별 조회 결과(계좌 · 보유 등)가 다음 사용자에게 보이지 않게 로그아웃 때 비움
   const queryClient = useQueryClient();
+  // 이 기기에 남은 앞 사용자의 조회 캐시 · AI 대화
+  const clearUserData = useCallback(() => {
+    queryClient.clear();
+    saveChatSession(null);
+  }, [queryClient]);
 
   // 전역 로그아웃 이벤트 리스너
   useEffect(() => {
@@ -18,18 +24,21 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       setIsAuthenticated(false);
       setUser(null);
       tokenManager.removeTokens();
-      queryClient.clear();
+      clearUserData();
     };
 
     window.addEventListener('auth:logout', handleGlobalLogout);
     return () => window.removeEventListener('auth:logout', handleGlobalLogout);
-  }, [queryClient]);
+  }, [clearUserData]);
 
-  // 다른 탭의 로그아웃 · 다른 계정 로그인을 따라감
+  // 다른 탭의 로그아웃 · 다른 계정 로그인을 따라감(같은 사용자의 토큰 갱신은 그대로)
   useEffect(() => {
+    const subOf = (token: string | null) => (token ? tokenManager.decodeToken(token)?.sub : undefined);
     const handleStorage = (event: StorageEvent) => {
       if (event.key !== TOKEN_STORAGE_KEY) return;
-      queryClient.clear();
+      const before = subOf(event.oldValue);
+      if (before !== undefined && before === subOf(event.newValue)) return;
+      clearUserData();
       if (event.newValue === null) {
         setIsAuthenticated(false);
         setUser(null);
@@ -45,7 +54,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
     window.addEventListener('storage', handleStorage);
     return () => window.removeEventListener('storage', handleStorage);
-  }, [queryClient]);
+  }, [clearUserData]);
 
   // 초기 인증 상태 확인
   useEffect(() => {
@@ -108,7 +117,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     tokenManager.removeTokens();
     setIsAuthenticated(false);
     setUser(null);
-    queryClient.clear();
+    clearUserData();
     authApi.logout().catch((error) => console.warn('서버 로그아웃 실패', error));
   };
 
