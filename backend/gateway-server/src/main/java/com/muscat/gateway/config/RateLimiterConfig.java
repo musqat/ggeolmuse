@@ -1,7 +1,10 @@
 package com.muscat.gateway.config;
 
+import java.net.Inet4Address;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
+import java.net.UnknownHostException;
+import java.util.Arrays;
 import java.util.regex.Pattern;
 import org.springframework.cloud.gateway.filter.ratelimit.KeyResolver;
 import org.springframework.cloud.gateway.route.Route;
@@ -29,12 +32,33 @@ public class RateLimiterConfig {
   /** 실 IP 나 라우트를 못 구했을 때 쓰는 키 */
   private static final String UNKNOWN_CLIENT = "unknown";
 
-  // 실 클라이언트 IP 로 나눔(소켓 주소 · 프록시 뒤 마지막 홉이면 다같이 한 버킷)
+  /** IPv6 를 한 버킷으로 묶는 앞부분 바이트 수(/64, 가입자 하나가 보통 받는 대역) */
+  private static final int IPV6_PREFIX_BYTES = 8;
+
+  // 실 클라이언트 IP 로 나눔(소켓 주소 · 프록시 뒤 마지막 홉이면 다같이 한 버킷, IPv6 는 /64 하나가 한 버킷)
   // 키에 라우트 ID 를 더함(IP 만 쓰면 상한 낮은 라우트가 다른 라우트의 토큰까지 소모함)
   @Bean
   @Primary
   public KeyResolver ipKeyResolver() {
-    return exchange -> Mono.just(clientIp(exchange) + ":" + routeId(exchange));
+    return exchange -> Mono.just(bucket(clientIp(exchange)) + ":" + routeId(exchange));
+  }
+
+  /** IPv6 면 /64 앞부분, IPv4 를 담은 IPv6 면 IPv4, 그 밖은 그대로(콜론이 있는 값만 해석해 이름 조회 없음) */
+  static String bucket(String ip) {
+    if (ip.indexOf(':') < 0) {
+      return ip;
+    }
+    try {
+      InetAddress address = InetAddress.getByName(ip);
+      if (address instanceof Inet4Address) {
+        return address.getHostAddress();
+      }
+      byte[] bytes = address.getAddress();
+      Arrays.fill(bytes, IPV6_PREFIX_BYTES, bytes.length, (byte) 0);
+      return InetAddress.getByAddress(bytes).getHostAddress() + "/64";
+    } catch (UnknownHostException e) {
+      return ip;
+    }
   }
 
   /** CF-Connecting-IP → XFF 마지막 홉 → 소켓 주소 순(미해석 주소와 닫힌 커넥션에서 뒤의 둘은 null) */
