@@ -6,6 +6,7 @@ import com.muscat.marketdata.domain.model.DividendYieldRule;
 import java.util.List;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.transaction.annotation.Transactional;
 
 public interface AssetRepositoryCustom {
 
@@ -30,4 +31,8 @@ public interface AssetRepositoryCustom {
 
   // 목록 탭(상장 · 상장폐지 · 제외)으로 걸러 임의 정렬로 페이징 조회(NULL 은 항상 마지막)
   Page<Asset> findSorted(Pageable pageable, AssetListStatus status);
+
+  // 시가총액 칸만 바꾸기(다른 칸은 그대로, 바꾼 행 수)
+  @Transactional
+  int updateMarketCap(String symbol, long marketCap);
 }

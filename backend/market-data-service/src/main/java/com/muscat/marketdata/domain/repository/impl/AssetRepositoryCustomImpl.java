@@ -31,6 +31,15 @@ public class AssetRepositoryCustomImpl implements AssetRepositoryCustom {
 
   private final JPAQueryFactory queryFactory;
   private static final QAsset asset = QAsset.asset;
+
+  @Override
+  public int updateMarketCap(String symbol, long marketCap) {
+    return Math.toIntExact(queryFactory
+      .update(asset)
+      .set(asset.marketCap, marketCap)
+      .where(asset.symbol.eq(symbol))
+      .execute());
+  }
   private static final QDividend dividend = QDividend.dividend;
 
   @Override
