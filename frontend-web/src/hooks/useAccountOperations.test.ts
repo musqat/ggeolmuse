@@ -36,6 +36,8 @@ describe('useAccountOperations', () => {
 
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ['account', 'balance'] })
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ['trade', 'capacity'] })
+    // 환전은 통계(환율 탭)의 환전 기록도 바꿈
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ['portfolio'] })
   })
 
   it('입금하면 알리고 다시 불러온다', async () => {

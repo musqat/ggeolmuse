@@ -230,6 +230,22 @@ describe('AuthProvider 로그아웃', () => {
     expect(client.getQueryData(['accounts', 'list'])).toBeUndefined()
   })
 
+  it('logout · auth:logout 모두 이 기기에 남은 AI 대화를 지운다', async () => {
+    const saved = JSON.stringify({ conversationId: 'c', symbol: 'AAPL', turns: [], updatedAt: Date.now() })
+    localStorage.setItem('accessToken', validToken())
+    api.getCurrentUser.mockResolvedValue(ok(USER) as never)
+    api.logout.mockResolvedValue(ok(undefined) as never)
+    const { result } = await renderAuth()
+
+    localStorage.setItem('ggeolmuse_ai_chat', saved)
+    act(() => result.current.logout())
+    expect(localStorage.getItem('ggeolmuse_ai_chat')).toBeNull()
+
+    localStorage.setItem('ggeolmuse_ai_chat', saved)
+    act(() => { window.dispatchEvent(new Event('auth:logout')) })
+    expect(localStorage.getItem('ggeolmuse_ai_chat')).toBeNull()
+  })
+
   it('auth:logout 이벤트로 로그아웃해도 쿼리 캐시를 비운다', async () => {
     const { result } = await loggedIn()
     client.setQueryData(['accounts', 'list'], [{ accountId: 1 }])

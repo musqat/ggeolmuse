@@ -1,6 +1,7 @@
 import React, { Suspense, lazy, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { MessageCircle } from 'lucide-react';
+import { useAuth } from '../../hooks/useAuth';
 import { useAuthModal } from '../../hooks/useAuthModal';
 import { useAiChat } from '../../hooks/useAiChat';
 import { LAYER } from '@/styles/layers';
@@ -13,6 +14,7 @@ const HIDDEN_PREFIXES = ['/admin', '/auth/', '/oauth/', '/reset-password', '/una
 
 const AiChatButton: React.FC = () => {
   const { openLogin } = useAuthModal();
+  const { user } = useAuth();
   const { isOpen, openChat, closeChat } = useAiChat();
   // 한 번 연 뒤로는 창을 계속 마운트
   const [opened, setOpened] = useState(isOpen);
@@ -38,7 +40,9 @@ const AiChatButton: React.FC = () => {
 
       {opened && (
         <Suspense fallback={null}>
+          {/* 사용자가 바뀌면 창을 새로 띄움(앞 사용자의 대화 상태를 버림) */}
           <AiChatModal
+            key={user?.id ?? 'guest'}
             onRequireLogin={() => {
               closeChat();
               openLogin();
