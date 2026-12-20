@@ -21,7 +21,7 @@ on:
         required: true
         type: string
       config:
-        description: 함께 돌아갈 설정 리포 커밋(비우면 설정은 그대로)
+        description: 함께 돌아갈 설정 리포 커밋 40자리(비우면 설정은 그대로)
         required: false
         type: string
         default: ''
@@ -59,8 +59,8 @@ jobs:
             echo "::error::태그 모양이 아님: $TAG"
             exit 1
           fi
-          if [ -n "$CONFIG" ] && ! [[ "$CONFIG" =~ ^[0-9a-f]{7,40}$ ]]; then
-            echo "::error::설정 리포 커밋 모양이 아님: $CONFIG"
+          if [ -n "$CONFIG" ] && ! [[ "$CONFIG" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "::error::설정 리포 커밋은 40자리 SHA(짧은 SHA 는 값 파일에 못 넣음): $CONFIG"
             exit 1
           fi
           if [ "$KEY_SET" != true ]; then

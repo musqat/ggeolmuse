@@ -1,6 +1,7 @@
 package main
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -72,6 +73,10 @@ type public struct {
 	client       *http.Client
 	// 지금 master 값 파일의 서비스별 태그(못 읽으면 nil, 비우면 안 봄)
 	latest func(context.Context) map[string]string
+	// ArgoCD 가 반영해야 할 커밋(비우면 안 봄, 태그가 그대로인 설정 내기용)
+	revision string
+	// got 커밋이 want 커밋을 품는지(뒤 릴리스 커밋이 덮은 경우, 비우면 같은 커밋만)
+	contains func(got, want string) bool
 }
 
 // fatalError 는 다시 물어도 같은 ArgoCD 응답(Access 로그인으로 이동 · JSON 아님)
@@ -83,7 +88,8 @@ func (e fatalError) Error() string { return e.msg }
 type appStatus struct {
 	Status struct {
 		Sync struct {
-			Status string `json:"status"`
+			Status   string `json:"status"`
+			Revision string `json:"revision"`
 		} `json:"sync"`
 		Health struct {
 			Status string `json:"status"`
@@ -116,6 +122,10 @@ func runPublic(ctx context.Context, p public, want map[string]string, w io.Write
 		lines, ok := compare(status, err, want, nil)
 		if !ok && err == nil && p.latest != nil && tagDiffers(status, want) {
 			lines, ok = compare(status, err, want, p.latest(ctx))
+		}
+		if err == nil && p.revision != "" {
+			line, same := revisionLine(status.Status.Sync.Revision, p.revision, p.contains)
+			lines, ok = append(lines, line), ok && same
 		}
 		if ok {
 			for _, line := range lines {
@@ -166,6 +176,24 @@ func compare(status appStatus, err error, want, latest map[string]string) ([]str
 		}
 	}
 	return lines, ok
+}
+
+// revisionLine 은 ArgoCD 가 반영한 커밋 줄과 기대 커밋(또는 그것을 품은 뒤 커밋)인지(앞 일곱 자리로 보임)
+func revisionLine(got, want string, contains func(got, want string) bool) (string, bool) {
+	switch {
+	case got == want:
+		return "ArgoCD 리비전 · " + short(want), true
+	case got != "" && contains != nil && contains(got, want):
+		return fmt.Sprintf("ArgoCD 리비전 · %s · %s 을 품은 뒤 커밋", short(got), short(want)), true
+	}
+	return fmt.Sprintf("ArgoCD 리비전 · %s · 기대 %s", short(got), short(want)), false
+}
+
+func short(sha string) string {
+	if len(sha) > 7 {
+		return sha[:7]
+	}
+	return cmp.Or(sha, "없음")
 }
 
 // tagDiffers 는 이미지는 있는데 기대 태그가 없는 서비스가 있는지

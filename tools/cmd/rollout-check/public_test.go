@@ -169,6 +169,68 @@ func TestRunPublicWaitsUntilNewTagHealthy(t *testing.T) {
 	expectLines(t, out, "ok    backtest-service · 1.8.11")
 }
 
+// 리비전을 실은 ArgoCD 애플리케이션 응답
+func appAt(revision, sync, health string, images ...string) string {
+	return fmt.Sprintf(`{"status":{"sync":{"status":%q,"revision":%q},"health":{"status":%q},"summary":{"images":["%s"]}}}`,
+		sync, revision, health, strings.Join(images, `","`))
+}
+
+// 설정만 바꾼 커밋은 태그가 그대로라, ArgoCD 가 그 커밋을 반영할 때까지 기다림
+func TestRunPublicWaitsForPushedRevision(t *testing.T) {
+	var calls atomic.Int32
+	const old, pushed = "1111111aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "2222222bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+	argo := argocd(t, &calls,
+		appAt(old, "Synced", "Healthy", "muscathan/user-service:3.1.10"),
+		appAt(pushed, "Synced", "Healthy", "muscathan/user-service:3.1.10"),
+	)
+	pub := site(t, http.StatusOK, page, http.StatusOK, stocks)
+	p := public{argocd: argo.URL, app: "ggeolmuse", token: "token", site: pub.URL, wait: time.Second,
+		interval: 5 * time.Millisecond, client: http.DefaultClient, revision: pushed}
+	var out strings.Builder
+
+	code := runPublic(context.Background(), p, map[string]string{"user-service": "3.1.10"}, &out)
+
+	if code != 0 || calls.Load() != 2 {
+		t.Fatalf("종료 코드 %d · 조회 %d번, 기대 0 · 2번\n%s", code, calls.Load(), out.String())
+	}
+	expectLines(t, out.String(), "ok    ArgoCD 리비전 · 2222222")
+}
+
+// 뒤 릴리스 커밋이 설정 커밋을 품고 있으면 그 리비전도 반영된 것
+func TestRunPublicPassesWhenLaterCommitContainsRevision(t *testing.T) {
+	var calls atomic.Int32
+	const pushed, later = "2222222bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", "3333333ccccccccccccccccccccccccccccccccc"
+	argo := argocd(t, &calls, appAt(later, "Synced", "Healthy", "muscathan/user-service:3.1.11"))
+	pub := site(t, http.StatusOK, page, http.StatusOK, stocks)
+	p := public{argocd: argo.URL, app: "ggeolmuse", token: "token", site: pub.URL, wait: time.Second,
+		interval: 5 * time.Millisecond, client: http.DefaultClient, revision: pushed,
+		contains: func(got, want string) bool { return got == later && want == pushed }}
+	var out strings.Builder
+
+	code := runPublic(context.Background(), p, map[string]string{"user-service": "3.1.11"}, &out)
+
+	if code != 0 {
+		t.Fatalf("종료 코드 %d, 기대 0\n%s", code, out.String())
+	}
+	expectLines(t, out.String(), "ok    ArgoCD 리비전 · 3333333 · 2222222 을 품은 뒤 커밋")
+}
+
+func TestRunPublicFailsWhenRevisionNeverArrives(t *testing.T) {
+	var calls atomic.Int32
+	argo := argocd(t, &calls, appAt("1111111aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "Synced", "Healthy", "muscathan/user-service:3.1.10"))
+	pub := site(t, http.StatusOK, page, http.StatusOK, stocks)
+	p := public{argocd: argo.URL, app: "ggeolmuse", token: "token", site: pub.URL, wait: 30 * time.Millisecond,
+		interval: 5 * time.Millisecond, client: http.DefaultClient, revision: "2222222bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"}
+	var out strings.Builder
+
+	code := runPublic(context.Background(), p, map[string]string{"user-service": "3.1.10"}, &out)
+
+	if code != 1 {
+		t.Fatalf("종료 코드 %d, 기대 1\n%s", code, out.String())
+	}
+	expectLines(t, out.String(), "FAIL  ArgoCD 리비전 · 1111111 · 기대 2222222")
+}
+
 func TestRunPublicTimesOut(t *testing.T) {
 	var calls atomic.Int32
 	argo := argocd(t, &calls, app("Synced", "Degraded", "muscathan/backtest-service:1.8.10"))

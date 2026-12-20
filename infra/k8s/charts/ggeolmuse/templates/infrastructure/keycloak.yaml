@@ -128,11 +128,18 @@ spec:
         command: ["sh", "-c"]
         args:
         - |
+          set -e
           {{- if ne .Values.infrastructure.keycloak.env.kcDbVendor "postgres" }}
           rm -rf /opt/keycloak/data/h2/*
           {{- end }}
-          # 클라이언트 secret 치환 식(값이 없으면 secret 줄을 지워 Keycloak 이 새로 만듦)
-          sub() { if [ -n "$2" ]; then echo "s/\${$1}/$2/g"; else echo "/\${$1}/d"; fi; }
+          # realm 치환식 한 줄(값의 \ & / 앞에 역슬래시, 값이 없으면 그 secret 줄을 지워 Keycloak 이 새로 만듦, 셋째 인자 keep 이면 빈 값으로 바꿈)
+          rule() {
+            if [ -n "$2" ] || [ "$3" = keep ]; then
+              printf 's/${%s}/%s/g\n' "$1" "$(printf '%s' "$2" | sed -e 's/[\/&\\]/\\&/g')"
+            else
+              printf '/${%s}/d\n' "$1"
+            fi
+          }
           {{- if $secretFiles }}
           # 시크릿은 파일에서 읽어 메모리 볼륨의 설정 파일로(환경변수 · 프로세스 인자에 안 남음)
           # 역슬래시 · $ 앞에 역슬래시를 하나 더 넣어 설정 파일이 값을 글자 그대로 읽게 하는 치환
@@ -144,24 +151,31 @@ spec:
           db-username=$(v DB_USERNAME)
           db-password=$(v DB_PASSWORD)
           EOF
-          sed -e "s/\${KEYCLOAK_CLIENT_SECRET}/$(cat /etc/secrets/KEYCLOAK_CLIENT_SECRET)/g" \
-              {{- range splitList " " (include "ggeolmuse.serviceClientSecretKeys" .) }}
-              -e "$(sub {{ . }} "$(cat /etc/keycloak-clients/{{ . }} 2>/dev/null)")" \
-              {{- end }}
-              -e "$(sub KEYCLOAK_ADMIN_CLIENT_SECRET "$(cat /etc/keycloak-clients/KEYCLOAK_ADMIN_CLIENT_SECRET 2>/dev/null)")" \
+          # 치환식은 메모리 볼륨의 파일로(secret 값이 sed 인자에 안 남음)
+          {
+            rule KEYCLOAK_CLIENT_SECRET "$(cat /etc/secrets/KEYCLOAK_CLIENT_SECRET)" keep
+            {{- range splitList " " (include "ggeolmuse.serviceClientSecretKeys" .) }}
+            rule {{ . }} "$(cat /etc/keycloak-clients/{{ . }} 2>/dev/null || true)"
+            {{- end }}
+            rule KEYCLOAK_ADMIN_CLIENT_SECRET "$(cat /etc/keycloak-clients/KEYCLOAK_ADMIN_CLIENT_SECRET 2>/dev/null || true)"
+          } > /run/keycloak/realm.sed
+          sed -f /run/keycloak/realm.sed \
               /opt/keycloak/data/import-template/muscathan-realm.json > /opt/keycloak/data/import/muscathan-realm.json
           {{- else }}
-          sed -e "s/\${KEYCLOAK_CLIENT_SECRET}/${KEYCLOAK_CLIENT_SECRET}/g" \
-              {{- range splitList " " (include "ggeolmuse.serviceClientSecretKeys" .) }}
-              -e "$(sub {{ . }} "${ {{- . -}} :-}")" \
-              {{- end }}
-              -e "$(sub KEYCLOAK_ADMIN_CLIENT_SECRET "${KEYCLOAK_ADMIN_CLIENT_SECRET:-}")" \
+          {
+            rule KEYCLOAK_CLIENT_SECRET "${KEYCLOAK_CLIENT_SECRET:-}" keep
+            {{- range splitList " " (include "ggeolmuse.serviceClientSecretKeys" .) }}
+            rule {{ . }} "${ {{- . -}} :-}"
+            {{- end }}
+            rule KEYCLOAK_ADMIN_CLIENT_SECRET "${KEYCLOAK_ADMIN_CLIENT_SECRET:-}"
+          } > /tmp/realm.sed
+          sed -f /tmp/realm.sed \
               /opt/keycloak/data/import-template/muscathan-realm.json > /opt/keycloak/data/import/muscathan-realm.json
           {{- end }}
           {{- if eq .Values.infrastructure.keycloak.env.kcDbVendor "postgres" }}
-          /opt/keycloak/bin/kc.sh {{ if $secretFiles }}--config-file=/run/keycloak/keycloak.conf {{ end }}start --import-realm
+          exec /opt/keycloak/bin/kc.sh {{ if $secretFiles }}--config-file=/run/keycloak/keycloak.conf {{ end }}start --import-realm
           {{- else }}
-          /opt/keycloak/bin/kc.sh {{ if $secretFiles }}--config-file=/run/keycloak/keycloak.conf {{ end }}start-dev --import-realm
+          exec /opt/keycloak/bin/kc.sh {{ if $secretFiles }}--config-file=/run/keycloak/keycloak.conf {{ end }}start-dev --import-realm
           {{- end }}
         volumeMounts:
         - name: keycloak-quarkus

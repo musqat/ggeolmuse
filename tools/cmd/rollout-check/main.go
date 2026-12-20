@@ -31,6 +31,7 @@ func main() {
 	app := flag.String("app", "ggeolmuse", "ArgoCD 애플리케이션 이름")
 	site := flag.String("site", "", "스모크 요청 · 운영 시간 확인용 공개 주소")
 	wait := flag.Duration("wait", 20*time.Minute, "ArgoCD 반영 대기 시간")
+	revision := flag.String("revision", "", "ArgoCD 가 반영해야 할 커밋(40자리, 비우면 태그만 대조)")
 	flag.Parse()
 	var want map[string]string
 	if *valuesPath != "" {
@@ -50,7 +51,8 @@ func main() {
 		p := public{argocd: strings.TrimSuffix(*argocd, "/"), app: *app, token: os.Getenv("ARGOCD_TOKEN"),
 			accessID: os.Getenv("CF_ACCESS_CLIENT_ID"), accessSecret: os.Getenv("CF_ACCESS_CLIENT_SECRET"),
 			site: strings.TrimSuffix(*site, "/"), wait: *wait, interval: 15 * time.Second,
-			client: &http.Client{Timeout: 20 * time.Second}, latest: masterTags(*valuesPath)}
+			client: &http.Client{Timeout: 20 * time.Second}, latest: masterTags(*valuesPath), revision: *revision,
+			contains: gitContains}
 		ctx, cancel := context.WithTimeout(context.Background(), *wait+time.Minute)
 		code := runPublic(ctx, p, want, os.Stdout)
 		cancel()
@@ -65,6 +67,14 @@ func main() {
 	code := run(ctx, client, *namespace, want, os.Stdout)
 	cancel()
 	os.Exit(code)
+}
+
+// gitContains 는 got 커밋을 받아 와 want 커밋이 그 조상인지(받지 못하면 false)
+func gitContains(got, want string) bool {
+	if exec.Command("git", "fetch", "--quiet", "origin", got).Run() != nil {
+		return false
+	}
+	return exec.Command("git", "merge-base", "--is-ancestor", want, got).Run() == nil
 }
 
 // expectedTags 는 값 파일의 서비스별 태그(서비스 이름이 Deployment 이름)
