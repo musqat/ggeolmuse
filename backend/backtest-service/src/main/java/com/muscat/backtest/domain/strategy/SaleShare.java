@@ -3,12 +3,13 @@ package com.muscat.backtest.domain.strategy;
 import com.muscat.backtest.common.constants.BacktestConstants.Money;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import org.jspecify.annotations.Nullable;
 
 // 매도 규칙이 정한 팔 주식 수 · 그 몫의 원가(USD) · 전량인지 · 거래 이유
 record SaleShare(BigDecimal shares, BigDecimal cost, boolean all, String trigger) {
 
   // 보유 × 팔 비율(소수 여덟째 반올림, 1 이상이면 전량)과 같은 비율의 원가, 반올림해 0 주면 null
-  static SaleShare of(BigDecimal held, BigDecimal cost, BigDecimal rate, String trigger) {
+  static @Nullable SaleShare of(BigDecimal held, BigDecimal cost, BigDecimal rate, String trigger) {
     BigDecimal shares = rate.compareTo(BigDecimal.ONE) >= 0
       ? held
       : held.multiply(rate).setScale(Money.SHARES_SCALE, RoundingMode.HALF_UP);

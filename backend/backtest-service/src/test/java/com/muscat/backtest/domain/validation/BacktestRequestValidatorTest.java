@@ -65,6 +65,17 @@ class BacktestRequestValidatorTest {
       .extracting("code").isEqualTo(BacktestResponse.STRATEGY_DATE_RANGE_INVALID);
   }
 
+  @ParameterizedTest(name = "시작일 {0}")
+  @CsvSource({"1899-12-31", "-30000000-01-01", "-999999999-01-01"})
+  @DisplayName("시작일이 1900-01-01 보다 이르면 회차를 세기 전에 STRATEGY_START_DATE_TOO_EARLY")
+  void requireDateRange_TooEarly(String start) {
+    assertThatThrownBy(() -> BacktestRequestValidator.requireDateRange(LocalDate.parse(start), LocalDate.of(2026, 1, 1)))
+      .isInstanceOf(BacktestException.class)
+      .extracting("code").isEqualTo(BacktestResponse.STRATEGY_START_DATE_TOO_EARLY);
+    assertThatCode(() -> BacktestRequestValidator.requireDateRange(LocalDate.of(1900, 1, 1), LocalDate.of(2026, 1, 1)))
+      .doesNotThrowAnyException();
+  }
+
   private static BigDecimal rate(String value) {
     return value == null ? null : new BigDecimal(value);
   }

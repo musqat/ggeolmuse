@@ -1,6 +1,5 @@
 package com.muscat.backtest.domain.service.support;
 
-import com.muscat.backtest.domain.dto.response.ComparisonResponse;
 import com.muscat.backtest.domain.dto.response.PerformanceMetrics;
 import com.muscat.backtest.domain.dto.response.PortfolioResponse;
 import com.muscat.backtest.domain.dto.response.SimulationResponse;
@@ -30,8 +29,7 @@ public record HistoryResult(@Nullable BigDecimal totalReturnPercent, @Nullable B
   }
 
   // 비교는 가장 좋은 항목(전략 · 시뮬레이션 결과를 실었으면 그 결과의 지표, 아니면 수익률 · 원화 평가만)
-  public static HistoryResult of(ComparisonResponse response) {
-    ComparisonItem best = response.getBestPerformer();
+  public static HistoryResult of(@Nullable ComparisonItem best) {
     if (best == null) return NONE;
 
     return switch (best.getAdditionalData()){

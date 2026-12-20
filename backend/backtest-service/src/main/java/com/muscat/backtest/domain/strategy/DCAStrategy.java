@@ -167,7 +167,7 @@ public class DCAStrategy implements InvestmentStrategy {
     for (DcaSchedule.Round round : rounds) {
       LocalDate currentDate = round.planned();
       OHLCPriceDto priceData = round.trade();
-      if (!PriceLookup.isUsable(priceData)) {
+      if (priceData == null || !PriceLookup.isUsable(priceData)) {
         skippedRounds.add(new SkippedRound(currentDate, SkipReason.NO_PRICE));
         continue;
       }
@@ -180,7 +180,7 @@ public class DCAStrategy implements InvestmentStrategy {
 
       // 환율 조회 (메모리에서, 실제로 사는 날)
       BigDecimal purchaseFxRate = request.getPurchaseFxRate() != null
-        ? request.getPurchaseFxRate() : fxRateMap.get(priceData.date());
+        ? request.getPurchaseFxRate() : Objects.requireNonNull(fxRateMap.get(priceData.date()));
 
       try {
         // 회당 금액이면 수수료를 차감하고 남은 달러로, 주식 수면 종가 × 주식 수 + 수수료를 원화로

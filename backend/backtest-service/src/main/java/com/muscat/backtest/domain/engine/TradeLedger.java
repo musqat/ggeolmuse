@@ -15,13 +15,15 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Objects;
+import org.jspecify.annotations.Nullable;
 
 // 모의 계좌: 현금(USD) · 거래 기록과 종목마다 보유 주식 · 원가(USD, 수수료 포함)를 두고 수수료 · 환율을 적용해 사고팔고 양도세를 냄
 public final class TradeLedger {
 
   // 종목 하나의 보유 주식 · 원가(USD, 수수료 포함)와 거래에 싣는 종목
   public static final class Holding {
-    private final String symbol;
+    private final @Nullable String symbol;
     private BigDecimal shares = BigDecimal.ZERO;
     private BigDecimal cost = BigDecimal.ZERO;
 
@@ -30,7 +32,7 @@ public final class TradeLedger {
       this(null);
     }
 
-    public Holding(String symbol) {
+    public Holding(@Nullable String symbol) {
       this.symbol = symbol;
     }
 
@@ -49,7 +51,7 @@ public final class TradeLedger {
 
   private final List<StrategyTransaction> transactions = new ArrayList<>();
   private final BigDecimal feeRate;
-  private final BigDecimal manualFxRate;
+  private final @Nullable BigDecimal manualFxRate;
   private final FxRates fxRates;
   private final boolean capitalGainsTax;
   private BigDecimal cash = BigDecimal.ZERO;
@@ -57,7 +59,7 @@ public final class TradeLedger {
   private int lastPayment = -1;
 
   // 수수료율 · 수동 환율(없으면 날마다 환율) · 양도세를 켰는지
-  public TradeLedger(BigDecimal feeRate, BigDecimal manualFxRate, FxRates fxRates, boolean capitalGainsTax) {
+  public TradeLedger(BigDecimal feeRate, @Nullable BigDecimal manualFxRate, FxRates fxRates, boolean capitalGainsTax) {
     this.feeRate = feeRate;
     this.manualFxRate = manualFxRate;
     this.fxRates = fxRates;
@@ -73,23 +75,23 @@ public final class TradeLedger {
     return cash;
   }
 
-  // 받은 날짜의 환율(수동 환율이 있으면 수동 환율)
+  // 받은 날짜의 환율(수동 환율이 있으면 수동 환율, 날마다 환율이 없는 날이면 예외)
   public BigDecimal fxOn(LocalDate date) {
-    return manualFxRate != null ? manualFxRate : fxRates.get(date);
+    return manualFxRate != null ? manualFxRate : Objects.requireNonNull(fxRates.get(date), () -> "환율이 없는 날: " + date);
   }
 
   // 기본 환율로 채운 날이면 받은 날짜(아니면 null)
-  public LocalDate defaultFxDate(LocalDate date) {
+  public @Nullable LocalDate defaultFxDate(LocalDate date) {
     return fxRates.isDefault(date) ? date : null;
   }
 
   // 그 날짜에 판 거래의 결제일 환율(수동 환율이 있으면 수동 환율, 결제일 환율이 없으면 null)
-  public BigDecimal settlementFxOn(LocalDate date) {
+  public @Nullable BigDecimal settlementFxOn(LocalDate date) {
     return manualFxRate != null ? manualFxRate : fxRates.get(Settlement.date(date));
   }
 
   // 판 날의 기본 환율 날(양도세를 켰을 때만)
-  public LocalDate saleDefaultFxDate(LocalDate date) {
+  public @Nullable LocalDate saleDefaultFxDate(LocalDate date) {
     return capitalGainsTax ? defaultFxDate(date) : null;
   }
 
@@ -100,7 +102,7 @@ public final class TradeLedger {
 
   // 원화를 새로 넣어 받은 날짜 환율 · 가격으로 산 거래(수수료를 뺀 달러로 소수 주)
   public StrategyTransaction buyWithDeposit(Holding holding, LocalDate planned, LocalDate date, BigDecimal price,
-                                            BigDecimal krw, String trigger, TradeReason reason) {
+                                            BigDecimal krw, String trigger, @Nullable TradeReason reason) {
     RoundPurchase purchase = RoundPurchase.byAmount(krw, price, fxOn(date), feeRate);
     return buy(holding, StrategyTransaction.buy(order(holding, planned, date, price, defaultFxDate(date), trigger,
       reason), purchase.shares(), purchase.feeUsd(), purchase.amountKrw(), null));
@@ -108,7 +110,7 @@ public final class TradeLedger {
 
   // 현금 달러로 받은 가격에 산 거래(수수료는 쓴 달러에서 뺌, 새 돈 없음)
   public StrategyTransaction buyWithCash(Holding holding, LocalDate planned, LocalDate date, BigDecimal price,
-                                         BigDecimal usd, String trigger, TradeReason reason) {
+                                         BigDecimal usd, String trigger, @Nullable TradeReason reason) {
     BigDecimal fee = fee(usd);
     return buy(holding, StrategyTransaction.buy(order(holding, planned, date, price, defaultFxDate(date), trigger,
       reason), usd.subtract(fee).divide(price, 8, RoundingMode.HALF_UP), fee, BigDecimal.ZERO, usd));
@@ -127,7 +129,7 @@ public final class TradeLedger {
 
   // 받은 날짜 · 가격으로 정한 주식을 팔아 매도 수수료를 뺀 판 돈을 현금에 넣고 판 몫 원가 대비 실현 손익을 남긴 거래
   public StrategyTransaction sell(Holding holding, LocalDate planned, LocalDate date, BigDecimal price,
-                                  BigDecimal shares, BigDecimal soldCost, String trigger, TradeReason reason) {
+                                  BigDecimal shares, BigDecimal soldCost, String trigger, @Nullable TradeReason reason) {
     BigDecimal gross = shares.multiply(price).setScale(8, RoundingMode.HALF_UP);
     BigDecimal fee = fee(gross);
     BigDecimal proceeds = gross.subtract(fee);
@@ -146,7 +148,7 @@ public final class TradeLedger {
   }
 
   // 받은 날짜까지 납부일이 온 양도세를 현금에서 내고 이번에 낸 달러(없으면 0), 같은 날 또 내면 같은 날 납부 줄에 더함
-  public BigDecimal payTax(CapitalGainsTaxPayer taxPayer, LocalDate date, TradeReason reason) {
+  public BigDecimal payTax(CapitalGainsTaxPayer taxPayer, LocalDate date, @Nullable TradeReason reason) {
     StrategyTransaction payment = taxPayer.pay(date, transactions, cash, fxOn(date), fxRates.isDefault(date));
     if (payment == null) {
       return BigDecimal.ZERO;
@@ -163,7 +165,7 @@ public final class TradeLedger {
   }
 
   // 받은 날짜까지 납부일이 온 양도세를 냄(taxSale 이 팔기면 모자란 현금만큼 먼저 받은 가격에 판 거래를 돌려줌, 안 팔면 null)
-  public StrategyTransaction sellAndPayTax(CapitalGainsTaxPayer taxPayer, TaxSale taxSale, Holding holding,
+  public @Nullable StrategyTransaction sellAndPayTax(CapitalGainsTaxPayer taxPayer, TaxSale taxSale, Holding holding,
                                            LocalDate date, BigDecimal price) {
     StrategyTransaction sale = TaxSale.sells(taxSale) ? sellForTax(taxPayer, holding, date, price) : null;
     payTax(taxPayer, date, null);
@@ -171,7 +173,7 @@ public final class TradeLedger {
   }
 
   // 양도세에 모자란 달러만큼 받은 가격에 판 거래(보유 상한, 판 몫 원가는 보유 원가 × 판 수 ÷ 보유 수, 모자라지 않거나 보유가 없으면 null)
-  private StrategyTransaction sellForTax(CapitalGainsTaxPayer taxPayer, Holding holding, LocalDate date,
+  private @Nullable StrategyTransaction sellForTax(CapitalGainsTaxPayer taxPayer, Holding holding, LocalDate date,
                                          BigDecimal price) {
     BigDecimal shortfall = taxShortfall(taxPayer, date);
     if (shortfall.signum() <= 0 || !holding.held()) {
@@ -212,7 +214,7 @@ public final class TradeLedger {
 
   // 받은 날짜 환율의 보유 종목 거래
   private StrategyTransaction.Order order(Holding holding, LocalDate planned, LocalDate date, BigDecimal price,
-                                          LocalDate defaultFx, String trigger, TradeReason reason) {
+                                          @Nullable LocalDate defaultFx, String trigger, @Nullable TradeReason reason) {
     return new StrategyTransaction.Order(holding.symbol, reason, planned, date, price, fxOn(date), defaultFx, trigger);
   }
 }

@@ -44,6 +44,7 @@ import java.util.Set;
 import java.util.TreeSet;
 import java.util.function.Function;
 import java.util.stream.Stream;
+import org.jspecify.annotations.Nullable;
 
 // 포트폴리오 한 번 돌리기: 현금(신호 줄 몫 포함) · 거래 기록 · 배당 · 넣은 돈 · 일별 가치를 두고 날마다 모의 매매(시세 조회 없음)
 final class PortfolioRun {
@@ -90,8 +91,9 @@ final class PortfolioRun {
       }
     });
     Map<Line, BigDecimal> soldAtOpen = sellAtOpen(date);
+    Map<Line, BigDecimal> morning = morningShares(soldAtOpen);
     payDueTax(date, fx);
-    receiveDividends(date, Boolean.TRUE.equals(request.getReinvestDividends()), soldAtOpen);
+    receiveDividends(date, Boolean.TRUE.equals(request.getReinvestDividends()), morning, soldAtOpen.keySet());
     lines.forEach(line -> fill(line, date, true));
     lines.forEach(line -> sellOrFollow(line, date));
     for (Line line : lines) {
@@ -128,8 +130,8 @@ final class PortfolioRun {
     harvestable.forEach((symbol, line) -> prices.put(symbol, line.lastClose));
     for (YearEndHarvest.Sale sale : YearEndHarvest.plan(date, ledger.transactions(), prices,
       request.getTradingFeeRate(), fx)) {
-      Line line = harvestable.get(sale.symbol());
-      YearEndHarvest.Trade trade = YearEndHarvest.trade(date, sale, line.lastClose, line.holding.shares(),
+      Line line = Objects.requireNonNull(harvestable.get(sale.symbol()));
+      YearEndHarvest.Trade trade = YearEndHarvest.trade(date, sale, line.close(), line.holding.shares(),
         line.holding.cost(), request.getTradingFeeRate(), fx);
       ledger.harvest(line.holding, new YearEndHarvest.Trade(
         trade.sale().labeled(line.symbol, sale.gain() ? TradeReason.HARVEST_GAIN_SELL : TradeReason.HARVEST_LOSS_SELL)
@@ -149,10 +151,17 @@ final class PortfolioRun {
     }
   }
 
-  // 배당락일이 당일까지 온 배당을 전날까지 든 주식(시가에 판 줄은 판 주식)으로 받아 세후 달러를 현금에, 재투자면 당일 종목 종가로 삼(시가에 판 줄은 빼고)
-  void receiveDividends(LocalDate date, boolean reinvest, Map<Line, BigDecimal> soldAtOpen) {
+  // 줄마다 당일 매도 전 보유 수(시가에 판 줄은 판 주식)
+  private Map<Line, BigDecimal> morningShares(Map<Line, BigDecimal> soldAtOpen) {
+    Map<Line, BigDecimal> morning = new HashMap<>();
+    lines.forEach(line -> morning.put(line, soldAtOpen.getOrDefault(line, line.holding.shares())));
+    return morning;
+  }
+
+  // 배당락일이 당일까지 온 배당을 전날까지 든 주식(당일 매도 전 보유 수, 없으면 지금 보유 수)으로 받아 세후 달러를 현금에, 재투자면 당일 종목 종가로 삼(시가에 판 줄은 빼고)
+  void receiveDividends(LocalDate date, boolean reinvest, Map<Line, BigDecimal> morning, Set<Line> soldAtOpen) {
     for (Line line : lines) {
-      BigDecimal held = soldAtOpen.getOrDefault(line, line.holding.shares());
+      BigDecimal held = morning.getOrDefault(line, line.holding.shares());
       while (line.nextDividend < line.dividends.size()
         && !line.dividends.get(line.nextDividend).getExDate().isAfter(date)) {
         DividendPayment payment = line.dividends.get(line.nextDividend++);
@@ -169,7 +178,7 @@ final class PortfolioRun {
         dividends.add(new Dividend(line.symbol, exDate, afterTax, fx));
         ledger.receiveDividend(afterTax);
         OHLCPriceDto candle = line.candles.get(date);
-        if (reinvest && candle != null && !soldAtOpen.containsKey(line)) {
+        if (reinvest && candle != null && !soldAtOpen.contains(line)) {
           reinvest(line, exDate, candle, afterTax);
         }
       }
@@ -189,7 +198,7 @@ final class PortfolioRun {
   // 줄 금액만큼 당일 종가에 삼, 공용 현금(신호 줄 몫 빼고)을 먼저 쓰고 모자란 만큼 새 돈(원 단위)
   private void buy(Line line, LocalDate date, LocalDate planned, BigDecimal fx) {
     boolean lumpSum = line.type == PortfolioStrategyType.LUMP_SUM;
-    BigDecimal price = PriceLookup.effectiveClose(line.candles.get(date));
+    BigDecimal price = PriceLookup.effectiveClose(Objects.requireNonNull(line.candles.get(date)));
     TradeReason reason = lumpSum ? TradeReason.BUY : TradeReason.DCA_BUY;
     String trigger = lumpSum ? TransactionTrigger.LUMP_SUM_PURCHASE : DcaFrequency.orMonthly(request.getFrequency()).trigger();
     BigDecimal amount = line.plannedKrw;
@@ -241,10 +250,10 @@ final class PortfolioRun {
       line.nextOpen);
     line.order = action.order(date);
     if (action == SignalAction.SELL_NOW) {
-      sell(line, line.holding.shares(), line.holding.cost(), line.lastClose, TradeReason.STRATEGY_SELL,
+      sell(line, line.holding.shares(), line.holding.cost(), line.close(), TradeReason.STRATEGY_SELL,
         line.signal.sellTrigger(), date);
     } else if (action == SignalAction.BUY_NOW) {
-      buyOnSignal(line, date, date, line.lastClose);
+      buyOnSignal(line, date, date, line.close());
     }
   }
 
@@ -272,7 +281,7 @@ final class PortfolioRun {
     BigDecimal open = PriceLookup.effectiveOpen(candle);
     if (!buy && line.holding.held()) {
       credit(line, recordSale(line, line.holding.shares(), line.holding.cost(), open, TradeReason.STRATEGY_SELL,
-        line.signal.sellTrigger(), signalDate, date));
+        Objects.requireNonNull(line.signal).sellTrigger(), signalDate, date));
     } else if (buy && line.holding.shares().signum() == 0 && (line.share == null || line.share.signum() > 0)) {
       buyOnSignal(line, signalDate, date, open);
     }
@@ -294,7 +303,7 @@ final class PortfolioRun {
 
   // 신호 줄 매수: 첫 매수는 줄 금액을 새 돈으로, 이후 매수는 줄 몫 현금 전부로 받은 날짜 · 가격에 삼(계획일은 신호 난 날)
   private void buyOnSignal(Line line, LocalDate planned, LocalDate date, BigDecimal price) {
-    String trigger = line.signal.buyTrigger();
+    String trigger = Objects.requireNonNull(line.signal).buyTrigger();
     if (line.share == null) {
       line.contributedKrw = line.contributedKrw.add(line.plannedKrw);
     }
@@ -307,7 +316,7 @@ final class PortfolioRun {
   // 줄의 마지막 거래일 종가에 남은 주식 전량을 팔고 판 돈을 현금에 넣음(남은 주식이 없으면 그대로)
   private void sellAtEnd(Line line, LocalDate date) {
     if (line.holding.held()) {
-      sell(line, line.holding.shares(), line.holding.cost(), line.lastClose, TradeReason.PERIOD_END_SALE,
+      sell(line, line.holding.shares(), line.holding.cost(), line.close(), TradeReason.PERIOD_END_SALE,
         TransactionTrigger.PERIOD_END_SALE, date);
     }
   }
@@ -355,7 +364,7 @@ final class PortfolioRun {
 
   // 넘는 달러만큼 당일 종가에 팔고 판 몫의 원가는 보유 원가 × 판 수량 ÷ 보유 수량
   private void sellExcess(Line line, BigDecimal excessUsd, LocalDate date) {
-    BigDecimal price = line.lastClose;
+    BigDecimal price = line.close();
     BigDecimal held = line.holding.shares();
     BigDecimal shares = excessUsd.divide(price, Money.SHARES_SCALE, RoundingMode.HALF_UP).min(held);
     BigDecimal soldCost = line.holding.cost().multiply(shares).divide(held, 8, RoundingMode.HALF_UP);
@@ -377,7 +386,7 @@ final class PortfolioRun {
   // 신호 줄의 판 돈을 신호 줄 몫으로 셈
   private void credit(Line line, BigDecimal proceeds) {
     if (line.signal != null) {
-      line.share = line.share.add(proceeds);
+      line.share = Objects.requireNonNull(line.share).add(proceeds);
     }
   }
 
@@ -411,7 +420,7 @@ final class PortfolioRun {
     BigDecimal held = line.holding.shares();
     BigDecimal shares = TaxSale.shares(usd, line.lastClose, request.getTradingFeeRate(), held);
     BigDecimal soldCost = line.holding.cost().multiply(shares).divide(held, 8, RoundingMode.HALF_UP);
-    recordSale(line, shares, soldCost, line.lastClose, TradeReason.TAX_SALE, TransactionTrigger.TAX_SALE, date, date);
+    recordSale(line, shares, soldCost, line.close(), TradeReason.TAX_SALE, TransactionTrigger.TAX_SALE, date, date);
   }
 
   // 공용 현금으로 못 낸 양도세를 신호 줄 몫에서 줄 순서대로 뺌
@@ -430,7 +439,7 @@ final class PortfolioRun {
 
   // 공용 현금 달러로 당일 종가에 삼(수수료는 쓴 달러에서 뺌, 새 돈 없음)
   private void buyShortfall(Line line, BigDecimal spendUsd, LocalDate date) {
-    bought(line, ledger.buyWithCash(line.holding, date, date, line.lastClose, spendUsd,
+    bought(line, ledger.buyWithCash(line.holding, date, date, line.close(), spendUsd,
       TransactionTrigger.REBALANCE_BUY, TradeReason.REBALANCE_BUY));
   }
 
@@ -501,23 +510,24 @@ final class PortfolioRun {
     private final List<DividendPayment> dividends;
     private final boolean dividendsUnavailable;
     private final TakeProfitStopLoss exits;
-    private final SignalHolding signal;
+    private final @Nullable SignalHolding signal;
     private final boolean nextOpen;
-    private final Integer taxSaleOrder;
+    private final @Nullable Integer taxSaleOrder;
     private final TradeLedger.Holding holding;
     private int nextDividend;
-    private BigDecimal lastClose;
-    private LocalDate firstBought;
+    private @Nullable BigDecimal lastClose;
+    private @Nullable LocalDate firstBought;
     // 지금까지 넣기로 한 금액(원, 리밸런싱 · 양도세 판매의 목표 비중)
     private BigDecimal contributedKrw = BigDecimal.ZERO;
     // 현금 가운데 이 신호 줄 몫(USD, 첫 매수 전은 null)
-    private BigDecimal share;
+    private @Nullable BigDecimal share;
     // 다음 거래일 시가에 체결할 신호(없으면 null)
-    private SignalOrder order;
+    private @Nullable SignalOrder order;
 
     Line(String symbol, PortfolioStrategyType type, BigDecimal plannedKrw,
          NavigableMap<LocalDate, OHLCPriceDto> candles, Map<LocalDate, LocalDate> rounds, List<DividendPayment> dividends,
-         boolean dividendsUnavailable, TakeProfitStopLoss exits, SignalHolding signal, boolean nextOpen, Integer taxSaleOrder) {
+         boolean dividendsUnavailable, TakeProfitStopLoss exits, @Nullable SignalHolding signal, boolean nextOpen,
+         @Nullable Integer taxSaleOrder) {
       this.symbol = symbol;
       this.type = type;
       this.plannedKrw = plannedKrw;
@@ -533,11 +543,16 @@ final class PortfolioRun {
     }
 
     // 이동평균 · 밴드 줄의 체결 시점(한 번에 사기 · 적립식 줄은 null)
-    private ExecutionTiming executionTiming() {
+    private @Nullable ExecutionTiming executionTiming() {
       if (signal == null) {
         return null;
       }
       return nextOpen ? ExecutionTiming.NEXT_DAY_OPEN : ExecutionTiming.SAME_DAY_CLOSE;
+    }
+
+    // 마지막 종가(첫 일봉 전이면 예외)
+    private BigDecimal close() {
+      return Objects.requireNonNull(lastClose, () -> "일봉을 받기 전의 종가: " + symbol);
     }
 
     // 보유 × 마지막 종가(USD, 첫 일봉 전은 0)

@@ -17,6 +17,7 @@ import java.time.LocalDate;
 import java.util.NavigableSet;
 import java.util.function.Function;
 import lombok.extern.slf4j.Slf4j;
+import org.jspecify.annotations.Nullable;
 
 // 단일 매수 손익: 산 날 주식 수 · 수수료 → 배당(재투자 또는 현금) · 연말 정리 → 기간 끝 매도 → 평가일 총자산 · 수익률
 @Slf4j
@@ -135,7 +136,7 @@ public final class SimulationCalculator {
   }
 
   // 양도세와 연말 정리를 켜면 매수일 뒤 연말 정리 날, 아니면 null
-  private static NavigableSet<LocalDate> harvestDates(SimulationContext context) {
+  private static @Nullable NavigableSet<LocalDate> harvestDates(SimulationContext context) {
     SimulationRequest request = context.request();
     return YearEndHarvest.enabled(request.getCapitalGainsTax(), request.getYearEndHarvest())
       ? YearEndHarvest.dates(context.priceMap(), context.purchaseData().date(), context.valuationDate())

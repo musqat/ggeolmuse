@@ -34,6 +34,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import lombok.extern.slf4j.Slf4j;
+import org.jspecify.annotations.Nullable;
 
 // 신호 전략 공통 매매: 매매 종목 일봉마다 신호대로 가진 돈 전부로 사거나 전량 팜(처음 매수는 원금, 이후 매수는 판 돈, 트레일링 스탑 · 부분 익절은 정한 몫)
 @Slf4j
@@ -78,7 +79,7 @@ abstract class SignalStrategy<R extends RequestOptions & SignalStrategyRequest> 
     }
 
     // 종가가 트레일링 스탑 다음 부분 익절에 닿으면 팔 몫(아니면 null)
-    private SaleShare partExit(BigDecimal close) {
+    private @Nullable SaleShare partExit(BigDecimal close) {
       return partials.check(close, holding.shares(), holding.cost());
     }
 

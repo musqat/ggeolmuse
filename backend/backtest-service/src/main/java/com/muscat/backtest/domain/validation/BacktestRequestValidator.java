@@ -47,10 +47,13 @@ public final class BacktestRequestValidator {
     return symbol != null && symbol.trim().startsWith(INDEX_PREFIX);
   }
 
-  /** 시작일/종료일 null + 역전 검사 */
+  /** 시작일/종료일 null · 가장 이른 시작일 · 역전 검사 */
   public static void requireDateRange(LocalDate startDate, LocalDate endDate) {
     if (startDate == null) {
       throw new BacktestException(BacktestResponse.STRATEGY_START_DATE_REQUIRED);
+    }
+    if (startDate.isBefore(RequestLimit.MIN_START_DATE)) {
+      throw new BacktestException(BacktestResponse.STRATEGY_START_DATE_TOO_EARLY);
     }
     if (endDate == null) {
       throw new BacktestException(BacktestResponse.STRATEGY_END_DATE_REQUIRED);
@@ -144,6 +147,13 @@ public final class BacktestRequestValidator {
     if (firstPurchaseDate != null
       && (firstPurchaseDate.isBefore(startDate) || firstPurchaseDate.isAfter(endDate))) {
       throw new BacktestException(BacktestResponse.INVALID_FIRST_PURCHASE_DATE);
+    }
+  }
+
+  /** 매수일 시작일 ~ 종료일 검사(비우면 통과) */
+  public static void requirePurchaseInPeriod(LocalDate purchaseDate, LocalDate startDate, LocalDate endDate) {
+    if (purchaseDate != null && (purchaseDate.isBefore(startDate) || purchaseDate.isAfter(endDate))) {
+      throw new BacktestException(BacktestResponse.INVALID_PURCHASE_DATE);
     }
   }
 }

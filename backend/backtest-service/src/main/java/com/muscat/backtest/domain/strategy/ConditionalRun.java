@@ -16,6 +16,7 @@ import java.time.LocalDate;
 import java.util.List;
 import java.util.Set;
 import lombok.extern.slf4j.Slf4j;
+import org.jspecify.annotations.Nullable;
 
 // 조건부 매수 한 번 돌리기: 모의 계좌 · 보유 · 회차와 매도 규칙 · 연말 정리 날을 두고 쓸 수 있는 일봉마다 사고팖
 @Slf4j
@@ -37,7 +38,7 @@ final class ConditionalRun {
   private final TakeProfitStopLoss exits;
   private final PartialExits partials;
   private final boolean nextOpen;
-  private PartOrder partOrder;
+  private @Nullable PartOrder partOrder;
 
   // sells: 익절 · 손절 · 트레일링 스탑 · 부분 익절 가운데 하나라도 켰는지
   ConditionalRun(ConditionalStrategyRequest request, CapitalGainsTaxPayer taxPayer, FxRates fxRates,
@@ -70,12 +71,12 @@ final class ConditionalRun {
   }
 
   // 예산 부족 구간(없으면 null)
-  SkippedSpan span() {
+  @Nullable SkippedSpan span() {
     return rounds.span();
   }
 
   // 쓸 수 있는 일봉 하루: 전날 정한 몫 시가 매도 → 양도세 → 매도 규칙 → (판 날이 아니면) 조건 매수 → 연말 정리
-  void day(LocalDate date, OHLCPriceDto priceData, BigDecimal previousClose) {
+  void day(LocalDate date, OHLCPriceDto priceData, @Nullable BigDecimal previousClose) {
     BigDecimal close = PriceLookup.effectiveClose(priceData);
     StrategyTransaction sale = sellPartOrder(date, priceData);
     // 양도세 낼 현금이 모자라면 당일 종가에 모자란 만큼 팔고 냄(하루 매도 한 번에 세지 않고 당일 매수도 봄)
@@ -96,7 +97,7 @@ final class ConditionalRun {
   }
 
   // 익절 · 손절 → 트레일링 스탑 → 부분 익절 차례로 본 매도(당일 산 주식은 매도를 본 뒤라 팔지 않음, 팔지 않으면 null)
-  private StrategyTransaction sell(LocalDate date, OHLCPriceDto priceData, BigDecimal close) {
+  private @Nullable StrategyTransaction sell(LocalDate date, OHLCPriceDto priceData, BigDecimal close) {
     StrategyTransaction sale = sells && holding.held() ? sellIfTriggered(date, priceData) : null;
     if (sale == null && holding.held()) {
       sale = partialSale(date, close);
@@ -105,7 +106,7 @@ final class ConditionalRun {
   }
 
   // 전 거래일 종가 대비 조건에 맞으면 사고 예산이 모자라 못 산 회차를 셈
-  private void buyOnCondition(LocalDate date, OHLCPriceDto priceData, BigDecimal close, BigDecimal previousClose) {
+  private void buyOnCondition(LocalDate date, OHLCPriceDto priceData, BigDecimal close, @Nullable BigDecimal previousClose) {
     var purchaseDecision = previousClose == null
       ? NO_BUY
       : evaluatePurchaseCondition(previousClose, priceData, request.getDropPercentage(),
@@ -129,7 +130,7 @@ final class ConditionalRun {
   }
 
   // 보유분 평균 단가(수수료 포함)의 익절 · 손절 기준가에 닿으면 기준가에 전량 매도(아니면 null)
-  private StrategyTransaction sellIfTriggered(LocalDate date, OHLCPriceDto priceData) {
+  private @Nullable StrategyTransaction sellIfTriggered(LocalDate date, OHLCPriceDto priceData) {
     TakeProfitStopLoss.Exit exit = exits.check(priceData, holding.shares(), holding.cost());
     return exit == null
       ? null
@@ -137,7 +138,7 @@ final class ConditionalRun {
   }
 
   // 전날 닿은 몫을 오늘 시가에 팖(닿은 뒤 바뀐 원가는 지금 보유 기준, 없으면 null)
-  private StrategyTransaction sellPartOrder(LocalDate date, OHLCPriceDto priceData) {
+  private @Nullable StrategyTransaction sellPartOrder(LocalDate date, OHLCPriceDto priceData) {
     PartOrder due = partOrder;
     partOrder = null;
     if (due == null || !holding.held()) {
@@ -152,7 +153,7 @@ final class ConditionalRun {
   }
 
   // 당일 종가가 트레일링 스탑이나 부분 익절에 닿으면 정한 몫을 당일 종가에 팖(다음 거래일 시가면 주문만 걸고 null, 안 닿으면 null)
-  private StrategyTransaction partialSale(LocalDate date, BigDecimal close) {
+  private @Nullable StrategyTransaction partialSale(LocalDate date, BigDecimal close) {
     SaleShare exit = partials.check(close, holding.shares(), holding.cost());
     if (exit == null) {
       return null;
@@ -168,7 +169,7 @@ final class ConditionalRun {
   }
 
   // 조건 매수가 · 당일 환율로 판 돈 먼저 쓰는 매수 거래(못 사면 null)
-  private StrategyTransaction buy(OHLCPriceDto priceData, LocalDate date, PurchaseDecision decision,
+  private @Nullable StrategyTransaction buy(OHLCPriceDto priceData, LocalDate date, PurchaseDecision decision,
                                   boolean roundsUsed) {
     BigDecimal fxRate = ledger.fxOn(date);
     CashFirstPurchase.Fill fill = sizing.fill(decision.price(), fxRate, ledger.cash(), roundsUsed,

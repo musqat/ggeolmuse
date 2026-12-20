@@ -25,6 +25,7 @@ import java.util.TreeMap;
 import java.util.TreeSet;
 import java.util.function.Function;
 import java.util.stream.Collectors;
+import org.jspecify.annotations.Nullable;
 
 // 연말 정리: 결제가 같은 해 안에 끝나는 마지막 거래일에 같은 해 실현 이익을 연 공제에 맞추도록 이익 난 보유분(공제 채우기)이나 손실 난 보유분(손실 상계)을 팔고 판 돈 전부로 같은 값에 다시 삼
 public final class YearEndHarvest {
@@ -162,7 +163,7 @@ public final class YearEndHarvest {
   }
 
   // 종목 하나를 받은 가격에 연말 정리한 거래(기본 환율 날이면 받은 날짜를 남김, 팔 것이 없으면 null)
-  public static Trade single(LocalDate date, List<StrategyTransaction> transactions, BigDecimal price,
+  public static @Nullable Trade single(LocalDate date, List<StrategyTransaction> transactions, BigDecimal price,
                              BigDecimal heldShares, BigDecimal heldCostUsd, BigDecimal feeRate, BigDecimal fxRate, boolean defaultFx) {
     List<Sale> sales = plan(date, transactions, Map.of("", price), feeRate, fxRate);
     if (sales.isEmpty()) {

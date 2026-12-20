@@ -34,6 +34,7 @@ import java.util.Set;
 import java.util.TreeMap;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Component;
 
 // 포트폴리오 엔진: 여러 종목을 현금 하나(USD)로 날마다 신호 줄 시가 매도 → 양도세 납부(모자라면 판매 방식대로 매도) → 배당 → 신호 줄 시가 매수 → 익절 · 손절 → 이동평균 · 밴드 줄 신호 매매 → 회차 매수 → 리밸런싱 → 연말 정리 → 기간 끝 매도 → 평가 순서로 돌림
@@ -49,8 +50,8 @@ public class PortfolioEngine {
   public record Dividend(String symbol, LocalDate exDate, BigDecimal amountUsd, BigDecimal fxRate) {}
 
   /** 요청 순서 줄마다 전략 · 체결 시점(이동평균 · 밴드 줄만) · 줄 금액 · 평가일 보유 주식 수 · 종가(USD) · 평가 원화 */
-  public record Position(String symbol, PortfolioStrategyType strategyType, ExecutionTiming executionTiming,
-                         BigDecimal plannedKrw, BigDecimal shares, BigDecimal closeUsd, BigDecimal valueKrw) {}
+  public record Position(String symbol, PortfolioStrategyType strategyType, @Nullable ExecutionTiming executionTiming,
+                         BigDecimal plannedKrw, BigDecimal shares, @Nullable BigDecimal closeUsd, BigDecimal valueKrw) {}
 
   /** 기간 첫 거래일 · 평가일 · 거래 · 배당 · 줄마다 보유 · 합계 · 일별 가치와 지표 · 양도세 납부 · 기본 환율 날 · 배당 못 받은 종목 */
   public record Result(LocalDate startDate, LocalDate valuationDate, List<StrategyTransaction> transactions,
@@ -82,7 +83,7 @@ public class PortfolioEngine {
     PortfolioRun run = new PortfolioRun(request, lines, fxRates, valuationDate, harvestDates);
     dates.forEach(run::day);
     // 마지막 일봉 뒤 평가일까지 배당락일이 온 배당은 현금으로
-    run.receiveDividends(valuationDate, false, Map.of());
+    run.receiveDividends(valuationDate, false, Map.of(), Set.of());
     Result result = run.finish(dates.first(), currentFx);
     log.info("포트폴리오 실행 완료: 거래 {}건, 넣은 돈 {}원, 총 자산 {}원", result.transactions().size(),
       result.totalInvestedKrw(), result.totalAssetKrw());
@@ -128,7 +129,7 @@ public class PortfolioEngine {
   }
 
   // 시작일 전 신호 기간만큼 더 받은 일봉의 이동평균 교차 · 밴드 신호(한 번에 사기 · 적립식 줄은 null)
-  private static SignalHolding signal(PortfolioStrategyType type, PortfolioStrategy strategy,
+  private static @Nullable SignalHolding signal(PortfolioStrategyType type, PortfolioStrategy strategy,
                                       Map<LocalDate, OHLCPriceDto> priceMap, LocalDate start) {
     return switch (type) {
       case MA_CROSS -> SignalHolding.maCross(priceMap, strategy.shortWindowOrDefault(), strategy.longWindowOrDefault(),

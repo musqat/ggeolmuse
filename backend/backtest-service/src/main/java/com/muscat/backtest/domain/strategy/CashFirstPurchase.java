@@ -7,13 +7,14 @@ import com.muscat.commonlib.util.Amounts;
 import com.muscat.commonlib.util.Decimals;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import org.jspecify.annotations.Nullable;
 
 // 판 돈 먼저 쓰는 매수: 회당 금액 · 주식 수만큼 사되 판 돈을 먼저 쓰고 모자란 만큼만 새로 넣음
 // 횟수를 다 썼거나 새로 넣을 돈이 남은 예산을 넘으면 판 돈으로만(판 돈이 없거나 한 주도 못 사면 null)
 final class CashFirstPurchase {
 
   // 한 번 사는 주식 수 · 수수료(USD) · 새로 넣는 돈(KRW) · 쓰는 판 돈(USD, 새 돈만이면 null)
-  record Fill(BigDecimal shares, BigDecimal fee, BigDecimal deposit, BigDecimal cashUsed) {}
+  record Fill(BigDecimal shares, BigDecimal fee, BigDecimal deposit, @Nullable BigDecimal cashUsed) {}
 
   private final BigDecimal amountPerPurchase;
   private final Integer sharesPerPurchase;
@@ -31,15 +32,15 @@ final class CashFirstPurchase {
   }
 
   // 받은 가격 · 환율 · 판 돈(USD)으로 한 번 사는 양(못 사면 null)
-  Fill fill(BigDecimal price, BigDecimal fxRate, BigDecimal cash, boolean roundsUsed, BigDecimal budgetLeft) {
+  @Nullable Fill fill(BigDecimal price, BigDecimal fxRate, BigDecimal cash, boolean roundsUsed, @Nullable BigDecimal budgetLeft) {
     return sharesPerPurchase != null
       ? byShares(price, fxRate, cash, roundsUsed, budgetLeft)
       : byAmount(price, fxRate, cash, roundsUsed, budgetLeft);
   }
 
   // 회당 금액만큼, 판 돈으로만 살 때는 판 돈만큼
-  private Fill byAmount(BigDecimal price, BigDecimal fxRate, BigDecimal cash, boolean roundsUsed,
-                        BigDecimal budgetLeft) {
+  private @Nullable Fill byAmount(BigDecimal price, BigDecimal fxRate, BigDecimal cash, boolean roundsUsed,
+                        @Nullable BigDecimal budgetLeft) {
     BigDecimal amount = amountPerPurchase;
     if (!Decimals.isPositive(cash)) {
       if (roundsUsed || PurchaseRounds.exceeds(amount, budgetLeft)) {
@@ -61,8 +62,8 @@ final class CashFirstPurchase {
   }
 
   // 주식 수만큼(매수가 × 주식 수 + 수수료), 판 돈으로만 살 때는 판 돈으로 살 수 있는 주식 수까지
-  private Fill byShares(BigDecimal price, BigDecimal fxRate, BigDecimal cash, boolean roundsUsed,
-                        BigDecimal budgetLeft) {
+  private @Nullable Fill byShares(BigDecimal price, BigDecimal fxRate, BigDecimal cash, boolean roundsUsed,
+                        @Nullable BigDecimal budgetLeft) {
     boolean hasCash = Decimals.isPositive(cash);
     if (!hasCash && roundsUsed) {
       return null;

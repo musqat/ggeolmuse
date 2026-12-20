@@ -10,12 +10,13 @@ import java.util.List;
 import java.util.Map;
 import java.util.NavigableMap;
 import java.util.TreeMap;
+import org.jspecify.annotations.Nullable;
 
 // 적립식 회차: 주기마다 계획일과 그 회차에 사는 거래일 시세
 public final class DcaSchedule {
 
   // 계획일 · 사는 날 시세(쓸 거래일이 없으면 null)
-  public record Round(LocalDate planned, OHLCPriceDto trade) {}
+  public record Round(LocalDate planned, @Nullable OHLCPriceDto trade) {}
 
   private DcaSchedule() {}
 
@@ -82,13 +83,13 @@ public final class DcaSchedule {
 
 
   // from ~ to 의 첫 시세
-  private static OHLCPriceDto firstIn(NavigableMap<LocalDate, OHLCPriceDto> days, LocalDate from, LocalDate to) {
+  private static @Nullable OHLCPriceDto firstIn(NavigableMap<LocalDate, OHLCPriceDto> days, LocalDate from, LocalDate to) {
     Map.Entry<LocalDate, OHLCPriceDto> day = days.ceilingEntry(from);
     return day != null && !day.getKey().isAfter(to) ? day.getValue() : null;
   }
 
   // from ~ to 의 마지막 시세
-  private static OHLCPriceDto lastIn(NavigableMap<LocalDate, OHLCPriceDto> days, LocalDate from, LocalDate to) {
+  private static @Nullable OHLCPriceDto lastIn(NavigableMap<LocalDate, OHLCPriceDto> days, LocalDate from, LocalDate to) {
     Map.Entry<LocalDate, OHLCPriceDto> day = days.floorEntry(to);
     return day != null && !day.getKey().isBefore(from) ? day.getValue() : null;
   }

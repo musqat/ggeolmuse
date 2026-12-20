@@ -49,6 +49,7 @@ import java.util.function.BiConsumer;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import lombok.extern.slf4j.Slf4j;
+import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Service;
 
 @Service
@@ -182,9 +183,7 @@ public class BacktestAnalysisServiceImpl implements BacktestAnalysisService {
       (symbol, e) -> log.warn("종목 {} 시뮬레이션 실패: {}", symbol, e.getMessage())
     );
 
-    ComparisonResponse response = buildComparisonResponse(request, items, BacktestResponse.ALL_SYMBOLS_DATA_NOT_FOUND);
-    recordComparisonHistory(request, response);
-    return response;
+    return buildComparisonResponse(request, items, BacktestResponse.ALL_SYMBOLS_DATA_NOT_FOUND);
   }
 
   // 동일 종목의 투자 전략별 성과 비교 분석
@@ -193,7 +192,8 @@ public class BacktestAnalysisServiceImpl implements BacktestAnalysisService {
     log.info("전략 비교 분석: {} - {}개 전략", request.getSymbol(),
       request.getStrategies() != null ? request.getStrategies().size() : 0);
     BacktestRequestValidator.requireTradable(request.getSymbol());
-    requireFirstPurchasesInPeriod(request);
+    BacktestRequestValidator.requireDateRange(request.getStartDate(), request.getEndDate());
+    requirePurchasesInPeriod(request);
     RoundLimit.requireComparison(roundChips(request), LocalDate.now(clock));
 
     Map<StrategyType, InvestmentStrategy> strategies = runStrategies();
@@ -206,17 +206,20 @@ public class BacktestAnalysisServiceImpl implements BacktestAnalysisService {
         e.getMessage())
     );
 
-    ComparisonResponse response = buildComparisonResponse(request, items, BacktestResponse.ALL_STRATEGIES_FAILED);
-    recordComparisonHistory(request, response);
-    return response;
+    return buildComparisonResponse(request, items, BacktestResponse.ALL_STRATEGIES_FAILED);
   }
 
-  // 적립식 칩 첫 매수일이 기간 밖이면 어느 전략도 돌리기 전에 비교 전체를 막음
-  private static void requireFirstPurchasesInPeriod(StrategyComparisonRequest request) {
-    request.getStrategies().stream()
-      .filter(strategy -> strategy.getStrategyType() == StrategyType.DCA)
-      .forEach(strategy -> BacktestRequestValidator.requireFirstPurchaseInPeriod(strategy.getFirstPurchaseDate(),
-        request.getStartDate(), request.getEndDate()));
+  // 적립식 칩 첫 매수일 · 단순 칩 매수일이 기간 밖이면 어느 전략도 돌리기 전에 비교 전체를 막음
+  private static void requirePurchasesInPeriod(StrategyComparisonRequest request) {
+    for (StrategyParameter strategy : request.getStrategies()) {
+      if (strategy.getStrategyType() == StrategyType.DCA) {
+        BacktestRequestValidator.requireFirstPurchaseInPeriod(strategy.getFirstPurchaseDate(),
+          request.getStartDate(), request.getEndDate());
+      } else if (strategy.getStrategyType() == StrategyType.SIMPLE) {
+        BacktestRequestValidator.requirePurchaseInPeriod(strategy.getPurchaseDate(),
+          request.getStartDate(), request.getEndDate());
+      }
+    }
   }
 
   // 회차 일정이 있는 칩(적립식 · 조건부)의 전략 요청
@@ -252,7 +255,9 @@ public class BacktestAnalysisServiceImpl implements BacktestAnalysisService {
     }
 
     ComparisonCalculationResult calculation = ComparisonCalculator.calculate(items);
-    return responseMapper.toComparisonResponse(request, items, calculation);
+    ComparisonResponse response = responseMapper.toComparisonResponse(request, items, calculation);
+    recordComparisonHistory(request, calculation.getBestPerformer());
+    return response;
   }
 
   private ComparisonItem buildStrategyComparisonItem(Map<StrategyType, InvestmentStrategy> strategies,
@@ -296,12 +301,13 @@ public class BacktestAnalysisServiceImpl implements BacktestAnalysisService {
     return items;
   }
 
-  private void recordComparisonHistory(BaseComparisonRequest request, ComparisonResponse response) {
+  // 응답에서 세부를 지우기 전의 가장 좋은 항목으로 남기는 비교 이력
+  private void recordComparisonHistory(BaseComparisonRequest request, @Nullable ComparisonItem best) {
     if (request.getUserId() == null) {
       return;
     }
     backtestHistoryRecorder.saveBacktestHistory(request.getUserId(), BacktestType.COMPARISON, request,
-      HistoryResult.of(response));
+      HistoryResult.of(best));
   }
 
 }

@@ -1,6 +1,7 @@
 package com.muscat.backtest.domain.strategy;
 
 import java.time.LocalDate;
+import org.jspecify.annotations.Nullable;
 
 // 신호 줄의 하루 판단: 보유와 신호가 어긋나면 지금 사고팔거나 다음 거래일 시가 주문을 냄(단일 종목 신호 전략 · 포트폴리오 신호 줄 공용)
 public enum SignalAction {
@@ -22,7 +23,7 @@ public enum SignalAction {
   }
 
   // 다음 거래일 시가 주문(주문이 아니면 null)
-  public SignalOrder order(LocalDate signalDate) {
+  public @Nullable SignalOrder order(LocalDate signalDate) {
     return switch (this) {
       case ORDER_BUY -> new SignalOrder(signalDate, true);
       case ORDER_SELL -> new SignalOrder(signalDate, false);

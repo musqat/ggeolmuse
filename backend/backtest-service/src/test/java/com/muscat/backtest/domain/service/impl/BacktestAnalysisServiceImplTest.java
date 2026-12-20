@@ -3,6 +3,7 @@ package com.muscat.backtest.domain.service.impl;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.BDDMockito.eq;
 import static org.mockito.BDDMockito.given;
@@ -577,6 +578,46 @@ class BacktestAnalysisServiceImplTest {
   @Nested
   @DisplayName("전략 비교 테스트")
   class CompareStrategiesTests {
+
+    @Test
+    @DisplayName("비교 이력은 응답에서 세부를 지우기 전의 가장 좋은 전략 결과로 최종 자산 · 지표를 남긴다")
+    void compareStrategies_HistoryUsesBestStrategyResult() {
+      StrategyParameter dcaConfig = new StrategyParameter();
+      dcaConfig.setStrategyType(StrategyType.DCA);
+      dcaConfig.setName("적립식");
+      dcaConfig.setAmountPerPurchase(BigDecimal.valueOf(1000));
+      StrategyComparisonRequest request = new StrategyComparisonRequest();
+      request.setSymbol("AAPL");
+      request.setStartDate(LocalDate.of(2023, 1, 1));
+      request.setEndDate(LocalDate.of(2024, 1, 1));
+      request.setInvestmentAmount(BigDecimal.valueOf(12000));
+      request.setStrategies(List.of(dcaConfig));
+      request.setUserId("user123");
+
+      // 기간 끝에 다 팔아 주식 평가 0 · 총자산은 현금 1,250,000원
+      StrategyResponse dcaResponse = StrategyResponse.builder()
+        .totalReturnPercent(BigDecimal.valueOf(25))
+        .totalAssetKrw(BigDecimal.valueOf(1_250_000))
+        .currentValueKrw(BigDecimal.ZERO)
+        .build();
+      ComparisonItem dcaItem = ComparisonItem.builder()
+        .name("적립식")
+        .totalReturnPercent(BigDecimal.valueOf(25))
+        .currentValueKrw(BigDecimal.ZERO)
+        .additionalData(dcaResponse)
+        .build();
+      given(dcaStrategy.execute(any())).willReturn(dcaResponse);
+      given(responseMapper.toComparisonItemFromStrategy(dcaResponse, "적립식")).willReturn(dcaItem);
+      given(responseMapper.toComparisonResponse(eq(request), any(), any())).willReturn(ComparisonResponse.builder()
+        .bestPerformer(dcaItem.toBuilder().additionalData(null).build())
+        .build());
+
+      backtestAnalysisService.compareStrategies(request);
+
+      verify(backtestHistoryRecorder).saveBacktestHistory(eq("user123"), eq(BacktestType.COMPARISON), eq(request),
+        argThat(result -> result.finalAssetKrw() != null
+          && result.finalAssetKrw().compareTo(BigDecimal.valueOf(1_250_000)) == 0));
+    }
 
     @Test
     @DisplayName("DCA와 조건부 매수 전략 비교 성공")
@@ -1248,6 +1289,64 @@ class BacktestAnalysisServiceImplTest {
       verify(conditionalPurchaseStrategy, never()).execute(any());
       verify(dcaStrategy, never()).execute(any());
       verify(backtestHistoryRecorder, never()).saveBacktestHistory(any(), any(), any(), any());
+    }
+
+    private StrategyComparisonRequest strategyComparison(LocalDate start, StrategyParameter... strategies) {
+      StrategyComparisonRequest request = new StrategyComparisonRequest();
+      request.setSymbol("AAPL");
+      request.setStartDate(start);
+      request.setEndDate(LocalDate.of(2024, 1, 1));
+      request.setInvestmentAmount(BigDecimal.valueOf(12000));
+      request.setUserId("user123");
+      request.setStrategies(List.of(strategies));
+      return request;
+    }
+
+    @Test
+    @DisplayName("전략 비교 시작일이 1900-01-01 보다 이르면 회차를 세거나 전략을 돌리기 전에 STRATEGY_START_DATE_TOO_EARLY")
+    void strategyComparisonRejectsAncientStart() {
+      StrategyParameter weekly = new StrategyParameter();
+      weekly.setStrategyType(StrategyType.DCA);
+      weekly.setAmountPerPurchase(BigDecimal.valueOf(1000));
+      weekly.setFrequency(DcaFrequency.WEEKLY);
+
+      assertThatThrownBy(() -> backtestAnalysisService.compareStrategies(
+        strategyComparison(LocalDate.of(-30_000_000, 1, 1), weekly)))
+        .isInstanceOf(BacktestException.class)
+        .extracting("code")
+        .isEqualTo(BacktestResponse.STRATEGY_START_DATE_TOO_EARLY);
+      verify(dcaStrategy, never()).execute(any());
+    }
+
+    @ParameterizedTest(name = "매수일 {0}")
+    @ValueSource(strings = {"2022-12-31", "2024-01-02"})
+    @DisplayName("전략 비교의 단순 칩 매수일이 기간 밖이면 어느 전략도 돌리지 않고 INVALID_PURCHASE_DATE")
+    void strategyComparisonRejectsSimplePurchaseOutOfPeriod(String purchase) {
+      StrategyParameter simple = new StrategyParameter();
+      simple.setStrategyType(StrategyType.SIMPLE);
+      simple.setPurchaseDate(LocalDate.parse(purchase));
+
+      assertThatThrownBy(() -> backtestAnalysisService.compareStrategies(strategyComparison(LocalDate.of(2023, 1, 1), simple)))
+        .isInstanceOf(BacktestException.class)
+        .extracting("code")
+        .isEqualTo(BacktestResponse.INVALID_PURCHASE_DATE);
+      verify(tradingSimulationService, never()).runSimulation(any(), anyBoolean());
+    }
+
+    @Test
+    @DisplayName("전략 비교의 단순 칩 매수일을 비우면 시작일에 산다")
+    void strategyComparisonSimpleWithoutPurchaseDateBuysOnStart() {
+      StrategyParameter simple = new StrategyParameter();
+      simple.setStrategyType(StrategyType.SIMPLE);
+      simple.setName("단순 매수");
+      ComparisonItem item = ComparisonItem.builder().name("단순 매수").totalReturnPercent(BigDecimal.ONE).build();
+      given(tradingSimulationService.runSimulation(any(), eq(false))).willReturn(SimulationResponse.builder().build());
+      given(responseMapper.toComparisonItemFromSimulation(any(), any())).willReturn(item);
+      given(responseMapper.toComparisonResponse(any(), any(), any())).willReturn(ComparisonResponse.builder().build());
+
+      backtestAnalysisService.compareStrategies(strategyComparison(LocalDate.of(2023, 1, 1), simple));
+
+      verify(tradingSimulationService).runSimulation(argThat(s -> LocalDate.of(2023, 1, 1).equals(s.getPurchaseDate())), eq(false));
     }
 
     @Test

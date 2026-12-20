@@ -42,6 +42,14 @@ class BacktestMigrationIT {
   }
 
   @Test
+  @DisplayName("이력 인덱스는 쓰는 조회(사용자별 목록 · 사용자 삭제 · 기간 통계)의 것만 남는다")
+  void historyIndexes() {
+    assertThat(jdbcTemplate.queryForList(
+      "SELECT indexname FROM pg_indexes WHERE tablename = 'backtest_history'", String.class))
+      .containsExactlyInAnyOrder("backtest_history_pkey", "idx_backtest_user_created", "idx_backtest_created_type");
+  }
+
+  @Test
   @DisplayName("이력 요청 칸은 길이 제한 없는 text 라 2000자 넘는 요청 JSON 도 저장한다")
   void requestParamsIsText() {
     String type = jdbcTemplate.queryForObject(

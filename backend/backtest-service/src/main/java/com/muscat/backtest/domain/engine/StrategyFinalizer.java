@@ -27,6 +27,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.NavigableSet;
+import java.util.Objects;
 import java.util.TreeSet;
 import java.util.function.Consumer;
 import java.util.function.Function;
@@ -179,7 +180,7 @@ public final class StrategyFinalizer {
 
   // 받은 날짜까지 거래로 연말 정리한 판 거래 · 다시 산 거래를 더함(받은 날짜에 주식이 없거나 팔 것이 없으면 그대로)
   private static void harvest(List<StrategyTransaction> transactions, LocalDate date,
-                              Map<LocalDate, OHLCPriceDto> priceMap, BigDecimal manualFxRate, FxRates dailyFx, BigDecimal feeRate) {
+                              Map<LocalDate, OHLCPriceDto> priceMap, @Nullable BigDecimal manualFxRate, FxRates dailyFx, BigDecimal feeRate) {
     List<StrategyTransaction> held = transactions.stream()
       .filter(tx -> !tx.tradedOn().isAfter(date))
       .sorted(Comparator.comparing(StrategyTransaction::tradedOn))
@@ -188,9 +189,9 @@ public final class StrategyFinalizer {
     if (!Decimals.isPositive(shares)) {
       return;
     }
-    YearEndHarvest.Trade trade = YearEndHarvest.single(date, held, PriceLookup.effectiveClose(priceMap.get(date)),
+    YearEndHarvest.Trade trade = YearEndHarvest.single(date, held, PriceLookup.effectiveClose(Objects.requireNonNull(priceMap.get(date))),
       shares, StrategyCalculator.holdingCost(held), feeRate,
-      manualFxRate != null ? manualFxRate : dailyFx.get(date), manualFxRate == null && dailyFx.isDefault(date));
+      manualFxRate != null ? manualFxRate : Objects.requireNonNull(dailyFx.get(date)), manualFxRate == null && dailyFx.isDefault(date));
     if (trade != null) {
       transactions.add(trade.sale());
       transactions.add(trade.rebuy());

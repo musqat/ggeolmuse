@@ -28,11 +28,11 @@ public final class ComparisonRequestMapper {
       .build();
   }
 
-  // 전략 비교의 단순 칩: 비교 종목을 칩의 매수일에 사는 단순 시뮬레이션 요청
+  // 전략 비교의 단순 칩: 비교 종목을 칩의 매수일(비우면 시작일)에 사는 단순 시뮬레이션 요청
   public static SimulationRequest simpleSimulation(StrategyComparisonRequest request, StrategyParameter strategy) {
     return simulationWithOptions(request)
       .symbol(request.getSymbol())
-      .purchaseDate(strategy.getPurchaseDate())
+      .purchaseDate(strategy.getPurchaseDate() != null ? strategy.getPurchaseDate() : request.getStartDate())
       .build();
   }
 
