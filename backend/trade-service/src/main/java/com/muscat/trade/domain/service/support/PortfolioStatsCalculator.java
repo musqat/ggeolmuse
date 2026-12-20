@@ -307,7 +307,9 @@ public final class PortfolioStatsCalculator {
     BigDecimal endRate = fxRates.get(today);
     BigDecimal beforeRate = start == null ? null : fxRates.get(start.minusDays(1));
     BigDecimal signedUsd = ZERO;
-    BigDecimal signedCost = ZERO;
+    // 평균 환전 환율의 남은 달러 · 원가(팔면 그때 평균 환율로 줄임)
+    BigDecimal averagedUsd = ZERO;
+    BigDecimal averagedCost = ZERO;
     BigDecimal carried = ZERO;
     List<Exchange> rows = new ArrayList<>();
     List<ExchangeRecordDto> ordered = exchanges.stream()
@@ -319,7 +321,16 @@ public final class PortfolioStatsCalculator {
       BigDecimal signed = sold ? usd.negate() : usd;
       BigDecimal exchangeRate = exchange.exchangeRate();
       signedUsd = signedUsd.add(signed);
-      signedCost = signedCost.add(signed.multiply(exchangeRate));
+      if (sold) {
+        BigDecimal left = averagedUsd.subtract(usd).max(ZERO);
+        averagedCost = averagedUsd.signum() > 0
+          ? averagedCost.multiply(left).divide(averagedUsd, 8, RoundingMode.HALF_UP)
+          : ZERO;
+        averagedUsd = left;
+      } else {
+        averagedUsd = averagedUsd.add(usd);
+        averagedCost = averagedCost.add(usd.multiply(exchangeRate));
+      }
       LocalDate date = exchange.exchangedAt().toLocalDate();
       if (start != null && date.isBefore(start)) {
         carried = carried.add(effect(signed, endRate, exchangeRate)).subtract(effect(signed, beforeRate, exchangeRate));
@@ -335,7 +346,7 @@ public final class PortfolioStatsCalculator {
       ? ZERO
       : sum(rows.stream().map(Exchange::effectKrw)).add(carried.setScale(0, RoundingMode.HALF_UP));
     return new FxStatsResponse(fxEffect, rate(endRate),
-      signedUsd.signum() > 0 ? signedCost.divide(signedUsd, 2, RoundingMode.HALF_UP) : null,
+      averagedUsd.signum() > 0 ? averagedCost.divide(averagedUsd, 2, RoundingMode.HALF_UP) : null,
       Amounts.roundUsd(signedUsd.max(ZERO)),
       sum(rows.stream().filter(row -> row.direction() == Direction.KRW_TO_USD).map(Exchange::krwAmount)),
       sum(rows.stream().filter(row -> row.direction() == Direction.USD_TO_KRW).map(Exchange::usdAmount)),

@@ -14,7 +14,7 @@ public record FxStatsResponse(
   @Schema(description = "기간 끝 환율(없으면 null)", example = "1385.20")
   BigDecimal currentRate,
 
-  @Schema(description = "환전 달러(판 달러는 음수) × 환전 환율 합 ÷ 환전 달러 합(달러 합이 0 이하면 null)",
+  @Schema(description = "남은 달러의 평균 환전 환율(살 때 환전 환율로 더하고 팔 때 그때 평균으로 원가를 줄임, 남은 달러가 없으면 null)",
     example = "1310.45")
   BigDecimal averageRate,
 

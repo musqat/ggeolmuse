@@ -11,7 +11,7 @@ import org.springframework.kafka.annotation.KafkaListener;
 import org.springframework.kafka.support.Acknowledgment;
 import org.springframework.messaging.handler.annotation.Payload;
 import org.springframework.stereotype.Component;
-import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 
 // 사용자 삭제 이벤트를 받아 그 사용자의 거래 내역 · 보유 자산 · 배당 내역 · 수익 흐름 저장분을 지우는 컨슈머
 @Slf4j
@@ -23,13 +23,14 @@ public class UserDeletedEventConsumer {
   private final HoldingsRepository holdingsRepository;
   private final DividendPayoutRepository dividendPayoutRepository;
   private final AccountProfitDailyRepository accountProfitDailyRepository;
+  private final TransactionTemplate transactionTemplate;
 
   @KafkaListener(
     topics = "user.deleted",
     groupId = "${spring.application.name}-user-deleted-consumer",
     containerFactory = "userDeletedEventKafkaListenerContainerFactory"
   )
-  @Transactional
+  // 지운 트랜잭션이 커밋된 뒤에만 커밋(실패하면 Kafka 가 다시 보냄)
   public void handleUserDeleted(@Payload UserDeletedEvent event, Acknowledgment acknowledgment) {
     String keycloakId = event.getKeycloakId();
     if (keycloakId == null || keycloakId.isBlank()) {
@@ -37,10 +38,12 @@ public class UserDeletedEventConsumer {
       acknowledgment.acknowledge();
       return;
     }
-    tradeRepository.deleteByUserId(keycloakId);
-    holdingsRepository.deleteByUserId(keycloakId);
-    dividendPayoutRepository.deleteByUserId(keycloakId);
-    accountProfitDailyRepository.deleteByUserId(keycloakId);
+    transactionTemplate.executeWithoutResult(status -> {
+      tradeRepository.deleteByUserId(keycloakId);
+      holdingsRepository.deleteByUserId(keycloakId);
+      dividendPayoutRepository.deleteByUserId(keycloakId);
+      accountProfitDailyRepository.deleteByUserId(keycloakId);
+    });
     log.info("사용자 삭제로 거래 데이터 지움: keycloakId={}", keycloakId);
     acknowledgment.acknowledge();
   }

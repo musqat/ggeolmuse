@@ -37,6 +37,15 @@ class TradeRequestDtoTest {
   }
 
   @Test
+  @DisplayName("가격 유형을 null 로 보내면 칸을 뺀 것과 같이 종가")
+  void nullPriceTypeIsClose() {
+    TradeRequestDto request = request();
+    request.setPriceType(null);
+
+    assertThat(request.getPriceType()).isEqualTo(PriceType.CLOSE);
+  }
+
+  @Test
   @DisplayName("지문은 매수/매도 · 계좌 · 종목 · 수량 · 거래일 · 가격 유형 · 직접 입력 가격으로 만들고 사용자 · 키는 넣지 않는다")
   void fingerprint() {
     OrderCommand command = request().toCommand("user-1", TradeType.BUY, new IdempotencyKey("k-1"));

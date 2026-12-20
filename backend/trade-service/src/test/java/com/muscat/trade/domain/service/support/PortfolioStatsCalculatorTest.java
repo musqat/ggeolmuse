@@ -563,7 +563,8 @@ class PortfolioStatsCalculatorTest {
 
       assertThat(response.fxEffectKrw()).isEqualByComparingTo("78840");
       assertThat(response.currentRate()).isEqualByComparingTo("1385.20").hasScaleOf(2);
-      assertThat(response.averageRate()).isEqualByComparingTo("1315.29");
+      // 1300 · 1350 에 1000 달러씩 산 평균 1325 는 판 뒤에도 그대로
+      assertThat(response.averageRate()).isEqualByComparingTo("1325.00");
       assertThat(response.heldUsd()).isEqualByComparingTo("1700.00");
       assertThat(response.krwToUsdKrw()).isEqualByComparingTo("1350000");
       assertThat(response.usdToKrwUsd()).isEqualByComparingTo("300.00");
@@ -626,6 +627,20 @@ class PortfolioStatsCalculatorTest {
       assertThat(response.exchanges().getLast().effectKrw()).isEqualByComparingTo("25119");
       assertThat(response.exchanges().getFirst().effectKrw()).isEqualByComparingTo("12554");
       assertThat(response.fxEffectKrw()).isEqualByComparingTo("37673");
+    }
+
+    @Test
+    @DisplayName("달러를 팔면 그때 평균 환율로 원가를 줄여 남은 달러의 평균 환율은 산 환율 그대로다")
+    void fx_SaleKeepsAverageOfHeldDollars() {
+      FxStatsResponse response = PortfolioStatsCalculator.fx(List.of(
+          krwToUsd(3L, LocalDateTime.of(2024, 9, 2, 10, 0), "1300000.00", "1000.00", "1300.000000"),
+          usdToKrw(3L, LocalDateTime.of(2024, 11, 1, 10, 0), "950.00", "1330000.00", "1400.000000"),
+          krwToUsd(3L, LocalDateTime.of(2024, 11, 2, 10, 0), "135000.00", "100.00", "1350.000000")),
+        null, TODAY, RATES);
+
+      // 50 달러 × 1300 + 100 달러 × 1350 = 200,000원 ÷ 150 달러
+      assertThat(response.averageRate()).isEqualByComparingTo("1333.33");
+      assertThat(response.heldUsd()).isEqualByComparingTo("150.00");
     }
 
     @Test
