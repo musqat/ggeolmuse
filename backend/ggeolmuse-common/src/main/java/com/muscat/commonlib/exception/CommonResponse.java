@@ -18,6 +18,9 @@ public enum CommonResponse implements ErrorCode {
   MALFORMED_REQUEST_BODY("요청 본문을 읽을 수 없습니다", HttpStatus.BAD_REQUEST),
   UNSUPPORTED_MEDIA_TYPE("지원하지 않는 본문 형식입니다", HttpStatus.UNSUPPORTED_MEDIA_TYPE),
   METHOD_NOT_ALLOWED("지원하지 않는 요청 메서드입니다", HttpStatus.METHOD_NOT_ALLOWED),
+  RESOURCE_NOT_FOUND("요청한 주소가 없습니다", HttpStatus.NOT_FOUND),
+  // Spring 이 정한 그 밖의 4xx(응답 상태는 예외가 정한 값)
+  REQUEST_REJECTED("요청을 처리할 수 없습니다", HttpStatus.BAD_REQUEST),
 
   // 금액 · 환율 검사
   INVALID_AMOUNT("금액은 0보다 커야 합니다", HttpStatus.BAD_REQUEST),

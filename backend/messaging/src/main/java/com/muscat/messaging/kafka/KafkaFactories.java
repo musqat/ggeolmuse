@@ -1,11 +1,14 @@
 package com.muscat.messaging.kafka;
 
 import io.micrometer.core.instrument.MeterRegistry;
+import java.util.LinkedHashMap;
 import java.util.Map;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.kafka.clients.consumer.ConsumerConfig;
 import org.apache.kafka.clients.producer.ProducerConfig;
 import org.apache.kafka.common.TopicPartition;
+import org.apache.kafka.common.serialization.ByteArraySerializer;
+import org.apache.kafka.common.serialization.Serializer;
 import org.apache.kafka.common.serialization.StringDeserializer;
 import org.apache.kafka.common.serialization.StringSerializer;
 import org.springframework.kafka.config.ConcurrentKafkaListenerContainerFactory;
@@ -19,6 +22,7 @@ import org.springframework.kafka.listener.CommonErrorHandler;
 import org.springframework.kafka.listener.ContainerProperties;
 import org.springframework.kafka.listener.DeadLetterPublishingRecoverer;
 import org.springframework.kafka.listener.DefaultErrorHandler;
+import org.springframework.kafka.support.serializer.DelegatingByTypeSerializer;
 import org.springframework.kafka.support.serializer.ErrorHandlingDeserializer;
 import org.springframework.kafka.support.serializer.JacksonJsonDeserializer;
 import org.springframework.kafka.support.serializer.JacksonJsonSerializer;
@@ -96,10 +100,19 @@ public final class KafkaFactories {
   // 재시도로 못 살린 메시지를 .DLT 토픽에 넣는 템플릿
   public static KafkaTemplate<String, Object> dltTemplate(KafkaConnection connection, MeterRegistry meterRegistry) {
     Map<String, Object> props = connection.props();
-    props.put(ProducerConfig.KEY_SERIALIZER_CLASS_CONFIG, StringSerializer.class);
-    props.put(ProducerConfig.VALUE_SERIALIZER_CLASS_CONFIG, JacksonJsonSerializer.class);
     props.put(ProducerConfig.ACKS_CONFIG, "all");
-    return new KafkaTemplate<>(producerFactory(props, meterRegistry));
+    DefaultKafkaProducerFactory<String, Object> factory =
+      new DefaultKafkaProducerFactory<>(props, new StringSerializer(), dltValueSerializer());
+    factory.addListener(new MicrometerProducerListener<>(meterRegistry));
+    return new KafkaTemplate<>(factory);
+  }
+
+  // DLT 값 직렬화(못 읽은 메시지 원문 byte[] 는 그대로, 나머지 값은 JSON)
+  static Serializer<Object> dltValueSerializer() {
+    Map<Class<?>, Serializer<?>> byType = new LinkedHashMap<>();
+    byType.put(byte[].class, new ByteArraySerializer());
+    byType.put(Object.class, new JacksonJsonSerializer<>());
+    return new DelegatingByTypeSerializer(byType, true);
   }
 
   // 첫 전달까지 최대 네 번(다 실패하면 <토픽>.DLT 로 넘기고 kafka.dlt.records 올림)
