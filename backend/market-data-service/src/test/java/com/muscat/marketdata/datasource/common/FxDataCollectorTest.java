@@ -146,12 +146,13 @@ class FxDataCollectorTest {
     }
 
     @Test
-    @DisplayName("소스에서 예외가 나도 폴백을 계속한다")
-    void 예외_후_폴백() {
-      given(fxSource.fetchFx(MON)).willThrow(new IllegalStateException("API 오류"));
-      given(fxSource.fetchFx(PREV_FRI)).willReturn(Optional.of(new BigDecimal("1340")));
+    @DisplayName("소스 조회가 실패하면 앞 영업일 값으로 채우지 않고 실패로 알린다(그 날은 빈 날로 남아 다시 받음)")
+    void 예외면_폴백_안함() {
+      given(fxSource.fetchFx(MON)).willThrow(new FxSourceFailedException("API 오류"));
 
-      assertThat(collector.collectSingleDate(MON, true)).isPresent();
+      assertThatThrownBy(() -> collector.collectSingleDate(MON, true))
+        .isInstanceOf(FxSourceFailedException.class);
+      verify(fxSource, never()).fetchFx(PREV_FRI);
     }
 
     @Test
@@ -324,8 +325,8 @@ class FxDataCollectorTest {
 
       collector.collectOnStartup();
 
-      // 날짜마다 폴백 한도(2)까지 세 번씩, 세 날짜
-      verify(fxSource, times(9)).fetchFx(any());
+      // 조회 실패는 앞 영업일로 가지 않아 날짜마다 한 번씩, 세 날짜
+      verify(fxSource, times(3)).fetchFx(any());
       assertThat(savedDates()).isEmpty();
     }
 

@@ -4,6 +4,7 @@ import com.muscat.marketdata.domain.entity.FxRate;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
+import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.stereotype.Repository;
 
@@ -23,4 +24,13 @@ public interface FxRateRepository extends JpaRepository<FxRate, LocalDate>, FxRa
   Optional<FxRate> findFirstByOrderByRateAsc();
 
   Optional<FxRate> findFirstByOrderByRateDesc();
+
+  // 저장하면 최신 환율 캐시 비우기
+  @Override
+  @CacheEvict(cacheNames = "latestFxRate", allEntries = true)
+  <S extends FxRate> S save(S entity);
+
+  @Override
+  @CacheEvict(cacheNames = "latestFxRate", allEntries = true)
+  <S extends FxRate> List<S> saveAll(Iterable<S> entities);
 }

@@ -1,11 +1,13 @@
 package com.muscat.marketdata.datasource.yf.client;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withServerError;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
 
 import com.muscat.marketdata.config.HttpClientConfig;
+import com.muscat.marketdata.datasource.common.FxSourceFailedException;
 import java.time.LocalDate;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -71,14 +73,25 @@ class KoreaEximFxClientTest {
   }
 
   @Test
-  @DisplayName("휴일처럼 빈 응답이거나 배열이 아니거나 서버 오류면 비운다")
+  @DisplayName("휴일 · 미게시처럼 빈 응답이거나 빈 배열이면 비운다")
   void emptyResults() {
     server.expect(requestTo(URL)).andRespond(withSuccess("", MediaType.APPLICATION_JSON));
-    respond("{\"result\":4}");
-    server.expect(requestTo(URL)).andRespond(withServerError());
+    respond("[]");
 
-    for (int i = 0; i < 3; i++) {
+    for (int i = 0; i < 2; i++) {
       assertThat(client.fetchFxRate(LocalDate.of(2024, 3, 4))).isEmpty();
+    }
+  }
+
+  @Test
+  @DisplayName("서버 오류이거나 오류 코드 같은 배열 아닌 응답이면 휴일과 가르려고 FxSourceFailedException")
+  void failures() {
+    server.expect(requestTo(URL)).andRespond(withServerError());
+    respond("{\"result\":4}");
+
+    for (int i = 0; i < 2; i++) {
+      assertThatThrownBy(() -> client.fetchFxRate(LocalDate.of(2024, 3, 4)))
+        .isInstanceOf(FxSourceFailedException.class);
     }
   }
 }

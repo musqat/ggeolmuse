@@ -1,6 +1,7 @@
 package com.muscat.marketdata.datasource.yf.client;
 
 import com.muscat.commonlib.util.Amounts;
+import com.muscat.marketdata.datasource.common.FxSourceFailedException;
 import com.muscat.marketdata.datasource.common.MarketDataProvider;
 import com.muscat.marketdata.domain.dto.KoreaEximRateItem;
 import java.math.BigDecimal;
@@ -58,6 +59,7 @@ public class KoreaEximFxClient implements MarketDataProvider.FxSource {
     return false;
   }
 
+  // 그 날짜 USD 항목(휴일 · 미게시면 빈 값, 서버 오류 · 오류 응답은 FxSourceFailedException)
   public Optional<KoreaEximRateItem> fetchFxRate(LocalDate date) {
     try {
       String response = restClient.get().uri(buildUri(date)).retrieve().body(String.class);
@@ -74,9 +76,11 @@ public class KoreaEximFxClient implements MarketDataProvider.FxSource {
         .filter(item -> item.parseRate() != null)
         .findFirst();
 
+    } catch (FxSourceFailedException e) {
+      throw e;
     } catch (Exception e) {
       log.error("Korea Exim API - Failed to fetch rate for date: {} error: {}", date, e.getMessage());
-      return Optional.empty();
+      throw new FxSourceFailedException("수출입은행 환율 조회 실패: " + date, e);
     }
   }
 
@@ -94,7 +98,7 @@ public class KoreaEximFxClient implements MarketDataProvider.FxSource {
 
     if (!root.isArray()) {
       log.warn("Korea Exim API - Unexpected response format");
-      return List.of();
+      throw new FxSourceFailedException("수출입은행 환율 오류 응답: " + root);
     }
 
     return objectMapper.convertValue(root,
