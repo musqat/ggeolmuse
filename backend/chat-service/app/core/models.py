@@ -96,6 +96,7 @@ class RecommendDialog:
     note: str | None = None
     beyond: str | None = None
     options: tuple[tuple[str, float], ...] = ()  # 엔진 요청 이름 그대로의 전략 칸
+    direction: str | None = None  # 조건 매수 방향(DROP · RISE)
     calls: int = 0
     last_ask: str | None = None
 

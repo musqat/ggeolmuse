@@ -359,8 +359,39 @@ async def test_options_are_kept_across_turns_and_filtered_by_final_mode():
     await env.reply(start.dialog_id, options={"shortWindow": 20, "longWindow": 60, "stopLossRate": 0.1, "dropPercentage": 0.1})
     step = await env.reply(start.dialog_id, mode="MA_CROSS", symbols=["AAPL"])
 
-    assert dict(step.recommendation.options) == {"shortWindow": 20, "longWindow": 60, "stopLossRate": 0.1}
-    assert dict(step.recommendation.dropped) == {"dropPercentage": 0.1}
+    assert dict(step.recommendation.options) == {"shortWindow": 20, "longWindow": 60}
+    assert dict(step.recommendation.dropped) == {"stopLossRate": 0.1, "dropPercentage": 0.1}
+
+
+@pytest.mark.parametrize("direction, expected", [("RISE", "RISE"), ("DROP", "DROP"), ("UP", None), (None, None)])
+async def test_reads_condition_direction_only_drop_or_rise(direction, expected):
+    recommendation = await _recommend(mode="CONDITIONAL_PURCHASE", symbols=["AAPL"], direction=direction)
+
+    assert recommendation.direction == expected
+
+
+async def test_direction_is_kept_across_turns_for_conditional_purchase_only():
+    env = Env()
+    start = await env.service.start("u1", None)
+    await env.reply(start.dialog_id, direction="RISE", options={"dropPercentage": 0.05})
+    rise = await env.reply(start.dialog_id, mode="CONDITIONAL_PURCHASE", symbols=["AAPL"])
+    other = await env.service.start("u1", None)
+    dca = await env.reply(other.dialog_id, mode="DCA", symbols=["AAPL"], direction="RISE")
+
+    assert rise.recommendation.direction == "RISE"
+    assert dict(rise.recommendation.options) == {"dropPercentage": 0.05}
+    assert dca.recommendation.direction is None
+
+
+@pytest.mark.parametrize("mode, kept", [("MA_CROSS", {"shortWindow": 20, "longWindow": 60}), ("MA_BAND", {"bandWindow": 20})])
+async def test_moving_average_modes_return_stop_and_take_profit_as_dropped(mode, kept):
+    env = Env()
+    start = await env.service.start("u1", None)
+    step = await env.reply(start.dialog_id, mode=mode, symbols=["AAPL"],
+                           options={**kept, "stopLossRate": 0.1, "takeProfitRate": 0.2})
+
+    assert dict(step.recommendation.options) == kept
+    assert dict(step.recommendation.dropped) == {"stopLossRate": 0.1, "takeProfitRate": 0.2}
 
 
 async def test_options_the_mode_lacks_are_returned_as_dropped():
@@ -377,5 +408,6 @@ async def test_prompt_lists_option_keys():
     model = _model(mode=None)
     messages = Recommender(model, today=lambda: TODAY).messages("요청", EMPTY)
 
-    for key in ("shortWindow", "longWindow", "bandWindow", "stopLossRate", "takeProfitRate", "dropPercentage"):
+    for key in ("shortWindow", "longWindow", "bandWindow", "stopLossRate", "takeProfitRate", "dropPercentage",
+                "direction"):
         assert key in messages[0]["content"]

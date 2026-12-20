@@ -51,14 +51,22 @@ describe('settingsFromRecommendation', () => {
 
   it('이동평균 교차 · 조건부는 추천의 창 길이 · 손절 · 익절 · 하락률을 요청 칸 그대로 채운다', () => {
     const cross = settingsFromRecommendation(
-      rec({ mode: 'MA_CROSS', symbols: ['AAPL'], options: { shortWindow: 20, longWindow: 60, stopLossRate: 0.1 } }),
+      rec({ mode: 'MA_CROSS', symbols: ['AAPL'], options: { shortWindow: 20, longWindow: 60 } }),
     )
     const conditional = settingsFromRecommendation(
-      rec({ mode: 'CONDITIONAL_PURCHASE', symbols: ['AAPL'], options: { dropPercentage: 0.05, takeProfitRate: 0.3 } }),
+      rec({ mode: 'CONDITIONAL_PURCHASE', symbols: ['AAPL'], options: { dropPercentage: 0.05, takeProfitRate: 0.3, stopLossRate: 0.1 } }),
     )
 
-    expect(cross?.modes['ma-cross']).toMatchObject({ short: '20', long: '60', stopLoss: '10' })
-    expect(conditional?.modes.conditional).toMatchObject({ percent: '5', takeProfit: '30' })
+    expect(cross?.modes['ma-cross']).toMatchObject({ short: '20', long: '60' })
+    expect(conditional?.modes.conditional).toMatchObject({ percent: '5', takeProfit: '30', stopLoss: '10' })
+  })
+
+  it('조건부는 추천의 조건 방향을 채우고 말하지 않았으면 화면 기본 방향', () => {
+    const rise = settingsFromRecommendation(rec({ mode: 'CONDITIONAL_PURCHASE', symbols: ['AAPL'], direction: 'RISE' }))
+    const unsaid = settingsFromRecommendation(rec({ mode: 'CONDITIONAL_PURCHASE', symbols: ['AAPL'] }))
+
+    expect(rise?.modes.conditional).toMatchObject({ direction: 'RISE' })
+    expect(unsaid?.modes.conditional).toMatchObject({ direction: 'DROP' })
   })
 
   it('거절이면 설정이 없다', () => {
@@ -93,13 +101,23 @@ describe('describeRecommendation', () => {
   })
 
   it('추천한 창 길이 · 손절 · 익절 · 하락률을 한 줄씩 보인다', () => {
+    expect(describeRecommendation(rec({ mode: 'MA_CROSS', symbols: ['AAPL'], options: { shortWindow: 20, longWindow: 60 } })))
+      .toContain('이동평균: 20일 · 60일')
     expect(describeRecommendation(rec({
-      mode: 'MA_CROSS', symbols: ['AAPL'], options: { shortWindow: 20, longWindow: 60, stopLossRate: 0.1, takeProfitRate: 0.25 },
-    }))).toEqual(expect.arrayContaining(['이동평균: 20일 · 60일', '손절: 10%', '익절: 25%']))
+      mode: 'CONDITIONAL_PURCHASE', symbols: ['TSLA'], options: { stopLossRate: 0.1, takeProfitRate: 0.25 },
+    }))).toEqual(expect.arrayContaining(['손절: 10%', '익절: 25%']))
     expect(describeRecommendation(rec({ mode: 'MA_BAND', symbols: ['AAPL'], options: { bandWindow: 30 } })))
       .toContain('밴드 기간: 30일')
     expect(describeRecommendation(rec({ mode: 'CONDITIONAL_PURCHASE', symbols: ['TSLA'], options: { dropPercentage: 0.07 } })))
       .toContain('조건: 7% 떨어질 때마다')
+  })
+
+  it('조건부는 추천한 방향으로 조건을 보인다', () => {
+    expect(describeRecommendation(rec({
+      mode: 'CONDITIONAL_PURCHASE', symbols: ['TSLA'], direction: 'RISE', options: { dropPercentage: 0.07 },
+    }))).toContain('조건: 7% 오를 때마다')
+    expect(describeRecommendation(rec({ mode: 'CONDITIONAL_PURCHASE', symbols: ['TSLA'], direction: 'RISE' })))
+      .toContain('조건: 5% 오를 때마다 (기본값)')
   })
 
   it('모드에 칸이 없어 넣지 못한 값을 마지막 줄에 알린다', () => {

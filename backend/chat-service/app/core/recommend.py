@@ -41,10 +41,10 @@ BEYOND = {
     "LEVERAGE": "레버리지 · 공매도",
     "OTHER": "기타",
 }
-# 모드마다 채울 수 있는 전략 칸(백테스트 요청 이름 그대로, 엔진 검증과 같은 범위)
+# 모드마다 백테스트 화면에 칸이 있는 전략 칸(백테스트 요청 이름 그대로, 엔진 검증과 같은 범위)
 OPTION_KEYS = {
-    "MA_CROSS": ("shortWindow", "longWindow", "stopLossRate", "takeProfitRate"),
-    "MA_BAND": ("bandWindow", "stopLossRate", "takeProfitRate"),
+    "MA_CROSS": ("shortWindow", "longWindow"),
+    "MA_BAND": ("bandWindow",),
     "CONDITIONAL_PURCHASE": ("dropPercentage", "stopLossRate", "takeProfitRate"),
 }
 MIN_WINDOW, MAX_WINDOW = 2, 250
@@ -71,6 +71,7 @@ class Recommendation:
     beyond: str | None = None  # 안 되는 부분의 분류(BEYOND 키, note 가 있을 때만)
     options: tuple[tuple[str, float], ...] = ()  # 엔진 요청 이름 그대로의 전략 칸(창 길이 · 손절 · 익절 · 하락률)
     dropped: tuple[tuple[str, float], ...] = ()  # 말했지만 이 모드에 칸이 없어 뺀 전략 칸
+    direction: str | None = None  # 조건 매수 방향(DROP 떨어질 때 · RISE 오를 때, 말에 없으면 None)
 
 
 @dataclass(frozen=True)
@@ -102,7 +103,7 @@ def _filled(dialog: RecommendDialog) -> str:
     """프롬프트에 넣는 지금까지 채운 칸"""
     period = f"{dialog.start or '없음'} ~ {dialog.end or '없음'}"
     return (f"모드 {dialog.mode or '없음'} · 종목 {', '.join(dialog.symbols) or '없음'} · 기간 {period} · "
-            f"금액 {dialog.amount or '없음'}")
+            f"금액 {dialog.amount or '없음'} · 조건 방향 {dialog.direction or '없음'}")
 
 
 class Recommender:
@@ -126,13 +127,16 @@ class Recommender:
             'JSON 으로만 답하라: {"mode": "<모드>" 또는 null, "symbols": ["AAPL"], "start_date": "YYYY-MM-DD" 또는 null, '
             '"end_date": "YYYY-MM-DD" 또는 null, "amount": 숫자 또는 null, "note": 글 또는 null, '
             '"beyond": "<분류>" 또는 null, "options": {"shortWindow": 정수, "longWindow": 정수, "bandWindow": 정수, '
-            '"stopLossRate": 비율, "takeProfitRate": 비율, "dropPercentage": 비율} 중 말에 나온 것만}\n'
+            '"stopLossRate": 비율, "takeProfitRate": 비율, "dropPercentage": 비율} 중 말에 나온 것만, '
+            '"direction": "DROP" 또는 "RISE" 또는 null}\n'
             "- 이번 말에 나온 값만 채운다. 종목 이름만 있는 짧은 답은 방금 물은 말에 대한 답이다\n"
             "- symbols 는 미국 종목 코드(대문자). 회사 이름만 있으면 코드로 바꾸고, 없으면 []\n"
             "- 기간 · 금액은 말에 나온 것만 채우고 없으면 null 로 둔다. 지어내지 않는다. '5년' 이면 오늘에서 5년 전부터\n"
             "- amount 는 원 단위 숫자. 적립식 · 조건 매수는 한 번 살 때 금액\n"
             "- 이동평균 창 길이(shortWindow · longWindow · bandWindow, 일)와 손절 · 익절 · 하락률(비율, 10% 는 0.1)은 "
             "MA_CROSS · MA_BAND · CONDITIONAL_PURCHASE 에서 options 로 채우고 note 에 쓰지 않는다\n"
+            "- direction 은 CONDITIONAL_PURCHASE 의 조건 방향: 떨어질 때마다면 DROP, 오를 때마다면 RISE, 말에 없으면 null. "
+            "비율은 방향과 상관없이 dropPercentage 에 쓴다\n"
             "- 지금 모드로 안 되는 부분이 있으면 가장 가까운 모드를 고르고 note 에 안 되는 부분을 한 줄로 쓴다. 없으면 null\n"
             f"- note 를 쓰면 beyond 에 안 되는 부분의 분류를 하나 고른다: {beyond}. note 가 null 이면 null\n"
             '- 백테스트와 상관없는 말이면 {"mode": null}'
@@ -159,8 +163,10 @@ class Recommender:
             note=note,
             beyond=_beyond(data.get("beyond")) if note else None,
             options=_options(data.get("options")),
+            direction=_direction(data.get("direction")),
         )
-        if mode is None and not (found.symbols or found.start or found.end or found.amount or found.options):
+        if mode is None and not (found.symbols or found.start or found.end or found.amount or found.options
+                                 or found.direction):
             return None
         return found
 
@@ -193,6 +199,11 @@ class Recommender:
 def _beyond(value: object) -> str:
     """정해진 분류 키(목록 밖이면 OTHER)"""
     return value if isinstance(value, str) and value in BEYOND else "OTHER"
+
+
+def _direction(value: object) -> str | None:
+    """조건 매수 방향(DROP · RISE 밖이면 None)"""
+    return value if value in ("DROP", "RISE") else None
 
 
 def _options(value: object) -> tuple[tuple[str, float], ...]:
@@ -243,6 +254,7 @@ def _merge(dialog: RecommendDialog, found: Recommendation) -> RecommendDialog:
         note=found.note or dialog.note,
         beyond=found.beyond or dialog.beyond,
         options=tuple({**dict(dialog.options), **dict(found.options)}.items()),
+        direction=found.direction or dialog.direction,
     )
 
 
@@ -303,7 +315,8 @@ class RecommendService:
         dropped = tuple((key, number) for key, number in merged.options if key not in taken)
         recommendation = Recommendation(mode=mode, symbols=symbols, start=merged.start, end=merged.end,
                                         amount=merged.amount, note=merged.note, beyond=merged.beyond, options=options,
-                                        dropped=dropped)
+                                        dropped=dropped,
+                                        direction=merged.direction if mode == "CONDITIONAL_PURCHASE" else None)
         await self._dialogs.delete(merged)
         await self._record(mode, merged.beyond)
         return await self._step(merged, recommendation=recommendation, tokens=tokens)
