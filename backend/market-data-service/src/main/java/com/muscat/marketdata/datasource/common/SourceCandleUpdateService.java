@@ -88,6 +88,7 @@ public class SourceCandleUpdateService implements com.muscat.marketdata.domain.s
       if (candles == null || candles.isEmpty()) {
         collectionStats.recordSymbolEmpty();
         log.debug("[캔들저장] 데이터 없음: symbol={}", symbol);
+        delistIfStale(symbol);
         return 0;
       }
       // 받은 봉에 처음 보는 분할이 있을 때만 분할 기준 배당도 받음
@@ -106,7 +107,7 @@ public class SourceCandleUpdateService implements com.muscat.marketdata.domain.s
     return self.storeCandles(symbol, from, to, candles, dividends);
   }
 
-  // 공급원에 없는 활성 종목 가운데 마지막 일봉이 오래된 것만 오늘 날짜로 상장폐지(일봉이 없던 종목은 둠)
+  // 공급원에 없거나 일봉을 비워 주는 활성 종목 가운데 마지막 일봉이 오래된 것만 오늘 날짜로 상장폐지(일봉이 없던 종목은 둠)
   private void delistIfStale(String symbol) {
     LocalDate today = LocalDate.now(clock);
     assetRepository.findById(symbol)
@@ -117,7 +118,7 @@ public class SourceCandleUpdateService implements com.muscat.marketdata.domain.s
         a.delist(today);
         assetRepository.save(a);
         candleService.evictDividendYieldOrder();
-        log.info("[상장폐지] 공급원에 없고 마지막 일봉이 {}라 내림: symbol={}", a.getLatestDate(), symbol);
+        log.info("[상장폐지] 공급원에 일봉이 없고 마지막 일봉이 {}라 내림: symbol={}", a.getLatestDate(), symbol);
       });
   }
 

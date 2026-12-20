@@ -3,6 +3,8 @@ package com.muscat.marketdata.datasource.common;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.BDDMockito.given;
+import static org.mockito.BDDMockito.willReturn;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 
@@ -22,6 +24,7 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
+import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -60,7 +63,7 @@ class SourceCandleUpdateServiceNotFoundTest {
   void setUp() {
     ReflectionTestUtils.setField(service, "self", service);
     ReflectionTestUtils.setField(service, "clock", CLOCK);
-    given(candleSource.fetchDailyAdjusted(SYMBOL, FROM, TODAY)).willThrow(new SymbolNotFoundException(SYMBOL));
+    lenient().when(candleSource.fetchDailyAdjusted(SYMBOL, FROM, TODAY)).thenThrow(new SymbolNotFoundException(SYMBOL));
   }
 
   private Asset stored(LocalDate latestDate) {
@@ -84,6 +87,19 @@ class SourceCandleUpdateServiceNotFoundTest {
     assertThat(asset.getDelistedDate()).isEqualTo(TODAY);
     verify(assetRepository).save(asset);
     verify(candleService).evictDividendYieldOrder();
+  }
+
+  @Test
+  @DisplayName("공급원이 일봉을 비워 줘도 마지막 일봉이 30일보다 오래됐으면 상장폐지한다")
+  void 빈_일봉_오래_멈춤_내림() {
+    willReturn(List.of()).given(candleSource).fetchDailyAdjusted(SYMBOL, FROM, TODAY);
+    Asset asset = stored(LocalDate.of(2026, 11, 17));
+
+    assertThat(service.saveCandles(SYMBOL, FROM, TODAY)).isZero();
+
+    assertThat(asset.getActive()).isFalse();
+    assertThat(asset.getDelistedDate()).isEqualTo(TODAY);
+    verify(assetRepository).save(asset);
   }
 
   @Test

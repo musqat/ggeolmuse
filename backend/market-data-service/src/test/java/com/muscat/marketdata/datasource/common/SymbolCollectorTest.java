@@ -400,6 +400,27 @@ class SymbolCollectorTest {
     }
 
     @Test
+    @DisplayName("상장폐지로 내린 종목이 목록에 다시 나오면 되살리고, 폐지일 없이 꺼 둔 종목은 그대로 둔다")
+    void 다시_나온_종목_되살림() {
+      Asset apple = apple();
+      Asset relisted = listed("BLFS", "BioLife Solutions Inc", "EQUITY");
+      relisted.delist(EARLIER);
+      Asset thin = listed("THIN", "Thin ETF", "ETF");
+      thin.deactivate();
+      given(assetRepository.findAll()).willReturn(List.of(apple, relisted, thin));
+      given(symbolCatalog.fetchListing()).willReturn(listing(List.of(apple(),
+        listed("BLFS", "BioLife Solutions Inc", "EQUITY"), listed("THIN", "Thin ETF", "ETF"))));
+
+      symbolCollector.collectNewlyListedDaily();
+
+      assertThat(relisted.getActive()).isTrue();
+      assertThat(relisted.getDelistedDate()).isNull();
+      assertThat(thin.getActive()).isFalse();
+      verify(assetRepository).saveAll(List.of(relisted));
+      verify(candleService).evictDividendYieldOrder();
+    }
+
+    @Test
     @DisplayName("거르기 전 목록에만 있는 활성 종목은 폐지일 없이 비활성으로 내린다")
     void 걸러진_종목_비활성() {
       Asset apple = apple();
