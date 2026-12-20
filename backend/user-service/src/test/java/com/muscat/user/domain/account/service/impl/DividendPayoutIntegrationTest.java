@@ -184,6 +184,20 @@ class DividendPayoutIntegrationTest {
   }
 
   @Test
+  @DisplayName("반환으로 마이너스가 된 계좌에도 다시 늘어난 배당은 들어간다")
+  void creditAfterNegative_Applies() {
+    changeUsd("1.00");
+    accountService.applyDividendPayout(payout("2.03"));
+    changeUsd("-2.00");
+    accountService.applyDividendPayout(payout("0.00"));
+
+    accountService.applyDividendPayout(payout("0.50"));
+
+    assertThat(usdBalance()).isEqualByComparingTo("-0.50");
+    assertThat(histories(TransactionType.DIVIDEND)).hasSize(2);
+  }
+
+  @Test
   @DisplayName("목표가 0 이고 넣은 적이 없으면 아무것도 안 한다")
   void zeroTargetWithoutCredit_NoOp() {
     changeUsd("100.00");
