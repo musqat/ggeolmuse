@@ -6,6 +6,8 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.BDDMockito.willThrow;
 
+import com.muscat.marketdata.common.enums.response.MarketDataResponse;
+import com.muscat.marketdata.common.exception.MarketDataException;
 import com.muscat.marketdata.domain.dto.DividendDto;
 import com.muscat.marketdata.domain.entity.Candle;
 import com.muscat.marketdata.domain.port.AssetEventPort;
@@ -22,7 +24,6 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.kafka.KafkaException;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
@@ -153,7 +154,7 @@ class SourceCandleUpdateServiceStoreTest {
       .willReturn(List.of(candle(LocalDate.of(2026, 10, 30), new BigDecimal("20")), split));
     given(dividendSource.fetchDividends(eq("WHLR"), any(), any()))
       .willReturn(List.of(dividend(LocalDate.of(2026, 10, 1), new BigDecimal("0.5"))));
-    willThrow(new KafkaException("broker down")).given(dividendEventProducer).publishBatch(any());
+    willThrow(new MarketDataException(MarketDataResponse.EVENT_PUBLISH_FAILED)).given(dividendEventProducer).publishBatch(any());
 
     assertThat(service.saveCandles("WHLR", FROM, TO)).isZero();
 

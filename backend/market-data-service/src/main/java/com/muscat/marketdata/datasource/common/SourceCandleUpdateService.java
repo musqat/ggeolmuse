@@ -1,5 +1,6 @@
 package com.muscat.marketdata.datasource.common;
 
+import com.muscat.marketdata.common.exception.MarketDataException;
 import com.muscat.marketdata.datasource.common.MarketDataProvider.CandleSource;
 import com.muscat.marketdata.datasource.common.MarketDataProvider.DividendSource;
 import com.muscat.marketdata.domain.dto.DividendDto;
@@ -169,7 +170,7 @@ public class SourceCandleUpdateService implements com.muscat.marketdata.domain.s
       log.debug("[캔들저장] 완료: symbol={}, 받음={}, 신규={}, 갱신={}",
         symbol, candles.size(), merged.inserted(), merged.updatedDates().size());
       return candles.size();
-    } catch (DataAccessException | KafkaException e) {
+    } catch (DataAccessException | KafkaException | MarketDataException e) {
       rollbackThisSymbol();
       collectionStats.recordSymbolFailed();
       log.warn("[캔들저장] 실패: symbol={}, error={}", symbol, e.getMessage());
@@ -212,7 +213,7 @@ public class SourceCandleUpdateService implements com.muscat.marketdata.domain.s
       log.debug("[배당저장] 완료: symbol={}, count={}", symbol, rows.size());
 
       return rows.size();
-    } catch (DataAccessException | KafkaException e) {
+    } catch (DataAccessException | KafkaException | MarketDataException e) {
       rollbackThisSymbol();
       log.warn("[배당저장] 실패: symbol={}, error={}", symbol, e.getMessage());
       return 0;

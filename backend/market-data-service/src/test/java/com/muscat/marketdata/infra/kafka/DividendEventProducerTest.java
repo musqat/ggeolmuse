@@ -13,6 +13,8 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 
+import com.muscat.marketdata.common.enums.response.MarketDataResponse;
+import com.muscat.marketdata.common.exception.MarketDataException;
 import com.muscat.marketdata.domain.entity.Dividend;
 import com.muscat.messaging.event.DividendUpdatedEvent;
 import java.math.BigDecimal;
@@ -21,7 +23,6 @@ import java.util.List;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
-import org.springframework.kafka.KafkaException;
 import org.springframework.kafka.core.KafkaTemplate;
 
 // trade-service 가 이 토픽을 읽어 보유자에게 배당 지급(토픽 · 키 · 필드가 바뀌면 지급 중단)
@@ -72,11 +73,12 @@ class DividendEventProducerTest {
   }
 
   @Test
-  @DisplayName("브로커가 받지 못하면 KafkaException 으로 알려 배당 저장 트랜잭션을 되돌린다")
+  @DisplayName("브로커가 받지 못하면 EVENT_PUBLISH_FAILED 로 알려 배당 저장 트랜잭션을 되돌린다")
   void sendFails_Throws() {
     given(template.send(anyString(), anyString(), any())).willReturn(failed());
 
     assertThatThrownBy(() -> producer.publishDividendUpdated(dividend("AAPL")))
-      .isInstanceOf(KafkaException.class);
+      .isInstanceOf(MarketDataException.class)
+      .extracting("code").isEqualTo(MarketDataResponse.EVENT_PUBLISH_FAILED);
   }
 }

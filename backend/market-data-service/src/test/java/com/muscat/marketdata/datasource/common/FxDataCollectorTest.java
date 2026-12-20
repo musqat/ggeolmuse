@@ -148,10 +148,11 @@ class FxDataCollectorTest {
     @Test
     @DisplayName("소스 조회가 실패하면 앞 영업일 값으로 채우지 않고 실패로 알린다(그 날은 빈 날로 남아 다시 받음)")
     void 예외면_폴백_안함() {
-      given(fxSource.fetchFx(MON)).willThrow(new FxSourceFailedException("API 오류"));
+      given(fxSource.fetchFx(MON)).willThrow(new MarketDataException(MarketDataResponse.FX_SOURCE_FAILED));
 
       assertThatThrownBy(() -> collector.collectSingleDate(MON, true))
-        .isInstanceOf(FxSourceFailedException.class);
+        .isInstanceOf(MarketDataException.class)
+        .extracting("code").isEqualTo(MarketDataResponse.FX_SOURCE_FAILED);
       verify(fxSource, never()).fetchFx(PREV_FRI);
     }
 

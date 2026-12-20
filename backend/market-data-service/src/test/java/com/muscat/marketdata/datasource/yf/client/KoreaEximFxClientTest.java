@@ -6,8 +6,9 @@ import static org.springframework.test.web.client.match.MockRestRequestMatchers.
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withServerError;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
 
+import com.muscat.marketdata.common.enums.response.MarketDataResponse;
+import com.muscat.marketdata.common.exception.MarketDataException;
 import com.muscat.marketdata.config.HttpClientConfig;
-import com.muscat.marketdata.datasource.common.FxSourceFailedException;
 import java.time.LocalDate;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -84,14 +85,15 @@ class KoreaEximFxClientTest {
   }
 
   @Test
-  @DisplayName("서버 오류이거나 오류 코드 같은 배열 아닌 응답이면 휴일과 가르려고 FxSourceFailedException")
+  @DisplayName("서버 오류이거나 오류 코드 같은 배열 아닌 응답이면 휴일과 가르려고 FX_SOURCE_FAILED")
   void failures() {
     server.expect(requestTo(URL)).andRespond(withServerError());
     respond("{\"result\":4}");
 
     for (int i = 0; i < 2; i++) {
       assertThatThrownBy(() -> client.fetchFxRate(LocalDate.of(2024, 3, 4)))
-        .isInstanceOf(FxSourceFailedException.class);
+        .isInstanceOf(MarketDataException.class)
+        .extracting("code").isEqualTo(MarketDataResponse.FX_SOURCE_FAILED);
     }
   }
 }

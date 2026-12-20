@@ -32,12 +32,14 @@ public enum MarketDataResponse implements ErrorCode {
   MARKET_CAP_UNAVAILABLE("시가총액을 가져오지 못했습니다", HttpStatus.BAD_GATEWAY),
   DATA_SOURCE_UNAVAILABLE("시세 공급원이 설정되지 않았습니다", HttpStatus.SERVICE_UNAVAILABLE),
   DATA_SOURCE_FAILED("시세 공급원에서 받지 못했습니다", HttpStatus.BAD_GATEWAY),
+  FX_SOURCE_FAILED("환율 원천에서 받지 못했습니다", HttpStatus.BAD_GATEWAY),
   SYMBOL_COLLECTOR_UNAVAILABLE("신규 종목 수집은 yahoo 프로바이더에서만 지원합니다", HttpStatus.SERVICE_UNAVAILABLE),
 
   // 서버 내부 오류
   FIXED_QUOTES_UNREADABLE("고정 시세 파일을 읽지 못했습니다", HttpStatus.INTERNAL_SERVER_ERROR),
   ADMIN_JOB_STATE_UNREADABLE("관리자 작업 상태를 읽지 못했습니다", HttpStatus.INTERNAL_SERVER_ERROR),
-  ADMIN_JOB_STATE_UNWRITABLE("관리자 작업 상태를 쓰지 못했습니다", HttpStatus.INTERNAL_SERVER_ERROR);
+  ADMIN_JOB_STATE_UNWRITABLE("관리자 작업 상태를 쓰지 못했습니다", HttpStatus.INTERNAL_SERVER_ERROR),
+  EVENT_PUBLISH_FAILED("이벤트 발행에 실패했습니다", HttpStatus.INTERNAL_SERVER_ERROR);
 
   private final String message;
   private final HttpStatus httpStatus;
