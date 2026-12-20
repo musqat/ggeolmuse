@@ -26,8 +26,8 @@ import org.jspecify.annotations.Nullable;
 public final class StrategyPerformance {
 
   /** 일별 평가 가치(마지막은 평가일 총자산)와 통화별 지표 */
-  public record Result(List<DailyValue> dailyValues, PerformanceMetrics metricsKrw,
-                       PerformanceMetrics metricsUsd) {}
+  public record Result(List<DailyValue> dailyValues, @Nullable PerformanceMetrics metricsKrw,
+                       @Nullable PerformanceMetrics metricsUsd) {}
 
   /** 하루 평가 가치(화면 값 · 반올림 전 달러)와 앞 점 다음 날부터 평가한 날까지의 입금(달러) · 평가한 날 환율 */
   public record Point(DailyValue value, BigDecimal rawUsd, BigDecimal depositUsd, BigDecimal fxRate) {}

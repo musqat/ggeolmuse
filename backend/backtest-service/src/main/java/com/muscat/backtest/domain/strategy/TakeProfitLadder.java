@@ -6,6 +6,7 @@ import com.muscat.backtest.domain.dto.request.PartialTakeProfit;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.List;
+import org.jspecify.annotations.Nullable;
 
 // 부분 익절 단계: 종가가 평균 단가(수수료 포함) × (1 + 단계 수익률) 이상인 날 보유의 단계 팔 비율만큼 팜, 단계는 사이클에 한 번 · 하루에 한 단계
 final class TakeProfitLadder {
@@ -29,7 +30,7 @@ final class TakeProfitLadder {
   }
 
   // 아직 안 쓴 가장 낮은 단계에 종가가 닿으면 팔 몫(아니면 null)
-  SaleShare check(BigDecimal close, BigDecimal held, BigDecimal cost) {
+  @Nullable SaleShare check(BigDecimal close, BigDecimal held, BigDecimal cost) {
     if (next >= steps.size()) {
       return null;
     }

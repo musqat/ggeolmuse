@@ -7,12 +7,13 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
+import org.jspecify.annotations.Nullable;
 
 // 이동평균 교차 신호: 짧은 선이 긴 선을 아래에서 위로 넘은 날(골든 크로스) 사고 위에서 아래로 넘은 날(데드 크로스) 팜
 record MaCrossSignal(SignalPrices prices, int shortWindow, int longWindow) implements TradeSignal {
 
   @Override
-  public Action at(int i) {
+  public @Nullable Action at(int i) {
     if (i < longWindow) {
       return null;
     }
@@ -24,7 +25,7 @@ record MaCrossSignal(SignalPrices prices, int shortWindow, int longWindow) imple
   }
 
   // i 번째 일봉의 교차(앞 일봉 짧은 선 - 긴 선 ≤ 0 · 그 날 > 0 이면 골든, 앞 ≥ 0 · 그 날 < 0 이면 데드, i 는 긴 기간 이상)
-  private SignalChart.CrossType cross(int i) {
+  private SignalChart.@Nullable CrossType cross(int i) {
     int before = side(i - 1);
     int today = side(i);
     if (before <= 0 && today > 0) {

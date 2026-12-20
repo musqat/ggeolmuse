@@ -18,6 +18,7 @@ import java.util.Map;
 import java.util.function.Consumer;
 import java.util.stream.Collectors;
 import lombok.extern.slf4j.Slf4j;
+import org.jspecify.annotations.Nullable;
 
 // 배당 재투자: 배당락일마다 보유 주식 수 × 주당 배당 → 세후 → 지급일(없으면 배당락일) 종가로 더 사서 transactions 에 기록
 @Slf4j
@@ -123,7 +124,7 @@ public final class DividendReinvestor {
 
   // 배당락일 보유 주식 수 × 주당 배당의 세후 금액으로 재투자일 종가에 더 산 거래를 남긴 재투자 금액(보유가 없거나 재투자일 시세가 없으면 0)
   private static BigDecimal reinvestOne(DividendHistoryDto.DividendPayment dividend, LocalDate date,
-                                        List<StrategyTransaction> transactions, BigDecimal dividendTaxRate, OHLCPriceDto priceAtDividendDate,
+                                        List<StrategyTransaction> transactions, BigDecimal dividendTaxRate, @Nullable OHLCPriceDto priceAtDividendDate,
                                         BigDecimal fxRateAtDividendDate, boolean defaultFx) {
     BigDecimal sharesAtDividendDate = transactions.stream()
       .filter(tx -> BacktestCalculations.receivesDividend(tx.tradedOn(), dividend.getExDate()))

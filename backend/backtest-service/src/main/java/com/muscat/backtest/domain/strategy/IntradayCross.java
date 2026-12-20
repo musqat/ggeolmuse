@@ -6,6 +6,7 @@ import com.muscat.commonlib.util.Amounts;
 import com.muscat.commonlib.util.Decimals;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import org.jspecify.annotations.Nullable;
 
 // 장중 기준가 판정: 저가가 기준 × (1 - 비율) 이하(오르는 쪽은 고가가 기준 × (1 + 비율) 이상)인 날 그 값, 시가부터 넘었으면 시가
 // 보는 쪽(저가 · 고가)이 없거나 0 이하인 날 · 종가가 조정종가뿐인 날은 시가와 그 값을 종가로 봄
@@ -17,7 +18,7 @@ final class IntradayCross {
   private IntradayCross() {}
 
   // 기준가를 넘은 날 사고파는 값(아니면 null)
-  static BigDecimal price(BigDecimal base, OHLCPriceDto candle, BigDecimal rate, boolean rise) {
+  static @Nullable BigDecimal price(BigDecimal base, OHLCPriceDto candle, BigDecimal rate, boolean rise) {
     BigDecimal close = PriceLookup.effectiveClose(candle);
     BigDecimal trigger = base.multiply(rise ? BigDecimal.ONE.add(rate) : BigDecimal.ONE.subtract(rate));
     BigDecimal extreme = rise ? candle.highPrice() : candle.lowPrice();
@@ -30,7 +31,7 @@ final class IntradayCross {
   }
 
   // 시가부터 기준가를 넘어 그 값이 시가인지
-  static boolean atOpen(BigDecimal price, OHLCPriceDto candle) {
+  static boolean atOpen(@Nullable BigDecimal price, OHLCPriceDto candle) {
     return price != null && Decimals.isPositive(candle.openPrice()) && price.compareTo(candle.openPrice()) == 0;
   }
 

@@ -11,6 +11,7 @@ import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
+import org.jspecify.annotations.Nullable;
 
 // 양도세 납부: 결제된 해의 세금을 다음 해 5월 1일 이후 첫 거래일부터 납부하는 날 시가 매도 뒤 · 나머지 사고팔기 전에 판 돈(USD)에서 냄
 // 현금이 모자라면 있는 만큼 내고 남은 몫은 현금이 있는 거래일마다 오래된 해부터 냄
@@ -29,7 +30,7 @@ public final class CapitalGainsTaxPayer {
 
   // 받은 날짜까지 납부일이 온 해의 남은 세금을 현금에서 낸 거래(끄거나 낼 세금 · 현금이 없거나 남은 세금이 몇 원뿐이라 달러로 0센트가 되면 null)
   // 다 낼 수 있으면 남은 세금 ÷ 환율(센트 반올림), 모자라면 현금 전부(낸 원화는 원 미만 버림)
-  public StrategyTransaction pay(LocalDate date, List<StrategyTransaction> transactions, BigDecimal cash,
+  public @Nullable StrategyTransaction pay(LocalDate date, List<StrategyTransaction> transactions, BigDecimal cash,
                                  BigDecimal fxRate, boolean defaultFx) {
     if (!enabled) {
       return null;

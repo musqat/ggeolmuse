@@ -8,8 +8,10 @@ import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.function.Function;
 import java.util.stream.IntStream;
+import org.jspecify.annotations.Nullable;
 
 // 포트폴리오 양도세 판매 배분: 모자란 달러를 판매 방식대로 줄마다 팔 달러(수수료 뺀 판 돈)로 나눔
 final class PortfolioTaxSalePlan {
@@ -18,7 +20,7 @@ final class PortfolioTaxSalePlan {
   private final BigDecimal keptAfterFee;
 
   // 줄 하나의 평가(USD) · 목표 비중의 넣기로 한 금액(KRW) · 판매 순서 · 원화 원가(평가 손익을 쓰는 방식만) · 당일 팔 수 있는지
-  record Candidate(BigDecimal valueUsd, BigDecimal targetKrw, Integer saleOrder, BigDecimal costKrw,
+  record Candidate(BigDecimal valueUsd, BigDecimal targetKrw, @Nullable Integer saleOrder, @Nullable BigDecimal costKrw,
                    boolean sellable) {}
 
   // 요청 줄 번호와 팔 달러
@@ -91,8 +93,8 @@ final class PortfolioTaxSalePlan {
   // 판 돈이 모자란 묶음은 전부 · 나머지는 남은 묶음, 묶음 안은 지금 가치대로, 한쪽 묶음이 없으면 평가 손익이 작은 줄부터
   private List<Sale> gainNeutral(List<Candidate> lines, List<Integer> sellable, BigDecimal needUsd, BigDecimal fx) {
     Map<Integer, BigDecimal> gains = gains(lines, sellable, fx);
-    List<Integer> losers = sellable.stream().filter(i -> gains.get(i).signum() < 0).toList();
-    List<Integer> winners = sellable.stream().filter(i -> gains.get(i).signum() >= 0).toList();
+    List<Integer> losers = sellable.stream().filter(i -> gains.getOrDefault(i, BigDecimal.ZERO).signum() < 0).toList();
+    List<Integer> winners = sellable.stream().filter(i -> gains.getOrDefault(i, BigDecimal.ZERO).signum() >= 0).toList();
     if (losers.isEmpty() || winners.isEmpty()) {
       return inOrder(lines, byGain(sellable, gains), needUsd);
     }
@@ -146,7 +148,7 @@ final class PortfolioTaxSalePlan {
   private static List<Sale> inLineOrder(List<Candidate> lines, Map<Integer, BigDecimal> taken) {
     return IntStream.range(0, lines.size())
       .filter(i -> taken.getOrDefault(i, BigDecimal.ZERO).signum() > 0)
-      .mapToObj(i -> new Sale(i, taken.get(i)))
+      .mapToObj(i -> new Sale(i, taken.getOrDefault(i, BigDecimal.ZERO)))
       .toList();
   }
 
@@ -158,7 +160,7 @@ final class PortfolioTaxSalePlan {
   // 팔 수 있는 줄마다 평가 손익(원화, 수수료를 뺀 판 돈 × 당일 환율 - 원화 원가)
   private Map<Integer, BigDecimal> gains(List<Candidate> lines, List<Integer> sellable, BigDecimal fx) {
     Map<Integer, BigDecimal> gains = new HashMap<>();
-    sellable.forEach(i -> gains.put(i, netUsd(lines.get(i)).multiply(fx).subtract(lines.get(i).costKrw())));
+    sellable.forEach(i -> gains.put(i, netUsd(lines.get(i)).multiply(fx).subtract(Objects.requireNonNull(lines.get(i).costKrw()))));
     return gains;
   }
 

@@ -12,6 +12,7 @@ import java.time.LocalDate;
 import java.util.Comparator;
 import java.util.Map;
 import java.util.Optional;
+import org.jspecify.annotations.Nullable;
 
 // 기간 끝 매도: 남은 주식 전량을 기간 마지막 거래일 종가에 팔고 수수료를 뺀 판 돈을 남김
 public final class PeriodEndSale {
@@ -24,7 +25,7 @@ public final class PeriodEndSale {
   }
 
   // 평가일까지 마지막 일봉 종가(일봉이 없으면 평가일 시세)에 판 거래와 보유 원가(USD) 대비 실현 손익, 남은 주식이 없으면 null
-  public static StrategyTransaction of(BigDecimal shares, BigDecimal costUsd, Map<LocalDate, OHLCPriceDto> priceMap,
+  public static @Nullable StrategyTransaction of(BigDecimal shares, BigDecimal costUsd, Map<LocalDate, OHLCPriceDto> priceMap,
                                        LocalDate valuationDate, BigDecimal valuationPrice, BigDecimal feeRate, BigDecimal fxRate) {
     if (!Decimals.isPositive(shares)) {
       return null;

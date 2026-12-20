@@ -8,6 +8,7 @@ import java.time.LocalDate;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
+import org.jspecify.annotations.Nullable;
 
 // 신호 전략이 보는 쓸 수 있는 일봉(오래된 날부터)과 신호 값의 누적 합
 record SignalPrices(List<OHLCPriceDto> candles, BigDecimal[] sums) {
@@ -52,7 +53,7 @@ record SignalPrices(List<OHLCPriceDto> candles, BigDecimal[] sums) {
   }
 
   // i 번째 일봉까지 window 거래일 평균 × factor(소수 둘째, 일봉이 모자라면 null)
-  BigDecimal average(int i, int window, BigDecimal factor) {
+  @Nullable BigDecimal average(int i, int window, BigDecimal factor) {
     return filled(i, window)
       ? sum(i, window).multiply(factor).divide(BigDecimal.valueOf(window), Amounts.USD_SCALE, Amounts.ROUND_MODE)
       : null;

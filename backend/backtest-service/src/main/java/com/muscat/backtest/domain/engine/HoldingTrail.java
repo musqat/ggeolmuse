@@ -11,12 +11,14 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.NavigableSet;
+import java.util.Objects;
 import java.util.function.Function;
+import org.jspecify.annotations.Nullable;
 
 // 단일 매수의 보유 단계 · 양도세 계산 거래 기록: 연말 정리 날마다 당일 종가에 연말 정리(날이 null 이면 연말 정리 끔)
 final class HoldingTrail {
 
-  private final NavigableSet<LocalDate> dates;
+  private final @Nullable NavigableSet<LocalDate> dates;
   private final Map<LocalDate, OHLCPriceDto> priceMap;
   private final BigDecimal feeRate;
   private final Function<LocalDate, BigDecimal> fx;
@@ -24,7 +26,7 @@ final class HoldingTrail {
   private final List<HoldingStep> steps = new ArrayList<>();
   private final List<StrategyTransaction> trades = new ArrayList<>();
 
-  HoldingTrail(NavigableSet<LocalDate> dates, Map<LocalDate, OHLCPriceDto> priceMap, BigDecimal feeRate,
+  HoldingTrail(@Nullable NavigableSet<LocalDate> dates, Map<LocalDate, OHLCPriceDto> priceMap, BigDecimal feeRate,
                Function<LocalDate, BigDecimal> fx) {
     this.dates = dates;
     this.priceMap = priceMap;
@@ -61,7 +63,7 @@ final class HoldingTrail {
     while (dates != null && !dates.isEmpty() && dates.first().isBefore(before)) {
       LocalDate date = dates.pollFirst();
       YearEndHarvest.Trade trade = YearEndHarvest.single(date, taxTransactions,
-        PriceLookup.effectiveClose(priceMap.get(date)), held, StrategyCalculator.holdingCost(taxTransactions),
+        PriceLookup.effectiveClose(Objects.requireNonNull(priceMap.get(date))), held, StrategyCalculator.holdingCost(taxTransactions),
         feeRate, fx.apply(date), false);
       if (trade != null) {
         List.of(trade.sale(), trade.rebuy()).forEach(tx -> {
@@ -81,7 +83,7 @@ final class HoldingTrail {
   }
 
   // 연말 정리 거래와 기간 끝 매도(끄면 null)
-  List<StrategyTransaction> harvestTransactions(StrategyTransaction endSale) {
+  @Nullable List<StrategyTransaction> harvestTransactions(@Nullable StrategyTransaction endSale) {
     if (dates == null) {
       return null;
     }

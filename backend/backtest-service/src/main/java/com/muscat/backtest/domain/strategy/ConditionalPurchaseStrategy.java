@@ -32,9 +32,11 @@ import java.time.Clock;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import java.util.Set;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Component;
 
 // 조건부 매수 전략: 전 거래일 종가보다 장중에 정한 비율만큼 떨어진(또는 오른) 날마다 회당 금액이나 정한 주식 수만큼 삼
@@ -168,7 +170,7 @@ public class ConditionalPurchaseStrategy implements InvestmentStrategy {
       : Set.of();
     ConditionalRun run = new ConditionalRun(request, taxPayer, fxRateMap, harvestDates, request.sells());
     List<SkippedRound> skippedRounds = new ArrayList<>();
-    BigDecimal previousClose = null;
+    @Nullable BigDecimal previousClose = null;
     LocalDate currentDate = request.getStartDate();
 
     // 메모리에서 데이터 조회 (API 호출 없음), 파는 규칙을 켜면 새 돈 회차를 다 쓴 뒤에도 끝까지 봄
@@ -179,7 +181,7 @@ public class ConditionalPurchaseStrategy implements InvestmentStrategy {
         if (priceData != null && priceData.available() && !usable) {
           skippedRounds.add(new SkippedRound(currentDate, SkipReason.NO_PRICE));
         } else if (usable) {
-          run.day(currentDate, priceData, previousClose);
+          run.day(currentDate, Objects.requireNonNull(priceData), previousClose);
         }
 
       } catch (BusinessException e) {
@@ -188,7 +190,7 @@ public class ConditionalPurchaseStrategy implements InvestmentStrategy {
       }
 
       if (usable) {
-        previousClose = PriceLookup.effectiveClose(priceData);
+        previousClose = PriceLookup.effectiveClose(Objects.requireNonNull(priceData));
       }
       currentDate = currentDate.plusDays(1);
     }

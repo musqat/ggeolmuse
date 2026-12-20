@@ -5,25 +5,26 @@ import com.muscat.backtest.domain.model.SkippedSpan;
 import com.muscat.commonlib.util.Decimals;
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import org.jspecify.annotations.Nullable;
 
 // 회차 · 예산 셈: 새 돈을 넣은 회차 수 · 넣은 돈(KRW)과 예산 부족으로 사지 못한 회차 수 · 처음 못 산 날짜
 final class PurchaseRounds {
 
-  private final Integer maxPurchases;
-  private final BigDecimal budget;
+  private final @Nullable Integer maxPurchases;
+  private final @Nullable BigDecimal budget;
   private int purchased;
   private BigDecimal deposited = BigDecimal.ZERO;
   private int shortRounds;
-  private LocalDate shortFrom;
+  private @Nullable LocalDate shortFrom;
 
   // 최대 횟수 · 예산(null 이면 제한 없음)
-  PurchaseRounds(Integer maxPurchases, BigDecimal budget) {
+  PurchaseRounds(@Nullable Integer maxPurchases, @Nullable BigDecimal budget) {
     this.maxPurchases = maxPurchases;
     this.budget = budget;
   }
 
   // 남은 예산(null 이면 제한 없음)을 넘는 금액인지
-  static boolean exceeds(BigDecimal amount, BigDecimal budgetLeft) {
+  static boolean exceeds(BigDecimal amount, @Nullable BigDecimal budgetLeft) {
     return budgetLeft != null && amount.compareTo(budgetLeft) > 0;
   }
 
@@ -38,7 +39,7 @@ final class PurchaseRounds {
   }
 
   // 남은 예산(null 이면 제한 없음), 처음 예산이 모자란 날짜부터는 새 돈을 넣지 않음
-  BigDecimal budgetLeft() {
+  @Nullable BigDecimal budgetLeft() {
     return budget == null ? null : shortFrom != null ? BigDecimal.ZERO : budget.subtract(deposited);
   }
 
@@ -70,7 +71,7 @@ final class PurchaseRounds {
   }
 
   // 예산 부족 구간(없으면 null)
-  SkippedSpan span() {
+  @Nullable SkippedSpan span() {
     return shortFrom == null ? null : new SkippedSpan(shortFrom, shortRounds, SkipReason.OVER_BUDGET);
   }
 }

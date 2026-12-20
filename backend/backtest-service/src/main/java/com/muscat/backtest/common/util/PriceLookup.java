@@ -35,7 +35,7 @@ public final class PriceLookup {
   }
 
   // available 이고 종가가 0 보다 큰 시세
-  public static boolean isUsable(OHLCPriceDto price) {
+  public static boolean isUsable(@Nullable OHLCPriceDto price) {
     if (price == null || !price.available()) {
       return false;
     }

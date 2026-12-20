@@ -3,6 +3,7 @@ package com.muscat.backtest.domain.strategy;
 import com.muscat.backtest.domain.dto.request.PartialTakeProfit;
 import java.math.BigDecimal;
 import java.util.List;
+import org.jspecify.annotations.Nullable;
 
 // 트레일링 스탑 · 부분 익절 묶음: 트레일링 스탑을 먼저 보고 안 닿으면 부분 익절, 판 뒤에는 판 규칙만 다음으로 넘김
 final class PartialExits {
@@ -29,7 +30,7 @@ final class PartialExits {
   }
 
   // 트레일링 스탑 다음 부분 익절에 닿으면 팔 몫(아니면 null)
-  SaleShare check(BigDecimal close, BigDecimal held, BigDecimal cost) {
+  @Nullable SaleShare check(BigDecimal close, BigDecimal held, BigDecimal cost) {
     SaleShare share = trailing.check(close, held, cost);
     trailed = share != null;
     return trailed ? share : ladder.check(close, held, cost);
