@@ -23,6 +23,7 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
+import java.util.Locale;
 import java.util.Objects;
 import java.util.Optional;
 import lombok.RequiredArgsConstructor;
@@ -56,8 +57,10 @@ public class UserServiceImpl implements UserService {
   private static final Duration REAUTH_WINDOW = Duration.ofMinutes(5);
 
   @Override
-  public User registerUser(String email, String password, String nickname) {
-    if (userRepository.existsByEmail(email)) {
+  public User registerUser(String rawEmail, String password, String nickname) {
+    // 대소문자 · 앞뒤 공백만 다른 이메일은 같은 사용자
+    String email = rawEmail.strip().toLowerCase(Locale.ROOT);
+    if (userRepository.existsByEmailIgnoreCase(email)) {
       log.warn("회원가입 실패 - 이미 존재하는 이메일: {}", email);
       throw new UserException(UserResponse.EMAIL_ALREADY_EXISTS);
     }
@@ -123,7 +126,7 @@ public class UserServiceImpl implements UserService {
   @Transactional
   public User createUserFromKeycloak(String keycloakId, String email, String nickname, boolean emailVerified) {
     // 이미 DB 에 있는지 확인
-    if (userRepository.existsByEmail(email)) {
+    if (userRepository.existsByEmailIgnoreCase(email)) {
       log.warn("Keycloak 동기화 실패 - 이미 존재하는 이메일: {}", email);
       throw new UserException(UserResponse.EMAIL_ALREADY_EXISTS);
     }
@@ -159,7 +162,7 @@ public class UserServiceImpl implements UserService {
     User user = found.get();
     if (email != null && !email.isBlank() && !email.equalsIgnoreCase(user.getEmail())) {
       // 그 email 을 다른 사용자가 쓰면 바꾸지 않음
-      if (userRepository.existsByEmail(email)) {
+      if (userRepository.existsByEmailIgnoreCase(email)) {
         log.warn("email 을 맞추지 못함 - 다른 사용자가 사용 중: keycloakId={}", keycloakId);
       } else {
         user.changeEmail(email);

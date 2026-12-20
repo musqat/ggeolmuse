@@ -41,7 +41,7 @@ class AuthUtilTest {
       .willReturn(Optional.of(User.builder().id(7L).emailVerified(true).build()));
 
     assertThat(authUtil.requireUserId(jwt(b -> b.claim("email", "old@example.com")))).isEqualTo(7L);
-    verify(userRepository, never()).findByEmail(any());
+    verify(userRepository, never()).findByEmailIgnoreCase(any());
   }
 
   @Test

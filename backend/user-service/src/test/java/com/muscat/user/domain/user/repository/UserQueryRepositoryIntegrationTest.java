@@ -53,6 +53,16 @@ class UserQueryRepositoryIntegrationTest {
   }
 
   @Test
+  @DisplayName("이메일은 대소문자를 가리지 않고 찾는다")
+  void email_IgnoresCase() {
+    userRepository.save(User.builder().email("Mixed@Example.com").nickname("섞임").keycloakId("kc-mixed").build());
+
+    assertThat(userRepository.findByEmailIgnoreCase("mixed@example.COM")).isPresent();
+    assertThat(userRepository.existsByEmailIgnoreCase("MIXED@example.com")).isTrue();
+    assertThat(userRepository.existsByEmailIgnoreCase("other@example.com")).isFalse();
+  }
+
+  @Test
   @DisplayName("이메일 인증 토큰은 사용자와 함께 찾고, 없는 토큰은 비어 있다")
   void emailToken_WithUser() {
     EmailToken token = new EmailToken();

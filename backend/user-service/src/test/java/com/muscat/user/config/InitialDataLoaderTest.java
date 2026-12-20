@@ -46,7 +46,7 @@ class InitialDataLoaderTest {
     ReflectionTestUtils.setField(loader, "adminEmail", ADMIN_EMAIL);
     ReflectionTestUtils.setField(loader, "adminPassword", "Adm1n-pass!");
     ReflectionTestUtils.setField(loader, "adminNickname", "Admin");
-    given(userRepository.findByEmail(ADMIN_EMAIL)).willReturn(Optional.empty());
+    given(userRepository.findByEmailIgnoreCase(ADMIN_EMAIL)).willReturn(Optional.empty());
     given(passwordEncoder.encode("Adm1n-pass!")).willReturn("$2a$10$hash");
     given(userRepository.save(any(User.class))).willAnswer(call -> {
       User user = call.getArgument(0);
@@ -64,7 +64,7 @@ class InitialDataLoaderTest {
   @Test
   @DisplayName("관리자가 이미 있으면 아무것도 만들지 않는다")
   void adminExists_DoesNothing() {
-    given(userRepository.findByEmail(ADMIN_EMAIL)).willReturn(Optional.of(User.builder().email(ADMIN_EMAIL).build()));
+    given(userRepository.findByEmailIgnoreCase(ADMIN_EMAIL)).willReturn(Optional.of(User.builder().email(ADMIN_EMAIL).build()));
 
     loader.run(null);
 

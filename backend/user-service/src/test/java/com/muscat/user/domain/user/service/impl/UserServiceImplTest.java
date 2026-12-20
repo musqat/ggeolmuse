@@ -138,13 +138,28 @@ class UserServiceImplTest {
   class RegisterUserTests {
 
     @Test
+    @DisplayName("가입 이메일은 앞뒤 공백을 빼고 소문자로 맞춰 Keycloak 과 DB 에 넣는다")
+    void registerUser_LowercasesEmail() {
+      given(userRepository.existsByEmailIgnoreCase("foo@example.com")).willReturn(false);
+      given(keycloakService.createUser("foo@example.com", "password123")).willReturn(keycloakId);
+      given(passwordEncoder.encode("password123")).willReturn("$2a$10$encoded");
+      given(userRepository.save(any(User.class))).willAnswer(invocation -> invocation.getArgument(0));
+
+      User result = userService.registerUser(" Foo@Example.COM ", "password123", testNickname);
+
+      assertThat(result.getEmail()).isEqualTo("foo@example.com");
+      verify(userRepository).existsByEmailIgnoreCase("foo@example.com");
+      verify(keycloakService).createUser("foo@example.com", "password123");
+    }
+
+    @Test
     @DisplayName("정상적으로 사용자가 등록된다")
     void registerUser_Success() {
       // given
       String rawPassword = "password123";
       String encodedPassword = "$2a$10$encodedPassword";
 
-      given(userRepository.existsByEmail(testEmail)).willReturn(false);
+      given(userRepository.existsByEmailIgnoreCase(testEmail)).willReturn(false);
       given(keycloakService.createUser(testEmail, rawPassword)).willReturn(keycloakId);
       given(passwordEncoder.encode(rawPassword)).willReturn(encodedPassword);
       given(userRepository.save(any(User.class))).willReturn(testUser);
@@ -157,7 +172,7 @@ class UserServiceImplTest {
       assertThat(result.getEmail()).isEqualTo(testEmail);
       assertThat(result.getNickname()).isEqualTo(testNickname);
 
-      verify(userRepository).existsByEmail(testEmail);
+      verify(userRepository).existsByEmailIgnoreCase(testEmail);
       verify(keycloakService).createUser(testEmail, rawPassword);
       verify(userRepository).save(any(User.class));
       verify(userEmailService).issueVerificationToken(testUser);
@@ -169,7 +184,7 @@ class UserServiceImplTest {
     @DisplayName("이미 존재하는 이메일이면 예외가 발생한다")
     void registerUser_EmailAlreadyExists_ThrowsException() {
       // given
-      given(userRepository.existsByEmail(testEmail)).willReturn(true);
+      given(userRepository.existsByEmailIgnoreCase(testEmail)).willReturn(true);
 
       // when & then
       assertThatThrownBy(() ->
@@ -185,7 +200,7 @@ class UserServiceImplTest {
     @DisplayName("Keycloak 사용자 생성 실패 시 예외가 발생한다")
     void registerUser_KeycloakFailure_ThrowsException() {
       // given
-      given(userRepository.existsByEmail(testEmail)).willReturn(false);
+      given(userRepository.existsByEmailIgnoreCase(testEmail)).willReturn(false);
       given(keycloakService.createUser(testEmail, testPassword))
         .willThrow(new KeycloakException(KeycloakResponse.USER_CREATE_FAILED));
 
@@ -201,7 +216,7 @@ class UserServiceImplTest {
     @DisplayName("Keycloak 에 이미 있는 이메일(409)은 연결하지 않고 이미 가입된 이메일로 막는다")
     void registerUser_KeycloakConflict_EmailAlreadyExists() {
       // given
-      given(userRepository.existsByEmail(testEmail)).willReturn(false);
+      given(userRepository.existsByEmailIgnoreCase(testEmail)).willReturn(false);
       given(keycloakService.createUser(testEmail, testPassword)).willThrow(
         new KeycloakException(KeycloakResponse.USER_ALREADY_EXISTS));
 
@@ -216,7 +231,7 @@ class UserServiceImplTest {
     @DisplayName("다른 사용자가 쓰는 닉네임이면 Keycloak 계정을 만들기 전에 막는다")
     void registerUser_NicknameTaken_Rejected() {
       // given
-      given(userRepository.existsByEmail(testEmail)).willReturn(false);
+      given(userRepository.existsByEmailIgnoreCase(testEmail)).willReturn(false);
       given(userRepository.existsByNickname(testNickname)).willReturn(true);
 
       // when & then
@@ -230,7 +245,7 @@ class UserServiceImplTest {
     @DisplayName("DB 저장이 실패하면 먼저 만든 Keycloak 계정을 지운다")
     void registerUser_LocalSaveFailure_DeletesKeycloakUser() {
       // given
-      given(userRepository.existsByEmail(testEmail)).willReturn(false);
+      given(userRepository.existsByEmailIgnoreCase(testEmail)).willReturn(false);
       given(keycloakService.createUser(testEmail, testPassword)).willReturn(keycloakId);
       given(passwordEncoder.encode(testPassword)).willReturn("$2a$10$encodedPassword");
       given(userRepository.save(any(User.class)))
@@ -247,7 +262,7 @@ class UserServiceImplTest {
     @DisplayName("Keycloak 계정 지우기까지 실패해도 처음 오류로 응답한다")
     void registerUser_LocalSaveAndCleanupFailure_KeepsOriginalError() {
       // given
-      given(userRepository.existsByEmail(testEmail)).willReturn(false);
+      given(userRepository.existsByEmailIgnoreCase(testEmail)).willReturn(false);
       given(keycloakService.createUser(testEmail, testPassword)).willReturn(keycloakId);
       given(passwordEncoder.encode(testPassword)).willReturn("$2a$10$encodedPassword");
       given(userRepository.save(any(User.class)))
@@ -284,7 +299,7 @@ class UserServiceImplTest {
     void getOrCreateProfile_Missing_CreatesFromToken() {
       User created = User.builder().id(2L).keycloakId(keycloakId).email(testEmail).nickname(testNickname).build();
       given(userRepository.findByKeycloakId(keycloakId)).willReturn(Optional.empty());
-      given(userRepository.existsByEmail(testEmail)).willReturn(false);
+      given(userRepository.existsByEmailIgnoreCase(testEmail)).willReturn(false);
       given(userRepository.save(any(User.class))).willAnswer(invocation -> invocation.getArgument(0));
 
       User result = userService.getOrCreateProfile(keycloakId, testEmail, testNickname, true);
@@ -313,7 +328,7 @@ class UserServiceImplTest {
     void getOrCreateProfile_UnverifiedEmailClaim_CreatesUnverified() {
       User created = User.builder().id(2L).keycloakId(keycloakId).email(testEmail).nickname(testNickname).build();
       given(userRepository.findByKeycloakId(keycloakId)).willReturn(Optional.empty());
-      given(userRepository.existsByEmail(testEmail)).willReturn(false);
+      given(userRepository.existsByEmailIgnoreCase(testEmail)).willReturn(false);
       given(userRepository.save(any(User.class))).willAnswer(invocation -> invocation.getArgument(0));
 
       User result = userService.getOrCreateProfile(keycloakId, testEmail, testNickname, false);
@@ -326,7 +341,7 @@ class UserServiceImplTest {
     void getOrCreateProfile_GoogleName_CleanedToRule() {
       User created = User.builder().id(2L).keycloakId(keycloakId).email(testEmail).nickname("HongGildong").build();
       given(userRepository.findByKeycloakId(keycloakId)).willReturn(Optional.empty());
-      given(userRepository.existsByEmail(testEmail)).willReturn(false);
+      given(userRepository.existsByEmailIgnoreCase(testEmail)).willReturn(false);
       given(userRepository.save(any(User.class))).willAnswer(invocation -> invocation.getArgument(0));
 
       userService.getOrCreateProfile(keycloakId, testEmail, "Hong Gildong!", true);
@@ -339,7 +354,7 @@ class UserServiceImplTest {
     void getOrCreateProfile_GoogleNameTaken_LeavesNicknameEmpty() {
       User created = User.builder().id(2L).keycloakId(keycloakId).email(testEmail).build();
       given(userRepository.findByKeycloakId(keycloakId)).willReturn(Optional.empty());
-      given(userRepository.existsByEmail(testEmail)).willReturn(false);
+      given(userRepository.existsByEmailIgnoreCase(testEmail)).willReturn(false);
       given(userRepository.existsByNickname("홍길동")).willReturn(true);
       given(userRepository.save(any(User.class))).willAnswer(invocation -> invocation.getArgument(0));
 
@@ -354,7 +369,7 @@ class UserServiceImplTest {
     void getOrCreateProfile_GoogleNameTooShort_LeavesNicknameEmpty() {
       User created = User.builder().id(2L).keycloakId(keycloakId).email(testEmail).build();
       given(userRepository.findByKeycloakId(keycloakId)).willReturn(Optional.empty());
-      given(userRepository.existsByEmail(testEmail)).willReturn(false);
+      given(userRepository.existsByEmailIgnoreCase(testEmail)).willReturn(false);
       given(userRepository.save(any(User.class))).willAnswer(invocation -> invocation.getArgument(0));
 
       userService.getOrCreateProfile(keycloakId, testEmail, "J!", true);
@@ -366,7 +381,7 @@ class UserServiceImplTest {
     @DisplayName("Keycloak 에서 email 이 바뀌었으면 새 행을 만들지 않고 DB email 을 토큰 값으로 바꾼다")
     void getOrCreateProfile_EmailChanged_UpdatesEmail() {
       given(userRepository.findByKeycloakId(keycloakId)).willReturn(Optional.of(testUser));
-      given(userRepository.existsByEmail(NEW_EMAIL)).willReturn(false);
+      given(userRepository.existsByEmailIgnoreCase(NEW_EMAIL)).willReturn(false);
       given(userRepository.save(testUser)).willReturn(testUser);
 
       User result = userService.getOrCreateProfile(keycloakId, NEW_EMAIL, testNickname, true);
@@ -380,7 +395,7 @@ class UserServiceImplTest {
     @DisplayName("토큰 email 을 다른 사용자가 쓰고 있으면 바꾸지 않고 그대로 돌려준다")
     void getOrCreateProfile_EmailTakenByOther_KeepsEmail() {
       given(userRepository.findByKeycloakId(keycloakId)).willReturn(Optional.of(testUser));
-      given(userRepository.existsByEmail(NEW_EMAIL)).willReturn(true);
+      given(userRepository.existsByEmailIgnoreCase(NEW_EMAIL)).willReturn(true);
 
       User result = userService.getOrCreateProfile(keycloakId, NEW_EMAIL, testNickname, true);
 
@@ -397,7 +412,7 @@ class UserServiceImplTest {
       User result = userService.getOrCreateProfile(keycloakId, "test@example.com", testNickname, true);
 
       assertThat(result.getEmail()).isEqualTo("Test@Example.com");
-      verify(userRepository, never()).existsByEmail(anyString());
+      verify(userRepository, never()).existsByEmailIgnoreCase(anyString());
       verify(userRepository, never()).save(any());
     }
 
@@ -409,7 +424,7 @@ class UserServiceImplTest {
       User result = userService.getOrCreateProfile(keycloakId, null, null, true);
 
       assertThat(result).isSameAs(testUser);
-      verify(userRepository, never()).existsByEmail(anyString());
+      verify(userRepository, never()).existsByEmailIgnoreCase(anyString());
       verify(userRepository, never()).save(any());
     }
 
@@ -428,7 +443,7 @@ class UserServiceImplTest {
     @DisplayName("Keycloak ID 로 없고 그 email 을 다른 사용자가 쓰면 잇지 않고 중복으로 막는다")
     void getOrCreateProfile_MissingEmailTakenByOther_Conflict() {
       given(userRepository.findByKeycloakId(keycloakId)).willReturn(Optional.empty());
-      given(userRepository.existsByEmail(testEmail)).willReturn(true);
+      given(userRepository.existsByEmailIgnoreCase(testEmail)).willReturn(true);
 
       assertThatThrownBy(() -> userService.getOrCreateProfile(keycloakId, testEmail, testNickname, true))
         .isInstanceOf(UserException.class)
@@ -739,7 +754,7 @@ class UserServiceImplTest {
         .nickname(nickname)
         .build();
 
-      given(userRepository.existsByEmail(email)).willReturn(false);
+      given(userRepository.existsByEmailIgnoreCase(email)).willReturn(false);
       given(userRepository.save(any(User.class))).willReturn(oauthUser);
 
       // when
@@ -758,7 +773,7 @@ class UserServiceImplTest {
     void createUserFromKeycloak_DuplicateEmail_ThrowsException() {
       // given
       String email = "existing@example.com";
-      given(userRepository.existsByEmail(email)).willReturn(true);
+      given(userRepository.existsByEmailIgnoreCase(email)).willReturn(true);
 
       // when & then
       assertThatThrownBy(() ->
@@ -880,7 +895,7 @@ class UserServiceImplTest {
     @Test
     @DisplayName("가입 중 Keycloak 사용자 생성이 실패하면 그 예외가 그대로 나고 저장하지 않는다")
     void register_UnexpectedKeycloakError() {
-      given(userRepository.existsByEmail(testEmail)).willReturn(false);
+      given(userRepository.existsByEmailIgnoreCase(testEmail)).willReturn(false);
       KeycloakException failure = new KeycloakException(KeycloakResponse.USER_CREATE_FAILED);
       given(keycloakService.createUser(testEmail, testPassword)).willThrow(failure);
 
@@ -891,7 +906,7 @@ class UserServiceImplTest {
     @Test
     @DisplayName("Keycloak 생성 뒤 DB 저장이 실패하면 INTERNAL_SERVER_ERROR 이고 인증 메일을 보내지 않는다")
     void register_LocalSaveFails() {
-      given(userRepository.existsByEmail(testEmail)).willReturn(false);
+      given(userRepository.existsByEmailIgnoreCase(testEmail)).willReturn(false);
       given(keycloakService.createUser(testEmail, testPassword)).willReturn(keycloakId);
       given(passwordEncoder.encode(testPassword)).willReturn("$2a$10$encoded");
       given(userRepository.save(any(User.class))).willThrow(new IllegalStateException("db down"));
@@ -905,7 +920,7 @@ class UserServiceImplTest {
     @Test
     @DisplayName("구글 사용자 동기화 저장이 실패하면 그 예외가 그대로 난다")
     void createUserFromKeycloak_SaveFails() {
-      given(userRepository.existsByEmail(testEmail)).willReturn(false);
+      given(userRepository.existsByEmailIgnoreCase(testEmail)).willReturn(false);
       IllegalStateException failure = new IllegalStateException("db down");
       given(userRepository.save(any(User.class))).willThrow(failure);
 

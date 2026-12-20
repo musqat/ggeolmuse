@@ -97,7 +97,7 @@ public class UserEmailServiceImpl implements UserEmailService {
     }
 
     // 가입 · 인증 여부 숨김(보낼 사람에게만 보내고 나머지도 같은 응답)
-    Optional<User> user = userRepository.findByEmail(email);
+    Optional<User> user = userRepository.findByEmailIgnoreCase(email);
     if (user.isEmpty() || user.get().isEmailVerified()) {
       log.info("인증 메일 재발송 대상 아님(없는 사용자 또는 인증됨): {}", email);
       return;
@@ -118,7 +118,7 @@ public class UserEmailServiceImpl implements UserEmailService {
     }
 
     // 가입 여부 숨김(인증된 사용자에게만 보내고 나머지도 같은 응답)
-    Optional<User> user = userRepository.findByEmail(email);
+    Optional<User> user = userRepository.findByEmailIgnoreCase(email);
     if (user.isEmpty() || !user.get().isEmailVerified()) {
       log.info("비밀번호 재설정 메일 대상 아님(없는 사용자 또는 미인증): {}", email);
       return;
