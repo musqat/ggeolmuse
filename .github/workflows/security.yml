@@ -84,6 +84,7 @@ jobs:
       # 운영 렌더의 모든 이미지와 실패 기준(서비스 이미지는 HIGH 부터, 가져다 쓰는 이미지는 CRITICAL 만)
       - name: 이미지 목록
         id: list
+        shell: bash
         run: |
           images=$(helm template ggeolmuse infra/k8s/charts/ggeolmuse -f infra/k8s/charts/ggeolmuse/values-prod.yaml \
             | grep -oE 'image: "?[^" ]+' | sed -E 's/image: "?//' | sort -u \
