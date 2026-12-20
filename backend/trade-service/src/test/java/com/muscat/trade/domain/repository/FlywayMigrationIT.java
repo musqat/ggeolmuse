@@ -128,6 +128,25 @@ class FlywayMigrationIT {
   }
 
   @Test
+  @DisplayName("계좌 삭제가 쓰는 계좌별 체결 인덱스를 두고 다른 인덱스와 겹치거나 앞 칸이 같은 인덱스는 지운다")
+  void migrate_AccountTradeIndexWithoutDuplicates() throws Exception {
+    migrate();
+
+    try (Connection connection = connect();
+         PreparedStatement statement = connection.prepareStatement(
+           "SELECT indexname, indexdef FROM pg_indexes WHERE tablename IN ('trades', 'holdings')");
+         ResultSet indexes = statement.executeQuery()) {
+      java.util.Map<String, String> found = new java.util.HashMap<>();
+      while (indexes.next()) {
+        found.put(indexes.getString("indexname"), indexes.getString("indexdef"));
+      }
+      assertThat(found.get("idx_trades_account")).contains("(account_id)");
+      assertThat(found).doesNotContainKeys("idx_trades_recent_user", "idx_trades_user_account",
+        "idx_holdings_active_account", "idx_holdings_user_account", "idx_holdings_user_id");
+    }
+  }
+
+  @Test
   @DisplayName("수익 흐름 테이블은 그 날짜 투자 원금을 달러 · 원화로 빈 값 없이 받는다")
   void migrate_AccountProfitDailyInvestedColumns() throws Exception {
     migrate();

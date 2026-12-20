@@ -13,7 +13,7 @@ import org.springframework.kafka.support.KafkaHeaders;
 import org.springframework.messaging.handler.annotation.Header;
 import org.springframework.messaging.handler.annotation.Payload;
 import org.springframework.stereotype.Component;
-import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 
 // 계좌 삭제 이벤트를 받아 그 계좌의 거래 내역 · 보유 자산 · 배당 내역 · 수익 흐름 저장분을 지움
 @Slf4j
@@ -25,16 +25,14 @@ public class AccountDeletedEventConsumer {
   private final HoldingsRepository holdingsRepository;
   private final DividendPayoutRepository dividendPayoutRepository;
   private final AccountProfitDailyRepository accountProfitDailyRepository;
+  private final TransactionTemplate transactionTemplate;
 
-  /**
-   * 계좌 삭제 이벤트 처리
-   */
+  // 계좌 삭제 이벤트 처리(지운 트랜잭션이 커밋된 뒤에만 커밋, 실패하면 Kafka 가 다시 보냄)
   @KafkaListener(
     topics = "user.account.deleted",
     groupId = "${spring.application.name}-account-deleted-consumer",
     containerFactory = "accountDeletedEventKafkaListenerContainerFactory"
   )
-  @Transactional
   public void handleAccountDeleted(
     @Payload AccountDeletedEvent event,
     @Header(KafkaHeaders.RECEIVED_PARTITION) int partition,
@@ -45,27 +43,9 @@ public class AccountDeletedEventConsumer {
       event.getUserId(), event.getAccountId(), event.getAccountNumber(), partition, offset);
 
     try {
-      // 1. 해당 계좌의 모든 거래 내역 삭제
-      log.debug("거래 내역 삭제 시작: accountId={}", event.getAccountId());
-      tradeRepository.deleteByAccountId(event.getAccountId());
-      log.info("거래 내역 삭제 완료: accountId={}", event.getAccountId());
-
-      // 2. 해당 계좌의 모든 보유 자산 삭제
-      log.debug("보유 자산 삭제 시작: accountId={}", event.getAccountId());
-      holdingsRepository.deleteByAccountId(event.getAccountId());
-      log.info("보유 자산 삭제 완료: accountId={}", event.getAccountId());
-
-      // 3. 해당 계좌의 배당 내역 삭제(회원 탈퇴 뒤 남지 않게)
-      dividendPayoutRepository.deleteByAccountId(event.getAccountId());
-      log.info("배당 내역 삭제 완료: accountId={}", event.getAccountId());
-
-      // 4. 해당 계좌의 수익 흐름 저장분 삭제
-      accountProfitDailyRepository.deleteByAccountId(event.getAccountId());
-
+      transactionTemplate.executeWithoutResult(status -> deleteAccountRows(event.getAccountId()));
       log.info("계좌 삭제 이벤트 처리 완료: userId={}, accountId={}, accountNumber={}",
         event.getUserId(), event.getAccountId(), event.getAccountNumber());
-
-      // 5. 수동 커밋 (처리 성공시에만)
       acknowledgment.acknowledge();
 
     } catch (Exception ex) {
@@ -75,5 +55,13 @@ public class AccountDeletedEventConsumer {
       // Kafka가 재시도
       throw ex;
     }
+  }
+
+  // 그 계좌의 거래 내역 · 보유 자산 · 배당 내역 · 수익 흐름 저장분
+  private void deleteAccountRows(Long accountId) {
+    tradeRepository.deleteByAccountId(accountId);
+    holdingsRepository.deleteByAccountId(accountId);
+    dividendPayoutRepository.deleteByAccountId(accountId);
+    accountProfitDailyRepository.deleteByAccountId(accountId);
   }
 }
