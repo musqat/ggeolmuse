@@ -10,6 +10,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 
+import com.muscat.marketdata.common.enums.InactiveReason;
 import com.muscat.marketdata.config.MarketDataProperties;
 import com.muscat.marketdata.domain.entity.Asset;
 import com.muscat.marketdata.domain.entity.Candle;
@@ -97,6 +98,7 @@ class DataCollectionServiceImplTest {
     service.collect(event(false));
 
     assertThat(etf.getActive()).isFalse();
+    assertThat(etf.getInactiveReason()).isEqualTo(InactiveReason.LOW_VOLUME);
     InOrder order = inOrder(assetRepository, candleService);
     order.verify(assetRepository).save(etf);
     order.verify(candleService).evictDividendYieldOrder();

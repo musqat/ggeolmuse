@@ -11,6 +11,7 @@ import static org.mockito.BDDMockito.verify;
 import static org.mockito.Mockito.mock;
 import static org.springframework.test.util.ReflectionTestUtils.setField;
 
+import com.muscat.marketdata.common.enums.InactiveReason;
 import com.muscat.marketdata.common.exception.MarketDataException;
 import com.muscat.marketdata.datasource.common.MarketCapUpdater;
 import com.muscat.marketdata.datasource.common.MarketDataProvider.AssetInfoSource;
@@ -523,6 +524,23 @@ class AssetServiceImplTest {
     }
 
     @Test
+    @DisplayName("관리자 삭제는 한 종목 · 여러 종목 모두 사유를 관리자 삭제로 남긴다")
+    void deleteAsset_RecordsAdminReason() {
+      Asset one = Asset.builder().symbol("ONE").name("One Inc").active(true).build();
+      Asset two = Asset.builder().symbol("TWO").name("Two Inc").active(true).build();
+      given(assetRepository.findById("ONE")).willReturn(Optional.of(one));
+      given(assetRepository.findAllById(List.of("TWO"))).willReturn(List.of(two));
+
+      assetService.deleteAsset("one");
+      assetService.deleteAssets(List.of("two"));
+
+      assertThat(one.getActive()).isFalse();
+      assertThat(one.getDelistedDate()).isNotNull();
+      assertThat(one.getInactiveReason()).isEqualTo(InactiveReason.ADMIN_DELETED);
+      assertThat(two.getInactiveReason()).isEqualTo(InactiveReason.ADMIN_DELETED);
+    }
+
+    @Test
     @DisplayName("심볼을 대문자로 변환하여 삭제한다")
     void deleteAsset_ConvertsToUpperCase_Success() {
       // given
@@ -558,7 +576,7 @@ class AssetServiceImplTest {
     @DisplayName("여러 종목을 되살리면 찾은 종목만 상장으로 돌리고 폐지일을 지워 그 수를 돌려준다")
     void restoreAssets_FoundOnly() {
       Asset gone = Asset.builder().symbol("PFF").name("iShares Preferred and Income Securities ETF").active(true).build();
-      gone.deactivate();
+      gone.deactivate(InactiveReason.NAME_RULE);
       Asset delisted = Asset.builder().symbol("BLFS").name("BioLife Solutions Inc").active(true).build();
       delisted.delist(LocalDate.of(2026, 1, 2));
       given(assetRepository.findAllById(List.of("PFF", "BLFS", "NOPE"))).willReturn(List.of(gone, delisted));
@@ -569,6 +587,8 @@ class AssetServiceImplTest {
       assertThat(gone.getActive()).isTrue();
       assertThat(delisted.getActive()).isTrue();
       assertThat(delisted.getDelistedDate()).isNull();
+      assertThat(gone.getInactiveReason()).isNull();
+      assertThat(delisted.getInactiveReason()).isNull();
       verify(assetRepository).saveAll(List.of(gone, delisted));
     }
 
@@ -707,7 +727,7 @@ class AssetServiceImplTest {
     @DisplayName("비활성 종목도 받은 최신 봉으로 최신 종가와 날짜를 바꾼다")
     void updateAssetPrice_InactiveAsset_UpdatesLatest() {
       // given
-      testAsset.deactivate();
+      testAsset.deactivate(InactiveReason.NAME_RULE);
       given(assetRepository.findById(TEST_SYMBOL)).willReturn(Optional.of(testAsset));
 
       Candle latest =

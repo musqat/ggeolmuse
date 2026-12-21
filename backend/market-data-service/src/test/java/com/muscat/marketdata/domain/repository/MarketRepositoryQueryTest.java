@@ -3,6 +3,7 @@ package com.muscat.marketdata.domain.repository;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.tuple;
 
+import com.muscat.marketdata.common.enums.InactiveReason;
 import com.muscat.marketdata.domain.dto.admin.AssetListStatus;
 import com.muscat.marketdata.domain.entity.Asset;
 import com.muscat.marketdata.domain.entity.Candle;
@@ -298,7 +299,7 @@ class MarketRepositoryQueryTest {
       assets();
       Asset warrant = Asset.builder().symbol("EVOXW").name("Evolution Global Acquisition Corp - Warrants").country("US").currency("USD")
         .assetType("EQUITY").build();
-      warrant.deactivate();
+      warrant.deactivate(InactiveReason.NAME_RULE);
       assetRepository.save(warrant);
 
       Page<Asset> byCap = assetRepository.findSorted(PageRequest.of(0, 10, Sort.by(Sort.Direction.DESC, "marketCap")), AssetListStatus.LISTED);

@@ -12,6 +12,7 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 
+import com.muscat.marketdata.common.enums.InactiveReason;
 import com.muscat.marketdata.domain.entity.Asset;
 import com.muscat.marketdata.domain.port.AssetEventPort;
 import com.muscat.marketdata.domain.repository.AssetRepository;
@@ -373,6 +374,7 @@ class SymbolCollectorTest {
 
       assertThat(blfs.getActive()).isFalse();
       assertThat(blfs.getDelistedDate()).isEqualTo(LocalDate.now());
+      assertThat(blfs.getInactiveReason()).isEqualTo(InactiveReason.DELISTED);
       assertThat(apple.getActive()).isTrue();
       assertThat(msft.getActive()).isTrue();
       verify(assetRepository).saveAll(List.of(blfs));
@@ -400,22 +402,28 @@ class SymbolCollectorTest {
     }
 
     @Test
-    @DisplayName("상장폐지로 내린 종목이 목록에 다시 나오면 되살리고, 폐지일 없이 꺼 둔 종목은 그대로 둔다")
+    @DisplayName("상장폐지로 내린 종목이 목록에 다시 나오면 되살리고, 폐지일 없이 꺼 둔 종목 · 관리자가 지운 종목은 그대로 둔다")
     void 다시_나온_종목_되살림() {
       Asset apple = apple();
       Asset relisted = listed("BLFS", "BioLife Solutions Inc", "EQUITY");
       relisted.delist(EARLIER);
       Asset thin = listed("THIN", "Thin ETF", "ETF");
-      thin.deactivate();
-      given(assetRepository.findAll()).willReturn(List.of(apple, relisted, thin));
+      thin.deactivate(InactiveReason.LOW_VOLUME);
+      Asset removed = listed("GAPS", "Gappy Holdings Inc", "EQUITY");
+      removed.deleteByAdmin(EARLIER);
+      given(assetRepository.findAll()).willReturn(List.of(apple, relisted, thin, removed));
       given(symbolCatalog.fetchListing()).willReturn(listing(List.of(apple(),
-        listed("BLFS", "BioLife Solutions Inc", "EQUITY"), listed("THIN", "Thin ETF", "ETF"))));
+        listed("BLFS", "BioLife Solutions Inc", "EQUITY"), listed("THIN", "Thin ETF", "ETF"),
+        listed("GAPS", "Gappy Holdings Inc", "EQUITY"))));
 
       symbolCollector.collectNewlyListedDaily();
 
       assertThat(relisted.getActive()).isTrue();
       assertThat(relisted.getDelistedDate()).isNull();
+      assertThat(relisted.getInactiveReason()).isNull();
       assertThat(thin.getActive()).isFalse();
+      assertThat(removed.getActive()).isFalse();
+      assertThat(removed.getInactiveReason()).isEqualTo(InactiveReason.ADMIN_DELETED);
       verify(assetRepository).saveAll(List.of(relisted));
       verify(candleService).evictDividendYieldOrder();
     }
@@ -432,6 +440,7 @@ class SymbolCollectorTest {
 
       assertThat(warrant.getActive()).isFalse();
       assertThat(warrant.getDelistedDate()).isNull();
+      assertThat(warrant.getInactiveReason()).isEqualTo(InactiveReason.NAME_RULE);
       assertThat(apple.getActive()).isTrue();
       verify(assetRepository).saveAll(List.of(warrant));
       verify(candleService).evictDividendYieldOrder();
@@ -457,7 +466,7 @@ class SymbolCollectorTest {
     @DisplayName("이미 비활성인 걸러진 종목은 다시 저장하지 않는다")
     void 걸러진_종목_이미_비활성() {
       Asset warrant = listed("EVOXW", "Evolution Global Acquisition Corp - Warrants", "EQUITY");
-      warrant.deactivate();
+      warrant.deactivate(InactiveReason.NAME_RULE);
       given(assetRepository.findAll()).willReturn(List.of(apple(), warrant));
       given(symbolCatalog.fetchListing()).willReturn(listing(List.of(apple()), "EVOXW"));
 

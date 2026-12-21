@@ -1,5 +1,6 @@
 package com.muscat.marketdata.domain.dto;
 
+import com.muscat.marketdata.common.enums.InactiveReason;
 import com.muscat.marketdata.domain.entity.Asset;
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -26,6 +27,7 @@ public class AssetSummaryDto {
   private Long marketCap;
   private Boolean active;
   private LocalDate delistedDate;
+  private InactiveReason inactiveReason;
 
   // 추가 계산 필드
   private BigDecimal currentPrice;    // 최신 Candle의 종가
@@ -41,6 +43,7 @@ public class AssetSummaryDto {
       .marketCap(asset.getMarketCap())
       .active(asset.getActive())
       .delistedDate(asset.getDelistedDate())
+      .inactiveReason(asset.getInactiveReason())
       .currentPrice(asset.getLatestClose())
       .latestDataDate(asset.getLatestDate())
       .build();

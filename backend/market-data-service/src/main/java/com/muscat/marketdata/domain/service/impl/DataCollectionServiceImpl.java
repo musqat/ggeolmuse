@@ -1,5 +1,6 @@
 package com.muscat.marketdata.domain.service.impl;
 
+import com.muscat.marketdata.common.enums.InactiveReason;
 import com.muscat.marketdata.config.MarketDataProperties;
 import com.muscat.marketdata.domain.entity.Asset;
 import com.muscat.marketdata.domain.entity.Candle;
@@ -79,7 +80,7 @@ public class DataCollectionServiceImpl implements DataCollectionService {
     OptionalDouble average = recent.stream().map(Candle::getVolume).filter(Objects::nonNull)
       .mapToLong(Long::longValue).average();
     if (average.isPresent() && average.getAsDouble() < rule.getMinAverageVolume()) {
-      asset.deactivate();
+      asset.deactivate(InactiveReason.LOW_VOLUME);
       assetRepository.save(asset);
       log.info("평균 거래량이 기준 아래라 ETF 비활성: symbol={}, 평균={}", symbol, (long) average.getAsDouble());
       return true;

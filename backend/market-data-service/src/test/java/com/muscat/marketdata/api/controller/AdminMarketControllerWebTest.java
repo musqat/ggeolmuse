@@ -24,6 +24,7 @@ import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
 import com.muscat.commonlib.filter.AdminAuditFilter;
+import com.muscat.marketdata.common.enums.InactiveReason;
 import com.muscat.marketdata.common.enums.response.MarketDataResponse;
 import com.muscat.marketdata.common.exception.GlobalExceptionHandler;
 import com.muscat.marketdata.common.exception.MarketDataException;
@@ -224,11 +225,13 @@ class AdminMarketControllerWebTest {
     @DisplayName("요약은 기본이 상장 탭 첫 페이지 20건 · 종목 코드 오름차순이고 페이지 정보를 함께 준다")
     void summaryDefaults() throws Exception {
       given(assetService.getAllAssetSummaries(any(), any(AssetListStatus.class))).willReturn(
-        new PageImpl<>(List.of(AssetSummaryDto.builder().symbol("AAPL").build()), PageRequest.of(0, 20), 41));
+        new PageImpl<>(List.of(AssetSummaryDto.builder().symbol("AAPL").inactiveReason(InactiveReason.ADMIN_DELETED).build()),
+          PageRequest.of(0, 20), 41));
 
       asAdmin(get(BASE + "/assets/summary"))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.content[0].symbol").value("AAPL"))
+        .andExpect(jsonPath("$.content[0].inactiveReason").value("ADMIN_DELETED"))
         .andExpect(jsonPath("$.totalElements").value(41))
         .andExpect(jsonPath("$.totalPages").value(3))
         .andExpect(jsonPath("$.first").value(true));

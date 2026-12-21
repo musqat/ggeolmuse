@@ -1,5 +1,6 @@
 package com.muscat.marketdata.domain.entity;
 
+import com.muscat.marketdata.common.enums.InactiveReason;
 import jakarta.persistence.*;
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -59,21 +60,36 @@ public class Asset {
   @Column(name = "source_name", length = 256)
   private String sourceName;
 
+  // 비활성 까닭(V22, 활성이면 null)
+  @Enumerated(EnumType.STRING)
+  @Column(name = "inactive_reason", length = 16)
+  private InactiveReason inactiveReason;
+
   // 상장폐지(상장 여부를 끄고 폐지일을 남김)
   public void delist(LocalDate date) {
     this.active = false;
     this.delistedDate = date;
+    this.inactiveReason = InactiveReason.DELISTED;
   }
 
-  // 거래량 기준 등으로 비활성(폐지일은 그대로)
-  public void deactivate() {
+  // 관리자 삭제(상장폐지 탭에 남기되 08:00 되살리기 대상에서 빠짐)
+  public void deleteByAdmin(LocalDate date) {
     this.active = false;
+    this.delistedDate = date;
+    this.inactiveReason = InactiveReason.ADMIN_DELETED;
   }
 
-  // 다시 상장(폐지일을 지움)
+  // 이름 규칙 · 거래량 기준 등으로 비활성(폐지일은 그대로)
+  public void deactivate(InactiveReason reason) {
+    this.active = false;
+    this.inactiveReason = reason;
+  }
+
+  // 다시 상장(폐지일 · 비활성 까닭을 지움)
   public void restore() {
     this.active = true;
     this.delistedDate = null;
+    this.inactiveReason = null;
   }
 
   public void rename(String name) {
