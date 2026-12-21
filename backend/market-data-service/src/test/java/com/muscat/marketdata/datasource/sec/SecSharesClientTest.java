@@ -48,10 +48,12 @@ class SecSharesClientTest {
   }
 
   @Test
-  @DisplayName("오늘이 든 분기와 그 앞 분기의 순간 값 프레임 이름")
+  @DisplayName("오늘이 든 분기부터 앞 네 분기까지 순간 값 프레임 이름(연 1회 공시까지)")
   void quarters() {
-    assertThat(SecSharesClient.frames(TODAY)).containsExactly("CY2026Q4I", "CY2026Q3I");
-    assertThat(SecSharesClient.frames(LocalDate.of(2026, 2, 1))).containsExactly("CY2026Q1I", "CY2025Q4I");
+    assertThat(SecSharesClient.frames(TODAY))
+      .containsExactly("CY2026Q4I", "CY2026Q3I", "CY2026Q2I", "CY2026Q1I", "CY2025Q4I");
+    assertThat(SecSharesClient.frames(LocalDate.of(2026, 2, 1)))
+      .containsExactly("CY2026Q1I", "CY2025Q4I", "CY2025Q3I", "CY2025Q2I", "CY2025Q1I");
   }
 
   @Test
@@ -67,7 +69,7 @@ class SecSharesClientTest {
   }
 
   @Test
-  @DisplayName("두 분기 프레임을 합쳐 티커마다 가장 최근 주식 수를 돌려주고, CIK 가 같은 티커는 같은 값을 받는다")
+  @DisplayName("다섯 분기 프레임을 합쳐 티커마다 가장 최근 주식 수를 돌려주고, 연 1회 공시 회사도 찾는다")
   void sharesByTicker() {
     server.expect(requestTo(TICKERS))
       .andExpect(header(HttpHeaders.USER_AGENT, USER_AGENT))
@@ -78,21 +80,30 @@ class SecSharesClientTest {
     server.expect(requestTo(FRAME + "CY2026Q3I.json"))
       .andRespond(withSuccess(frame(row(320193, "2026-07-18", 14_900_000_000L) + ","
         + row(1652044, "2026-07-20", 12_000_000_000L)), MediaType.APPLICATION_JSON));
+    server.expect(requestTo(FRAME + "CY2026Q2I.json")).andRespond(withSuccess(frame(""), MediaType.APPLICATION_JSON));
+    server.expect(requestTo(FRAME + "CY2026Q1I.json")).andRespond(withSuccess(frame(""), MediaType.APPLICATION_JSON));
+    // 연 1회 공시라 1년 전 분기에만 있는 회사
+    server.expect(requestTo(FRAME + "CY2025Q4I.json"))
+      .andRespond(withSuccess(frame(row(9, "2025-12-31", 500_000_000L)), MediaType.APPLICATION_JSON));
 
     assertThat(client.sharesByTicker(TODAY)).containsOnly(
       Map.entry("AAPL", 14_700_000_000L),
       Map.entry("GOOGL", 12_000_000_000L),
-      Map.entry("GOOG", 12_000_000_000L));
+      Map.entry("GOOG", 12_000_000_000L),
+      Map.entry("NOFACT", 500_000_000L));
     server.verify();
   }
 
   @Test
-  @DisplayName("아직 값이 없는 분기 프레임(404)은 건너뛰고 앞 분기만 쓴다")
+  @DisplayName("값이 없는 분기 프레임(404)은 건너뛰고 받은 분기만 쓴다")
   void missingFrame() {
     server.expect(requestTo(TICKERS)).andRespond(withSuccess(TICKERS_JSON, MediaType.APPLICATION_JSON));
     server.expect(requestTo(FRAME + "CY2026Q4I.json")).andRespond(withResourceNotFound());
     server.expect(requestTo(FRAME + "CY2026Q3I.json"))
       .andRespond(withSuccess(frame(row(320193, "2026-07-18", 14_900_000_000L)), MediaType.APPLICATION_JSON));
+    for (String older : List.of("CY2026Q2I", "CY2026Q1I", "CY2025Q4I")) {
+      server.expect(requestTo(FRAME + older + ".json")).andRespond(withResourceNotFound());
+    }
 
     assertThat(client.sharesByTicker(TODAY)).containsOnly(Map.entry("AAPL", 14_900_000_000L));
     server.verify();

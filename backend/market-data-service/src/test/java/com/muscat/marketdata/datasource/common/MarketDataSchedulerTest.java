@@ -24,6 +24,7 @@ import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.List;
 import java.util.Optional;
+import java.util.stream.IntStream;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -126,10 +127,12 @@ class MarketDataSchedulerTest {
   }
 
   @Test
-  @DisplayName("시총을 하나라도 갱신해야 시총 작업의 마지막 성공 시각을 남긴다")
-  void marketCapSuccessNeedsUpdate() {
+  @DisplayName("넘긴 종목의 30% 이상을 갱신해야 시총 작업의 마지막 성공 시각을 남긴다")
+  void marketCapSuccessNeedsCoverage() {
     collected(100, 95);
-    given(marketCapService.updateAll(any())).willReturn(0, 3);
+    List<Asset> stocks = IntStream.range(0, 10).mapToObj(i -> Asset.builder().symbol("S" + i).build()).toList();
+    given(assetRepository.findByActiveTrueAndAssetTypeNot(Asset.INDEX_TYPE)).willReturn(stocks);
+    given(marketCapService.updateAll(any())).willReturn(2, 3);
 
     scheduler.updateMarketCaps();
     assertThat(lastSuccess(TaskRuns.MARKET_CAP)).isZero();

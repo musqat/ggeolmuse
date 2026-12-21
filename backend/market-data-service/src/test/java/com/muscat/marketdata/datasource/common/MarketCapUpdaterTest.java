@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -12,6 +13,7 @@ import static org.mockito.Mockito.verify;
 import com.muscat.marketdata.datasource.common.MarketDataProvider.MarketCapSource;
 import com.muscat.marketdata.domain.entity.Asset;
 import com.muscat.marketdata.domain.repository.AssetRepository;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -23,10 +25,42 @@ class MarketCapUpdaterTest {
 
   private final MarketCapSource marketCapSource = mock(MarketCapSource.class);
   private final AssetRepository assetRepository = mock(AssetRepository.class);
-  private final MarketCapUpdater updater = new MarketCapUpdater(marketCapSource, assetRepository);
+  private final SimpleMeterRegistry registry = new SimpleMeterRegistry();
+  private final MarketCapUpdater updater = new MarketCapUpdater(marketCapSource, assetRepository, registry);
 
   private static Asset asset(String symbol) {
     return Asset.builder().symbol(symbol).name(symbol).build();
+  }
+
+  private static Asset asset(String symbol, Long marketCap) {
+    return Asset.builder().symbol(symbol).name(symbol).marketCap(marketCap).build();
+  }
+
+  @Test
+  @DisplayName("저장된 값의 10배 넘게 오르는 값은 건너뛰고, 내리는 값 · 처음 받는 값은 저장한다")
+  void skipsSuddenJump() {
+    List<Asset> assets = List.of(asset("UP", 100L), asset("DOWN", 1_000_000L), asset("NEW", null), asset("TENX", 100L));
+    given(marketCapSource.fetchMarketCaps(assets))
+      .willReturn(Map.of("UP", 1_001L, "DOWN", 1_000L, "NEW", 5_000L, "TENX", 1_000L));
+    given(assetRepository.updateMarketCap(anyString(), anyLong())).willReturn(1);
+
+    assertThat(updater.updateAll(assets)).isEqualTo(3);
+    verify(assetRepository, never()).updateMarketCap(eq("UP"), anyLong());
+    verify(assetRepository).updateMarketCap("DOWN", 1_000L);
+    verify(assetRepository).updateMarketCap("NEW", 5_000L);
+    verify(assetRepository).updateMarketCap("TENX", 1_000L);
+  }
+
+  @Test
+  @DisplayName("전체 갱신은 넘긴 종목 가운데 바꾼 비율을 지표로 남긴다")
+  void recordsCoverage() {
+    List<Asset> assets = List.of(asset("AAPL"), asset("MSFT"), asset("ZERO"), asset("NONE"));
+    given(marketCapSource.fetchMarketCaps(assets)).willReturn(Map.of("AAPL", 3_000L, "MSFT", 2_000L));
+    given(assetRepository.updateMarketCap(anyString(), anyLong())).willReturn(1);
+
+    updater.updateAll(assets);
+
+    assertThat(registry.get("marketdata.market.cap.coverage").gauge().value()).isEqualTo(0.5);
   }
 
   @Test

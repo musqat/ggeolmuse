@@ -15,6 +15,7 @@ import com.muscat.marketdata.datasource.alphavantage.client.AlphaVantageRateLimi
 import com.muscat.marketdata.datasource.common.MarketCapUpdater;
 import com.muscat.marketdata.domain.entity.Asset;
 import com.muscat.marketdata.domain.repository.AssetRepository;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -32,7 +33,7 @@ class AlphaVantageMarketCapSourceTest {
   private final AlphaVantageRateLimiter rateLimiter = mock(AlphaVantageRateLimiter.class);
   private final AlphaVantageMarketCapSource source = new AlphaVantageMarketCapSource(client, rateLimiter);
   private final AssetRepository assetRepository = mock(AssetRepository.class);
-  private final MarketCapUpdater updater = new MarketCapUpdater(source, assetRepository);
+  private final MarketCapUpdater updater = new MarketCapUpdater(source, assetRepository, new SimpleMeterRegistry());
 
   private static Asset asset(String symbol) {
     return Asset.builder().symbol(symbol).build();
