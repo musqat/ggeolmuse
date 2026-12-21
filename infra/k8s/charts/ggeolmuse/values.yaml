@@ -145,9 +145,12 @@ infrastructure:
     image: quay.io/keycloak/keycloak:26.8.4@sha256:787cf57bff6f1b363a17e15bb87e08b9807159c67c22dc643cf794b740157504
     port: 8080
     replicas: 1
-    # Keycloak 버전을 올리는 동안 Recreate(DB 마이그레이션이 옛 파드와 겹치지 않게), 설정 · 값만 바꿀 때는 RollingUpdate · maxSurge 0 · maxUnavailable 1
+    # 늘리지 않고 한 대씩 교체(같은 마이너 안 수 판 올림 포함), 마이너 이상을 올릴 때만 Recreate 로 바꾸고 CI 의 Keycloak 교체 검사도 함께
     strategy:
-      type: Recreate
+      type: RollingUpdate
+      rollingUpdate:
+        maxSurge: 0
+        maxUnavailable: 1
     # 파드당 DB 연결(기본 최대 100)
     dbPool:
       initialSize: 1
