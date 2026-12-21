@@ -51,8 +51,7 @@ spec:
               value: "{{ .Values.infrastructure.kafkaUi.env.clustersName }}"
             - name: KAFKA_CLUSTERS_0_BOOTSTRAPSERVERS
               value: "{{ .Values.infrastructure.kafkaUi.env.bootstrapServers }}"
-            - name: KAFKA_CLUSTERS_0_ZOOKEEPER
-              value: "{{ .Values.infrastructure.kafkaUi.env.zookeeper }}"
+
             {{- if .Values.infrastructure.kafka.sasl.enabled }}
             # 읽기만 하는 monitor 계정(JAAS 의 비밀번호는 앱이 env 자리 표시로 채움)
             - name: KAFKA_PASSWORD

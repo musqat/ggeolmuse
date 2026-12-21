@@ -20,6 +20,10 @@ inputs:
     description: false 면 Security 탭에 올리지 않고 판정만(security-events 쓰기 권한이 없는 잡)
     required: false
     default: 'true'
+  judge:
+    description: false 면 Security 탭에만 올리고 실패로 보지 않음(고칠 판이 없어 근거를 남긴 이미지)
+    required: false
+    default: 'true'
 
 runs:
   using: composite
@@ -65,7 +69,12 @@ runs:
         category: trivy-${{ inputs.name }}
 
     # 리포트에 남은 fail-severity 면 실패(스캔이 고친 버전 없는 것을 뺌, 예외는 저장소 루트의 .trivyignore)
+    - name: 판정 뺀 이미지
+      if: inputs.judge != 'true'
+      shell: bash
+      run: echo "::warning title=Trivy::${{ inputs.name }} 는 판정을 뺀 이미지(security.yml 의 까닭), 결과는 Security 탭"
     - name: 고친 버전이 나온 ${{ inputs.fail-severity }} 판정
+      if: inputs.judge == 'true'
       shell: bash
       working-directory: ${{ github.workspace }}
       run: |

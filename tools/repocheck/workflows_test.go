@@ -7,6 +7,7 @@ import (
 	"regexp"
 	"slices"
 	"sort"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -538,5 +539,17 @@ func TestHubPruneKeepsProdAndRecentTags(t *testing.T) {
 		if strings.Contains(wf, other) {
 			t.Errorf("hub-prune.yml 이 %q 로도 시작됨", strings.TrimSpace(other))
 		}
+	}
+}
+
+// 태그 하나를 지우는 데 약 1.3초라 쌓인 수백 개도 지울 만큼 시간 상한을 둔다(12-20 첫 실행 461개가 10분 상한에 걸림)
+func TestHubPruneTimeoutFitsBacklog(t *testing.T) {
+	wf := workflow(t, "hub-prune.yml")
+	m := regexp.MustCompile(`timeout-minutes: (\d+)`).FindStringSubmatch(wf)
+	if m == nil {
+		t.Fatal("hub-prune.yml 에 timeout-minutes 가 없음")
+	}
+	if minutes, _ := strconv.Atoi(m[1]); minutes < 30 {
+		t.Errorf("hub-prune.yml 시간 상한 %d분, 30분 미만이라 쌓인 태그를 다 못 지움", minutes)
 	}
 }

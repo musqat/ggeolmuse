@@ -33,7 +33,7 @@ spec:
         - name: dockerhub
       containers:
         - name: postgres
-          image: postgres:15.20-alpine@sha256:71280c83ff4f237f613c69f706729310e1ab65f70f6c06824bc53ba6b7480875
+          image: postgres:15.20-alpine@sha256:9b8a3e9df409af98166c2faa940273f65a7a09fe4d5639c12027106aaaf3f8c1
           ports:
             - containerPort: 5432
           env:

@@ -23,7 +23,8 @@ jobs:
   prune:
     if: github.ref == 'refs/heads/master'
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    # 태그 하나 약 1.3초(12-20 첫 실행 461개가 10분 상한 0.07초 전에 끝남)
+    timeout-minutes: 30
     # 지우기 권한 토큰은 배포 키와 같은 환경에(배포 브랜치 master 만)
     environment: release
     steps:

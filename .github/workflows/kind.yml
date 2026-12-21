@@ -50,3 +50,11 @@ jobs:
           kubectl get nodes -o wide || true
           kubectl get pods -A -o wide || true
           kubectl get events -A --sort-by=.lastTimestamp | tail -60 || true
+          # 준비 안 된 파드마다 지금 · 직전 컨테이너 로그 끝(재시작 까닭)
+          kubectl get pods -A --no-headers | awk '{split($3, r, "/"); if (r[1] != r[2] && $4 != "Completed") print $1, $2}' |
+            while read -r ns pod; do
+              echo "::group::$ns/$pod"
+              kubectl logs -n "$ns" "$pod" --all-containers --tail=80 || true
+              kubectl logs -n "$ns" "$pod" --all-containers --previous --tail=80 || true
+              echo "::endgroup::"
+            done
