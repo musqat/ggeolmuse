@@ -17,6 +17,8 @@ import com.muscat.marketdata.domain.entity.Asset;
 import com.muscat.marketdata.domain.repository.AssetRepository;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import tools.jackson.databind.ObjectMapper;
@@ -55,7 +57,8 @@ class AlphaVantageMarketCapSourceTest {
   void fetchesPerSymbol() throws Exception {
     overviews();
 
-    Map<String, Long> caps = source.fetchMarketCaps(List.of("AAPL", "NONE", "BAD", "ZERO", "NOFIELD", "DOWN"));
+    Map<String, Long> caps = source.fetchMarketCaps(
+      Stream.of("AAPL", "NONE", "BAD", "ZERO", "NOFIELD", "DOWN").map(AlphaVantageMarketCapSourceTest::asset).toList());
 
     assertThat(caps).containsOnly(Map.entry("AAPL", 3_000_000_000_000L), Map.entry("ZERO", 0L));
     verify(rateLimiter, times(6)).waitIfNeeded();
@@ -66,6 +69,8 @@ class AlphaVantageMarketCapSourceTest {
   void updatesThroughCommonUpdater() throws Exception {
     overviews();
     given(assetRepository.updateMarketCap("AAPL", 3_000_000_000_000L)).willReturn(1);
+    given(assetRepository.findById("AAPL")).willReturn(Optional.of(asset("AAPL")));
+    given(assetRepository.findById("BAD")).willReturn(Optional.of(asset("BAD")));
 
     assertThat(updater.updateAll(List.of(asset("AAPL"), asset("ZERO"), asset("DOWN"), asset("NONE")))).isEqualTo(1);
     assertThat(updater.updateOne("aapl")).isTrue();

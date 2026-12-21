@@ -231,6 +231,8 @@ user-service 로그에서 `잔액과 원장 합이 다름` 줄의 accountId · �
 
 신규 상장은 종목 수집을 켰을 때만 지표가 있다.
 market-data 로그의 `[YF 스케줄러]` · `[YF-신규종목]` 줄에서 실패 이유(외부 응답 · 빈 목록)를 본다.
+시가총액은 SEC 공시의 발행 주식 수 × 저장된 최근 종가다. `[SEC]` 줄의 회사 · 티커 수가 0 이거나 `설정 없음` 이면
+config 리포의 `marketdata.sec.user-agent`(연락처가 든 User-Agent)를 본다.
 
 ### CandleCollectionMissing
 

@@ -20,14 +20,18 @@ public class HttpClientConfig {
     return restClientBuilder().build();
   }
 
-  // 시세 · 환율 API 호출의 제한 시간과 모든 요청에 덮어쓰는 브라우저 헤더
-  public static RestClient.Builder restClientBuilder() {
+  // 외부 API 호출의 연결 · 읽기 제한 시간
+  public static SimpleClientHttpRequestFactory requestFactory() {
     SimpleClientHttpRequestFactory factory = new SimpleClientHttpRequestFactory();
     factory.setConnectTimeout(CONNECT_TIMEOUT);
     factory.setReadTimeout(READ_TIMEOUT);
+    return factory;
+  }
 
+  // 시세 · 환율 API 호출의 제한 시간과 모든 요청에 덮어쓰는 브라우저 헤더
+  public static RestClient.Builder restClientBuilder() {
     return RestClient.builder()
-      .requestFactory(factory)
+      .requestFactory(requestFactory())
       .requestInterceptor((request, body, execution) -> {
         HttpHeaders headers = request.getHeaders();
         headers.set(HttpHeaders.USER_AGENT, USER_AGENT);

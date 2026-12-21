@@ -50,9 +50,9 @@ public final class MarketDataProvider {
     Asset getAsset(String symbol);
   }
 
-  // 종목별 시가총액(찾은 종목만, AlphaVantage 는 종목마다 OVERVIEW, Yahoo 는 NASDAQ Screener 로 한꺼번에)
+  // 종목별 시가총액(찾은 종목만, AlphaVantage 는 종목마다 OVERVIEW, Yahoo 는 SEC 주식 수 × 최근 종가)
   public interface MarketCapSource {
-    Map<String, Long> fetchMarketCaps(List<String> symbols);
+    Map<String, Long> fetchMarketCaps(List<Asset> assets);
   }
 
   /**
