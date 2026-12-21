@@ -17,7 +17,7 @@
 |---|---|
 | `/api` | gateway-server |
 | `/auth` | keycloak |
-| `/kafka-ui` | kafka-ui |
+| `/kafka-ui` | kafka-ui(운영은 꺼 둠, 켤 때 경로도 함께 더함) |
 | `/` | frontend-web |
 | 하위 도메인 argocd · grafana | 각 서비스 |
 

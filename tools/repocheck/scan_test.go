@@ -2,6 +2,7 @@ package repocheck
 
 import (
 	"fmt"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -95,4 +96,24 @@ func TestProdImageScanAcceptsOnlyKafkaImages(t *testing.T) {
 	mustContain(t, "security.yml prod-images-scan", scan, "judge: ${{ !matrix.target.accepted }}")
 	action := readRepoFile(t, ".github/actions/trivy-image-scan/action.yml")
 	mustContain(t, "trivy-image-scan", action, "judge:", "if: inputs.judge == 'true'")
+}
+
+// 고친 판이 kafbat 릴리스에 없는 동안 운영 kafka-ui 꺼 둠(로컬 · kind 는 켬)
+func TestProdKafkaUiStaysOffUntilFixedRelease(t *testing.T) {
+	var prod struct {
+		Infrastructure struct {
+			KafkaUi struct {
+				Enabled *bool `json:"enabled"`
+			} `json:"kafkaUi"`
+		} `json:"infrastructure"`
+	}
+	if err := yaml.Unmarshal([]byte(readRepoFile(t, "infra/k8s/charts/ggeolmuse/values-prod.yaml")), &prod); err != nil {
+		t.Fatal(err)
+	}
+	if on := prod.Infrastructure.KafkaUi.Enabled; on == nil || *on {
+		t.Error("values-prod.yaml 의 infrastructure.kafkaUi.enabled 가 false 아님")
+	}
+	if regexp.MustCompile(`service: kafka-ui\b`).MatchString(readRepoFile(t, "infra/k8s/charts/ggeolmuse/values-prod.yaml")) {
+		t.Error("values-prod.yaml 의 외부 진입 경로가 꺼 둔 kafka-ui 를 가리킴")
+	}
 }
