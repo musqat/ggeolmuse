@@ -85,3 +85,14 @@ func TestProdImageScanFailsOnFixableHigh(t *testing.T) {
 	mustContain(t, "security.yml prod-images-scan", job(t, workflow(t, "security.yml"), "prod-images-scan"),
 		"fail-severity: ${{ matrix.target.fail }}")
 }
+
+// 고칠 판으로 못 올리는 Kafka · ZooKeeper 만 이미지 단위로 판정을 빼고 Security 탭에는 올림(.trivyignore 는 모든 이미지에 걸려 우리 이미지의 같은 CVE 도 가림)
+func TestProdImageScanAcceptsOnlyKafkaImages(t *testing.T) {
+	list := job(t, workflow(t, "security.yml"), "prod-images")
+	mustContain(t, "security.yml prod-images", list,
+		`accepted: (startswith("confluentinc/cp-kafka:") or startswith("confluentinc/cp-zookeeper:"))`)
+	scan := job(t, workflow(t, "security.yml"), "prod-images-scan")
+	mustContain(t, "security.yml prod-images-scan", scan, "judge: ${{ !matrix.target.accepted }}")
+	action := readRepoFile(t, ".github/actions/trivy-image-scan/action.yml")
+	mustContain(t, "trivy-image-scan", action, "judge:", "if: inputs.judge == 'true'")
+}
