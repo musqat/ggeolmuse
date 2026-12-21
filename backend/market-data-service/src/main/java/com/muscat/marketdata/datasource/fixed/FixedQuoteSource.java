@@ -151,7 +151,7 @@ public class FixedQuoteSource implements ListingSource, CandleSource, DividendSo
   // 시가총액은 목록 값 그대로라 바꾸는 종목 없음
   // 고정 데이터에는 시가총액 갱신이 없음
   @Override
-  public Map<String, Long> fetchMarketCaps(List<String> symbols) {
+  public Map<String, Long> fetchMarketCaps(List<Asset> assets) {
     return Map.of();
   }
 

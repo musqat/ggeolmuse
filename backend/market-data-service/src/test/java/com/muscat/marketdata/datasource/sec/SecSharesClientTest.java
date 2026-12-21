@@ -1,0 +1,111 @@
+package com.muscat.marketdata.datasource.sec;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.client.ExpectedCount.never;
+import static org.springframework.test.web.client.match.MockRestRequestMatchers.header;
+import static org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo;
+import static org.springframework.test.web.client.response.MockRestResponseCreators.withResourceNotFound;
+import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
+
+import com.muscat.marketdata.datasource.sec.SecSharesClient.SharesFact;
+import java.time.LocalDate;
+import java.util.List;
+import java.util.Map;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
+import org.springframework.test.web.client.MockRestServiceServer;
+import org.springframework.web.client.RestClient;
+import tools.jackson.databind.ObjectMapper;
+
+@DisplayName("SEC 주식 수 클라이언트")
+class SecSharesClientTest {
+
+  private static final String USER_AGENT = "ggeolmuse-test ops@example.com";
+  private static final String TICKERS = "https://www.sec.gov/files/company_tickers.json";
+  private static final String FRAME = "https://data.sec.gov/api/xbrl/frames/dei/EntityCommonStockSharesOutstanding/shares/";
+  private static final LocalDate TODAY = LocalDate.of(2026, 12, 21);
+
+  private final RestClient.Builder builder = SecSharesClient.restClientBuilder(USER_AGENT);
+  private final MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
+  private final SecSharesClient client = new SecSharesClient(builder.build(), new ObjectMapper(), USER_AGENT);
+
+  // AAPL · 클래스가 둘인 GOOGL/GOOG · 공시가 없는 NOFACT
+  private static final String TICKERS_JSON = """
+    {"0":{"cik_str":320193,"ticker":"AAPL","title":"Apple Inc."},
+     "1":{"cik_str":1652044,"ticker":"GOOGL","title":"Alphabet Inc."},
+     "2":{"cik_str":1652044,"ticker":"GOOG","title":"Alphabet Inc."},
+     "3":{"cik_str":9,"ticker":"nofact","title":"No Fact"}}
+    """;
+
+  private static String frame(String rows) {
+    return "{\"taxonomy\":\"dei\",\"tag\":\"EntityCommonStockSharesOutstanding\",\"data\":[" + rows + "]}";
+  }
+
+  private static String row(long cik, String end, long val) {
+    return "{\"cik\":" + cik + ",\"end\":\"" + end + "\",\"val\":" + val + "}";
+  }
+
+  @Test
+  @DisplayName("오늘이 든 분기와 그 앞 분기의 순간 값 프레임 이름")
+  void quarters() {
+    assertThat(SecSharesClient.frames(TODAY)).containsExactly("CY2026Q4I", "CY2026Q3I");
+    assertThat(SecSharesClient.frames(LocalDate.of(2026, 2, 1))).containsExactly("CY2026Q1I", "CY2025Q4I");
+  }
+
+  @Test
+  @DisplayName("회사마다 기준일이 가장 늦은 주식 수 하나를 고른다")
+  void latestPerCompany() {
+    List<SharesFact> facts = List.of(
+      new SharesFact(320193, LocalDate.of(2026, 7, 18), 14_900_000_000L),
+      new SharesFact(320193, LocalDate.of(2026, 10, 17), 14_700_000_000L),
+      new SharesFact(1652044, LocalDate.of(2026, 7, 20), 12_000_000_000L));
+
+    assertThat(SecSharesClient.latestByCik(facts))
+      .containsOnly(Map.entry(320193L, 14_700_000_000L), Map.entry(1652044L, 12_000_000_000L));
+  }
+
+  @Test
+  @DisplayName("두 분기 프레임을 합쳐 티커마다 가장 최근 주식 수를 돌려주고, CIK 가 같은 티커는 같은 값을 받는다")
+  void sharesByTicker() {
+    server.expect(requestTo(TICKERS))
+      .andExpect(header(HttpHeaders.USER_AGENT, USER_AGENT))
+      .andRespond(withSuccess(TICKERS_JSON, MediaType.APPLICATION_JSON));
+    server.expect(requestTo(FRAME + "CY2026Q4I.json"))
+      .andExpect(header(HttpHeaders.USER_AGENT, USER_AGENT))
+      .andRespond(withSuccess(frame(row(320193, "2026-10-17", 14_700_000_000L)), MediaType.APPLICATION_JSON));
+    server.expect(requestTo(FRAME + "CY2026Q3I.json"))
+      .andRespond(withSuccess(frame(row(320193, "2026-07-18", 14_900_000_000L) + ","
+        + row(1652044, "2026-07-20", 12_000_000_000L)), MediaType.APPLICATION_JSON));
+
+    assertThat(client.sharesByTicker(TODAY)).containsOnly(
+      Map.entry("AAPL", 14_700_000_000L),
+      Map.entry("GOOGL", 12_000_000_000L),
+      Map.entry("GOOG", 12_000_000_000L));
+    server.verify();
+  }
+
+  @Test
+  @DisplayName("아직 값이 없는 분기 프레임(404)은 건너뛰고 앞 분기만 쓴다")
+  void missingFrame() {
+    server.expect(requestTo(TICKERS)).andRespond(withSuccess(TICKERS_JSON, MediaType.APPLICATION_JSON));
+    server.expect(requestTo(FRAME + "CY2026Q4I.json")).andRespond(withResourceNotFound());
+    server.expect(requestTo(FRAME + "CY2026Q3I.json"))
+      .andRespond(withSuccess(frame(row(320193, "2026-07-18", 14_900_000_000L)), MediaType.APPLICATION_JSON));
+
+    assertThat(client.sharesByTicker(TODAY)).containsOnly(Map.entry("AAPL", 14_900_000_000L));
+    server.verify();
+  }
+
+  @Test
+  @DisplayName("연락처가 든 User-Agent 설정이 없으면 SEC 를 부르지 않고 빈 결과")
+  void noUserAgent() {
+    RestClient.Builder blankBuilder = SecSharesClient.restClientBuilder("");
+    MockRestServiceServer blankServer = MockRestServiceServer.bindTo(blankBuilder).build();
+    blankServer.expect(never(), requestTo(TICKERS));
+
+    assertThat(new SecSharesClient(blankBuilder.build(), new ObjectMapper(), " ").sharesByTicker(TODAY)).isEmpty();
+    blankServer.verify();
+  }
+}

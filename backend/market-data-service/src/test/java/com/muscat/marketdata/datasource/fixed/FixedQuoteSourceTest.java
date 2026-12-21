@@ -129,7 +129,7 @@ class FixedQuoteSourceTest {
   void marketCapUnchanged() {
     List<Asset> assets = source.fetch();
 
-    assertThat(source.fetchMarketCaps(List.of("FQA"))).isEmpty();
+    assertThat(source.fetchMarketCaps(assets)).isEmpty();
     assertThat(assets).extracting(Asset::getMarketCap)
       .containsExactly(3_000_000_000_000L, 2_000_000_000_000L, 600_000_000_000L);
   }

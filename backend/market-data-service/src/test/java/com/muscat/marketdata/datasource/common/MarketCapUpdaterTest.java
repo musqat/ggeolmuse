@@ -14,6 +14,7 @@ import com.muscat.marketdata.domain.entity.Asset;
 import com.muscat.marketdata.domain.repository.AssetRepository;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -31,11 +32,11 @@ class MarketCapUpdaterTest {
   @Test
   @DisplayName("받은 값이 있는 종목은 시가총액 칸만 바꾸고 읽어 둔 종목 전체를 다시 저장하지 않는다")
   void updatesOnlyMarketCapColumn() {
+    List<Asset> assets = List.of(asset("AAPL"), asset("MSFT"), asset("ZERO"));
     given(assetRepository.updateMarketCap("AAPL", 3_000L)).willReturn(1);
-    given(marketCapSource.fetchMarketCaps(List.of("AAPL", "MSFT", "ZERO")))
-      .willReturn(Map.of("AAPL", 3_000L, "ZERO", 0L));
+    given(marketCapSource.fetchMarketCaps(assets)).willReturn(Map.of("AAPL", 3_000L, "ZERO", 0L));
 
-    int updated = updater.updateAll(List.of(asset("AAPL"), asset("MSFT"), asset("ZERO")));
+    int updated = updater.updateAll(assets);
 
     assertThat(updated).isEqualTo(1);
     // 값이 없는 MSFT · 0 인 ZERO 는 바꾸지 않음
@@ -45,14 +46,20 @@ class MarketCapUpdaterTest {
   }
 
   @Test
-  @DisplayName("한 종목 갱신도 시가총액 칸만 바꾸고, 값이 없으면 바꾸지 않는다")
+  @DisplayName("한 종목 갱신은 저장된 종목으로 받아 시가총액 칸만 바꾸고, 값 · 종목이 없으면 바꾸지 않는다")
   void updatesOneColumn() {
-    given(marketCapSource.fetchMarketCaps(List.of("AAPL"))).willReturn(Map.of("AAPL", 3_000L));
-    given(marketCapSource.fetchMarketCaps(List.of("NONE"))).willReturn(Map.of());
+    Asset aapl = asset("AAPL");
+    Asset none = asset("NONE");
+    given(assetRepository.findById("AAPL")).willReturn(Optional.of(aapl));
+    given(assetRepository.findById("NONE")).willReturn(Optional.of(none));
+    given(assetRepository.findById("GONE")).willReturn(Optional.empty());
+    given(marketCapSource.fetchMarketCaps(List.of(aapl))).willReturn(Map.of("AAPL", 3_000L));
+    given(marketCapSource.fetchMarketCaps(List.of(none))).willReturn(Map.of());
     given(assetRepository.updateMarketCap("AAPL", 3_000L)).willReturn(1);
 
     assertThat(updater.updateOne("aapl")).isTrue();
     assertThat(updater.updateOne("none")).isFalse();
+    assertThat(updater.updateOne("gone")).isFalse();
 
     verify(assetRepository).updateMarketCap(anyString(), anyLong());
     verify(assetRepository).updateMarketCap("AAPL", 3_000L);

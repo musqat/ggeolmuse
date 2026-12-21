@@ -2,14 +2,12 @@ package com.muscat.marketdata.domain.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.given;
 
 import com.muscat.marketdata.datasource.common.MarketCapUpdater;
 import com.muscat.marketdata.datasource.common.MarketDataProvider.CandleSource;
-import com.muscat.marketdata.datasource.yf.client.NasdaqScreenerClient;
-import com.muscat.marketdata.datasource.yf.client.NasdaqScreenerParser;
+import com.muscat.marketdata.datasource.sec.SecSharesClient;
 import com.muscat.marketdata.datasource.yf.provider.YfSymbolSource;
 import com.muscat.marketdata.domain.entity.Asset;
 import com.muscat.marketdata.domain.entity.Candle;
@@ -20,6 +18,7 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -46,10 +45,7 @@ class RemoteCallTransactionIT {
   private CandleSource candleSource;
 
   @MockitoBean
-  private NasdaqScreenerClient nasdaqClient;
-
-  @MockitoBean
-  private NasdaqScreenerParser nasdaqParser;
+  private SecSharesClient secSharesClient;
 
   @MockitoBean
   private AssetEventPort assetEventPort;
@@ -126,18 +122,17 @@ class RemoteCallTransactionIT {
   }
 
   @Test
-  @DisplayName("시가총액 갱신(한 종목 · 전체)은 나스닥 목록을 트랜잭션 밖에서 받는다")
+  @DisplayName("시가총액 갱신(한 종목 · 전체)은 SEC 주식 수를 트랜잭션 밖에서 받는다")
   void marketCap() {
-    assetRepository.save(asset("AAPL"));
     Asset listed = asset("AAPL");
-    listed.updateMarketCap(3_000_000L);
-    given(nasdaqClient.getAllStocks(anyString(), anyString())).willAnswer(recording("[]"));
-    given(nasdaqParser.parseStocks(any())).willReturn(List.of(listed));
+    listed.updateLatestClose(new BigDecimal("2"), DAY);
+    assetRepository.save(listed);
+    given(secSharesClient.sharesByTicker(any())).willAnswer(recording(Map.of("AAPL", 1_500_000L)));
 
     assetService.updateAssetMarketCap("AAPL");
     marketCapUpdater.updateAll(assetRepository.findAll());
 
-    assertThat(txDuringCall).containsExactly(false, false, false, false);
+    assertThat(txDuringCall).containsExactly(false, false);
     assertThat(assetRepository.findById("AAPL").orElseThrow().getMarketCap()).isEqualTo(3_000_000L);
   }
 }
