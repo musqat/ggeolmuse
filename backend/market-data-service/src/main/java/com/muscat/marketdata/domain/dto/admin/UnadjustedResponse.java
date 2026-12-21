@@ -7,7 +7,7 @@ import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
-// 분할 종목 탐색 상태와 마지막 결과
+// 종목 탐색(분할 · 일봉 빈 구간) 상태와 마지막 결과
 @Data
 @Builder
 @NoArgsConstructor

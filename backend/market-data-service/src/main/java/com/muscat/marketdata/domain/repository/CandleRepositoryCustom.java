@@ -18,4 +18,7 @@ public interface CandleRepositoryCustom {
 
   // 활성 종목 중 시작일 이후 분할 계수가 기록된 종목(이름순)
   List<String> findSymbolsWithSplits(LocalDate from);
+
+  // 시작일 이후 두 일봉 사이가 minGapDays 일 넘게 빈 활성 종목(처음부터 다시 받은 뒤 남은 빈 구간은 뺌)
+  List<String> findSymbolsWithGaps(LocalDate from, int minGapDays);
 }

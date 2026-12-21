@@ -101,4 +101,23 @@ public class CandleRepositoryCustomImpl implements CandleRepositoryCustom {
       .orderBy(candle.symbol.asc())
       .fetch();
   }
+
+  // 종목마다 앞 일봉 날짜를 붙여 간격을 봄(QueryDSL 에 창 함수가 없어 SQL, date - date 는 Postgres 의 일수)
+  @Override
+  public List<String> findSymbolsWithGaps(LocalDate from, int minGapDays) {
+    return jdbcTemplate.queryForList("""
+      SELECT DISTINCT g.symbol
+      FROM (
+        SELECT c.symbol, c.date, LAG(c.date) OVER (PARTITION BY c.symbol ORDER BY c.date) AS prev
+        FROM candle c
+        JOIN asset a ON a.symbol = c.symbol
+        WHERE a.active = TRUE AND c.date >= ?
+      ) g
+      JOIN asset a ON a.symbol = g.symbol
+      WHERE g.prev IS NOT NULL
+        AND g.date - g.prev > ?
+        AND (a.full_history_through IS NULL OR g.date > a.full_history_through)
+      ORDER BY g.symbol
+      """, String.class, from, minGapDays);
+  }
 }
