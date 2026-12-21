@@ -27,8 +27,10 @@ const (
 	sharedServiceClient = "ggeolmuse-service"
 	realmManagement     = "realm-management"
 	manageUsers         = "manage-users"
-	serviceRole         = "service"
-	keycloakName        = "keycloak"
+	// 관리자 API 가 토큰에 요구하는 스코프
+	adminAPIScope = "kc-admin-api"
+	serviceRole   = "service"
+	keycloakName  = "keycloak"
 )
 
 // 서비스 사이 호출의 호출자별 클라이언트 · secret 키 · 그 secret 을 받는 워크로드
@@ -77,6 +79,7 @@ type client struct {
 	ImplicitFlowEnabled       bool     `json:"implicitFlowEnabled"`
 	DirectAccessGrantsEnabled bool     `json:"directAccessGrantsEnabled"`
 	ServiceAccountsEnabled    bool     `json:"serviceAccountsEnabled"`
+	DefaultClientScopes       []string `json:"defaultClientScopes"`
 	RedirectURIs              []string `json:"redirectUris"`
 	WebOrigins                []string `json:"webOrigins"`
 }
@@ -198,6 +201,9 @@ func checkRealm(name string, data []byte, r *report) {
 		c, found := clients[id]
 		r.check(found && serviceAccountOnly(c), "%s · %s 서비스 계정만", name, id)
 	}
+	// 사용자 관리 클라이언트 기본 스코프의 관리자 API 스코프
+	r.check(slices.Contains(clients[userAdminClient].DefaultClientScopes, adminAPIScope),
+		"%s · %s 기본 스코프에 %s", name, userAdminClient, adminAPIScope)
 	_, shared := clients[sharedServiceClient]
 	if shared {
 		r.check(false, "%s · 같이 쓰는 서비스 클라이언트 %s 가 남음", name, sharedServiceClient)

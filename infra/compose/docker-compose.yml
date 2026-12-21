@@ -111,7 +111,7 @@ services:
   # Keycloak (로컬: realm import)
   # issuer 는 localhost:8080 고정, JWKS 는 브라우저가 localhost · 백엔드가 keycloak:8080 에서 받음
   keycloak:
-    image: quay.io/keycloak/keycloak:26.8.1
+    image: quay.io/keycloak/keycloak:26.8.4
     container_name: ggeolmuse-keycloak
     environment:
       KC_BOOTSTRAP_ADMIN_USERNAME: admin

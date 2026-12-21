@@ -45,7 +45,7 @@ EC2 세 대의 kubeadm 클러스터
 - 워커 하나 정지 — 레플리카 둘인 앱은 남은 워커로, 한 대짜리 Deployment 는 옮겨 감, 한 대짜리 StatefulSet 은 대기
 - 기동 — 노드 셋 동시 기동이라 자바 앱 기동 검사 여유를 길게
 - 이미지 — 노드 캐시 우선, Docker Hub 읽기 전용 pull secret, 서드파티는 digest 고정
-- Keycloak — 한 대씩 교체, 버전 올릴 때는 `Recreate`
+- Keycloak — 한 대씩 교체, 버전 올릴 때는 `Recreate`. 26.8.2 부터 관리자 API 가 `kc-admin-api` 스코프를 요구해, realm 가져오기가 건너뛰는 운영 realm 은 `ggeolmuse-user-admin` 클라이언트에 그 스코프를 관리 콘솔에서 기본으로 붙임
 - Kafka — 클러스터 안 SASL/SCRAM, 계정별 ACL(값 파일 표와 코드 토픽을 repocheck 가 대조)
 - 메타데이터 — Calico tier 정책으로 인스턴스 메타데이터 차단
 - 종료 — 노드가 꺼질 때 kubelet 이 파드를 먼저 정리
