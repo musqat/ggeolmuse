@@ -352,8 +352,8 @@ public class AssetServiceImpl implements AssetService {
     Asset asset = assetRepository.findById(upperSymbol)
       .orElseThrow(() -> new MarketDataException(MarketDataResponse.SYMBOL_NOT_FOUND));
 
-    // Soft delete: active를 false로 설정하고 delistedDate 기록
-    asset.delist(LocalDate.now(clock));
+    // Soft delete: 비활성 + 오늘 폐지일 + 관리자 삭제 사유
+    asset.deleteByAdmin(LocalDate.now(clock));
     assetRepository.save(asset);
 
     log.info("종목 삭제 성공 (soft delete): symbol={}, delistedDate={}",
@@ -393,7 +393,7 @@ public class AssetServiceImpl implements AssetService {
     List<Asset> assets = assetRepository.findAllById(upper);
     LocalDate now = LocalDate.now(clock);
     for (Asset asset : assets) {
-      asset.delist(now);
+      asset.deleteByAdmin(now);
     }
     assetRepository.saveAll(assets);
 

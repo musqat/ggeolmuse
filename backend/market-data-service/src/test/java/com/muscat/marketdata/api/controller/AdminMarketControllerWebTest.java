@@ -24,6 +24,7 @@ import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
 import com.muscat.commonlib.filter.AdminAuditFilter;
+import com.muscat.marketdata.common.enums.InactiveReason;
 import com.muscat.marketdata.common.enums.response.MarketDataResponse;
 import com.muscat.marketdata.common.exception.GlobalExceptionHandler;
 import com.muscat.marketdata.common.exception.MarketDataException;
@@ -36,6 +37,7 @@ import com.muscat.marketdata.domain.entity.AdminJobRun;
 import com.muscat.marketdata.domain.entity.Asset;
 import com.muscat.marketdata.domain.service.AssetPriceBatchUpdater;
 import com.muscat.marketdata.domain.service.AssetService;
+import com.muscat.marketdata.domain.service.CandleGapScanService;
 import com.muscat.marketdata.domain.service.CandleRefreshService;
 import com.muscat.marketdata.domain.service.FxCollectionService;
 import com.muscat.marketdata.domain.service.UnadjustedScanService;
@@ -93,6 +95,9 @@ class AdminMarketControllerWebTest {
 
   @MockitoBean
   private UnadjustedScanService scanService;
+
+  @MockitoBean
+  private CandleGapScanService gapScanService;
 
   @MockitoBean
   private CandleRefreshService candleRefreshService;
@@ -224,11 +229,13 @@ class AdminMarketControllerWebTest {
     @DisplayName("요약은 기본이 상장 탭 첫 페이지 20건 · 종목 코드 오름차순이고 페이지 정보를 함께 준다")
     void summaryDefaults() throws Exception {
       given(assetService.getAllAssetSummaries(any(), any(AssetListStatus.class))).willReturn(
-        new PageImpl<>(List.of(AssetSummaryDto.builder().symbol("AAPL").build()), PageRequest.of(0, 20), 41));
+        new PageImpl<>(List.of(AssetSummaryDto.builder().symbol("AAPL").inactiveReason(InactiveReason.ADMIN_DELETED).build()),
+          PageRequest.of(0, 20), 41));
 
       asAdmin(get(BASE + "/assets/summary"))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.content[0].symbol").value("AAPL"))
+        .andExpect(jsonPath("$.content[0].inactiveReason").value("ADMIN_DELETED"))
         .andExpect(jsonPath("$.totalElements").value(41))
         .andExpect(jsonPath("$.totalPages").value(3))
         .andExpect(jsonPath("$.first").value(true));
@@ -484,6 +491,32 @@ class AdminMarketControllerWebTest {
         .andExpect(jsonPath("$.count").value(2))
         .andExpect(jsonPath("$.symbols[1]").value("AVGO"))
         .andExpect(jsonPath("$.finishedAt").value("2026-10-01T00:00:00Z"));
+    }
+
+    @Test
+    @DisplayName("빈 구간 탐색 결과가 없으면 진행 여부만, 있으면 결과를 준다")
+    void gaps() throws Exception {
+      given(gapScanService.isRunning()).willReturn(false);
+      given(gapScanService.getLast()).willReturn(null, CandleGapScanService.Result.builder().from(LocalDate.of(2024, 12, 22))
+        .count(1).symbols(List.of("BXP")).finishedAt(Instant.parse("2026-12-22T00:00:00Z")).tookMillis(800).build());
+
+      asAdmin(get(BASE + "/candles/gaps")).andExpect(status().isOk())
+        .andExpect(jsonPath("$.running").value(false))
+        .andExpect(jsonPath("$.symbols").doesNotExist());
+      asAdmin(get(BASE + "/candles/gaps")).andExpect(status().isOk())
+        .andExpect(jsonPath("$.count").value(1))
+        .andExpect(jsonPath("$.symbols[0]").value("BXP"))
+        .andExpect(jsonPath("$.from").value("2024-12-22"));
+    }
+
+    @Test
+    @DisplayName("빈 구간 탐색 시작은 202 이고 시작일을 주지 않으면 서비스가 정한 기본 기간으로 찾는다")
+    void gapScanStart() throws Exception {
+      asAdmin(post(BASE + "/candles/gaps/scan")).andExpect(status().isAccepted());
+      asAdmin(post(BASE + "/candles/gaps/scan").param("from", "2020-01-01")).andExpect(status().isAccepted());
+
+      verify(gapScanService).start(null);
+      verify(gapScanService).start(LocalDate.of(2020, 1, 1));
     }
 
     @Test

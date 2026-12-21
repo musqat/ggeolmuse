@@ -1,5 +1,6 @@
 package com.muscat.marketdata.datasource.common;
 
+import com.muscat.marketdata.common.enums.InactiveReason;
 import com.muscat.marketdata.domain.entity.Asset;
 import com.muscat.marketdata.domain.port.AssetEventPort;
 import com.muscat.marketdata.domain.repository.AssetRepository;
@@ -214,13 +215,14 @@ public class SymbolCollector {
     }
   }
 
-  // 상장폐지로 내렸던 종목 가운데 거른 목록에 다시 나온 것 되살림(폐지일 없이 꺼 둔 종목은 둠)
+  // 상장폐지로 내렸던 종목 가운데 거른 목록에 다시 나온 것 되살림(폐지일 없이 꺼 둔 종목 · 관리자가 지운 종목은 둠)
   private void restoreRelisted(SymbolCatalog.Listing listing, List<Asset> stored) {
     Set<String> kept = listing.assets().stream()
       .map(Asset::getSymbol)
       .collect(Collectors.toSet());
     List<Asset> relisted = stored.stream()
       .filter(a -> !Boolean.TRUE.equals(a.getActive()) && a.getDelistedDate() != null)
+      .filter(a -> a.getInactiveReason() != InactiveReason.ADMIN_DELETED)
       .filter(a -> kept.contains(a.getSymbol()))
       .toList();
     if (relisted.isEmpty()) {
@@ -270,7 +272,7 @@ public class SymbolCollector {
 
     LocalDate today = LocalDate.now(clock);
     missing.forEach(a -> a.delist(today));
-    filtered.forEach(Asset::deactivate);
+    filtered.forEach(a -> a.deactivate(InactiveReason.NAME_RULE));
     assetRepository.saveAll(Stream.concat(missing.stream(), filtered.stream()).toList());
     candleService.evictDividendYieldOrder();
     if (!missing.isEmpty()) {
