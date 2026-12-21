@@ -407,6 +407,7 @@ services:
       JAVA_TOOL_OPTIONS: "-Xmx1536m -javaagent:/app/opentelemetry-javaagent.jar"
       ALPHAVANTAGE_API_KEY: ${ALPHAVANTAGE_API_KEY:-demo}
       KOREAEXIM_API_KEY: ${KOREAEXIM_API_KEY:-demo}
+      SEC_USER_AGENT: ${SEC_USER_AGENT:-}
       SPRING_PROFILES_ACTIVE: "dev,no-file-logging"
       SPRING_CLOUD_CONFIG_URI: http://config-server:8888
       SPRING_CLOUD_CONFIG_USERNAME: config

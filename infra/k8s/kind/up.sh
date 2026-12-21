@@ -96,6 +96,7 @@ MAIL_PASSWORD=unused
 MAIL_FROM=kind@example.com
 KOREAEXIM_API_KEY=unused
 ALPHAVANTAGE_API_KEY=unused
+SEC_USER_AGENT=ggeolmuse-kind kind@example.com
 OPENAI_API_KEY=unused
 SLACK_WEBHOOK_URL=
 VALUES
