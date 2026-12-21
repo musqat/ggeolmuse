@@ -13,7 +13,11 @@ export interface Asset {
   delistedDate?: string;
   currentPrice?: number;
   latestDataDate?: string;
+  // 비활성 까닭(활성이면 없음)
+  inactiveReason?: InactiveReason | null;
 }
+
+export type InactiveReason = 'DELISTED' | 'ADMIN_DELETED' | 'NAME_RULE' | 'LOW_VOLUME';
 
 interface BulkDeleteResponse {
   requested: number;

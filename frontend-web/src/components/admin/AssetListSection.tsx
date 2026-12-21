@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { RefreshCw, Trash2, DollarSign, TrendingUp, ArrowUpDown, ChevronLeft, ChevronRight, Pencil, Check, X, PlusCircle, Undo2 } from 'lucide-react';
-import type { Asset, AssetListStatus } from '@services/adminApi';
+import type { Asset, AssetListStatus, InactiveReason } from '@services/adminApi';
 import { formatMarketCap, formatNumber, formatUsd, NO_VALUE } from '../../utils/format';
 import { SOLID_BUTTON } from '@/styles/buttons';
 
@@ -43,8 +43,16 @@ interface AssetListSectionProps {
 const LIST_TABS: { status: AssetListStatus; label: string; title: string }[] = [
   { status: 'LISTED', label: '상장', title: '등록된 심볼 목록' },
   { status: 'DELISTED', label: '상장폐지', title: '상장폐지 심볼 목록' },
-  { status: 'EXCLUDED', label: '제외(우선주 · 워런트 등)', title: '제외 심볼 목록' },
+  { status: 'EXCLUDED', label: '제외(이름 규칙 · 거래량 적음)', title: '제외 심볼 목록' },
 ];
+
+// 비활성 까닭 글자
+const REASON_LABEL: Record<InactiveReason, string> = {
+  DELISTED: '상장폐지',
+  ADMIN_DELETED: '관리자 삭제',
+  NAME_RULE: '이름 규칙',
+  LOW_VOLUME: '거래량 적음',
+};
 
 interface SortHeaderProps {
   field: string;
@@ -284,6 +292,11 @@ export default function AssetListSection({
               <th className="px-6 py-3 text-left text-xs font-medium text-tx-2 uppercase tracking-wider">
                 타입
               </th>
+              {!listActive && (
+                <th className="px-6 py-3 text-left text-xs font-medium text-tx-2 uppercase tracking-wider">
+                  사유
+                </th>
+              )}
               <th className="px-6 py-3 text-right text-xs font-medium text-tx-2 uppercase tracking-wider">
                 작업
               </th>
@@ -368,6 +381,11 @@ export default function AssetListSection({
                     {asset.assetType}
                   </span>
                 </td>
+                {!listActive && (
+                  <td className="px-6 py-4 whitespace-nowrap text-sm text-tx-2">
+                    {asset.inactiveReason ? REASON_LABEL[asset.inactiveReason] : <span className="text-tx-3">-</span>}
+                  </td>
+                )}
                 <td className="px-6 py-4 whitespace-nowrap text-right">
                   <div className="flex items-center justify-end gap-2">
                     <button

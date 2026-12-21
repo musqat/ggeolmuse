@@ -76,6 +76,28 @@ describe('AssetListSection', () => {
     expect(props.onRestore).toHaveBeenCalledWith('AAPL')
   })
 
+  it('상장폐지 · 제외 탭은 비활성 사유 칸을 보이고, 상장 탭에는 그 칸이 없다', () => {
+    const reasons = [
+      { ...ASSETS[0], symbol: 'GONE', inactiveReason: 'DELISTED' as const },
+      { ...ASSETS[0], symbol: 'GAPS', inactiveReason: 'ADMIN_DELETED' as const },
+      { ...ASSETS[0], symbol: 'EVOXW', inactiveReason: 'NAME_RULE' as const },
+      { ...ASSETS[1], symbol: 'THIN', inactiveReason: 'LOW_VOLUME' as const },
+      { ...ASSETS[0], symbol: 'OLD' },
+    ]
+    renderList({ listStatus: 'DELISTED', assets: reasons })
+
+    expect(screen.getByRole('columnheader', { name: '사유' })).toBeInTheDocument()
+    expect(rowOf('GONE').getByText('상장폐지')).toBeInTheDocument()
+    expect(rowOf('GAPS').getByText('관리자 삭제')).toBeInTheDocument()
+    expect(rowOf('EVOXW').getByText('이름 규칙')).toBeInTheDocument()
+    expect(rowOf('THIN').getByText('거래량 적음')).toBeInTheDocument()
+    expect(rowOf('OLD').getAllByText('-').length).toBeGreaterThan(0)
+    cleanup()
+
+    renderList()
+    expect(screen.queryByRole('columnheader', { name: '사유' })).toBeNull()
+  })
+
   it('탭은 셋이고 누른 탭을 넘기며 지금 탭만 눌린 상태', async () => {
     const user = userEvent.setup()
     const props = renderList({ listStatus: 'DELISTED' })
@@ -83,7 +105,7 @@ describe('AssetListSection', () => {
     expect(screen.getByRole('heading', { name: '상장폐지 심볼 목록' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: '상장폐지' })).toHaveAttribute('aria-pressed', 'true')
     expect(screen.getByRole('button', { name: '상장' })).toHaveAttribute('aria-pressed', 'false')
-    await user.click(screen.getByRole('button', { name: '제외(우선주 · 워런트 등)' }))
+    await user.click(screen.getByRole('button', { name: '제외(이름 규칙 · 거래량 적음)' }))
 
     expect(props.onListStatusChange).toHaveBeenCalledWith('EXCLUDED')
   })
