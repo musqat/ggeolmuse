@@ -40,6 +40,9 @@ export default function AdminMarket() {
         {/* 분할 미반영 종목 정비 */}
         <CandleRefreshSection />
 
+        {/* 일봉 빈 구간 종목 정비 */}
+        <CandleRefreshSection kind="gap" />
+
         {/* 환율 빠진 날 */}
         <FxCollectSection />
 

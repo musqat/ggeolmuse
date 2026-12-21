@@ -11,16 +11,37 @@ const POLL_MS = 5000;
 // 다시 받기 시작일(분할은 과거 가격 전체를 바꿈)
 const FULL_FROM = '1970-01-01';
 
-// 시작일 기본값(매달 점검하는 기간)
-const monthAgo = () => {
+// 오늘에서 몇 달 전 날짜(yyyy-MM-dd)
+const monthsAgo = (months: number) => {
   const d = new Date();
-  d.setMonth(d.getMonth() - 1);
+  d.setMonth(d.getMonth() - months);
   const pad = (n: number) => String(n).padStart(2, '0');
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 };
 
-export default function CandleRefreshSection() {
-  const [from, setFrom] = useState(monthAgo);
+// 탐색 종류별 제목 · 설명 · 탐색 API · 시작일 기본값(분할은 매달 점검, 빈 구간은 최근 2년)
+const KINDS = {
+  split: {
+    title: '분할 미반영 종목 정비',
+    description: '시작일 이후 분할이 났는데 그 뒤로 1970년부터 다시 받지 않은 종목을 찾습니다. 전체 다시 받기는 활성 종목 전부를 받고 몇 시간 걸립니다.',
+    find: marketAdminApi.findUnadjustedSymbols,
+    start: marketAdminApi.startUnadjustedScan,
+    defaultFrom: () => monthsAgo(1),
+    refreshAll: true,
+  },
+  gap: {
+    title: '일봉 빈 구간 종목 정비',
+    description: '시작일 이후 두 일봉 사이가 20일 넘게 빈 활성 종목을 찾습니다. 다시 받기는 찾은 종목만 1970년부터 받습니다.',
+    find: marketAdminApi.findCandleGaps,
+    start: marketAdminApi.startCandleGapScan,
+    defaultFrom: () => monthsAgo(24),
+    refreshAll: false,
+  },
+} as const;
+
+export default function CandleRefreshSection({ kind = 'split' }: { kind?: keyof typeof KINDS }) {
+  const config = KINDS[kind];
+  const [from, setFrom] = useState(config.defaultFrom);
   const [scan, setScan] = useState<UnadjustedResponse | null>(null);
   const [lastAll, setLastAll] = useState<RefreshAllResponse | null>(null);
   const [loading, setLoading] = useState(false);
@@ -38,20 +59,22 @@ export default function CandleRefreshSection() {
   // 들어오면 마지막 결과부터 받고 도는 중이면 폴링을 이어 감
   useEffect(() => {
     let alive = true;
-    marketAdminApi
-      .findUnadjustedSymbols()
+    config
+      .find()
       .then((res) => {
         if (!alive) return;
         setScan(res);
         if (res.running) startPolling();
       })
       .catch(() => undefined);
-    marketAdminApi
-      .findLastRefreshAll()
-      .then((res) => {
-        if (alive) setLastAll(res);
-      })
-      .catch(() => undefined);
+    if (config.refreshAll) {
+      marketAdminApi
+        .findLastRefreshAll()
+        .then((res) => {
+          if (alive) setLastAll(res);
+        })
+        .catch(() => undefined);
+    }
     return () => {
       alive = false;
       stopPolling();
@@ -63,7 +86,7 @@ export default function CandleRefreshSection() {
     stopPolling();
     timer.current = window.setInterval(async () => {
       try {
-        const res = await marketAdminApi.findUnadjustedSymbols();
+        const res = await config.find();
         setScan(res);
         if (!res.running) {
           stopPolling();
@@ -80,7 +103,7 @@ export default function CandleRefreshSection() {
     setError(null);
     setProgress(null);
     try {
-      const res = await marketAdminApi.startUnadjustedScan(from);
+      const res = await config.start(from);
       setScan(res);
       startPolling();
     } catch (err) {
@@ -137,11 +160,8 @@ export default function CandleRefreshSection() {
   return (
     <div className="bg-surface rounded-lg shadow-md p-4 mb-6">
       <div className="mb-3">
-        <h2 className="text-lg font-semibold text-tx-1">분할 미반영 종목 정비</h2>
-        <p className="mt-1 text-sm text-tx-2">
-          시작일 이후 분할이 났는데 그 뒤로 1970년부터 다시 받지 않은 종목을 찾습니다.
-          전체 다시 받기는 활성 종목 전부를 받고 몇 시간 걸립니다.
-        </p>
+        <h2 className="text-lg font-semibold text-tx-1">{config.title}</h2>
+        <p className="mt-1 text-sm text-tx-2">{config.description}</p>
       </div>
 
       <div className="flex flex-wrap items-end gap-2">
@@ -173,21 +193,25 @@ export default function CandleRefreshSection() {
           {symbols.length > 0 ? `${symbols.length}개 다시 받기` : '다시 받기'}
         </button>
 
-        <button
-          onClick={refreshAll}
-          disabled={loading || running}
-          className="px-5 py-2 border border-line-strong rounded-lg hover:bg-hover disabled:opacity-50"
-        >
-          전체 다시 받기
-        </button>
+        {config.refreshAll && (
+          <button
+            onClick={refreshAll}
+            disabled={loading || running}
+            className="px-5 py-2 border border-line-strong rounded-lg hover:bg-hover disabled:opacity-50"
+          >
+            전체 다시 받기
+          </button>
+        )}
       </div>
 
-      <p className="mt-2 text-xs text-tx-3">
-        마지막 전체 다시 받기{' '}
-        {lastAll?.lastRunAt
-          ? `${lastAll.lastRunAt.replace('T', ' ').slice(0, 16)} · ${formatNumber(lastAll.published)}개 발행`
-          : '기록 없음'}
-      </p>
+      {config.refreshAll && (
+        <p className="mt-2 text-xs text-tx-3">
+          마지막 전체 다시 받기{' '}
+          {lastAll?.lastRunAt
+            ? `${lastAll.lastRunAt.replace('T', ' ').slice(0, 16)} · ${formatNumber(lastAll.published)}개 발행`
+            : '기록 없음'}
+        </p>
+      )}
 
       {error && <p className="mt-3 text-sm text-danger">{error}</p>}
       {progress && <p className="mt-3 text-sm text-tx-2">{progress}</p>}

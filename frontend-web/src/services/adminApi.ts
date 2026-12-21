@@ -13,7 +13,11 @@ export interface Asset {
   delistedDate?: string;
   currentPrice?: number;
   latestDataDate?: string;
+  // 비활성 까닭(활성이면 없음)
+  inactiveReason?: InactiveReason | null;
 }
+
+export type InactiveReason = 'DELISTED' | 'ADMIN_DELETED' | 'NAME_RULE' | 'LOW_VOLUME';
 
 interface BulkDeleteResponse {
   requested: number;
@@ -148,6 +152,18 @@ export const marketAdminApi = {
   // 마지막 탐색 결과(running 이 true 면 도는 중)
   findUnadjustedSymbols: async (): Promise<UnadjustedResponse> => {
     const { data } = await api.get<UnadjustedResponse>('/admin/market/candles/unadjusted');
+    return data;
+  },
+
+  // 일봉이 20일 넘게 빈 종목 탐색 시작만(전 종목 일봉을 훑어 게이트웨이 30초 제한을 넘음)
+  startCandleGapScan: async (from: string): Promise<UnadjustedResponse> => {
+    const { data } = await api.post<UnadjustedResponse>('/admin/market/candles/gaps/scan', null, { params: { from } });
+    return data;
+  },
+
+  // 마지막 빈 구간 탐색 결과(running 이 true 면 도는 중)
+  findCandleGaps: async (): Promise<UnadjustedResponse> => {
+    const { data } = await api.get<UnadjustedResponse>('/admin/market/candles/gaps');
     return data;
   },
 
