@@ -226,13 +226,14 @@ user-service 로그에서 `잔액과 원장 합이 다름` 줄의 accountId · �
 | task | 작업 | 도는 시각 | 보는 시각 | 성공 |
 |---|---|---|---|---|
 | fx | 환율 | 11:10 | 12시 | 오늘(영업일 보정) 환율을 저장함 |
-| market_cap | 시가총액 | 10:00 | 11시 | 한 종목이라도 갱신함 |
+| market_cap | 시가총액 | 10:00 | 11시 | 넘긴 종목의 30% 이상 갱신함 |
 | new_listing | 신규 상장 확인 | 08:00 | 9시 | 상장 목록을 받아 처리함(신규 없음 포함) |
 
 신규 상장은 종목 수집을 켰을 때만 지표가 있다.
 market-data 로그의 `[YF 스케줄러]` · `[YF-신규종목]` 줄에서 실패 이유(외부 응답 · 빈 목록)를 본다.
 시가총액은 SEC 공시의 발행 주식 수 × 저장된 최근 종가다. `[SEC]` 줄의 회사 · 티커 수가 0 이거나 `설정 없음` 이면
-config 리포의 `marketdata.sec.user-agent`(연락처가 든 User-Agent)를 본다.
+config 리포의 `marketdata.sec.user-agent`(연락처가 든 User-Agent)를 본다. 갱신 비율은 `marketdata_market_cap_coverage`, 저장된 값의 10배 넘게
+오른 종목은 `저장된 값의 10배 넘게 올라 건너뜀` 줄에 남고 저장하지 않는다.
 
 ### CandleCollectionMissing
 

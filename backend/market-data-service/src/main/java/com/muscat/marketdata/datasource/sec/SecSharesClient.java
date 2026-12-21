@@ -29,6 +29,8 @@ public class SecSharesClient {
   private static final String TICKERS_URL = "https://www.sec.gov/files/company_tickers.json";
   private static final String FRAME_URL =
     "https://data.sec.gov/api/xbrl/frames/dei/EntityCommonStockSharesOutstanding/shares/%s.json";
+  // 이번 분기 + 앞 네 분기(20-F 같은 연 1회 공시가 한 번은 걸림)
+  private static final int FRAME_COUNT = 5;
 
   private final RestClient restClient;
   private final ObjectMapper objectMapper;
@@ -57,15 +59,15 @@ public class SecSharesClient {
       .defaultHeader(HttpHeaders.ACCEPT, MediaType.APPLICATION_JSON_VALUE);
   }
 
-  // 오늘이 든 분기와 그 앞 분기의 순간 값 프레임(CY2026Q4I · CY2026Q3I)
+  // 오늘이 든 분기부터 앞 네 분기까지 순간 값 프레임(연 1회 공시 회사까지, CY2026Q4I ~ CY2025Q4I)
   static List<String> frames(LocalDate today) {
-    int year = today.getYear();
-    int quarter = (today.getMonthValue() - 1) / 3 + 1;
-    String current = String.format(Locale.ROOT, "CY%dQ%dI", year, quarter);
-    String previous = quarter == 1
-      ? String.format(Locale.ROOT, "CY%dQ4I", year - 1)
-      : String.format(Locale.ROOT, "CY%dQ%dI", year, quarter - 1);
-    return List.of(current, previous);
+    int current = today.getYear() * 4 + (today.getMonthValue() - 1) / 3;
+    List<String> frames = new ArrayList<>();
+    for (int back = 0; back < FRAME_COUNT; back++) {
+      int quarter = current - back;
+      frames.add(String.format(Locale.ROOT, "CY%dQ%dI", quarter / 4, quarter % 4 + 1));
+    }
+    return frames;
   }
 
   // 회사(CIK)마다 기준일이 가장 늦은 주식 수

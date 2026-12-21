@@ -13,6 +13,7 @@ import com.muscat.marketdata.datasource.common.MarketCapUpdater;
 import com.muscat.marketdata.datasource.sec.SecSharesClient;
 import com.muscat.marketdata.domain.entity.Asset;
 import com.muscat.marketdata.domain.repository.AssetRepository;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Instant;
@@ -34,7 +35,7 @@ class YahooMarketCapSourceTest {
   private final SecSharesClient sec = mock(SecSharesClient.class);
   private final AssetRepository assetRepository = mock(AssetRepository.class);
   private final YahooMarketCapSource source = new YahooMarketCapSource(sec, CLOCK);
-  private final MarketCapUpdater service = new MarketCapUpdater(source, assetRepository);
+  private final MarketCapUpdater service = new MarketCapUpdater(source, assetRepository, new SimpleMeterRegistry());
 
   private static Asset asset(String symbol, String close) {
     return Asset.builder().symbol(symbol).latestClose(close == null ? null : new BigDecimal(close)).build();
