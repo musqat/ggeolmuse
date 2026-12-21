@@ -97,7 +97,9 @@ infrastructure:
         memory: 704Mi
         cpu: 100m
 
+  # kafbat v1.5.1 의 spring-webflux CRITICAL 을 고친 판이 릴리스에 없어 꺼 둠(켤 때 아래 외부 진입 경로도 더함)
   kafkaUi:
+    enabled: false
     env:
       SERVER_SERVLET_CONTEXT_PATH: /kafka-ui
     resources:
@@ -319,10 +321,6 @@ ingress:
           backend:
             service: keycloak
             port: 8080
-        - path: /kafka-ui
-          backend:
-            service: kafka-ui
-            port: 8090
         - path: /
           backend:
             service: frontend-web

@@ -18,7 +18,8 @@ func svcAccount(id string) string {
 // 로그인 · 사용자 관리 · 호출자별 서비스 클라이언트를 나눈 realm
 var goodRealm = `{"clients":[
 {"clientId":"ggeolmuse-client","publicClient":false,"standardFlowEnabled":false,"directAccessGrantsEnabled":true,"serviceAccountsEnabled":false,"redirectUris":[],"webOrigins":[]},
-{"clientId":"ggeolmuse-user-admin","publicClient":false,"standardFlowEnabled":false,"implicitFlowEnabled":false,"directAccessGrantsEnabled":false,"serviceAccountsEnabled":true},
+{"clientId":"ggeolmuse-user-admin","publicClient":false,"standardFlowEnabled":false,"implicitFlowEnabled":false,"directAccessGrantsEnabled":false,"serviceAccountsEnabled":true,
+"defaultClientScopes":["roles","kc-admin-api"]},
 {"clientId":"ggeolmuse-frontend","publicClient":true,"standardFlowEnabled":true},
 ` + svcClient("ggeolmuse-service-trade") + `,` + svcClient("ggeolmuse-service-user") + `,` + svcClient("ggeolmuse-service-backtest") + `,` +
 	svcClient("ggeolmuse-service-chat") + `,` + svcClient("ggeolmuse-service-market") + `],
@@ -105,6 +106,15 @@ func TestRun(t *testing.T) {
 		{"로그인 클라이언트의 서비스 계정 사용자가 있으면 실패", goodManifest,
 			realm(`"users":[`, `"users":[{"username":"service-account-ggeolmuse-client","serviceAccountClientId":"ggeolmuse-client"},`),
 			1, "FAIL  realm.json · ggeolmuse-client 서비스 계정 사용자 없음"},
+		{"사용자 관리 클라이언트 기본 스코프에 관리 API 스코프가 있으면 통과", goodManifest, goodRealm, 0,
+			"ok    realm.json · ggeolmuse-user-admin 기본 스코프에 kc-admin-api"},
+		{"사용자 관리 클라이언트 기본 스코프에 관리 API 스코프가 빠지면 실패", goodManifest,
+			realm(`"defaultClientScopes":["roles","kc-admin-api"]`, `"defaultClientScopes":["roles"]`),
+			1, "FAIL  realm.json · ggeolmuse-user-admin 기본 스코프에 kc-admin-api"},
+		{"사용자 관리 클라이언트 기본 스코프를 안 적으면(realm 기본값) 실패", goodManifest,
+			realm(`,
+"defaultClientScopes":["roles","kc-admin-api"]`, ``),
+			1, "FAIL  realm.json · ggeolmuse-user-admin 기본 스코프에 kc-admin-api"},
 		{"사용자 관리 클라이언트에 클라이언트 관리 역할이 더해지면 실패", goodManifest,
 			realm(`"clientRoles":{"realm-management":["manage-users"]}`, `"clientRoles":{"realm-management":["manage-users","manage-clients"]}`),
 			1, "FAIL  realm.json · service-account-ggeolmuse-user-admin realm-management 역할 manage-clients"},

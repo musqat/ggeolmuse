@@ -97,6 +97,24 @@ updates:
     commit-message:
       prefix: chore(deps)
 
+  # 차트 · kind 의 서드파티 이미지 태그 · digest(우리 이미지는 릴리스가 올림), 주간 이미지 검사에 맞춘 주 단위
+  - package-ecosystem: docker
+    directories: [/infra/k8s/charts/ggeolmuse, /infra/k8s/kind]
+    schedule:
+      interval: weekly
+      day: monday
+      time: "09:00"
+      timezone: Asia/Seoul
+    groups:
+      chart-images:
+        update-types: [minor, patch]
+    ignore:
+      - dependency-name: "muscathan/*"
+      - dependency-name: "*"
+        update-types: [version-update:semver-major]
+    commit-message:
+      prefix: chore(deps)
+
   # 워크플로 · 저장소 안 액션의 커밋 고정
   - package-ecosystem: github-actions
     directories: [/, /.github/actions/install-trivy, /.github/actions/trivy-image-scan]
