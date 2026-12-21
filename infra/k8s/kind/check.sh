@@ -20,7 +20,7 @@ done
 
 echo "== NetworkPolicy(기본 거부, 업무 서비스 · Keycloak 은 정한 출처만)"
 probe() {
-  kubectl run "np-$1" --rm -i --restart=Never --quiet --image=curlimages/curl:8.11.1 --labels="$2" -- \
+  kubectl run "np-$1" --rm -i --restart=Never --quiet --image=curlimages/curl:8.24.0 --labels="$2" -- \
     curl -s -o /dev/null -w '%{http_code}' --max-time 3 "$3" 2>/dev/null | tr -dc '0-9'
 }
 user_url=http://user-service:8080/

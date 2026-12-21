@@ -142,7 +142,7 @@ infrastructure:
 
   keycloak:
     enabled: true
-    image: quay.io/keycloak/keycloak:26.8.1@sha256:3f3c5f8e03c614774b4bd9173b88391fefa4153bfc010d8012d59ad825377332
+    image: quay.io/keycloak/keycloak:26.8.4@sha256:787cf57bff6f1b363a17e15bb87e08b9807159c67c22dc643cf794b740157504
     port: 8080
     replicas: 1
     # 설정 · 값 변경은 늘리지 않고 한 대씩 교체, Keycloak 버전을 올리는 PR 은 type: Recreate 로(DB 마이그레이션이 옛 파드와 겹치지 않게)
@@ -277,7 +277,7 @@ infrastructure:
 
   kafkaUi:
     enabled: true
-    image: provectuslabs/kafka-ui:v0.7.2@sha256:8f2ff02d64b0a7a2b71b6b3b3148b85f66d00ec20ad40c30bdcd415d46d31818
+    image: kafbat/kafka-ui:v1.5.1@sha256:c0585fdfed6a9b8adedc3b0965113d4a84f292d61e58a2c7dcc603394defb7d1
     replicas: 1
     port: 8080
     # 토픽 · 메시지 바꾸기 막음(DLT 메시지를 원래 토픽에 다시 넣을 때만 false)
@@ -290,7 +290,6 @@ infrastructure:
     env:
       clustersName: ggeolmuse
       bootstrapServers: kafka:9092
-      zookeeper: zookeeper:2181
     service:
       type: ClusterIP
       port: 8090
@@ -691,7 +690,7 @@ morningCheck:
   schedule: "20 7 * * 1-5"
   timeZone: Asia/Seoul
   startingDeadlineSeconds: 1800
-  image: curlimages/curl:8.11.1@sha256:c1fe1679c34d9784c1b0d1e5f62ac0a79fca01fb6377cdd33e90473c6f9f9a69
+  image: curlimages/curl:8.24.0@sha256:7e4453d5b75226300a567e6b7b865d8c0da503d1550bbf5cd57849d69c8d9d4c
   prometheusUrl: http://prometheus-kube-prometheus-prometheus.monitoring.svc.cluster.local:9090
   alertmanagerUrl: http://prometheus-kube-prometheus-alertmanager.monitoring.svc.cluster.local:9093
   sitePath: /api/market/price/AAPL
@@ -725,7 +724,7 @@ dbBackup:
   extraDatabaseNames:
     - keycloak
   images:
-    dump: postgres:15.20-alpine@sha256:71280c83ff4f237f613c69f706729310e1ab65f70f6c06824bc53ba6b7480875
+    dump: postgres:15.20-alpine@sha256:9b8a3e9df409af98166c2faa940273f65a7a09fe4d5639c12027106aaaf3f8c1
     upload: amazon/aws-cli:2.36.40@sha256:b6aeb95d19d7f5a8cae4eb814cb16739b6b2a4f2f46f427ada6a8c9a20d9881d
   resources:
     dump:
