@@ -47,7 +47,7 @@ spec:
                 sizeLimit: 1Mi
           initContainers:
             - name: dump
-              image: {{ $b.images.dump }}
+              image: {{ $b.images.dump.image }}
               imagePullPolicy: {{ .Values.global.imagePullPolicy }}
               env:
                 - name: DB_SECRET_KEYS
@@ -115,7 +115,7 @@ spec:
           {{- end }}
           containers:
             - name: upload
-              image: {{ $b.images.upload }}
+              image: {{ $b.images.upload.image }}
               imagePullPolicy: {{ .Values.global.imagePullPolicy }}
               env:
                 - name: AWS_REGION

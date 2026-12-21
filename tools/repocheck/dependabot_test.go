@@ -1,6 +1,7 @@
 package repocheck
 
 import (
+	"regexp"
 	"strings"
 	"testing"
 )
@@ -33,4 +34,27 @@ func TestDependabotBumpsOpenTelemetryTogether(t *testing.T) {
 func TestDependabotKeepsBuildImageJDK(t *testing.T) {
 	mustContain(t, "dependabot.yml docker", ecosystem(t, "docker"),
 		"- dependency-name: maven\n        update-types: [version-update:semver-patch]")
+}
+
+// 차트 · kind 의 서드파티 이미지도 Dependabot 이 올림(우리 이미지는 릴리스가 올림)
+func TestDependabotBumpsChartImages(t *testing.T) {
+	config := readRepoFile(t, ".github/dependabot.yml")
+	mustContain(t, "dependabot.yml", config,
+		"- package-ecosystem: docker\n    directories: [/infra/k8s/charts/ggeolmuse, /infra/k8s/kind]",
+		`- dependency-name: "muscathan/*"`)
+}
+
+// Dependabot 이 읽는 image 키에만 고정 이미지(이름:태그@digest)
+func TestChartPinsImagesUnderImageKey(t *testing.T) {
+	pinned := regexp.MustCompile(`^\s*(-\s+)?([A-Za-z]+): \S+:\S+@sha256:`)
+	for _, path := range []string{
+		"infra/k8s/charts/ggeolmuse/values.yaml",
+		"infra/k8s/charts/ggeolmuse/values-prod.yaml",
+	} {
+		for i, line := range strings.Split(readRepoFile(t, path), "\n") {
+			if m := pinned.FindStringSubmatch(line); m != nil && m[2] != "image" {
+				t.Errorf("%s:%d 의 고정 이미지가 image 키 아님: %s", path, i+1, strings.TrimSpace(line))
+			}
+		}
+	}
 }
