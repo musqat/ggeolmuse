@@ -8,6 +8,7 @@ import CandleRefreshSection from './CandleRefreshSection'
 vi.mock('@services/adminApi', () => ({
   marketAdminApi: {
     findUnadjustedSymbols: vi.fn(), findLastRefreshAll: vi.fn(), startUnadjustedScan: vi.fn(),
+    findCandleGaps: vi.fn(), startCandleGapScan: vi.fn(),
     refreshCandles: vi.fn(), refreshAllCandles: vi.fn(),
   },
 }))
@@ -23,12 +24,44 @@ const dateInput = () => document.querySelector('input[type="date"]') as HTMLInpu
 beforeEach(() => {
   vi.clearAllMocks()
   vi.mocked(marketAdminApi.findUnadjustedSymbols).mockResolvedValue(IDLE)
+  vi.mocked(marketAdminApi.findCandleGaps).mockResolvedValue(IDLE)
   vi.mocked(marketAdminApi.findLastRefreshAll).mockResolvedValue({ lastRunAt: null, published: 0 })
   vi.spyOn(notify, 'confirm').mockResolvedValue(true)
 })
 afterEach(() => {
   vi.useRealTimers()
   vi.restoreAllMocks()
+})
+
+describe('CandleRefreshSection kind="gap"', () => {
+  it('빈 구간 칸은 제목 · 2년 전 시작일로 빈 구간 탐색을 부르고 전체 다시 받기는 없다', async () => {
+    const user = userEvent.setup()
+    vi.mocked(marketAdminApi.startCandleGapScan).mockResolvedValue({ ...IDLE, running: true })
+    render(<CandleRefreshSection kind="gap" />)
+    await act(async () => {})
+
+    expect(screen.getByRole('heading', { name: '일봉 빈 구간 종목 정비' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: '전체 다시 받기' })).toBeNull()
+    const twoYearsAgo = new Date()
+    twoYearsAgo.setFullYear(twoYearsAgo.getFullYear() - 2)
+    expect(dateInput().value.slice(0, 4)).toBe(String(twoYearsAgo.getFullYear()))
+
+    await user.click(screen.getByRole('button', { name: '찾기' }))
+    expect(marketAdminApi.findCandleGaps).toHaveBeenCalled()
+    expect(marketAdminApi.startCandleGapScan).toHaveBeenCalledWith(dateInput().value)
+    expect(marketAdminApi.startUnadjustedScan).not.toHaveBeenCalled()
+  })
+
+  it('찾은 빈 구간 종목은 1970-01-01 부터 다시 받는다', async () => {
+    const user = userEvent.setup()
+    vi.mocked(marketAdminApi.findCandleGaps).mockResolvedValue(FINISHED)
+    vi.mocked(marketAdminApi.refreshCandles).mockResolvedValue({ requested: 2, published: 2, notFound: [], from: '1970-01-01', to: '2026-12-22' })
+    render(<CandleRefreshSection kind="gap" />)
+
+    await user.click(await screen.findByRole('button', { name: '2개 다시 받기' }))
+
+    expect(marketAdminApi.refreshCandles).toHaveBeenCalledWith(['AAA', 'BBB'], '1970-01-01')
+  })
 })
 
 describe('CandleRefreshSection', () => {

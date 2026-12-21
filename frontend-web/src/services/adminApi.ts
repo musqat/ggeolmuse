@@ -155,6 +155,18 @@ export const marketAdminApi = {
     return data;
   },
 
+  // 일봉이 20일 넘게 빈 종목 탐색 시작만(전 종목 일봉을 훑어 게이트웨이 30초 제한을 넘음)
+  startCandleGapScan: async (from: string): Promise<UnadjustedResponse> => {
+    const { data } = await api.post<UnadjustedResponse>('/admin/market/candles/gaps/scan', null, { params: { from } });
+    return data;
+  },
+
+  // 마지막 빈 구간 탐색 결과(running 이 true 면 도는 중)
+  findCandleGaps: async (): Promise<UnadjustedResponse> => {
+    const { data } = await api.get<UnadjustedResponse>('/admin/market/candles/gaps');
+    return data;
+  },
+
   // 지정 종목만 다시 받기(수집은 백그라운드)
   refreshCandles: async (symbols: string[], from: string): Promise<RefreshResponse> => {
     const { data } = await api.post<RefreshResponse>("/admin/market/candles/refresh", {
