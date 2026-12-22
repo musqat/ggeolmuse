@@ -34,5 +34,5 @@ jobs:
           KOREAEXIM_API_KEY: ${{ secrets.KOREAEXIM_API_KEY }}
           SKIP: ${{ github.event_name == 'pull_request' && '-skip-missing' || '' }}
         run: |
-          check() { go run ./cmd/source-check $SKIP | tee -a "$GITHUB_STEP_SUMMARY"; }
+          check() { go run ./cmd/source-check ${SKIP:+"$SKIP"} | tee -a "$GITHUB_STEP_SUMMARY"; }
           check || { sleep 60; check; }
