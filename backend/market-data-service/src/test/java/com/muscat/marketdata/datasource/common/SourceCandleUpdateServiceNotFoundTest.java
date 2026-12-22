@@ -8,9 +8,11 @@ import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 
+import com.muscat.marketdata.common.enums.InactiveReason;
 import com.muscat.marketdata.datasource.common.MarketDataProvider.CandleSource;
 import com.muscat.marketdata.datasource.common.MarketDataProvider.DividendSource;
 import com.muscat.marketdata.domain.entity.Asset;
+import com.muscat.marketdata.domain.entity.Candle;
 import com.muscat.marketdata.domain.port.AssetEventPort;
 import com.muscat.marketdata.domain.repository.AssetRepository;
 import com.muscat.marketdata.domain.repository.CandleRepository;
@@ -35,7 +37,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.test.util.ReflectionTestUtils;
 
-// 공급원에 종목이 없을 때(야후 404) 오래 멈춘 활성 종목만 상장폐지로 내림
+// 공급원에 종목이 없을 때(야후 404) 오래 멈춘 활성 종목만 일봉 끊김으로 내리고 최근 일봉이 다시 오면 되살림
 @ExtendWith(MockitoExtension.class)
 @DisplayName("캔들 저장 - 공급원에 종목 없음")
 class SourceCandleUpdateServiceNotFoundTest {
@@ -76,7 +78,7 @@ class SourceCandleUpdateServiceNotFoundTest {
   }
 
   @Test
-  @DisplayName("마지막 일봉이 30일보다 오래됐으면 오늘 날짜로 상장폐지하고 0건을 돌려준다")
+  @DisplayName("마지막 일봉이 30일보다 오래됐으면 오늘 날짜 · 일봉 끊김 사유로 내리고 0건을 돌려준다")
   void 오래_멈춤_내림() {
     Asset asset = stored(LocalDate.of(2026, 11, 17));
 
@@ -85,12 +87,13 @@ class SourceCandleUpdateServiceNotFoundTest {
     assertThat(saved).isZero();
     assertThat(asset.getActive()).isFalse();
     assertThat(asset.getDelistedDate()).isEqualTo(TODAY);
+    assertThat(asset.getInactiveReason()).isEqualTo(InactiveReason.NO_CANDLES);
     verify(assetRepository).save(asset);
     verify(candleService).evictDividendYieldOrder();
   }
 
   @Test
-  @DisplayName("공급원이 일봉을 비워 줘도 마지막 일봉이 30일보다 오래됐으면 상장폐지한다")
+  @DisplayName("공급원이 일봉을 비워 줘도 마지막 일봉이 30일보다 오래됐으면 일봉 끊김 사유로 내린다")
   void 빈_일봉_오래_멈춤_내림() {
     willReturn(List.of()).given(candleSource).fetchDailyAdjusted(SYMBOL, FROM, TODAY);
     Asset asset = stored(LocalDate.of(2026, 11, 17));
@@ -99,6 +102,7 @@ class SourceCandleUpdateServiceNotFoundTest {
 
     assertThat(asset.getActive()).isFalse();
     assertThat(asset.getDelistedDate()).isEqualTo(TODAY);
+    assertThat(asset.getInactiveReason()).isEqualTo(InactiveReason.NO_CANDLES);
     verify(assetRepository).save(asset);
   }
 
@@ -134,5 +138,56 @@ class SourceCandleUpdateServiceNotFoundTest {
 
     assertThat(asset.getDelistedDate()).isEqualTo(LocalDate.of(2026, 11, 1));
     verify(assetRepository, never()).save(any());
+  }
+
+  private static Candle candle(LocalDate date) {
+    return Candle.builder().symbol(SYMBOL).date(date).currency("USD")
+      .open(BigDecimal.TEN).high(BigDecimal.TEN).low(BigDecimal.TEN).close(BigDecimal.TEN).adjustedClose(BigDecimal.TEN)
+      .volume(1000L).dividendAmount(BigDecimal.ZERO).splitCoefficient(BigDecimal.ONE).build();
+  }
+
+  @Test
+  @DisplayName("일봉 끊김으로 내린 종목은 30일 안의 일봉이 다시 들어오면 되살린다")
+  void 일봉_다시_들어옴_되살림() {
+    LocalDate fresh = LocalDate.of(2026, 11, 18);
+    willReturn(List.of(candle(fresh))).given(candleSource).fetchDailyAdjusted(SYMBOL, FROM, TODAY);
+    Asset asset = stored(LocalDate.of(2026, 10, 1));
+    asset.delistForNoCandles(LocalDate.of(2026, 11, 1));
+
+    assertThat(service.saveCandles(SYMBOL, FROM, TODAY)).isEqualTo(1);
+
+    assertThat(asset.getActive()).isTrue();
+    assertThat(asset.getDelistedDate()).isNull();
+    assertThat(asset.getInactiveReason()).isNull();
+    assertThat(asset.getLatestDate()).isEqualTo(fresh);
+    verify(assetRepository).save(asset);
+    verify(candleService).evictDividendYieldOrder();
+  }
+
+  @Test
+  @DisplayName("일봉 끊김으로 내린 종목에 30일보다 오래된 일봉만 들어오면 그대로 둔다")
+  void 오래된_일봉만_들어옴_유지() {
+    willReturn(List.of(candle(LocalDate.of(2026, 11, 17)))).given(candleSource).fetchDailyAdjusted(SYMBOL, FROM, TODAY);
+    Asset asset = stored(LocalDate.of(2026, 10, 1));
+    asset.delistForNoCandles(LocalDate.of(2026, 11, 1));
+
+    assertThat(service.saveCandles(SYMBOL, FROM, TODAY)).isEqualTo(1);
+
+    assertThat(asset.getActive()).isFalse();
+    assertThat(asset.getInactiveReason()).isEqualTo(InactiveReason.NO_CANDLES);
+    verify(candleService, never()).evictDividendYieldOrder();
+  }
+
+  @Test
+  @DisplayName("관리자가 지운 종목은 최근 일봉이 들어와도 되살리지 않는다")
+  void 관리자_삭제_유지() {
+    willReturn(List.of(candle(TODAY))).given(candleSource).fetchDailyAdjusted(SYMBOL, FROM, TODAY);
+    Asset asset = stored(LocalDate.of(2026, 10, 1));
+    asset.deleteByAdmin(LocalDate.of(2026, 11, 1));
+
+    assertThat(service.saveCandles(SYMBOL, FROM, TODAY)).isEqualTo(1);
+
+    assertThat(asset.getActive()).isFalse();
+    assertThat(asset.getInactiveReason()).isEqualTo(InactiveReason.ADMIN_DELETED);
   }
 }

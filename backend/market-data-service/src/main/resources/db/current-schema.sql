@@ -24,7 +24,7 @@ CREATE TABLE asset (
     full_history_through DATE,
     -- 상장 목록이 준 이름(V12, 손으로 고친 이름과 구분)
     source_name   VARCHAR(256),
-    -- 비활성 까닭(V22, 상장폐지 · 관리자 삭제 · 이름 규칙 · 거래량 규칙)
+    -- 비활성 까닭(V22, 상장폐지 · 일봉 끊김 · 관리자 삭제 · 이름 규칙 · 거래량 규칙)
     inactive_reason VARCHAR(16)
 );
 

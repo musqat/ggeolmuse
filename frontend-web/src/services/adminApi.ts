@@ -17,7 +17,7 @@ export interface Asset {
   inactiveReason?: InactiveReason | null;
 }
 
-export type InactiveReason = 'DELISTED' | 'ADMIN_DELETED' | 'NAME_RULE' | 'LOW_VOLUME';
+export type InactiveReason = 'DELISTED' | 'NO_CANDLES' | 'ADMIN_DELETED' | 'NAME_RULE' | 'LOW_VOLUME';
 
 interface BulkDeleteResponse {
   requested: number;

@@ -79,6 +79,13 @@ public class Asset {
     this.inactiveReason = InactiveReason.ADMIN_DELETED;
   }
 
+  // 공급원 일봉이 끊겨 내림(상장폐지 탭에 남기되 08:00 되살리기 대상에서 빠짐)
+  public void delistForNoCandles(LocalDate date) {
+    this.active = false;
+    this.delistedDate = date;
+    this.inactiveReason = InactiveReason.NO_CANDLES;
+  }
+
   // 이름 규칙 · 거래량 기준 등으로 비활성(폐지일은 그대로)
   public void deactivate(InactiveReason reason) {
     this.active = false;
