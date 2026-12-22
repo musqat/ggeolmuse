@@ -39,6 +39,14 @@ export const pickMetrics = (result: Pick<StrategyResponse, 'metricsKrw' | 'metri
   };
 };
 
+export const NO_DAILY_METRICS = '산 날이나 일별 시세가 없어 내지 않음';
+
+// 연평균 수익률이 빈 이유(나눠 사는 결과는 첫 매수부터 1년)
+export const emptyCagrReason = (metrics: PerformanceMetrics | null | undefined, timeWeighted?: boolean) => {
+  if (!hasValue(metrics?.mdd)) return NO_DAILY_METRICS;
+  return timeWeighted ? '첫 매수부터 1년 미만이면 내지 않음' : '1년 미만이면 내지 않음';
+};
+
 export const percentOrDash = (value: number | null | undefined) => (hasValue(value) ? formatPercent(value) : NO_VALUE);
 export const ratioOrDash = (value: number | null | undefined) => (hasValue(value) ? value.toFixed(2) : NO_VALUE);
 

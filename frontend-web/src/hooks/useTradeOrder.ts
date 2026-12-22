@@ -1,5 +1,5 @@
-import { useRef, useState } from 'react';
-import { useQueryClient } from '@tanstack/react-query';
+import { useRef } from 'react';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { tradeApi } from '../services/api';
 import { invalidateAfterTrade, refreshAfterSettlement } from '../services/queryKeys';
 import { calculateExecutionPrice, toBackendPriceType, validatePriceRange, type OHLCData, type PriceType } from '../utils/priceUtils';
@@ -11,6 +11,12 @@ import { cancelReasonLabel } from '../utils/tradeStatus';
 import { followPendingTrade } from '../utils/pendingTrade';
 import { notify } from '@/components/common/notify';
 
+
+interface TradeOrderRequest {
+  orderType: 'buy' | 'sell';
+  order: Parameters<typeof tradeApi.buy>[0];
+  key: string;
+}
 
 interface TradeOrderInput {
   accountId: number | null;
@@ -37,21 +43,30 @@ export const useTradeOrder = ({
 }: TradeOrderInput) => {
   const queryClient = useQueryClient();
   const executionPrice = calculateExecutionPrice(priceType, ohlc, Number(limitPrice));
-  const [submitting, setSubmitting] = useState(false);
   const inFlight = useRef(false);
   // 주문의 중복 요청 키(실패한 주문을 그대로 다시 보내면 같은 키)
   const keys = useRef(createIdempotencyKeys()).current;
 
-  // 주문 요청이 끝날 때까지 다시 보내지 않음
+  const { mutateAsync, isPending } = useMutation({
+    // 연결이 끊기면 쌓아 두지 않고 바로 실패
+    networkMode: 'always',
+    mutationFn: async ({ orderType: side, order, key }: TradeOrderRequest) =>
+      (side === 'buy' ? await tradeApi.buy(order, key) : await tradeApi.sell(order, key)).data,
+    onSuccess: () => {
+      keys.reset();
+      // 잔고와 보유가 바뀌어 매수 · 매도 가능 수량 · 거래 내역 · 보유 · 계좌 잔액과 총자산을 다시 받음
+      invalidateAfterTrade(queryClient);
+    },
+  });
+
+  // 주문 요청이 끝날 때까지 다시 보내지 않음(같은 화면 그리기 안의 두 번째 누름도 막음)
   const submit = async (): Promise<boolean> => {
     if (inFlight.current) return false;
     inFlight.current = true;
-    setSubmitting(true);
     try {
       return await place();
     } finally {
       inFlight.current = false;
-      setSubmitting(false);
     }
   };
 
@@ -76,12 +91,7 @@ export const useTradeOrder = ({
       };
 
       const key = keys.keyFor({ orderType, ...order });
-      const { data: trade } = orderType === 'buy'
-        ? await tradeApi.buy(order, key)
-        : await tradeApi.sell(order, key);
-      keys.reset();
-      // 잔고와 보유가 바뀌어 매수 · 매도 가능 수량 · 거래 내역 · 보유 · 계좌 잔액과 총자산을 다시 받음
-      invalidateAfterTrade(queryClient);
+      const trade = await mutateAsync({ orderType, order, key });
       // 같은 키로 다시 받은 체결이 그새 잔액 반영 실패로 취소된 경우
       if (trade.status === 'CANCELLED') {
         notify.error(`주문 실패: 체결이 취소되었습니다(${cancelReasonLabel(trade.cancelReason)})`);
@@ -109,5 +119,5 @@ export const useTradeOrder = ({
   // 기준가를 셀 거래일 일봉(지정가는 입력 가격)이 있는지(없으면 $0 으로 주문 확인을 띄우지 않게)
   const priced = executionPrice > 0;
 
-  return { executionPrice, priced, submit, submitting };
+  return { executionPrice, priced, submit, submitting: isPending };
 };

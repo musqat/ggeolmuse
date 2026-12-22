@@ -1,5 +1,5 @@
-import { useRef, useState } from 'react';
-import { useQueryClient } from '@tanstack/react-query';
+import { useRef } from 'react';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { accountsApi } from '../services/api';
 import { getApiErrorMessage } from '../utils/apiError';
 import { createIdempotencyKeys } from '../utils/idempotencyKey';
@@ -27,6 +27,13 @@ interface DeleteAccountParams {
   accountId: number;
 }
 
+interface AccountChange {
+  // 실패 알림 앞말
+  label: string;
+  successMessage: string;
+  call: () => Promise<unknown>;
+}
+
 interface UseAccountOperationsReturn {
   createAccount: (params: CreateAccountParams) => Promise<void>;
   depositKrw: (params: DepositKrwParams) => Promise<void>;
@@ -39,16 +46,16 @@ interface UseAccountOperationsReturn {
 export const useAccountOperations = (
   onSuccess?: () => Promise<void>
 ): UseAccountOperationsReturn => {
-  const [loading, setLoading] = useState(false);
   const queryClient = useQueryClient();
   // 입금 · 환전의 중복 요청 키(실패한 요청을 그대로 다시 보내면 같은 키)
   const keys = useRef(createIdempotencyKeys()).current;
 
-  // 로딩 → API → 다시 불러오기 → 성공 알림, 실패면 '{label}에 실패했습니다: …' 알림 뒤 예외를 다시 냄
-  const run = async (label: string, successMessage: string, call: () => Promise<unknown>) => {
-    try {
-      setLoading(true);
-      await call();
+  // API → 다시 불러오기 → 성공 알림, 실패면 '{label}에 실패했습니다: …' 알림
+  const { mutateAsync, isPending } = useMutation({
+    // 연결이 끊기면 쌓아 두지 않고 바로 실패
+    networkMode: 'always',
+    mutationFn: ({ call }: AccountChange) => call(),
+    onSuccess: async (_data, { successMessage }) => {
       // 계좌별 잔액 · 주문 가능 수량 · 통계(환전 기록) 캐시(계좌 목록은 onSuccess 가 다시 불러옴)
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ['account', 'balance'] }),
@@ -61,12 +68,15 @@ export const useAccountOperations = (
       }
 
       notify.success(successMessage);
-    } catch (err: unknown) {
+    },
+    onError: (err, { label }) => {
       notify.error(`${label}에 실패했습니다: ` + getApiErrorMessage(err, '알 수 없는 오류'));
-      throw err;
-    } finally {
-      setLoading(false);
-    }
+    },
+  });
+
+  // 실패하면 예외를 그대로 냄
+  const run = async (label: string, successMessage: string, call: () => Promise<unknown>) => {
+    await mutateAsync({ label, successMessage, call });
   };
 
   const createAccount = async ({ accountName, commissionRate, slippageRate }: CreateAccountParams) => {
@@ -138,6 +148,6 @@ export const useAccountOperations = (
     depositKrw,
     exchangeCurrency,
     deleteAccount,
-    loading
+    loading: isPending
   };
 };
