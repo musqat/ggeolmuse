@@ -81,16 +81,16 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - uses: azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e # v5
-      # 운영 렌더의 모든 이미지와 실패 기준(서비스 이미지는 HIGH 부터, 가져다 쓰는 이미지는 CRITICAL 만)
-      # accepted 는 판정을 빼고 Security 탭에만 올릴 이미지(Kafka 4.4.0 은 brotli-libs CVE-2026-111497 을 고친 이미지가 아직 없음)
+      # 운영 렌더의 모든 이미지와 실패 기준(서비스 이미지는 HIGH 부터, 가져다 쓰는 이미지와 그 패치판은 CRITICAL 만)
+      # accepted 는 판정을 빼고 Security 탭에만 올릴 이미지(지금은 없음)
       - name: 이미지 목록
         id: list
         shell: bash
         run: |
           images=$(helm template ggeolmuse infra/k8s/charts/ggeolmuse -f infra/k8s/charts/ggeolmuse/values-prod.yaml \
             | grep -oE 'image: "?[^" ]+' | sed -E 's/image: "?//' | sort -u \
-            | jq -R '{image: ., fail: (if startswith("muscathan/") then "CRITICAL,HIGH" else "CRITICAL" end),
-                accepted: startswith("apache/kafka:4.4.0@")}' | jq -sc .)
+            | jq -R '{image: ., fail: (if startswith("muscathan/") and (startswith("muscathan/patched-")|not) then "CRITICAL,HIGH" else "CRITICAL" end),
+                accepted: false}' | jq -sc .)
           echo "images=$images" >> "$GITHUB_OUTPUT"
 
   # 서비스 이미지는 고친 버전이 나온 CRITICAL · HIGH, 가져다 쓰는 이미지는 CRITICAL 이 생기면 실패(실패 메일 · Security 탭)

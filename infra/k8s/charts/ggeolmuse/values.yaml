@@ -120,7 +120,7 @@ cloudflared:
 infrastructure:
   redis:
     enabled: true
-    image: redis:7.4.12-alpine@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe
+    image: muscathan/patched-redis:7.4.12-alpine@sha256:c13815749e92c2e6aebff2afb4ed6e87801e6390236536b812920621fc9f43b3
     port: 6379
     # 이 크기를 넘으면 만료 시간이 있는 키(캐시)부터 오래 안 쓴 것을 지움
     maxmemory: 256mb
@@ -171,7 +171,7 @@ infrastructure:
 
   kafka:
     enabled: true
-    image: apache/kafka:4.4.0@sha256:833b867a9585a141da455dc2b57431c65cbccb27f11c91f694444cca9f777e0f
+    image: muscathan/patched-kafka:4.4.0@sha256:6f7cb771a54c040473c4b4280986cdbb8dbccd49ddd1c1373aa1d99807b21486
     replicas: 1
     ports:
       internal: 9092
@@ -675,7 +675,7 @@ morningCheck:
   schedule: "20 7 * * 1-5"
   timeZone: Asia/Seoul
   startingDeadlineSeconds: 1800
-  image: curlimages/curl:8.24.0@sha256:7e4453d5b75226300a567e6b7b865d8c0da503d1550bbf5cd57849d69c8d9d4c
+  image: muscathan/patched-curl:8.24.0@sha256:5d3520a91fa9cfbf60afffd10f9946bdc84c25e93ad8de5edfbff67b48472f05
   prometheusUrl: http://prometheus-kube-prometheus-prometheus.monitoring.svc.cluster.local:9090
   alertmanagerUrl: http://prometheus-kube-prometheus-alertmanager.monitoring.svc.cluster.local:9093
   sitePath: /api/market/price/AAPL
@@ -710,7 +710,7 @@ dbBackup:
     - keycloak
   images:
     dump:
-      image: postgres:15.20-alpine@sha256:9b8a3e9df409af98166c2faa940273f65a7a09fe4d5639c12027106aaaf3f8c1
+      image: muscathan/patched-postgres:15.20-alpine@sha256:2934473d41a4a83b3984e8b58d88a15891e396b7973712090065524b93acd6b3
     upload:
       image: amazon/aws-cli:2.44.6@sha256:e07188145126632ca45119edb68b75d58d1892d208eb5700b3ac669c1f0b5991
   resources:

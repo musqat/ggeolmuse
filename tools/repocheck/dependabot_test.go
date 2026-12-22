@@ -40,8 +40,11 @@ func TestDependabotKeepsBuildImageJDK(t *testing.T) {
 func TestDependabotBumpsChartImages(t *testing.T) {
 	config := readRepoFile(t, ".github/dependabot.yml")
 	mustContain(t, "dependabot.yml", config,
-		"- package-ecosystem: docker\n    directories: [/infra/k8s/charts/ggeolmuse, /infra/k8s/kind]",
-		`- dependency-name: "muscathan/*"`)
+		"- package-ecosystem: docker\n    directories: [/infra/k8s/charts/ggeolmuse, /infra/k8s/kind, \"/infra/images/*\"]",
+		`- dependency-name: "muscathan/*-service"`)
+	if strings.Contains(config, `- dependency-name: "muscathan/*"`) {
+		t.Error("dependabot.yml 이 패치 이미지(muscathan/patched-*)도 뺌")
+	}
 }
 
 // Dependabot 이 읽는 image 키에만 고정 이미지(이름:태그@digest)
