@@ -65,25 +65,10 @@ infrastructure:
   postgres:
     enabled: false
 
-  zookeeper:
-    storage:
-      data: 5Gi
-      log: 5Gi
-      storageClassName: gp3
-    resources:
-      limits:
-        memory: 384Mi
-        cpu: 300m
-      requests:
-        memory: 192Mi
-        cpu: 50m
-
   kafka:
     env:
       logRetentionHours: 120
       logSegmentBytes: "536870912"
-      # EBS(ext4) 볼륨 맨 위 lost+found 를 파티션으로 읽지 않는 볼륨 안 하위 폴더
-      logDirs: /var/lib/kafka/data/logs
     sasl:
       enabled: true
     storage:

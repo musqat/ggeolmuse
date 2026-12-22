@@ -55,6 +55,14 @@ app.kubernetes.io/instance: {{ .Release.Name }}
 {{- join " " $keys -}}
 {{- end -}}
 
+{{/* Kafka 계정 "이름:비밀번호 키" 목록(저장소 포맷과 토픽 작업이 같이 씀) */}}
+{{- define "ggeolmuse.kafkaUsers" -}}
+{{- $s := .Values.infrastructure.kafka.sasl -}}
+{{- $users := list (printf "admin:%s" $s.adminPasswordKey) (printf "monitor:%s" $s.monitorPasswordKey) -}}
+{{- range $name, $a := $s.accounts }}{{ $users = append $users (printf "%s:%s" $name $a.passwordKey) }}{{ end -}}
+{{- join " " $users -}}
+{{- end -}}
+
 {{/* 서비스 사이 호출의 호출자별 클라이언트 secret 키(realm 템플릿의 ${...} 자리) */}}
 {{- define "ggeolmuse.serviceClientSecretKeys" -}}
 KEYCLOAK_SERVICE_CLIENT_SECRET_TRADE KEYCLOAK_SERVICE_CLIENT_SECRET_USER KEYCLOAK_SERVICE_CLIENT_SECRET_BACKTEST KEYCLOAK_SERVICE_CLIENT_SECRET_CHAT KEYCLOAK_SERVICE_CLIENT_SECRET_MARKET
@@ -255,25 +263,6 @@ seccompProfile:
 {{- end }}
 
 {{- define "ggeolmuse.tmpVolume" -}}
-- name: tmp
-  emptyDir: {}
-{{- end }}
-
-{{/* Confluent 이미지(kafka · zookeeper)가 기동 때 쓰는 곳(설정 파일 · GC 로그 · 임시, 읽기 전용 루트와 짝) */}}
-{{- define "ggeolmuse.confluentWritableMounts" -}}
-- name: etc-kafka
-  mountPath: /etc/kafka
-- name: var-log-kafka
-  mountPath: /var/log/kafka
-- name: tmp
-  mountPath: /tmp
-{{- end }}
-
-{{- define "ggeolmuse.confluentWritableVolumes" -}}
-- name: etc-kafka
-  emptyDir: {}
-- name: var-log-kafka
-  emptyDir: {}
 - name: tmp
   emptyDir: {}
 {{- end }}

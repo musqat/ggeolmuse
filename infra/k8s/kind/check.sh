@@ -70,11 +70,11 @@ spec:
           conf monitor KAFKA_PASSWORD_MONITOR
           bs="--bootstrap-server kafka:9092"
           denied() { grep -q 'TopicAuthorizationException\|Not authorized to access topics' && echo "\$1 denied" || echo "\$1 allowed"; }
-          timeout 60 kafka-topics \$bs --command-config /tmp/admin.properties --list >/dev/null 2>&1 && echo "admin ok" || echo "admin failed"
-          timeout 30 kafka-topics \$bs --list >/dev/null 2>&1 && echo "anonymous allowed" || echo "anonymous denied"
-          echo check | timeout 60 kafka-console-producer \$bs --producer.config /tmp/backtest-service.properties \
+          timeout 60 /opt/kafka/bin/kafka-topics.sh \$bs --command-config /tmp/admin.properties --list >/dev/null 2>&1 && echo "admin ok" || echo "admin failed"
+          timeout 30 /opt/kafka/bin/kafka-topics.sh \$bs --list >/dev/null 2>&1 && echo "anonymous allowed" || echo "anonymous denied"
+          echo check | timeout 60 /opt/kafka/bin/kafka-console-producer.sh \$bs --command-config /tmp/backtest-service.properties \
             --topic trading.trade.completed 2>&1 | denied write
-          timeout 60 kafka-console-consumer \$bs --consumer.config /tmp/monitor.properties \
+          timeout 60 /opt/kafka/bin/kafka-console-consumer.sh \$bs --command-config /tmp/monitor.properties \
             --topic user.email.send --partition 0 --offset earliest --timeout-ms 10000 2>&1 | denied read
   volumes:
     - name: passwords
@@ -116,6 +116,6 @@ errors="$(grep -c . "$log")"
 [ "$errors" -eq 0 ] && ok "비우는 동안 / 실패 0" || bad "비우는 동안 / 실패 $errors($(tr '\n' ' ' < "$log"))"
 rm -f "$log"
 kubectl uncordon "$worker" >/dev/null
-echo "($worker 다시 받음. 노드 디스크 볼륨을 쓰는 Kafka · Zookeeper 는 그 노드로 돌아와야 뜸)"
+echo "($worker 다시 받음. 노드 디스크 볼륨을 쓰는 Kafka 는 그 노드로 돌아와야 뜸)"
 
 exit "$fail"
