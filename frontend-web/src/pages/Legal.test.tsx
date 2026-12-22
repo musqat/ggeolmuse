@@ -19,4 +19,11 @@ describe('약관 · 처리방침', () => {
     expect(screen.getByText(/7일/)).toBeInTheDocument()
     expect(screen.getByText(/서울 리전/)).toBeInTheDocument()
   })
+
+  it('처리방침은 AI 대화의 보관 기간과 외부 모델 전송을 적는다', () => {
+    render(<Privacy />)
+
+    expect(screen.getByText(/AI 대화는 서버에서 5시간 뒤 지워지고/)).toBeInTheDocument()
+    expect(screen.getByText(/미국 OpenAI 로 보내고/)).toHaveTextContent('가입 정보와 계좌 기록은 보내지 않지만')
+  })
 })

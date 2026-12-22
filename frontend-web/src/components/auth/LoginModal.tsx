@@ -7,6 +7,7 @@ import {
   AuthTextField,
   FormError,
   GoogleButton,
+  LegalLinks,
   OrDivider,
   PasswordField,
   SubmitButton,
@@ -168,6 +169,9 @@ const LoginModal: React.FC<LoginModalProps> = ({ isOpen, onClose, onSwitchToSign
             failMessage="Google 로그인에 실패했습니다. 다시 시도해주세요."
             onError={setError}
           />
+          <p className="mt-2 text-center text-xs text-tx-3">
+            구글로 처음 로그인하면 <LegalLinks />에 동의하고 가입합니다
+          </p>
           <SwitchPrompt question="계정이 없으신가요?" action="회원가입" onClick={onSwitchToSignup} />
         </>
       )}

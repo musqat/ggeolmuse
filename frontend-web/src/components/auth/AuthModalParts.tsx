@@ -107,7 +107,17 @@ export const OrDivider: React.FC = () => (
   </div>
 );
 
+// 새 창으로 여는 약관 · 처리방침 링크(쓰던 칸을 지우지 않게)
+export const LegalLinks: React.FC = () => (
+  <>
+    <a href="/terms" target="_blank" rel="noreferrer" className="text-brand underline">이용약관</a>과{' '}
+    <a href="/privacy" target="_blank" rel="noreferrer" className="text-brand underline">개인정보 처리방침</a>
+  </>
+);
+
 interface GoogleButtonProps {
+  // 거짓이면 구글로 가지 않음
+  guard?: () => boolean;
   label: string;
   loadingLabel: string;
   failMessage: string;
@@ -115,11 +125,12 @@ interface GoogleButtonProps {
 }
 
 // 구글 로그인 버튼(가입도 같은 흐름, 로그인 뒤 지금 화면으로 돌아옴)
-export const GoogleButton: React.FC<GoogleButtonProps> = ({ label, loadingLabel, failMessage, onError }) => {
+export const GoogleButton: React.FC<GoogleButtonProps> = ({ guard, label, loadingLabel, failMessage, onError }) => {
   const { loginWithGoogle } = useAuth();
   const [loading, setLoading] = useState(false);
 
   const handleClick = async () => {
+    if (guard && !guard()) return;
     setLoading(true);
     onError('');
 
