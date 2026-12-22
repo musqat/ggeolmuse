@@ -100,7 +100,7 @@ infrastructure:
 configServer:
   replicaCount: 2
   image:
-    tag: "3.5.1"
+    tag: "3.5.2"
   env:
     springProfiles: git,prod
   # 읽을 설정 리포 브랜치 · 커밋(릴리스 봇이 그때 main 최신 커밋으로 바꿈)
@@ -120,7 +120,7 @@ configServer:
 gatewayServer:
   replicaCount: 2
   image:
-    tag: "3.5.1"
+    tag: "3.5.2"
   env:
     springProfiles: prod
   probes:
@@ -145,7 +145,7 @@ services:
   userService:
     replicaCount: 2
     image:
-      tag: "3.5.2"
+      tag: "3.5.3"
     env:
       # market-data 와 같은 한국 시각(저장 시각 · 오늘 날짜 기준, 옛 UTC 시각은 Flyway V6 이 옮김)
       TZ: "Asia/Seoul"
@@ -169,7 +169,7 @@ services:
   tradeService:
     replicaCount: 2
     image:
-      tag: "3.5.2"
+      tag: "3.5.3"
     env:
       TZ: "Asia/Seoul"
     probes:
@@ -190,7 +190,7 @@ services:
   marketDataService:
     replicaCount: 2
     image:
-      tag: "3.5.5"
+      tag: "3.5.6"
     env:
       TZ: "Asia/Seoul"
       # 마켓 데이터 설정
@@ -219,7 +219,7 @@ services:
   backtestService:
     replicaCount: 2
     image:
-      tag: "3.5.2"
+      tag: "3.5.3"
     env:
       TZ: "Asia/Seoul"
     probes:
