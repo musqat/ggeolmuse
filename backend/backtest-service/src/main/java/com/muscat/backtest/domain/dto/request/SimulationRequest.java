@@ -3,12 +3,14 @@ package com.muscat.backtest.domain.dto.request;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.muscat.backtest.common.constants.BacktestConstants.RequestLimit;
 import com.muscat.backtest.common.enums.type.PeriodEnd;
+import com.muscat.commonlib.constants.CommonConstants;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Positive;
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -17,6 +19,7 @@ import lombok.EqualsAndHashCode;
 import lombok.NoArgsConstructor;
 import lombok.ToString;
 import lombok.experimental.SuperBuilder;
+import tools.jackson.databind.annotation.JsonDeserialize;
 
 @Schema(description = "투자 시뮬레이션 요청")
 @Data
@@ -28,6 +31,8 @@ public class SimulationRequest extends RequestOptions {
 
   @Schema(description = "종목 코드", example = "AAPL", requiredMode = Schema.RequiredMode.REQUIRED)
   @NotBlank(message = "종목 코드는 필수입니다")
+  @Pattern(regexp = CommonConstants.SYMBOL_PATTERN, message = SymbolDeserializer.MESSAGE)
+  @JsonDeserialize(using = SymbolDeserializer.class)
   private String symbol;
 
   @Schema(description = "매수일", example = "2024-01-15", requiredMode = Schema.RequiredMode.REQUIRED)

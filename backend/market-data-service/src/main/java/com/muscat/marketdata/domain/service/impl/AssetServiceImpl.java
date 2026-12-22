@@ -310,8 +310,8 @@ public class AssetServiceImpl implements AssetService {
     }
   }
 
+  // 공급원이 받아 온 뒤 종목마다 따로 저장(공급원 호출 동안 트랜잭션 없음)
   @Override
-  @Transactional
   public int updateAllMarketCaps() {
     log.info("전체 종목 시가총액 일괄 업데이트 요청");
 

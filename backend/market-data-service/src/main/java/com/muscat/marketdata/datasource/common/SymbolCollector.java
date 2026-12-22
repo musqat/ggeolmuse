@@ -162,7 +162,7 @@ public class SymbolCollector {
     }
   }
 
-  // 목록 이름 갱신 · 목록에서 빠진 종목 내림 · 걸러진 종목 비활성 · 다시 나온 폐지 종목 되살림 · DB 에 없는 심볼 추가(목록 조회가 실패해도 예외를 밖으로 내지 않음, 목록을 받아 처리했으면 true)
+  // 목록 이름 갱신 · 목록에서 빠진 종목 내림 · 걸러진 종목 비활성 · 다시 나온 폐지 종목 되살림 · 일봉 끊긴 종목 수집 요청 · DB 에 없는 심볼 추가(목록 조회가 실패해도 예외를 밖으로 내지 않음, 목록을 받아 처리했으면 true)
   private boolean collectNewlyListed(LocalDate from, LocalDate to) {
     try {
       SymbolCatalog.Listing listing = symbolCatalog.fetchListing();
@@ -181,6 +181,7 @@ public class SymbolCollector {
       refreshListingNames(fetched, known);
       delistMissing(listing, stored);
       restoreRelisted(listing, stored);
+      recollectNoCandles(listing, stored, from, to);
 
       // 경계에서 한 번 더 거르는 중복
       Set<String> seen = new java.util.HashSet<>();
@@ -215,14 +216,15 @@ public class SymbolCollector {
     }
   }
 
-  // 상장폐지로 내렸던 종목 가운데 거른 목록에 다시 나온 것 되살림(폐지일 없이 꺼 둔 종목 · 관리자가 지운 종목은 둠)
+  // 상장폐지로 내렸던 종목 가운데 거른 목록에 다시 나온 것 되살림(폐지일 없이 꺼 둔 종목 · 관리자가 지운 종목 · 일봉이 끊긴 종목은 둠)
   private void restoreRelisted(SymbolCatalog.Listing listing, List<Asset> stored) {
     Set<String> kept = listing.assets().stream()
       .map(Asset::getSymbol)
       .collect(Collectors.toSet());
     List<Asset> relisted = stored.stream()
       .filter(a -> !Boolean.TRUE.equals(a.getActive()) && a.getDelistedDate() != null)
-      .filter(a -> a.getInactiveReason() != InactiveReason.ADMIN_DELETED)
+      .filter(a -> a.getInactiveReason() != InactiveReason.ADMIN_DELETED
+        && a.getInactiveReason() != InactiveReason.NO_CANDLES)
       .filter(a -> kept.contains(a.getSymbol()))
       .toList();
     if (relisted.isEmpty()) {
@@ -233,6 +235,26 @@ public class SymbolCollector {
     candleService.evictDividendYieldOrder();
     log.info("[종목목록] 목록에 다시 나온 폐지 종목 {}개 되살림: {}", relisted.size(),
       relisted.stream().map(Asset::getSymbol).toList());
+  }
+
+  // 일봉 끊김으로 내린 종목 가운데 거른 목록에 있는 것만 배당 없이 일봉 수집 요청(한 종목 발행이 실패해도 나머지는 계속)
+  private void recollectNoCandles(SymbolCatalog.Listing listing, List<Asset> stored, LocalDate from, LocalDate to) {
+    Set<String> kept = listing.assets().stream()
+      .map(Asset::getSymbol)
+      .collect(Collectors.toSet());
+    List<Asset> stale = stored.stream()
+      .filter(a -> a.getInactiveReason() == InactiveReason.NO_CANDLES && kept.contains(a.getSymbol()))
+      .toList();
+    for (Asset asset : stale) {
+      try {
+        assetEventPort.publishAssetCreated(asset, true, from, to, false);
+      } catch (Exception e) {
+        log.warn("[일봉끊김] 수집 요청 실패: symbol={}, error={}", asset.getSymbol(), e.getMessage());
+      }
+    }
+    if (!stale.isEmpty()) {
+      log.info("[일봉끊김] 목록에 있는 일봉 끊긴 종목 {}개 수집 요청", stale.size());
+    }
   }
 
   // 거르기 전 상장 목록에 없는 활성 종목 내림 · 걸러진 활성 종목 비활성(목록 이름이 없는 관리자 추가 종목 · 지수는 둠)

@@ -12,15 +12,17 @@ import com.muscat.commonlib.dto.OHLCPriceDto;
 import com.muscat.commonlib.util.Decimals;
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.function.Consumer;
 import java.util.stream.Collectors;
 import lombok.extern.slf4j.Slf4j;
 import org.jspecify.annotations.Nullable;
 
-// 배당 재투자: 배당락일마다 보유 주식 수 × 주당 배당 → 세후 → 지급일(없으면 배당락일) 종가로 더 사서 transactions 에 기록
+// 배당 재투자: 배당락일마다 보유 주식 수 × 주당 배당 → 세후 → 지급일(없으면 배당락일, 휴장일이면 가까운 거래일) 종가로 더 사서 transactions 에 기록
 @Slf4j
 public final class DividendReinvestor {
 
@@ -36,12 +38,12 @@ public final class DividendReinvestor {
     BigDecimal dividendTaxRate,
     BigDecimal manualPurchaseFxRate,
     BigDecimal currentFxRateValue,
-    LocalDate today) {
+    LocalDate until) {
     return reinvest(marketData, dividendHistory, transactions, symbol, firstPurchaseDate, reinvestEnabled,
-      dividendTaxRate, manualPurchaseFxRate, currentFxRateValue, today, exDate -> {});
+      dividendTaxRate, manualPurchaseFxRate, currentFxRateValue, until, exDate -> {});
   }
 
-  // 배당락일 순서로 재투자, 배당마다 먼저 재투자일을 beforeDividend 에 넘김
+  // 배당락일이 until 까지인 배당을 배당락일 순서로 재투자, 배당마다 먼저 더 사는 거래일을 beforeDividend 에 넘김
   public static BigDecimal reinvest(
     MarketDataPort marketData,
     DividendHistoryDto dividendHistory,
@@ -52,7 +54,7 @@ public final class DividendReinvestor {
     BigDecimal dividendTaxRate,
     BigDecimal manualPurchaseFxRate,
     BigDecimal currentFxRateValue,
-    LocalDate today,
+    LocalDate until,
     Consumer<LocalDate> beforeDividend) {
 
     BigDecimal dividendsReinvested = BigDecimal.ZERO;
@@ -66,65 +68,97 @@ public final class DividendReinvestor {
 
     log.info("배당금 재투자 실행 시작: {} 개의 배당 내역", dividendHistory.getDividends().size());
 
-    List<DividendHistoryDto.DividendPayment> dividends = receivable(dividendHistory, firstPurchaseDate, today);
+    List<DividendHistoryDto.DividendPayment> dividends = receivable(dividendHistory, firstPurchaseDate, until);
     if (dividends.isEmpty()) {
       log.info("배당금 재투자 완료: 총 ${} 재투자", dividendsReinvested);
       return dividendsReinvested;
     }
 
-    // 재투자일 시세 · 환율을 한 번에 조회
-    List<LocalDate> dividendDates = dividends.stream().map(dividend -> reinvestDate(dividend, today)).sorted().toList();
+    // 배당락일 · 재투자일부터 재투자일 뒤 거래일까지 시세를 한 번에 조회
+    List<LocalDate> reinvestDates = dividends.stream().map(dividend -> reinvestDate(dividend, until)).sorted().toList();
+    LocalDate firstExDate = dividends.getFirst().getExDate();
+    LocalDate pricesFrom = reinvestDates.getFirst().isBefore(firstExDate) ? reinvestDates.getFirst() : firstExDate;
+    LocalDate pricesUntil = reinvestDates.getLast().plusDays(BacktestConstants.DataLookup.MAX_LOOKBACK_DAYS - 1L);
     List<OHLCPriceDto> dividendPrices = marketData.getOHLCPriceRange(
       symbol,
-      dividendDates.getFirst().toString(),
-      dividendDates.getLast().toString());
+      pricesFrom.toString(),
+      (pricesUntil.isAfter(until) ? until : pricesUntil).toString());
 
     Map<LocalDate, OHLCPriceDto> dividendPriceMap = dividendPrices.stream()
       .filter(OHLCPriceDto::available)
       .collect(Collectors.toMap(OHLCPriceDto::date, p -> p, (existing, replacement) -> replacement));
 
+    // 배당마다 더 사는 거래일 시세(없으면 null)
+    List<OHLCPriceDto> tradingDayPrices = new ArrayList<>();
+    for (DividendHistoryDto.DividendPayment dividend : dividends) {
+      tradingDayPrices.add(tradingDayPrice(dividendPriceMap, dividend, until));
+    }
+
     final FxRates dividendFxRateMap =
       manualPurchaseFxRate == null
-        ? BacktestDataLookups.getBulkFxRates(marketData, dividendDates)
+        ? BacktestDataLookups.getBulkFxRates(marketData,
+          tradingDayPrices.stream().filter(Objects::nonNull).map(OHLCPriceDto::date).distinct().sorted().toList())
         : FxRates.EMPTY;
 
     log.info("배당 재투자 데이터 조회 완료: 가격 {}개, 환율 {}개",
       dividendPriceMap.size(), dividendFxRateMap.size());
 
-    for (DividendHistoryDto.DividendPayment dividend : dividends) {
-      LocalDate date = reinvestDate(dividend, today);
-      beforeDividend.accept(date);
-      BigDecimal found = dividendFxRateMap.get(date);
+    for (int i = 0; i < dividends.size(); i++) {
+      DividendHistoryDto.DividendPayment dividend = dividends.get(i);
+      OHLCPriceDto price = tradingDayPrices.get(i);
+      if (price == null) {
+        continue;
+      }
+      LocalDate tradingDay = price.date();
+      beforeDividend.accept(tradingDay);
+      BigDecimal found = dividendFxRateMap.get(tradingDay);
       BigDecimal fxRate = manualPurchaseFxRate != null ? manualPurchaseFxRate
         : found != null ? found : currentFxRateValue;
-      dividendsReinvested = dividendsReinvested.add(reinvestOne(dividend, date, transactions, dividendTaxRate,
-        dividendPriceMap.get(date), fxRate, dividendFxRateMap.isDefault(date)));
+      dividendsReinvested = dividendsReinvested.add(reinvestOne(dividend, reinvestDate(dividend, until), transactions,
+        dividendTaxRate, price, fxRate, dividendFxRateMap.isDefault(tradingDay)));
     }
 
     log.info("배당금 재투자 완료: 총 ${} 재투자", dividendsReinvested);
     return dividendsReinvested;
   }
 
-  // 배당을 받아 더 사는 날(지급일, 지급일이 없거나 오늘 뒤면 배당락일)
-  static LocalDate reinvestDate(DividendHistoryDto.DividendPayment dividend, LocalDate today) {
+  // 배당을 받아 더 사려는 날(지급일, 지급일이 없거나 until 뒤면 배당락일)
+  static LocalDate reinvestDate(DividendHistoryDto.DividendPayment dividend, LocalDate until) {
     LocalDate pay = dividend.getPayDate();
-    return pay != null && !pay.isAfter(today) ? pay : dividend.getExDate();
+    return pay != null && !pay.isAfter(until) ? pay : dividend.getExDate();
   }
 
-  // 첫 매수 뒤 오늘까지 배당락일이 온 배당(배당락일 순서)
+  // 재투자일부터 until 까지 첫 거래일 시세, 없으면 배당락일부터 재투자일 전까지 마지막 거래일 시세, 그것도 없으면 null
+  private static @Nullable OHLCPriceDto tradingDayPrice(Map<LocalDate, OHLCPriceDto> priceMap,
+                                                        DividendHistoryDto.DividendPayment dividend, LocalDate until) {
+    LocalDate date = reinvestDate(dividend, until);
+    OHLCPriceDto next = PriceLookup.nextFromMap(priceMap, date, until, BacktestConstants.DataLookup.MAX_LOOKBACK_DAYS);
+    if (next != null) {
+      return next;
+    }
+    for (LocalDate day = date.minusDays(1); !day.isBefore(dividend.getExDate()); day = day.minusDays(1)) {
+      OHLCPriceDto previous = priceMap.get(day);
+      if (previous != null) {
+        return previous;
+      }
+    }
+    return null;
+  }
+
+  // 첫 매수 뒤 until 까지 배당락일이 온 배당(배당락일 순서)
   private static List<DividendHistoryDto.DividendPayment> receivable(DividendHistoryDto dividendHistory,
-                                                                     LocalDate firstPurchaseDate, LocalDate today) {
+                                                                     LocalDate firstPurchaseDate, LocalDate until) {
     return dividendHistory.getDividends().stream()
       .filter(dividend -> dividend.getExDate() != null)
       .filter(dividend -> BacktestCalculations.receivesDividend(firstPurchaseDate, dividend.getExDate())
-        && !dividend.getExDate().isAfter(today))
+        && !dividend.getExDate().isAfter(until))
       .sorted(Comparator.comparing(DividendHistoryDto.DividendPayment::getExDate))
       .toList();
   }
 
-  // 배당락일 보유 주식 수 × 주당 배당의 세후 금액으로 재투자일 종가에 더 산 거래를 남긴 재투자 금액(보유가 없거나 재투자일 시세가 없으면 0)
+  // 배당락일 보유 주식 수 × 주당 배당의 세후 금액으로 받은 시세의 거래일 종가에 더 산 거래를 남긴 재투자 금액(보유가 없으면 0)
   private static BigDecimal reinvestOne(DividendHistoryDto.DividendPayment dividend, LocalDate date,
-                                        List<StrategyTransaction> transactions, BigDecimal dividendTaxRate, @Nullable OHLCPriceDto priceAtDividendDate,
+                                        List<StrategyTransaction> transactions, BigDecimal dividendTaxRate, OHLCPriceDto priceAtDividendDate,
                                         BigDecimal fxRateAtDividendDate, boolean defaultFx) {
     BigDecimal sharesAtDividendDate = transactions.stream()
       .filter(tx -> BacktestCalculations.receivesDividend(tx.tradedOn(), dividend.getExDate()))
@@ -142,17 +176,13 @@ public final class DividendReinvestor {
         dividend.getExDate(), dividendAmount, afterTaxDividend,
         dividendTaxRate.multiply(BacktestConstants.Money.PERCENTAGE_MULTIPLIER));
     }
-    if (priceAtDividendDate == null || !priceAtDividendDate.available()) {
-      return BigDecimal.ZERO;
-    }
-
     BigDecimal dividendDayPrice = PriceLookup.effectiveClose(priceAtDividendDate);
     BigDecimal additionalShares = afterTaxDividend.divide(
       dividendDayPrice, BacktestConstants.Money.SHARES_SCALE,
       BacktestConstants.Money.ROUNDING_MODE);
 
     transactions.add(StrategyTransaction.reinvestment(new StrategyTransaction.Order(null, null, date,
-      priceAtDividendDate.date(), dividendDayPrice, fxRateAtDividendDate, defaultFx ? date : null,
+      priceAtDividendDate.date(), dividendDayPrice, fxRateAtDividendDate, defaultFx ? priceAtDividendDate.date() : null,
       BacktestConstants.TransactionTrigger.DIVIDEND_REINVESTMENT), additionalShares, null));
 
     log.debug("배당 재투자: {} - ${} ({}주 보유) -> {}주 추가 매수 @${}",

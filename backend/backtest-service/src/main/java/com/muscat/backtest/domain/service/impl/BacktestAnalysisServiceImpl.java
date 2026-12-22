@@ -166,14 +166,14 @@ public class BacktestAnalysisServiceImpl implements BacktestAnalysisService {
       harvest -> execute(strategies, request.yearEndVariant(harvest)).getCapitalGainsTax().totalTaxKrw())));
   }
 
-  // 여러 종목의 동일 기간 투자 성과를 비교 분석
+  // 여러 종목의 동일 기간 투자 성과를 비교 분석(같은 종목은 한 번만)
   @Override
   public ComparisonResponse compareSymbols(SymbolComparisonRequest request) {
     log.info("종목 비교 분석: symbols={}", request.getSymbols());
     request.getSymbols().forEach(BacktestRequestValidator::requireTradable);
 
     List<ComparisonItem> items = collectComparisonItems(
-      request.getSymbols(),
+      request.getSymbols().stream().distinct().toList(),
       symbol -> {
         SimulationRequest simulationRequest = ComparisonRequestMapper.symbolSimulation(request, symbol);
         SimulationResponse result = tradingSimulationService.runSimulation(simulationRequest,

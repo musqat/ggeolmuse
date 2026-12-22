@@ -31,7 +31,7 @@ export function calculateExecutionPrice(
   }
 }
 
-// 가격이 저가 ~ 고가 안인지 검사
+// 가격이 저가 ~ 고가 안이고 소수 6자리 이하인지 검사
 export function validatePriceRange(
   price: number,
   ohlcData: OHLCData | null
@@ -49,6 +49,13 @@ export function validatePriceRange(
     return {
       isValid: false,
       message: `가격이 범위를 벗어났습니다.\n선택 가능 범위: ${formatUsd(low)} ~ ${formatUsd(high)}\n입력한 가격: ${formatUsd(price)}`,
+    };
+  }
+
+  if (Number(price.toFixed(6)) !== price) {
+    return {
+      isValid: false,
+      message: '지정가는 소수 6자리까지 넣을 수 있습니다.',
     };
   }
 

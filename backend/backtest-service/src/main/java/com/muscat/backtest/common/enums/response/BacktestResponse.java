@@ -15,6 +15,7 @@ public enum BacktestResponse implements ErrorCode {
   // === 전략 관련 검증 오류 ===
   STRATEGY_REQUEST_NULL("전략 요청 정보는 필수입니다.", HttpStatus.BAD_REQUEST),
   STRATEGY_SYMBOL_REQUIRED("종목 코드는 필수입니다.", HttpStatus.BAD_REQUEST),
+  INVALID_SYMBOL("종목 코드는 영문 · 숫자 · 마침표 · 하이픈 · ^ 로 16자까지 넣어 주세요.", HttpStatus.BAD_REQUEST),
   STRATEGY_START_DATE_REQUIRED("시작일은 필수입니다.", HttpStatus.BAD_REQUEST),
   STRATEGY_START_DATE_TOO_EARLY("시작일은 1900-01-01 이후여야 합니다.", HttpStatus.BAD_REQUEST),
   STRATEGY_END_DATE_REQUIRED("종료일은 필수입니다.", HttpStatus.BAD_REQUEST),

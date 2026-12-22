@@ -12,7 +12,10 @@ interface AddAssetModalProps {
   loading: boolean;
   // 티커로 외부 회사정보 조회 (없으면 에러)
   onPreview: (symbol: string) => void;
-  onAdd: () => void;
+  // 추가(끝까지 성공하면 true)
+  onAdd: () => Promise<boolean>;
+  // 조회 · 추가 실패 문구
+  error: string | null;
   // preview 초기화 (모달 닫거나 티커 바꿀 때)
   onResetPreview: () => void;
 }
@@ -24,19 +27,31 @@ const AddAssetModal: React.FC<AddAssetModalProps> = ({
   loading,
   onPreview,
   onAdd,
+  error,
   onResetPreview,
 }) => {
   const [ticker, setTicker] = useState('');
+  // 이번에 연 뒤 조회 · 추가를 해 봤는지(그 전의 오류는 보이지 않음)
+  const [attempted, setAttempted] = useState(false);
 
   const handleClose = () => {
     setTicker('');
+    setAttempted(false);
     onResetPreview();
     onClose();
   };
 
   const handleLookup = () => {
     const t = ticker.trim().toUpperCase();
-    if (t) onPreview(t);
+    if (!t) return;
+    setAttempted(true);
+    onPreview(t);
+  };
+
+  // 추가에 성공했을 때만 닫음
+  const handleAdd = async () => {
+    setAttempted(true);
+    if (await onAdd()) handleClose();
   };
 
   return (
@@ -98,13 +113,19 @@ const AddAssetModal: React.FC<AddAssetModalProps> = ({
               </div>
             </div>
             <button
-              onClick={onAdd}
+              onClick={handleAdd}
               disabled={loading}
               className={`mt-4 w-full py-2.5 ${SOLID_BUTTON.confirm} rounded-lg disabled:opacity-50 flex items-center justify-center gap-2`}
             >
               <Plus className="w-5 h-5" />
               추가 및 데이터 수집 시작
             </button>
+          </div>
+        )}
+
+        {attempted && error && (
+          <div role="alert" className="p-3 bg-danger/10 border border-danger/25 rounded-lg text-sm text-danger">
+            {error}
           </div>
         )}
 

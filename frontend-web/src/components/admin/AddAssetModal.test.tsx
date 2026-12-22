@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from 'vitest'
 import type { ComponentProps } from 'react'
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import AddAssetModal from './AddAssetModal'
 
@@ -11,11 +11,15 @@ const PREVIEW = {
   symbol: 'NVDA', name: 'NVIDIA', country: 'US', currency: 'USD', assetType: 'EQUITY', marketCap: 3_000_000_000_000,
 }
 
-function renderModal(over: Partial<Props> = {}) {
-  const props: Props = {
+function renderProps(over: Partial<Props> = {}): Props {
+  return {
     isOpen: true, onClose: vi.fn(), preview: null, loading: false,
-    onPreview: vi.fn(), onAdd: vi.fn(), onResetPreview: vi.fn(), ...over,
+    onPreview: vi.fn(), onAdd: vi.fn().mockResolvedValue(true), onResetPreview: vi.fn(), error: null, ...over,
   }
+}
+
+function renderModal(over: Partial<Props> = {}) {
+  const props = renderProps(over)
   render(<AddAssetModal {...props} />)
   return props
 }
@@ -57,6 +61,42 @@ describe('AddAssetModal', () => {
     await user.click(screen.getByRole('button', { name: '추가 및 데이터 수집 시작' }))
 
     expect(props.onAdd).toHaveBeenCalledTimes(1)
+  })
+
+  it('추가가 끝나면 미리보기를 비우고 닫는다', async () => {
+    const user = userEvent.setup()
+    const props = renderModal({ preview: PREVIEW })
+
+    await user.click(screen.getByRole('button', { name: '추가 및 데이터 수집 시작' }))
+
+    expect(props.onResetPreview).toHaveBeenCalled()
+    expect(props.onClose).toHaveBeenCalledOnce()
+  })
+
+  it('추가가 실패하면 닫지 않고 창 안에 오류를 보인다', async () => {
+    const user = userEvent.setup()
+    const props = renderModal({ preview: PREVIEW, onAdd: vi.fn().mockResolvedValue(false), error: '심볼 추가에 실패했습니다.' })
+
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: '추가 및 데이터 수집 시작' }))
+
+    expect(props.onClose).not.toHaveBeenCalled()
+    expect(within(screen.getByRole('dialog')).getByRole('alert')).toHaveTextContent('심볼 추가에 실패했습니다.')
+  })
+
+  it('조회가 실패하면 창 안에 오류를 보이고, 닫았다 다시 열면 보이지 않는다', async () => {
+    const user = userEvent.setup()
+    const props = { ...renderProps(), error: '미리보기 조회에 실패했습니다.' }
+    const { rerender } = render(<AddAssetModal {...props} />)
+
+    await user.type(screen.getByRole('textbox', { name: '티커' }), 'zzzz{Enter}')
+    expect(screen.getByRole('alert')).toHaveTextContent('미리보기 조회에 실패했습니다.')
+
+    await user.click(screen.getByRole('button', { name: '닫기' }))
+    rerender(<AddAssetModal {...props} isOpen={false} />)
+    rerender(<AddAssetModal {...props} />)
+
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 
   it('닫으면 미리보기를 비우고 닫는다', async () => {

@@ -1,6 +1,7 @@
 package com.muscat.backtest.domain.engine;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.given;
@@ -205,6 +206,38 @@ class StrategyFinalizerTest {
     assertThat(missing.calculation().isDividendsUnavailable()).isTrue();
     assertThat(missing.calculation().getTotalDividends()).isEqualByComparingTo("0");
     assertThat(received.calculation().isDividendsUnavailable()).isFalse();
+  }
+
+  @Test
+  @DisplayName("지급일이 평가일 뒤인 배당은 오늘보다 앞이어도 배당락일에 재투자해 평가일 뒤 거래를 남기지 않는다")
+  void reinvestsNoLaterThanValuationDate() {
+    MarketDataPort marketData = mock(MarketDataPort.class);
+    LocalDate exDate = LocalDate.of(2024, 1, 8);
+    LocalDate payDate = LocalDate.of(2024, 1, 22);
+    BigDecimal close = new BigDecimal("120");
+    given(marketData.getOHLCPrice(eq("AAPL"), anyString()))
+      .willReturn(new OHLCPriceDto("AAPL", VALUATION, close, close, close, close, close, 1_000L, "USD", true));
+    given(marketData.getFxRate(anyString())).willReturn(new FxRateDto(VALUATION, new BigDecimal("1350")));
+    given(marketData.getDividendHistory(eq("AAPL"), anyString(), anyString()))
+      .willReturn(List.of(new com.muscat.backtest.domain.dto.market.DividendDto("AAPL", exDate, payDate, null,
+        new BigDecimal("2"), "USD", "test")));
+    BigDecimal exClose = new BigDecimal("100");
+    BigDecimal payClose = new BigDecimal("80");
+    given(marketData.getOHLCPriceRange(eq("AAPL"), anyString(), anyString())).willReturn(List.of(
+      new OHLCPriceDto("AAPL", exDate, exClose, exClose, exClose, exClose, exClose, 1_000L, "USD", true),
+      new OHLCPriceDto("AAPL", payDate, payClose, payClose, payClose, payClose, payClose, 1_000L, "USD", true)));
+    given(marketData.getBulkFxRates(anyList())).willReturn(Map.of(exDate.toString(), new BigDecimal("1350"),
+      payDate.toString(), new BigDecimal("1350")));
+    StrategyFinalizer.Settings reinvesting = StrategyFinalizer.Settings.of(ConditionalStrategyRequest.builder()
+      .symbol("AAPL").startDate(FIRST).dividendTaxRate(BigDecimal.ZERO).build(), VALUATION, TODAY, true, false);
+
+    StrategyFinalizer.Result result = StrategyFinalizer.run(marketData, reinvesting, new ArrayList<>(List.of(buy("1350"))),
+      Map.of(), FxRates.EMPTY);
+
+    // 10주 × 2달러 = 20달러를 배당락일 100달러에 0.2주
+    assertThat(result.transactions()).hasSize(2);
+    assertThat(result.transactions().getLast().tradedOn()).isEqualTo(exDate);
+    assertThat(result.calculation().getTotalShares()).isEqualByComparingTo("10.2");
   }
 
   // 수동 환율 · 배당 재투자 · 연말 정리 없는 AAPL FIRST ~ VALUATION 마무리 설정

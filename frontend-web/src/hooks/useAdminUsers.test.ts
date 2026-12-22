@@ -123,7 +123,7 @@ describe('useAdminUsers 바꾸기', () => {
     api.getUsers.mockClear()
     api.getUserDetail.mockClear()
 
-    await act(() => call(result.current))
+    await act(async () => { await call(result.current) })
 
     expect(api[method]).toHaveBeenCalledWith(...args)
     expect(alertSpy).toHaveBeenCalledWith(alertText)
@@ -137,7 +137,7 @@ describe('useAdminUsers 바꾸기', () => {
     await act(() => result.current.loadUserDetail(9))
     api.getUserDetail.mockClear()
 
-    await act(() => call(result.current))
+    await act(async () => { await call(result.current) })
 
     await waitFor(() => expect(api.getUsers).toHaveBeenCalled())
     expect(api.getUserDetail).not.toHaveBeenCalled()
@@ -147,10 +147,27 @@ describe('useAdminUsers 바꾸기', () => {
     mockOf(method).mockRejectedValue(new Error('nope'))
     const { result } = await renderLoaded()
 
-    await act(() => call(result.current))
+    await act(async () => { await call(result.current) })
 
     expect(result.current.error).toBe(errorText)
     expect(alertSpy).not.toHaveBeenCalled()
+  })
+
+  it('닉네임 · 비밀번호 변경은 끝나면 true, 실패하면 false 와 작업 오류 문구', async () => {
+    api.updateNickname.mockRejectedValueOnce(new Error('nope')).mockResolvedValue(user(5))
+    api.updatePassword.mockRejectedValueOnce(new Error('nope')).mockResolvedValue(undefined)
+    const { result } = await renderLoaded()
+    const saved: (boolean | undefined)[] = []
+
+    await act(async () => { saved.push(await result.current.updateNickname(5, '새이름')) })
+    expect(result.current.actionError).toBe('닉네임 변경에 실패했습니다.')
+    await act(async () => { saved.push(await result.current.updateNickname(5, '새이름')) })
+    expect(result.current.actionError).toBeNull()
+    await act(async () => { saved.push(await result.current.updatePassword(5, 'newpw')) })
+    expect(result.current.actionError).toBe('비밀번호 변경에 실패했습니다.')
+    await act(async () => { saved.push(await result.current.updatePassword(5, 'newpw')) })
+
+    expect(saved).toEqual([false, true, false, true])
   })
 
   it('비밀번호는 바꾸기만 하고 목록을 다시 받지 않는다', async () => {

@@ -460,6 +460,25 @@ class BacktestAnalysisServiceImplTest {
     }
 
     @Test
+    @DisplayName("같은 종목이 여러 번 오면 한 번만 시뮬레이션한다")
+    void compareSymbols_DuplicateSymbolsRunOnce() {
+      SymbolComparisonRequest request = new SymbolComparisonRequest();
+      request.setSymbols(Arrays.asList("AAPL", "MSFT", "AAPL"));
+      request.setStartDate(LocalDate.of(2023, 1, 1));
+      request.setInvestmentAmount(BigDecimal.valueOf(10000));
+      SimulationResponse response = SimulationResponse.builder().symbol("AAPL").build();
+      given(tradingSimulationService.runSimulation(any(), eq(false))).willReturn(response);
+      given(responseMapper.toComparisonItemFromSimulation(eq(response), any()))
+        .willReturn(ComparisonItem.builder().name("AAPL").totalReturnPercent(BigDecimal.ONE).build());
+      given(responseMapper.toComparisonResponse(eq(request), any(), any()))
+        .willReturn(ComparisonResponse.builder().build());
+
+      backtestAnalysisService.compareSymbols(request);
+
+      verify(tradingSimulationService, times(2)).runSimulation(any(), eq(false));
+    }
+
+    @Test
     @DisplayName("일부 종목만 성공해도 비교 가능")
     void compareSymbols_PartialSuccess() {
       // Given

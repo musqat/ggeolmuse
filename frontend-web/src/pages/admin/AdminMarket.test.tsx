@@ -16,8 +16,13 @@ vi.mock('@components/admin/AssetListSection', () => ({
   ),
 }))
 vi.mock('@components/admin/AddAssetModal', () => ({
-  default: (props: { isOpen: boolean; onAdd: () => Promise<void> }) =>
-    props.isOpen ? <button onClick={props.onAdd}>추가 확인</button> : null,
+  default: (props: { isOpen: boolean; onAdd: () => Promise<boolean>; onClose: () => void; error: string | null }) =>
+    props.isOpen ? (
+      <div role="dialog">
+        <button onClick={async () => { if (await props.onAdd()) props.onClose() }}>추가 확인</button>
+        {props.error}
+      </div>
+    ) : null,
 }))
 
 type Market = ReturnType<typeof useAdminMarket>
@@ -32,9 +37,10 @@ function market(overrides: Partial<Market> = {}): Market {
     assets: [{ symbol: 'AAPL' }, { symbol: 'MSFT' }],
     loading: false,
     error: null,
+    actionError: null,
     handleSearch: vi.fn(),
     loadAssets: vi.fn(),
-    handleAddAsset: vi.fn().mockResolvedValue(undefined),
+    handleAddAsset: vi.fn().mockResolvedValue(true),
     ...overrides,
   } as unknown as Market
 }
@@ -81,6 +87,26 @@ describe('AdminMarket', () => {
 
     expect(m.handleAddAsset).toHaveBeenCalledTimes(1)
     expect(screen.queryByRole('button', { name: '추가 확인' })).not.toBeInTheDocument()
+  })
+
+  it('추가가 실패하면 창을 닫지 않고 작업 오류를 창에 넘긴다', async () => {
+    const m = market({ handleAddAsset: vi.fn().mockResolvedValue(false), error: '심볼 추가에 실패했습니다.', actionError: '심볼 추가에 실패했습니다.' })
+    vi.mocked(useAdminMarket).mockReturnValue(m)
+    render(<AdminMarket />)
+
+    await userEvent.click(screen.getByRole('button', { name: /신규 종목 추가/ }))
+    await userEvent.click(screen.getByRole('button', { name: '추가 확인' }))
+
+    expect(screen.getByRole('dialog')).toHaveTextContent('심볼 추가에 실패했습니다.')
+  })
+
+  it('목록 조회 오류는 추가 창에 넘기지 않는다', async () => {
+    vi.mocked(useAdminMarket).mockReturnValue(market({ error: '심볼 목록 조회에 실패했습니다.' }))
+    render(<AdminMarket />)
+
+    await userEvent.click(screen.getByRole('button', { name: /신규 종목 추가/ }))
+
+    expect(screen.getByRole('dialog')).not.toHaveTextContent('심볼 목록 조회에 실패했습니다.')
   })
 
   it('오류가 있으면 위에 보인다', () => {

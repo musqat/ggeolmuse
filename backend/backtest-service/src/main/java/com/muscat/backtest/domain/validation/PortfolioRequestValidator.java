@@ -9,6 +9,7 @@ import com.muscat.backtest.common.exception.BacktestException;
 import com.muscat.backtest.domain.dto.request.PortfolioAsset;
 import com.muscat.backtest.domain.dto.request.PortfolioRequest;
 import com.muscat.backtest.domain.dto.request.PortfolioStrategy;
+import com.muscat.commonlib.constants.CommonConstants;
 import com.muscat.commonlib.util.Decimals;
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -65,7 +66,7 @@ public final class PortfolioRequestValidator {
     }
   }
 
-  /** 1 ~ 10개 줄, 줄마다 종목 코드(비면 STRATEGY_SYMBOL_REQUIRED), 대문자로 겹치지 않고 지수가 아님 */
+  /** 1 ~ 10개 줄, 줄마다 종목 코드(비면 STRATEGY_SYMBOL_REQUIRED, 모양이 틀리면 INVALID_SYMBOL), 대문자로 겹치지 않고 지수가 아님 */
   private static void requireAssets(List<PortfolioAsset> assets) {
     if (assets == null || assets.isEmpty() || assets.size() > Portfolio.MAX_ASSETS
       || assets.stream().anyMatch(Objects::isNull)) {
@@ -76,6 +77,9 @@ public final class PortfolioRequestValidator {
       String symbol = asset.normalizedSymbol();
       if (symbol == null || symbol.isEmpty()) {
         throw new BacktestException(BacktestResponse.STRATEGY_SYMBOL_REQUIRED);
+      }
+      if (!symbol.matches(CommonConstants.SYMBOL_PATTERN)) {
+        throw new BacktestException(BacktestResponse.INVALID_SYMBOL);
       }
       if (BacktestRequestValidator.isIndex(symbol) || !seen.add(symbol)) {
         throw new BacktestException(BacktestResponse.INVALID_PORTFOLIO);

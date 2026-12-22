@@ -418,8 +418,8 @@ class DCAStrategyTest {
           new DividendDto(symbol, LocalDate.of(2024, 3, 15), null, null,
             new BigDecimal("1.00"), "USD", "test")));
 
-      // 배당일 범위 시세(재투자의 추가 매수 가격)
-      given(marketDataClient.getOHLCPriceRange(eq(symbol), eq("2024-02-15"), eq("2024-03-15")))
+      // 배당락일부터 재투자일 뒤 거래일까지 시세(재투자의 추가 매수 가격)
+      given(marketDataClient.getOHLCPriceRange(eq(symbol), eq("2024-02-15"), eq("2024-03-19")))
         .willReturn(ohlcPrices);
 
       // Mock ResponseMapper
@@ -459,7 +459,7 @@ class DCAStrategyTest {
       given(marketDataClient.getOHLCPriceRange(eq(symbol), eq("2024-01-01"), eq("2024-02-29"))).willReturn(List.of(
         createOHLC(LocalDate.of(2024, 1, 15), new BigDecimal("100.00")), feb15,
         createOHLC(LocalDate.of(2024, 2, 20), new BigDecimal("110.00"))));
-      given(marketDataClient.getOHLCPriceRange(eq(symbol), eq("2024-02-15"), eq("2024-02-15"))).willReturn(List.of(feb15));
+      given(marketDataClient.getOHLCPriceRange(eq(symbol), eq("2024-02-15"), eq("2024-02-19"))).willReturn(List.of(feb15));
       given(marketDataClient.getBulkFxRates(any())).willReturn(java.util.Map.of(
         "2024-01-15", new BigDecimal("1300"), "2024-02-15", new BigDecimal("1300"), "2024-02-20", new BigDecimal("1300")));
       given(marketDataClient.getFxRate(anyString())).willReturn(new FxRateDto(LocalDate.of(2024, 2, 29), new BigDecimal("1300")));
@@ -479,6 +479,40 @@ class DCAStrategyTest {
       // 20.1주 × 110달러 × 1300원 - (130만원 × 2 + 0.1주 × 100달러 × 1300원)
       assertThat(response.getCapitalGainsTax().years()).singleElement()
         .satisfies(year -> assertThat(year.realizedGainKrw()).isEqualByComparingTo("261300"));
+    }
+
+    @Test
+    @DisplayName("배당 지급일이 휴장일이면 다음 거래일 종가에 재투자한다")
+    void reinvestsOnNextTradingDayAfterHolidayPayDate() {
+      // 1월 15일 10주, 2월 8일 배당락 주당 1달러 → 10달러를 지급일(토요일 2월 17일) 뒤 첫 거래일 2월 20일 110달러에 재투자
+      DcaStrategyRequest request = DcaStrategyRequest.builder().dividendTaxRate(BigDecimal.ZERO).userId(userId).symbol(symbol)
+        .startDate(LocalDate.of(2024, 1, 1)).endDate(LocalDate.of(2024, 2, 29))
+        .amountPerPurchase(new BigDecimal("1300000")).purchaseDay(15).reinvestDividends(true).build();
+      List<OHLCPriceDto> candles = List.of(createOHLC(LocalDate.of(2024, 1, 15), new BigDecimal("100.00")),
+        createOHLC(LocalDate.of(2024, 2, 15), new BigDecimal("100.00")),
+        createOHLC(LocalDate.of(2024, 2, 20), new BigDecimal("110.00")));
+      given(marketDataClient.getOHLCPriceRange(eq(symbol), eq("2024-01-01"), eq("2024-02-29"))).willReturn(candles);
+      given(marketDataClient.getOHLCPriceRange(eq(symbol), eq("2024-02-08"), eq("2024-02-21")))
+        .willReturn(candles.subList(1, 3));
+      given(marketDataClient.getBulkFxRates(any())).willReturn(java.util.Map.of(
+        "2024-01-15", new BigDecimal("1300"), "2024-02-15", new BigDecimal("1300"), "2024-02-20", new BigDecimal("1320")));
+      given(marketDataClient.getFxRate(anyString())).willReturn(new FxRateDto(LocalDate.of(2024, 2, 29), new BigDecimal("1300")));
+      given(marketDataClient.getOHLCPrice(eq(symbol), anyString()))
+        .willReturn(createOHLC(LocalDate.of(2024, 2, 20), new BigDecimal("110.00")));
+      given(marketDataClient.getDividendHistory(eq(symbol), anyString(), anyString())).willReturn(List.of(
+        new DividendDto(symbol, LocalDate.of(2024, 2, 8), LocalDate.of(2024, 2, 17), null, new BigDecimal("1.00"), "USD",
+          "test")));
+
+      dcaStrategy.execute(request);
+
+      @SuppressWarnings("unchecked")
+      ArgumentCaptor<List<StrategyTransaction>> txCaptor = ArgumentCaptor.forClass(List.class);
+      verify(responseMapper).toStrategyResponse(any(DcaStrategyRequest.class), txCaptor.capture(), any(), any(), any());
+      StrategyTransaction reinvested = txCaptor.getValue().getLast();
+      assertThat(reinvested.getTrigger()).isEqualTo("배당 재투자");
+      assertThat(reinvested.tradedOn()).isEqualTo(LocalDate.of(2024, 2, 20));
+      assertThat(reinvested.getShares()).isEqualByComparingTo("0.09090909");
+      assertThat(reinvested.getFxRate()).isEqualByComparingTo("1320");
     }
   }
 

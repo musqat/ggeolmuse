@@ -429,6 +429,41 @@ class SymbolCollectorTest {
     }
 
     @Test
+    @DisplayName("일봉 끊김으로 내린 종목은 목록에 있어도 되살리지 않고 배당 없이 일봉 수집만 다시 요청한다")
+    void 일봉_끊긴_종목_수집_요청() {
+      Asset apple = apple();
+      Asset stale = listed("COLA", "Columbus Acquisition Corp", "EQUITY");
+      stale.delistForNoCandles(EARLIER);
+      given(assetRepository.findAll()).willReturn(List.of(apple, stale));
+      given(symbolCatalog.fetchListing()).willReturn(listing(List.of(apple(),
+        listed("COLA", "Columbus Acquisition Corp", "EQUITY"))));
+
+      symbolCollector.collectNewlyListedDaily();
+
+      assertThat(stale.getActive()).isFalse();
+      assertThat(stale.getDelistedDate()).isEqualTo(EARLIER);
+      assertThat(stale.getInactiveReason()).isEqualTo(InactiveReason.NO_CANDLES);
+      verify(assetRepository, never()).saveAll(any());
+      LocalDate today = LocalDate.now();
+      verify(assetEventPort).publishAssetCreated(stale, true, today.minusDays(365), today, false);
+    }
+
+    @Test
+    @DisplayName("일봉 끊김으로 내린 종목이 목록에서 빠지면 일봉 수집을 요청하지 않는다")
+    void 목록에_없는_일봉_끊긴_종목() {
+      Asset apple = apple();
+      Asset stale = listed("COLA", "Columbus Acquisition Corp", "EQUITY");
+      stale.delistForNoCandles(EARLIER);
+      given(assetRepository.findAll()).willReturn(List.of(apple, stale));
+      given(symbolCatalog.fetchListing()).willReturn(listing(List.of(apple())));
+
+      symbolCollector.collectNewlyListedDaily();
+
+      assertThat(stale.getInactiveReason()).isEqualTo(InactiveReason.NO_CANDLES);
+      verify(assetEventPort, never()).publishAssetCreated(any(), anyBoolean(), any(), any(), anyBoolean());
+    }
+
+    @Test
     @DisplayName("거르기 전 목록에만 있는 활성 종목은 폐지일 없이 비활성으로 내린다")
     void 걸러진_종목_비활성() {
       Asset apple = apple();

@@ -79,6 +79,7 @@ describe('AssetListSection', () => {
   it('상장폐지 · 제외 탭은 비활성 사유 칸을 보이고, 상장 탭에는 그 칸이 없다', () => {
     const reasons = [
       { ...ASSETS[0], symbol: 'GONE', inactiveReason: 'DELISTED' as const },
+      { ...ASSETS[0], symbol: 'COLA', inactiveReason: 'NO_CANDLES' as const },
       { ...ASSETS[0], symbol: 'GAPS', inactiveReason: 'ADMIN_DELETED' as const },
       { ...ASSETS[0], symbol: 'EVOXW', inactiveReason: 'NAME_RULE' as const },
       { ...ASSETS[1], symbol: 'THIN', inactiveReason: 'LOW_VOLUME' as const },
@@ -88,6 +89,7 @@ describe('AssetListSection', () => {
 
     expect(screen.getByRole('columnheader', { name: '사유' })).toBeInTheDocument()
     expect(rowOf('GONE').getByText('상장폐지')).toBeInTheDocument()
+    expect(rowOf('COLA').getByText('시세 끊김')).toBeInTheDocument()
     expect(rowOf('GAPS').getByText('관리자 삭제')).toBeInTheDocument()
     expect(rowOf('EVOXW').getByText('이름 규칙')).toBeInTheDocument()
     expect(rowOf('THIN').getByText('거래량 적음')).toBeInTheDocument()
@@ -154,6 +156,12 @@ describe('AssetListSection', () => {
 
     expect(screen.getByRole('columnheader', { name: '시가총액' })).toHaveAttribute('aria-sort', 'descending')
     expect(screen.getByRole('columnheader', { name: '가격' })).not.toHaveAttribute('aria-sort')
+  })
+
+  it('종목이 없으면 표시 범위 없이 전체 0개', () => {
+    renderList({ assets: [], totalPages: 0, totalElements: 0 })
+
+    expect(screen.getByText('전체 0개')).toBeInTheDocument()
   })
 
   it('페이지당 개수 칸은 이름표로 찾을 수 있다', () => {

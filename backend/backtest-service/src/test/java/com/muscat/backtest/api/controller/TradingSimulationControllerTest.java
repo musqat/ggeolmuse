@@ -25,6 +25,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.http.HttpHeaders;
@@ -112,6 +113,29 @@ class TradingSimulationControllerTest {
   void simulation_AmountOrSharesRejected(String label, String fields) throws Exception {
     mockMvc.perform(post(BASE + "/simulation").contentType(MediaType.APPLICATION_JSON)
         .content("{\"symbol\":\"AAPL\",\"purchaseDate\":\"2023-01-02\"" + (fields == null ? "" : fields) + "}"))
+      .andExpect(status().isBadRequest());
+
+    verify(tradingSimulationService, never()).runSimulation(any());
+  }
+
+  @Test
+  @DisplayName("시뮬레이션의 종목은 앞뒤 공백을 지운 대문자로 넘긴다")
+  void simulation_SymbolNormalized() throws Exception {
+    given(tradingSimulationService.runSimulation(any())).willReturn(SimulationResponse.builder().symbol("AAPL").build());
+
+    mockMvc.perform(post(BASE + "/simulation").contentType(MediaType.APPLICATION_JSON)
+        .content("{\"symbol\":\" aapl\",\"purchaseDate\":\"2023-01-02\",\"investmentAmount\":1000000}"))
+      .andExpect(status().isOk());
+
+    verify(tradingSimulationService).runSimulation(argThat((SimulationRequest r) -> r.getSymbol().equals("AAPL")));
+  }
+
+  @ParameterizedTest(name = "\"{0}\"")
+  @ValueSource(strings = {"AAPL$", "AA PL", "../AAPL", "ABCDEFGHIJKLMNOPQ"})
+  @DisplayName("시뮬레이션의 종목이 대문자 · 숫자 · . ^ - 16자 밖이면 400 이고 서비스까지 가지 않는다")
+  void simulation_SymbolMalformed(String symbol) throws Exception {
+    mockMvc.perform(post(BASE + "/simulation").contentType(MediaType.APPLICATION_JSON)
+        .content("{\"symbol\":\"" + symbol + "\",\"purchaseDate\":\"2023-01-02\",\"investmentAmount\":1000000}"))
       .andExpect(status().isBadRequest());
 
     verify(tradingSimulationService, never()).runSimulation(any());
