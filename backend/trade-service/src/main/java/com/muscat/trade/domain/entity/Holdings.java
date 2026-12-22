@@ -5,7 +5,6 @@ import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
-import jakarta.persistence.Index;
 import jakarta.persistence.Table;
 import jakarta.persistence.UniqueConstraint;
 import jakarta.persistence.Version;
@@ -20,12 +19,7 @@ import org.hibernate.annotations.UpdateTimestamp;
 
 @Entity
 @Table(name = "holdings",
-  uniqueConstraints = @UniqueConstraint(columnNames = {"userId", "accountId", "symbol"}),
-  indexes = {
-    @Index(name = "idx_holdings_user_account", columnList = "userId, accountId"),
-    @Index(name = "idx_holdings_user_symbol", columnList = "userId, symbol"),
-    @Index(name = "idx_holdings_account_symbol", columnList = "accountId, symbol")
-  })
+  uniqueConstraints = @UniqueConstraint(columnNames = {"userId", "accountId", "symbol"}))
 @Getter
 @NoArgsConstructor
 @AllArgsConstructor

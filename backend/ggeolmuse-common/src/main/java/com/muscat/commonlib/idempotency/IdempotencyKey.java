@@ -4,6 +4,7 @@ import com.muscat.commonlib.util.Hashes;
 import java.math.BigDecimal;
 import java.util.function.Supplier;
 import java.util.regex.Pattern;
+import org.jspecify.annotations.Nullable;
 
 /**
  * 요청 헤더로 받은 중복 요청 키(하루 안에 같은 사용자 · 같은 키로 온 요청은 한 번만 실행).
@@ -16,7 +17,7 @@ public record IdempotencyKey(String value) {
   private static final Pattern FORMAT = Pattern.compile("[A-Za-z0-9-]{1,64}");
 
   // 헤더 값의 키(헤더가 없으면 null, 비었거나 모양이 틀리면 서비스의 400 예외)
-  public static IdempotencyKey parse(String header, Supplier<? extends RuntimeException> invalid) {
+  public static @Nullable IdempotencyKey parse(@Nullable String header, Supplier<? extends RuntimeException> invalid) {
     if (header == null) {
       return null;
     }
@@ -27,7 +28,7 @@ public record IdempotencyKey(String value) {
   }
 
   // 작업 이름과 요청 값의 SHA-256(소수 끝 0 은 무시)
-  public static String fingerprint(String operation, Object... values) {
+  public static String fingerprint(String operation, @Nullable Object... values) {
     StringBuilder text = new StringBuilder(operation);
     for (Object value : values) {
       text.append('|').append(value instanceof BigDecimal number

@@ -78,6 +78,8 @@ class ResponseMapperTest {
       .totalDividends(new BigDecimal("12.344"))
       .dividendsReinvested(new BigDecimal("5.678"))
       .totalAssetKrw(new BigDecimal("1667900.9"))
+      .cashBalance(BigDecimal.ZERO)
+      .realizedProfit(BigDecimal.ZERO)
       .totalReturnPercent(new BigDecimal("23.456"))
       .totalReturnKrw(new BigDecimal("667900.4"))
       .fxReturn(new BigDecimal("38.461"))

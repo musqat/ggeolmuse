@@ -8,6 +8,7 @@ import java.io.IOException;
 import java.util.Set;
 import java.util.function.LongSupplier;
 import lombok.extern.slf4j.Slf4j;
+import org.jspecify.annotations.Nullable;
 import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
 import org.springframework.security.core.Authentication;
@@ -76,7 +77,7 @@ public class AdminAuditFilter extends OncePerRequestFilter {
   }
 
   // 토큰 sub(이메일은 로그에 남기지 않음, 토큰이 아니면 인증 이름, 인증이 없으면 anonymous)
-  private static String actor(Authentication authentication) {
+  private static @Nullable String actor(@Nullable Authentication authentication) {
     if (authentication instanceof JwtAuthenticationToken jwt) {
       return jwt.getToken().getSubject();
     }

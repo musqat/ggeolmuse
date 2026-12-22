@@ -5,7 +5,9 @@ import com.muscat.commonlib.exception.CommonResponse;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import lombok.extern.slf4j.Slf4j;
+import org.jspecify.annotations.Nullable;
 
+// 통화별 반올림 · 환전 · 금액 검증(값이 없을 수 있는 자리만 @Nullable)
 @Slf4j
 public final class Amounts {
 
@@ -30,7 +32,7 @@ public final class Amounts {
 
   // KRW 금액 반올림 (소수점 제거)
   public static BigDecimal roundKrw(BigDecimal amount) {
-    return amount == null ? BigDecimal.ZERO : amount.setScale(KRW_SCALE, ROUND_MODE);
+    return amount.setScale(KRW_SCALE, ROUND_MODE);
   }
 
   // 금액 ÷ 기준 × 100(소수 둘째, 기준이 0 이면 0)
@@ -41,18 +43,18 @@ public final class Amounts {
   }
 
   // 달러를 원 단위 원화로(환율이 없으면 0)
-  public static BigDecimal usdToKrwOrZero(BigDecimal usd, BigDecimal fxRate) {
+  public static BigDecimal usdToKrwOrZero(BigDecimal usd, @Nullable BigDecimal fxRate) {
     return fxRate == null ? BigDecimal.ZERO : roundKrw(usd.multiply(fxRate));
   }
 
   // USD 금액 반올림 (센트 단위)
   public static BigDecimal roundUsd(BigDecimal amount) {
-    return amount == null ? BigDecimal.ZERO : amount.setScale(USD_SCALE, ROUND_MODE);
+    return amount.setScale(USD_SCALE, ROUND_MODE);
   }
 
   // 환율 반올림
   public static BigDecimal roundExchangeRate(BigDecimal rate) {
-    return rate == null ? BigDecimal.ZERO : rate.setScale(EXCHANGE_RATE_SCALE, ROUND_MODE);
+    return rate.setScale(EXCHANGE_RATE_SCALE, ROUND_MODE);
   }
 
   // KRW → USD 환전 계산 (전체 검증)
@@ -80,7 +82,7 @@ public final class Amounts {
   }
 
   // 양수 금액 검증
-  public static void validatePositiveAmount(BigDecimal amount) {
+  public static void validatePositiveAmount(@Nullable BigDecimal amount) {
     if (amount == null || amount.compareTo(BigDecimal.ZERO) <= 0) {
       throw new BusinessException(CommonResponse.INVALID_AMOUNT);
     }
@@ -115,10 +117,6 @@ public final class Amounts {
                                                String currency) {
     validatePositiveAmount(requiredAmount);
 
-    if (currentBalance == null) {
-      currentBalance = BigDecimal.ZERO;
-    }
-
     if (currentBalance.compareTo(requiredAmount) < 0) {
       throw new BusinessException(CommonResponse.INSUFFICIENT_BALANCE);
     }
@@ -126,12 +124,6 @@ public final class Amounts {
 
   // 두 금액이 같은지 비교 (통화별 정밀도 고려)
   public static boolean isEqual(BigDecimal amount1, BigDecimal amount2, String currency) {
-    if (amount1 == null && amount2 == null) {
-      return true;
-    }
-    if (amount1 == null || amount2 == null) {
-      return false;
-    }
 
     BigDecimal rounded1 = "KRW".equals(currency) ? roundKrw(amount1) : roundUsd(amount1);
     BigDecimal rounded2 = "KRW".equals(currency) ? roundKrw(amount2) : roundUsd(amount2);
@@ -141,9 +133,6 @@ public final class Amounts {
 
   // 금액을 통화에 맞게 포맷팅
   public static String formatAmount(BigDecimal amount, String currency) {
-    if (amount == null) {
-      return "0";
-    }
 
     return switch (currency.toUpperCase()) {
       case "KRW" -> String.format("%,d원", roundKrw(amount).longValue());
@@ -152,36 +141,9 @@ public final class Amounts {
     };
   }
 
-  // 기본 산술 연산
-  public static BigDecimal add(BigDecimal a, BigDecimal b) {
-    if (a == null) {
-      a = BigDecimal.ZERO;
-    }
-    if (b == null) {
-      b = BigDecimal.ZERO;
-    }
-    return a.add(b);
-  }
-
-  public static BigDecimal subtract(BigDecimal a, BigDecimal b) {
-    if (a == null) {
-      a = BigDecimal.ZERO;
-    }
-    if (b == null) {
-      b = BigDecimal.ZERO;
-    }
-    return a.subtract(b);
-  }
-
-  public static BigDecimal multiply(BigDecimal a, BigDecimal b) {
-    if (a == null || b == null) {
-      return BigDecimal.ZERO;
-    }
-    return a.multiply(b);
-  }
 
   // 기본 환전 입력값 검증
-  private static void validateBasicExchangeInputs(BigDecimal amount, BigDecimal exchangeRate) {
+  private static void validateBasicExchangeInputs(BigDecimal amount, @Nullable BigDecimal exchangeRate) {
     validatePositiveAmount(amount);
     if (exchangeRate == null || exchangeRate.compareTo(BigDecimal.ZERO) <= 0) {
       throw new BusinessException(CommonResponse.INVALID_EXCHANGE_RATE);
@@ -189,7 +151,7 @@ public final class Amounts {
   }
 
   // 전체 환전 입력값 검증
-  private static void validateExchangeInputs(BigDecimal amount, BigDecimal exchangeRate,
+  private static void validateExchangeInputs(BigDecimal amount, @Nullable BigDecimal exchangeRate,
                                              String fromCurrency, String toCurrency) {
     validatePositiveAmount(amount);
 
@@ -210,11 +172,8 @@ public final class Amounts {
 
   // 수익률 계산 (백분율) - (현재값 - 기준값) / 기준값 * 100
   public static BigDecimal calculateReturnRate(BigDecimal baseValue, BigDecimal currentValue) {
-    if (baseValue == null || baseValue.compareTo(BigDecimal.ZERO) == 0) {
+    if (baseValue.signum() == 0) {
       throw new BusinessException(CommonResponse.INVALID_BASE_VALUE);
-    }
-    if (currentValue == null) {
-      currentValue = BigDecimal.ZERO;
     }
 
     return currentValue.subtract(baseValue)
@@ -224,14 +183,14 @@ public final class Amounts {
   }
 
   // 환율이 정상 범위(500 ~ 2000원) 안인지
-  public static boolean isExchangeRateInRange(BigDecimal exchangeRate) {
+  public static boolean isExchangeRateInRange(@Nullable BigDecimal exchangeRate) {
     return exchangeRate != null
       && exchangeRate.compareTo(MIN_EXCHANGE_RATE) >= 0
       && exchangeRate.compareTo(MAX_EXCHANGE_RATE) <= 0;
   }
 
   // 환율 검증(0 이하거나 정상 범위 밖이면 예외)
-  public static void validateExchangeRate(BigDecimal exchangeRate) {
+  public static void validateExchangeRate(@Nullable BigDecimal exchangeRate) {
     if (exchangeRate == null || exchangeRate.compareTo(BigDecimal.ZERO) <= 0) {
       throw new BusinessException(CommonResponse.INVALID_EXCHANGE_RATE);
     }

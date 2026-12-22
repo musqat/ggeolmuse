@@ -5,6 +5,7 @@ import java.util.HashMap;
 import java.util.Map;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.jspecify.annotations.Nullable;
 import org.slf4j.Marker;
 import org.springframework.stereotype.Component;
 import tools.jackson.core.JacksonException;
@@ -17,7 +18,7 @@ public class StructuredLogger {
 
   private final ObjectMapper objectMapper;
 
-  public void logStructured(Marker marker, String action, Map<String, Object> data) {
+  public void logStructured(@Nullable Marker marker, String action, Map<String, Object> data) {
     // 공통 정보 추가
     Map<String, Object> enrichedData = new HashMap<>(data);
     enrichedData.putIfAbsent("timestamp", LocalDateTime.now());

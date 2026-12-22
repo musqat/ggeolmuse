@@ -147,6 +147,26 @@ class FlywayMigrationIT {
   }
 
   @Test
+  @DisplayName("체결 · 보유에는 코드의 조회가 쓰는 인덱스만 있다")
+  void migrate_KeepsOnlyQueriedIndexes() throws Exception {
+    migrate();
+
+    try (Connection connection = connect();
+         PreparedStatement statement = connection.prepareStatement(
+           "SELECT indexname FROM pg_indexes WHERE tablename IN ('trades', 'holdings')");
+         ResultSet indexes = statement.executeQuery()) {
+      List<String> found = new ArrayList<>();
+      while (indexes.next()) {
+        found.add(indexes.getString("indexname"));
+      }
+      assertThat(found).containsExactlyInAnyOrder("trades_pkey", "idx_trades_user_executed_at",
+        "idx_trades_user_symbol_executed", "idx_trades_fifo_validation", "idx_trades_symbol_date", "idx_trades_account",
+        "idx_trades_unpublished", "idx_trades_pending", "idx_trades_unsettled_sell",
+        "holdings_pkey", "holdings_user_id_account_id_symbol_key", "idx_holdings_account_symbol");
+    }
+  }
+
+  @Test
   @DisplayName("수익 흐름 테이블은 그 날짜 투자 원금을 달러 · 원화로 빈 값 없이 받는다")
   void migrate_AccountProfitDailyInvestedColumns() throws Exception {
     migrate();

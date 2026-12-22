@@ -2,6 +2,7 @@ package com.muscat.user.domain.account.service.impl;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
+import static org.assertj.core.api.Assertions.assertThatNullPointerException;
 import static org.assertj.core.groups.Tuple.tuple;
 
 import com.muscat.messaging.event.DividendPayoutEvent;
@@ -127,6 +128,19 @@ class DividendPayoutIntegrationTest {
     return accountHistoryRepository.findAll().stream()
       .filter(h -> h.getTransactionType() == type)
       .toList();
+  }
+
+  @Test
+  @DisplayName("금액이 빠진 이벤트는 0 원 목표로 보지 않아 이미 넣은 배당을 되찾지 않는다")
+  void missingAmount_KeepsCredited() {
+    accountService.applyDividendPayout(payout("2.03"));
+    DividendPayoutEvent broken = payout("2.03");
+    broken.setNetAmount(null);
+
+    assertThatNullPointerException().isThrownBy(() -> accountService.applyDividendPayout(broken));
+
+    assertThat(usdBalance()).isEqualByComparingTo("2.03");
+    assertThat(histories(TransactionType.DIVIDEND_REVERSAL)).isEmpty();
   }
 
   @Test

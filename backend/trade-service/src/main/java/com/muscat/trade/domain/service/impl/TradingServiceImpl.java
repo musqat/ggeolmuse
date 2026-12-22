@@ -338,10 +338,10 @@ public class TradingServiceImpl implements TradingService {
   // 수량 × 체결가의 금액 · 수수료 · 총액(센트 반올림)
   private TradeAmounts amountsOf(BigDecimal quantity, BigDecimal tradePrice,
                                  AccountBalanceDto accountBalance, TradeType tradeType) {
-    BigDecimal tradeAmount = Amounts.roundUsd(Amounts.multiply(quantity, tradePrice));
+    BigDecimal tradeAmount = Amounts.roundUsd(quantity.multiply(tradePrice));
     BigDecimal fee = Amounts.roundUsd(tradeAccountSupport.calculateFee(accountBalance, tradeAmount));
     BigDecimal total = tradeType == TradeType.BUY
-      ? Amounts.add(tradeAmount, fee) : Amounts.subtract(tradeAmount, fee);
+      ? tradeAmount.add(fee) : tradeAmount.subtract(fee);
     return new TradeAmounts(tradeAmount, fee, Amounts.roundUsd(total));
   }
 

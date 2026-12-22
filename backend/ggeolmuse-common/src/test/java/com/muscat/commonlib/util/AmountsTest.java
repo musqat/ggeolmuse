@@ -2,6 +2,7 @@ package com.muscat.commonlib.util;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
+import static org.assertj.core.api.Assertions.assertThatNullPointerException;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.muscat.commonlib.exception.BusinessException;
@@ -45,14 +46,20 @@ class AmountsTest {
   class Rounding {
 
     @Test
-    @DisplayName("원화는 정수, 달러는 센트, 환율은 소수 여섯째 자리로 반올림하고 값이 없으면 0 이다")
+    @DisplayName("원화는 정수, 달러는 센트, 환율은 소수 여섯째 자리로 반올림한다")
     void roundsByCurrency() {
       assertThat(Amounts.roundKrw(new BigDecimal("1234.5"))).isEqualByComparingTo("1235");
       assertThat(Amounts.roundUsd(new BigDecimal("1.005"))).isEqualByComparingTo("1.01");
       assertThat(Amounts.roundExchangeRate(new BigDecimal("1331.1234565"))).isEqualByComparingTo("1331.123457");
-      assertThat(Amounts.roundKrw(null)).isEqualByComparingTo("0");
-      assertThat(Amounts.roundUsd(null)).isEqualByComparingTo("0");
-      assertThat(Amounts.roundExchangeRate(null)).isEqualByComparingTo("0");
+    }
+
+    @Test
+    @DisplayName("값이 없으면 0 으로 바꾸지 않고 멈춘다")
+    void rejectsMissingValues() {
+      assertThatNullPointerException().isThrownBy(() -> Amounts.roundKrw(null));
+      assertThatNullPointerException().isThrownBy(() -> Amounts.roundUsd(null));
+      assertThatNullPointerException().isThrownBy(() -> Amounts.roundExchangeRate(null));
+      assertThatNullPointerException().isThrownBy(() -> Amounts.formatAmount(null, "KRW"));
     }
   }
 
@@ -105,9 +112,9 @@ class AmountsTest {
   class Balance {
 
     @Test
-    @DisplayName("잔액이 없거나 필요 금액보다 적으면 막고 같거나 많으면 통과한다")
+    @DisplayName("잔액이 필요 금액보다 적으면 막고 같거나 많으면 통과한다")
     void requiresSufficientBalance() {
-      rejects(() -> Amounts.validateSufficientBalance(null, BigDecimal.ONE, "USD"), CommonResponse.INSUFFICIENT_BALANCE);
+
       rejects(() -> Amounts.validateSufficientBalance(new BigDecimal("0.99"), BigDecimal.ONE, "USD"), CommonResponse.INSUFFICIENT_BALANCE);
       assertThatCode(() -> Amounts.validateSufficientBalance(BigDecimal.ONE, BigDecimal.ONE, "USD"))
         .doesNotThrowAnyException();
@@ -125,42 +132,30 @@ class AmountsTest {
   class CompareFormatCalculate {
 
     @Test
-    @DisplayName("같은지는 통화 정밀도로 반올림해 보고, 둘 다 없으면 같고 하나만 없으면 다르다")
+    @DisplayName("같은지는 통화 정밀도로 반올림해 본다")
     void comparesByCurrencyScale() {
       assertThat(Amounts.isEqual(new BigDecimal("1000.4"), new BigDecimal("1000"), "KRW")).isTrue();
       assertThat(Amounts.isEqual(new BigDecimal("1.004"), new BigDecimal("1.00"), "USD")).isTrue();
       assertThat(Amounts.isEqual(new BigDecimal("1.006"), new BigDecimal("1.00"), "USD")).isFalse();
-      assertThat(Amounts.isEqual(null, null, "KRW")).isTrue();
-      assertThat(Amounts.isEqual(BigDecimal.ONE, null, "KRW")).isFalse();
+
     }
 
     @Test
-    @DisplayName("원화는 천 단위 쉼표와 원, 달러는 $ 와 센트, 그 밖 통화는 숫자 뒤에 통화를 붙이고 값이 없으면 0 이다")
+    @DisplayName("원화는 천 단위 쉼표와 원, 달러는 $ 와 센트, 그 밖 통화는 숫자 뒤에 통화를 붙인다")
     void formatsByCurrency() {
       assertThat(Amounts.formatAmount(new BigDecimal("1234567.5"), "KRW")).isEqualTo("1,234,568원");
       assertThat(Amounts.formatAmount(new BigDecimal("1234.5"), "usd")).isEqualTo("$1,234.50");
       assertThat(Amounts.formatAmount(new BigDecimal("3.5"), "EUR")).isEqualTo("3.5 EUR");
-      assertThat(Amounts.formatAmount(null, "KRW")).isEqualTo("0");
+
     }
 
     @Test
-    @DisplayName("더하기 · 빼기는 없는 값을 0 으로 보고, 곱하기는 하나라도 없으면 0 이다")
-    void treatsMissingValues() {
-      assertThat(Amounts.add(null, BigDecimal.ONE)).isEqualByComparingTo("1");
-      assertThat(Amounts.add(BigDecimal.ONE, null)).isEqualByComparingTo("1");
-      assertThat(Amounts.subtract(null, BigDecimal.ONE)).isEqualByComparingTo("-1");
-      assertThat(Amounts.subtract(BigDecimal.ONE, null)).isEqualByComparingTo("1");
-      assertThat(Amounts.multiply(new BigDecimal("2"), new BigDecimal("3.5"))).isEqualByComparingTo("7");
-      assertThat(Amounts.multiply(null, BigDecimal.ONE)).isEqualByComparingTo("0");
-    }
-
-    @Test
-    @DisplayName("수익률은 기준값 대비 백분율을 소수 둘째 자리로 내고, 기준값이 없거나 0 이면 막는다")
+    @DisplayName("수익률은 기준값 대비 백분율을 소수 둘째 자리로 내고, 기준값이 0 이면 막고 지금 값이 없으면 -100% 로 내지 않는다")
     void returnRate() {
       assertThat(Amounts.calculateReturnRate(new BigDecimal("100"), new BigDecimal("112.345"))).isEqualByComparingTo("12.35");
-      assertThat(Amounts.calculateReturnRate(new BigDecimal("100"), null)).isEqualByComparingTo("-100");
+      assertThatNullPointerException().isThrownBy(() -> Amounts.calculateReturnRate(new BigDecimal("100"), null));
       rejects(() -> Amounts.calculateReturnRate(BigDecimal.ZERO, BigDecimal.ONE), CommonResponse.INVALID_BASE_VALUE);
-      rejects(() -> Amounts.calculateReturnRate(null, BigDecimal.ONE), CommonResponse.INVALID_BASE_VALUE);
+
     }
   }
 

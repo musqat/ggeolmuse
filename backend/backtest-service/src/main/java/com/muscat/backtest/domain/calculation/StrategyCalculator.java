@@ -46,7 +46,7 @@ public class StrategyCalculator {
     BigDecimal averageFxRate = BacktestCalculations.calculateAverageFxRate(
       totalInvested, totalUsdBought);
 
-    BigDecimal currentValue = Amounts.multiply(totalShares, currentPrice.currentPrice());
+    BigDecimal currentValue = totalShares.multiply(currentPrice.currentPrice());
     currentValue = Amounts.roundUsd(currentValue);
 
     // 전량 매도로 보유가 없으면 0
@@ -57,9 +57,9 @@ public class StrategyCalculator {
     BigDecimal totalInvestedUsd = Amounts.convertKrwToUsd(totalInvested, averageFxRate);
 
     BigDecimal totalReturnPercent = Amounts.calculateReturnRate(totalInvestedUsd, currentValue);
-    BigDecimal totalReturnKrw = Amounts.subtract(currentValueKrw, totalInvested);
+    BigDecimal totalReturnKrw = currentValueKrw.subtract(totalInvested);
 
-    BigDecimal fxReturn = Amounts.subtract(currentFxRate.rate(), averageFxRate);
+    BigDecimal fxReturn = currentFxRate.rate().subtract(averageFxRate);
     BigDecimal fxReturnPercent = Amounts.calculateReturnRate(averageFxRate, currentFxRate.rate());
 
     // 재투자했으면 배당이 이미 주식에, 안 했으면 현금으로
@@ -79,7 +79,7 @@ public class StrategyCalculator {
     BigDecimal totalAssetKrw = currentValueKrw.add(cashDividendKrw).add(cashKrw);
 
     // 총 수익 = 주식 가치 + 현금 배당 + 판 돈 - 투자금
-    BigDecimal adjustedTotalReturnKrw = Amounts.subtract(totalAssetKrw, totalInvested);
+    BigDecimal adjustedTotalReturnKrw = totalAssetKrw.subtract(totalInvested);
     BigDecimal adjustedTotalReturnPercent = Amounts.calculateReturnRate(totalInvested, totalAssetKrw);
 
     return StrategyCalculationResult.builder()

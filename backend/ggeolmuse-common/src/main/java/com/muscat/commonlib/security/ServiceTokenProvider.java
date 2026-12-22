@@ -7,6 +7,7 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.concurrent.locks.ReentrantLock;
+import org.jspecify.annotations.Nullable;
 import org.springframework.core.env.Environment;
 import org.springframework.http.MediaType;
 import org.springframework.http.client.SimpleClientHttpRequestFactory;
@@ -35,7 +36,7 @@ public class ServiceTokenProvider {
   private final String clientSecret;
   private final Clock clock;
   private final ReentrantLock lock = new ReentrantLock();
-  private String token;
+  private @Nullable String token;
   private Instant refreshAt = Instant.MIN;
   private Instant expiresAt = Instant.MIN;
   private Instant retryAt = Instant.MIN;
@@ -103,7 +104,7 @@ public class ServiceTokenProvider {
     throw failure;
   }
 
-  private TokenResponse requestToken() {
+  private @Nullable TokenResponse requestToken() {
     MultiValueMap<String, String> form = new LinkedMultiValueMap<>();
     form.add("grant_type", "client_credentials");
     form.add("client_id", clientId);
@@ -116,6 +117,6 @@ public class ServiceTokenProvider {
       .body(TokenResponse.class);
   }
 
-  record TokenResponse(@JsonProperty("access_token") String accessToken, @JsonProperty("expires_in") long expiresIn) {
+  record TokenResponse(@JsonProperty("access_token") @Nullable String accessToken, @JsonProperty("expires_in") long expiresIn) {
   }
 }

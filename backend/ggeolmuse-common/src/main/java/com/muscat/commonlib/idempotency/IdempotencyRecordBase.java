@@ -9,6 +9,7 @@ import java.time.LocalDateTime;
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
+import org.jspecify.annotations.Nullable;
 
 /**
  * 중복 요청 키 한 행의 공통 칸(키 · 처음 요청의 지문 · 만든 시각), 사용자 칸 · 테이블은 서비스 엔티티가 정함.
@@ -20,7 +21,7 @@ public abstract class IdempotencyRecordBase {
 
   @Id
   @GeneratedValue(strategy = GenerationType.IDENTITY)
-  private Long id;
+  private @Nullable Long id;
 
   @Column(name = "idempotency_key", nullable = false, length = 64)
   private String idempotencyKey;
