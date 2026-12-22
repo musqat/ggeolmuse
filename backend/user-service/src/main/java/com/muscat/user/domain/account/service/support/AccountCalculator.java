@@ -3,6 +3,8 @@ package com.muscat.user.domain.account.service.support;
 import static com.muscat.user.common.enums.type.CurrencyType.KRW;
 import static com.muscat.user.common.enums.type.CurrencyType.USD;
 
+import com.muscat.commonlib.exception.BusinessException;
+import com.muscat.commonlib.exception.CommonResponse;
 import com.muscat.commonlib.util.Amounts;
 import com.muscat.user.common.enums.response.AccountResponse;
 import com.muscat.user.common.enums.type.CurrencyType;
@@ -29,7 +31,11 @@ public class AccountCalculator {
       return BigDecimal.ZERO;
     }
 
-    return Amounts.calculateUsdToKrw(account.getBalanceUsd(), currentExchangeRate);
+    // 환율만 검증하는 평가용 환산(환전 최소 금액 검사 없음)
+    if (currentExchangeRate == null || currentExchangeRate.signum() <= 0) {
+      throw new BusinessException(CommonResponse.INVALID_EXCHANGE_RATE);
+    }
+    return Amounts.roundKrw(account.getBalanceUsd().multiply(currentExchangeRate));
   }
 
   // 총 자산 가치 (KRW + USD 환산가치)

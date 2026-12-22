@@ -18,16 +18,15 @@ import com.muscat.user.common.enums.type.AuthType;
 import com.muscat.user.common.enums.type.UserRole;
 import com.muscat.user.common.exception.KeycloakException;
 import com.muscat.user.common.exception.UserException;
-import com.muscat.user.config.mail.MailService;
-import com.muscat.user.domain.account.repository.AccountRepository;
 import com.muscat.user.domain.user.entity.User;
-import com.muscat.user.domain.user.repository.EmailTokenRepository;
 import com.muscat.user.domain.user.repository.UserRepository;
 import com.muscat.user.domain.user.service.KeycloakService;
 import com.muscat.user.domain.user.service.support.RevokedSubjects;
+import java.sql.SQLException;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
+import org.hibernate.exception.ConstraintViolationException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
@@ -37,11 +36,11 @@ import org.mockito.InOrder;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
-import org.springframework.security.crypto.password.PasswordEncoder;
 
 @ExtendWith(MockitoExtension.class)
 @DisplayName("관리자 사용자 관리 단위 테스트")
@@ -51,30 +50,7 @@ class UserAdminServiceImplTest {
   private UserRepository userRepository;
 
   @Mock
-  private EmailTokenRepository emailTokenRepository;
-
-  @Mock
-  private com.muscat.user.domain.user.repository.PasswordResetTokenRepository passwordResetTokenRepository;
-
-  @Mock
-  private AccountRepository accountRepository;
-
-  @Mock
-  private MailService mailService;
-
-  @Mock
   private KeycloakService keycloakService;
-
-  @Mock
-  private PasswordEncoder passwordEncoder;
-
-  @Mock
-  private com.muscat.user.domain.account.port.AccountEventPort accountEventPort;
-
-  @org.mockito.Spy
-  private org.springframework.transaction.support.TransactionTemplate transactionTemplate =
-    new org.springframework.transaction.support.TransactionTemplate(
-      org.mockito.Mockito.mock(org.springframework.transaction.PlatformTransactionManager.class));
 
   @Mock
   private RevokedSubjects revokedSubjects;
@@ -361,5 +337,35 @@ class UserAdminServiceImplTest {
       verify(userRepository, never()).existsByNickname(anyString());
       verify(userRepository).save(testUser);
     }
+
+    @Test
+    @DisplayName("닉네임 확인을 지나 동시에 저장돼 유일 제약에 걸려도 닉네임 중복으로 답한다")
+    void adminUpdateNickname_NicknameRace_Duplicate() {
+      given(userRepository.findById(1L)).willReturn(Optional.of(testUser));
+      given(userRepository.existsByNickname("NewNick")).willReturn(false);
+      given(userRepository.save(testUser)).willReturn(testUser);
+      willThrow(uniqueViolation("uk_users_nickname")).given(userRepository).flush();
+
+      assertThatThrownBy(() -> userAdminService.adminUpdateNickname(1L, "NewNick"))
+        .isInstanceOf(UserException.class)
+        .hasMessage(UserResponse.NICKNAME_ALREADY_EXISTS.getMessage());
+    }
+
+    @Test
+    @DisplayName("닉네임이 아닌 유일 제약 위반은 그 예외가 그대로 난다")
+    void adminUpdateNickname_OtherViolation_Propagates() {
+      given(userRepository.findById(1L)).willReturn(Optional.of(testUser));
+      given(userRepository.save(testUser)).willReturn(testUser);
+      DataIntegrityViolationException failure = uniqueViolation("uk_users_email");
+      willThrow(failure).given(userRepository).flush();
+
+      assertThatThrownBy(() -> userAdminService.adminUpdateNickname(1L, "NewNick")).isSameAs(failure);
+    }
+  }
+
+  // 그 이름의 유일 제약 위반
+  private static DataIntegrityViolationException uniqueViolation(String constraint) {
+    return new DataIntegrityViolationException("dup",
+      new ConstraintViolationException("dup", new SQLException("dup", "23505"), constraint));
   }
 }

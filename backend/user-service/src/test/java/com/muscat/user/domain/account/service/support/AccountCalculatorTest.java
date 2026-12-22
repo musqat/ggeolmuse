@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.muscat.commonlib.exception.BusinessException;
+import com.muscat.commonlib.exception.CommonResponse;
 import com.muscat.user.common.enums.response.AccountResponse;
 import com.muscat.user.common.exception.AccountException;
 import com.muscat.user.domain.account.dto.response.ExchangeCalculationResult;
@@ -56,6 +57,42 @@ class AccountCalculatorTest {
 
       // then
       assertThat(result).isEqualByComparingTo(new BigDecimal("1300000"));
+    }
+
+    @Test
+    @DisplayName("1달러보다 적은 USD 잔액도 환산한다")
+    void calculateUsdValue_BelowOneDollar() {
+      Account account = Account.builder()
+        .balanceUsd(new BigDecimal("0.50"))
+        .build();
+
+      BigDecimal result = accountCalculator.calculateUsdValueInKrw(account, testExchangeRate);
+
+      assertThat(result).isEqualByComparingTo("650");
+    }
+
+    @Test
+    @DisplayName("음수 USD 잔액도 예외 없이 환산한다")
+    void calculateUsdValue_NegativeBalance() {
+      Account account = Account.builder()
+        .balanceUsd(new BigDecimal("-5"))
+        .build();
+
+      BigDecimal result = accountCalculator.calculateUsdValueInKrw(account, testExchangeRate);
+
+      assertThat(result).isEqualByComparingTo("-6500");
+    }
+
+    @Test
+    @DisplayName("환율이 0 이하면 환산하지 않고 거절한다")
+    void calculateUsdValue_NonPositiveRate_Throws() {
+      Account account = Account.builder()
+        .balanceUsd(new BigDecimal("0.50"))
+        .build();
+
+      assertThatThrownBy(() -> accountCalculator.calculateUsdValueInKrw(account, BigDecimal.ZERO))
+        .isInstanceOf(BusinessException.class)
+        .extracting("code").isEqualTo(CommonResponse.INVALID_EXCHANGE_RATE);
     }
 
     @Test
@@ -154,6 +191,19 @@ class AccountCalculatorTest {
 
       // then
       assertThat(result).isEqualByComparingTo(new BigDecimal("1300000"));
+    }
+
+    @Test
+    @DisplayName("USD 잔액이 1달러보다 적어도 총 자산에 더한다")
+    void calculateTotalValue_UsdBelowOneDollar() {
+      Account account = Account.builder()
+        .balanceKrw(new BigDecimal("1000"))
+        .balanceUsd(new BigDecimal("0.50"))
+        .build();
+
+      BigDecimal result = accountCalculator.calculateTotalValueInKrw(account, testExchangeRate);
+
+      assertThat(result).isEqualByComparingTo("1650");
     }
   }
 
