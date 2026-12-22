@@ -87,10 +87,10 @@ func TestProdImageScanFailsOnFixableHigh(t *testing.T) {
 		"fail-severity: ${{ matrix.target.fail }}")
 }
 
-// 판정을 뺀 운영 이미지 없음(뺄 때는 이미지 단위로, .trivyignore 는 모든 이미지에 걸려 우리 이미지의 같은 CVE 도 가림)
-func TestProdImageScanAcceptsNoImage(t *testing.T) {
+// 고친 판이 없는 Kafka 이미지 한 버전만 판정을 빼고 Security 탭에는 올림(버전을 올리면 다시 판정, .trivyignore 는 모든 이미지에 걸려 우리 이미지의 같은 CVE 도 가림)
+func TestProdImageScanAcceptsOnlyOneKafkaVersion(t *testing.T) {
 	list := job(t, workflow(t, "security.yml"), "prod-images")
-	mustContain(t, "security.yml prod-images", list, "accepted: false}")
+	mustContain(t, "security.yml prod-images", list, `accepted: startswith("apache/kafka:4.4.0@")}`)
 	scan := job(t, workflow(t, "security.yml"), "prod-images-scan")
 	mustContain(t, "security.yml prod-images-scan", scan, "judge: ${{ !matrix.target.accepted }}")
 	action := readRepoFile(t, ".github/actions/trivy-image-scan/action.yml")
