@@ -32,6 +32,19 @@ func TestPatchedImagesHaveTagAndSmokeTest(t *testing.T) {
 	}
 }
 
+// 운영 차트는 패치판만 씀
+func TestChartUsesPatchedImages(t *testing.T) {
+	values := readRepoFile(t, "infra/k8s/charts/ggeolmuse/values.yaml")
+	from := regexp.MustCompile(`(?m)^FROM ([^:\s]+):`)
+	for _, name := range patchedImages(t) {
+		mustContain(t, "values.yaml", values, "image: muscathan/patched-"+name+":")
+		upstream := from.FindStringSubmatch(readRepoFile(t, "infra/images/"+name+"/Dockerfile"))[1]
+		if strings.Contains(values, "image: "+upstream+":") {
+			t.Errorf("values.yaml 이 패치하지 않은 %s 를 씀", upstream)
+		}
+	}
+}
+
 // 매주 새로 보고, 고친 버전이 나온 HIGH 까지 없고 동작을 확인한 이미지만 올림
 func TestPatchedImagesAreCheckedBeforePush(t *testing.T) {
 	wf := workflow(t, "patched-images.yml")

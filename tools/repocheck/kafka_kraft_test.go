@@ -74,10 +74,13 @@ func TestKafkaImageVersionIsTheSameEverywhere(t *testing.T) {
 	if err := yaml.Unmarshal([]byte(readRepoFile(t, "infra/k8s/charts/ggeolmuse/values.yaml")), &values); err != nil {
 		t.Fatal(err)
 	}
-	want, _, _ := strings.Cut(values.Infrastructure.Kafka.Image, "@")
-	if !strings.HasPrefix(want, "apache/kafka:") {
-		t.Fatalf("차트 Kafka 이미지 %q", want)
+	// 차트는 패치판, 나머지는 같은 버전의 공식 이미지
+	chart, _, _ := strings.Cut(values.Infrastructure.Kafka.Image, "@")
+	version, ok := strings.CutPrefix(chart, "muscathan/patched-kafka:")
+	if !ok {
+		t.Fatalf("차트 Kafka 이미지 %q", chart)
 	}
+	want := "apache/kafka:" + version
 
 	image := regexp.MustCompile(`(?:apache/kafka|confluentinc/[a-z-]+):[0-9][^\s"@]*`)
 	files := append([]string{"infra/compose/docker-compose.yml"},

@@ -97,9 +97,9 @@ updates:
     commit-message:
       prefix: chore(deps)
 
-  # 차트 · kind 의 서드파티 이미지 태그 · digest(우리 이미지는 릴리스가 올림), 주간 이미지 검사에 맞춘 주 단위
+  # 차트 · kind 의 서드파티 이미지와 그 패치판(infra/images)의 태그 · digest(서비스 이미지는 릴리스가 올림), 주간 이미지 검사에 맞춘 주 단위
   - package-ecosystem: docker
-    directories: [/infra/k8s/charts/ggeolmuse, /infra/k8s/kind]
+    directories: [/infra/k8s/charts/ggeolmuse, /infra/k8s/kind, "/infra/images/*"]
     schedule:
       interval: weekly
       day: monday
@@ -109,7 +109,9 @@ updates:
       chart-images:
         update-types: [minor, patch]
     ignore:
-      - dependency-name: "muscathan/*"
+      - dependency-name: "muscathan/*-service"
+      - dependency-name: "muscathan/*-server"
+      - dependency-name: muscathan/frontend-web
       - dependency-name: "*"
         update-types: [version-update:semver-major]
     commit-message:
