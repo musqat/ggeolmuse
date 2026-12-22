@@ -130,7 +130,7 @@ tests:
               category: availability
             exp_annotations:
               summary: "Kafka 브로커 없음"
-              description: "kafka-exporter 가 보는 브로커 0 또는 지표 없음 · 10분 지속 · kafka · zookeeper 파드 확인"
+              description: "kafka-exporter 가 보는 브로커 0 또는 지표 없음 · 10분 지속 · kafka 파드 확인"
               runbook_url: "https://github.com/musqat/ggeolmuse/blob/master/infra/k8s/monitoring/RUNBOOK.md#kafkabrokerdown"
               dashboard_url: "https://grafana.ggeolmuse.com/d/ggeolmuse-services"
 
@@ -159,7 +159,7 @@ tests:
               category: availability
             exp_annotations:
               summary: "Kafka 브로커 없음"
-              description: "kafka-exporter 가 보는 브로커 0 또는 지표 없음 · 10분 지속 · kafka · zookeeper 파드 확인"
+              description: "kafka-exporter 가 보는 브로커 0 또는 지표 없음 · 10분 지속 · kafka 파드 확인"
               runbook_url: "https://github.com/musqat/ggeolmuse/blob/master/infra/k8s/monitoring/RUNBOOK.md#kafkabrokerdown"
               dashboard_url: "https://grafana.ggeolmuse.com/d/ggeolmuse-services"
 

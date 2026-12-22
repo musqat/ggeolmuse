@@ -19,7 +19,7 @@ etcd 는 백업하지 않는다. 컨트롤 플레인 1대를 잃으면 클러스
 | 앱 · 모니터링 매니페스트 | git | ArgoCD 가 다시 맞춤 |
 | 시크릿 값 | AWS Secrets Manager | External Secrets 가 다시 받음 |
 | 클러스터 부품(Calico · metrics-server · Envoy Gateway · EBS CSI · External Secrets · ArgoCD) | git(`addons.sh` · `versions.env`) | 스크립트 한 번 |
-| Kafka · ZooKeeper 볼륨 | 없음 | 빈 볼륨으로 시작(토픽 · 오프셋 새로) |
+| Kafka 볼륨 | 없음 | 빈 볼륨으로 시작(토픽 · 오프셋 새로) |
 | 지표 · 로그 · 트레이스 볼륨 | 없음 | 빈 볼륨으로 시작 |
 
 - 클러스터 안에만 있는 상태는 Kafka 의 처리 중 이벤트와 관측 기록이다. 둘 다 잃어도 업무 데이터는 맞다
@@ -55,5 +55,5 @@ etcd 에만 있고 잃으면 안 되는 것이 없다. 반대로 백업을 두�
 - ArgoCD 루트 앱: [root.yaml](../../infra/k8s/argocd/root.yaml)
 - 시크릿: [secretstore.yaml](../../infra/k8s/charts/ggeolmuse/templates/secrets/secretstore.yaml) ·
   [externalsecret.yaml](../../infra/k8s/charts/ggeolmuse/templates/secrets/externalsecret.yaml)
-- Kafka · ZooKeeper 볼륨: [values-prod.yaml](../../infra/k8s/charts/ggeolmuse/values-prod.yaml)(`infrastructure.kafka.storage` · `infrastructure.zookeeper.storage`)
+- Kafka 볼륨: [values-prod.yaml](../../infra/k8s/charts/ggeolmuse/values-prod.yaml)(`infrastructure.kafka.storage`)
 - 노드: [main.tf](../../infra/terraform/cluster/modules/k8s-cluster/main.tf)

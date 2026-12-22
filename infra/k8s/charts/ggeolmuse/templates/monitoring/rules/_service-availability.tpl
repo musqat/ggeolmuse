@@ -45,7 +45,7 @@
             category: availability
           annotations:
             summary: "Kafka 브로커 없음"
-            description: 'kafka-exporter 가 보는 브로커 0 또는 지표 없음 · 10분 지속 · kafka · zookeeper 파드 확인'
+            description: 'kafka-exporter 가 보는 브로커 0 또는 지표 없음 · 10분 지속 · kafka 파드 확인'
             {{- include "ggeolmuse.alertLinks" (list $ "KafkaBrokerDown" "ggeolmuse-services") | nindent 12 }}
 
         - alert: ServiceRestarting
