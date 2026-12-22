@@ -39,6 +39,56 @@ c="$(probe deny-trade-service-pair app=backtest-service,tier=business-service "$
 c="$(probe allow-keycloak tier=business-service "$keycloak_url")"
 [ "${c:-000}" != 000 ] && ok "업무 서비스 레이블 파드 → keycloak $c" || bad "업무 서비스 레이블 파드 → keycloak 막힘"
 
+echo "== Kafka 인증 · ACL(계정 없이는 못 붙고, 계정마다 정한 토픽만)"
+# 브로커와 같은 이미지 · 같은 노드의 파드 하나에서 네 가지를 차례로(토픽 작업 레이블로 NetworkPolicy 통과)
+kubectl delete pod kafka-acl-check --ignore-not-found >/dev/null
+kubectl apply -f - >/dev/null <<POD
+apiVersion: v1
+kind: Pod
+metadata:
+  name: kafka-acl-check
+  labels: {app: kafka-topics-init}
+spec:
+  restartPolicy: Never
+  nodeName: $(kubectl get pod kafka-0 -o jsonpath='{.spec.nodeName}')
+  containers:
+    - name: check
+      image: $(kubectl get statefulset kafka -o jsonpath='{.spec.template.spec.containers[0].image}')
+      env: [{name: KAFKA_HEAP_OPTS, value: "-Xmx128m"}]
+      volumeMounts: [{name: passwords, mountPath: /etc/secrets, readOnly: true}]
+      command:
+        - bash
+        - -c
+        - |
+          umask 077
+          conf() {
+            printf 'security.protocol=SASL_PLAINTEXT\nsasl.mechanism=SCRAM-SHA-512\nsasl.jaas.config=org.apache.kafka.common.security.scram.ScramLoginModule required username="%s" password="%s";\n' \
+              "\$1" "\$(cat "/etc/secrets/\$2")" > "/tmp/\$1.properties"
+          }
+          conf admin KAFKA_PASSWORD_ADMIN
+          conf backtest-service KAFKA_PASSWORD_BACKTEST
+          conf monitor KAFKA_PASSWORD_MONITOR
+          bs="--bootstrap-server kafka:9092"
+          denied() { grep -q 'TopicAuthorizationException\|Not authorized to access topics' && echo "\$1 denied" || echo "\$1 allowed"; }
+          timeout 60 /opt/kafka/bin/kafka-topics.sh \$bs --command-config /tmp/admin.properties --list >/dev/null 2>&1 && echo "admin ok" || echo "admin failed"
+          timeout 30 /opt/kafka/bin/kafka-topics.sh \$bs --list >/dev/null 2>&1 && echo "anonymous allowed" || echo "anonymous denied"
+          echo check | timeout 60 /opt/kafka/bin/kafka-console-producer.sh \$bs --command-config /tmp/backtest-service.properties \
+            --topic trading.trade.completed 2>&1 | denied write
+          timeout 60 /opt/kafka/bin/kafka-console-consumer.sh \$bs --command-config /tmp/monitor.properties \
+            --topic user.email.send --partition 0 --offset earliest --timeout-ms 10000 2>&1 | denied read
+  volumes:
+    - name: passwords
+      secret: {secretName: ggeolmuse-secrets}
+POD
+kubectl wait pod/kafka-acl-check --for=jsonpath='{.status.phase}'=Succeeded --timeout=4m >/dev/null 2>&1
+acl="$(kubectl logs kafka-acl-check 2>/dev/null)"
+kubectl delete pod kafka-acl-check --ignore-not-found >/dev/null
+expect() { grep -qx "$1" <<<"$acl" && ok "$2" || bad "$2 — $(grep "^${1%% *} " <<<"$acl" || echo 결과 없음)"; }
+expect "admin ok" "admin 계정으로 토픽 목록"
+expect "anonymous denied" "계정 없는 접속 막힘"
+expect "write denied" "backtest-service 계정 → trading.trade.completed 쓰기 막힘"
+expect "read denied" "monitor 계정 → user.email.send 읽기 막힘"
+
 echo "== 게이트웨이 응답(Envoy 노드 포트)"
 c="$(code /)"; [ "$c" = 200 ] && ok "/ $c" || bad "/ $c"
 c="$(code /api/market/price/AAPL)"; [ "$c" != 000 ] && [ "$c" -lt 500 ] && ok "/api/market/price/AAPL $c" || bad "/api/market/price/AAPL $c"
@@ -66,6 +116,6 @@ errors="$(grep -c . "$log")"
 [ "$errors" -eq 0 ] && ok "비우는 동안 / 실패 0" || bad "비우는 동안 / 실패 $errors($(tr '\n' ' ' < "$log"))"
 rm -f "$log"
 kubectl uncordon "$worker" >/dev/null
-echo "($worker 다시 받음. 노드 디스크 볼륨을 쓰는 Kafka · Zookeeper 는 그 노드로 돌아와야 뜸)"
+echo "($worker 다시 받음. 노드 디스크 볼륨을 쓰는 Kafka 는 그 노드로 돌아와야 뜸)"
 
 exit "$fail"

@@ -8,6 +8,7 @@ import com.muscat.messaging.event.AssetCreatedEvent;
 import com.muscat.messaging.event.TradeCompletedEvent;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 import org.apache.kafka.clients.CommonClientConfigs;
@@ -158,6 +159,19 @@ class KafkaFactoriesTest {
     assertThat(container.getContainerProperties().getAckMode()).isEqualTo(ContainerProperties.AckMode.MANUAL);
     assertThat(container.getConcurrency()).isEqualTo(3);
     assertThat(container.getCommonErrorHandler()).isSameAs(errorHandler);
+  }
+
+  @Test
+  @DisplayName("인증 · 권한 오류가 나면 소비자를 멈추지 않고 10초마다 다시 붙는다")
+  void manualAckContainer_RetriesAuthExceptions() {
+    ConsumerFactory<String, TradeCompletedEvent> consumerFactory =
+      KafkaFactories.jsonConsumerFactory(KAFKA, "g", TradeCompletedEvent.class, new SimpleMeterRegistry());
+
+    ConcurrentMessageListenerContainer<String, TradeCompletedEvent> container =
+      KafkaFactories.manualAckContainer(consumerFactory, 1, new DefaultErrorHandler())
+        .createContainer("trading.trade.completed");
+
+    assertThat(container.getContainerProperties().getAuthExceptionRetryInterval()).isEqualTo(Duration.ofSeconds(10));
   }
 
   @Test

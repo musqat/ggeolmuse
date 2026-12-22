@@ -18,9 +18,6 @@ infrastructure:
     env:
       kcDbUrl: jdbc:postgresql://postgres:5432/keycloak
   # kind 기본 저장 클래스(노드 디스크)
-  zookeeper:
-    storage:
-      storageClassName: standard
   kafka:
     storage:
       storageClassName: standard

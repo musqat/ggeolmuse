@@ -74,7 +74,7 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 import org.testcontainers.containers.PostgreSQLContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
-import org.testcontainers.kafka.ConfluentKafkaContainer;
+import org.testcontainers.kafka.KafkaContainer;
 
 // 운영처럼 Flyway 로 만든 테이블과 엔티티 대조(test 프로필의 H2 를 여기서만 덮어씀)
 @SpringBootTest(properties = {
@@ -92,7 +92,7 @@ class TradingServiceIT {
   static PostgreSQLContainer<?> postgres = new PostgreSQLContainer<>("postgres:15-alpine");
 
   @Container
-  static ConfluentKafkaContainer kafka = new ConfluentKafkaContainer("confluentinc/cp-kafka:7.6.0");
+  static KafkaContainer kafka = new KafkaContainer("apache/kafka:4.4.0");
 
   // ServiceConnection 대신 프로퍼티(앱의 Kafka 설정이 이 값을 직접 읽음)
   @DynamicPropertySource

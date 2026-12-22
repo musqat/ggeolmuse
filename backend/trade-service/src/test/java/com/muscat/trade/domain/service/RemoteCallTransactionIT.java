@@ -49,7 +49,7 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 import org.testcontainers.containers.PostgreSQLContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
-import org.testcontainers.kafka.ConfluentKafkaContainer;
+import org.testcontainers.kafka.KafkaContainer;
 
 // 원격 호출 · 카프카 발행을 부르는 순간 트랜잭션 · DB 커넥션을 점유하고 있는지 Flyway 로 만든 Postgres 에서 봄
 @SpringBootTest(properties = {
@@ -67,7 +67,7 @@ class RemoteCallTransactionIT {
   static PostgreSQLContainer<?> postgres = new PostgreSQLContainer<>("postgres:15-alpine");
 
   @Container
-  static ConfluentKafkaContainer kafka = new ConfluentKafkaContainer("confluentinc/cp-kafka:7.6.0");
+  static KafkaContainer kafka = new KafkaContainer("apache/kafka:4.4.0");
 
   @DynamicPropertySource
   static void kafkaProperties(DynamicPropertyRegistry registry) {
