@@ -82,7 +82,7 @@ class DividendReinvestorTest {
   }
 
   @Test
-  @DisplayName("지급일이 있으면 배당락일 보유 주식 수로 받은 배당을 지급일 종가 · 환율로 더 사고, 지급일이 오늘 뒤면 배당락일에 산다")
+  @DisplayName("지급일이 있으면 배당락일 보유 주식 수로 받은 배당을 지급일 종가 · 환율로 더 사고, 지급일이 기준일 뒤면 배당락일에 산다")
   void reinvestsOnPayDate() {
     LocalDate pay = LocalDate.of(2025, 6, 12);
     OHLCPriceDto exDay = new OHLCPriceDto("AAPL", EX, new BigDecimal("50"), new BigDecimal("50"), new BigDecimal("50"),
@@ -111,6 +111,77 @@ class DividendReinvestorTest {
 
     assertThat(early.get(1).getActualDate()).isEqualTo(EX);
     assertThat(early.get(1).getShares()).isEqualByComparingTo("0.4");
+  }
+
+  private static OHLCPriceDto candle(LocalDate date, String close) {
+    BigDecimal price = new BigDecimal(close);
+    return new OHLCPriceDto("AAPL", date, price, price, price, price, price, 1L, "USD", true);
+  }
+
+  // 배당락일 EX · 지급일이 토요일(2025-06-14)인 주당 2달러 배당
+  private static DividendHistoryDto paidOnSaturday() {
+    DividendHistoryDto paidOnHoliday = history(new BigDecimal("2"));
+    paidOnHoliday.getDividends().getFirst().setPayDate(LocalDate.of(2025, 6, 14));
+    return paidOnHoliday;
+  }
+
+  @Test
+  @DisplayName("지급일이 휴장일이면 다음 거래일 종가 · 환율로 더 사고 연말 정리에 그 거래일을 넘긴다")
+  void reinvestsOnNextTradingDay() {
+    LocalDate monday = LocalDate.of(2025, 6, 16);
+    given(client.getOHLCPriceRange(eq("AAPL"), any(), any())).willReturn(List.of(candle(EX, "50"), candle(monday, "40")));
+    given(client.getBulkFxRates(anyList())).willReturn(Map.of(monday.toString(), new BigDecimal("1360")));
+    var txs = buyTransactions(10);
+    List<LocalDate> harvested = new ArrayList<>();
+
+    BigDecimal reinvested = DividendReinvestor.reinvest(client, paidOnSaturday(), txs, "AAPL", LocalDate.of(2025, 1, 1),
+      true, BigDecimal.ZERO, null, new BigDecimal("1300"), TODAY, harvested::add);
+
+    assertThat(reinvested).isEqualByComparingTo("20");
+    assertThat(txs).hasSize(2);
+    assertThat(txs.get(1).getDate()).isEqualTo(LocalDate.of(2025, 6, 14));
+    assertThat(txs.get(1).getActualDate()).isEqualTo(monday);
+    assertThat(txs.get(1).getShares()).isEqualByComparingTo("0.5");
+    assertThat(txs.get(1).getFxRate()).isEqualByComparingTo("1360");
+    assertThat(harvested).containsExactly(monday);
+    // 시세는 지급일 뒤 거래일까지, 환율은 산 날만 조회
+    verify(client).getOHLCPriceRange("AAPL", EX.toString(), "2025-06-18");
+    verify(client).getBulkFxRates(List.of(monday.toString()));
+  }
+
+  @Test
+  @DisplayName("지급일 뒤 거래일이 기준일을 넘으면 배당락일부터 지급일 전까지 마지막 거래일에 더 산다")
+  void reinvestsOnLastTradingDayBeforePayDate() {
+    LocalDate friday = LocalDate.of(2025, 6, 13);
+    given(client.getOHLCPriceRange(eq("AAPL"), any(), any())).willReturn(List.of(candle(EX.minusDays(1), "10"),
+      candle(EX, "50"), candle(friday, "40")));
+    given(client.getBulkFxRates(anyList())).willReturn(Map.of(friday.toString(), new BigDecimal("1340")));
+    var txs = buyTransactions(10);
+
+    DividendReinvestor.reinvest(client, paidOnSaturday(), txs, "AAPL", LocalDate.of(2025, 1, 1), true, BigDecimal.ZERO,
+      null, new BigDecimal("1300"), LocalDate.of(2025, 6, 15));
+
+    assertThat(txs).hasSize(2);
+    assertThat(txs.get(1).getActualDate()).isEqualTo(friday);
+    assertThat(txs.get(1).getShares()).isEqualByComparingTo("0.5");
+    assertThat(txs.get(1).getFxRate()).isEqualByComparingTo("1340");
+    verify(client).getOHLCPriceRange("AAPL", EX.toString(), "2025-06-15");
+  }
+
+  @Test
+  @DisplayName("환율이 없는 거래일에 더 사면 기본 환율 날로 그 거래일을 남긴다")
+  void defaultFxOnTradingDay() {
+    LocalDate monday = LocalDate.of(2025, 6, 16);
+    given(client.getOHLCPriceRange(eq("AAPL"), any(), any())).willReturn(List.of(candle(monday, "40")));
+    given(client.getBulkFxRates(anyList())).willReturn(Map.of());
+    given(client.defaultFxRate()).willReturn(new BigDecimal("1400"));
+    var txs = buyTransactions(10);
+
+    DividendReinvestor.reinvest(client, paidOnSaturday(), txs, "AAPL", LocalDate.of(2025, 1, 1), true, BigDecimal.ZERO,
+      null, new BigDecimal("1300"), TODAY);
+
+    assertThat(txs.get(1).getFxRate()).isEqualByComparingTo("1400");
+    assertThat(txs.get(1).getDefaultFxDate()).isEqualTo(monday);
   }
 
   @Test
@@ -183,7 +254,7 @@ class DividendReinvestorTest {
   }
 
   @Test
-  @DisplayName("권리락일이 없거나 첫 매수 전이거나 오늘 이후인 배당은 걸러져 시세를 조회하지 않는다")
+  @DisplayName("권리락일이 없거나 첫 매수 전이거나 기준일 뒤인 배당은 걸러져 시세를 조회하지 않는다")
   void filtersDividends() {
     var txs = buyTransactions(10);
 
@@ -197,7 +268,7 @@ class DividendReinvestorTest {
   }
 
   @Test
-  @DisplayName("권리락일 시세가 없으면 그 배당은 재투자하지 않는다")
+  @DisplayName("권리락일부터 기준일까지 시세가 없으면 그 배당은 재투자하지 않는다")
   void missingPrice() {
     given(client.getOHLCPriceRange(eq("AAPL"), any(), any())).willReturn(List.of(new OHLCPriceDto("AAPL", EX.minusDays(1),
       BigDecimal.TEN, BigDecimal.TEN, BigDecimal.TEN, BigDecimal.TEN, BigDecimal.TEN, 1L, "USD", true)));

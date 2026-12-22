@@ -8,6 +8,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -237,6 +238,75 @@ class BacktestAnalysisControllerTest {
       .andExpect(status().isBadRequest());
 
     verify(backtestAnalysisService, never()).runDcaStrategy(any());
+  }
+
+  @Test
+  @DisplayName("전략 · 비교 · 포트폴리오 요청의 종목 · 신호 종목은 앞뒤 공백을 지운 대문자로 넘긴다")
+  void symbolsNormalized() throws Exception {
+    given(backtestAnalysisService.runDcaStrategy(any())).willReturn(strategy("AAPL", StrategyType.DCA, "1"));
+    given(backtestAnalysisService.runConditionalStrategy(any()))
+      .willReturn(strategy("AAPL", StrategyType.CONDITIONAL_PURCHASE, "1"));
+    given(backtestAnalysisService.runMaCrossStrategy(any())).willReturn(strategy("AAPL", StrategyType.MA_CROSS, "1"));
+    given(backtestAnalysisService.runMaBandStrategy(any())).willReturn(strategy("AAPL", StrategyType.MA_BAND, "1"));
+    given(backtestAnalysisService.compareSymbols(any())).willReturn(comparison("AAPL"));
+    given(backtestAnalysisService.compareStrategies(any())).willReturn(comparison("DCA"));
+    given(backtestAnalysisService.runPortfolio(any())).willReturn(PortfolioResponse.builder().assets(List.of()).build());
+
+    postJson("/strategy/dca", "{\"symbol\":\" aapl \"," + PERIOD + ",\"amountPerPurchase\":100000}")
+      .andExpect(status().isOk());
+    postJson("/strategy/conditional", "{\"symbol\":\"brk-b\"," + PERIOD + ",\"amountPerPurchase\":100000,"
+      + "\"dropPercentage\":5}").andExpect(status().isOk());
+    postJson("/strategy/ma-cross", "{\"symbol\":\"aapl\"," + PERIOD + ",\"investmentAmount\":10000000,"
+      + "\"signalSymbol\":\" ^gspc\"}").andExpect(status().isOk());
+    postJson("/strategy/ma-band", "{\"symbol\":\"spy\"," + PERIOD + ",\"investmentAmount\":10000000,"
+      + "\"signalSymbol\":\"^ndx\"}").andExpect(status().isOk());
+    postJson("/compare/symbols", "{\"symbols\":[\"aapl\",\" Msft \"]," + PERIOD + ",\"investmentAmount\":1000000}")
+      .andExpect(status().isOk());
+    postJson("/compare/strategies", "{\"symbol\":\"aapl\"," + PERIOD + ",\"investmentAmount\":1000000,"
+      + "\"strategies\":[{\"strategyType\":\"SIMPLE\"}]}").andExpect(status().isOk());
+    postJson("/portfolio", "{" + PERIOD + ",\"assets\":[{\"symbol\":\" spy\",\"amount\":1000000}]}")
+      .andExpect(status().isOk());
+
+    verify(backtestAnalysisService).runDcaStrategy(argThat((DcaStrategyRequest r) -> r.getSymbol().equals("AAPL")));
+    verify(backtestAnalysisService).runConditionalStrategy(argThat(r -> r.getSymbol().equals("BRK-B")));
+    verify(backtestAnalysisService).runMaCrossStrategy(argThat((MaCrossStrategyRequest r) ->
+      r.getSymbol().equals("AAPL") && "^GSPC".equals(r.getSignalSymbol())));
+    verify(backtestAnalysisService).runMaBandStrategy(argThat(r ->
+      r.getSymbol().equals("SPY") && "^NDX".equals(r.getSignalSymbol())));
+    verify(backtestAnalysisService).compareSymbols(argThat(r -> r.getSymbols().equals(List.of("AAPL", "MSFT"))));
+    verify(backtestAnalysisService).compareStrategies(argThat(r -> r.getSymbol().equals("AAPL")));
+    verify(backtestAnalysisService).runPortfolio(argThat((PortfolioRequest r) ->
+      "SPY".equals(r.getAssets().getFirst().symbol())));
+  }
+
+  @ParameterizedTest(name = "{0} {1}")
+  @CsvSource(delimiter = '|', value = {
+    "/strategy/dca|\"symbol\":\"AAPL$\",\"amountPerPurchase\":100000",
+    "/strategy/dca|\"symbol\":\"ABCDEFGHIJKLMNOPQ\",\"amountPerPurchase\":100000",
+    "/strategy/conditional|\"symbol\":\"AA PL\",\"amountPerPurchase\":100000,\"dropPercentage\":5",
+    "/strategy/ma-cross|\"symbol\":\"AAPL/\",\"investmentAmount\":10000000",
+    "/strategy/ma-cross|\"symbol\":\"AAPL\",\"investmentAmount\":10000000,\"signalSymbol\":\"^GSPC?\"",
+    "/strategy/ma-band|\"symbol\":\"SPY%\",\"investmentAmount\":10000000",
+    "/strategy/ma-band|\"symbol\":\"SPY\",\"investmentAmount\":10000000,\"signalSymbol\":\"../NDX\"",
+    "/compare/symbols|\"symbols\":[\"AAPL\",\"MS FT\"],\"investmentAmount\":1000000",
+    "/compare/symbols|\"symbols\":[\"AAPL\",\"\"],\"investmentAmount\":1000000",
+    "/compare/strategies|\"symbol\":\"AAPL$\",\"investmentAmount\":1000000,\"strategies\":[{\"strategyType\":\"SIMPLE\"}]"})
+  @DisplayName("종목 · 신호 종목이 대문자 · 숫자 · . ^ - 16자 밖이면 400 이고 서비스까지 가지 않는다")
+  void symbolMalformed(String path, String fields) throws Exception {
+    postJson(path, "{" + PERIOD + "," + fields + "}").andExpect(status().isBadRequest());
+
+    verifyNoInteractions(backtestAnalysisService);
+  }
+
+  @Test
+  @DisplayName("신호 종목은 비우거나 빈 문자열이어도 통과한다")
+  void signalSymbolBlank() throws Exception {
+    given(backtestAnalysisService.runMaCrossStrategy(any())).willReturn(strategy("AAPL", StrategyType.MA_CROSS, "1"));
+
+    postJson("/strategy/ma-cross", "{\"symbol\":\"AAPL\"," + PERIOD + ",\"investmentAmount\":10000000,"
+      + "\"signalSymbol\":\" \"}").andExpect(status().isOk());
+    postJson("/strategy/ma-cross", "{\"symbol\":\"AAPL\"," + PERIOD + ",\"investmentAmount\":10000000,"
+      + "\"signalSymbol\":null}").andExpect(status().isOk());
   }
 
   @Test

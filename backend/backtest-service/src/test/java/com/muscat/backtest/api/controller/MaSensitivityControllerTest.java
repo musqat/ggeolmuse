@@ -1,8 +1,10 @@
 package com.muscat.backtest.api.controller;
 
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -67,6 +69,21 @@ class MaSensitivityControllerTest {
       .andExpect(status().isBadRequest());
 
     verify(maSensitivityService, never()).run(any());
+  }
+
+  @Test
+  @DisplayName("전략 설정의 종목 · 신호 종목은 앞뒤 공백을 지운 대문자로 넘기고, 모양이 틀리면 400 이고 실행하지 않는다")
+  void symbol() throws Exception {
+    given(maSensitivityService.run(any())).willReturn(new MaSensitivityResponse(List.of(10), List.of(50), List.of(), null));
+    String windows = ",\"shortWindows\":[10],\"longWindows\":[50]}";
+
+    post("{\"strategy\":{\"symbol\":\" aapl\",\"signalSymbol\":\"^gspc\",\"startDate\":\"2024-01-01\","
+      + "\"endDate\":\"2024-06-30\",\"investmentAmount\":10000000}" + windows).andExpect(status().isOk());
+    post("{\"strategy\":{\"symbol\":\"AAPL$\",\"startDate\":\"2024-01-01\","
+      + "\"endDate\":\"2024-06-30\",\"investmentAmount\":10000000}" + windows).andExpect(status().isBadRequest());
+
+    verify(maSensitivityService, times(1)).run(argThat(r -> r.getStrategy().getSymbol().equals("AAPL")
+      && "^GSPC".equals(r.getStrategy().getSignalSymbol())));
   }
 
   @Test
