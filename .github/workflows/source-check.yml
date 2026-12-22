@@ -1,0 +1,38 @@
+name: 시세 공급원 확인
+# 평일 아침 수집 전에 Yahoo · SEC · 수출입은행이 앱이 읽는 모양으로 답하는지 실제 요청으로 확인(실패는 메일로), 이 도구를 고치는 PR 에서도 한 번
+on:
+  schedule:
+    # 07:10 KST(일봉 수집 07:30 전)
+    - cron: '10 22 * * 0-4'
+  workflow_dispatch:
+  pull_request:
+    paths: [tools/cmd/source-check/**, .github/workflows/source-check.yml]
+
+permissions:
+  contents: read
+
+# 파이프로 넘긴 도구가 실패하면 단계도 실패(pipefail)
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
+        with:
+          go-version-file: tools/go.mod
+          cache: false
+      # 한 번 실패하면 1분 뒤 한 번 더(잠깐 끊긴 것과 막힌 것을 가름)
+      - name: 공급원 확인
+        working-directory: tools
+        env:
+          SEC_USER_AGENT: ${{ secrets.SEC_USER_AGENT }}
+          KOREAEXIM_API_KEY: ${{ secrets.KOREAEXIM_API_KEY }}
+          SKIP: ${{ github.event_name == 'pull_request' && '-skip-missing' || '' }}
+        run: |
+          check() { go run ./cmd/source-check $SKIP | tee -a "$GITHUB_STEP_SUMMARY"; }
+          check || { sleep 60; check; }

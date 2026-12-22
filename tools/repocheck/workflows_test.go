@@ -345,6 +345,13 @@ func TestRolloutRecheckRunsWeekdayMornings(t *testing.T) {
 	}
 }
 
+// 평일 일봉 수집(07:30) 전에 공급원 셋을 실제로 부르고, 시크릿이 없으면 PR 에서만 건너뜀
+func TestSourceCheckRunsBeforeWeekdayCollection(t *testing.T) {
+	mustContain(t, "source-check.yml", workflow(t, "source-check.yml"),
+		"cron: '10 22 * * 0-4'", "secrets.SEC_USER_AGENT", "secrets.KOREAEXIM_API_KEY",
+		"github.event_name == 'pull_request' && '-skip-missing'", "go run ./cmd/source-check")
+}
+
 // 운영 terraform 은 PR 말고도 주 1회 master 를 plan 해서 바뀐 것(drift)이 있으면 실패로 알린다
 func TestTerraformPlanRunsWeeklyForDrift(t *testing.T) {
 	plan := workflow(t, "terraform-plan.yml")

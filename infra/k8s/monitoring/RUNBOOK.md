@@ -4,6 +4,12 @@
 [`alert-rules-test/`](alert-rules-test/), 알림 목록과 라우팅은 [README](README.md#알림) 에 있다. 슬랙 알림의
 `runbook_url` 이 이 문서의 알림 이름 제목을 가리킨다.
 
+로그는 리포의 `tools` 폴더에서 바로 읽는다. 줄 수만 볼 때는 `-count`, 찾을 말은 `-grep` 이다.
+
+```bash
+go run ./cmd/loki-query -app trade-service -level error -since 1h
+```
+
 ## 서비스 가용성
 
 ### ServiceDown
