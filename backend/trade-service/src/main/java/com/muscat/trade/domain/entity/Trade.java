@@ -10,7 +10,6 @@ import jakarta.persistence.Enumerated;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
-import jakarta.persistence.Index;
 import jakarta.persistence.Table;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -23,12 +22,7 @@ import lombok.NoArgsConstructor;
 import org.hibernate.annotations.CreationTimestamp;
 
 @Entity
-@Table(name = "trades", indexes = {
-  @Index(name = "idx_trades_user_symbol_date", columnList = "userId, symbol, tradeDate"),
-  @Index(name = "idx_trades_user_executed", columnList = "userId, executedAt"),
-  @Index(name = "idx_trades_user_account", columnList = "userId, accountId"),
-  @Index(name = "idx_trades_symbol_date", columnList = "symbol, tradeDate")
-})
+@Table(name = "trades")
 @Getter
 @NoArgsConstructor
 @AllArgsConstructor

@@ -4,19 +4,20 @@ import com.muscat.trade.common.constants.TradeConstants;
 import com.muscat.trade.common.enums.type.TradeType;
 import com.muscat.trade.domain.entity.Holdings;
 import com.muscat.trade.domain.entity.Trade;
+import org.jspecify.annotations.Nullable;
 
 // 체결 하나를 보유에 반영(매수는 가중 평균, 매도는 투자금액을 판 비율만큼 줄임)
 public final class HoldingsCalculator {
 
   // holdings 가 null 이면 보유 없음, uncovered 는 보유보다 많이 판 매도
-  public record Applied(Holdings holdings, boolean uncovered) {
+  public record Applied(@Nullable Holdings holdings, boolean uncovered) {
   }
 
   private HoldingsCalculator() {
   }
 
   // current 를 직접 변경(보유가 없을 때 매수면 새 보유)
-  public static Applied apply(Holdings current, Trade trade, int pricePrecision) {
+  public static Applied apply(@Nullable Holdings current, Trade trade, int pricePrecision) {
     if (trade.getTradeType() == TradeType.BUY) {
       if (current == null) {
         return new Applied(Holdings.builder()

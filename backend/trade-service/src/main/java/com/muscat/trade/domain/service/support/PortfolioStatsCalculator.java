@@ -51,6 +51,7 @@ import java.util.TreeMap;
 import java.util.TreeSet;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
+import org.jspecify.annotations.Nullable;
 
 // 계좌 통계 탭 · 시장 비교 계산(완료 체결은 수익 흐름 계산과 같은 순서 · 실현 손익 식, 원화는 그 날짜 환율)
 public final class PortfolioStatsCalculator {
@@ -80,7 +81,7 @@ public final class PortfolioStatsCalculator {
     }
 
     // 수량 × 종가 − 투자금액(종가가 없으면 −투자금액)
-    BigDecimal unrealizedUsd(BigDecimal close) {
+    BigDecimal unrealizedUsd(@Nullable BigDecimal close) {
       return (close == null ? ZERO : quantity.multiply(close)).subtract(investedUsd);
     }
   }
@@ -134,7 +135,7 @@ public final class PortfolioStatsCalculator {
       .toList();
   }
 
-  private static BigDecimal invested(Holdings position) {
+  private static BigDecimal invested(@Nullable Holdings position) {
     return position == null ? ZERO : position.getTotalInvestedAmount();
   }
 
@@ -147,7 +148,7 @@ public final class PortfolioStatsCalculator {
   }
 
   // 수익 탭 자세히(sells 는 기간 안 매도, holdings 는 기간 끝에 들고 있는 종목, start 가 null 이면 전체 기간)
-  public static ProfitDetailResponse profitDetail(List<ProfitPoint> points, LocalDate start,
+  public static ProfitDetailResponse profitDetail(List<ProfitPoint> points, @Nullable LocalDate start,
                                                   List<SellResult> sells, Collection<SymbolTotals> holdings, Map<String, NavigableMap<LocalDate, BigDecimal>> closes,
                                                   Map<LocalDate, BigDecimal> fxRates, LocalDate end) {
     List<Sale> sales = sells.stream()
@@ -166,7 +167,7 @@ public final class PortfolioStatsCalculator {
   }
 
   // 기간 안 점이 있는 달마다 그 달 마지막 점 − 앞 달 마지막 점(첫 달은 기간 시작 전 마지막 점, 없으면 0)
-  private static List<MonthlyProfit> monthly(List<ProfitPoint> points, LocalDate start) {
+  private static List<MonthlyProfit> monthly(List<ProfitPoint> points, @Nullable LocalDate start) {
     BigDecimal previous = ZERO;
     NavigableMap<YearMonth, BigDecimal> monthEnds = new TreeMap<>();
     for (ProfitPoint point : points) {
@@ -184,14 +185,15 @@ public final class PortfolioStatsCalculator {
     return monthly;
   }
 
-  private static Sale sale(SellResult sell, BigDecimal fxRate) {
+  private static Sale sale(SellResult sell, @Nullable BigDecimal fxRate) {
     Trade trade = sell.trade();
     return new Sale(trade.getId(), trade.getAccountId(), trade.getTradeDate(), trade.getSymbol(),
       quantity(trade.getQuantity()), Amounts.roundUsd(trade.getPrice()), Amounts.roundUsd(sell.realizedUsd()), rate(fxRate),
       Amounts.usdToKrwOrZero(sell.realizedUsd(), fxRate), Amounts.percent(sell.realizedUsd(), sell.costUsd()));
   }
 
-  private static Holding holding(SymbolTotals totals, Map.Entry<LocalDate, BigDecimal> close, BigDecimal fxRate) {
+  private static Holding holding(SymbolTotals totals, Map.@Nullable Entry<LocalDate, BigDecimal> close,
+                                 @Nullable BigDecimal fxRate) {
     BigDecimal unrealized = totals.unrealizedUsd(close == null ? null : close.getValue());
     return new Holding(totals.symbol(), quantity(totals.quantity()),
       totals.investedUsd().divide(totals.quantity(), 2, RoundingMode.HALF_UP),
@@ -202,7 +204,7 @@ public final class PortfolioStatsCalculator {
   // 종목별 기여(칸마다 기간 끝 값 − 기간 시작 전 값, before 가 null 이면 시작 전 값 0, 시작 전날 환율이 없으면 기간 끝 환율)
   public static SymbolContributionResponse symbolContributions(Map<String, SymbolTotals> end,
                                                                Map<String, SymbolTotals> previous, Map<String, NavigableMap<LocalDate, BigDecimal>> closes,
-                                                               Map<LocalDate, BigDecimal> fxRates, LocalDate endDate, LocalDate before) {
+                                                               Map<LocalDate, BigDecimal> fxRates, LocalDate endDate, @Nullable LocalDate before) {
     BigDecimal endRate = fxRates.get(endDate);
     BigDecimal beforeRate = before == null ? null : fxRates.getOrDefault(before, endRate);
     Set<String> symbols = new TreeSet<>(end.keySet());
@@ -249,13 +251,13 @@ public final class PortfolioStatsCalculator {
     }
   }
 
-  private static BigDecimal change(BigDecimal endUsd, BigDecimal endRate, BigDecimal beforeUsd,
-                                   BigDecimal beforeRate) {
+  private static BigDecimal change(BigDecimal endUsd, @Nullable BigDecimal endRate, BigDecimal beforeUsd,
+                                   @Nullable BigDecimal beforeRate) {
     return Amounts.usdToKrwOrZero(endUsd, endRate).subtract(Amounts.usdToKrwOrZero(beforeUsd, beforeRate));
   }
 
   // 배당락일이 start(null 이면 처음)부터 today 까지이고 수량이 0 이 아닌 배당
-  public static List<DividendPayout> paidInPeriod(Collection<DividendPayout> payouts, LocalDate start,
+  public static List<DividendPayout> paidInPeriod(Collection<DividendPayout> payouts, @Nullable LocalDate start,
                                                   LocalDate today) {
     return payouts.stream()
       .filter(payout -> payout.getShares().signum() > 0)
@@ -295,14 +297,14 @@ public final class PortfolioStatsCalculator {
       monthly, symbols, payouts);
   }
 
-  private static Payout payout(DividendPayout payout, BigDecimal fxRate) {
+  private static Payout payout(DividendPayout payout, @Nullable BigDecimal fxRate) {
     return new Payout(payout.getExDate(), payout.getAccountId(), payout.getSymbol(), quantity(payout.getShares()),
       quantity(payout.getDividendPerShare()), Amounts.roundUsd(payout.getGrossAmount()), Amounts.roundUsd(payout.getTaxAmount()),
       Amounts.roundUsd(payout.getNetAmount()), rate(fxRate), Amounts.usdToKrwOrZero(payout.getNetAmount(), fxRate));
   }
 
   // 환율 탭(효과는 기간 안 환전마다 반올림한 효과 합 + 시작 전 환전의 기간 동안 효과 변화, 오늘 환율이 없으면 0)
-  public static FxStatsResponse fx(List<ExchangeRecordDto> exchanges, LocalDate start, LocalDate today,
+  public static FxStatsResponse fx(List<ExchangeRecordDto> exchanges, @Nullable LocalDate start, LocalDate today,
                                    Map<LocalDate, BigDecimal> fxRates) {
     BigDecimal endRate = fxRates.get(today);
     BigDecimal beforeRate = start == null ? null : fxRates.get(start.minusDays(1));
@@ -354,12 +356,12 @@ public final class PortfolioStatsCalculator {
   }
 
   // 환전 달러(판 달러는 음수) × (그 날짜 환율 − 환전 환율), 환율이 없으면 0
-  private static BigDecimal effect(BigDecimal signedUsd, BigDecimal fxRate, BigDecimal exchangeRate) {
+  private static BigDecimal effect(BigDecimal signedUsd, @Nullable BigDecimal fxRate, BigDecimal exchangeRate) {
     return fxRate == null ? ZERO : signedUsd.multiply(fxRate.subtract(exchangeRate));
   }
 
   // 거래 패턴(accounts 는 계좌마다 모든 상태 체결, start 가 null 이면 전체 기간)
-  public static TradingHabitsResponse habits(List<List<Trade>> accounts, LocalDate start, LocalDate today,
+  public static TradingHabitsResponse habits(List<List<Trade>> accounts, @Nullable LocalDate start, LocalDate today,
                                              int pricePrecision) {
     List<Trade> traded = new ArrayList<>();
     List<SellResult> sells = new ArrayList<>();
@@ -417,7 +419,7 @@ public final class PortfolioStatsCalculator {
     }
 
     // 짝지은 수량이 없으면 null
-    BigDecimal average() {
+    @Nullable BigDecimal average() {
       return quantity.signum() == 0 ? null : quantityDays.divide(quantity, 1, RoundingMode.HALF_UP);
     }
   }
@@ -427,7 +429,7 @@ public final class PortfolioStatsCalculator {
   }
 
   // 매도마다 판 수량을 종목마다 먼저 산 매수부터 짝지은 보유 일수(기간 안 매도만, 보유보다 많이 판 수량은 짝 없음)
-  private static HeldDays heldDays(List<Trade> completed, LocalDate start) {
+  private static HeldDays heldDays(List<Trade> completed, @Nullable LocalDate start) {
     Map<String, Deque<Lot>> lots = new HashMap<>();
     HeldDays held = HeldDays.NONE;
     for (Trade trade : completed) {
@@ -464,7 +466,7 @@ public final class PortfolioStatsCalculator {
   }
 
   // 거래일이 start(null 이면 처음)부터
-  private static boolean inPeriod(Trade trade, LocalDate start) {
+  private static boolean inPeriod(Trade trade, @Nullable LocalDate start) {
     return start == null || !trade.getTradeDate().isBefore(start);
   }
 
@@ -473,7 +475,7 @@ public final class PortfolioStatsCalculator {
   }
 
   // 기간 첫 날부터의 점과 그 앞 마지막 점(start 가 null 이면 모든 점)
-  public static List<ProfitPoint> periodPoints(List<ProfitPoint> points, LocalDate start) {
+  public static List<ProfitPoint> periodPoints(List<ProfitPoint> points, @Nullable LocalDate start) {
     if (start == null) {
       return points;
     }
@@ -494,7 +496,7 @@ public final class PortfolioStatsCalculator {
 
   // 시장 비교(계좌마다 셈한 SPY 수익을 날짜마다 더해 기간 첫 날부터, 종가 · 환율이 빠진 날짜가 있으면 빈 값)
   public static MarketComparisonResponse market(List<AccountFlow> accounts,
-                                                NavigableMap<LocalDate, BigDecimal> closes, Map<LocalDate, BigDecimal> fxRates, LocalDate start,
+                                                NavigableMap<LocalDate, BigDecimal> closes, Map<LocalDate, BigDecimal> fxRates, @Nullable LocalDate start,
                                                 int pricePrecision) {
     List<List<ProfitPoint>> series = new ArrayList<>();
     for (AccountFlow account : accounts) {
@@ -513,7 +515,7 @@ public final class PortfolioStatsCalculator {
   }
 
   // 계좌 하나의 점 날짜마다 SPY 원화 수익(매수는 체결 금액 + 수수료만큼 사고 매도는 줄어든 투자금액 비율만큼 팜, 종가 · 환율이 빠지면 null)
-  private static List<ProfitPoint> marketPoints(AccountFlow account, NavigableMap<LocalDate, BigDecimal> closes,
+  private static @Nullable List<ProfitPoint> marketPoints(AccountFlow account, NavigableMap<LocalDate, BigDecimal> closes,
                                                 Map<LocalDate, BigDecimal> fxRates, int pricePrecision) {
     List<Trade> completed = account.trades().stream()
       .filter(trade -> trade.getStatus() == TradeStatus.COMPLETED)
@@ -562,19 +564,19 @@ public final class PortfolioStatsCalculator {
   }
 
   // 그 날짜 이하 가장 늦은 종가
-  private static Map.Entry<LocalDate, BigDecimal> close(Map<String, NavigableMap<LocalDate, BigDecimal>> closes,
+  private static Map.@Nullable Entry<LocalDate, BigDecimal> close(Map<String, NavigableMap<LocalDate, BigDecimal>> closes,
                                                         String symbol, LocalDate day) {
     NavigableMap<LocalDate, BigDecimal> symbolCloses = closes.get(symbol);
     return symbolCloses == null ? null : symbolCloses.floorEntry(day);
   }
 
-  private static BigDecimal closeValue(Map<String, NavigableMap<LocalDate, BigDecimal>> closes, String symbol,
+  private static @Nullable BigDecimal closeValue(Map<String, NavigableMap<LocalDate, BigDecimal>> closes, String symbol,
                                        LocalDate day) {
     Map.Entry<LocalDate, BigDecimal> close = close(closes, symbol, day);
     return close == null ? null : close.getValue();
   }
 
-  private static BigDecimal floorValue(NavigableMap<LocalDate, BigDecimal> closes, LocalDate day) {
+  private static @Nullable BigDecimal floorValue(NavigableMap<LocalDate, BigDecimal> closes, LocalDate day) {
     Map.Entry<LocalDate, BigDecimal> close = closes.floorEntry(day);
     return close == null ? null : close.getValue();
   }
@@ -588,7 +590,7 @@ public final class PortfolioStatsCalculator {
   }
 
 
-  private static BigDecimal rate(BigDecimal fxRate) {
+  private static @Nullable BigDecimal rate(@Nullable BigDecimal fxRate) {
     return fxRate == null ? null : fxRate.setScale(2, RoundingMode.HALF_UP);
   }
 

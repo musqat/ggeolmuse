@@ -19,6 +19,7 @@ import java.util.TreeMap;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Component;
 
 // 계좌 통계 계산용 계좌별 체결 · 배당 몫과 종가 · 환율 읽기(계좌 값 해석 · 주인 확인 포함)
@@ -55,7 +56,7 @@ public class PortfolioStatsReader {
   }
 
   // 계좌 ID(all 이면 null), 남의 계좌면 접근 거부
-  public Long account(String userId, String accountId) {
+  public @Nullable Long account(String userId, String accountId) {
     Long account = parseAccount(accountId);
     if (account != null) {
       checkOwner(userId, account);
@@ -63,7 +64,7 @@ public class PortfolioStatsReader {
     return account;
   }
 
-  private static Long parseAccount(String accountId) {
+  private static @Nullable Long parseAccount(String accountId) {
     if (ALL_ACCOUNTS.equalsIgnoreCase(accountId)) {
       return null;
     }
