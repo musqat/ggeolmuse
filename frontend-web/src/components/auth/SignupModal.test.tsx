@@ -8,6 +8,7 @@ import SignupModal from './SignupModal'
 vi.mock('../../hooks/useAuth', () => ({ useAuth: vi.fn() }))
 
 let resendVerificationEmail: ReturnType<typeof vi.fn>
+let loginWithGoogle: ReturnType<typeof vi.fn>
 
 function renderModal(onSignup = vi.fn().mockResolvedValue(undefined)) {
   const onClose = vi.fn()
@@ -18,22 +19,56 @@ function renderModal(onSignup = vi.fn().mockResolvedValue(undefined)) {
   return { onClose, onSignup, onSignupSuccess }
 }
 
-// 칸을 모두 채우고 회원가입을 누름
-async function signup(user: ReturnType<typeof userEvent.setup>, password: string, confirm = password, nickname = '새이름') {
+const agree = () => screen.getByRole('checkbox', { name: /이용약관.*개인정보 처리방침.*동의/ })
+
+async function fill(user: ReturnType<typeof userEvent.setup>, password: string, confirm = password, nickname = '새이름') {
   await user.type(screen.getByLabelText('닉네임'), nickname)
   await user.type(screen.getByLabelText('이메일'), 'new@example.local')
   await user.type(screen.getByLabelText('비밀번호'), password)
   await user.type(screen.getByLabelText('비밀번호 확인'), confirm)
+}
+
+// 칸을 모두 채우고 동의한 뒤 회원가입을 누름
+async function signup(user: ReturnType<typeof userEvent.setup>, password: string, confirm = password, nickname = '새이름') {
+  await fill(user, password, confirm, nickname)
+  await user.click(agree())
   await user.click(screen.getByRole('button', { name: '회원가입' }))
 }
 
 beforeEach(() => {
   vi.clearAllMocks()
   resendVerificationEmail = vi.fn().mockResolvedValue(undefined)
-  vi.mocked(useAuth).mockReturnValue({ resendVerificationEmail, loginWithGoogle: vi.fn() } as never)
+  loginWithGoogle = vi.fn().mockResolvedValue(undefined)
+  vi.mocked(useAuth).mockReturnValue({ resendVerificationEmail, loginWithGoogle } as never)
 })
 
 describe('SignupModal', () => {
+  it('약관 · 처리방침에 동의하기 전에는 이메일 · 구글 어느 쪽으로도 가입하지 않는다', async () => {
+    const user = userEvent.setup()
+    const { onSignup } = renderModal()
+
+    await user.click(screen.getByRole('button', { name: '구글로 회원가입' }))
+    expect(screen.getByText('이용약관과 개인정보 처리방침에 동의해주세요.')).toBeInTheDocument()
+    await fill(user, 'abcd123!')
+    await user.click(screen.getByRole('button', { name: '회원가입' }))
+
+    expect(screen.getByText('이용약관과 개인정보 처리방침에 동의해주세요.')).toBeInTheDocument()
+    expect(loginWithGoogle).not.toHaveBeenCalled()
+    expect(onSignup).not.toHaveBeenCalled()
+  })
+
+  it('동의하면 구글로 가입하고, 약관 · 처리방침은 쓰던 칸을 둔 채 새 창에서 연다', async () => {
+    const user = userEvent.setup()
+    renderModal()
+
+    await user.click(agree())
+    await user.click(screen.getByRole('button', { name: '구글로 회원가입' }))
+
+    expect(loginWithGoogle).toHaveBeenCalledTimes(1)
+    expect(screen.getByRole('link', { name: '이용약관' })).toHaveAttribute('href', '/terms')
+    expect(screen.getByRole('link', { name: '개인정보 처리방침' })).toHaveAttribute('target', '_blank')
+  })
+
   it('비밀번호가 다르면 보내지 않고 알린다', async () => {
     const user = userEvent.setup()
     const { onSignup } = renderModal()

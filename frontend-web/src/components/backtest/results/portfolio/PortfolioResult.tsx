@@ -8,7 +8,7 @@ import { CurrencyToggle, type MetricCurrency } from '../CurrencyToggle';
 import { DefaultFxNotice } from '../DefaultFxNotice';
 import { DividendUnavailableNotice } from '../DividendUnavailableNotice';
 import { strategyDeposits } from '../assetSeries';
-import { percentOrDash, pickMetrics } from '../resultValues';
+import { emptyCagrReason, percentOrDash, pickMetrics } from '../resultValues';
 import { ResultFold } from '../ResultFold';
 import { CapitalGainsTaxFold } from '../CapitalGainsTaxFold';
 import { PortfolioAssetTable } from './PortfolioAssetTable';
@@ -66,7 +66,7 @@ export const PortfolioResult: React.FC<PortfolioResultProps> = ({ result }) => {
                   ? '지표 없음'
                   : hasValue(cagr)
                     ? `시간가중 · ${otherLabel} 기준 ${formatSigned(other?.cagr, formatPercent)}`
-                    : '1년 미만이면 내지 않음'}
+                    : emptyCagrReason(metrics, true)}
               </p>
             }
           />

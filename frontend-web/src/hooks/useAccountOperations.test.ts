@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach, type Mock } from 'vitest'
 import { act, renderHook } from '@testing-library/react'
 import { createElement, type ReactNode } from 'react'
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { QueryClient, QueryClientProvider, onlineManager } from '@tanstack/react-query'
 import { accountsApi } from '../services/api'
 import { notify } from '@/components/common/notify'
 import { useAccountOperations } from './useAccountOperations'
@@ -24,7 +24,10 @@ beforeEach(() => {
   vi.spyOn(notify, 'success').mockImplementation(() => {})
   vi.spyOn(notify, 'error').mockImplementation(() => {})
 })
-afterEach(() => vi.restoreAllMocks())
+afterEach(() => {
+  onlineManager.setOnline(true)
+  vi.restoreAllMocks()
+})
 
 describe('useAccountOperations', () => {
   it('입금 · 환전 · 삭제가 끝나면 계좌별 잔액과 주문 가능 수량 캐시를 비운다', async () => {
@@ -49,6 +52,17 @@ describe('useAccountOperations', () => {
     expect(accountsApi.depositKrw).toHaveBeenCalledWith(3, { krwAmount: 1000 }, expect.any(String))
     expect(onSuccess).toHaveBeenCalledTimes(1)
     expect(notify.success).toHaveBeenCalledWith('입금이 완료되었습니다.')
+  })
+
+  it('연결이 끊긴 채 보내면 쌓아 두었다가 나중에 보내지 않고 바로 실패를 알린다', async () => {
+    onlineManager.setOnline(false)
+    vi.mocked(accountsApi.depositKrw).mockRejectedValue(new Error('down'))
+    const { result } = renderHook(() => useAccountOperations(onSuccess), { wrapper })
+
+    await expect(act(() => result.current.depositKrw({ accountId: 3, amount: 1000 }))).rejects.toThrow('down')
+
+    expect(notify.error).toHaveBeenCalledWith('입금에 실패했습니다: down')
+    expect(result.current.loading).toBe(false)
   })
 
   it('실패하면 실패 알림 뒤 그 오류가 그대로 난다', async () => {

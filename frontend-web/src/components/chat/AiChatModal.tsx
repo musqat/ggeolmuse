@@ -268,14 +268,14 @@ const AiChatModal: React.FC<AiChatModalProps> = ({ onRequireLogin, onRunSettings
           </div>
         )}
 
-        {/* 본문 */}
-        <div ref={bodyRef} className="flex-1 overflow-y-auto p-4 space-y-3">
+        {/* 본문(더해진 답 · 진행 · 오류를 화면 읽기 프로그램이 읽음) */}
+        <div ref={bodyRef} role="log" aria-live="polite" aria-label="대화 내용" className="flex-1 overflow-y-auto p-4 space-y-3">
           {isAuthenticated && session?.card && !recommending && (
             <StockCard card={session.card} onStrategy={() => chooseRecommend(session.symbol)} />
           )}
           {!isAuthenticated ? (
             <div className="text-center py-10">
-              <p className="text-tx-2 mb-4">로그인하면 AI 대화을 받아볼 수 있어요.</p>
+              <p className="text-tx-2 mb-4">로그인하면 AI 대화를 써 볼 수 있어요.</p>
               <button
                 onClick={onRequireLogin}
                 className="bg-brand text-brand-ink px-4 py-2 rounded-lg hover:bg-brand-dark"
@@ -392,7 +392,8 @@ const AiChatModal: React.FC<AiChatModalProps> = ({ onRequireLogin, onRunSettings
                 aria-label={recommending ? '추천 요청' : session ? '질문' : '종목 코드'}
                 value={input}
                 onChange={(e) => setInput(e.target.value)}
-                onKeyDown={(e) => e.key === 'Enter' && handleSend()}
+                // 한글을 조합하는 Enter 는 글자 확정으로 두고 보내지 않음
+                onKeyDown={(e) => e.key === 'Enter' && !e.nativeEvent.isComposing && handleSend()}
                 data-autofocus
                 placeholder={recommending ? RECOMMEND_PLACEHOLDER : session ? QUESTION_PLACEHOLDER : SYMBOL_PLACEHOLDER}
                 maxLength={session || recommending ? QUESTION_MAX_LENGTH : SYMBOL_MAX_LENGTH}
