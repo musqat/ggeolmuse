@@ -101,7 +101,7 @@ ingress:
 # Cloudflare Tunnel(멀티 노드 진입, 경로 규칙은 ingress.hosts · subdomains 를 그대로 씀)
 cloudflared:
   enabled: false
-  image: cloudflare/cloudflared:2026.10.7@sha256:4955524aeaa379e154023d5a027c250f7b35041a2e7e950cf13f144bc9b9c5ba
+  image: cloudflare/cloudflared:2026.12.2@sha256:1984c699f48667554b8249e4f4953bf3d217ec20a9f6974a3770fb79712087e4
   replicas: 2
   # Cloudflare 대시보드에서 만든 Tunnel 의 ID(도메인 CNAME <id>.cfargotunnel.com 에 드러나는 값)
   tunnelId: ""
@@ -128,7 +128,7 @@ infrastructure:
     # 같은 파드의 지표 내보내기(localhost 로 붙음)
     exporter:
       enabled: true
-      image: oliver006/redis_exporter:v1.96.0@sha256:3d57b9eb142a62ffc600063606a41cd471cd53d81bed10be5b56b3a8918f2c26
+      image: oliver006/redis_exporter:v1.100.0@sha256:726d1dfe7f19aba7118541081a4991e367f6e6fda012756ab3cea3a3a9852ea9
       port: 9121
       resources:
         limits:
