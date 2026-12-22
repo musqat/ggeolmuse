@@ -57,6 +57,14 @@ describe('validatePriceRange', () => {
   it('고가보다 높으면 막는다', () => {
     expect(validatePriceRange(120.01, ohlc).isValid).toBe(false)
   })
+
+  it('소수 6자리까지 통과하고 7자리부터 막고 자릿수를 알려준다', () => {
+    expect(validatePriceRange(100.123456, ohlc)).toEqual({ isValid: true })
+    expect(validatePriceRange(100.1234567, ohlc)).toEqual({
+      isValid: false,
+      message: '지정가는 소수 6자리까지 넣을 수 있습니다.',
+    })
+  })
 })
 
 describe('toBackendPriceType', () => {

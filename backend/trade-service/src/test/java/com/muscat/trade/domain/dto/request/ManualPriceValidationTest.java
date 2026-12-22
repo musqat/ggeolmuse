@@ -6,6 +6,7 @@ import com.muscat.trade.common.enums.type.PriceType;
 import jakarta.validation.ConstraintViolation;
 import jakarta.validation.Validation;
 import jakarta.validation.Validator;
+import jakarta.validation.constraints.Digits;
 import java.math.BigDecimal;
 import java.util.Set;
 import org.junit.jupiter.api.BeforeAll;
@@ -26,6 +27,14 @@ class ManualPriceValidationTest {
   private static long manualPriceViolations(Set<? extends ConstraintViolation<?>> violations) {
     return violations.stream()
       .filter(v -> v.getPropertyPath().toString().equals("manualPriceValid"))
+      .count();
+  }
+
+  // 직접입력 가격의 자릿수 위반만 셈
+  private static long digitsViolations(Set<? extends ConstraintViolation<?>> violations) {
+    return violations.stream()
+      .filter(v -> v.getPropertyPath().toString().equals("manualPrice"))
+      .filter(v -> v.getConstraintDescriptor().getAnnotation() instanceof Digits)
       .count();
   }
 
@@ -58,5 +67,23 @@ class ManualPriceValidationTest {
     assertThat(manualPriceViolations(validator.validate(capacity(PriceType.MANUAL, "150.00")))).isZero();
     assertThat(manualPriceViolations(validator.validate(capacity(PriceType.CLOSE, null)))).isZero();
     assertThat(manualPriceViolations(validator.validate(capacity(null, null)))).isZero();
+  }
+
+  @Test
+  @DisplayName("거래: 직접입력 가격은 정수 13자리 · 소수 6자리까지 통과하고 넘으면 막는다")
+  void tradeRequestDigits() {
+    assertThat(digitsViolations(validator.validate(trade(PriceType.MANUAL, "150.123456")))).isZero();
+    assertThat(digitsViolations(validator.validate(trade(PriceType.MANUAL, "1234567890123.123456")))).isZero();
+    assertThat(digitsViolations(validator.validate(trade(PriceType.MANUAL, "150.1234567")))).isEqualTo(1);
+    assertThat(digitsViolations(validator.validate(trade(PriceType.MANUAL, "12345678901234")))).isEqualTo(1);
+  }
+
+  @Test
+  @DisplayName("거래 가능량: 직접입력 가격은 정수 13자리 · 소수 6자리까지 통과하고 넘으면 막는다")
+  void capacityRequestDigits() {
+    assertThat(digitsViolations(validator.validate(capacity(PriceType.MANUAL, "150.123456")))).isZero();
+    assertThat(digitsViolations(validator.validate(capacity(PriceType.MANUAL, "1234567890123.123456")))).isZero();
+    assertThat(digitsViolations(validator.validate(capacity(PriceType.MANUAL, "150.1234567")))).isEqualTo(1);
+    assertThat(digitsViolations(validator.validate(capacity(PriceType.MANUAL, "12345678901234")))).isEqualTo(1);
   }
 }

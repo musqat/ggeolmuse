@@ -13,10 +13,13 @@ import { formatKrw, formatUsd } from '../../utils/format';
 interface UserDetailSectionProps {
   user: UserDetail | null;
   loading: boolean;
+  // 방금 실패한 작업의 문구
+  actionError: string | null;
   onUpdateRole: (userId: number, role: 'USER' | 'ADMIN') => void;
   onUpdateEnabled: (userId: number, enabled: boolean) => void;
-  onUpdateNickname: (userId: number, nickname: string) => void;
-  onUpdatePassword: (userId: number, newPassword: string) => void;
+  // 닉네임 · 비밀번호 변경(끝까지 성공하면 true)
+  onUpdateNickname: (userId: number, nickname: string) => Promise<boolean>;
+  onUpdatePassword: (userId: number, newPassword: string) => Promise<boolean>;
   onVerifyEmail: (userId: number) => void;
   onDeleteUser: (userId: number) => void;
 }
@@ -24,6 +27,7 @@ interface UserDetailSectionProps {
 export default function UserDetailSection({
   user,
   loading,
+  actionError,
   onUpdateRole,
   onUpdateEnabled,
   onUpdateNickname,
@@ -36,6 +40,8 @@ export default function UserDetailSection({
   const [newNickname, setNewNickname] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
+  // 열려 있는 창에서 저장이 실패했는지
+  const [saveFailed, setSaveFailed] = useState(false);
 
   if (!user) {
     return (
@@ -51,15 +57,18 @@ export default function UserDetailSection({
   const closeNicknameModal = () => {
     setShowNicknameModal(false);
     setNewNickname('');
+    setSaveFailed(false);
   };
 
   const closePasswordModal = () => {
     setShowPasswordModal(false);
     setNewPassword('');
     setConfirmPassword('');
+    setSaveFailed(false);
   };
 
-  const handleUpdateNickname = () => {
+  // 저장에 성공했을 때만 닫음
+  const handleUpdateNickname = async () => {
     if (!newNickname.trim()) {
       notify.error('닉네임을 입력하세요.');
       return;
@@ -68,11 +77,14 @@ export default function UserDetailSection({
       notify.error(NICKNAME_RULE_MESSAGE);
       return;
     }
-    onUpdateNickname(user.userId, newNickname);
-    closeNicknameModal();
+    if (await onUpdateNickname(user.userId, newNickname)) {
+      closeNicknameModal();
+    } else {
+      setSaveFailed(true);
+    }
   };
 
-  const handleUpdatePassword = () => {
+  const handleUpdatePassword = async () => {
     if (!newPassword || !confirmPassword) {
       notify.error('모든 필드를 입력하세요.');
       return;
@@ -85,9 +97,19 @@ export default function UserDetailSection({
       notify.error(PASSWORD_RULE_MESSAGE);
       return;
     }
-    onUpdatePassword(user.userId, newPassword);
-    closePasswordModal();
+    if (await onUpdatePassword(user.userId, newPassword)) {
+      closePasswordModal();
+    } else {
+      setSaveFailed(true);
+    }
   };
+
+  // 열린 창 안에 보이는 저장 실패 문구
+  const saveError = saveFailed && actionError && (
+    <div role="alert" className="mt-4 p-3 bg-danger/10 border border-danger/25 rounded-lg text-sm text-danger">
+      {actionError}
+    </div>
+  );
 
   const handleVerifyEmail = async () => {
     if (!(await notify.confirm('이 사용자의 이메일을 강제로 인증하시겠습니까?'))) {
@@ -277,6 +299,7 @@ export default function UserDetailSection({
             onChange={(e) => setNewNickname(e.target.value)}
             placeholder="새 닉네임 입력"
           />
+          {saveError}
         </Modal>
       )}
 
@@ -311,6 +334,7 @@ export default function UserDetailSection({
               onChange={(e) => setConfirmPassword(e.target.value)}
             />
           </div>
+          {saveError}
         </Modal>
       )}
     </div>

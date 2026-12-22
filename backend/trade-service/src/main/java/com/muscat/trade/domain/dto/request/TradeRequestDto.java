@@ -59,6 +59,7 @@ public class TradeRequestDto {
 
   @Schema(description = "직접입력 가격 (priceType이 MANUAL일 때 필수)", example = "238.15")
   @DecimalMin(value = "0.01", message = "직접입력 가격은 0.01 이상이어야 합니다")
+  @Digits(integer = 13, fraction = 6, message = "직접입력 가격은 정수 13자리 · 소수 6자리까지입니다")
   private BigDecimal manualPrice;
 
   // 직접입력인데 가격이 없으면 요청 단계에서 거절(가격 검증의 NPE 가 시세 오류로 바뀌는 것 방지)

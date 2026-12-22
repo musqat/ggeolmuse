@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { UserDetail } from '@services/adminApi'
 import UserDetailSection from './UserDetailSection'
@@ -10,12 +10,12 @@ const USER: UserDetail = {
   createdAt: '2026-01-05T12:00:00', updatedAt: '2026-01-05T12:00:00', lastLoginAt: null, accounts: [],
 }
 
-function renderSection(user: UserDetail | null = USER) {
+function renderSection(user: UserDetail | null = USER, actionError: string | null = null) {
   const handlers = {
-    onUpdateRole: vi.fn(), onUpdateEnabled: vi.fn(), onUpdateNickname: vi.fn(),
-    onUpdatePassword: vi.fn(), onVerifyEmail: vi.fn(), onDeleteUser: vi.fn(),
+    onUpdateRole: vi.fn(), onUpdateEnabled: vi.fn(), onUpdateNickname: vi.fn().mockResolvedValue(true),
+    onUpdatePassword: vi.fn().mockResolvedValue(true), onVerifyEmail: vi.fn(), onDeleteUser: vi.fn(),
   }
-  render(<UserDetailSection user={user} loading={false} {...handlers} />)
+  render(<UserDetailSection user={user} loading={false} actionError={actionError} {...handlers} />)
   return handlers
 }
 
@@ -37,6 +37,42 @@ describe('UserDetailSection', () => {
 
     expect(onUpdateNickname).toHaveBeenCalledWith(7, '새이름')
     expect(screen.queryByRole('button', { name: '변경하기' })).toBeNull()
+  })
+
+  it('닉네임 변경이 실패하면 창과 입력을 두고 창 안에 오류를 보이며, 다시 열면 보이지 않는다', async () => {
+    const user = userEvent.setup()
+    const { onUpdateNickname } = renderSection(USER, '닉네임 변경에 실패했습니다.')
+    onUpdateNickname.mockResolvedValue(false)
+
+    await user.click(screen.getByRole('button', { name: '변경' }))
+    const input = screen.getByPlaceholderText('새 닉네임 입력')
+    await user.clear(input)
+    await user.type(input, '새이름')
+    expect(screen.queryByRole('alert')).toBeNull()
+    await user.click(screen.getByRole('button', { name: '변경하기' }))
+
+    expect(within(screen.getByRole('dialog', { name: '닉네임 변경' })).getByRole('alert')).toHaveTextContent('닉네임 변경에 실패했습니다.')
+    expect(screen.getByPlaceholderText('새 닉네임 입력')).toHaveValue('새이름')
+
+    await user.click(screen.getByRole('button', { name: '취소' }))
+    await user.click(screen.getByRole('button', { name: '변경' }))
+
+    expect(screen.getByRole('dialog', { name: '닉네임 변경' })).toBeInTheDocument()
+    expect(screen.queryByRole('alert')).toBeNull()
+  })
+
+  it('비밀번호 변경이 실패하면 창을 두고 창 안에 오류를 보인다', async () => {
+    const user = userEvent.setup()
+    const { onUpdatePassword } = renderSection(USER, '비밀번호 변경에 실패했습니다.')
+    onUpdatePassword.mockResolvedValue(false)
+
+    await user.click(screen.getByRole('button', { name: '비밀번호 강제 변경' }))
+    const [newInput, confirmInput] = document.querySelectorAll<HTMLInputElement>('input[type="password"]')
+    await user.type(newInput, 'Newpass1!')
+    await user.type(confirmInput, 'Newpass1!')
+    await user.click(screen.getByRole('button', { name: '변경하기' }))
+
+    expect(within(screen.getByRole('dialog', { name: '비밀번호 강제 변경' })).getByRole('alert')).toHaveTextContent('비밀번호 변경에 실패했습니다.')
   })
 
   it('닉네임이 규칙에 안 맞으면 넘기지 않고 서버와 같은 규칙을 알린다', async () => {

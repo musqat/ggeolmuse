@@ -84,9 +84,9 @@ export const useAdminUsers = () => {
     });
   };
 
-  // 닉네임 변경
+  // 닉네임 변경(끝까지 성공하면 true)
   const updateNickname = async (userId: number, nickname: string) => {
-    await run({
+    return run({
       call: async () => {
         await userAdminApi.updateNickname(userId, nickname);
         notify.success('닉네임이 변경되었습니다.');
@@ -96,9 +96,9 @@ export const useAdminUsers = () => {
     });
   };
 
-  // 비밀번호 변경(목록 · 상세에 보이는 값이 없어 다시 받지 않음)
+  // 비밀번호 변경(목록 · 상세에 보이는 값이 없어 다시 받지 않음), 성공하면 true
   const updatePassword = async (userId: number, newPassword: string) => {
-    await run({
+    return run({
       call: async () => {
         await userAdminApi.updatePassword(userId, newPassword);
         notify.success('비밀번호가 변경되었습니다.');
@@ -151,6 +151,7 @@ export const useAdminUsers = () => {
     totalPages,
     loading,
     error,
+    actionError,
     loadUsers,
     loadUserDetail,
     updateRole,

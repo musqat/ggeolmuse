@@ -39,6 +39,7 @@ export default function AdminUsers() {
           <UserDetailSection
             user={userAdmin.selectedUser}
             loading={userAdmin.loading}
+            actionError={userAdmin.actionError}
             onUpdateRole={userAdmin.updateRole}
             onUpdateEnabled={userAdmin.updateEnabled}
             onUpdateNickname={userAdmin.updateNickname}
