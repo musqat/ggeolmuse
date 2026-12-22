@@ -60,7 +60,6 @@ Docker Desktop 하나로 운영 비밀값 없이 전체 스택 실행
 
 - 구성 — [Docker Compose](infra/compose/README.md)
 - 테스트 — [테스트](#테스트)
-- 기여 규칙 — [CONTRIBUTING](CONTRIBUTING.md)
 
 <details>
 <summary><b>키가 없을 때 · 띄우는 명령</b></summary>

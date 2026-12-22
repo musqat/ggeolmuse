@@ -53,6 +53,19 @@ class YahooMarketCapSourceTest {
   }
 
   @Test
+  @DisplayName("예탁증서는 본주 수를 한 증서의 본주 수로 나눠 곱한다")
+  void dividesByDepositaryRatio() {
+    given(sec.sharesByTicker(TODAY)).willReturn(Map.of(
+      "TSM", 25_932_524_521L, "SNY", 1_219_427_096L, "SMFG", 3_827_498_140L, "PBR-A", 1_000L));
+
+    Map<String, Long> caps = source.fetchMarketCaps(
+      List.of(asset("tsm", "358.04"), asset("SNY", "50"), asset("SMFG", "21.96"), asset("PBR-A", "14")));
+
+    assertThat(caps).containsOnly(Map.entry("TSM", 1_856_976_215_900L), Map.entry("SNY", 121_942_709_600L),
+      Map.entry("SMFG", 140_086_431_924L), Map.entry("PBR-A", 7_000L));
+  }
+
+  @Test
   @DisplayName("SEC 호출이 실패하면 빈 결과라 아무것도 바꾸지 않는다")
   void secFailure() {
     given(sec.sharesByTicker(any())).willThrow(new IllegalStateException("down"));
