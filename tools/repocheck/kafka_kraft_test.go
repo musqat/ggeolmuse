@@ -3,8 +3,11 @@ package repocheck
 import (
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
+
+	"sigs.k8s.io/yaml"
 )
 
 const kafkaTemplate = "infra/k8s/charts/ggeolmuse/templates/infrastructure/kafka.yaml"
@@ -57,4 +60,38 @@ func TestKafkaAccountsComeFromOneList(t *testing.T) {
 func TestKafkaFormatLogHidesCredentials(t *testing.T) {
 	mustContain(t, "kafka.yaml", readRepoFile(t, kafkaTemplate),
 		"kafka-storage.sh @/tmp/format.args > /tmp/format.log 2>&1", `grep -vi 'scram\|password' /tmp/format.log`)
+}
+
+// 운영 · 로컬 · 통합 테스트가 같은 Kafka 이미지 버전
+func TestKafkaImageVersionIsTheSameEverywhere(t *testing.T) {
+	var values struct {
+		Infrastructure struct {
+			Kafka struct {
+				Image string `json:"image"`
+			} `json:"kafka"`
+		} `json:"infrastructure"`
+	}
+	if err := yaml.Unmarshal([]byte(readRepoFile(t, "infra/k8s/charts/ggeolmuse/values.yaml")), &values); err != nil {
+		t.Fatal(err)
+	}
+	want, _, _ := strings.Cut(values.Infrastructure.Kafka.Image, "@")
+	if !strings.HasPrefix(want, "apache/kafka:") {
+		t.Fatalf("차트 Kafka 이미지 %q", want)
+	}
+
+	image := regexp.MustCompile(`(?:apache/kafka|confluentinc/[a-z-]+):[0-9][^\s"@]*`)
+	files := append([]string{"infra/compose/docker-compose.yml"},
+		repoFiles(t, "backend", func(name string) bool { return strings.HasSuffix(name, "IT.java") })...)
+	found := 0
+	for _, path := range files {
+		for _, got := range image.FindAllString(readRepoFile(t, path), -1) {
+			found++
+			if got != want {
+				t.Errorf("%s 의 Kafka 이미지 %s, 차트는 %s", path, got, want)
+			}
+		}
+	}
+	if found < 2 {
+		t.Errorf("Kafka 이미지를 쓰는 곳 %d", found)
+	}
 }
