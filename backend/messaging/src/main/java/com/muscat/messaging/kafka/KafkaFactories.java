@@ -1,6 +1,7 @@
 package com.muscat.messaging.kafka;
 
 import io.micrometer.core.instrument.MeterRegistry;
+import java.time.Duration;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import lombok.extern.slf4j.Slf4j;
@@ -35,6 +36,9 @@ public final class KafkaFactories {
   // 첫 전달이 실패하면 1초 간격으로 세 번 더 보냄
   private static final long RETRY_INTERVAL_MS = 1000L;
   private static final long MAX_RETRIES = 3L;
+
+  // 인증 · 권한 오류 뒤 다시 붙는 간격(없으면 소비자가 멈춘 채 남음)
+  private static final Duration AUTH_RETRY_INTERVAL = Duration.ofSeconds(10);
 
   private KafkaFactories() {
   }
@@ -92,6 +96,7 @@ public final class KafkaFactories {
     ConcurrentKafkaListenerContainerFactory<String, V> factory = new ConcurrentKafkaListenerContainerFactory<>();
     factory.setConsumerFactory(consumerFactory);
     factory.getContainerProperties().setAckMode(ContainerProperties.AckMode.MANUAL);
+    factory.getContainerProperties().setAuthExceptionRetryInterval(AUTH_RETRY_INTERVAL);
     factory.setConcurrency(concurrency);
     factory.setCommonErrorHandler(errorHandler);
     return factory;
