@@ -284,21 +284,32 @@ public class UserServiceImpl implements UserService {
     log.info("Admin이 사용자 비밀번호 강제 변경: userId={}, email={}",
       userId, user.getEmail());
 
-    // Keycloak 비밀번호 변경
+    // DB 해시 저장 뒤 Keycloak 변경(Keycloak 실패 시 옛 해시로 원복)
+    String previousHash = user.getPasswordHash();
+    user.changePassword(passwordEncoder.encode(newPassword));
+    userRepository.save(user);
+
     try {
       keycloakService.resetPassword(user.getKeycloakId(), newPassword);
       log.info("Keycloak 비밀번호 재설정 성공: {}", user.getEmail());
-    } catch (KeycloakException e) {
-      log.error("Keycloak 비밀번호 재설정 실패: {}", user.getEmail(), e);
+    } catch (RuntimeException e) {
+      log.error("Keycloak 비밀번호 재설정 실패, DB 해시를 되돌림: {}", user.getEmail(), e);
+      restorePasswordHashQuietly(user, previousHash);
       throw new UserException(UserResponse.INTERNAL_SERVER_ERROR);
     }
-
-    // DB 비밀번호 해시 업데이트
-    user.changePassword(passwordEncoder.encode(newPassword));
-    userRepository.save(user);
     logoutSessionsQuietly(user.getKeycloakId());
 
     log.info("사용자 비밀번호 강제 변경 완료: {}", user.getEmail());
+  }
+
+  // DB 비밀번호 해시 원복(실패하면 로그만)
+  private void restorePasswordHashQuietly(User user, String passwordHash) {
+    try {
+      user.changePassword(passwordHash);
+      userRepository.save(user);
+    } catch (RuntimeException e) {
+      log.error("DB 비밀번호 해시 되돌리기 실패, 손으로 맞춰야 함: userId={}", user.getId(), e);
+    }
   }
 
   @Override

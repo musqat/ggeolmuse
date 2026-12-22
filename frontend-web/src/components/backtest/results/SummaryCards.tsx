@@ -4,7 +4,7 @@ import { gainLossClass, hasValue } from '../../../utils/gainLoss';
 import { formatKrw, formatPercent, formatSigned, formatNumber, NO_VALUE } from '../../../utils/format';
 import { StatCard } from './StatCard';
 import { cashKrw } from '../shared/backtestDisplay';
-import { percentOrDash } from './resultValues';
+import { emptyCagrReason, NO_DAILY_METRICS, percentOrDash } from './resultValues';
 
 type SummaryValues = Pick<
   StrategyResponse,
@@ -39,7 +39,7 @@ const Nowrap: React.FC<{ children: React.ReactNode }> = ({ children }) => (
 // 최대 낙폭의 고점 → 저점과 회복(날짜는 줄이 바뀌어도 한 덩어리)
 const DrawdownSpan: React.FC<{ metrics?: PerformanceMetrics | null; noMetrics?: boolean }> = ({ metrics, noMetrics }) => {
   if (noMetrics) return <>지표 없음</>;
-  if (!hasValue(metrics?.mdd)) return <>일별 시세가 없어 내지 않음</>;
+  if (!hasValue(metrics?.mdd)) return <>{NO_DAILY_METRICS}</>;
   if (!metrics?.mddPeakDate || !metrics.mddTroughDate) return <>기간 중 하락 없음</>;
   return (
     <>
@@ -88,7 +88,7 @@ export const SummaryCards: React.FC<SummaryCardsProps> = ({
         <p>
           {hasValue(metrics?.cagr)
             ? <>{otherLabel} 기준 {formatSigned(other?.cagr, formatPercent)}</>
-            : noMetrics ? '지표 없음' : '1년 미만이면 내지 않음'}
+            : noMetrics ? '지표 없음' : emptyCagrReason(metrics, timeWeighted)}
         </p>
       }
     />

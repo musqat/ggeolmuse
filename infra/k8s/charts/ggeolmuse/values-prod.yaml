@@ -65,25 +65,10 @@ infrastructure:
   postgres:
     enabled: false
 
-  zookeeper:
-    storage:
-      data: 5Gi
-      log: 5Gi
-      storageClassName: gp3
-    resources:
-      limits:
-        memory: 384Mi
-        cpu: 300m
-      requests:
-        memory: 192Mi
-        cpu: 50m
-
   kafka:
     env:
       logRetentionHours: 120
       logSegmentBytes: "536870912"
-      # EBS(ext4) 볼륨 맨 위 lost+found 를 파티션으로 읽지 않는 볼륨 안 하위 폴더
-      logDirs: /var/lib/kafka/data/logs
     sasl:
       enabled: true
     storage:
@@ -115,7 +100,7 @@ infrastructure:
 configServer:
   replicaCount: 2
   image:
-    tag: "3.5.0"
+    tag: "3.5.1"
   env:
     springProfiles: git,prod
   # 읽을 설정 리포 브랜치 · 커밋(릴리스 봇이 그때 main 최신 커밋으로 바꿈)
@@ -135,7 +120,7 @@ configServer:
 gatewayServer:
   replicaCount: 2
   image:
-    tag: "3.5.0"
+    tag: "3.5.1"
   env:
     springProfiles: prod
   probes:
@@ -160,7 +145,7 @@ services:
   userService:
     replicaCount: 2
     image:
-      tag: "3.5.0"
+      tag: "3.5.2"
     env:
       # market-data 와 같은 한국 시각(저장 시각 · 오늘 날짜 기준, 옛 UTC 시각은 Flyway V6 이 옮김)
       TZ: "Asia/Seoul"
@@ -184,7 +169,7 @@ services:
   tradeService:
     replicaCount: 2
     image:
-      tag: "3.5.0"
+      tag: "3.5.2"
     env:
       TZ: "Asia/Seoul"
     probes:
@@ -205,7 +190,7 @@ services:
   marketDataService:
     replicaCount: 2
     image:
-      tag: "3.5.3"
+      tag: "3.5.5"
     env:
       TZ: "Asia/Seoul"
       # 마켓 데이터 설정
@@ -234,7 +219,7 @@ services:
   backtestService:
     replicaCount: 2
     image:
-      tag: "3.5.0"
+      tag: "3.5.2"
     env:
       TZ: "Asia/Seoul"
     probes:
@@ -276,7 +261,7 @@ services:
 frontend:
   replicaCount: 2
   image:
-    tag: "3.5.1"
+    tag: "3.5.3"
   env:
     apiUrl: https://ggeolmuse.com/api
     keycloakUrl: https://ggeolmuse.com/auth

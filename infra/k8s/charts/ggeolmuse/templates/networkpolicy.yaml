@@ -412,33 +412,6 @@ spec:
     - protocol: TCP
       port: {{ $infra.kafkaExporter.port }}
 {{- end }}
-{{- if $infra.zookeeper.enabled }}
----
-# Zookeeper: Kafka · Kafka UI
-apiVersion: networking.k8s.io/v1
-kind: NetworkPolicy
-metadata:
-  name: allow-zookeeper
-  labels:
-    {{- include "ggeolmuse.labels" . | nindent 4 }}
-spec:
-  podSelector:
-    matchLabels:
-      app: zookeeper
-  policyTypes:
-    - Ingress
-  ingress:
-  - from:
-    - podSelector:
-        matchLabels:
-          app: kafka
-    - podSelector:
-        matchLabels:
-          app: kafka-ui
-    ports:
-    - protocol: TCP
-      port: {{ $infra.zookeeper.port }}
-{{- end }}
 {{- if $infra.kafkaUi.enabled }}
 ---
 # Kafka UI: 인그레스 컨트롤러 · cloudflared 의 화면 요청

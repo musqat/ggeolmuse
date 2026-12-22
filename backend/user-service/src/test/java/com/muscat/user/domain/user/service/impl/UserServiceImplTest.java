@@ -21,7 +21,6 @@ import com.muscat.user.common.enums.type.AuthType;
 import com.muscat.user.common.enums.type.UserRole;
 import com.muscat.user.common.exception.KeycloakException;
 import com.muscat.user.common.exception.UserException;
-import com.muscat.user.config.mail.MailService;
 import com.muscat.user.domain.account.entity.Account;
 import com.muscat.user.domain.account.repository.AccountRepository;
 import com.muscat.user.domain.user.dto.request.UpdateProfileRequestDto;
@@ -70,9 +69,6 @@ class UserServiceImplTest {
 
   @Mock
   private AccountRepository accountRepository;
-
-  @Mock
-  private MailService mailService;
 
   @Mock
   private KeycloakService keycloakService;
@@ -702,10 +698,11 @@ class UserServiceImplTest {
       userService.adminUpdatePassword(userId, newPassword);
 
       // then
-      verify(keycloakService).resetPassword(keycloakId, newPassword);
-      verify(passwordEncoder).encode(newPassword);
-      verify(userRepository).save(testUser);
-      verify(keycloakService).logoutUserSessions(keycloakId);
+      assertThat(testUser.getPasswordHash()).isEqualTo("$2a$10$encodedNewPassword");
+      InOrder order = inOrder(userRepository, keycloakService);
+      order.verify(userRepository).save(testUser);
+      order.verify(keycloakService).resetPassword(keycloakId, newPassword);
+      order.verify(keycloakService).logoutUserSessions(keycloakId);
     }
 
     @Test
@@ -969,16 +966,53 @@ class UserServiceImplTest {
     }
 
     @Test
-    @DisplayName("관리자 비밀번호 변경도 Keycloak 이 실패하면 DB 비밀번호를 바꾸지 않는다")
+    @DisplayName("관리자 비밀번호 변경은 DB 저장이 실패하면 Keycloak 비밀번호를 바꾸지 않는다")
+    void adminUpdatePassword_LocalSaveFails() {
+      given(userRepository.findById(1L)).willReturn(Optional.of(testUser));
+      given(passwordEncoder.encode("N3w-pass!")).willReturn("$2a$10$encodedNewPassword");
+      QueryTimeoutException failure = new QueryTimeoutException("db down");
+      given(userRepository.save(testUser)).willThrow(failure);
+
+      assertThatThrownBy(() -> userService.adminUpdatePassword(1L, "N3w-pass!")).isSameAs(failure);
+
+      verify(keycloakService, never()).resetPassword(anyString(), anyString());
+      verify(keycloakService, never()).logoutUserSessions(anyString());
+    }
+
+    @Test
+    @DisplayName("관리자 비밀번호 변경은 Keycloak 이 실패하면 DB 비밀번호를 옛 해시로 되돌린다")
     void adminUpdatePassword_KeycloakFails() {
       given(userRepository.findById(1L)).willReturn(Optional.of(testUser));
+      given(passwordEncoder.encode("N3w-pass!")).willReturn("$2a$10$encodedNewPassword");
+      List<String> savedHashes = new ArrayList<>();
+      given(userRepository.save(testUser)).willAnswer(invocation -> {
+        savedHashes.add(testUser.getPasswordHash());
+        return testUser;
+      });
       doThrow(new KeycloakException(KeycloakResponse.API_ERROR)).when(keycloakService).resetPassword(keycloakId, "N3w-pass!");
 
       assertThatThrownBy(() -> userService.adminUpdatePassword(1L, "N3w-pass!"))
         .isInstanceOf(UserException.class)
         .hasMessage(UserResponse.INTERNAL_SERVER_ERROR.getMessage());
+
+      assertThat(savedHashes).containsExactly("$2a$10$encodedNewPassword", "$2a$10$encodedPassword");
       assertThat(testUser.getPasswordHash()).isEqualTo("$2a$10$encodedPassword");
-      verify(userRepository, never()).save(any());
+      verify(keycloakService, never()).logoutUserSessions(anyString());
+    }
+
+    @Test
+    @DisplayName("관리자 비밀번호 변경에서 옛 해시 되돌리기까지 실패해도 같은 오류로 답한다")
+    void adminUpdatePassword_RestoreFails() {
+      given(userRepository.findById(1L)).willReturn(Optional.of(testUser));
+      given(passwordEncoder.encode("N3w-pass!")).willReturn("$2a$10$encodedNewPassword");
+      given(userRepository.save(testUser)).willReturn(testUser).willThrow(new QueryTimeoutException("db down"));
+      doThrow(new KeycloakException(KeycloakResponse.API_ERROR)).when(keycloakService).resetPassword(keycloakId, "N3w-pass!");
+
+      assertThatThrownBy(() -> userService.adminUpdatePassword(1L, "N3w-pass!"))
+        .isInstanceOf(UserException.class)
+        .hasMessage(UserResponse.INTERNAL_SERVER_ERROR.getMessage());
+
+      verify(userRepository, times(2)).save(testUser);
     }
   }
 

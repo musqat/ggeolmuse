@@ -6,9 +6,11 @@ import com.muscat.backtest.common.enums.type.ExecutionTiming;
 import com.muscat.backtest.common.enums.type.PeriodEnd;
 import com.muscat.backtest.common.enums.type.StrategyType;
 import com.muscat.backtest.common.enums.type.TaxSale;
+import com.muscat.commonlib.constants.CommonConstants;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Positive;
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -18,6 +20,7 @@ import lombok.EqualsAndHashCode;
 import lombok.NoArgsConstructor;
 import lombok.ToString;
 import lombok.experimental.SuperBuilder;
+import tools.jackson.databind.annotation.JsonDeserialize;
 
 @Schema(description = "이동평균 교차 투자 전략 요청")
 @Data
@@ -29,6 +32,8 @@ public class MaCrossStrategyRequest extends RequestOptions implements SignalStra
 
   @Schema(description = "종목 코드 (사고파는 종목, 지수는 안 됨)", example = "AAPL", requiredMode = Schema.RequiredMode.REQUIRED)
   @NotBlank(message = "종목 코드는 필수입니다")
+  @Pattern(regexp = CommonConstants.SYMBOL_PATTERN, message = SymbolDeserializer.MESSAGE)
+  @JsonDeserialize(using = SymbolDeserializer.class)
   private String symbol;
 
   @Schema(description = "전략 시작일 (이 날짜부터 교차를 봄)", example = "2024-01-01", requiredMode = Schema.RequiredMode.REQUIRED)
@@ -57,6 +62,8 @@ public class MaCrossStrategyRequest extends RequestOptions implements SignalStra
   private TaxSale taxSale;
 
   @Schema(description = "신호 종목: 이동평균 교차를 보는 종목 (지수 ^GSPC · ^NDX 도 됨, 비우면 종목 코드)", example = "^GSPC")
+  @Pattern(regexp = CommonConstants.SYMBOL_PATTERN + "|^$", message = SymbolDeserializer.MESSAGE)
+  @JsonDeserialize(using = SymbolDeserializer.class)
   private String signalSymbol;
 
   @Schema(description = "트레일링 스탑 하락 비율: 종가가 기준가(사이클 첫 매수가에서 시작한 종가 고점, 판 뒤에는 판 값)보다 이만큼 내리면 팜, 다 팔면 다음 골든 크로스에 다시 삼 (10% = 0.1, 0 초과 1 미만, 비우면 안 함)", example = "0.1")

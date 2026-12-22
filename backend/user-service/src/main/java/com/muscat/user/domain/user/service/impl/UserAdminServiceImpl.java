@@ -3,6 +3,7 @@ package com.muscat.user.domain.user.service.impl;
 import com.muscat.user.common.enums.response.UserResponse;
 import com.muscat.user.common.enums.type.UserRole;
 import com.muscat.user.common.exception.KeycloakException;
+import com.muscat.user.common.exception.UniqueViolations;
 import com.muscat.user.common.exception.UserException;
 import com.muscat.user.domain.user.entity.User;
 import com.muscat.user.domain.user.repository.UserRepository;
@@ -11,6 +12,7 @@ import com.muscat.user.domain.user.service.UserAdminService;
 import com.muscat.user.domain.user.service.support.RevokedSubjects;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
@@ -28,6 +30,9 @@ public class UserAdminServiceImpl implements UserAdminService {
 
   // 관리자 권한을 정하는 Keycloak realm role
   private static final String ADMIN_REALM_ROLE = "admin";
+
+  // 닉네임 유일 제약 이름
+  private static final String NICKNAME_UNIQUE = "uk_users_nickname";
 
   @Override
   @Transactional(readOnly = true)
@@ -122,6 +127,16 @@ public class UserAdminServiceImpl implements UserAdminService {
       throw new UserException(UserResponse.NICKNAME_ALREADY_EXISTS);
     }
     user.changeNickname(nickname);
-    return userRepository.save(user);
+    User saved = userRepository.save(user);
+    // 확인과 저장 사이에 같은 닉네임이 먼저 들어오면 유일 제약이 막음
+    try {
+      userRepository.flush();
+    } catch (DataIntegrityViolationException e) {
+      if (UniqueViolations.of(e, NICKNAME_UNIQUE)) {
+        throw new UserException(UserResponse.NICKNAME_ALREADY_EXISTS);
+      }
+      throw e;
+    }
+    return saved;
   }
 }

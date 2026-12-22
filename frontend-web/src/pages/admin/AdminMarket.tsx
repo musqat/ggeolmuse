@@ -130,10 +130,8 @@ export default function AdminMarket() {
         preview={market.preview}
         loading={market.loading}
         onPreview={market.handlePreview}
-        onAdd={async () => {
-          await market.handleAddAsset();
-          setAddOpen(false);
-        }}
+        onAdd={market.handleAddAsset}
+        error={market.actionError}
         onResetPreview={market.resetPreview}
       />
     </div>

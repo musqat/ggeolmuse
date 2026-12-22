@@ -32,7 +32,7 @@ global:
 
   # config-server 를 기다리는 초기 컨테이너
   initContainer:
-    image: busybox:1.38.0@sha256:a46257e06c82ad85242d0d38077d0a52d9896389ca60a1a59d3463db586e5fa4
+    image: busybox:1.38.0@sha256:850f8d5ddea5167d5818f023fbbf809d9dcffc9d3c844e597e26b27b401ab7d5
     resources:
       limits:
         cpu: 100m
@@ -101,7 +101,7 @@ ingress:
 # Cloudflare Tunnel(멀티 노드 진입, 경로 규칙은 ingress.hosts · subdomains 를 그대로 씀)
 cloudflared:
   enabled: false
-  image: cloudflare/cloudflared:2026.10.7@sha256:4955524aeaa379e154023d5a027c250f7b35041a2e7e950cf13f144bc9b9c5ba
+  image: cloudflare/cloudflared:2026.12.2@sha256:1984c699f48667554b8249e4f4953bf3d217ec20a9f6974a3770fb79712087e4
   replicas: 2
   # Cloudflare 대시보드에서 만든 Tunnel 의 ID(도메인 CNAME <id>.cfargotunnel.com 에 드러나는 값)
   tunnelId: ""
@@ -128,7 +128,7 @@ infrastructure:
     # 같은 파드의 지표 내보내기(localhost 로 붙음)
     exporter:
       enabled: true
-      image: oliver006/redis_exporter:v1.96.0@sha256:3d57b9eb142a62ffc600063606a41cd471cd53d81bed10be5b56b3a8918f2c26
+      image: oliver006/redis_exporter:v1.100.0@sha256:726d1dfe7f19aba7118541081a4991e367f6e6fda012756ab3cea3a3a9852ea9
       port: 9121
       resources:
         limits:
@@ -169,34 +169,19 @@ infrastructure:
       port: 8080
       targetPort: 8080
 
-  zookeeper:
-    enabled: true
-    image: confluentinc/cp-zookeeper:7.6.0@sha256:9babd1c0beaf93189982bdbb9fe4bf194a2730298b640c057817746c19838866
-    port: 2181
-    replicas: 1
-    env:
-      clientPort: 2181
-      tickTime: 2000
-      syncLimit: 2
-    service:
-      type: ClusterIP
-      port: 2181
-    storage:
-      data: 1Gi
-      log: 1Gi
-      # PVC 저장 클래스(비면 클러스터 기본)
-      storageClassName: ""
-
   kafka:
     enabled: true
-    image: confluentinc/cp-kafka:7.6.0@sha256:24cdd3a7fa89d2bed150560ebea81ff1943badfa61e51d66bb541a6b0d7fb047
+    image: apache/kafka:4.4.0@sha256:833b867a9585a141da455dc2b57431c65cbccb27f11c91f694444cca9f777e0f
     replicas: 1
     ports:
       internal: 9092
       external: 9094
+      # 파드 안에서만 여는 컨트롤러 리스너
+      controller: 9093
     env:
-      brokerId: 1
-      zookeeperConnect: zookeeper:2181
+      nodeId: 1
+      # 데이터 폴더를 포맷할 때 적는 클러스터 이름(바꾸면 브로커가 안 뜸)
+      clusterId: yx11A2x1Tqy5MZl9F6QO6Q
       offsetsTopicReplicationFactor: 1
       transactionStateLogMinIsr: 1
       transactionStateLogReplicationFactor: 1
@@ -204,8 +189,8 @@ infrastructure:
       logRetentionHours: 168
       logSegmentBytes: "1073741824"
       heapOpts: "-Xmx512m -Xms512m"
-      # 데이터 폴더(비면 이미지 기본 /var/lib/kafka/data)
-      logDirs: ""
+      # 볼륨 안 하위 폴더(볼륨 맨 위는 EBS 의 lost+found 가 있어 데이터 폴더로 못 씀)
+      logDirs: /var/lib/kafka/data/kraft
     service:
       internal:
         type: ClusterIP
@@ -263,10 +248,10 @@ infrastructure:
   # 브로커 · 토픽 · 소비자 그룹 지표 내보내기
   kafkaExporter:
     enabled: true
-    image: danielqsj/kafka-exporter:v1.11.0@sha256:54d4296c5b8ce01232f6762e06cbc3eec25887c0b5c5940ccb9e891ac7fc51d8
+    image: danielqsj/kafka-exporter:v1.12.0@sha256:c3e9a1ee6bdaea3f912e59d6faf2acde71264fa6182823bdd4626dd67fbc3451
     port: 9308
-    # 브로커 버전(cp-kafka 7.6 = Kafka 3.6)
-    kafkaVersion: 3.6.0
+    # 브로커 버전
+    kafkaVersion: 4.4.0
     resources:
       limits:
         memory: 128Mi

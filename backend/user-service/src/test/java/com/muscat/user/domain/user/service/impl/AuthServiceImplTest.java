@@ -18,12 +18,9 @@ import com.muscat.user.common.enums.type.UserRole;
 import com.muscat.user.common.exception.AuthenticationException;
 import com.muscat.user.common.exception.KeycloakException;
 import com.muscat.user.common.exception.UserException;
-import com.muscat.user.config.mail.MailService;
-import com.muscat.user.domain.account.repository.AccountRepository;
 import com.muscat.user.domain.user.dto.response.TokenResponseDto;
 import com.muscat.user.domain.user.entity.PasswordResetToken;
 import com.muscat.user.domain.user.entity.User;
-import com.muscat.user.domain.user.repository.EmailTokenRepository;
 import com.muscat.user.domain.user.repository.UserRepository;
 import com.muscat.user.domain.user.service.KeycloakService;
 import java.time.Clock;
@@ -49,30 +46,10 @@ class AuthServiceImplTest {
   private UserRepository userRepository;
 
   @Mock
-  private EmailTokenRepository emailTokenRepository;
-
-  @Mock
-  private com.muscat.user.domain.user.repository.PasswordResetTokenRepository passwordResetTokenRepository;
-
-  @Mock
-  private AccountRepository accountRepository;
-
-  @Mock
-  private MailService mailService;
-
-  @Mock
   private KeycloakService keycloakService;
 
   @Mock
   private PasswordEncoder passwordEncoder;
-
-  @Mock
-  private com.muscat.user.domain.account.port.AccountEventPort accountEventPort;
-
-  @org.mockito.Spy
-  private org.springframework.transaction.support.TransactionTemplate transactionTemplate =
-    new org.springframework.transaction.support.TransactionTemplate(
-      org.mockito.Mockito.mock(org.springframework.transaction.PlatformTransactionManager.class));
 
   @Spy
   private Clock clock = Clock.systemDefaultZone();

@@ -32,7 +32,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.testcontainers.containers.PostgreSQLContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
-import org.testcontainers.kafka.ConfluentKafkaContainer;
+import org.testcontainers.kafka.KafkaContainer;
 
 // Flyway 로 만든 Postgres 스키마에서 몫 테이블의 키 · 갱신과 계좌 사이 분리를 봄
 @SpringBootTest(properties = {
@@ -49,7 +49,7 @@ class DividendPayoutServiceIT {
   static PostgreSQLContainer<?> postgres = new PostgreSQLContainer<>("postgres:15-alpine");
 
   @Container
-  static ConfluentKafkaContainer kafka = new ConfluentKafkaContainer("confluentinc/cp-kafka:7.6.0");
+  static KafkaContainer kafka = new KafkaContainer("apache/kafka:4.4.0");
 
   @DynamicPropertySource
   static void kafkaProperties(DynamicPropertyRegistry registry) {

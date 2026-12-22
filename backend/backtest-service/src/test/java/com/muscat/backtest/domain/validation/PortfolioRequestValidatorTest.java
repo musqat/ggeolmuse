@@ -108,6 +108,13 @@ class PortfolioRequestValidatorTest {
     }
 
     @ParameterizedTest(name = "\"{0}\"")
+    @ValueSource(strings = {"SPY$", "S PY", "../SPY", "ABCDEFGHIJKLMNOPQ"})
+    @DisplayName("종목 코드가 대문자 · 숫자 · . ^ - 16자 밖이면 INVALID_SYMBOL")
+    void malformedSymbol(String symbol) {
+      assertCode(request(amount(symbol, "1000")).build(), BacktestResponse.INVALID_SYMBOL);
+    }
+
+    @ParameterizedTest(name = "\"{0}\"")
     @ValueSource(strings = {"", "  "})
     @DisplayName("종목 코드가 비면 STRATEGY_SYMBOL_REQUIRED")
     void blankSymbol(String symbol) {

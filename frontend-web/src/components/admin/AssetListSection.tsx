@@ -49,6 +49,7 @@ const LIST_TABS: { status: AssetListStatus; label: string; title: string }[] = [
 // 비활성 까닭 글자
 const REASON_LABEL: Record<InactiveReason, string> = {
   DELISTED: '상장폐지',
+  NO_CANDLES: '시세 끊김',
   ADMIN_DELETED: '관리자 삭제',
   NAME_RULE: '이름 규칙',
   LOW_VOLUME: '거래량 적음',
@@ -178,6 +179,8 @@ export default function AssetListSection({
           <p className="text-sm text-tx-2 mt-1">
             {searchMode
               ? `${assets.length}개`
+              : totalElements === 0
+              ? '전체 0개'
               : `전체 ${formatNumber(totalElements)}개 중 ${currentPage * pageSize + 1}-${Math.min((currentPage + 1) * pageSize, totalElements)} 표시`}
           </p>
           {!searchMode && (

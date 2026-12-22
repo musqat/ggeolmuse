@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { createElement, type ReactNode } from 'react'
 import { act, renderHook } from '@testing-library/react'
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { QueryClient, QueryClientProvider, onlineManager } from '@tanstack/react-query'
 import { tradeApi } from '../services/api'
 import { notify } from '@/components/common/notify'
 import { useTradeOrder } from './useTradeOrder'
@@ -31,9 +31,25 @@ beforeEach(() => {
   vi.spyOn(notify, 'success').mockImplementation(() => {})
   vi.spyOn(notify, 'error').mockImplementation(() => {})
 })
-afterEach(() => vi.restoreAllMocks())
+afterEach(() => {
+  onlineManager.setOnline(true)
+  vi.restoreAllMocks()
+})
 
 describe('useTradeOrder 중복 요청 키', () => {
+  it('연결이 끊긴 채 주문하면 쌓아 두었다가 나중에 보내지 않고 바로 실패를 알린다', async () => {
+    onlineManager.setOnline(false)
+    vi.mocked(tradeApi.buy).mockRejectedValue(new Error('down'))
+    const { result } = renderHook(() => useTradeOrder(input), { wrapper })
+
+    let ok = true
+    await act(async () => { ok = await result.current.submit() })
+
+    expect(ok).toBe(false)
+    expect(notify.error).toHaveBeenCalledWith('주문 실패: down')
+    expect(result.current.submitting).toBe(false)
+  })
+
   it('실패한 주문을 그대로 다시 보내면 같은 키, 성공한 뒤에는 새 키를 싣는다', async () => {
     vi.mocked(tradeApi.buy)
       .mockRejectedValueOnce(new Error('timeout'))

@@ -56,6 +56,7 @@ describe('AuthModalProvider', () => {
     await user.type(screen.getByLabelText('이메일'), 'new@example.local')
     await user.type(screen.getByLabelText('비밀번호'), 'abcd123!')
     await user.type(screen.getByLabelText('비밀번호 확인'), 'abcd123!')
+    await user.click(screen.getByRole('checkbox', { name: /동의합니다/ }))
     await user.click(screen.getByRole('button', { name: '회원가입' }))
 
     expect(signup).toHaveBeenCalledWith('new@example.local', 'abcd123!', '새이름')

@@ -9,7 +9,6 @@ import { useAdminAction } from './useAdminAction';
 
 export const useAdminMarket = () => {
   const [searchKeyword, setSearchKeyword] = useState('');
-  const [searchResults, setSearchResults] = useState<Asset[]>([]);
   const [preview, setPreview] = useState<CompanyOverview | null>(null);
   const { loading: acting, error: actionError, setError, run } = useAdminAction();
   const queryClient = useQueryClient();
@@ -20,7 +19,9 @@ export const useAdminMarket = () => {
   const [sortBy, setSortBy] = useState('symbol');
   const [sortDirection, setSortDirection] = useState<'asc' | 'desc'>('asc');
 
-  const [searchActive, setSearchActive] = useState(false);
+  // 검색한 말(검색 중이 아니면 null)
+  const [searched, setSearched] = useState<string | null>(null);
+  const searchActive = searched !== null;
 
   // 상장 · 상장폐지 · 제외 탭 중 보는 쪽
   const [listStatus, setListStatus] = useState<AssetListStatus>('LISTED');
@@ -32,12 +33,21 @@ export const useAdminMarket = () => {
     placeholderData: keepPreviousData,
   });
   const assets: Asset[] = list.data?.content ?? [];
+
+  // 검색 결과(목록과 같은 앞머리 키라 작업 뒤 같이 다시 받음)
+  const searchOptions = (keyword: string) => ({
+    queryKey: ['admin', 'assets', 'search', keyword],
+    queryFn: () => marketAdminApi.searchAssets(keyword),
+  });
+  const search = useQuery({ ...searchOptions(searched ?? ''), enabled: searchActive });
+  const searchResults: Asset[] = search.data ?? [];
+
   const totalPages = list.data?.totalPages ?? 0;
   const totalElements = list.data?.totalElements ?? 0;
-  const loading = acting || list.isFetching;
+  const loading = acting || list.isFetching || search.isFetching;
   const error = actionError ?? (list.isError ? '심볼 목록 조회에 실패했습니다.' : null);
 
-  // 작업 뒤 목록 다시 받기(모든 페이지 · 조건)
+  // 작업 뒤 목록 다시 받기(모든 페이지 · 조건 · 검색 결과)
   const loadAssets = () => queryClient.invalidateQueries({ queryKey: ['admin', 'assets'] });
 
   // 보유 종목 검색 (DB) — 등록된 종목에서 키워드 매칭
@@ -48,9 +58,8 @@ export const useAdminMarket = () => {
     }
     await run({
       call: async () => {
-        const results = await marketAdminApi.searchAssets(searchKeyword);
-        setSearchResults(results);
-        setSearchActive(true);
+        await queryClient.fetchQuery({ ...searchOptions(searchKeyword), staleTime: 0 });
+        setSearched(searchKeyword);
       },
       failure: () => '검색에 실패했습니다.',
     });
@@ -59,8 +68,7 @@ export const useAdminMarket = () => {
   // 검색 해제 → 전체 목록으로 복귀
   const clearSearch = () => {
     setSearchKeyword('');
-    setSearchResults([]);
-    setSearchActive(false);
+    setSearched(null);
   };
 
   // 외부 조회(preview) 초기화
@@ -74,11 +82,11 @@ export const useAdminMarket = () => {
     });
   };
 
-  // 심볼 추가
+  // 심볼 추가(끝까지 성공하면 true)
   const handleAddAsset = async () => {
-    if (!preview) return;
+    if (!preview) return false;
 
-    await run({
+    return run({
       call: async () => {
         await marketAdminApi.createAsset({
           symbol: preview.symbol,
@@ -100,24 +108,21 @@ export const useAdminMarket = () => {
     });
   };
 
-  // 선택 상태
-  const [selected, setSelected] = useState<Set<string>>(new Set());
+  // 고른 종목과 고를 때의 목록 조건
+  const view = [currentPage, pageSize, sortBy, sortDirection, listStatus, searched].join('|');
+  const [picked, setPicked] = useState({ view, symbols: new Set<string>() });
+  const select = (symbols: Iterable<string>) => setPicked({ view, symbols: new Set(symbols) });
+
+  // 선택 상태(지금 조건에서 골랐고 지금 목록에 있는 종목만)
+  const shown = searchActive ? searchResults : assets;
+  const selected = new Set(
+    picked.view === view ? shown.map(a => a.symbol).filter(symbol => picked.symbols.has(symbol)) : []
+  );
 
   const toggleOne = (symbol: string) =>
-    setSelected(prev => {
-      const next = new Set(prev);
-      if (next.has(symbol)) {
-        next.delete(symbol);
-      } else {
-        next.add(symbol);
-      }
-      return next;
-    });
+    select(selected.has(symbol) ? [...selected].filter(s => s !== symbol) : [...selected, symbol]);
 
-  const toggleAll = (symbols: string[]) =>
-    setSelected(prev =>
-      prev.size === symbols.length ? new Set() : new Set(symbols)
-    );
+  const toggleAll = (symbols: string[]) => select(selected.size === symbols.length ? [] : symbols);
 
   // 일괄 삭제
   const handleBulkDelete = async () => {
@@ -127,7 +132,7 @@ export const useAdminMarket = () => {
       call: async () => {
         const res = await marketAdminApi.bulkDeleteAssets([...selected]);
         notify.success(res.message);
-        setSelected(new Set());
+        select([]);
         await loadAssets();
       },
       failure: () => '일괄 삭제에 실패했습니다.',
@@ -142,7 +147,7 @@ export const useAdminMarket = () => {
       call: async () => {
         const res = await marketAdminApi.bulkRestoreAssets([...selected]);
         notify.success(res.message);
-        setSelected(new Set());
+        select([]);
         await loadAssets();
       },
       failure: () => '일괄 복구에 실패했습니다.',
@@ -161,11 +166,10 @@ export const useAdminMarket = () => {
     });
   };
 
-  // 목록 탭 바꾸기(첫 페이지 · 고른 것 비움)
+  // 목록 탭 바꾸기(첫 페이지)
   const handleListStatusChange = (status: AssetListStatus) => {
     setListStatus(status);
     setCurrentPage(0);
-    setSelected(new Set());
   };
 
   // 심볼 삭제
@@ -191,10 +195,6 @@ export const useAdminMarket = () => {
     return run({
       call: async () => {
         await marketAdminApi.updateAssetName(symbol, trimmed);
-        // 검색 결과에 떠 있는 경우 즉시 반영, 전체 목록은 재로드
-        setSearchResults(prev =>
-          prev.map(a => (a.symbol === symbol ? { ...a, name: trimmed } : a))
-        );
         await loadAssets();
       },
       failure: (err) => getApiErrorMessage(err, '이름 수정에 실패했습니다.'),
@@ -204,7 +204,6 @@ export const useAdminMarket = () => {
   // 페이지 변경
   const handlePageChange = (newPage: number) => {
     setCurrentPage(newPage);
-    setSelected(new Set());
   };
 
   // 페이지 크기 변경(새 크기로 첫 페이지)
@@ -294,6 +293,7 @@ export const useAdminMarket = () => {
     assets,
     loading,
     error,
+    actionError,
     handleSearch,
     handlePreview,
     handleAddAsset,

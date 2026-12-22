@@ -29,6 +29,8 @@ vi.mock('@services/adminApi', () => ({
 const api = vi.mocked(marketAdminApi)
 const getAll = api.getAllAssetSummaries
 const asset = (symbol: string, name = symbol) => ({ symbol, name }) as never
+// 처음 받는 목록의 종목
+const LISTED = ['AAPL', 'MSFT', 'PFF', 'BRSP'].map((symbol) => asset(symbol))
 const serverError = (detail: string) =>
   new AxiosError('fail', 'ERR', undefined, undefined, { status: 400, data: { detail }, statusText: '', headers: {}, config: {} } as AxiosResponse)
 
@@ -38,7 +40,7 @@ let alertSpy: ReturnType<typeof vi.spyOn>
 beforeEach(() => {
   vi.clearAllMocks()
   getAll.mockImplementation(async (page = 0, size = 20) => ({
-    content: [], totalPages: 1, totalElements: 0, number: page, size,
+    content: LISTED, totalPages: 1, totalElements: LISTED.length, number: page, size,
   }) as never)
   confirmSpy = vi.spyOn(notify, 'confirm').mockResolvedValue(true)
   alertSpy = vi.spyOn(notify, 'success').mockImplementation(() => {})
@@ -85,6 +87,18 @@ describe('useAdminMarket 목록 불러오기', () => {
     await waitFor(() => expect(getAll).toHaveBeenCalledTimes(1))
     expect(getAll).toHaveBeenCalledWith(0, 50, 'symbol', 'asc', 'LISTED')
     expect(result.current.pageSize).toBe(50)
+  })
+
+  it('페이지 크기나 정렬을 바꾸면 고른 것을 비운다', async () => {
+    const { result } = await renderLoaded()
+
+    act(() => result.current.toggleOne('AAPL'))
+    act(() => result.current.handlePageSizeChange(50))
+    expect(result.current.selected.size).toBe(0)
+
+    act(() => result.current.toggleOne('AAPL'))
+    act(() => result.current.handleSortChange('marketCap', 'desc'))
+    expect(result.current.selected.size).toBe(0)
   })
 
   it('정렬을 바꾸면 그 정렬로 첫 페이지를 받는다', async () => {
@@ -157,6 +171,57 @@ describe('useAdminMarket 검색 · 추가', () => {
     expect(result.current.searchActive).toBe(false)
     expect(result.current.searchResults).toEqual([])
     expect(api.searchAssets).toHaveBeenCalledTimes(1)
+  })
+
+  it('검색에 성공하거나 검색을 풀면 고른 것을 비우고, 검색이 실패하면 그대로 둔다', async () => {
+    api.searchAssets.mockRejectedValueOnce(new Error('down')).mockResolvedValue([asset('AAPL'), asset('AMZN')])
+    const { result } = await renderLoaded()
+    act(() => result.current.setSearchKeyword('a'))
+
+    act(() => result.current.toggleOne('MSFT'))
+    await act(() => result.current.handleSearch())
+    expect([...result.current.selected]).toEqual(['MSFT'])
+
+    await act(() => result.current.handleSearch())
+    expect(result.current.selected.size).toBe(0)
+
+    act(() => result.current.toggleOne('AMZN'))
+    act(() => result.current.clearSearch())
+    expect(result.current.selected.size).toBe(0)
+  })
+
+  it('검색 결과에서 지우면 검색 결과도 다시 받고, 다시 검색하면 고른 것을 비운다', async () => {
+    api.searchAssets.mockResolvedValueOnce([asset('AAPL'), asset('AMZN')]).mockResolvedValue([asset('AMZN')])
+    api.deleteAsset.mockResolvedValue(undefined)
+    const { result } = await renderLoaded()
+    act(() => result.current.setSearchKeyword('a'))
+    await act(() => result.current.handleSearch())
+
+    await act(() => result.current.handleDeleteAsset('AAPL'))
+    await waitFor(() => expect(result.current.searchResults).toEqual([asset('AMZN')]))
+
+    act(() => result.current.toggleOne('AMZN'))
+    act(() => result.current.setSearchKeyword('am'))
+    await act(() => result.current.handleSearch())
+    expect(result.current.searchResults).toEqual([asset('AMZN')])
+    expect(result.current.selected.size).toBe(0)
+  })
+
+  it('추가가 끝나면 true, 실패하면 false 와 오류 문구', async () => {
+    api.previewAsset.mockResolvedValue({ symbol: 'NVDA', name: 'NVIDIA', country: 'US', currency: 'USD', assetType: 'STOCK' } as never)
+    api.createAsset.mockRejectedValueOnce(new Error('nope')).mockResolvedValue(undefined)
+    const { result } = await renderLoaded()
+    await act(() => result.current.handlePreview('NVDA'))
+
+    let saved: boolean | undefined
+    await act(async () => { saved = await result.current.handleAddAsset() })
+    expect(saved).toBe(false)
+    expect(result.current.actionError).toBe('심볼 추가에 실패했습니다.')
+    expect(result.current.preview).not.toBeNull()
+
+    await act(async () => { saved = await result.current.handleAddAsset() })
+    expect(saved).toBe(true)
+    expect(result.current.actionError).toBeNull()
   })
 
   it('미리 본 종목을 1년치 데이터 수집과 함께 추가하고 목록을 다시 받는다', async () => {
@@ -242,8 +307,10 @@ describe('useAdminMarket 종목 하나 작업', () => {
 })
 
 describe('useAdminMarket 이름 수정', () => {
-  it('앞뒤 공백을 지워 저장하고 검색 결과에도 바로 반영한다', async () => {
-    api.searchAssets.mockResolvedValue([asset('AAPL', 'Apple'), asset('MSFT', 'Microsoft')])
+  it('앞뒤 공백을 지워 저장하고 검색 결과를 다시 받는다', async () => {
+    api.searchAssets
+      .mockResolvedValueOnce([asset('AAPL', 'Apple'), asset('MSFT', 'Microsoft')])
+      .mockResolvedValue([asset('AAPL', 'Apple Inc.'), asset('MSFT', 'Microsoft')])
     api.updateAssetName.mockResolvedValue(undefined)
     const { result } = await renderLoaded()
     act(() => result.current.setSearchKeyword('a'))
@@ -254,7 +321,7 @@ describe('useAdminMarket 이름 수정', () => {
 
     expect(ok).toBe(true)
     expect(api.updateAssetName).toHaveBeenCalledWith('AAPL', 'Apple Inc.')
-    expect(result.current.searchResults).toEqual([asset('AAPL', 'Apple Inc.'), asset('MSFT', 'Microsoft')])
+    await waitFor(() => expect(result.current.searchResults).toEqual([asset('AAPL', 'Apple Inc.'), asset('MSFT', 'Microsoft')]))
   })
 
   it('빈 이름은 보내지 않고 false', async () => {
@@ -305,6 +372,21 @@ describe('useAdminMarket 고르기 · 일괄 삭제', () => {
     expect(api.bulkDeleteAssets).toHaveBeenCalledWith(['AAPL', 'MSFT'])
     expect(alertSpy).toHaveBeenCalledWith('2개 비활성화')
     expect(result.current.selected.size).toBe(0)
+  })
+
+  it('다시 받은 목록에 없는 종목은 고른 것에서 빠진다', async () => {
+    api.bulkDeleteAssets.mockResolvedValue({ requested: 1, deleted: 1, message: '1개 비활성화' })
+    const { result } = await renderLoaded()
+    act(() => result.current.toggleAll(['AAPL', 'MSFT']))
+    getAll.mockResolvedValue({ content: [asset('MSFT')], totalPages: 1, totalElements: 1, number: 0, size: 20 } as never)
+
+    await act(() => result.current.loadAssets())
+    await waitFor(() => expect(result.current.assets).toEqual([asset('MSFT')]))
+    expect([...result.current.selected]).toEqual(['MSFT'])
+    await act(() => result.current.handleBulkDelete())
+
+    expect(confirmSpy).toHaveBeenCalledWith('1개 종목을 비활성화하시겠습니까?', { danger: true })
+    expect(api.bulkDeleteAssets).toHaveBeenCalledWith(['MSFT'])
   })
 
   it('고른 것이 없으면 묻지도 않는다', async () => {

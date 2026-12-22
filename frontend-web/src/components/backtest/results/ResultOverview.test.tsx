@@ -116,6 +116,33 @@ describe('ResultOverview', () => {
     expect(card('최대 낙폭')).toHaveTextContent('기간 중 하락 없음')
   })
 
+  it('나눠 사는 결과에서 연평균이 비면 첫 매수부터 1년이라고 적는다', () => {
+    render(
+      <ResultOverview
+        result={{ ...result, metricsKrw: { ...metricsKrw, cagr: null } }}
+        investedLabel="누적 매수액"
+        invested={10000000}
+        timeWeighted
+      />,
+    )
+
+    expect(card('연평균 수익률')).toHaveTextContent('첫 매수부터 1년 미만이면 내지 않음')
+  })
+
+  it('한 번도 사지 않아 지표가 비면 연평균 · 낙폭 이유를 기간이 짧다고 적지 않는다', () => {
+    render(
+      <ResultOverview
+        result={{ ...result, metricsKrw: { cagr: null, mdd: null, volatility: null, sharpe: null } }}
+        investedLabel="누적 매수액"
+        invested={0}
+        timeWeighted
+      />,
+    )
+
+    expect(card('연평균 수익률')).toHaveTextContent('산 날이나 일별 시세가 없어 내지 않음')
+    expect(card('최대 낙폭')).toHaveTextContent('산 날이나 일별 시세가 없어 내지 않음')
+  })
+
   it('일별 시세가 없어 지표가 비면 낙폭 이유도 그렇게 적는다', () => {
     render(<ResultOverview result={{ ...result, metricsKrw: { cagr: null, mdd: null, volatility: null, sharpe: null } }} investedLabel="초기 투자금" invested={10000000} />)
 

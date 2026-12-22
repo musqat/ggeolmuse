@@ -122,7 +122,7 @@ class RemoteCallTransactionIT {
   }
 
   @Test
-  @DisplayName("시가총액 갱신(한 종목 · 전체)은 SEC 주식 수를 트랜잭션 밖에서 받는다")
+  @DisplayName("시가총액 갱신(한 종목 · 예약 전체 · 관리자 전체)은 SEC 주식 수를 트랜잭션 밖에서 받는다")
   void marketCap() {
     Asset listed = asset("AAPL");
     listed.updateLatestClose(new BigDecimal("2"), DAY);
@@ -131,8 +131,10 @@ class RemoteCallTransactionIT {
 
     assetService.updateAssetMarketCap("AAPL");
     marketCapUpdater.updateAll(assetRepository.findAll());
+    int updated = assetService.updateAllMarketCaps();
 
-    assertThat(txDuringCall).containsExactly(false, false);
+    assertThat(txDuringCall).containsExactly(false, false, false);
+    assertThat(updated).isEqualTo(1);
     assertThat(assetRepository.findById("AAPL").orElseThrow().getMarketCap()).isEqualTo(3_000_000L);
   }
 }

@@ -8,9 +8,9 @@ AWS EC2 셋 — kubeadm 클러스터
     ├── 워커 둘(스팟)
     │     ├── cloudflared · ArgoCD · External Secrets
     │     ├── 관측: Prometheus · Grafana · AlertManager · Loki · Tempo
-    │     ├── 인프라 파드: Kafka + ZooKeeper · Redis · Keycloak
+    │     ├── 인프라 파드: Kafka · Redis · Keycloak
     │     └── 앱 파드: gateway · config · user · trade · market-data · backtest · chat · frontend-web
-    └── EBS gp3 — Kafka · ZooKeeper · 모니터링 볼륨
+    └── EBS gp3 — Kafka · 모니터링 볼륨
 
 AWS RDS PostgreSQL(Single-AZ) · Secrets Manager · S3(월간 덤프)
 ```

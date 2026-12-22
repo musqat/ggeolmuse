@@ -9,6 +9,7 @@ import {
   AuthTextField,
   FormError,
   GoogleButton,
+  LegalLinks,
   OrDivider,
   PasswordField,
   SubmitButton,
@@ -31,6 +32,7 @@ const SignupModal: React.FC<SignupModalProps> = ({ isOpen, onClose, onSwitchToLo
     confirmPassword: '',
     nickname: ''
   });
+  const [agreed, setAgreed] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState('');
   const [showResendSection, setShowResendSection] = useState(false);
@@ -40,6 +42,11 @@ const SignupModal: React.FC<SignupModalProps> = ({ isOpen, onClose, onSwitchToLo
 
   const handleInputChange = (field: keyof typeof formData) => (value: string) => {
     setFormData(prev => ({ ...prev, [field]: value }));
+  };
+
+  const checkAgreed = () => {
+    if (!agreed) setError('이용약관과 개인정보 처리방침에 동의해주세요.');
+    return agreed;
   };
 
   const validateForm = () => {
@@ -55,7 +62,7 @@ const SignupModal: React.FC<SignupModalProps> = ({ isOpen, onClose, onSwitchToLo
       setError(PASSWORD_RULE_MESSAGE);
       return false;
     }
-    return true;
+    return checkAgreed();
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -75,6 +82,7 @@ const SignupModal: React.FC<SignupModalProps> = ({ isOpen, onClose, onSwitchToLo
         confirmPassword: '',
         nickname: ''
       });
+      setAgreed(false);
 
       // 회원가입 모달 닫기
       onClose();
@@ -151,12 +159,17 @@ const SignupModal: React.FC<SignupModalProps> = ({ isOpen, onClose, onSwitchToLo
           onChange={handleInputChange('confirmPassword')}
           placeholder="비밀번호를 다시 입력하세요"
         />
+        <label className="flex items-start gap-2 text-sm text-tx-2">
+          <input type="checkbox" checked={agreed} onChange={(e) => setAgreed(e.target.checked)} className="mt-0.5" />
+          <span><LegalLinks />에 동의합니다</span>
+        </label>
         <FormError message={error} />
         <SubmitButton loading={isLoading} loadingText="회원가입 중...">회원가입</SubmitButton>
       </form>
 
       <OrDivider />
       <GoogleButton
+        guard={checkAgreed}
         label="구글로 회원가입"
         loadingLabel="처리 중..."
         failMessage="Google 회원가입에 실패했습니다. 다시 시도해주세요."

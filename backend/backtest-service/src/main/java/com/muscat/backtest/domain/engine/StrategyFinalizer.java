@@ -145,7 +145,7 @@ public final class StrategyFinalizer {
     };
     BigDecimal dividendsReinvested = DividendReinvestor.reinvest(
       marketData, dividendHistory, transactions, symbol,
-      firstPurchaseDate, reinvestEnabled, dividendTaxRate, manualPurchaseFxRate, currentFxRate.rate(), today, harvestBefore);
+      firstPurchaseDate, reinvestEnabled, dividendTaxRate, manualPurchaseFxRate, currentFxRate.rate(), dividendsUntil, harvestBefore);
     if (yearEndHarvest) {
       harvestBefore.accept(valuationDate.plusDays(1));
       transactions.sort(Comparator.comparing(StrategyTransaction::tradedOn));

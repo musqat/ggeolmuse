@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, act } from '@testing-library/react'
+import { render, screen, act, fireEvent, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { AxiosError, AxiosHeaders } from 'axios'
 import AiChatModal from './AiChatModal'
@@ -85,6 +85,35 @@ beforeEach(() => {
 })
 
 describe('AiChatModal', () => {
+  it('한글을 조합하는 중의 Enter 는 보내지 않고, 조합이 끝난 Enter 에 보낸다', async () => {
+    startConversation.mockResolvedValue(started('AAPL', 'Apple'))
+    ask.mockResolvedValue(answered('답', 4))
+    await openAndStart()
+    const input = await screen.findByPlaceholderText(QUESTION_INPUT)
+    fireEvent.change(input, { target: { value: '배당은' } })
+
+    fireEvent.keyDown(input, { key: 'Enter', isComposing: true })
+    expect(ask).not.toHaveBeenCalled()
+
+    fireEvent.keyDown(input, { key: 'Enter' })
+    expect(ask).toHaveBeenCalledWith('c-AAPL', '배당은')
+    expect(await screen.findByText('답')).toBeInTheDocument()
+  })
+
+  it('답 · 오류를 화면 읽기 프로그램이 읽는 칸 안에 보인다', async () => {
+    startConversation.mockResolvedValue(started('AAPL', 'Apple'))
+    ask.mockResolvedValueOnce(answered('배당은 분기마다 있습니다', 4)).mockRejectedValueOnce(apiError(500, {}))
+    await openAndStart()
+    const log = screen.getByRole('log', { name: '대화 내용' })
+    expect(log).toHaveAttribute('aria-live', 'polite')
+
+    await userEvent.type(await screen.findByPlaceholderText(QUESTION_INPUT), '배당은?{Enter}')
+    expect(await within(log).findByText('배당은 분기마다 있습니다')).toBeInTheDocument()
+
+    await userEvent.type(screen.getByPlaceholderText(QUESTION_INPUT), '또?{Enter}')
+    expect(await within(log).findByText('분석 요청에 실패했습니다. 잠시 후 다시 시도해주세요.')).toBeInTheDocument()
+  })
+
   describe('백테스트 추천', () => {
     const RECOMMEND_INPUT = '예: 애플을 5년 동안 매달 100만 원씩 샀다면?'
     const ASK_START = '어떤 전략을 돌려 볼까요?'
@@ -333,7 +362,7 @@ describe('AiChatModal', () => {
     auth.isAuthenticated = false
     view.rerender(tree())
 
-    expect(await screen.findByText('로그인하면 AI 대화을 받아볼 수 있어요.')).toBeInTheDocument()
+    expect(await screen.findByText('로그인하면 AI 대화를 써 볼 수 있어요.')).toBeInTheDocument()
     expect(localStorage.getItem('ggeolmuse_ai_chat')).toBeNull()
   })
 

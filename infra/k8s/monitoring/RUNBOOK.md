@@ -4,6 +4,12 @@
 [`alert-rules-test/`](alert-rules-test/), 알림 목록과 라우팅은 [README](README.md#알림) 에 있다. 슬랙 알림의
 `runbook_url` 이 이 문서의 알림 이름 제목을 가리킨다.
 
+로그는 리포의 `tools` 폴더에서 바로 읽는다. 줄 수만 볼 때는 `-count`, 찾을 말은 `-grep` 이다.
+
+```bash
+go run ./cmd/loki-query -app trade-service -level error -since 1h
+```
+
 ## 서비스 가용성
 
 ### ServiceDown
@@ -27,7 +33,7 @@ redis_exporter 가 본 `redis_up` 이 0 이거나 지표가 10분 넘게 없다.
 kafka-exporter 가 본 브로커 수가 0 이거나 지표가 10분 넘게 없다. exporter 는 브로커에 붙지 못하면 다시 시작하므로
 지표가 없는 쪽이 흔하다. 체결 이벤트 · 정산이 이 동안 밀린다.
 
-브로커가 zookeeper 세션을 잃었으면 zookeeper 를 먼저 살린다. 디스크(`kafka-data-kafka-0` PVC)가 찼으면 보관 시간
+파드가 `Init` 에서 멈췄으면 `format-storage` 컨테이너 로그에서 저장소 포맷 결과를 본다. 디스크(`kafka-data-kafka-0` PVC)가 찼으면 보관 시간
 (`logRetentionHours`)을 줄인다.
 
 ### ServiceRestarting
