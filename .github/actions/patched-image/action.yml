@@ -1,0 +1,47 @@
+name: Patched image
+description: infra/images 의 이미지 하나를 오늘 OS 패치로 빌드하고, 고친 버전이 나온 HIGH · CRITICAL 이 없는지와 운영과 같은 제한에서 도는지 확인한다(올리지는 않음)
+
+inputs:
+  name:
+    description: infra/images 아래 폴더 이름
+    required: true
+  image:
+    description: 붙일 이미지 이름과 태그
+    required: true
+
+runs:
+  using: composite
+  steps:
+    # Dockerfile 해시는 다음 실행이 바뀐 것이 있는지 보는 데 씀
+    - name: 빌드
+      shell: bash
+      env:
+        DIR: infra/images/${{ inputs.name }}
+        IMAGE: ${{ inputs.image }}
+      run: |
+        docker build --pull \
+          --build-arg PATCH_DATE="$(TZ=Asia/Seoul date +%F)" \
+          --label "com.ggeolmuse.dockerfile=$(sha256sum "$DIR/Dockerfile" | cut -d' ' -f1)" \
+          --label "org.opencontainers.image.revision=$GITHUB_SHA" \
+          -t "$IMAGE" "$DIR"
+
+    - name: Trivy 이미지 스캔
+      uses: ./.github/actions/trivy-image-scan
+      with:
+        image: ${{ inputs.image }}
+        name: patched-${{ inputs.name }}
+        require-report: 'true'
+        fail-severity: CRITICAL,HIGH
+        upload: 'false'
+
+    # 읽기 전용 루트 · 일반 사용자 · 권한 없음(postgres 는 initdb 가 이미지의 사용자를 요구)
+    - name: 동작 확인
+      shell: bash
+      env:
+        DIR: infra/images/${{ inputs.name }}
+        IMAGE: ${{ inputs.image }}
+      run: |
+        user=10001:10001
+        if [ "${{ inputs.name }}" = postgres ]; then user=postgres; fi
+        docker run --rm --read-only --user "$user" --cap-drop ALL --security-opt no-new-privileges \
+          --tmpfs /tmp:exec,mode=1777 -v "$PWD/$DIR/smoke.sh:/smoke.sh:ro" --entrypoint sh "$IMAGE" /smoke.sh
