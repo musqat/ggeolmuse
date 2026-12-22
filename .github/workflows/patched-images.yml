@@ -1,0 +1,110 @@
+name: 서드파티 이미지 패치
+# 운영이 쓰는 서드파티 이미지(infra/images)에 OS 패치를 얹어 muscathan/patched-<이름> 으로 올림, PR 에서는 빌드 · 검사만
+on:
+  schedule:
+    # 월요일 07:00(KST), 09:00 의 이미지 검사와 Dependabot 전
+    - cron: '0 22 * * 0'
+  workflow_dispatch:
+  push:
+    branches: [master]
+    paths: [infra/images/**]
+  pull_request:
+    paths: [infra/images/**, .github/actions/patched-image/**, .github/workflows/patched-images.yml]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: patched-images-${{ github.ref }}
+  cancel-in-progress: false
+
+# 파이프로 넘긴 도구가 실패하면 단계도 실패(pipefail)
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  list:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      images: ${{ steps.list.outputs.images }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      # 폴더마다 이름과 공식 이미지의 태그
+      - id: list
+        run: |
+          images=$(for f in infra/images/*/Dockerfile; do
+            name=$(basename "$(dirname "$f")")
+            tag=$(sed -nE 's/^FROM [^:]+:([^@]+)@.*/\1/p' "$f" | tail -1)
+            jq -nc --arg name "$name" --arg tag "$tag" '{name: $name, tag: $tag}'
+          done | jq -sc .)
+          echo "images=$images" | tee -a "$GITHUB_OUTPUT"
+
+  check:
+    needs: list
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        target: ${{ fromJSON(needs.list.outputs.images) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - name: Docker Hub 로그인
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+      - uses: ./.github/actions/patched-image
+        with:
+          name: ${{ matrix.target.name }}
+          image: muscathan/patched-${{ matrix.target.name }}:${{ matrix.target.tag }}
+
+  publish:
+    needs: list
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/master'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    # Hub 쓰기 토큰은 배포 키와 같은 환경에
+    environment: release
+    strategy:
+      fail-fast: false
+      matrix:
+        target: ${{ fromJSON(needs.list.outputs.images) }}
+    env:
+      NAME: ${{ matrix.target.name }}
+      IMAGE: muscathan/patched-${{ matrix.target.name }}:${{ matrix.target.tag }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - name: Docker Hub 로그인
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_PUSH_TOKEN }}
+      - uses: ./.github/actions/install-trivy
+      # 같은 Dockerfile 로 만든 이미지에 고칠 것이 없으면 그대로 둠(digest 가 바뀌면 쓰는 파드가 다시 뜸)
+      - name: 올린 이미지 확인
+        id: current
+        run: |
+          want=$(sha256sum "infra/images/$NAME/Dockerfile" | cut -d' ' -f1)
+          have=$(docker buildx imagetools inspect "$IMAGE" --format '{{ index .Image.Config.Labels "com.ggeolmuse.dockerfile" }}' 2>/dev/null || true)
+          skip=false
+          if [ "$have" = "$want" ] && trivy image --quiet --scanners vuln --severity CRITICAL,HIGH --ignore-unfixed --exit-code 1 "$IMAGE"; then
+            skip=true
+          fi
+          echo "skip=$skip" | tee -a "$GITHUB_OUTPUT"
+      - uses: ./.github/actions/patched-image
+        if: steps.current.outputs.skip != 'true'
+        with:
+          name: ${{ matrix.target.name }}
+          image: ${{ env.IMAGE }}
+      - name: Hub 에 푸시
+        if: steps.current.outputs.skip != 'true'
+        run: docker push "$IMAGE"
+      - name: 요약
+        run: |
+          digest=$(docker buildx imagetools inspect "$IMAGE" --format '{{ .Manifest.Digest }}')
+          if [ "${{ steps.current.outputs.skip }}" = true ]; then what="그대로"; else what="새로 올림"; fi
+          echo "- $what \`$IMAGE@$digest\`" >> "$GITHUB_STEP_SUMMARY"
