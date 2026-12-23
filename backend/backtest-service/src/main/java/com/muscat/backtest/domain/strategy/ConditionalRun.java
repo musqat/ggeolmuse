@@ -8,6 +8,7 @@ import com.muscat.backtest.domain.dto.request.ConditionalStrategyRequest;
 import com.muscat.backtest.domain.engine.CapitalGainsTaxPayer;
 import com.muscat.backtest.domain.engine.TradeLedger;
 import com.muscat.backtest.domain.model.PurchaseDecision;
+import com.muscat.backtest.domain.model.RunOptions;
 import com.muscat.backtest.domain.model.SkippedSpan;
 import com.muscat.backtest.domain.model.StrategyTransaction;
 import com.muscat.commonlib.dto.OHLCPriceDto;
@@ -42,14 +43,13 @@ final class ConditionalRun {
   private @Nullable PartOrder partOrder;
 
   // sells: 익절 · 손절 · 트레일링 스탑 · 부분 익절 가운데 하나라도 켰는지
-  ConditionalRun(ConditionalStrategyRequest request, CapitalGainsTaxPayer taxPayer, FxRates fxRates,
+  ConditionalRun(ConditionalStrategyRequest request, RunOptions options, CapitalGainsTaxPayer taxPayer, FxRates fxRates,
                  Set<LocalDate> harvestDates, boolean sells) {
     this.request = request;
     this.taxPayer = taxPayer;
     this.harvestDates = harvestDates;
     this.sells = sells;
-    this.ledger = new TradeLedger(request.tradeCosts(), request.getPurchaseFxRate(), fxRates,
-      Boolean.TRUE.equals(request.getCapitalGainsTax()));
+    this.ledger = new TradeLedger(options, fxRates);
     this.rounds = new PurchaseRounds(request.getMaxPurchases(), request.getTotalInvestment());
     this.sizing = CashFirstPurchase.of(request);
     this.exits = TakeProfitStopLoss.of(request.getTakeProfitRate(), request.getStopLossRate());

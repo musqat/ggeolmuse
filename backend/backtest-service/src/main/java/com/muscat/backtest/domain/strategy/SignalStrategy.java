@@ -18,6 +18,7 @@ import com.muscat.backtest.domain.engine.StrategyFinalizer;
 import com.muscat.backtest.domain.engine.TradeLedger;
 import com.muscat.backtest.domain.engine.YearEndHarvest;
 import com.muscat.backtest.domain.mapper.ResponseMapper;
+import com.muscat.backtest.domain.model.RunOptions;
 import com.muscat.backtest.domain.model.SkippedRound;
 import com.muscat.backtest.domain.port.MarketDataPort;
 import com.muscat.backtest.domain.service.support.BacktestDataLookups;
@@ -141,10 +142,10 @@ abstract class SignalStrategy<R extends RequestOptions & SignalStrategyRequest> 
       log.info("{} 전략 실행 시작: {} - 신호 {} · 신호 기간 {}일, 원금 {}원",
         label(), request.getSymbol(), signalSymbol, window(request), request.getInvestmentAmount());
 
-      LocalDate today = LocalDate.now(clock);
-      LocalDate actualEndDate = request.getEndDate().isAfter(today) ? today : request.getEndDate();
+      RunOptions options = RunOptions.of(request, LocalDate.now(clock));
+      LocalDate actualEndDate = options.valuationDate();
 
-      CapitalGainsTaxPayer taxPayer = new CapitalGainsTaxPayer(Boolean.TRUE.equals(request.getCapitalGainsTax()));
+      CapitalGainsTaxPayer taxPayer = new CapitalGainsTaxPayer(options.capitalGainsTax());
       boolean separate = !signalSymbol.equals(request.getSymbol());
       LocalDate signalFrom = request.getStartDate().minusDays(SignalHolding.lookbackDays(window(request)));
       Map<LocalDate, OHLCPriceDto> priceMap = BacktestDataLookups.buildPriceMap(
@@ -153,11 +154,10 @@ abstract class SignalStrategy<R extends RequestOptions & SignalStrategyRequest> 
         ? signalPrices(signalSymbol, signalFrom, request.getStartDate(), actualEndDate)
         : SignalPrices.of(priceMap);
       TradeSignal signal = signal(request, prices);
-      StrategyPurchases trades = trade(request, priceMap, prices, signal, actualEndDate, taxPayer);
+      StrategyPurchases trades = trade(request, priceMap, prices, signal, options, taxPayer);
 
       StrategyFinalizer.Result finalized = StrategyFinalizer.run(
-        marketData, StrategyFinalizer.Settings.of(request, actualEndDate, today, false, false)
-          .waitingWith(request.getInvestmentAmount()), trades.transactions(),
+        marketData, request.getSymbol(), options.withoutHarvest(), request.getInvestmentAmount(), trades.transactions(),
         trades.priceMap(), trades.dailyFx());
 
       log.info("{} 전략 실행 완료: {} - 거래 {}건, 수익률 {}%",
@@ -165,7 +165,7 @@ abstract class SignalStrategy<R extends RequestOptions & SignalStrategyRequest> 
 
       StrategyResponse response = finalized.fill(responseMapper.toStrategyResponse(
         request, finalized.transactions(), finalized.calculation(), finalized.currentPrice(), trades.skippedRounds()));
-      response.setCapitalGainsTax(Boolean.TRUE.equals(request.getCapitalGainsTax())
+      response.setCapitalGainsTax(options.capitalGainsTax()
         ? finalized.capitalGainsTax(taxPayer.payments())
         : null);
       response.setSignalChart(signal.chart(signalSymbol, request.getStartDate()));
@@ -210,21 +210,18 @@ abstract class SignalStrategy<R extends RequestOptions & SignalStrategyRequest> 
   // 트레일링 스탑 다음 부분 익절을 신호로 팔지 않는 날만 보고, 다 팔면 새 매수 신호까지 사지 않음, 연말 정리 날은 사고판 뒤 연말 정리
   // 다음 거래일 시가 체결은 트레일링 스탑 · 부분 익절도 체결일 첫 매매(매도는 양도세 납부 전, 매수는 납부 뒤 남은 돈으로), 마지막 거래일 신호는 체결 안 함
   private StrategyPurchases trade(R request, Map<LocalDate, OHLCPriceDto> priceMap, SignalPrices signalPrices,
-                                  TradeSignal signal, LocalDate actualEndDate, CapitalGainsTaxPayer taxPayer) {
+                                  TradeSignal signal, RunOptions options, CapitalGainsTaxPayer taxPayer) {
     LocalDate start = request.getStartDate();
     List<OHLCPriceDto> candles = SignalPrices.usable(priceMap);
-    FxRates fxRates = loadFxRates(request, candles, actualEndDate);
+    FxRates fxRates = loadFxRates(request, candles, options.valuationDate());
 
     List<SkippedRound> skippedRounds = new ArrayList<>();
-    TradeLedger ledger = new TradeLedger(request.tradeCosts(), request.getPurchaseFxRate(), fxRates,
-      Boolean.TRUE.equals(request.getCapitalGainsTax()));
+    TradeLedger ledger = new TradeLedger(options, fxRates);
     Book book = new Book(ledger, PartialExits.of(request.getTrailingStopRate(), request.getTrailingSellRate(),
       request.getPartialTakeProfits()));
     TradeLedger.Holding position = book.holding;
     SignalHolding target = new SignalHolding(signal, signalPrices, start);
-    Set<LocalDate> harvestDates = YearEndHarvest.enabled(request.getCapitalGainsTax(), request.getYearEndHarvest())
-      ? YearEndHarvest.dates(priceMap, start, actualEndDate)
-      : Set.of();
+    Set<LocalDate> harvestDates = YearEndHarvest.dates(options, priceMap);
     boolean nextOpen = ExecutionTiming.nextDayOpen(request.getExecutionTiming());
     SignalOrder order = null;
     PartOrder partOrder = null;

@@ -13,8 +13,8 @@ import com.muscat.backtest.domain.dto.request.DcaStrategyRequest;
 import com.muscat.backtest.domain.dto.request.StrategyRequest;
 import com.muscat.backtest.domain.dto.response.StrategyResponse;
 import com.muscat.backtest.domain.engine.StrategyFinalizer;
-import com.muscat.backtest.domain.engine.YearEndHarvest;
 import com.muscat.backtest.domain.mapper.ResponseMapper;
+import com.muscat.backtest.domain.model.RunOptions;
 import com.muscat.backtest.domain.model.SkippedRound;
 import com.muscat.backtest.domain.model.StrategyTransaction;
 import com.muscat.backtest.domain.port.MarketDataPort;
@@ -73,23 +73,20 @@ public class DCAStrategy implements InvestmentStrategy {
       DcaFrequency frequency = DcaFrequency.orMonthly(request.getFrequency());
       log.info("DCA 전략 실행 시작: {} - {} 회당 {}", request.getSymbol(), frequency, request.perPurchase());
 
-      LocalDate today = LocalDate.now(clock);
-      LocalDate actualEndDate = request.getEndDate().isAfter(today) ? today : request.getEndDate();
+      RunOptions options = RunOptions.of(request, LocalDate.now(clock));
+      LocalDate actualEndDate = options.valuationDate();
 
       if (!actualEndDate.equals(request.getEndDate())) {
         log.info("종료일이 미래로 설정되어 오늘 날짜로 조정: {} -> {}", request.getEndDate(), actualEndDate);
       }
 
-      StrategyPurchases purchases = executeRegularInvestments(request, frequency, actualEndDate);
+      StrategyPurchases purchases = executeRegularInvestments(request, options, frequency);
       List<StrategyTransaction> transactions = purchases.transactions();
       List<SkippedRound> skippedRounds = purchases.skippedRounds();
 
       // 마무리(평가일 시세/환율/배당재투자/계산) — 공통 로직 위임
       StrategyFinalizer.Result finalized = StrategyFinalizer.run(
-        marketData,
-        StrategyFinalizer.Settings.of(request, actualEndDate, today, Boolean.TRUE.equals(request.getReinvestDividends()),
-          YearEndHarvest.enabled(request.getCapitalGainsTax(), request.getYearEndHarvest())),
-        transactions, purchases.priceMap(), purchases.dailyFx());
+        marketData, request.getSymbol(), options, null, transactions, purchases.priceMap(), purchases.dailyFx());
 
       log.info("DCA 전략 실행 완료: {} - {}회 투자, 수익률 {}%",
         request.getSymbol(), finalized.transactions().size(),
@@ -98,7 +95,7 @@ public class DCAStrategy implements InvestmentStrategy {
       StrategyResponse response = finalized.fill(responseMapper.toStrategyResponse(
         request, finalized.transactions(), finalized.calculation(), finalized.currentPrice(), skippedRounds));
       response.setSkippedSpan(purchases.skippedSpan());
-      response.setCapitalGainsTax(Boolean.TRUE.equals(request.getCapitalGainsTax()) ? finalized.capitalGainsTax() : null);
+      response.setCapitalGainsTax(options.capitalGainsTax() ? finalized.capitalGainsTax() : null);
       return response;
 
     } finally {
@@ -128,8 +125,9 @@ public class DCAStrategy implements InvestmentStrategy {
 
   // 정기 적립식 투자 실행(쓸 시세가 없거나 계산이 실패한 회차는 사지 않고 이유를 남김)
   private StrategyPurchases executeRegularInvestments(
-    DcaStrategyRequest request, DcaFrequency frequency, LocalDate actualEndDate) {
+    DcaStrategyRequest request, RunOptions options, DcaFrequency frequency) {
 
+    LocalDate actualEndDate = options.valuationDate();
     List<StrategyTransaction> transactions = new ArrayList<>();
     Integer sharesPerPurchase = request.getSharesPerPurchase();
 
@@ -153,7 +151,7 @@ public class DCAStrategy implements InvestmentStrategy {
 
     //  BULK API 사용: 기간의 날마다 환율을 한 번에 조회
     FxRates fxRateMap = FxRates.EMPTY;
-    if (request.getPurchaseFxRate() == null) {
+    if (options.purchaseFxRate() == null) {
       // 첫 매수일부터 평가일까지
       LocalDate firstTrade = rounds.stream().map(DcaSchedule.Round::trade).filter(Objects::nonNull)
         .map(OHLCPriceDto::date).min(LocalDate::compareTo).orElse(actualEndDate);
@@ -179,15 +177,15 @@ public class DCAStrategy implements InvestmentStrategy {
       }
 
       // 환율 조회 (메모리에서, 실제로 사는 날)
-      BigDecimal purchaseFxRate = request.getPurchaseFxRate() != null
-        ? request.getPurchaseFxRate() : Objects.requireNonNull(fxRateMap.get(priceData.date()));
+      BigDecimal purchaseFxRate = options.purchaseFxRate() != null
+        ? options.purchaseFxRate() : Objects.requireNonNull(fxRateMap.get(priceData.date()));
 
       try {
         // 회당 금액이면 수수료를 차감하고 남은 달러로, 주식 수면 매수 체결가 × 주식 수 + 수수료를 원화로
         BigDecimal close = PriceLookup.effectiveClose(priceData);
         RoundPurchase purchase = sharesPerPurchase != null
-          ? RoundPurchase.byShares(sharesPerPurchase, close, purchaseFxRate, request.tradeCosts())
-          : RoundPurchase.byAmount(request.getAmountPerPurchase(), close, purchaseFxRate, request.tradeCosts());
+          ? RoundPurchase.byShares(sharesPerPurchase, close, purchaseFxRate, options.costs())
+          : RoundPurchase.byAmount(request.getAmountPerPurchase(), close, purchaseFxRate, options.costs());
         if (budget.exceeds(purchase.amountKrw())) {
           budget.shortOn(currentDate);
           continue;

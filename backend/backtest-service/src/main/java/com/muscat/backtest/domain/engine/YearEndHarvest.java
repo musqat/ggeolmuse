@@ -3,13 +3,13 @@ package com.muscat.backtest.domain.engine;
 import com.muscat.backtest.common.constants.BacktestConstants.CapitalGains;
 import com.muscat.backtest.common.constants.BacktestConstants.Money;
 import com.muscat.backtest.common.constants.BacktestConstants.TransactionTrigger;
-import com.muscat.backtest.common.enums.type.PeriodEnd;
 import com.muscat.backtest.common.util.PriceLookup;
 import com.muscat.backtest.common.util.Settlement;
 import com.muscat.backtest.domain.calculation.BacktestCalculations;
 import com.muscat.backtest.domain.calculation.CapitalGainsTaxCalculator;
 import com.muscat.backtest.domain.calculation.TradeCosts;
 import com.muscat.backtest.domain.dto.response.CapitalGainsTax;
+import com.muscat.backtest.domain.model.RunOptions;
 import com.muscat.backtest.domain.model.StrategyTransaction;
 import com.muscat.commonlib.dto.OHLCPriceDto;
 import java.math.BigDecimal;
@@ -53,23 +53,17 @@ public final class YearEndHarvest {
 
   private YearEndHarvest() {}
 
-  // 양도세와 연말 정리를 둘 다 켰는지
-  public static boolean enabled(Boolean capitalGainsTax, Boolean yearEndHarvest) {
-    return Boolean.TRUE.equals(capitalGainsTax) && Boolean.TRUE.equals(yearEndHarvest);
-  }
-
-  // 양도세 · 연말 정리를 켜고 시작일 + 2년이 평가일 이하인지(기간 끝에 한 번에 판 양도세와 견주는지)
-  public static boolean compares(Boolean capitalGainsTax, Boolean yearEndHarvest, LocalDate start,
-                                 LocalDate valuationDate) {
-    return enabled(capitalGainsTax, yearEndHarvest) && !start.plusYears(2).isAfter(valuationDate);
-  }
-
   // 기간 끝에 한 번에 판 양도세와 연말 정리하고 판 양도세 비교
-  public static CapitalGainsTax.HarvestComparison comparison(PeriodEnd periodEnd, BigDecimal currentTax,
+  public static CapitalGainsTax.HarvestComparison comparison(boolean sellAtEnd, BigDecimal currentTax,
                                                              Function<Boolean, BigDecimal> taxOf) {
     BigDecimal sellAtEndTax = taxOf.apply(false);
-    BigDecimal harvestTax = PeriodEnd.sells(periodEnd) ? currentTax : taxOf.apply(true);
+    BigDecimal harvestTax = sellAtEnd ? currentTax : taxOf.apply(true);
     return CapitalGainsTax.HarvestComparison.of(sellAtEndTax, harvestTax);
+  }
+
+  // 연말 정리를 켠 실행의 연말 정리 날(끄면 빈 값)
+  public static NavigableSet<LocalDate> dates(RunOptions options, Map<LocalDate, OHLCPriceDto> priceMap) {
+    return options.yearEndHarvest() ? dates(priceMap, options.start(), options.valuationDate()) : new TreeSet<>();
   }
 
   // 쓸 수 있는 일봉 날짜로 본 연말 정리 날

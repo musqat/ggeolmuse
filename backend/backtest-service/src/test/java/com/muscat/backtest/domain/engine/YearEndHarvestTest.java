@@ -2,7 +2,6 @@ package com.muscat.backtest.domain.engine;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.muscat.backtest.common.enums.type.PeriodEnd;
 import com.muscat.backtest.common.enums.type.TransactionKind;
 import com.muscat.backtest.domain.calculation.TradeCosts;
 import com.muscat.backtest.domain.model.StrategyTransaction;
@@ -275,15 +274,6 @@ class YearEndHarvestTest {
       new BigDecimal("100"), new BigDecimal("10000"), TradeCosts.NONE, new BigDecimal("1000"), false)).isNull();
   }
 
-  @Test
-  @DisplayName("양도세와 연말 정리를 둘 다 켰을 때만 켠다")
-  void enabledOnlyWithCapitalGainsTax() {
-    assertThat(YearEndHarvest.enabled(true, true)).isTrue();
-    assertThat(YearEndHarvest.enabled(false, true)).isFalse();
-    assertThat(YearEndHarvest.enabled(null, true)).isFalse();
-    assertThat(YearEndHarvest.enabled(true, null)).isFalse();
-  }
-
   @Nested
   @DisplayName("연말 정리 비교")
   class Comparison {
@@ -292,7 +282,7 @@ class YearEndHarvestTest {
     @DisplayName("기간 끝에 파는 결과면 지금 양도세를 연말 정리 쪽에 쓰고 사본은 한 번만 돌린다")
     void sellAtEndUsesCurrentTax() {
       List<Boolean> asked = new ArrayList<>();
-      var comparison = YearEndHarvest.comparison(PeriodEnd.SELL_AT_END, new BigDecimal("30"), harvest -> {
+      var comparison = YearEndHarvest.comparison(true, new BigDecimal("30"), harvest -> {
         asked.add(harvest);
         return new BigDecimal("100");
       });
@@ -305,7 +295,7 @@ class YearEndHarvestTest {
     @Test
     @DisplayName("끝까지 보유면 연말 정리 사본도 돌린다")
     void holdRunsBothVariants() {
-      var comparison = YearEndHarvest.comparison(PeriodEnd.HOLD, new BigDecimal("30"),
+      var comparison = YearEndHarvest.comparison(false, new BigDecimal("30"),
         harvest -> harvest ? new BigDecimal("40") : new BigDecimal("100"));
 
       assertThat(comparison.harvestTaxKrw()).isEqualByComparingTo("40");

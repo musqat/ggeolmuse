@@ -8,6 +8,7 @@ import com.muscat.backtest.domain.dto.request.ConditionalStrategyRequest;
 import com.muscat.backtest.domain.dto.request.DcaStrategyRequest;
 import com.muscat.backtest.domain.dto.request.MaBandStrategyRequest;
 import com.muscat.backtest.domain.dto.request.MaCrossStrategyRequest;
+import com.muscat.backtest.domain.dto.request.RequestOptions;
 import com.muscat.backtest.domain.dto.request.SimulationRequest;
 import com.muscat.backtest.domain.dto.request.StrategyComparisonRequest;
 import com.muscat.backtest.domain.dto.request.StrategyRequest;
@@ -54,25 +55,17 @@ public final class ComparisonRequestMapper {
     throw new BacktestException(BacktestResponse.STRATEGY_TYPE_MISMATCH);
   }
 
-  // 비교 요청의 매도일(종료일) · 투자금 · 수수료 · 슬리피지 · 환율 · 배당 · 양도세 · 기간 끝 옵션으로 채운 단순 시뮬레이션 요청
+  // 비교 요청의 매도일(종료일) · 투자금 · 공통 옵션으로 채운 단순 시뮬레이션 요청
   private static SimulationRequest.SimulationRequestBuilder<?, ?> simulationWithOptions(BaseComparisonRequest request) {
-    return SimulationRequest.builder()
+    return withOptions(SimulationRequest.builder(), request, true)
       .saleDate(request.getEndDate())
       .investmentAmount(request.getInvestmentAmount())
-      .userId(request.getUserId())
-      .tradingFeeRate(orZero(request.getTradingFeeRate()))
-      .slippageRate(request.getSlippageRate())
-      .purchaseFxRate(request.getPurchaseFxRate())
-      .currentFxRate(request.getCurrentFxRate())
-      .reinvestDividends(reinvests(request))
-      .dividendTaxRate(request.getDividendTaxRate())
-      .capitalGainsTax(request.getCapitalGainsTax())
-      .periodEnd(request.getPeriodEnd());
+      .userId(request.getUserId());
   }
 
   // 비교할 적립식 요청(예산은 비교 투자 금액)
   private static DcaStrategyRequest dca(StrategyComparisonRequest request, StrategyParameter strategy) {
-    return DcaStrategyRequest.builder()
+    return withOptions(DcaStrategyRequest.builder(), request, true)
       .symbol(request.getSymbol())
       .startDate(request.getStartDate())
       .endDate(request.getEndDate())
@@ -83,14 +76,6 @@ public final class ComparisonRequestMapper {
       .purchaseDay(strategy.getPurchaseDay())
       .investmentInterval(strategy.getInvestmentInterval() != null ? strategy.getInvestmentInterval() : 1)
       .totalInvestmentLimit(request.getInvestmentAmount())
-      .purchaseFxRate(request.getPurchaseFxRate())
-      .currentFxRate(request.getCurrentFxRate())
-      .reinvestDividends(reinvests(request))
-      .dividendTaxRate(request.getDividendTaxRate())
-      .tradingFeeRate(orZero(request.getTradingFeeRate()))
-      .slippageRate(request.getSlippageRate())
-      .capitalGainsTax(request.getCapitalGainsTax())
-      .periodEnd(request.getPeriodEnd())
       .build();
   }
 
@@ -98,7 +83,8 @@ public final class ComparisonRequestMapper {
   private static ConditionalStrategyRequest conditional(StrategyComparisonRequest request,
                                                         StrategyParameter strategy) {
     boolean sells = strategy.getTakeProfitRate() != null || strategy.getStopLossRate() != null;
-    return ConditionalStrategyRequest.builder()
+    // 익절 · 손절을 켠 칩만 재투자 끔
+    return withOptions(ConditionalStrategyRequest.builder(), request, !sells)
       .symbol(request.getSymbol())
       .startDate(request.getStartDate())
       .endDate(request.getEndDate())
@@ -110,21 +96,13 @@ public final class ComparisonRequestMapper {
       .maxPurchases(strategy.getMaxPurchases())
       .takeProfitRate(strategy.getTakeProfitRate())
       .stopLossRate(strategy.getStopLossRate())
-      .purchaseFxRate(request.getPurchaseFxRate())
-      .currentFxRate(request.getCurrentFxRate())
-      // 익절 · 손절을 켠 칩만 재투자 끔
-      .reinvestDividends(!sells && reinvests(request))
-      .dividendTaxRate(request.getDividendTaxRate())
-      .tradingFeeRate(orZero(request.getTradingFeeRate()))
-      .slippageRate(request.getSlippageRate())
-      .capitalGainsTax(request.getCapitalGainsTax())
-      .periodEnd(request.getPeriodEnd())
       .build();
   }
 
   // 비교할 이동평균 교차 요청(원금은 비교 투자 금액)
   private static MaCrossStrategyRequest maCross(StrategyComparisonRequest request, StrategyParameter strategy) {
-    return MaCrossStrategyRequest.builder()
+    // 교차마다 전량 팔아 재투자 끔
+    return withOptions(MaCrossStrategyRequest.builder(), request, false)
       .symbol(request.getSymbol())
       .startDate(request.getStartDate())
       .endDate(request.getEndDate())
@@ -132,21 +110,13 @@ public final class ComparisonRequestMapper {
       .investmentAmount(request.getInvestmentAmount())
       .shortWindow(strategy.getShortWindow())
       .longWindow(strategy.getLongWindow())
-      .purchaseFxRate(request.getPurchaseFxRate())
-      .currentFxRate(request.getCurrentFxRate())
-      // 교차마다 전량 팔아 재투자 끔
-      .reinvestDividends(false)
-      .dividendTaxRate(request.getDividendTaxRate())
-      .tradingFeeRate(orZero(request.getTradingFeeRate()))
-      .slippageRate(request.getSlippageRate())
-      .capitalGainsTax(request.getCapitalGainsTax())
-      .periodEnd(request.getPeriodEnd())
       .build();
   }
 
   // 비교할 이동평균 밴드 요청(원금은 비교 투자 금액)
   private static MaBandStrategyRequest maBand(StrategyComparisonRequest request, StrategyParameter strategy) {
-    return MaBandStrategyRequest.builder()
+    // 밴드 아래에서 전량 팔아 재투자 끔
+    return withOptions(MaBandStrategyRequest.builder(), request, false)
       .symbol(request.getSymbol())
       .startDate(request.getStartDate())
       .endDate(request.getEndDate())
@@ -155,25 +125,21 @@ public final class ComparisonRequestMapper {
       .bandWindow(strategy.getBandWindow())
       .upperRate(strategy.getUpperRate())
       .lowerRate(strategy.getLowerRate())
-      .purchaseFxRate(request.getPurchaseFxRate())
-      .currentFxRate(request.getCurrentFxRate())
-      // 밴드 아래에서 전량 팔아 재투자 끔
-      .reinvestDividends(false)
-      .dividendTaxRate(request.getDividendTaxRate())
-      .tradingFeeRate(orZero(request.getTradingFeeRate()))
-      .slippageRate(request.getSlippageRate())
-      .capitalGainsTax(request.getCapitalGainsTax())
-      .periodEnd(request.getPeriodEnd())
       .build();
   }
 
-  // 빈 값은 재투자 안 함
-  private static boolean reinvests(BaseComparisonRequest request) {
-    return Boolean.TRUE.equals(request.getReinvestDividends());
-  }
-
-  // 빈 값은 0(builder 에 null 을 넣으면 @Builder.Default 가 덮임)
-  private static BigDecimal orZero(BigDecimal value) {
-    return value != null ? value : BigDecimal.ZERO;
+  // 비교 요청의 환율 · 배당 · 비용 · 양도세 · 기간 끝을 옮긴 builder(재투자는 할 수 있는 전략만, 수수료율은 빈 값이면 0)
+  private static <C extends RequestOptions, B extends RequestOptions.RequestOptionsBuilder<C, B>> B withOptions(
+    RequestOptions.RequestOptionsBuilder<C, B> builder, BaseComparisonRequest request, boolean canReinvest) {
+    return builder
+      .purchaseFxRate(request.getPurchaseFxRate())
+      .currentFxRate(request.getCurrentFxRate())
+      .reinvestDividends(canReinvest && Boolean.TRUE.equals(request.getReinvestDividends()))
+      .dividendTaxRate(request.getDividendTaxRate())
+      // builder 에 null 을 넣으면 @Builder.Default 가 덮임
+      .tradingFeeRate(request.getTradingFeeRate() != null ? request.getTradingFeeRate() : BigDecimal.ZERO)
+      .slippageRate(request.getSlippageRate())
+      .capitalGainsTax(request.getCapitalGainsTax())
+      .periodEnd(request.getPeriodEnd());
   }
 }

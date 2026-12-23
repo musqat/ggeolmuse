@@ -18,6 +18,7 @@ import com.muscat.backtest.domain.engine.CapitalGainsTaxPayer;
 import com.muscat.backtest.domain.engine.StrategyFinalizer;
 import com.muscat.backtest.domain.engine.YearEndHarvest;
 import com.muscat.backtest.domain.mapper.ResponseMapper;
+import com.muscat.backtest.domain.model.RunOptions;
 import com.muscat.backtest.domain.model.SkippedRound;
 import com.muscat.backtest.domain.model.StrategyTransaction;
 import com.muscat.backtest.domain.port.MarketDataPort;
@@ -82,24 +83,21 @@ public class ConditionalPurchaseStrategy implements InvestmentStrategy {
         request.getTotalInvestment(), request.getMaxPurchases());
 
       // 종료일이 미래인지 검증
-      LocalDate today = LocalDate.now(clock);
-      LocalDate actualEndDate = request.getEndDate().isAfter(today) ? today : request.getEndDate();
+      RunOptions options = RunOptions.of(request, LocalDate.now(clock));
+      LocalDate actualEndDate = options.valuationDate();
 
       if (!actualEndDate.equals(request.getEndDate())) {
         log.info("종료일이 미래로 설정되어 오늘 날짜로 조정: {} -> {}", request.getEndDate(), actualEndDate);
       }
 
-      CapitalGainsTaxPayer taxPayer = new CapitalGainsTaxPayer(Boolean.TRUE.equals(request.getCapitalGainsTax()));
-      StrategyPurchases purchases = executeConditionalPurchases(request, actualEndDate, taxPayer);
+      CapitalGainsTaxPayer taxPayer = new CapitalGainsTaxPayer(options.capitalGainsTax());
+      StrategyPurchases purchases = executeConditionalPurchases(request, options, taxPayer);
       List<StrategyTransaction> transactions = purchases.transactions();
       List<SkippedRound> skippedRounds = purchases.skippedRounds();
 
       // 마무리(평가일 시세/환율/배당재투자/계산) — 공통 로직 위임
       StrategyFinalizer.Result finalized = StrategyFinalizer.run(
-        marketData,
-        StrategyFinalizer.Settings.of(request, actualEndDate, today, Boolean.TRUE.equals(request.getReinvestDividends()),
-          !request.sells() && harvests(request)),
-        transactions, purchases.priceMap(), purchases.dailyFx());
+        marketData, request.getSymbol(), request.sells() ? options.withoutHarvest() : options, null, transactions, purchases.priceMap(), purchases.dailyFx());
 
       log.info("조건부 매수 전략 실행 완료: {} - {}회 투자, 수익률 {}%",
         request.getSymbol(), finalized.transactions().size(),
@@ -108,7 +106,7 @@ public class ConditionalPurchaseStrategy implements InvestmentStrategy {
       StrategyResponse response = finalized.fill(responseMapper.toStrategyResponse(
         request, finalized.transactions(), finalized.calculation(), finalized.currentPrice(), skippedRounds));
       response.setSkippedSpan(purchases.skippedSpan());
-      response.setCapitalGainsTax(Boolean.TRUE.equals(request.getCapitalGainsTax())
+      response.setCapitalGainsTax(options.capitalGainsTax()
         ? finalized.capitalGainsTax(taxPayer.payments())
         : null);
       response.setTradeStats(TradeStatsCalculator.of(finalized.transactions(), request.getStartDate(), actualEndDate));
@@ -154,21 +152,15 @@ public class ConditionalPurchaseStrategy implements InvestmentStrategy {
     }
   }
 
-  // 양도세와 연말 정리를 둘 다 켰는지
-  private static boolean harvests(ConditionalStrategyRequest request) {
-    return YearEndHarvest.enabled(request.getCapitalGainsTax(), request.getYearEndHarvest());
-  }
-
   // 조건부 매수 실행(시세가 깨진 날 종가 0 이하 · 계산이 실패한 날은 사지 않고 이유를 남긴 뒤 다음 날 다시)
   private StrategyPurchases executeConditionalPurchases(
-    ConditionalStrategyRequest request, LocalDate actualEndDate, CapitalGainsTaxPayer taxPayer) {
+    ConditionalStrategyRequest request, RunOptions options, CapitalGainsTaxPayer taxPayer) {
+    LocalDate actualEndDate = options.valuationDate();
     java.util.Map<LocalDate, OHLCPriceDto> priceMap = loadPrices(request, actualEndDate);
     FxRates fxRateMap = loadFxRates(request, priceMap, actualEndDate);
     // 매도 규칙을 켠 요청의 연말 정리 날
-    Set<LocalDate> harvestDates = request.sells() && harvests(request)
-      ? YearEndHarvest.dates(priceMap, request.getStartDate(), actualEndDate)
-      : Set.of();
-    ConditionalRun run = new ConditionalRun(request, taxPayer, fxRateMap, harvestDates, request.sells());
+    Set<LocalDate> harvestDates = request.sells() ? YearEndHarvest.dates(options, priceMap) : Set.of();
+    ConditionalRun run = new ConditionalRun(request, options, taxPayer, fxRateMap, harvestDates, request.sells());
     List<SkippedRound> skippedRounds = new ArrayList<>();
     @Nullable BigDecimal previousClose = null;
     LocalDate currentDate = request.getStartDate();

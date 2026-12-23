@@ -2,7 +2,6 @@ package com.muscat.backtest.domain.engine;
 
 import com.muscat.backtest.common.constants.BacktestConstants;
 import com.muscat.backtest.common.enums.response.BacktestResponse;
-import com.muscat.backtest.common.enums.type.PeriodEnd;
 import com.muscat.backtest.common.exception.BacktestException;
 import com.muscat.backtest.common.util.PriceLookup;
 import com.muscat.backtest.domain.calculation.BacktestCalculations;
@@ -10,6 +9,7 @@ import com.muscat.backtest.domain.calculation.RoundPurchase;
 import com.muscat.backtest.domain.calculation.StrategyCalculator;
 import com.muscat.backtest.domain.calculation.TradeCosts;
 import com.muscat.backtest.domain.dto.request.SimulationRequest;
+import com.muscat.backtest.domain.model.RunOptions;
 import com.muscat.backtest.domain.model.SimulationCalculationResult;
 import com.muscat.backtest.domain.model.SimulationContext;
 import com.muscat.backtest.domain.model.StrategyTransaction;
@@ -36,7 +36,8 @@ public final class SimulationCalculator {
   public static SimulationCalculationResult calculate(SimulationContext context, Function<LocalDate, BigDecimal> fx,
                                                       Function<LocalDate, BigDecimal> closeOn) {
     SimulationRequest request = context.request();
-    TradeCosts costs = request.tradeCosts();
+    RunOptions options = context.options();
+    TradeCosts costs = options.costs();
     BigDecimal purchaseFxRate = context.purchaseFxRate().rate();
     BigDecimal currentFxRate = context.currentFxRate().rate();
     BigDecimal currentPriceUsd = context.valuationPrice();
@@ -61,7 +62,7 @@ public final class SimulationCalculator {
     BigDecimal fxReturn = currentFxRate.subtract(purchaseFxRate);
     BigDecimal fxReturnPercent = Amounts.calculateReturnRate(purchaseFxRate, currentFxRate);
 
-    boolean reinvested = Boolean.TRUE.equals(request.getReinvestDividends());
+    boolean reinvested = options.reinvestDividends();
     SimulationDividends.Result dividends = reinvested
       ? SimulationDividends.reinvest(context, trail, purchase.shares(), remainingCash, closeOn)
       : SimulationDividends.keepAsCash(context, trail, purchase.shares(), remainingCash);
@@ -79,11 +80,11 @@ public final class SimulationCalculator {
     // 재투자를 끄면 세후 배당을 현금으로(켜면 이미 주식 수에 포함)
     BigDecimal cashDividendKrw = !reinvested && Decimals.isPositive(totalDividends)
       ? Amounts.convertUsdToKrw(
-      BacktestCalculations.afterDividendTax(totalDividends, request.getDividendTaxRate(), false), currentFxRate)
+      BacktestCalculations.afterDividendTax(totalDividends, options.dividendTaxRate(), false), currentFxRate)
       : BigDecimal.ZERO;
 
     // 기간 끝에 팔면 주식 0 · 판 돈은 남은 현금으로(환율은 평가일 환율)
-    StrategyTransaction endSale = PeriodEnd.sells(request.getPeriodEnd())
+    StrategyTransaction endSale = options.sellAtEnd()
       ? PeriodEndSale.of(shares, StrategyCalculator.holdingCost(trail.taxTransactions()), context.priceMap(),
       context.valuationDate(), currentPriceUsd, costs, currentFxRate)
       : null;
@@ -143,10 +144,9 @@ public final class SimulationCalculator {
       BacktestCalculations.calculateRemainingCash(usdAmount, totalCost));
   }
 
-  // 양도세와 연말 정리를 켜면 매수일 뒤 연말 정리 날, 아니면 null
+  // 연말 정리를 켜면 매수일 뒤 연말 정리 날, 아니면 null
   private static @Nullable NavigableSet<LocalDate> harvestDates(SimulationContext context) {
-    SimulationRequest request = context.request();
-    return YearEndHarvest.enabled(request.getCapitalGainsTax(), request.getYearEndHarvest())
+    return context.options().yearEndHarvest()
       ? YearEndHarvest.dates(context.priceMap(), context.purchaseData().date(), context.valuationDate())
       : null;
   }

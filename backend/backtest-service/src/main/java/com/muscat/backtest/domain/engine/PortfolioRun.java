@@ -5,7 +5,6 @@ import com.muscat.backtest.common.constants.BacktestConstants.Portfolio;
 import com.muscat.backtest.common.constants.BacktestConstants.TransactionTrigger;
 import com.muscat.backtest.common.enums.type.DcaFrequency;
 import com.muscat.backtest.common.enums.type.ExecutionTiming;
-import com.muscat.backtest.common.enums.type.PeriodEnd;
 import com.muscat.backtest.common.enums.type.PortfolioRebalance;
 import com.muscat.backtest.common.enums.type.PortfolioStrategyType;
 import com.muscat.backtest.common.enums.type.TradeReason;
@@ -21,6 +20,7 @@ import com.muscat.backtest.domain.dto.response.DailyValue;
 import com.muscat.backtest.domain.engine.PortfolioEngine.Dividend;
 import com.muscat.backtest.domain.engine.PortfolioEngine.Position;
 import com.muscat.backtest.domain.engine.PortfolioEngine.Result;
+import com.muscat.backtest.domain.model.RunOptions;
 import com.muscat.backtest.domain.model.StrategyTransaction;
 import com.muscat.backtest.domain.strategy.SignalAction;
 import com.muscat.backtest.domain.strategy.SignalHolding;
@@ -50,6 +50,7 @@ import org.jspecify.annotations.Nullable;
 final class PortfolioRun {
 
   private final PortfolioRequest request;
+  private final RunOptions options;
   private final TradeCosts costs;
   private final List<Line> lines;
   private final List<Line> targets;
@@ -67,20 +68,20 @@ final class PortfolioRun {
   private boolean bought;
   private int rebalancedPeriod = Integer.MIN_VALUE;
 
-  PortfolioRun(PortfolioRequest request, List<Line> lines, FxRates fxRates, LocalDate valuationDate,
+  PortfolioRun(PortfolioRequest request, RunOptions options, List<Line> lines, FxRates fxRates,
                Set<LocalDate> harvestDates) {
     this.request = request;
-    this.costs = request.tradeCosts();
+    this.options = options;
+    this.costs = options.costs();
     this.lines = lines;
     this.targets = lines.stream().filter(line -> line.signal == null).toList();
     this.fxRates = fxRates;
-    this.valuationDate = valuationDate;
-    this.taxPayer = new CapitalGainsTaxPayer(Boolean.TRUE.equals(request.getCapitalGainsTax()));
+    this.valuationDate = options.valuationDate();
+    this.taxPayer = new CapitalGainsTaxPayer(options.capitalGainsTax());
     this.rebalance = PortfolioRebalance.orNone(request.getRebalance());
     this.taxSalePlan = new PortfolioTaxSalePlan(request.getTaxSale(), costs);
     this.harvestDates = harvestDates;
-    this.ledger = new TradeLedger(costs, request.getPurchaseFxRate(), fxRates,
-      Boolean.TRUE.equals(request.getCapitalGainsTax()));
+    this.ledger = new TradeLedger(options, fxRates);
   }
 
   // 시가 매도 → 양도세 납부 → 배당 → 시가 매수 → 익절 · 손절 → 신호 매매 → 회차 매수 → 리밸런싱 → 연말 정리 → 기간 끝 매도 → 평가(평가일은 마무리에서)
@@ -95,7 +96,7 @@ final class PortfolioRun {
     Map<Line, BigDecimal> soldAtOpen = sellAtOpen(date);
     Map<Line, BigDecimal> morning = morningShares(soldAtOpen);
     payDueTax(date, fx);
-    receiveDividends(date, Boolean.TRUE.equals(request.getReinvestDividends()), morning, soldAtOpen.keySet());
+    receiveDividends(date, options.reinvestDividends(), morning, soldAtOpen.keySet());
     lines.forEach(line -> fill(line, date, true));
     lines.forEach(line -> sellOrFollow(line, date));
     for (Line line : lines) {
@@ -110,7 +111,7 @@ final class PortfolioRun {
     if (harvestDates.contains(date)) {
       harvest(date, fx);
     }
-    if (PeriodEnd.sells(request.getPeriodEnd())) {
+    if (options.sellAtEnd()) {
       lines.stream().filter(line -> date.equals(line.candles.lastKey())).forEach(line -> sellAtEnd(line, date));
     }
     if (bought && date.isBefore(valuationDate)) {
@@ -122,7 +123,7 @@ final class PortfolioRun {
 
   // 당일 일봉과 주식이 있는 줄(기간 끝에 당일 파는 줄은 빼고)을 연말 정리 계획대로 당일 종가에 팔고 다시 삼(현금 · 신호 줄 몫은 그대로)
   private void harvest(LocalDate date, BigDecimal fx) {
-    boolean sellsAtEnd = PeriodEnd.sells(request.getPeriodEnd());
+    boolean sellsAtEnd = options.sellAtEnd();
     Map<String, Line> harvestable = new HashMap<>();
     lines.stream()
       .filter(line -> line.holding.held() && line.candles.containsKey(date))
@@ -171,7 +172,7 @@ final class PortfolioRun {
           continue;
         }
         BigDecimal gross = payment.getAmount().multiply(held).setScale(2, RoundingMode.HALF_UP);
-        BigDecimal afterTax = BacktestCalculations.afterDividendTax(gross, request.getDividendTaxRate(), true);
+        BigDecimal afterTax = BacktestCalculations.afterDividendTax(gross, options.dividendTaxRate(), true);
         if (!Decimals.isPositive(afterTax)) {
           continue;
         }
@@ -321,7 +322,7 @@ final class PortfolioRun {
     if (!rebalance.enabled() || targets.isEmpty()) {
       return false;
     }
-    boolean sellsAtEnd = PeriodEnd.sells(request.getPeriodEnd());
+    boolean sellsAtEnd = options.sellAtEnd();
     LocalDate allBought = null;
     for (Line line : targets) {
       if (line.firstBought == null || !line.candles.containsKey(date)
@@ -454,7 +455,7 @@ final class PortfolioRun {
     }
     List<StrategyTransaction> transactions = ledger.transactions();
     Function<LocalDate, BigDecimal> fxPath = StrategyFinalizer.fxPath(transactions, valuationDate,
-      request.getPurchaseFxRate(), request.getCurrentFxRate(), rate, fxRates);
+      options.purchaseFxRate(), options.currentFxRate(), rate, fxRates);
     List<StrategyPerformance.Point> points = new ArrayList<>();
     for (Day day : days) {
       BigDecimal fx = fxPath.apply(day.date());

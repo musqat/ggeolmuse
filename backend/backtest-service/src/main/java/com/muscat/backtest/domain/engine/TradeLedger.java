@@ -8,6 +8,7 @@ import com.muscat.backtest.common.util.Settlement;
 import com.muscat.backtest.domain.calculation.BacktestCalculations;
 import com.muscat.backtest.domain.calculation.RoundPurchase;
 import com.muscat.backtest.domain.calculation.TradeCosts;
+import com.muscat.backtest.domain.model.RunOptions;
 import com.muscat.backtest.domain.model.StrategyTransaction;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -64,6 +65,10 @@ public final class TradeLedger {
     this.manualFxRate = manualFxRate;
     this.fxRates = fxRates;
     this.capitalGainsTax = capitalGainsTax;
+  }
+
+  public TradeLedger(RunOptions options, FxRates fxRates) {
+    this(options.costs(), options.purchaseFxRate(), fxRates, options.capitalGainsTax());
   }
 
   // 읽기만 하는 거래 기록(마무리에서 더하고 정렬할 목록은 사본으로)

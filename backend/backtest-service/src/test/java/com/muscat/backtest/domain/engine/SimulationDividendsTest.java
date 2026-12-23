@@ -7,6 +7,7 @@ import com.muscat.backtest.domain.dto.market.DividendDto;
 import com.muscat.backtest.domain.dto.market.DividendHistoryDto;
 import com.muscat.backtest.domain.dto.market.FxRateDto;
 import com.muscat.backtest.domain.dto.request.SimulationRequest;
+import com.muscat.backtest.domain.model.RunOptions;
 import com.muscat.backtest.domain.model.SimulationContext;
 import com.muscat.commonlib.dto.OHLCPriceDto;
 import java.math.BigDecimal;
@@ -32,12 +33,12 @@ class SimulationDividendsTest {
 
   // 세율 0.15 로 BUY 에 산 단일 매수(배당은 받은 목록)
   private static SimulationContext context(List<DividendDto> dividends) {
-    SimulationRequest request = SimulationRequest.builder().symbol("AAPL").purchaseDate(BUY)
+    SimulationRequest request = SimulationRequest.builder().symbol("AAPL").purchaseDate(BUY).saleDate(VALUATION)
       .dividendTaxRate(new BigDecimal("0.15")).build();
     BigDecimal price = new BigDecimal("100");
     OHLCPriceDto bought = new OHLCPriceDto("AAPL", BUY, price, price, price, price, price, 1L, "USD", true);
-    return new SimulationContext(request, bought, new FxRateDto(BUY, new BigDecimal("1000")), price,
-      new FxRateDto(VALUATION, new BigDecimal("1000")), DividendHistoryDto.of("AAPL", dividends), VALUATION, Map.of());
+    return new SimulationContext(request, RunOptions.of(request, VALUATION), bought, new FxRateDto(BUY, new BigDecimal("1000")), price,
+      new FxRateDto(VALUATION, new BigDecimal("1000")), DividendHistoryDto.of("AAPL", dividends), Map.of());
   }
 
   private static HoldingTrail trail() {

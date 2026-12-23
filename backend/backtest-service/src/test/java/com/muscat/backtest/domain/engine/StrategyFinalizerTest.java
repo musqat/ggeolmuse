@@ -10,7 +10,6 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 
-import com.muscat.backtest.common.enums.type.PeriodEnd;
 import com.muscat.backtest.common.enums.type.TransactionKind;
 import com.muscat.backtest.common.util.FxRates;
 import com.muscat.backtest.domain.calculation.TradeCosts;
@@ -19,6 +18,7 @@ import com.muscat.backtest.domain.dto.request.ConditionalStrategyRequest;
 import com.muscat.backtest.domain.dto.response.DailyValue;
 import com.muscat.backtest.domain.dto.response.StrategyResponse;
 import com.muscat.backtest.domain.mapper.ResponseMapper;
+import com.muscat.backtest.domain.model.RunOptions;
 import com.muscat.backtest.domain.model.StrategyTransaction;
 import com.muscat.backtest.domain.port.MarketDataPort;
 import com.muscat.commonlib.dto.OHLCPriceDto;
@@ -92,7 +92,7 @@ class StrategyFinalizerTest {
       .willReturn(new OHLCPriceDto("AAPL", VALUATION, close, close, close, close, close, 1_000L, "USD", true));
     given(marketData.getFxRate(anyString())).willReturn(new FxRateDto(VALUATION, new BigDecimal("1350")));
 
-    StrategyFinalizer.Result result = StrategyFinalizer.run(marketData, settings(PeriodEnd.SELL_AT_END, BigDecimal.ZERO),
+    StrategyFinalizer.Result result = StrategyFinalizer.run(marketData, "AAPL", options(true, BigDecimal.ZERO), null,
       new ArrayList<>(), Map.of(), FxRates.EMPTY);
     ConditionalStrategyRequest request = ConditionalStrategyRequest.builder().symbol("AAPL").startDate(FIRST)
       .endDate(VALUATION).build();
@@ -123,11 +123,11 @@ class StrategyFinalizerTest {
 
     // 평가일 시세 120 · 평가일 환율 1350 · 배당 없음
     private StrategyFinalizer.Result run(List<StrategyTransaction> transactions, Map<LocalDate, OHLCPriceDto> priceMap,
-                                         PeriodEnd periodEnd) {
+                                         boolean sellAtEnd) {
       given(marketData.getOHLCPrice(eq("AAPL"), anyString())).willReturn(candle(VALUATION, "120"));
       given(marketData.getFxRate(anyString())).willReturn(new FxRateDto(VALUATION, new BigDecimal("1350")));
       given(marketData.getDividendHistory(eq("AAPL"), anyString(), anyString())).willReturn(List.of());
-      return StrategyFinalizer.run(marketData, settings(periodEnd, new BigDecimal("0.01")), new ArrayList<>(transactions),
+      return StrategyFinalizer.run(marketData, "AAPL", options(sellAtEnd, new BigDecimal("0.01")), null, new ArrayList<>(transactions),
         priceMap, FxRates.EMPTY);
     }
 
@@ -135,7 +135,7 @@ class StrategyFinalizerTest {
     @DisplayName("기간 끝 매도를 고르면 남은 주식 전량을 마지막 거래일 종가에 수수료를 빼고 팔아 평가일 환율을 남기고 총 자산은 판 돈이다")
     void sellsAtLastClose() {
       StrategyFinalizer.Result result = run(List.of(buy("1350")),
-        Map.of(FIRST, candle(FIRST, "100"), MIDDLE, candle(MIDDLE, "110")), PeriodEnd.SELL_AT_END);
+        Map.of(FIRST, candle(FIRST, "100"), MIDDLE, candle(MIDDLE, "110")), true);
 
       StrategyTransaction sale = result.transactions().getLast();
       assertThat(sale.getTrigger()).isEqualTo("기간 끝 매도");
@@ -165,7 +165,7 @@ class StrategyFinalizerTest {
     @Test
     @DisplayName("기간 일봉이 없으면 평가일 시세에 평가일로 판다")
     void sellsAtValuationPriceWithoutCandles() {
-      StrategyTransaction sale = run(List.of(buy("1350")), Map.of(), PeriodEnd.SELL_AT_END).transactions().getLast();
+      StrategyTransaction sale = run(List.of(buy("1350")), Map.of(), true).transactions().getLast();
 
       assertThat(sale.tradedOn()).isEqualTo(VALUATION);
       assertThat(sale.getPrice()).isEqualByComparingTo("120");
@@ -179,9 +179,8 @@ class StrategyFinalizerTest {
         .realizedProfit(new BigDecimal("100")).fxRate(new BigDecimal("1350")).trigger("10.0%익절").build();
       Map<LocalDate, OHLCPriceDto> candles = Map.of(FIRST, candle(FIRST, "100"), MIDDLE, candle(MIDDLE, "110"));
 
-      assertThat(run(List.of(buy("1350")), candles, PeriodEnd.HOLD).transactions()).hasSize(1);
-      assertThat(run(List.of(buy("1350")), candles, null).transactions()).hasSize(1);
-      assertThat(run(List.of(buy("1350"), soldOut), candles, PeriodEnd.SELL_AT_END).transactions()).hasSize(2);
+      assertThat(run(List.of(buy("1350")), candles, false).transactions()).hasSize(1);
+      assertThat(run(List.of(buy("1350"), soldOut), candles, true).transactions()).hasSize(2);
     }
   }
 
@@ -195,9 +194,9 @@ class StrategyFinalizerTest {
     given(marketData.getFxRate(anyString())).willReturn(new FxRateDto(VALUATION, new BigDecimal("1350")));
     given(marketData.getDividendHistory(eq("AAPL"), anyString(), anyString())).willReturn(null).willReturn(List.of());
 
-    StrategyFinalizer.Result missing = StrategyFinalizer.run(marketData, settings(PeriodEnd.HOLD, BigDecimal.ZERO),
+    StrategyFinalizer.Result missing = StrategyFinalizer.run(marketData, "AAPL", options(false, BigDecimal.ZERO), null,
       new ArrayList<>(List.of(buy("1350"))), Map.of(), FxRates.EMPTY);
-    StrategyFinalizer.Result received = StrategyFinalizer.run(marketData, settings(PeriodEnd.HOLD, BigDecimal.ZERO),
+    StrategyFinalizer.Result received = StrategyFinalizer.run(marketData, "AAPL", options(false, BigDecimal.ZERO), null,
       new ArrayList<>(List.of(buy("1350"))), Map.of(), FxRates.EMPTY);
 
     assertThat(missing.calculation().isDividendsUnavailable()).isTrue();
@@ -225,10 +224,10 @@ class StrategyFinalizerTest {
       new OHLCPriceDto("AAPL", payDate, payClose, payClose, payClose, payClose, payClose, 1_000L, "USD", true)));
     given(marketData.getBulkFxRates(anyList())).willReturn(Map.of(exDate.toString(), new BigDecimal("1350"),
       payDate.toString(), new BigDecimal("1350")));
-    StrategyFinalizer.Settings reinvesting = StrategyFinalizer.Settings.of(ConditionalStrategyRequest.builder()
-      .symbol("AAPL").startDate(FIRST).dividendTaxRate(BigDecimal.ZERO).build(), VALUATION, TODAY, true, false);
+    RunOptions reinvesting = new RunOptions(FIRST, VALUATION, TODAY, TradeCosts.NONE, null, null, true,
+      BigDecimal.ZERO, false, false, false);
 
-    StrategyFinalizer.Result result = StrategyFinalizer.run(marketData, reinvesting, new ArrayList<>(List.of(buy("1350"))),
+    StrategyFinalizer.Result result = StrategyFinalizer.run(marketData, "AAPL", reinvesting, null, new ArrayList<>(List.of(buy("1350"))),
       Map.of(), FxRates.EMPTY);
 
     // 10주 × 2달러 = 20달러를 배당락일 100달러에 0.2주
@@ -237,24 +236,9 @@ class StrategyFinalizerTest {
     assertThat(result.calculation().getTotalShares()).isEqualByComparingTo("10.2");
   }
 
-  // 수동 환율 · 배당 재투자 · 연말 정리 없는 AAPL FIRST ~ VALUATION 마무리 설정
-  private static StrategyFinalizer.Settings settings(PeriodEnd periodEnd, BigDecimal tradingFeeRate) {
-    return new StrategyFinalizer.Settings("AAPL", FIRST, VALUATION, TODAY, null, null, false, BigDecimal.ZERO, periodEnd,
-      TradeCosts.of(tradingFeeRate, null), false, null);
-  }
-
-  @Test
-  @DisplayName("요청의 종목 · 시작일 · 수동 환율 · 세율 · 수수료 · 슬리피지 · 기간 끝과 받은 오늘을 마무리 설정으로 옮긴다")
-  void settings_fromRequestOptions() {
-    ConditionalStrategyRequest request = ConditionalStrategyRequest.builder().symbol("AAPL").startDate(FIRST)
-      .currentFxRate(new BigDecimal("1400")).purchaseFxRate(new BigDecimal("1300"))
-      .dividendTaxRate(new BigDecimal("0.15")).tradingFeeRate(new BigDecimal("0.001")).slippageRate(new BigDecimal("0.002"))
-      .periodEnd(PeriodEnd.HOLD).build();
-
-    StrategyFinalizer.Settings settings = StrategyFinalizer.Settings.of(request, VALUATION, TODAY, true, false);
-
-    assertThat(settings).isEqualTo(new StrategyFinalizer.Settings("AAPL", FIRST, VALUATION, TODAY, new BigDecimal("1400"),
-      new BigDecimal("1300"), true, new BigDecimal("0.15"), PeriodEnd.HOLD,
-      new TradeCosts(new BigDecimal("0.001"), new BigDecimal("0.002")), false, null));
+  // 수동 환율 · 배당 재투자 · 양도세 없는 FIRST ~ VALUATION 실행 옵션
+  private static RunOptions options(boolean sellAtEnd, BigDecimal tradingFeeRate) {
+    return new RunOptions(FIRST, VALUATION, TODAY, TradeCosts.of(tradingFeeRate, null), null, null, false,
+      BigDecimal.ZERO, false, false, sellAtEnd);
   }
 }
