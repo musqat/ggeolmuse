@@ -129,7 +129,7 @@ class SymbolCatalogTest {
     "Quetta Acquisition Corp - Units (1 1 Rights)",
     "Valley National Bancorp 625 FixedtoFloating Rate Series A NonCumulative Perpetual Preferred Stock",
     "Compass Diversified Holdings 7250 Series A Preferred Shares representing beneficial interest in",
-    "Cohen & Steers Tax-Advantaged Preferred Securities & Income Fund",
+    "Cohen & Steers Tax-Advantaged Preferred Securities & Income Fund 5.25% Preferred Shares",
     "Athene Holding Ltd. Depositary Shares Series B",
     "Calisa Acquisition Corp Right",
     "Abacus Life Inc Warrant",
@@ -156,7 +156,8 @@ class SymbolCatalogTest {
     "BrightSpring Health Services Inc",
     "BrightSphere Investment Group Inc",
     "XChange TEC.Inc American Depositary Shares",
-    "Nuveen Variable Rate Preferred & Income Fund"
+    "Nuveen Variable Rate Preferred & Income Fund",
+    "Cohen & Steers Tax-Advantaged Preferred Securities & Income Fund"
   })
   void 유지(String name) {
     given(listingSource.fetch()).willReturn(List.of(asset("X", name)));

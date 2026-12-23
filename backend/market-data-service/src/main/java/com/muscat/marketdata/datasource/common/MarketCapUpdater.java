@@ -1,6 +1,7 @@
 package com.muscat.marketdata.datasource.common;
 
 import com.muscat.marketdata.datasource.common.MarketDataProvider.MarketCapSource;
+import com.muscat.marketdata.datasource.common.MarketDataProvider.MarketCaps;
 import com.muscat.marketdata.domain.entity.Asset;
 import com.muscat.marketdata.domain.repository.AssetRepository;
 import io.micrometer.core.instrument.Gauge;
@@ -35,7 +36,8 @@ public class MarketCapUpdater {
 
   public int updateAll(List<Asset> assets) {
     log.info("[시총] 전체 업데이트 시작: {}개 종목", assets.size());
-    Map<String, Long> caps = marketCapSource.fetchMarketCaps(assets);
+    MarketCaps fetched = marketCapSource.fetchMarketCaps(assets);
+    Map<String, Long> caps = fetched.found();
     if (caps.isEmpty()) {
       log.warn("[시총] 시가총액 데이터 없음, 업데이트 중단");
       coverage = 0;
@@ -44,8 +46,13 @@ public class MarketCapUpdater {
 
     // 읽어 둔 종목을 통째로 저장하면 그 사이 바뀐 최신 종가 · 활성 여부를 옛 값으로 덮음
     int changed = 0;
+    int cleared = 0;
     List<String> jumped = new ArrayList<>();
     for (Asset asset : assets) {
+      if (fetched.none().contains(asset.getSymbol())) {
+        cleared += clearStored(asset);
+        continue;
+      }
       Long marketCap = caps.get(asset.getSymbol());
       if (marketCap == null || marketCap <= 0) {
         continue;
@@ -61,7 +68,7 @@ public class MarketCapUpdater {
       log.warn("[시총] 저장된 값의 {}배 넘게 올라 건너뜀: {}개 {}", MAX_JUMP, jumped.size(),
         jumped.subList(0, Math.min(20, jumped.size())));
     }
-    log.info("[시총] 전체 업데이트 완료: {}/{}개", changed, assets.size());
+    log.info("[시총] 전체 업데이트 완료: {}/{}개, 보통주가 아니라 비움 {}개", changed, assets.size(), cleared);
     return changed;
   }
 
@@ -72,7 +79,13 @@ public class MarketCapUpdater {
     if (asset.isEmpty()) {
       return false;
     }
-    Long marketCap = marketCapSource.fetchMarketCaps(List.of(asset.get())).get(upper);
+    MarketCaps fetched = marketCapSource.fetchMarketCaps(List.of(asset.get()));
+    if (fetched.none().contains(upper)) {
+      clearStored(asset.get());
+      log.warn("[시총] 보통주가 아니라 시가총액 없음: symbol={}", upper);
+      return false;
+    }
+    Long marketCap = fetched.found().get(upper);
     if (marketCap == null || marketCap <= 0) {
       log.warn("[시총] 시가총액 없음: symbol={}", upper);
       return false;
@@ -87,6 +100,11 @@ public class MarketCapUpdater {
       log.info("[시총] 업데이트: symbol={}, marketCap={}", upper, marketCap);
     }
     return true;
+  }
+
+  // 저장된 시가총액이 있으면 비움(바꾼 행 수)
+  private int clearStored(Asset asset) {
+    return asset.getMarketCap() == null ? 0 : assetRepository.clearMarketCap(asset.getSymbol());
   }
 
   // 저장된 값이 있고 새 값이 그 MAX_JUMP 배를 넘는지

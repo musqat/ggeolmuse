@@ -40,6 +40,10 @@ public class SecSharesClient {
   public record SharesFact(long cik, LocalDate end, long val) {
   }
 
+  // 티커의 발행사와 그 발행사의 대표 티커 · 보통주 수
+  public record IssuerShares(long cik, String primary, long count) {
+  }
+
   @Autowired
   public SecSharesClient(ObjectMapper objectMapper, @Value("${marketdata.sec.user-agent:}") String userAgent) {
     this(restClientBuilder(userAgent).build(), objectMapper, userAgent);
@@ -79,8 +83,8 @@ public class SecSharesClient {
     return latest.values().stream().collect(Collectors.toMap(SharesFact::cik, SharesFact::val));
   }
 
-  // 티커(대문자)별 주식 수, CIK 가 같은 티커는 같은 값
-  public Map<String, Long> sharesByTicker(LocalDate today) {
+  // 티커(대문자)별 발행사 주식 수, CIK 가 같은 티커는 같은 값
+  public Map<String, IssuerShares> sharesByTicker(LocalDate today) {
     if (userAgent == null || userAgent.isBlank()) {
       log.error("[SEC] marketdata.sec.user-agent 설정 없음, 주식 수 조회 생략");
       return Map.of();
@@ -93,11 +97,12 @@ public class SecSharesClient {
     }
     Map<Long, Long> shares = latestByCik(facts);
 
-    Map<String, Long> byTicker = new HashMap<>();
+    Map<String, IssuerShares> byTicker = new HashMap<>();
     tickers.forEach((cik, symbols) -> {
       Long value = shares.get(cik);
       if (value != null) {
-        symbols.forEach(symbol -> byTicker.put(symbol, value));
+        IssuerShares issuer = new IssuerShares(cik, CommonStockRule.primary(symbols), value);
+        symbols.forEach(symbol -> byTicker.put(symbol, issuer));
       }
     });
     log.info("[SEC] 주식 수 수집: 회사 {}개, 티커 {}개", shares.size(), byTicker.size());

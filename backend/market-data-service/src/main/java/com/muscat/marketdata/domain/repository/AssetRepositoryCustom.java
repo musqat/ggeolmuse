@@ -35,4 +35,8 @@ public interface AssetRepositoryCustom {
   // 시가총액 칸만 바꾸기(다른 칸은 그대로, 바꾼 행 수)
   @Transactional
   int updateMarketCap(String symbol, long marketCap);
+
+  // 시가총액 칸만 비우기(바꾼 행 수)
+  @Transactional
+  int clearMarketCap(String symbol);
 }

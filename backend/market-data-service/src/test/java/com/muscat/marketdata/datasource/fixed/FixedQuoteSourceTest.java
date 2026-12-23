@@ -3,12 +3,14 @@ package com.muscat.marketdata.datasource.fixed;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.tuple;
 
+import com.muscat.marketdata.datasource.common.MarketDataProvider.MarketCaps;
 import com.muscat.marketdata.domain.dto.DividendDto;
 import com.muscat.marketdata.domain.entity.Asset;
 import com.muscat.marketdata.domain.entity.Candle;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Map;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
@@ -129,7 +131,7 @@ class FixedQuoteSourceTest {
   void marketCapUnchanged() {
     List<Asset> assets = source.fetch();
 
-    assertThat(source.fetchMarketCaps(assets)).isEmpty();
+    assertThat(source.fetchMarketCaps(assets)).isEqualTo(MarketCaps.of(Map.of()));
     assertThat(assets).extracting(Asset::getMarketCap)
       .containsExactly(3_000_000_000_000L, 2_000_000_000_000L, 600_000_000_000L);
   }

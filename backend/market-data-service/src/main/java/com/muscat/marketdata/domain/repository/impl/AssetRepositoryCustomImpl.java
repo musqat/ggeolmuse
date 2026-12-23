@@ -31,6 +31,7 @@ public class AssetRepositoryCustomImpl implements AssetRepositoryCustom {
 
   private final JPAQueryFactory queryFactory;
   private static final QAsset asset = QAsset.asset;
+  private static final QDividend dividend = QDividend.dividend;
 
   @Override
   public int updateMarketCap(String symbol, long marketCap) {
@@ -40,7 +41,15 @@ public class AssetRepositoryCustomImpl implements AssetRepositoryCustom {
       .where(asset.symbol.eq(symbol))
       .execute());
   }
-  private static final QDividend dividend = QDividend.dividend;
+
+  @Override
+  public int clearMarketCap(String symbol) {
+    return Math.toIntExact(queryFactory
+      .update(asset)
+      .setNull(asset.marketCap)
+      .where(asset.symbol.eq(symbol))
+      .execute());
+  }
 
   @Override
   public List<String> findActiveSymbols() {

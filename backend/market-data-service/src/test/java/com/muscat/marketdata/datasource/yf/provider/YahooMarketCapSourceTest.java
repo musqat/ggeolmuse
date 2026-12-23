@@ -10,7 +10,9 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 
 import com.muscat.marketdata.datasource.common.MarketCapUpdater;
+import com.muscat.marketdata.datasource.common.MarketDataProvider.MarketCaps;
 import com.muscat.marketdata.datasource.sec.SecSharesClient;
+import com.muscat.marketdata.datasource.sec.SecSharesClient.IssuerShares;
 import com.muscat.marketdata.domain.entity.Asset;
 import com.muscat.marketdata.domain.repository.AssetRepository;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
@@ -37,6 +39,15 @@ class YahooMarketCapSourceTest {
   private final YahooMarketCapSource source = new YahooMarketCapSource(sec, CLOCK);
   private final MarketCapUpdater service = new MarketCapUpdater(source, assetRepository, new SimpleMeterRegistry());
 
+  // 티커 하나만 있는 발행사
+  private static IssuerShares own(String symbol, long count) {
+    return new IssuerShares(1, symbol, count);
+  }
+
+  private static Asset named(String symbol, String name) {
+    return Asset.builder().symbol(symbol).name(name).latestClose(BigDecimal.TEN).build();
+  }
+
   private static Asset asset(String symbol, String close) {
     return Asset.builder().symbol(symbol).latestClose(close == null ? null : new BigDecimal(close)).build();
   }
@@ -44,25 +55,41 @@ class YahooMarketCapSourceTest {
   @Test
   @DisplayName("주식 수와 종가가 둘 다 있는 종목만 곱해 돌려준다")
   void multipliesSharesByClose() {
-    given(sec.sharesByTicker(TODAY)).willReturn(Map.of("AAPL", 15_000_000_000L, "NOCLOSE", 1_000L));
+    given(sec.sharesByTicker(TODAY)).willReturn(Map.of("AAPL", own("AAPL", 15_000_000_000L), "NOCLOSE", own("NOCLOSE", 1_000L)));
 
-    Map<String, Long> caps = source.fetchMarketCaps(
+    MarketCaps caps = source.fetchMarketCaps(
       List.of(asset("AAPL", "200.50"), asset("NOCLOSE", null), asset("ETF", "10")));
 
-    assertThat(caps).containsOnly(Map.entry("AAPL", 3_007_500_000_000L));
+    assertThat(caps.none()).isEmpty();
+    assertThat(caps.found()).containsOnly(Map.entry("AAPL", 3_007_500_000_000L));
   }
 
   @Test
   @DisplayName("예탁증서는 본주 수를 한 증서의 본주 수로 나눠 곱한다")
   void dividesByDepositaryRatio() {
     given(sec.sharesByTicker(TODAY)).willReturn(Map.of(
-      "TSM", 25_932_524_521L, "SNY", 1_219_427_096L, "SMFG", 3_827_498_140L, "PBR-A", 1_000L));
+      "TSM", own("TSM", 25_932_524_521L), "SNY", own("SNY", 1_219_427_096L), "SMFG", own("SMFG", 3_827_498_140L), "PBR-A", own("PBR-A", 1_000L)));
 
     Map<String, Long> caps = source.fetchMarketCaps(
-      List.of(asset("tsm", "358.04"), asset("SNY", "50"), asset("SMFG", "21.96"), asset("PBR-A", "14")));
+      List.of(asset("tsm", "358.04"), asset("SNY", "50"), asset("SMFG", "21.96"), asset("PBR-A", "14"))).found();
 
     assertThat(caps).containsOnly(Map.entry("TSM", 1_856_976_215_900L), Map.entry("SNY", 121_942_709_600L),
       Map.entry("SMFG", 140_086_431_924L), Map.entry("PBR-A", 7_000L));
+  }
+
+  @Test
+  @DisplayName("발행사가 같은 우선주 · 회사채 · 지수증권은 시가총액이 없는 종목으로, 다른 클래스 주식은 계산한다")
+  void skipsNonCommonStock() {
+    IssuerShares deutsche = new IssuerShares(1159508, "DB", 100);
+    IssuerShares alphabet = new IssuerShares(1652044, "GOOG", 200);
+    given(sec.sharesByTicker(TODAY)).willReturn(Map.of("DB", deutsche, "DGP", deutsche, "GOOG", alphabet, "GOOGL", alphabet,
+      "VXX", new IssuerShares(312070, "ATMP", 300)));
+
+    MarketCaps caps = source.fetchMarketCaps(List.of(named("DB", "Deutsche Bank AG"), named("DGP", "Deutsche Bank AG London"),
+      named("GOOG", "Alphabet Inc - Class C"), named("GOOGL", "Alphabet Inc - Class A"), named("VXX", "iPath Series B")));
+
+    assertThat(caps.found()).containsOnly(Map.entry("DB", 1_000L), Map.entry("GOOG", 2_000L), Map.entry("GOOGL", 2_000L));
+    assertThat(caps.none()).containsOnly("DGP", "VXX");
   }
 
   @Test
@@ -77,7 +104,7 @@ class YahooMarketCapSourceTest {
   @Test
   @DisplayName("한 종목 갱신은 저장된 종가로 계산하고, 주식 수가 없으면 false")
   void updatesOne() {
-    given(sec.sharesByTicker(TODAY)).willReturn(Map.of("AAPL", 15_000_000_000L));
+    given(sec.sharesByTicker(TODAY)).willReturn(Map.of("AAPL", own("AAPL", 15_000_000_000L)));
     given(assetRepository.findById("AAPL")).willReturn(Optional.of(asset("AAPL", "200")));
     given(assetRepository.findById("ZZZ")).willReturn(Optional.of(asset("ZZZ", "5")));
     given(assetRepository.updateMarketCap("AAPL", 3_000_000_000_000L)).willReturn(1);

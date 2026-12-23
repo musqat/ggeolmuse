@@ -11,12 +11,14 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 
 import com.muscat.marketdata.datasource.common.MarketDataProvider.MarketCapSource;
+import com.muscat.marketdata.datasource.common.MarketDataProvider.MarketCaps;
 import com.muscat.marketdata.domain.entity.Asset;
 import com.muscat.marketdata.domain.repository.AssetRepository;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -41,7 +43,7 @@ class MarketCapUpdaterTest {
   void skipsSuddenJump() {
     List<Asset> assets = List.of(asset("UP", 100L), asset("DOWN", 1_000_000L), asset("NEW", null), asset("TENX", 100L));
     given(marketCapSource.fetchMarketCaps(assets))
-      .willReturn(Map.of("UP", 1_001L, "DOWN", 1_000L, "NEW", 5_000L, "TENX", 1_000L));
+      .willReturn(MarketCaps.of(Map.of("UP", 1_001L, "DOWN", 1_000L, "NEW", 5_000L, "TENX", 1_000L)));
     given(assetRepository.updateMarketCap(anyString(), anyLong())).willReturn(1);
 
     assertThat(updater.updateAll(assets)).isEqualTo(3);
@@ -55,7 +57,7 @@ class MarketCapUpdaterTest {
   @DisplayName("전체 갱신은 넘긴 종목 가운데 바꾼 비율을 지표로 남긴다")
   void recordsCoverage() {
     List<Asset> assets = List.of(asset("AAPL"), asset("MSFT"), asset("ZERO"), asset("NONE"));
-    given(marketCapSource.fetchMarketCaps(assets)).willReturn(Map.of("AAPL", 3_000L, "MSFT", 2_000L));
+    given(marketCapSource.fetchMarketCaps(assets)).willReturn(MarketCaps.of(Map.of("AAPL", 3_000L, "MSFT", 2_000L)));
     given(assetRepository.updateMarketCap(anyString(), anyLong())).willReturn(1);
 
     updater.updateAll(assets);
@@ -68,7 +70,7 @@ class MarketCapUpdaterTest {
   void updatesOnlyMarketCapColumn() {
     List<Asset> assets = List.of(asset("AAPL"), asset("MSFT"), asset("ZERO"));
     given(assetRepository.updateMarketCap("AAPL", 3_000L)).willReturn(1);
-    given(marketCapSource.fetchMarketCaps(assets)).willReturn(Map.of("AAPL", 3_000L, "ZERO", 0L));
+    given(marketCapSource.fetchMarketCaps(assets)).willReturn(MarketCaps.of(Map.of("AAPL", 3_000L, "ZERO", 0L)));
 
     int updated = updater.updateAll(assets);
 
@@ -87,8 +89,8 @@ class MarketCapUpdaterTest {
     given(assetRepository.findById("AAPL")).willReturn(Optional.of(aapl));
     given(assetRepository.findById("NONE")).willReturn(Optional.of(none));
     given(assetRepository.findById("GONE")).willReturn(Optional.empty());
-    given(marketCapSource.fetchMarketCaps(List.of(aapl))).willReturn(Map.of("AAPL", 3_000L));
-    given(marketCapSource.fetchMarketCaps(List.of(none))).willReturn(Map.of());
+    given(marketCapSource.fetchMarketCaps(List.of(aapl))).willReturn(MarketCaps.of(Map.of("AAPL", 3_000L)));
+    given(marketCapSource.fetchMarketCaps(List.of(none))).willReturn(MarketCaps.of(Map.of()));
     given(assetRepository.updateMarketCap("AAPL", 3_000L)).willReturn(1);
 
     assertThat(updater.updateOne("aapl")).isTrue();
@@ -98,5 +100,39 @@ class MarketCapUpdaterTest {
     verify(assetRepository).updateMarketCap(anyString(), anyLong());
     verify(assetRepository).updateMarketCap("AAPL", 3_000L);
     verify(assetRepository, never()).save(any());
+  }
+
+  @Test
+  @DisplayName("전체 갱신은 보통주가 아닌 종목에 저장된 시가총액을 비우고, 이미 빈 종목은 건드리지 않는다")
+  void clearsNonCommonStock() {
+    List<Asset> assets = List.of(asset("DB", 60L), asset("DGP", 190L), asset("VXX", null));
+    given(marketCapSource.fetchMarketCaps(assets)).willReturn(new MarketCaps(Map.of("DB", 61L), Set.of("DGP", "VXX")));
+    given(assetRepository.updateMarketCap("DB", 61L)).willReturn(1);
+
+    assertThat(updater.updateAll(assets)).isEqualTo(1);
+    verify(assetRepository).clearMarketCap("DGP");
+    verify(assetRepository, never()).clearMarketCap("VXX");
+    verify(assetRepository).updateMarketCap(anyString(), anyLong());
+  }
+
+  @Test
+  @DisplayName("공급원에서 받은 값이 하나도 없으면 비우지도 않는다")
+  void keepsStoredWhenSourceFails() {
+    List<Asset> assets = List.of(asset("DGP", 190L));
+    given(marketCapSource.fetchMarketCaps(assets)).willReturn(MarketCaps.of(Map.of()));
+
+    assertThat(updater.updateAll(assets)).isZero();
+    verify(assetRepository, never()).clearMarketCap(anyString());
+  }
+
+  @Test
+  @DisplayName("한 종목 갱신도 보통주가 아니면 저장된 시가총액을 비우고 false")
+  void updateOneClearsNonCommonStock() {
+    Asset dgp = asset("DGP", 190L);
+    given(assetRepository.findById("DGP")).willReturn(Optional.of(dgp));
+    given(marketCapSource.fetchMarketCaps(List.of(dgp))).willReturn(new MarketCaps(Map.of(), Set.of("DGP")));
+
+    assertThat(updater.updateOne("dgp")).isFalse();
+    verify(assetRepository).clearMarketCap("DGP");
   }
 }

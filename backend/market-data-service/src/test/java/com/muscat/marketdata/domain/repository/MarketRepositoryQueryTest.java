@@ -189,6 +189,19 @@ class MarketRepositoryQueryTest {
     }
 
     @Test
+    @DisplayName("시가총액 비우기는 그 종목의 시가총액 칸만 비우고, 없는 종목이면 0")
+    void clearsMarketCap() {
+      asset("DGP", "Deutsche Bank AG London", "ETF", 190L, true);
+      asset("DB", "Deutsche Bank AG", "EQUITY", 60L, true);
+
+      assertThat(assetRepository.clearMarketCap("DGP")).isEqualTo(1);
+      assertThat(assetRepository.clearMarketCap("NONE")).isZero();
+
+      assertThat(assetRepository.findAll()).extracting(Asset::getSymbol, Asset::getName, Asset::getMarketCap)
+        .containsExactlyInAnyOrder(tuple("DGP", "Deutsche Bank AG London", null), tuple("DB", "Deutsche Bank AG", 60L));
+    }
+
+    @Test
     @DisplayName("시총 정렬은 활성 종목만, 시총 없는 종목은 오름 · 내림 모두 맨 뒤다")
     void sortedByMarketCap() {
       assets();
