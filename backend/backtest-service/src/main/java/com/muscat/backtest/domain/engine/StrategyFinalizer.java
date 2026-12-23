@@ -8,6 +8,7 @@ import com.muscat.backtest.domain.calculation.BacktestCalculations;
 import com.muscat.backtest.domain.calculation.CapitalGainsTaxCalculator;
 import com.muscat.backtest.domain.calculation.StrategyCalculationResult;
 import com.muscat.backtest.domain.calculation.StrategyCalculator;
+import com.muscat.backtest.domain.calculation.TradeCosts;
 import com.muscat.backtest.domain.dto.market.DividendHistoryDto;
 import com.muscat.backtest.domain.dto.market.FxRateDto;
 import com.muscat.backtest.domain.dto.request.RequestOptions;
@@ -62,7 +63,7 @@ public final class StrategyFinalizer {
     }
   }
 
-  // 마무리 계산에 쓰는 요청 값(종목 · 기간 · 오늘 · 수동 환율 · 배당 재투자 · 세율 · 수수료 · 기간 끝 · 연말 정리 · 첫 매수 전 들고 있는 투자금)
+  // 마무리 계산에 쓰는 요청 값(종목 · 기간 · 오늘 · 수동 환율 · 배당 재투자 · 세율 · 사고파는 비용 · 기간 끝 · 연말 정리 · 첫 매수 전 들고 있는 투자금)
   public record Settings(
     String symbol,
     LocalDate requestStart,
@@ -73,7 +74,7 @@ public final class StrategyFinalizer {
     boolean reinvestEnabled,
     BigDecimal dividendTaxRate,
     PeriodEnd periodEnd,
-    BigDecimal tradingFeeRate,
+    TradeCosts costs,
     boolean yearEndHarvest,
     @Nullable BigDecimal waitingKrw) {
 
@@ -82,13 +83,13 @@ public final class StrategyFinalizer {
       R request, LocalDate valuationDate, LocalDate today, boolean reinvestEnabled, boolean yearEndHarvest) {
       return new Settings(request.getSymbol(), request.getStartDate(), valuationDate, today, request.getCurrentFxRate(),
         request.getPurchaseFxRate(), reinvestEnabled, request.getDividendTaxRate(), request.getPeriodEnd(),
-        request.getTradingFeeRate(), yearEndHarvest, null);
+        request.tradeCosts(), yearEndHarvest, null);
     }
 
     // 첫 매수 전까지 투자금을 현금으로 들고 기다리는 전략의 설정
     public Settings waitingWith(BigDecimal investmentKrw) {
       return new Settings(symbol, requestStart, valuationDate, today, manualCurrentFxRate, manualPurchaseFxRate,
-        reinvestEnabled, dividendTaxRate, periodEnd, tradingFeeRate, yearEndHarvest, investmentKrw);
+        reinvestEnabled, dividendTaxRate, periodEnd, costs, yearEndHarvest, investmentKrw);
     }
   }
 
@@ -109,7 +110,7 @@ public final class StrategyFinalizer {
     boolean reinvestEnabled = settings.reinvestEnabled();
     BigDecimal dividendTaxRate = settings.dividendTaxRate();
     PeriodEnd periodEnd = settings.periodEnd();
-    BigDecimal tradingFeeRate = settings.tradingFeeRate();
+    TradeCosts costs = settings.costs();
     boolean yearEndHarvest = settings.yearEndHarvest();
 
     StockPriceDto currentPrice = BacktestDataLookups.getPriceAt(
@@ -140,7 +141,7 @@ public final class StrategyFinalizer {
       : new TreeSet<>();
     Consumer<LocalDate> harvestBefore = reinvestDate -> {
       while (!harvestDates.isEmpty() && harvestDates.first().isBefore(reinvestDate)) {
-        harvest(transactions, harvestDates.pollFirst(), priceMap, manualPurchaseFxRate, dailyFx, tradingFeeRate);
+        harvest(transactions, harvestDates.pollFirst(), priceMap, manualPurchaseFxRate, dailyFx, costs);
       }
     };
     BigDecimal dividendsReinvested = DividendReinvestor.reinvest(
@@ -152,7 +153,7 @@ public final class StrategyFinalizer {
     }
 
     if (PeriodEnd.sells(periodEnd)) {
-      sellAtEnd(transactions, priceMap, valuationDate, currentPrice, currentFxRate.rate(), tradingFeeRate);
+      sellAtEnd(transactions, priceMap, valuationDate, currentPrice, currentFxRate.rate(), costs);
     }
 
     // 배당 재투자 · 기간 끝 매도 후 총 보유 주식수
@@ -180,7 +181,7 @@ public final class StrategyFinalizer {
 
   // 받은 날짜까지 거래로 연말 정리한 판 거래 · 다시 산 거래를 더함(받은 날짜에 주식이 없거나 팔 것이 없으면 그대로)
   private static void harvest(List<StrategyTransaction> transactions, LocalDate date,
-                              Map<LocalDate, OHLCPriceDto> priceMap, @Nullable BigDecimal manualFxRate, FxRates dailyFx, BigDecimal feeRate) {
+                              Map<LocalDate, OHLCPriceDto> priceMap, @Nullable BigDecimal manualFxRate, FxRates dailyFx, TradeCosts costs) {
     List<StrategyTransaction> held = transactions.stream()
       .filter(tx -> !tx.tradedOn().isAfter(date))
       .sorted(Comparator.comparing(StrategyTransaction::tradedOn))
@@ -190,7 +191,7 @@ public final class StrategyFinalizer {
       return;
     }
     YearEndHarvest.Trade trade = YearEndHarvest.single(date, held, PriceLookup.effectiveClose(Objects.requireNonNull(priceMap.get(date))),
-      shares, StrategyCalculator.holdingCost(held), feeRate,
+      shares, StrategyCalculator.holdingCost(held), costs,
       manualFxRate != null ? manualFxRate : Objects.requireNonNull(dailyFx.get(date)), manualFxRate == null && dailyFx.isDefault(date));
     if (trade != null) {
       transactions.add(trade.sale());
@@ -200,12 +201,12 @@ public final class StrategyFinalizer {
 
   // 남은 주식 전량의 기간 끝 매도를 거래에 더함(환율은 평가일 환율, 실현 손익은 보유분 원가 대비, 남은 주식이 없으면 그대로)
   private static void sellAtEnd(List<StrategyTransaction> transactions, Map<LocalDate, OHLCPriceDto> priceMap,
-                                LocalDate valuationDate, StockPriceDto currentPrice, BigDecimal fxRate, BigDecimal feeRate) {
+                                LocalDate valuationDate, StockPriceDto currentPrice, BigDecimal fxRate, TradeCosts costs) {
     BigDecimal shares = transactions.stream()
       .map(StrategyTransaction::getShares)
       .reduce(BigDecimal.ZERO, BigDecimal::add);
     StrategyTransaction sale = PeriodEndSale.of(shares, StrategyCalculator.holdingCost(transactions), priceMap,
-      valuationDate, currentPrice.currentPrice(), feeRate, fxRate);
+      valuationDate, currentPrice.currentPrice(), costs, fxRate);
     if (sale != null) {
       transactions.add(sale);
     }

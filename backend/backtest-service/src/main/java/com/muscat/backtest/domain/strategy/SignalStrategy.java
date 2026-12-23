@@ -19,7 +19,6 @@ import com.muscat.backtest.domain.engine.TradeLedger;
 import com.muscat.backtest.domain.engine.YearEndHarvest;
 import com.muscat.backtest.domain.mapper.ResponseMapper;
 import com.muscat.backtest.domain.model.SkippedRound;
-import com.muscat.backtest.domain.model.StrategyTransaction;
 import com.muscat.backtest.domain.port.MarketDataPort;
 import com.muscat.backtest.domain.service.support.BacktestDataLookups;
 import com.muscat.backtest.domain.validation.BacktestRequestValidator;
@@ -60,17 +59,19 @@ abstract class SignalStrategy<R extends RequestOptions & SignalStrategyRequest> 
     // 원금(첫 매수)이나 판 돈 전부로 사고 트레일링 스탑 기준가 · 부분 익절 첫 단계를 엶(계획일은 신호 난 날)
     private void buy(SignalStrategyRequest request, LocalDate planned, LocalDate date, BigDecimal price,
                      String trigger) {
-      StrategyTransaction buy = started
-        ? ledger.buyWithCash(holding, planned, date, price, ledger.cash(), trigger, null)
-        : ledger.buyWithDeposit(holding, planned, date, price, request.getInvestmentAmount(), trigger, null);
+      if (started) {
+        ledger.buyWithCash(holding, planned, date, price, ledger.cash(), trigger, null);
+      } else {
+        ledger.buyWithDeposit(holding, planned, date, price, request.getInvestmentAmount(), trigger, null);
+      }
       started = true;
-      partials.open(buy.getPrice(), buy.getPrice());
+      partials.open(price, price);
     }
 
     // 받은 날짜 · 가격으로 정한 주식 · 원가를 판 거래(계획일은 신호 난 날)
-    private StrategyTransaction sell(LocalDate planned, LocalDate date, BigDecimal price, BigDecimal shares,
-                                     BigDecimal cost, String trigger) {
-      return ledger.sell(holding, planned, date, price, shares, cost, trigger, null);
+    private void sell(LocalDate planned, LocalDate date, BigDecimal price, BigDecimal shares,
+                      BigDecimal cost, String trigger) {
+      ledger.sell(holding, planned, date, price, shares, cost, trigger, null);
     }
 
     // 보유 전량 매도
@@ -85,8 +86,8 @@ abstract class SignalStrategy<R extends RequestOptions & SignalStrategyRequest> 
 
     // 팔 몫을 받은 날짜 · 가격에 팖(계획일은 닿은 날, 다 팔았으면 true)
     private boolean sellPart(LocalDate planned, LocalDate date, BigDecimal price, SaleShare exit) {
-      StrategyTransaction sale = sell(planned, date, price, exit.shares(), exit.cost(), exit.trigger());
-      partials.sold(sale.getPrice());
+      sell(planned, date, price, exit.shares(), exit.cost(), exit.trigger());
+      partials.sold(price);
       return exit.all();
     }
   }
@@ -221,7 +222,7 @@ abstract class SignalStrategy<R extends RequestOptions & SignalStrategyRequest> 
     FxRates fxRates = loadFxRates(request, candles, actualEndDate);
 
     List<SkippedRound> skippedRounds = new ArrayList<>();
-    TradeLedger ledger = new TradeLedger(request.getTradingFeeRate(), request.getPurchaseFxRate(), fxRates,
+    TradeLedger ledger = new TradeLedger(request.tradeCosts(), request.getPurchaseFxRate(), fxRates,
       Boolean.TRUE.equals(request.getCapitalGainsTax()));
     Book book = new Book(ledger, PartialExits.of(request.getTrailingStopRate(), request.getTrailingSellRate(),
       request.getPartialTakeProfits()));

@@ -1,6 +1,7 @@
 package com.muscat.backtest.domain.engine;
 
 import com.muscat.backtest.common.enums.type.PortfolioTaxSale;
+import com.muscat.backtest.domain.calculation.TradeCosts;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.ArrayList;
@@ -17,7 +18,7 @@ import org.jspecify.annotations.Nullable;
 final class PortfolioTaxSalePlan {
 
   private final PortfolioTaxSale method;
-  private final BigDecimal keptAfterFee;
+  private final BigDecimal keptOnSale;
 
   // 줄 하나의 평가(USD) · 목표 비중의 넣기로 한 금액(KRW) · 판매 순서 · 원화 원가(평가 손익을 쓰는 방식만) · 당일 팔 수 있는지
   record Candidate(BigDecimal valueUsd, BigDecimal targetKrw, @Nullable Integer saleOrder, @Nullable BigDecimal costKrw,
@@ -26,9 +27,9 @@ final class PortfolioTaxSalePlan {
   // 요청 줄 번호와 팔 달러
   record Sale(int line, BigDecimal usd) {}
 
-  PortfolioTaxSalePlan(PortfolioTaxSale method, BigDecimal feeRate) {
+  PortfolioTaxSalePlan(PortfolioTaxSale method, TradeCosts costs) {
     this.method = PortfolioTaxSale.orNone(method);
-    this.keptAfterFee = feeRate == null ? BigDecimal.ONE : BigDecimal.ONE.subtract(feeRate);
+    this.keptOnSale = costs.keptOnSale();
   }
 
   // 원화 원가로 평가 손익을 보는 방식(손실 종목부터 · 이익 손실 섞기)인지
@@ -81,7 +82,7 @@ final class PortfolioTaxSalePlan {
       if (left.signum() <= 0) {
         break;
       }
-      BigDecimal take = excess.apply(i).multiply(keptAfterFee).min(left);
+      BigDecimal take = excess.apply(i).multiply(keptOnSale).min(left);
       taken.put(i, take);
       left = left.subtract(take);
     }
@@ -164,9 +165,9 @@ final class PortfolioTaxSalePlan {
     return gains;
   }
 
-  // 평가에서 매도 수수료를 뺀 달러
+  // 평가에서 슬리피지 · 매도 수수료를 뺀 달러
   private BigDecimal netUsd(Candidate line) {
-    return line.valueUsd().multiply(keptAfterFee);
+    return line.valueUsd().multiply(keptOnSale);
   }
 
   private static BigDecimal sum(List<Integer> group, Function<Integer, BigDecimal> value) {

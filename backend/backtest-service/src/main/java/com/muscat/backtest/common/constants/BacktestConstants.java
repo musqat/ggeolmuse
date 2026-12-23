@@ -89,13 +89,13 @@ public final class BacktestConstants {
     /** 결제가 같은 해 안에 끝나는 마지막 거래일에 같은 해 실현 이익이 연 공제까지 차도록 이익 난 보유분을 팖 */
     public static final String HARVEST_GAIN_SELL = "공제 채우기 매도";
 
-    /** 공제 채우기로 판 돈 전부로 같은 날 같은 값에 다시 삼 */
+    /** 공제 채우기로 판 돈 전부로 같은 날 종가에 다시 삼 */
     public static final String HARVEST_GAIN_BUY = "공제 채우기 재매수";
 
     /** 결제가 같은 해 안에 끝나는 마지막 거래일에 같은 해 실현 이익이 연 공제까지 내려가도록 손실 난 보유분을 팖 */
     public static final String HARVEST_LOSS_SELL = "손실 상계 매도";
 
-    /** 손실 상계로 판 돈 전부로 같은 날 같은 값에 다시 삼 */
+    /** 손실 상계로 판 돈 전부로 같은 날 종가에 다시 삼 */
     public static final String HARVEST_LOSS_BUY = "손실 상계 재매수";
   }
 

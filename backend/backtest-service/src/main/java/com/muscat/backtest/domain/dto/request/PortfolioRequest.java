@@ -9,6 +9,7 @@ import com.muscat.backtest.common.enums.type.PortfolioMethod;
 import com.muscat.backtest.common.enums.type.PortfolioRebalance;
 import com.muscat.backtest.common.enums.type.PortfolioStrategyType;
 import com.muscat.backtest.common.enums.type.PortfolioTaxSale;
+import com.muscat.backtest.domain.calculation.TradeCosts;
 import com.muscat.commonlib.util.Amounts;
 import com.muscat.commonlib.util.Decimals;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -93,6 +94,11 @@ public class PortfolioRequest implements HistorySource {
   @DecimalMax(value = "1", inclusive = false, message = "수수료율은 0 이상 1 미만이어야 합니다")
   private BigDecimal tradingFeeRate;
 
+  @Schema(description = "슬리피지율 (0.1% = 0.001, 체결가를 매수는 비싸게 · 매도는 싸게, 배당 재투자는 빼고, 비우면 0)", example = "0.001")
+  @DecimalMin(value = "0", message = "슬리피지율은 0 이상 0.01 이하여야 합니다")
+  @DecimalMax(value = "0.01", message = "슬리피지율은 0 이상 0.01 이하여야 합니다")
+  private BigDecimal slippageRate;
+
   @Schema(description = "배당 원천징수세율 (미국 원천징수 15% = 0.15, 비우면 0.15, 떼지 않으려면 0)", example = "0.15")
   @DecimalMin(value = "0", message = "배당 세율은 0 이상 1 미만이어야 합니다")
   @DecimalMax(value = "1", inclusive = false, message = "배당 세율은 0 이상 1 미만이어야 합니다")
@@ -104,7 +110,7 @@ public class PortfolioRequest implements HistorySource {
   @Schema(description = "양도세 낼 현금이 모자랄 때 (NONE 현금이 생길 때 냄, TARGET_WEIGHT 목표 비중보다 커진 종목부터, CUSTOM_ORDER 줄마다 정한 판매 순서대로, LOSS_FIRST 손실 큰 종목부터, GAIN_NEUTRAL 손실 · 이익 종목을 섞어 판 이익 0, 납부일 일봉이 있는 종목을 납부일 종가에 모자란 만큼 팖, 비우면 NONE)", example = "LOSS_FIRST")
   private PortfolioTaxSale taxSale;
 
-  @Schema(description = "연말 정리 (양도세를 켰을 때만, 해마다 결제가 그해 안에 끝나는 마지막 거래일에 실현 이익을 연 250만원 공제에 맞추도록 이익 큰 종목이나 손실 큰 종목부터 팔고 같은 값에 다시 삼, 비우면 끔)", example = "true")
+  @Schema(description = "연말 정리 (양도세를 켰을 때만, 해마다 결제가 그해 안에 끝나는 마지막 거래일에 실현 이익을 연 250만원 공제에 맞추도록 이익 큰 종목이나 손실 큰 종목부터 팔고 당일 종가에 다시 삼, 비우면 끔)", example = "true")
   private Boolean yearEndHarvest;
 
   // 줄 금액(금액 방식은 줄 금액, 비율 방식은 총액 × 비율 ÷ 100 을 원 단위로 반올림)
@@ -128,5 +134,10 @@ public class PortfolioRequest implements HistorySource {
   // 비우면 미국 원천징수 15%
   public BigDecimal getDividendTaxRate() {
     return dividendTaxRate != null ? dividendTaxRate : Money.DEFAULT_DIVIDEND_TAX_RATE;
+  }
+
+  // 사고파는 비용(비운 칸은 0)
+  public TradeCosts tradeCosts() {
+    return TradeCosts.of(tradingFeeRate, slippageRate);
   }
 }

@@ -2,7 +2,7 @@ package com.muscat.backtest.domain.engine;
 
 import com.muscat.backtest.common.constants.BacktestConstants.TransactionTrigger;
 import com.muscat.backtest.common.util.PriceLookup;
-import com.muscat.backtest.domain.calculation.BacktestCalculations;
+import com.muscat.backtest.domain.calculation.TradeCosts;
 import com.muscat.backtest.domain.model.StrategyTransaction;
 import com.muscat.commonlib.dto.OHLCPriceDto;
 import com.muscat.commonlib.util.Decimals;
@@ -24,17 +24,17 @@ public final class PeriodEndSale {
     return lastCandle(priceMap, valuationDate).map(OHLCPriceDto::date).orElse(valuationDate);
   }
 
-  // 평가일까지 마지막 일봉 종가(일봉이 없으면 평가일 시세)에 판 거래와 보유 원가(USD) 대비 실현 손익, 남은 주식이 없으면 null
+  // 평가일까지 마지막 일봉 종가(일봉이 없으면 평가일 시세)의 매도 체결가에 판 거래와 보유 원가(USD) 대비 실현 손익, 남은 주식이 없으면 null
   public static @Nullable StrategyTransaction of(BigDecimal shares, BigDecimal costUsd, Map<LocalDate, OHLCPriceDto> priceMap,
-                                       LocalDate valuationDate, BigDecimal valuationPrice, BigDecimal feeRate, BigDecimal fxRate) {
+                                       LocalDate valuationDate, BigDecimal valuationPrice, TradeCosts costs, BigDecimal fxRate) {
     if (!Decimals.isPositive(shares)) {
       return null;
     }
     Optional<OHLCPriceDto> last = lastCandle(priceMap, valuationDate);
     LocalDate date = last.map(OHLCPriceDto::date).orElse(valuationDate);
-    BigDecimal price = last.map(PriceLookup::effectiveClose).orElse(valuationPrice);
+    BigDecimal price = costs.sellPrice(last.map(PriceLookup::effectiveClose).orElse(valuationPrice));
     BigDecimal gross = shares.multiply(price).setScale(8, RoundingMode.HALF_UP);
-    BigDecimal fee = BacktestCalculations.calculateTradingFee(gross, feeRate);
+    BigDecimal fee = costs.fee(gross);
     BigDecimal proceeds = gross.subtract(fee);
     return StrategyTransaction.sell(new StrategyTransaction.Order(null, null, date, date, price, fxRate, null,
       TransactionTrigger.PERIOD_END_SALE), shares, fee, proceeds, proceeds.subtract(costUsd));

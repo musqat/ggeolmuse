@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.muscat.backtest.common.enums.type.PeriodEnd;
 import com.muscat.backtest.common.enums.type.TransactionKind;
+import com.muscat.backtest.domain.calculation.TradeCosts;
 import com.muscat.backtest.domain.model.StrategyTransaction;
 import com.muscat.commonlib.dto.OHLCPriceDto;
 import java.math.BigDecimal;
@@ -40,9 +41,14 @@ class YearEndHarvestTest {
 
   private static List<YearEndHarvest.Sale> plan(List<StrategyTransaction> transactions, Map<String, String> prices,
                                                 String feeRate) {
+    return plan(transactions, prices, TradeCosts.of(new BigDecimal(feeRate), null));
+  }
+
+  private static List<YearEndHarvest.Sale> plan(List<StrategyTransaction> transactions, Map<String, String> prices,
+                                                TradeCosts costs) {
     return YearEndHarvest.plan(DECEMBER, transactions, prices.entrySet().stream()
         .collect(Collectors.toMap(Map.Entry::getKey, entry -> new BigDecimal(entry.getValue()))),
-      new BigDecimal(feeRate), new BigDecimal("1000"));
+      costs, new BigDecimal("1000"));
   }
 
   @Nested
@@ -211,8 +217,8 @@ class YearEndHarvestTest {
   @DisplayName("판 거래는 매도 수수료를 뺀 판 돈과 판 몫 원가 대비 실현 손익을, 다시 산 거래는 판 돈 전부로 매수 수수료를 빼고 산 주식을 남긴다")
   void tradeSellsAndRebuys() {
     YearEndHarvest.Trade trade = YearEndHarvest.trade(DECEMBER, new YearEndHarvest.Sale("", new BigDecimal("40"), true),
-      new BigDecimal("160"), new BigDecimal("100"), new BigDecimal("10000"), new BigDecimal("0.0025"),
-      new BigDecimal("1000"));
+      new BigDecimal("160"), new BigDecimal("100"), new BigDecimal("10000"),
+      TradeCosts.of(new BigDecimal("0.0025"), null), new BigDecimal("1000"));
 
     // 40주 × 160달러 = 6400달러 - 수수료 16달러, 원가 4000달러
     StrategyTransaction sale = trade.sale();
@@ -238,7 +244,7 @@ class YearEndHarvestTest {
   @DisplayName("손실 상계 거래는 손실 상계 이유로 남기고 보유보다 많이 팔면 보유 전부 · 원가 전부다")
   void lossTradeSellsAll() {
     YearEndHarvest.Trade trade = YearEndHarvest.trade(DECEMBER, new YearEndHarvest.Sale("", new BigDecimal("50"), false),
-      new BigDecimal("40"), new BigDecimal("50"), new BigDecimal("5000"), BigDecimal.ZERO, new BigDecimal("1000"));
+      new BigDecimal("40"), new BigDecimal("50"), new BigDecimal("5000"), TradeCosts.NONE, new BigDecimal("1000"));
 
     assertThat(trade.sale().getShares()).isEqualByComparingTo("-50");
     assertThat(trade.sale().getRealizedProfit()).isEqualByComparingTo("-3000");
@@ -251,7 +257,7 @@ class YearEndHarvestTest {
   @DisplayName("종목 하나는 수수료율이 없어도 연말 정리하고, 기본 환율 날이면 판 거래 · 다시 산 거래에 연말 정리 날을 남긴다")
   void singleMarksDefaultFxDate() {
     YearEndHarvest.Trade trade = YearEndHarvest.single(DECEMBER, List.of(buy(null, "100", "10000000")),
-      new BigDecimal("160"), new BigDecimal("100"), new BigDecimal("10000"), null, new BigDecimal("1000"), true);
+      new BigDecimal("160"), new BigDecimal("100"), new BigDecimal("10000"), TradeCosts.NONE, new BigDecimal("1000"), true);
 
     assertThat(trade.sale().getShares()).isEqualByComparingTo("-41.66666666");
     assertThat(trade.sale().getFee()).isEqualByComparingTo("0");
@@ -266,7 +272,7 @@ class YearEndHarvestTest {
   @DisplayName("종목 하나에 팔 것이 없으면 거래가 없다")
   void singleWithoutSale() {
     assertThat(YearEndHarvest.single(DECEMBER, List.of(buy(null, "100", "10000000")), new BigDecimal("90"),
-      new BigDecimal("100"), new BigDecimal("10000"), BigDecimal.ZERO, new BigDecimal("1000"), false)).isNull();
+      new BigDecimal("100"), new BigDecimal("10000"), TradeCosts.NONE, new BigDecimal("1000"), false)).isNull();
   }
 
   @Test
@@ -305,5 +311,22 @@ class YearEndHarvestTest {
       assertThat(comparison.harvestTaxKrw()).isEqualByComparingTo("40");
       assertThat(comparison.sellAtEndTaxKrw()).isEqualByComparingTo("100");
     }
+  }
+
+  @Test
+  @DisplayName("슬리피지가 있으면 싸진 매도 체결가로 공제를 채울 주식 수를 셈하고, 판 돈으로 비싸진 매수 체결가에 다시 삼")
+  void slippage() {
+    TradeCosts costs = TradeCosts.of(null, new BigDecimal("0.01"));
+
+    // 100주 × 158.4달러 - 원가 1만 달러 = 이익 5,840달러, 공제 2,500달러
+    List<YearEndHarvest.Sale> sales = plan(List.of(buy("AAA", "100", "10000000")), Map.of("AAA", "160"), costs);
+    assertThat(sales).containsExactly(new YearEndHarvest.Sale("AAA", new BigDecimal("42.80821917"), true));
+
+    YearEndHarvest.Trade trade = YearEndHarvest.trade(DECEMBER, new YearEndHarvest.Sale("", new BigDecimal("40"), true),
+      new BigDecimal("160"), new BigDecimal("100"), new BigDecimal("10000"), costs, new BigDecimal("1000"));
+    assertThat(trade.sale().getPrice()).isEqualByComparingTo("158.4");
+    assertThat(trade.sale().getProceeds()).isEqualByComparingTo("6336");
+    assertThat(trade.rebuy().getPrice()).isEqualByComparingTo("161.6");
+    assertThat(trade.rebuy().getShares()).isEqualByComparingTo("39.20792079");
   }
 }

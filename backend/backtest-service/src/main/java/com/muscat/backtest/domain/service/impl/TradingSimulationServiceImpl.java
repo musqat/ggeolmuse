@@ -195,7 +195,7 @@ public class TradingSimulationServiceImpl implements TradingSimulationService {
     try {
       return PurchaseDayReturns.of(candles, purchaseFx(context, calculation, fxRates),
         new PurchaseDayReturns.Inputs(request.getInvestmentAmount(), request.getSharesPerPurchase(),
-          request.getTradingFeeRate(),
+          request.tradeCosts(),
           Boolean.TRUE.equals(request.getReinvestDividends()), request.getDividendTaxRate(), context.dividendHistory(),
           exDatePrices(context), calculation.currentPriceUsd(), calculation.currentFxRate(), context.valuationDate()));
     } catch (RuntimeException e) {
