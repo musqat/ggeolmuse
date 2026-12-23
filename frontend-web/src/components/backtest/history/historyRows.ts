@@ -72,6 +72,7 @@ const SETTING_LABELS: Record<string, string> = {
   dividendTaxRate: '배당세율',
   reinvestDividends: '배당 재투자',
   tradingFeeRate: '수수료율',
+  slippageRate: '슬리피지율',
   periodEnd: '기간 끝',
   purchaseFxRate: '매수 환율',
   currentFxRate: '평가 환율',
@@ -84,7 +85,7 @@ const show = (value: unknown) =>
 const AMOUNT_KEYS = new Set(['investmentAmount', 'amountPerPurchase', 'totalInvestment', 'totalInvestmentLimit', 'totalAmount']);
 const RATE_KEYS = new Set([
   'dropPercentage', 'takeProfitRate', 'stopLossRate', 'trailingStopRate', 'trailingSellRate', 'upperRate', 'lowerRate',
-  'dividendTaxRate', 'tradingFeeRate',
+  'dividendTaxRate', 'tradingFeeRate', 'slippageRate',
 ]);
 
 // 칸 값의 화면 표기(체결 시점은 이름, 금액은 원, 비율은 백분율, 그 밖은 그대로)

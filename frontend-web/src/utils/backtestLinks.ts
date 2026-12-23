@@ -1,4 +1,4 @@
-import type { HoldingResponse, PortfolioBacktestRequest } from '../services/api';
+import type { BacktestHistoryMode, HoldingResponse, PortfolioBacktestRequest } from '../services/api';
 import { settingsFromRequest } from '../components/backtest/history/requestSettings';
 import { toLocalDateString, parseLocalDate, subtractMonths } from './dateUtils';
 
@@ -39,6 +39,15 @@ export const holdingsPortfolioRequest = (holdings: HoldingResponse[], today: str
   };
 };
 
+// 새로 만든 요청을 화면 설정으로(세부 설정은 화면 기본값)
+const newSettings = (type: BacktestHistoryMode, request: object) => {
+  const settings = settingsFromRequest(type, JSON.stringify(request));
+  return settings && { ...settings, options: undefined };
+};
+
+// 보유 구성 요청의 포트폴리오 설정
+export const holdingsBacktestSettings = (request: PortfolioBacktestRequest) => newSettings('PORTFOLIO', request);
+
 // 차트에서 고른 종목을 1년 전에 1천만 원어치 샀다면(단순 매수 설정)
 export const chartBacktestSettings = (symbol: string, today: string) =>
-  settingsFromRequest('SIMPLE', JSON.stringify({ symbol, startDate: subtractMonths(today, 12), endDate: today, investmentAmount: TOTAL_KRW }));
+  newSettings('SIMPLE', { symbol, startDate: subtractMonths(today, 12), endDate: today, investmentAmount: TOTAL_KRW });

@@ -82,18 +82,19 @@ describe('fetchStartQuote', () => {
 describe('estimateRoundCost', () => {
   const quote = { date: '2023-01-03', close: 125, fxRate: 1270, defaultFx: false }
 
-  it('종가 × 주식 수 × (1 + 수수료)를 그 날짜 환율로 원화로 바꿔 반올림한다', () => {
-    expect(estimateRoundCost(quote, 2, 0.25)).toBe(318294)
+  it('종가 × (1 + 슬리피지) × 주식 수 × (1 + 수수료)를 그 날짜 환율로 원화로 바꿔 반올림한다', () => {
+    expect(estimateRoundCost(quote, 2, { feePercent: 0.25, slippagePercent: 0 })).toBe(318294)
+    expect(estimateRoundCost(quote, 2, { feePercent: 0.25, slippagePercent: 0.1 })).toBe(318612)
   })
 
   it('환율을 주면 그 환율로 바꾼다', () => {
-    expect(estimateRoundCost(quote, 2, 0, 1300)).toBe(325000)
+    expect(estimateRoundCost(quote, 2, { feePercent: 0, slippagePercent: 0 }, 1300)).toBe(325000)
   })
 })
 
 describe('useRoundCost', () => {
   const options: BacktestOptions = {
-    periodEnd: 'HOLD', reinvestDividends: false, tradingFeeRate: '0', dividendTax: false, capitalGainsTax: false, fxMode: 'auto',
+    periodEnd: 'HOLD', reinvestDividends: false, tradingFeeRate: '0', slippageRate: '0', dividendTax: false, capitalGainsTax: false, fxMode: 'auto',
     manualPurchaseFxRate: '1300', manualCurrentFxRate: '1350', taxSale: 'NONE', yearEndHarvest: false,
   }
   const wrapper = ({ children }: { children: ReactNode }) =>
@@ -112,10 +113,10 @@ describe('useRoundCost', () => {
     expect(getOHLCData).not.toHaveBeenCalled()
   })
 
-  it('주식 수 단위면 시작일 종가 × 주식 수 × (1 + 수수료)를 그 날짜 환율로 추정', async () => {
-    const { result } = renderHook(() => useRoundCost(input({ options: { ...options, tradingFeeRate: '0.25' } })), { wrapper })
+  it('주식 수 단위면 시작일 종가 × (1 + 슬리피지) × 주식 수 × (1 + 수수료)를 그 날짜 환율로 추정', async () => {
+    const { result } = renderHook(() => useRoundCost(input({ options: { ...options, tradingFeeRate: '0.25', slippageRate: '0.1' } })), { wrapper })
 
-    await waitFor(() => expect(result.current).toEqual({ perRound: 318294, defaultFx: false }))
+    await waitFor(() => expect(result.current).toEqual({ perRound: 318612, defaultFx: false }))
     expect(getOHLCData).toHaveBeenCalledWith('AAPL', '2023-01-01', '2023-01-15')
   })
 

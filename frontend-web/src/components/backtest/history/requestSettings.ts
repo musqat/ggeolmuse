@@ -24,7 +24,7 @@ const percent = (rate: unknown): string => {
 // 기간(직접 고른 시작일 · 종료일)
 const periodOf = (start: unknown, end: unknown) => ({ start: text(start), end: text(end), agoCount: '1', agoUnit: 'YEAR', agoOn: false });
 
-// 세부 설정(배당 재투자 · 수수료 · 세금 · 환율)
+// 세부 설정(배당 재투자 · 수수료 · 슬리피지 · 세금 · 환율)
 const optionsOf = (req: Fields) => {
   const purchase = num(req.purchaseFxRate);
   const current = num(req.currentFxRate);
@@ -32,6 +32,7 @@ const optionsOf = (req: Fields) => {
     periodEnd: req.periodEnd === 'SELL_AT_END' ? 'SELL_AT_END' : 'HOLD',
     reinvestDividends: req.reinvestDividends === true,
     tradingFeeRate: percent(req.tradingFeeRate) || '0',
+    slippageRate: percent(req.slippageRate) || '0',
     dividendTax: num(req.dividendTaxRate) !== 0,
     capitalGainsTax: req.capitalGainsTax !== false,
     taxSale: typeof req.taxSale === 'string' ? req.taxSale : 'NONE',

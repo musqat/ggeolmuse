@@ -60,9 +60,13 @@ export const fetchStartQuote = async (symbol: string, startDate: string): Promis
   return { date: first.date, close: closeOf(first), fxRate: rate ?? DEFAULT_FX_RATE, defaultFx: rate === undefined };
 };
 
-// 회당 추정 금액(원): 종가 × 주식 수 × (1 + 수수료 %) × 환율
-export const estimateRoundCost = (quote: StartQuote, shares: number, feePercent: number, fxRate = quote.fxRate) =>
-  Math.round(quote.close * shares * (1 + feePercent / 100) * fxRate);
+// 회당 추정 금액(원): 종가 × (1 + 슬리피지 %) × 주식 수 × (1 + 수수료 %) × 환율
+export const estimateRoundCost = (
+  quote: StartQuote,
+  shares: number,
+  costs: { feePercent: number; slippagePercent: number },
+  fxRate = quote.fxRate,
+) => Math.round(quote.close * (1 + costs.slippagePercent / 100) * shares * (1 + costs.feePercent / 100) * fxRate);
 
 interface RoundCostInput extends AmountUnitValues {
   symbol: string;
@@ -93,8 +97,12 @@ export const useRoundCost = ({ symbol, startDate, unit, shares, amount, options 
   if (!quote || count === undefined) return { defaultFx: false };
   const manualFx = parseFloat(options.manualPurchaseFxRate);
   const manual = options.fxMode === 'manual' && manualFx > 0;
+  const costs = {
+    feePercent: parseFloat(options.tradingFeeRate) || 0,
+    slippagePercent: parseFloat(options.slippageRate) || 0,
+  };
   return {
-    perRound: estimateRoundCost(quote, count, parseFloat(options.tradingFeeRate) || 0, manual ? manualFx : quote.fxRate),
+    perRound: estimateRoundCost(quote, count, costs, manual ? manualFx : quote.fxRate),
     defaultFx: quote.defaultFx && !manual,
   };
 };

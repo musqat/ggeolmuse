@@ -63,7 +63,7 @@ describe('settingDiff', () => {
   })
 
   it('체결 시점은 화면 이름으로, 금액은 원 단위로, 비율은 백분율로 보인다', () => {
-    const left = JSON.stringify({ executionTiming: 'NEXT_DAY_OPEN', investmentAmount: 1000000, takeProfitRate: 0.2, tradingFeeRate: 0.001 })
+    const left = JSON.stringify({ executionTiming: 'NEXT_DAY_OPEN', investmentAmount: 1000000, takeProfitRate: 0.2, tradingFeeRate: 0.001, slippageRate: 0.002 })
     const right = JSON.stringify({ executionTiming: 'SAME_DAY_CLOSE', investmentAmount: 3000000, takeProfitRate: 0.15 })
 
     expect(settingDiff(left, right)).toEqual([
@@ -71,6 +71,7 @@ describe('settingDiff', () => {
       { key: 'investmentAmount', label: '원금', left: '₩1,000,000', right: '₩3,000,000' },
       { key: 'takeProfitRate', label: '익절', left: '20%', right: '15%' },
       { key: 'tradingFeeRate', label: '수수료율', left: '0.1%', right: '-' },
+      { key: 'slippageRate', label: '슬리피지율', left: '0.2%', right: '-' },
     ])
   })
 

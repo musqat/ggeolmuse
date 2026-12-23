@@ -60,15 +60,17 @@ test('세부 설정 · 주식 수로 돌린 설정을 설정 초기화 뒤 되�
   await expect(page.getByText(/^≈ .+\(시작일 값( · 기본 환율)? 기준\)$/), '주식 수 추정 금액이 안 나온다').toBeVisible();
   await page.getByRole('button', { name: /세부 설정/ }).click();
   await button(page, '배당세 15%').click();
-  await page.getByRole('textbox', { name: '수수료(퍼센트)' }).fill('0.25');
+  await page.getByRole('textbox', { name: '수수료(퍼센트)' }).fill('0.3');
+  await page.getByRole('textbox', { name: '슬리피지(퍼센트)' }).fill('0.2');
   await expect(summary(page)).toContainText('시작일에 2주 매수');
-  await expect(summary(page)).toContainText('배당세 끔 · 수수료 0.25%');
+  await expect(summary(page)).toContainText('배당세 끔 · 수수료 0.3% · 슬리피지 0.2%');
 
   const response = await runUntilAllowed(page, '/trading-simulation/simulation');
   expect(response.status(), `단순 매수가 실패했다: ${await response.text()}`).toBe(200);
   const sent = response.request().postDataJSON();
   expect(sent).toMatchObject({ symbol, purchaseDate: start, saleDate: end, sharesPerPurchase: 2, dividendTaxRate: 0 });
-  expect(sent.tradingFeeRate).toBeCloseTo(0.0025);
+  expect(sent.tradingFeeRate).toBeCloseTo(0.003);
+  expect(sent.slippageRate).toBeCloseTo(0.002);
   expect(sent).not.toHaveProperty('investmentAmount');
   await expect(page.getByTestId('backtest-return-rate')).toHaveText(/^[+-]?\d+\.\d{2}%$/, { timeout: 60_000 });
 
@@ -77,12 +79,14 @@ test('세부 설정 · 주식 수로 돌린 설정을 설정 초기화 뒤 되�
   await expect(page.getByText('설정을 처음으로 돌림')).toBeVisible();
   await expect(radio(page, '금액')).toHaveAttribute('aria-checked', 'true');
   await expect(button(page, '배당세 15%')).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.getByRole('textbox', { name: '수수료(퍼센트)' })).toHaveValue('0');
+  await expect(page.getByRole('textbox', { name: '수수료(퍼센트)' })).toHaveValue('0.25');
+  await expect(page.getByRole('textbox', { name: '슬리피지(퍼센트)' })).toHaveValue('0.1');
   await button(page, '되돌리기').click();
   await expect(radio(page, '주식 수')).toHaveAttribute('aria-checked', 'true');
   await expect(page.getByRole('textbox', { name: '주식 수(주)' })).toHaveValue('2');
   await expect(button(page, '배당세 15%')).toHaveAttribute('aria-pressed', 'false');
-  await expect(page.getByRole('textbox', { name: '수수료(퍼센트)' })).toHaveValue('0.25');
+  await expect(page.getByRole('textbox', { name: '수수료(퍼센트)' })).toHaveValue('0.3');
+  await expect(page.getByRole('textbox', { name: '슬리피지(퍼센트)' })).toHaveValue('0.2');
 
   // 다시 연 화면에서 직전 설정으로 실행한 설정 되살리기
   await page.reload();
@@ -92,7 +96,7 @@ test('세부 설정 · 주식 수로 돌린 설정을 설정 초기화 뒤 되�
   await expect(page.getByRole('combobox', { name: '종목', exact: true })).toHaveValue(symbol);
   await expect(page.getByRole('textbox', { name: '주식 수(주)' })).toHaveValue('2');
   await expect(summary(page)).toContainText(`${start.replace(/-/g, '.')} → ${end.replace(/-/g, '.')}`);
-  await expect(summary(page)).toContainText('배당세 끔 · 수수료 0.25%');
+  await expect(summary(page)).toContainText('배당세 끔 · 수수료 0.3% · 슬리피지 0.2%');
 });
 
 test('전략 비교 칩마다 고친 설정이 요청 · 결과로 가고 설정 초기화를 되돌리면 칩이 돌아온다', async ({ page }) => {

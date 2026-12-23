@@ -314,17 +314,26 @@ export const feeIssue = (fee: string): FieldMessage | null => {
   return value >= 100 ? error('100 아래') : null;
 };
 
+// 비면 0
+export const slippageIssue = (slippage: string): FieldMessage | null => {
+  if (!slippage.trim()) return null;
+  const value = parseFloat(slippage);
+  if (isNaN(value)) return error('숫자로');
+  return value > 1 ? error('1 이하') : null;
+};
+
 // 비면 매수일 · 끝 날짜 시장 환율
 export const fxRateIssue = (rate: string): FieldMessage | null =>
   rate.trim() && !(parseFloat(rate) > 0) ? error('0 보다 크게') : null;
 
 // 세부 설정 칸 오류(직접 입력 환율은 직접 입력일 때만)
 export const detailIssues = (
-  options: Pick<BacktestOptions, 'tradingFeeRate' | 'fxMode' | 'manualPurchaseFxRate' | 'manualCurrentFxRate'>,
+  options: Pick<BacktestOptions, 'tradingFeeRate' | 'slippageRate' | 'fxMode' | 'manualPurchaseFxRate' | 'manualCurrentFxRate'>,
 ) => {
   const manual = options.fxMode === 'manual';
   return {
     fee: feeIssue(options.tradingFeeRate),
+    slippage: slippageIssue(options.slippageRate),
     buyFx: manual ? fxRateIssue(options.manualPurchaseFxRate) : null,
     endFx: manual ? fxRateIssue(options.manualCurrentFxRate) : null,
   };

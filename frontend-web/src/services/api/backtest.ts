@@ -12,6 +12,7 @@ export type TaxSale = 'NONE' | 'SELL';
 type BacktestCommonRequest = {
   reinvestDividends?: boolean;          // 배당 재투자 여부
   tradingFeeRate?: number;              // 거래 수수료율 (0.001 = 0.1%)
+  slippageRate?: number;                // 슬리피지율 (0.001 = 0.1%, 비우면 0)
   dividendTaxRate?: number;             // 배당 소득세율
   capitalGainsTax?: boolean;            // 양도세 계산과 다음 해 5월 납부 여부 (비우면 끔)
   periodEnd?: PeriodEnd;                // 비우면 끝까지 보유
@@ -19,7 +20,7 @@ type BacktestCommonRequest = {
   currentFxRate?: number;               // 수동 환율 - 현재
 };
 
-// 양도세를 켰을 때 연말 정리(결제가 같은 해 안에 끝나는 마지막 거래일에 공제를 채우거나 손실로 상계하도록 팔고 같은 값에 다시 삼)
+// 양도세를 켰을 때 연말 정리(결제가 같은 해 안에 끝나는 마지막 거래일에 공제를 채우거나 손실로 상계하도록 팔고 그날 종가에 다시 삼)
 export type YearEndHarvestRequest = {
   yearEndHarvest?: boolean;             // 비우면 끔
 };
@@ -123,7 +124,7 @@ export type DailyValue = {
   drawdownKrw?: number | null;
 };
 
-// 거래일 하나에 샀다면 평가일까지 총 수익률(%, 결과와 같은 수수료 · 배당 · 환율 기준)
+// 거래일 하나에 샀다면 평가일까지 총 수익률(%, 결과와 같은 수수료 · 슬리피지 · 배당 · 환율 기준)
 export type PurchaseDayReturn = {
   date: string;
   returnPercent: number | null;

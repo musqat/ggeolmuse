@@ -13,9 +13,10 @@ import { TaxSaleField } from './TaxSaleField';
 import { taxSaleSummary, type TaxSaleControl } from '../shared/taxSale';
 import { LEAD, PILL, UNIT, VALUE_ROW } from './styles';
 
-// 세부 설정 칸 오류(수수료 · 직접 입력 환율)
+// 세부 설정 칸 오류(수수료 · 슬리피지 · 직접 입력 환율)
 export interface DetailMessages {
   fee?: FieldMessage | null;
+  slippage?: FieldMessage | null;
   buyFx?: FieldMessage | null;
   endFx?: FieldMessage | null;
 }
@@ -46,9 +47,9 @@ const FX_OPTIONS = [
 ];
 const LOCKED_NOTE = '익절 · 손절 · 고점 대비 하락 매도 · 부분 익절이 있으면 배당은 현금으로';
 const HARVEST_NOTE =
-  '결제가 그해 안에 끝나는 마지막 거래일(T+1, 2024-05-28 전은 T+2, 2017-09-05 전은 T+3)에 250만원 공제를 채우거나 손실로 상계하도록 팔고 같은 값에 다시 삼';
+  '결제가 그해 안에 끝나는 마지막 거래일(T+1, 2024-05-28 전은 T+2, 2017-09-05 전은 T+3)에 250만원 공제를 채우거나 손실로 상계하도록 팔고 그날 종가에 다시 삼';
 
-// 접는 세부 설정: 기간 끝 · 세금(연말 정리 · 현금이 모자라면) · 배당 · 수수료 · 환율(접힌 줄에 기본값도 값으로, 바꾼 것은 진하게)
+// 접는 세부 설정: 기간 끝 · 세금(연말 정리 · 현금이 모자라면) · 배당 · 수수료 · 슬리피지 · 환율(접힌 줄에 기본값도 값으로, 바꾼 것은 진하게)
 export const DetailSettings = ({
   options,
   open,
@@ -66,10 +67,12 @@ export const DetailSettings = ({
   const dividendLabelId = useId();
   const dividendNoteId = useId();
   const fxLabelId = useId();
+  const slippageNoteId = useId();
   const fee = useMessageLink(messages.fee);
+  const slippage = useMessageLink(messages.slippage);
   const fxMessage = messages.buyFx ?? messages.endFx;
   const fx = useMessageLink(fxMessage);
-  const hasError = [messages.fee, messages.buyFx, messages.endFx].some(isError);
+  const hasError = [messages.fee, messages.slippage, messages.buyFx, messages.endFx].some(isError);
   const dividendNote = reinvestLocked ? (reinvestNote ?? LOCKED_NOTE) : reinvestNote;
   const manual = options.fxMode === 'manual';
 
@@ -193,6 +196,25 @@ export const DetailSettings = ({
                 />
                 <span className={UNIT}>%</span>
               </div>
+            </SettingField>
+
+            <SettingField label="슬리피지" message={messages.slippage} messageId={slippage.messageId}>
+              <div className={VALUE_ROW}>
+                <input
+                  className="input-inline"
+                  inputMode="decimal"
+                  placeholder="0"
+                  aria-label="슬리피지(퍼센트)"
+                  aria-invalid={slippage.invalid || undefined}
+                  aria-describedby={[slippage.describedBy, slippageNoteId].filter(Boolean).join(' ')}
+                  value={options.slippageRate}
+                  onChange={(e) => options.setSlippageRate(oneDecimal(e.target.value))}
+                />
+                <span className={UNIT}>%</span>
+              </div>
+              <p id={slippageNoteId} className="mt-0.5 text-xs text-tx-2">
+                살 때 시장가보다 비싸게, 팔 때 싸게 체결되는 비율
+              </p>
             </SettingField>
 
             <SettingField label="환율" labelId={fxLabelId} message={fxMessage} messageId={fx.messageId}>

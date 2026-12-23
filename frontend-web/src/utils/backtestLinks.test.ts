@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { chartBacktestSettings, holdingsPortfolioRequest, weightsSumTo100 } from './backtestLinks'
+import { chartBacktestSettings, holdingsBacktestSettings, holdingsPortfolioRequest, weightsSumTo100 } from './backtestLinks'
 
 const holding = (symbol: string, currentValue: number, totalInvestedAmount = currentValue) =>
   ({ holdingId: symbol, accountId: '3', symbol, totalQuantity: 1, avgPurchasePrice: 1, totalInvestedAmount, createdAt: '', currentValue })
@@ -45,5 +45,12 @@ describe('chartBacktestSettings', () => {
     const settings = chartBacktestSettings('NVDA', '2026-12-14')
 
     expect(settings).toMatchObject({ mode: 'simple', symbol: 'NVDA', period: { start: '2025-12-14', end: '2026-12-14' } })
+  })
+
+  it('차트 · 보유 구성에서 넘어온 설정은 세부 설정을 비워 화면 기본값을 쓴다', () => {
+    const request = holdingsPortfolioRequest([holding('AAPL', 100)], '2026-12-14')!
+
+    expect(chartBacktestSettings('NVDA', '2026-12-14')?.options).toBeUndefined()
+    expect(holdingsBacktestSettings(request)).toMatchObject({ mode: 'portfolio', options: undefined })
   })
 })
