@@ -169,7 +169,7 @@ services:
   tradeService:
     replicaCount: 2
     image:
-      tag: "3.5.3"
+      tag: "3.5.4"
     env:
       TZ: "Asia/Seoul"
     probes:
