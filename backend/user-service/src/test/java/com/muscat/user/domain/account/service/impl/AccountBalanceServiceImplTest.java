@@ -27,8 +27,8 @@ import com.muscat.user.domain.account.dto.response.ExchangeCalculationResult;
 import com.muscat.user.domain.account.dto.response.OrderBalanceDto;
 import com.muscat.user.domain.account.entity.Account;
 import com.muscat.user.domain.account.port.MarketDataPort;
+import com.muscat.user.domain.account.repository.AccountHistoryRepository;
 import com.muscat.user.domain.account.repository.AccountRepository;
-import com.muscat.user.domain.account.service.AccountHistoryService;
 import com.muscat.user.domain.account.service.support.AccountCalculator;
 import com.muscat.user.domain.account.service.support.AccountLogger;
 import com.muscat.user.domain.account.service.support.IdempotencyGuard;
@@ -61,7 +61,7 @@ class AccountBalanceServiceImplTest {
   private AccountRepository accountRepository;
 
   @Mock
-  private AccountHistoryService accountHistoryService;
+  private AccountHistoryRepository accountHistoryRepository;
 
   @Mock
   private AccountCalculator accountCalculator;
@@ -139,8 +139,7 @@ class AccountBalanceServiceImplTest {
       assertThat(testAccount.getBalanceKrw())
         .isEqualByComparingTo(initialBalance.add(depositAmount));
 
-      verify(accountHistoryService).createDepositHistory(
-        eq(accountId), eq(depositAmount), eq("KRW"), anyString(), anyString());
+      verify(accountHistoryRepository).save(any());
       verify(accountLogger).logKrwDeposit(eq(accountId), eq(depositAmount), anyString());
     }
 
@@ -247,8 +246,7 @@ class AccountBalanceServiceImplTest {
       assertThat(testAccount.getTotalExchangedKrw()).isEqualByComparingTo(krwAmount);
       assertThat(testAccount.getTotalExchangedUsd()).isEqualByComparingTo(expectedUsd);
 
-      verify(accountHistoryService).createExchangeHistory(
-        eq(accountId), eq("KRW"), eq("USD"), any(), any(), any(), anyString(), anyString());
+      verify(accountHistoryRepository).save(any());
     }
 
     @Test
@@ -445,8 +443,7 @@ class AccountBalanceServiceImplTest {
       assertThat(testAccount.getBalanceUsd()).isLessThan(new BigDecimal("1000.00"));
       assertThat(testAccount.getBalanceKrw()).isGreaterThan(BigDecimal.ZERO);
 
-      verify(accountHistoryService).createExchangeHistory(
-        eq(accountId), eq("USD"), eq("KRW"), any(), any(), any(), anyString(), anyString());
+      verify(accountHistoryRepository).save(any());
     }
 
     @Test
@@ -569,7 +566,7 @@ class AccountBalanceServiceImplTest {
 
       verify(accountLogger).logInsufficientBalance(accountId, "KRW", amount, new BigDecimal("1000000"));
       assertThat(testAccount.getBalanceKrw()).isEqualByComparingTo("1000000");
-      verifyNoInteractions(accountHistoryService);
+      verifyNoInteractions(accountHistoryRepository);
     }
 
     @Test
@@ -583,7 +580,7 @@ class AccountBalanceServiceImplTest {
         .isInstanceOf(BusinessException.class);
 
       verify(accountLogger).logInsufficientBalance(accountId, "USD", amount, BigDecimal.ZERO);
-      verifyNoInteractions(accountHistoryService);
+      verifyNoInteractions(accountHistoryRepository);
     }
 
     @Test

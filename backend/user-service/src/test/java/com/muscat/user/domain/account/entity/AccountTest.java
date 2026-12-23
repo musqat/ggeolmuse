@@ -129,7 +129,7 @@ class AccountTest {
     Account account = exchanged("1000.00", "1300000", "0", "1300");
 
     account.executeExchangeKrwToUsd(new BigDecimal("13000"), new BigDecimal("10.00"),
-      new BigDecimal("131300"), new BigDecimal("13000"));
+      new BigDecimal("131300"));
 
     assertThat(account.getTotalExchangedKrw()).isEqualByComparingTo("13000");
     assertThat(account.getTotalExchangedUsd()).isEqualByComparingTo("10.00");

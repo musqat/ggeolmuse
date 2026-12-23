@@ -1,16 +1,14 @@
 package com.muscat.user.domain.account.service.impl;
 
-import static com.muscat.user.common.enums.type.CurrencyType.USD;
-
 import com.muscat.commonlib.util.Amounts;
 import com.muscat.messaging.event.DividendPayoutEvent;
 import com.muscat.messaging.event.TradeCompletedEvent;
 import com.muscat.user.common.enums.response.AccountResponse;
-import com.muscat.user.common.enums.type.LedgerSource;
 import com.muscat.user.common.enums.type.TransactionType;
 import com.muscat.user.common.exception.AccountException;
 import com.muscat.user.domain.account.entity.Account;
 import com.muscat.user.domain.account.entity.AccountHistory;
+import com.muscat.user.domain.account.entity.BalanceChange;
 import com.muscat.user.domain.account.entity.DividendSettlement;
 import com.muscat.user.domain.account.repository.AccountHistoryRepository;
 import com.muscat.user.domain.account.repository.AccountRepository;
@@ -81,8 +79,8 @@ public class AccountLedgerServiceImpl implements AccountLedgerService {
 
     log.debug("잔액 변경 계산: tradeType={}, balanceChange={}", event.getTradeType(), balanceChange);
 
-    requireUsdBalanceType(type);
-    changeUsdBalance(validateAccountAccess(accountId, userId), balanceChange, type, description, false,
+    Account account = validateAccountAccess(accountId, userId);
+    record(account, account.adjustUsdBalance(validateUsdAmount(balanceChange)), type, description,
       String.valueOf(event.getTradeId()));
     log.info("거래 이벤트 처리 완료: tradeId={}, userId={}, accountId={}, balanceChange={}",
       event.getTradeId(), userId, accountId, balanceChange);
@@ -109,9 +107,9 @@ public class AccountLedgerServiceImpl implements AccountLedgerService {
       event.getSymbol(), event.getExDate(), event.getDividendPerShare(), event.getQuantity());
 
     if (delta.signum() > 0) {
-      changeUsdBalance(account, delta, TransactionType.DIVIDEND, "배당금 수령: " + basis, false, null);
+      record(account, account.adjustUsdBalance(delta), TransactionType.DIVIDEND, "배당금 수령: " + basis, null);
     } else if (delta.signum() < 0) {
-      changeUsdBalance(account, delta, TransactionType.DIVIDEND_REVERSAL, "배당 반환: " + basis, true, null);
+      record(account, account.applyDividendAdjustment(delta), TransactionType.DIVIDEND_REVERSAL, "배당 반환: " + basis, null);
     }
 
     if (settlement.isPresent()) {
@@ -130,7 +128,8 @@ public class AccountLedgerServiceImpl implements AccountLedgerService {
   public void updateUsdBalance(Long accountId, Long userId, BigDecimal usdAmount,
                                TransactionType type, String description) {
     requireUsdBalanceType(type);
-    changeUsdBalance(validateAccountAccess(accountId, userId), usdAmount, type, description, false, null);
+    Account account = validateAccountAccess(accountId, userId);
+    record(account, account.adjustUsdBalance(validateUsdAmount(usdAmount)), type, description, null);
   }
 
   @Override
@@ -139,45 +138,13 @@ public class AccountLedgerServiceImpl implements AccountLedgerService {
     return dividendSettlementRepository.findAll(PageRequest.of(page, size, Sort.by("accountId", "symbol", "exDate")));
   }
 
-  // 잠금으로 읽은 계좌의 USD 잔액 변경 · 내역(출처 번호는 체결 ID, 없으면 null)
-  private void changeUsdBalance(Account account, BigDecimal usdAmount,
-                                TransactionType type, String description, boolean allowNegative, String sourceId) {
-    BigDecimal validatedAmount = validateUsdAmount(usdAmount);
-
-    // 검증 + 상태 변경
-    if (allowNegative) {
-      account.applyDividendAdjustment(validatedAmount);
-    } else {
-      account.adjustUsdBalance(validatedAmount);
-    }
-    BigDecimal newBalance = account.getBalanceUsd();
-
-    // 인프라 처리 (Service 책임)
-    createTradeHistory(account, validatedAmount, newBalance, type, description, sourceId);
+  // 바뀐 달러 잔액의 내역 저장(출처 번호는 체결 ID, 없으면 null)
+  private void record(Account account, BalanceChange change, TransactionType type, String description, String sourceId) {
+    accountHistoryRepository.save(
+      AccountHistory.usdChange(account, change, type, description, sourceId, LedgerReferences.next(type)));
 
     log.info("USD 잔고 업데이트 완료: accountId={}, 변경금액={}, 변경후잔고={}",
-      account.getId(), validatedAmount, newBalance);
-  }
-
-  // 매매 · 배당 내역 생성(달러 변화는 부호 그대로, 체결은 체결 ID 를 출처 번호로)
-  private void createTradeHistory(Account account, BigDecimal usdAmount, BigDecimal newBalance,
-                                  TransactionType transactionType, String description, String sourceId) {
-    String referenceId = LedgerReferences.next(transactionType);
-
-    AccountHistory history = AccountHistory.builder()
-      .account(account)
-      .transactionType(transactionType)
-      .amount(usdAmount.abs())
-      .currency(USD.name())
-      .balanceAfter(newBalance)
-      .referenceId(referenceId)
-      .description(description)
-      .deltaUsd(usdAmount)
-      .sourceType(isTrade(transactionType) ? LedgerSource.TRADE : LedgerSource.DIVIDEND)
-      .sourceId(sourceId)
-      .build();
-
-    accountHistoryRepository.save(history);
+      account.getId(), change.deltaUsd(), account.getBalanceUsd());
   }
 
   // 잠금으로 읽은 계좌(남의 계좌면 거절)
@@ -210,15 +177,10 @@ public class AccountLedgerServiceImpl implements AccountLedgerService {
     return Amounts.roundUsd(usdAmount);
   }
 
-  // USD 잔액을 바로 바꾸는 매매 · 배당의 잔액 변경 이벤트 종류
   // 매매 · 배당 종류만 USD 잔액을 바꿈
   private static void requireUsdBalanceType(TransactionType type) {
     if (type == TransactionType.DEPOSIT || type == TransactionType.EXCHANGE) {
       throw new AccountException(AccountResponse.INVALID_TRANSACTION_TYPE);
     }
-  }
-
-  private static boolean isTrade(TransactionType type) {
-    return type == TransactionType.TRADE_BUY || type == TransactionType.TRADE_SELL;
   }
 }
