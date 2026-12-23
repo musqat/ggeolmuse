@@ -15,11 +15,11 @@ import com.muscat.user.config.AppProperties;
 import com.muscat.user.domain.account.entity.Account;
 import com.muscat.user.domain.account.entity.AccountHistory;
 import com.muscat.user.domain.account.entity.DividendSettlement;
+import com.muscat.user.domain.account.entity.ExchangeDirection;
 import com.muscat.user.domain.account.port.MarketDataPort;
 import com.muscat.user.domain.account.repository.AccountHistoryRepository;
 import com.muscat.user.domain.account.repository.AccountRepository;
 import com.muscat.user.domain.account.repository.DividendSettlementRepository;
-import com.muscat.user.domain.account.service.support.AccountCalculator;
 import com.muscat.user.domain.account.service.support.AccountLogger;
 import com.muscat.user.domain.account.service.support.IdempotencyGuard;
 import com.muscat.user.domain.user.entity.User;
@@ -60,7 +60,7 @@ class LedgerRowTest {
     .avgExchangeRate(new BigDecimal("1300.000000")).build();
 
   private final AccountBalanceServiceImpl balanceService = new AccountBalanceServiceImpl(accountRepository,
-    historyRepository, new AccountCalculator(), new AccountLogger(),
+    historyRepository, new AccountLogger(),
     mock(MarketDataPort.class), new TransactionTemplate(mock(PlatformTransactionManager.class)),
     mock(IdempotencyGuard.class), new AppProperties());
   private final AccountLedgerServiceImpl ledgerService = new AccountLedgerServiceImpl(accountRepository, historyRepository,
@@ -97,7 +97,8 @@ class LedgerRowTest {
   @Test
   @DisplayName("원화 → 달러 환전은 낸 원화가 빠지고 받은 달러가 더해지며 평균 환율이 다시 계산된다")
   void krwToUsd() {
-    balanceService.exchangeKrwToUsd(ACCOUNT_ID, USER_ID, new BigDecimal("14000000"), new BigDecimal("1399.99999999"), null);
+    balanceService.exchange(ACCOUNT_ID, USER_ID, ExchangeDirection.KRW_TO_USD,
+      new BigDecimal("14000000"), new BigDecimal("1399.99999999"), null);
 
     assertThat(savedRow()).isEqualTo("EXCHANGE 10000.00 USD 뒤 11000.00 'KRW → USD 환전 (환율: 1400.000000)' KRW→USD "
       + "환율 1400.000000 낸 돈 14000000 변화 -14000000원 10000.00달러 EXCHANGE/null");
@@ -113,7 +114,8 @@ class LedgerRowTest {
   @Test
   @DisplayName("달러 → 원화 환전은 낸 달러가 빠지고 받은 원화가 더해지며 누계가 남은 비율만큼 준다")
   void usdToKrw() {
-    balanceService.exchangeUsdToKrw(ACCOUNT_ID, USER_ID, new BigDecimal("333.33"), new BigDecimal("1350.5"), null);
+    balanceService.exchange(ACCOUNT_ID, USER_ID, ExchangeDirection.USD_TO_KRW,
+      new BigDecimal("333.33"), new BigDecimal("1350.5"), null);
 
     assertThat(savedRow()).isEqualTo("EXCHANGE 450162 KRW 뒤 20450162 'USD → KRW 환전 (환율: 1350.500000)' USD→KRW "
       + "환율 1350.500000 낸 돈 333.33 변화 450162원 -333.33달러 EXCHANGE/null");

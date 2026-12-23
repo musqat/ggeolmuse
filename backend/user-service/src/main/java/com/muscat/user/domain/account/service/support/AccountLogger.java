@@ -1,7 +1,9 @@
 package com.muscat.user.domain.account.service.support;
 
-import com.muscat.user.domain.account.dto.response.ExchangeCalculationResult;
+import com.muscat.commonlib.util.Amounts;
 import com.muscat.user.domain.account.entity.Account;
+import com.muscat.user.domain.account.entity.AccountHistory;
+import com.muscat.user.domain.account.entity.ExchangeDirection;
 import java.math.BigDecimal;
 import lombok.extern.slf4j.Slf4j;
 import org.jspecify.annotations.Nullable;
@@ -24,7 +26,6 @@ public class AccountLogger {
 
   // 거래 상태 상수
   private static final String SUCCESS = "SUCCESS";
-  private static final String FAILED = "FAILED";
   private static final String STARTED = "STARTED";
   private static final String REJECTED = "REJECTED";
   private static final String WARNING = "WARNING";
@@ -44,23 +45,24 @@ public class AccountLogger {
   }
 
   // 환전 시작 로그
-  public void logExchangeStart(Long accountId, String fromCurrency, String toCurrency,
-                               BigDecimal amount, BigDecimal exchangeRate) {
-    String txType = fromCurrency + "_TO_" + toCurrency;
+  public void logExchangeStart(Long accountId, ExchangeDirection direction, BigDecimal amount, BigDecimal exchangeRate) {
     // MDC 는 남긴 뒤 바로 지움(시작에서 남겨 두면 환전이 중간에 실패할 때 다음 요청 로그에 묻음)
-    executeWithMDC(txType, accountId, STARTED, null,
+    executeWithMDC(direction.name(), accountId, STARTED, null,
       () -> USER_TX_LOG.info("환전 시작: 계좌={}, {} {}→{}, 환율={}",
-        accountId, amount, fromCurrency, toCurrency, exchangeRate));
+        accountId, amount, direction.getFrom(), direction.getTo(), exchangeRate));
   }
 
   // 환전 완료 로그
-  public void logExchangeComplete(Long accountId, ExchangeCalculationResult result,
-                                  Account account, String referenceId) {
-    String txType = result.getFromCurrency() + "_TO_" + result.getToCurrency();
+  public void logExchangeComplete(ExchangeDirection direction, AccountHistory row) {
+    Account account = row.getAccount();
+    Long accountId = account.getId();
 
-    executeWithMDC(txType, accountId, SUCCESS, referenceId, () -> {
-      USER_TX_LOG.info("환전 완료 - 계좌: {}, {}, 참조ID: {}",
-        accountId, result.getDetailedSummary(), referenceId);
+    executeWithMDC(direction.name(), accountId, SUCCESS, row.getReferenceId(), () -> {
+      USER_TX_LOG.info("환전 완료 - 계좌: {}, 환전: {} {} → {} {} | 환율: {} | 수수료: 0원 KRW (0.000%), 참조ID: {}",
+        accountId,
+        Amounts.formatAmount(row.getOriginalAmount(), row.getFromCurrency()), row.getFromCurrency(),
+        Amounts.formatAmount(row.getAmount(), row.getToCurrency()), row.getToCurrency(),
+        row.getExchangeRate(), row.getReferenceId());
 
       USER_TX_LOG.info("환전 후 잔액 - 계좌: {}, KRW: {}원, USD: ${}",
         accountId, account.getBalanceKrw(), account.getBalanceUsd());
@@ -70,16 +72,6 @@ public class AccountLogger {
           accountId, account.getAvgExchangeRate(), account.getTotalExchangedKrw());
       }
     });
-  }
-
-  // 환전 실패 로그
-  public void logExchangeFailure(Long accountId, String fromCurrency, String toCurrency,
-                                 BigDecimal amount, String errorMessage, Exception e) {
-    String txType = fromCurrency + "_TO_" + toCurrency;
-
-    executeWithMDC(txType, accountId, FAILED, null,
-      () -> USER_TX_LOG.error("환전 실패 - 계좌: {}, {} {}→{}, 원인: {}",
-        accountId, amount, fromCurrency, toCurrency, errorMessage, e));
   }
 
   // 잔액 부족 로그

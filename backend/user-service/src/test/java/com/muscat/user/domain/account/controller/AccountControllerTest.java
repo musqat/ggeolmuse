@@ -24,6 +24,7 @@ import com.muscat.user.config.security.SecurityConfig;
 import com.muscat.user.domain.account.dto.response.BalanceResponseDto;
 import com.muscat.user.domain.account.dto.response.ExchangeRateRangeDto;
 import com.muscat.user.domain.account.entity.Account;
+import com.muscat.user.domain.account.entity.ExchangeDirection;
 import com.muscat.user.domain.account.service.AccountBalanceService;
 import com.muscat.user.domain.account.service.AccountService;
 import java.math.BigDecimal;
@@ -175,8 +176,8 @@ class AccountControllerTest {
       .andExpect(status().isOk());
 
     verify(accountBalanceService).depositKrw(ACCOUNT_ID, USER_ID, new BigDecimal("1000000"), new IdempotencyKey(key));
-    verify(accountBalanceService).exchangeKrwToUsd(ACCOUNT_ID, USER_ID, new BigDecimal("100"), new BigDecimal("1300"),
-      new IdempotencyKey(key));
+    verify(accountBalanceService).exchange(ACCOUNT_ID, USER_ID, ExchangeDirection.KRW_TO_USD,
+      new BigDecimal("100"), new BigDecimal("1300"), new IdempotencyKey(key));
   }
 
   @Test
@@ -192,7 +193,7 @@ class AccountControllerTest {
       .andExpect(status().isBadRequest());
 
     verify(accountBalanceService, never()).depositKrw(anyLong(), anyLong(), any(), any());
-    verify(accountBalanceService, never()).exchangeKrwToUsd(anyLong(), anyLong(), any(), any(), any());
+    verify(accountBalanceService, never()).exchange(anyLong(), anyLong(), any(), any(), any(), any());
   }
 
   @Test
@@ -203,8 +204,10 @@ class AccountControllerTest {
     mockMvc.perform(json(post(BASE + "/" + ACCOUNT_ID + "/exchange"), exchangeBody("USD", "KRW")))
       .andExpect(status().isOk());
 
-    verify(accountBalanceService).exchangeKrwToUsd(ACCOUNT_ID, USER_ID, new BigDecimal("100"), new BigDecimal("1300"), null);
-    verify(accountBalanceService).exchangeUsdToKrw(ACCOUNT_ID, USER_ID, new BigDecimal("100"), new BigDecimal("1300"), null);
+    verify(accountBalanceService).exchange(ACCOUNT_ID, USER_ID, ExchangeDirection.KRW_TO_USD,
+      new BigDecimal("100"), new BigDecimal("1300"), null);
+    verify(accountBalanceService).exchange(ACCOUNT_ID, USER_ID, ExchangeDirection.USD_TO_KRW,
+      new BigDecimal("100"), new BigDecimal("1300"), null);
   }
 
   @Test
@@ -213,8 +216,8 @@ class AccountControllerTest {
     mockMvc.perform(json(post(BASE + "/" + ACCOUNT_ID + "/exchange"), exchangeBody("KRW", "KRW")))
       .andExpect(status().isBadRequest());
 
-    verify(accountBalanceService, never()).exchangeKrwToUsd(anyLong(), anyLong(), any(), any(), any());
-    verify(accountBalanceService, never()).exchangeUsdToKrw(anyLong(), anyLong(), any(), any(), any());
+    verify(accountBalanceService, never()).exchange(anyLong(), anyLong(), any(), any(), any(), any());
+    verify(accountBalanceService, never()).exchange(anyLong(), anyLong(), any(), any(), any(), any());
   }
 
   @Test

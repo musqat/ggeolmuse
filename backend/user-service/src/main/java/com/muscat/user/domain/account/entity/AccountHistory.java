@@ -121,23 +121,23 @@ public class AccountHistory {
       .build();
   }
 
-  // 환전 한 줄(줄어든 통화가 낸 돈, 늘어난 통화가 받은 돈)
-  public static AccountHistory exchange(Account account, BalanceChange change, BigDecimal exchangeRate, String referenceId) {
-    boolean paidKrw = change.deltaKrw().signum() < 0;
-    CurrencyType from = paidKrw ? CurrencyType.KRW : CurrencyType.USD;
-    CurrencyType to = paidKrw ? CurrencyType.USD : CurrencyType.KRW;
+  // 환전 한 줄(금액은 받은 통화, 원래 금액은 낸 통화)
+  public static AccountHistory exchange(Account account, ExchangeDirection direction, BalanceChange change,
+                                        BigDecimal exchangeRate, String referenceId) {
+    CurrencyType from = direction.getFrom();
+    CurrencyType to = direction.getTo();
     return AccountHistory.builder()
       .account(account)
       .transactionType(TransactionType.EXCHANGE)
-      .amount(paidKrw ? change.deltaUsd() : change.deltaKrw())
+      .amount(change.of(to))
       .currency(to.name())
-      .balanceAfter(paidKrw ? account.getBalanceUsd() : account.getBalanceKrw())
+      .balanceAfter(account.balanceOf(to))
       .description(String.format("%s → %s 환전 (환율: %s)", from, to, exchangeRate))
       .referenceId(referenceId)
       .fromCurrency(from.name())
       .toCurrency(to.name())
       .exchangeRate(exchangeRate)
-      .originalAmount((paidKrw ? change.deltaKrw() : change.deltaUsd()).negate())
+      .originalAmount(change.of(from).negate())
       .deltaKrw(change.deltaKrw())
       .deltaUsd(change.deltaUsd())
       .sourceType(LedgerSource.EXCHANGE)

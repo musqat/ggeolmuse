@@ -7,7 +7,6 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.given;
-import static org.mockito.Mockito.doNothing;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
@@ -23,13 +22,12 @@ import com.muscat.user.common.enums.response.AccountResponse;
 import com.muscat.user.common.exception.AccountException;
 import com.muscat.user.config.AppProperties;
 import com.muscat.user.domain.account.dto.response.BalanceResponseDto;
-import com.muscat.user.domain.account.dto.response.ExchangeCalculationResult;
 import com.muscat.user.domain.account.dto.response.OrderBalanceDto;
 import com.muscat.user.domain.account.entity.Account;
+import com.muscat.user.domain.account.entity.ExchangeDirection;
 import com.muscat.user.domain.account.port.MarketDataPort;
 import com.muscat.user.domain.account.repository.AccountHistoryRepository;
 import com.muscat.user.domain.account.repository.AccountRepository;
-import com.muscat.user.domain.account.service.support.AccountCalculator;
 import com.muscat.user.domain.account.service.support.AccountLogger;
 import com.muscat.user.domain.account.service.support.IdempotencyGuard;
 import com.muscat.user.domain.user.entity.User;
@@ -62,9 +60,6 @@ class AccountBalanceServiceImplTest {
 
   @Mock
   private AccountHistoryRepository accountHistoryRepository;
-
-  @Mock
-  private AccountCalculator accountCalculator;
 
   @Mock
   private AccountLogger accountLogger;
@@ -133,7 +128,7 @@ class AccountBalanceServiceImplTest {
         .willReturn(Optional.of(testAccount));
 
       // when
-      accountBalanceService.depositKrw(accountId, userId, depositAmount);
+      accountBalanceService.depositKrw(accountId, userId, depositAmount, null);
 
       // then
       assertThat(testAccount.getBalanceKrw())
@@ -154,7 +149,7 @@ class AccountBalanceServiceImplTest {
 
       // when & then
       assertThatThrownBy(() ->
-        accountBalanceService.depositKrw(accountId, userId, depositAmount)
+        accountBalanceService.depositKrw(accountId, userId, depositAmount, null)
       ).isInstanceOf(AccountException.class)
         .hasMessage(AccountResponse.ACCOUNT_NOT_FOUND.getMessage());
     }
@@ -213,38 +208,19 @@ class AccountBalanceServiceImplTest {
       // given
       BigDecimal krwAmount = new BigDecimal("1000000");
       BigDecimal exchangeRate = new BigDecimal("1300.00"); // 소수점 2자리
-      BigDecimal expectedUsd = krwAmount.divide(exchangeRate, 2, java.math.RoundingMode.HALF_UP);
-
-      ExchangeCalculationResult calculation = new ExchangeCalculationResult(
-        krwAmount,              // requestAmount
-        exchangeRate,           // exchangeRate
-        "KRW",                  // fromCurrency
-        "USD",                  // toCurrency
-        expectedUsd,            // beforeCommissionAmount
-        BigDecimal.ZERO,        // commissionAmount
-        expectedUsd             // finalAmount
-      );
 
       given(accountRepository.findByIdAndUserIdWithLock(accountId, userId))
         .willReturn(Optional.of(testAccount));
-      doNothing().when(accountCalculator).validateExchangeRequest(testAccount, krwAmount, "KRW");
-      // any()를 사용하여 반올림된 exchangeRate도 매칭
-      given(accountCalculator.calculateExchangeWithCommission(
-        eq(testAccount), eq(krwAmount), eq("KRW"), eq("USD"), any(BigDecimal.class)))
-        .willReturn(calculation);
-      given(accountCalculator.calculateNewAverageRate(eq(testAccount), eq(krwAmount),
-        any(BigDecimal.class)))
-        .willReturn(exchangeRate);
 
       // when
-      accountBalanceService.exchangeKrwToUsd(accountId, userId, krwAmount, exchangeRate);
+      accountBalanceService.exchange(accountId, userId, ExchangeDirection.KRW_TO_USD, krwAmount, exchangeRate, null);
 
       // then
-      assertThat(testAccount.getBalanceKrw()).isLessThan(new BigDecimal("1000000"));
-      assertThat(testAccount.getBalanceUsd()).isGreaterThan(BigDecimal.ZERO);
-      assertThat(testAccount.getAvgExchangeRate()).isEqualByComparingTo(exchangeRate);
-      assertThat(testAccount.getTotalExchangedKrw()).isEqualByComparingTo(krwAmount);
-      assertThat(testAccount.getTotalExchangedUsd()).isEqualByComparingTo(expectedUsd);
+      assertThat(testAccount.getBalanceKrw()).isEqualByComparingTo("0");
+      assertThat(testAccount.getBalanceUsd()).isEqualByComparingTo("769.23");
+      assertThat(testAccount.getAvgExchangeRate()).isEqualByComparingTo("1300.0013");
+      assertThat(testAccount.getTotalExchangedKrw()).isEqualByComparingTo("1000000");
+      assertThat(testAccount.getTotalExchangedUsd()).isEqualByComparingTo("769.23");
 
       verify(accountHistoryRepository).save(any());
     }
@@ -258,14 +234,12 @@ class AccountBalanceServiceImplTest {
 
       given(accountRepository.findByIdAndUserIdWithLock(accountId, userId))
         .willReturn(Optional.of(testAccount));
-      doThrow(new AccountException(AccountResponse.INSUFFICIENT_BALANCE))
-        .when(accountCalculator).validateExchangeRequest(testAccount, krwAmount, "KRW");
 
       // when & then
       assertThatThrownBy(() ->
-        accountBalanceService.exchangeKrwToUsd(accountId, userId, krwAmount, exchangeRate)
-      ).isInstanceOf(AccountException.class)
-        .hasMessage(AccountResponse.INSUFFICIENT_BALANCE.getMessage());
+        accountBalanceService.exchange(accountId, userId, ExchangeDirection.KRW_TO_USD, krwAmount, exchangeRate, null)
+      ).isInstanceOf(BusinessException.class)
+        .hasMessage(CommonResponse.INSUFFICIENT_BALANCE.getMessage());
     }
   }
 
@@ -361,14 +335,17 @@ class AccountBalanceServiceImplTest {
     @DisplayName("범위 밖이거나 비면 계좌를 보기 전에 환율 오류로 거절한다")
     void outOfRange_RejectedBeforeAccountLookup() {
       for (String rate : new String[]{"1", "999.99", "1633.01"}) {
-        assertThatThrownBy(() -> accountBalanceService.exchangeKrwToUsd(accountId, userId, new BigDecimal("10000"), new BigDecimal(rate)))
+        assertThatThrownBy(() -> accountBalanceService.exchange(accountId, userId, ExchangeDirection.KRW_TO_USD,
+          new BigDecimal("10000"), new BigDecimal(rate), null))
           .isInstanceOf(AccountException.class)
           .extracting("code").isEqualTo(AccountResponse.INVALID_EXCHANGE_RATE);
-        assertThatThrownBy(() -> accountBalanceService.exchangeUsdToKrw(accountId, userId, new BigDecimal("10"), new BigDecimal(rate)))
+        assertThatThrownBy(() -> accountBalanceService.exchange(accountId, userId, ExchangeDirection.USD_TO_KRW,
+          new BigDecimal("10"), new BigDecimal(rate), null))
           .isInstanceOf(AccountException.class)
           .extracting("code").isEqualTo(AccountResponse.INVALID_EXCHANGE_RATE);
       }
-      assertThatThrownBy(() -> accountBalanceService.exchangeKrwToUsd(accountId, userId, new BigDecimal("10000"), null))
+      assertThatThrownBy(() -> accountBalanceService.exchange(accountId, userId, ExchangeDirection.KRW_TO_USD,
+        new BigDecimal("10000"), null, null))
         .isInstanceOf(AccountException.class);
       verify(accountRepository, never()).findByIdAndUserIdWithLock(any(), any());
     }
@@ -379,9 +356,11 @@ class AccountBalanceServiceImplTest {
       given(accountRepository.findByIdAndUserIdWithLock(accountId, userId)).willReturn(Optional.empty());
 
       for (String rate : new String[]{"1000", "1633", "1600"}) {
-        assertThatThrownBy(() -> accountBalanceService.exchangeKrwToUsd(accountId, userId, new BigDecimal("10000"), new BigDecimal(rate)))
+        assertThatThrownBy(() -> accountBalanceService.exchange(accountId, userId, ExchangeDirection.KRW_TO_USD,
+          new BigDecimal("10000"), new BigDecimal(rate), null))
           .hasMessage(AccountResponse.ACCOUNT_NOT_FOUND.getMessage());
-        assertThatThrownBy(() -> accountBalanceService.exchangeUsdToKrw(accountId, userId, new BigDecimal("10"), new BigDecimal(rate)))
+        assertThatThrownBy(() -> accountBalanceService.exchange(accountId, userId, ExchangeDirection.USD_TO_KRW,
+          new BigDecimal("10"), new BigDecimal(rate), null))
           .hasMessage(AccountResponse.ACCOUNT_NOT_FOUND.getMessage());
       }
     }
@@ -399,9 +378,11 @@ class AccountBalanceServiceImplTest {
       given(marketDataPort.getFxRateRange()).willReturn(null);
       given(accountRepository.findByIdAndUserIdWithLock(accountId, userId)).willReturn(Optional.empty());
 
-      assertThatThrownBy(() -> accountBalanceService.exchangeKrwToUsd(accountId, userId, new BigDecimal("10000"), new BigDecimal("999.99")))
+      assertThatThrownBy(() -> accountBalanceService.exchange(accountId, userId, ExchangeDirection.KRW_TO_USD,
+        new BigDecimal("10000"), new BigDecimal("999.99"), null))
         .extracting("code").isEqualTo(AccountResponse.INVALID_EXCHANGE_RATE);
-      assertThatThrownBy(() -> accountBalanceService.exchangeKrwToUsd(accountId, userId, new BigDecimal("10000"), new BigDecimal("1650")))
+      assertThatThrownBy(() -> accountBalanceService.exchange(accountId, userId, ExchangeDirection.KRW_TO_USD,
+        new BigDecimal("10000"), new BigDecimal("1650"), null))
         .hasMessage(AccountResponse.ACCOUNT_NOT_FOUND.getMessage());
     }
   }
@@ -417,31 +398,16 @@ class AccountBalanceServiceImplTest {
       ReflectionTestUtils.setField(testAccount, "balanceUsd", new BigDecimal("1000.00"));
       BigDecimal usdAmount = new BigDecimal("500.00");
       BigDecimal exchangeRate = new BigDecimal("1300.00");
-      BigDecimal expectedKrw = usdAmount.multiply(exchangeRate);
-
-      ExchangeCalculationResult calculation = new ExchangeCalculationResult(
-        usdAmount,              // requestAmount
-        exchangeRate,           // exchangeRate
-        "USD",                  // fromCurrency
-        "KRW",                  // toCurrency
-        expectedKrw,            // beforeCommissionAmount
-        BigDecimal.ZERO,        // commissionAmount
-        expectedKrw             // finalAmount
-      );
 
       given(accountRepository.findByIdAndUserIdWithLock(accountId, userId))
         .willReturn(Optional.of(testAccount));
-      doNothing().when(accountCalculator).validateExchangeRequest(testAccount, usdAmount, "USD");
-      given(accountCalculator.calculateExchangeWithCommission(
-        eq(testAccount), eq(usdAmount), eq("USD"), eq("KRW"), any(BigDecimal.class)))
-        .willReturn(calculation);
 
       // when
-      accountBalanceService.exchangeUsdToKrw(accountId, userId, usdAmount, exchangeRate);
+      accountBalanceService.exchange(accountId, userId, ExchangeDirection.USD_TO_KRW, usdAmount, exchangeRate, null);
 
       // then
-      assertThat(testAccount.getBalanceUsd()).isLessThan(new BigDecimal("1000.00"));
-      assertThat(testAccount.getBalanceKrw()).isGreaterThan(BigDecimal.ZERO);
+      assertThat(testAccount.getBalanceUsd()).isEqualByComparingTo("500.00");
+      assertThat(testAccount.getBalanceKrw()).isEqualByComparingTo("1650000");
 
       verify(accountHistoryRepository).save(any());
     }
@@ -457,21 +423,11 @@ class AccountBalanceServiceImplTest {
       BigDecimal usdAmount = new BigDecimal("1000.00"); // 전액 환전
       BigDecimal exchangeRate = new BigDecimal("1300.00");
 
-      ExchangeCalculationResult calculation = new ExchangeCalculationResult(
-        usdAmount, exchangeRate, "USD", "KRW",
-        usdAmount.multiply(exchangeRate), BigDecimal.ZERO,
-        usdAmount.multiply(exchangeRate)
-      );
-
       given(accountRepository.findByIdAndUserIdWithLock(accountId, userId))
         .willReturn(Optional.of(testAccount));
-      doNothing().when(accountCalculator).validateExchangeRequest(testAccount, usdAmount, "USD");
-      given(accountCalculator.calculateExchangeWithCommission(
-        eq(testAccount), eq(usdAmount), eq("USD"), eq("KRW"), any(BigDecimal.class)))
-        .willReturn(calculation);
 
       // when
-      accountBalanceService.exchangeUsdToKrw(accountId, userId, usdAmount, exchangeRate);
+      accountBalanceService.exchange(accountId, userId, ExchangeDirection.USD_TO_KRW, usdAmount, exchangeRate, null);
 
       // then
       assertThat(testAccount.getAvgExchangeRate()).isEqualByComparingTo(BigDecimal.ZERO);
@@ -545,11 +501,6 @@ class AccountBalanceServiceImplTest {
   @DisplayName("실패 · 경계 경로")
   class FailureAndBoundaryTests {
 
-    // Amounts.validateSufficientBalance 가 내는 예외
-    private BusinessException insufficient() {
-      return new BusinessException(CommonResponse.INSUFFICIENT_BALANCE);
-    }
-
     private void lockedAccount() {
       given(accountRepository.findByIdAndUserIdWithLock(accountId, userId)).willReturn(Optional.of(testAccount));
     }
@@ -559,9 +510,9 @@ class AccountBalanceServiceImplTest {
     void krwToUsd_Insufficient_LogsAndChangesNothing() {
       lockedAccount();
       BigDecimal amount = new BigDecimal("2000000");
-      doThrow(insufficient()).when(accountCalculator).validateExchangeRequest(testAccount, amount, "KRW");
 
-      assertThatThrownBy(() -> accountBalanceService.exchangeKrwToUsd(accountId, userId, amount, new BigDecimal("1300")))
+      assertThatThrownBy(() -> accountBalanceService.exchange(accountId, userId, ExchangeDirection.KRW_TO_USD,
+        amount, new BigDecimal("1300"), null))
         .isInstanceOf(BusinessException.class);
 
       verify(accountLogger).logInsufficientBalance(accountId, "KRW", amount, new BigDecimal("1000000"));
@@ -574,9 +525,9 @@ class AccountBalanceServiceImplTest {
     void usdToKrw_Insufficient_Logs() {
       lockedAccount();
       BigDecimal amount = new BigDecimal("100");
-      doThrow(insufficient()).when(accountCalculator).validateExchangeRequest(testAccount, amount, "USD");
 
-      assertThatThrownBy(() -> accountBalanceService.exchangeUsdToKrw(accountId, userId, amount, new BigDecimal("1300")))
+      assertThatThrownBy(() -> accountBalanceService.exchange(accountId, userId, ExchangeDirection.USD_TO_KRW,
+        amount, new BigDecimal("1300"), null))
         .isInstanceOf(BusinessException.class);
 
       verify(accountLogger).logInsufficientBalance(accountId, "USD", amount, BigDecimal.ZERO);
@@ -588,10 +539,9 @@ class AccountBalanceServiceImplTest {
     void otherValidationFailure_NoInsufficientLog() {
       lockedAccount();
       BigDecimal amount = new BigDecimal("100");
-      doThrow(new BusinessException(CommonResponse.INSUFFICIENT_AMOUNT))
-        .when(accountCalculator).validateExchangeRequest(testAccount, amount, "KRW");
 
-      assertThatThrownBy(() -> accountBalanceService.exchangeKrwToUsd(accountId, userId, amount, new BigDecimal("1300")))
+      assertThatThrownBy(() -> accountBalanceService.exchange(accountId, userId, ExchangeDirection.KRW_TO_USD,
+        amount, new BigDecimal("1300"), null))
         .isInstanceOf(BusinessException.class);
 
       verify(accountLogger, never()).logInsufficientBalance(any(), any(), any(), any());
@@ -600,7 +550,8 @@ class AccountBalanceServiceImplTest {
     @Test
     @DisplayName("범위 밖 환율은 계좌를 잠그기 전에 막는다")
     void rateOutOfRange_RejectedBeforeLock() {
-      assertThatThrownBy(() -> accountBalanceService.exchangeKrwToUsd(accountId, userId, new BigDecimal("10000"), BigDecimal.ONE))
+      assertThatThrownBy(() -> accountBalanceService.exchange(accountId, userId, ExchangeDirection.KRW_TO_USD,
+        new BigDecimal("10000"), BigDecimal.ONE, null))
         .isInstanceOf(AccountException.class)
         .extracting("code").isEqualTo(AccountResponse.INVALID_EXCHANGE_RATE);
 
@@ -612,8 +563,8 @@ class AccountBalanceServiceImplTest {
     void largeDeposit_Logged() {
       lockedAccount();
 
-      accountBalanceService.depositKrw(accountId, userId, new BigDecimal("10000"));
-      accountBalanceService.depositKrw(accountId, userId, new BigDecimal("60000000"));
+      accountBalanceService.depositKrw(accountId, userId, new BigDecimal("10000"), null);
+      accountBalanceService.depositKrw(accountId, userId, new BigDecimal("60000000"), null);
 
       verify(accountLogger).logLargeTransaction(eq(accountId), eq("KRW_DEPOSIT"),
         argThat(amount -> amount.compareTo(new BigDecimal("60000000")) == 0), eq("KRW"));

@@ -9,6 +9,7 @@ import com.muscat.messaging.event.DividendPayoutEvent;
 import com.muscat.messaging.event.TradeCompletedEvent;
 import com.muscat.user.domain.account.dto.request.CreateAccountRequestDto;
 import com.muscat.user.domain.account.entity.Account;
+import com.muscat.user.domain.account.entity.ExchangeDirection;
 import com.muscat.user.domain.account.port.AccountEventPort;
 import com.muscat.user.domain.account.port.MarketDataPort;
 import com.muscat.user.domain.account.repository.AccountHistoryRepository;
@@ -111,11 +112,13 @@ class AccountLedgerIT {
   @DisplayName("입금 · 환전 · 매수 · 매도 · 배당 뒤 계좌마다 시작 잔액 + 변화 합이 잔액과 같아 대조에서 어긋난 계좌가 없다")
   void everyWritePathKeepsLedger() {
     accountBalanceService.depositKrw(account.getId(), userId, new BigDecimal("300000"), null);
-    accountBalanceService.exchangeKrwToUsd(account.getId(), userId, new BigDecimal("1300000"), new BigDecimal("1300"), null);
+    accountBalanceService.exchange(account.getId(), userId, ExchangeDirection.KRW_TO_USD,
+      new BigDecimal("1300000"), new BigDecimal("1300"), null);
     accountLedgerService.processTradeEvent(trade(11L, TradeCompletedEvent.TradeType.BUY, "400.00"));
     accountLedgerService.processTradeEvent(trade(12L, TradeCompletedEvent.TradeType.SELL, "150.25"));
     accountLedgerService.applyDividendPayout(payout("3.40"));
-    accountBalanceService.exchangeUsdToKrw(account.getId(), userId, new BigDecimal("100.00"), new BigDecimal("1300"), null);
+    accountBalanceService.exchange(account.getId(), userId, ExchangeDirection.USD_TO_KRW,
+      new BigDecimal("100.00"), new BigDecimal("1300"), null);
 
     Account after = accountRepository.findById(account.getId()).orElseThrow();
     BigDecimal usdChanges = jdbcTemplate.queryForObject(
@@ -127,7 +130,8 @@ class AccountLedgerIT {
   @Test
   @DisplayName("같은 체결을 두 번 반영하면 출처 제약 위반으로 두 번째 반영이 되돌려진다")
   void sameTradeTwiceViolatesSource() {
-    accountBalanceService.exchangeKrwToUsd(account.getId(), userId, new BigDecimal("650000"), new BigDecimal("1300"), null);
+    accountBalanceService.exchange(account.getId(), userId, ExchangeDirection.KRW_TO_USD,
+      new BigDecimal("650000"), new BigDecimal("1300"), null);
     accountLedgerService.processTradeEvent(trade(21L, TradeCompletedEvent.TradeType.BUY, "100.00"));
 
     assertThatThrownBy(() -> accountLedgerService.processTradeEvent(trade(21L, TradeCompletedEvent.TradeType.BUY, "100.00")))

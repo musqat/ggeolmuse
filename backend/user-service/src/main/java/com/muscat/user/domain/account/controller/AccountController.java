@@ -1,8 +1,5 @@
 package com.muscat.user.domain.account.controller;
 
-import static com.muscat.user.common.enums.type.CurrencyType.KRW;
-import static com.muscat.user.common.enums.type.CurrencyType.USD;
-
 import com.muscat.commonlib.idempotency.IdempotencyKey;
 import com.muscat.user.common.enums.response.AccountResponse;
 import com.muscat.user.common.exception.AccountException;
@@ -15,6 +12,7 @@ import com.muscat.user.domain.account.dto.response.AccountSummaryDto;
 import com.muscat.user.domain.account.dto.response.BalanceResponseDto;
 import com.muscat.user.domain.account.dto.response.ExchangeRateRangeDto;
 import com.muscat.user.domain.account.entity.Account;
+import com.muscat.user.domain.account.entity.ExchangeDirection;
 import com.muscat.user.domain.account.service.AccountBalanceService;
 import com.muscat.user.domain.account.service.AccountService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -172,15 +170,8 @@ public class AccountController {
     IdempotencyKey key = IdempotencyKey.parse(idempotencyKey, () -> new AccountException(AccountResponse.INVALID_IDEMPOTENCY_KEY));
     Long userId = authUtil.requireUserId(jwt);
 
-    if (KRW.is(request.getFromCurrency()) && USD.is(request.getToCurrency())) {
-      accountBalanceService.exchangeKrwToUsd(accountId, userId, request.getOriginalAmount(),
-        request.getExchangeRate(), key);
-    } else if (USD.is(request.getFromCurrency()) && KRW.is(request.getToCurrency())) {
-      accountBalanceService.exchangeUsdToKrw(accountId, userId, request.getOriginalAmount(),
-        request.getExchangeRate(), key);
-    } else {
-      throw new AccountException(AccountResponse.INVALID_CURRENCY);
-    }
+    ExchangeDirection direction = ExchangeDirection.of(request.getFromCurrency(), request.getToCurrency());
+    accountBalanceService.exchange(accountId, userId, direction, request.getOriginalAmount(), request.getExchangeRate(), key);
 
     log.info("환전 요청: 사용자={}, 계좌={}, {} {} → {} (환율: {})",
       userId, accountId, request.getOriginalAmount(), request.getFromCurrency(),
