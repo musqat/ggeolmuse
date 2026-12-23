@@ -38,6 +38,14 @@ class LayerDependencyTest {
   }
 
   @Test
+  @DisplayName("domain 은 Feign 을 참조하지 않음")
+  void domainDoesNotUseFeign() {
+    noClasses().that().resideInAPackage(BASE + ".domain..")
+      .should().dependOnClassesThat().resideInAnyPackage("feign..", "org.springframework.cloud.openfeign..")
+      .check(CLASSES);
+  }
+
+  @Test
   @DisplayName("common 은 domain · infra 를 참조하지 않음(허용 목록 빼고)")
   void commonDoesNotUseDomainOrInfra() {
     noClasses().that().resideInAPackage(BASE + ".common..")

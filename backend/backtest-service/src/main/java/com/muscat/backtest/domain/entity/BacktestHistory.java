@@ -11,7 +11,6 @@ import org.hibernate.annotations.CreationTimestamp;
 @Entity
 @Table(name = "backtest_history")
 @Getter
-@Setter
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder
