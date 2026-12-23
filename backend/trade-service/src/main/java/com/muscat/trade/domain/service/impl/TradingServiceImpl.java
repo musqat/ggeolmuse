@@ -150,7 +150,7 @@ public class TradingServiceImpl implements TradingService {
       userId, request.getAccountId(), request.getSymbol(), request.getTradeDate());
 
     // 계좌 잔액(USD, 계좌가 없거나 남의 계좌면 계좌 오류)
-    AccountBalanceDto balance = tradeAccountSupport.getAccountBalance(Long.valueOf(request.getAccountId()));
+    AccountBalanceDto balance = tradeAccountSupport.getAccountBalance(Long.valueOf(request.getAccountId()), userId);
     BigDecimal availableBalance = balance.getBalanceUsd();
 
     PriceType priceType = capacityPriceType(request);
@@ -188,7 +188,7 @@ public class TradingServiceImpl implements TradingService {
 
     // 수수료율 · 슬리피지율(계좌가 없거나 남의 계좌면 계좌 오류)
     Long accountId = Long.valueOf(request.getAccountId());
-    AccountBalanceDto balance = tradeAccountSupport.getAccountBalance(accountId);
+    AccountBalanceDto balance = tradeAccountSupport.getAccountBalance(accountId, userId);
 
     // 현재 보유 주식 수량 조회
     Optional<Holdings> holdings = holdingsRepository.findByUserIdAndAccountIdAndSymbol(
@@ -245,7 +245,7 @@ public class TradingServiceImpl implements TradingService {
 
     BigDecimal marketPrice = marketDataService.tradePrice(quote, order.priceType(), order.manualPrice());
 
-    AccountBalanceDto accountBalance = tradeAccountSupport.getAccountBalance(order.accountId());
+    AccountBalanceDto accountBalance = tradeAccountSupport.getAccountBalance(order.accountId(), order.userId());
     BigDecimal tradePrice = applySlippage(order.symbol(), marketPrice, accountBalance, order.priceType(),
       order.tradeType());
     TradeAmounts amounts = calculateTradeAmounts(order, tradePrice, accountBalance);

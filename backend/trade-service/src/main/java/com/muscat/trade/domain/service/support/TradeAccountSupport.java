@@ -45,11 +45,11 @@ public class TradeAccountSupport {
       .setScale(tradeProperties.getCalculation().getPricePrecision(), RoundingMode.HALF_UP);
   }
 
-  // 계좌 잔액 조회
-  public AccountBalanceDto getAccountBalance(Long accountId) {
+  // 그 사용자의 계좌 잔액 조회
+  public AccountBalanceDto getAccountBalance(Long accountId, String userId) {
     AccountBalanceDto response;
     try {
-      response = accountPort.getAccountBalance(accountId);
+      response = accountPort.getAccountBalance(accountId, userId);
     } catch (FeignException.NotFound e) {
       // 404 는 서비스 오류가 아니라 계좌 없음(사용자 서비스는 남의 계좌도 404)
       throw new TradeException(TradeResponse.ACCOUNT_NOT_FOUND);

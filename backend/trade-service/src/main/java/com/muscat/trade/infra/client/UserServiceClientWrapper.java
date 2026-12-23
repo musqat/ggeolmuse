@@ -24,9 +24,9 @@ public class UserServiceClientWrapper implements AccountPort {
 
   @CircuitBreaker(name = "userService")
   @Retry(name = "userService", fallbackMethod = "getAccountBalanceFallback")
-  public AccountBalanceDto getAccountBalance(Long accountId) {
+  public AccountBalanceDto getAccountBalance(Long accountId, String keycloakId) {
     log.debug("Calling user-service getAccountBalance for accountId: {}", accountId);
-    return userServiceClient.getAccountBalance(accountId);
+    return userServiceClient.getAccountBalance(accountId, keycloakId);
   }
 
   @CircuitBreaker(name = "userService")
@@ -42,7 +42,7 @@ public class UserServiceClientWrapper implements AccountPort {
     return userServiceClient.getDividendSettlements(page, size);
   }
 
-  private AccountBalanceDto getAccountBalanceFallback(Long accountId, Exception ex) {
+  private AccountBalanceDto getAccountBalanceFallback(Long accountId, String keycloakId, Exception ex) {
     // 4xx 는 장애가 아님(계좌 없음 · 접근 거부를 서비스 불가로 바꾸지 않고 그대로)
     if (ex instanceof FeignException.FeignClientException clientError) {
       throw clientError;

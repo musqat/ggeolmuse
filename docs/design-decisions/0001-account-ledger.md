@@ -13,7 +13,7 @@
 
 잔액 · 환전 · 체결 정산 · 배당 정산 · 계좌 이력은 user-service, 체결 · 보유 · 수익 흐름은 trade-service 에 둔다. 매수는 사가로 끝낸다.
 
-1. trade 가 user 에 잔액을 묻는다(Feign, 서킷 브레이커 · 재시도)
+1. trade 가 user 의 내부 API 에 주문용 잔액 · 수수료율 · 슬리피지율을 묻는다(Feign, 서비스 토큰, 서킷 브레이커 · 재시도)
 2. trade 가 체결을 대기(`PENDING`)로 저장하고 커밋 뒤 `trading.trade.completed` 를 보낸다(브로커 확인까지 기다림)
 3. user 가 정산 테이블로 같은 체결을 한 번만 반영하고 `user.trade.settled` 또는 `user.trade.rejected` 를 보낸다
 4. trade 가 대기 매수를 완료하거나 취소한다
@@ -34,6 +34,9 @@
 서비스별 배포 · 스케일링과 서비스 사이 실패를 운영 경로에서 다루려고 나눴다. 계좌 조회 · 환전 · 로그인은 user 가, 주문은 trade 가 따로
 받아 주문이 몰려도 계좌 화면은 느려지지 않고 trade 가 멈춰도 잔액 · 환전 · 계좌 이력은 보인다.
 
+2026-12-22 에 쓰기 경로를 잰 결과로 다시 보고 그대로 두기로 했다. 무너진 자리는 두 서비스 사이의 호출이 아니라 trade 의 DB 커넥션
+풀이었다. 잔액 조회는 부하 내내 p95 34ms 안쪽이라 잔액을 trade 로 옮겨도 주문이 버티는 양은 거의 그대로다.
+
 ## 트레이드오프
 
 - 매수 한 건이 두 서비스 · 두 DB 에 걸쳐 정산이 끝날 때까지 대기 매수가 잠깐 보인다
@@ -49,6 +52,7 @@
 
 ## 코드
 
+- 잔액 조회 응답 계약: [balance.json](../../backend/contracts/user-internal/balance.json)
 - 잔액 조회 · 대기 저장: [TradingServiceImpl.java](../../backend/trade-service/src/main/java/com/muscat/trade/domain/service/impl/TradingServiceImpl.java)
 - 재발행: [TradeEventRetryScheduler.java](../../backend/trade-service/src/main/java/com/muscat/trade/infra/kafka/TradeEventRetryScheduler.java)
 - 완료 · 취소: [TradeSettledEventConsumer.java](../../backend/trade-service/src/main/java/com/muscat/trade/infra/kafka/TradeSettledEventConsumer.java) ·

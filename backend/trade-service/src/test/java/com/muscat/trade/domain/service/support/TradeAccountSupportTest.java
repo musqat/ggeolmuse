@@ -78,17 +78,17 @@ class TradeAccountSupportTest {
     @DisplayName("사용자 서비스가 준 잔액을 돌려준다")
     void returnsBalance() {
       AccountBalanceDto balance = AccountBalanceDto.builder().balanceUsd(new BigDecimal("12.50")).build();
-      given(accountPort.getAccountBalance(20L)).willReturn(balance);
+      given(accountPort.getAccountBalance(20L, "user-1")).willReturn(balance);
 
-      assertThat(tradeAccountSupport.getAccountBalance(20L)).isSameAs(balance);
+      assertThat(tradeAccountSupport.getAccountBalance(20L, "user-1")).isSameAs(balance);
     }
 
     @Test
     @DisplayName("응답이 비면 계좌 없음(404)이다. 서비스 오류로 바꾸지 않는다")
     void nullResponse_AccountNotFound() {
-      given(accountPort.getAccountBalance(20L)).willReturn(null);
+      given(accountPort.getAccountBalance(20L, "user-1")).willReturn(null);
 
-      assertThatThrownBy(() -> tradeAccountSupport.getAccountBalance(20L))
+      assertThatThrownBy(() -> tradeAccountSupport.getAccountBalance(20L, "user-1"))
         .isInstanceOf(TradeException.class)
         .hasMessage(TradeResponse.ACCOUNT_NOT_FOUND.getMessage());
     }
@@ -96,9 +96,9 @@ class TradeAccountSupportTest {
     @Test
     @DisplayName("호출이 실패하면 사용자 서비스 오류(502)다")
     void clientFails_UserServiceError() {
-      given(accountPort.getAccountBalance(20L)).willThrow(new RuntimeException("down"));
+      given(accountPort.getAccountBalance(20L, "user-1")).willThrow(new RuntimeException("down"));
 
-      assertThatThrownBy(() -> tradeAccountSupport.getAccountBalance(20L))
+      assertThatThrownBy(() -> tradeAccountSupport.getAccountBalance(20L, "user-1"))
         .isInstanceOf(TradeException.class)
         .hasMessage(TradeResponse.USER_SERVICE_ERROR.getMessage());
     }
@@ -107,18 +107,18 @@ class TradeAccountSupportTest {
     @DisplayName("대체 동작에서 오류 코드가 담긴 예외가 나면 다시 감싸지 않고 그 예외가 그대로 난다")
     void codedError_PassedThrough() {
       TradeException coded = new TradeException(TradeResponse.USER_SERVICE_ERROR, new RuntimeException("down"));
-      given(accountPort.getAccountBalance(20L)).willThrow(coded);
+      given(accountPort.getAccountBalance(20L, "user-1")).willThrow(coded);
 
-      assertThatThrownBy(() -> tradeAccountSupport.getAccountBalance(20L)).isSameAs(coded);
+      assertThatThrownBy(() -> tradeAccountSupport.getAccountBalance(20L, "user-1")).isSameAs(coded);
     }
 
     @Test
     @DisplayName("사용자 서비스가 404 면 서비스 오류가 아니라 계좌 없음이다(남의 계좌도 404 로 온다)")
     void notFound_AccountNotFound() {
-      given(accountPort.getAccountBalance(20L))
+      given(accountPort.getAccountBalance(20L, "user-1"))
         .willThrow(new FeignException.NotFound("Not Found", balanceRequest(), null, Map.of()));
 
-      assertThatThrownBy(() -> tradeAccountSupport.getAccountBalance(20L))
+      assertThatThrownBy(() -> tradeAccountSupport.getAccountBalance(20L, "user-1"))
         .isInstanceOf(TradeException.class)
         .hasMessage(TradeResponse.ACCOUNT_NOT_FOUND.getMessage());
     }
@@ -126,16 +126,16 @@ class TradeAccountSupportTest {
     @Test
     @DisplayName("사용자 서비스가 403 이면 계좌 접근 거부다")
     void forbidden_AccessDenied() {
-      given(accountPort.getAccountBalance(20L))
+      given(accountPort.getAccountBalance(20L, "user-1"))
         .willThrow(new FeignException.Forbidden("Forbidden", balanceRequest(), null, Map.of()));
 
-      assertThatThrownBy(() -> tradeAccountSupport.getAccountBalance(20L))
+      assertThatThrownBy(() -> tradeAccountSupport.getAccountBalance(20L, "user-1"))
         .isInstanceOf(TradeException.class)
         .hasMessage(TradeResponse.ACCOUNT_ACCESS_DENIED.getMessage());
     }
 
     private static Request balanceRequest() {
-      return Request.create(Request.HttpMethod.GET, "/api/accounts/20/balance", Map.of(), null,
+      return Request.create(Request.HttpMethod.GET, "/api/internal/accounts/20/balance", Map.of(), null,
         StandardCharsets.UTF_8, null);
     }
   }

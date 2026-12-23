@@ -152,10 +152,10 @@ class ClientWrapperRetryTest {
   @DisplayName("계좌 잔액이 5xx 로 두 번 실패해도 다시 불러 받은 값을 돌려준다")
   void accountBalance_RetriesServerError() {
     AccountBalanceDto balance = mock(AccountBalanceDto.class);
-    given(userClient.getAccountBalance(20L)).willThrow(serverError(), serverError()).willReturn(balance);
+    given(userClient.getAccountBalance(20L, "user-1")).willThrow(serverError(), serverError()).willReturn(balance);
 
-    assertThat(userWrapper.getAccountBalance(20L)).isSameAs(balance);
-    verify(userClient, times(3)).getAccountBalance(20L);
+    assertThat(userWrapper.getAccountBalance(20L, "user-1")).isSameAs(balance);
+    verify(userClient, times(3)).getAccountBalance(20L, "user-1");
   }
 
   @Test

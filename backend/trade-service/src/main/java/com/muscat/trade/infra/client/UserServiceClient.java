@@ -13,10 +13,10 @@ import org.springframework.web.bind.annotation.RequestParam;
 @FeignClient(name = "user-service", url = "http://user-service:8080")
 public interface UserServiceClient {
 
-  @GetMapping("/api/accounts/{accountId}/balance")
-  AccountBalanceDto getAccountBalance(
-    @PathVariable("accountId") Long accountId
-  );
+  // 받은 Keycloak ID 사용자의 계좌 하나의 주문용 잔액(서비스 토큰)
+  @GetMapping("/api/internal/accounts/{accountId}/balance")
+  AccountBalanceDto getAccountBalance(@PathVariable("accountId") Long accountId,
+                                      @RequestParam("keycloakId") String keycloakId);
 
   // user 관리자 경로라 관리자 토큰으로만 됨
   @GetMapping("/api/admin/users/dividend-settlements")

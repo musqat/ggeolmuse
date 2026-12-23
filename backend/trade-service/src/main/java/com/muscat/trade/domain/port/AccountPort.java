@@ -8,7 +8,8 @@ import java.util.List;
 // 계좌 잔액 · 환전 기록 · 배당 정산 조회 포트
 public interface AccountPort {
 
-  AccountBalanceDto getAccountBalance(Long accountId);
+  // 받은 Keycloak ID 사용자의 계좌 하나(남의 계좌면 404)
+  AccountBalanceDto getAccountBalance(Long accountId, String keycloakId);
 
   // 받은 Keycloak ID 사용자의 모든 계좌 환전 기록(오래된 것부터)
   List<ExchangeRecordDto> getExchangeRecords(String keycloakId);

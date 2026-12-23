@@ -112,9 +112,7 @@ class TradingServiceImplTest {
   @BeforeEach
   void setUp() {
     testAccountBalance = AccountBalanceDto.builder()
-      .accountId(String.valueOf(TEST_ACCOUNT_ID))
       .balanceUsd(new BigDecimal("10000.00"))
-      .balanceKrw(BigDecimal.ZERO)
       .commissionRate(new BigDecimal("0.001"))
       .build();
 
@@ -139,7 +137,7 @@ class TradingServiceImplTest {
       // given
       given(marketDataService.tradePrice(new TradeQuote(TEST_SYMBOL, TEST_TRADE_DATE, null), PriceType.CLOSE, null))
         .willReturn(TEST_PRICE);
-      given(tradeAccountSupport.getAccountBalance(TEST_ACCOUNT_ID))
+      given(tradeAccountSupport.getAccountBalance(TEST_ACCOUNT_ID, TEST_USER_ID))
         .willReturn(testAccountBalance);
       given(tradeAccountSupport.calculateFee(any(), any())).willReturn(new BigDecimal("1.50"));
       given(tradeRepository.save(any(Trade.class)))
@@ -168,9 +166,7 @@ class TradingServiceImplTest {
       // given
       stubTradePropertiesForHoldingsUpdate();
       testAccountBalance = AccountBalanceDto.builder()
-        .accountId(String.valueOf(TEST_ACCOUNT_ID))
         .balanceUsd(new BigDecimal("10000.00"))
-        .balanceKrw(BigDecimal.ZERO)
         .commissionRate(new BigDecimal("0.001"))
         .slippageRate(new BigDecimal("0.001"))
         .build();
@@ -179,7 +175,7 @@ class TradingServiceImplTest {
 
       given(marketDataService.tradePrice(new TradeQuote(TEST_SYMBOL, TEST_TRADE_DATE, null), PriceType.CLOSE, null))
         .willReturn(TEST_PRICE);
-      given(tradeAccountSupport.getAccountBalance(TEST_ACCOUNT_ID))
+      given(tradeAccountSupport.getAccountBalance(TEST_ACCOUNT_ID, TEST_USER_ID))
         .willReturn(testAccountBalance);
       given(tradeAccountSupport.calculateFee(any(), any())).willReturn(fee);
       given(tradeRepository.save(any(Trade.class)))
@@ -205,16 +201,14 @@ class TradingServiceImplTest {
       // given
       BigDecimal manualPrice = new BigDecimal("100.00");
       testAccountBalance = AccountBalanceDto.builder()
-        .accountId(String.valueOf(TEST_ACCOUNT_ID))
         .balanceUsd(new BigDecimal("10000.00"))
-        .balanceKrw(BigDecimal.ZERO)
         .commissionRate(new BigDecimal("0.001"))
         .slippageRate(new BigDecimal("0.001"))
         .build();
 
       given(marketDataService.tradePrice(new TradeQuote(TEST_SYMBOL, TEST_TRADE_DATE, null), PriceType.MANUAL, manualPrice))
         .willReturn(manualPrice);
-      given(tradeAccountSupport.getAccountBalance(TEST_ACCOUNT_ID))
+      given(tradeAccountSupport.getAccountBalance(TEST_ACCOUNT_ID, TEST_USER_ID))
         .willReturn(testAccountBalance);
       given(tradeAccountSupport.calculateFee(any(), any())).willReturn(new BigDecimal("1.00"));
       given(tradeRepository.save(any(Trade.class)))
@@ -235,7 +229,7 @@ class TradingServiceImplTest {
     void buyStock_ZeroAmount_Rejected() {
       given(marketDataService.tradePrice(new TradeQuote(TEST_SYMBOL, TEST_TRADE_DATE, null), PriceType.CLOSE, null))
         .willReturn(TEST_PRICE);
-      given(tradeAccountSupport.getAccountBalance(TEST_ACCOUNT_ID)).willReturn(testAccountBalance);
+      given(tradeAccountSupport.getAccountBalance(TEST_ACCOUNT_ID, TEST_USER_ID)).willReturn(testAccountBalance);
       lenient().when(tradeAccountSupport.calculateFee(any(), any())).thenReturn(BigDecimal.ZERO);
 
       // 0.000001주 × 150 달러 = 0.00015 → 0.00
@@ -253,7 +247,7 @@ class TradingServiceImplTest {
         .totalQuantity(new BigDecimal("999999995")).avgPurchasePrice(new BigDecimal("0.01")).build();
       given(marketDataService.tradePrice(new TradeQuote(TEST_SYMBOL, TEST_TRADE_DATE, null), PriceType.CLOSE, null))
         .willReturn(new BigDecimal("0.01"));
-      given(tradeAccountSupport.getAccountBalance(TEST_ACCOUNT_ID)).willReturn(testAccountBalance);
+      given(tradeAccountSupport.getAccountBalance(TEST_ACCOUNT_ID, TEST_USER_ID)).willReturn(testAccountBalance);
       lenient().when(tradeAccountSupport.calculateFee(any(), any())).thenReturn(BigDecimal.ZERO);
       given(holdingsRepository.findByUserIdAndAccountIdAndSymbol(TEST_USER_ID, TEST_ACCOUNT_ID, TEST_SYMBOL))
         .willReturn(Optional.of(held));
@@ -275,7 +269,7 @@ class TradingServiceImplTest {
 
       given(marketDataService.tradePrice(new TradeQuote(TEST_SYMBOL, TEST_TRADE_DATE, null), PriceType.CLOSE, null))
         .willReturn(TEST_PRICE);
-      given(tradeAccountSupport.getAccountBalance(TEST_ACCOUNT_ID))
+      given(tradeAccountSupport.getAccountBalance(TEST_ACCOUNT_ID, TEST_USER_ID))
         .willReturn(testAccountBalance);
       given(tradeAccountSupport.calculateFee(any(), any())).willReturn(fee);
       willThrow(new TradeException(TradeResponse.INSUFFICIENT_BALANCE))
@@ -335,7 +329,7 @@ class TradingServiceImplTest {
         .willReturn(new BigDecimal("20"));
       given(marketDataService.tradePrice(new TradeQuote(TEST_SYMBOL, TEST_TRADE_DATE, null), PriceType.CLOSE, null))
         .willReturn(TEST_PRICE);
-      given(tradeAccountSupport.getAccountBalance(TEST_ACCOUNT_ID)).willReturn(testAccountBalance);
+      given(tradeAccountSupport.getAccountBalance(TEST_ACCOUNT_ID, TEST_USER_ID)).willReturn(testAccountBalance);
       given(tradeAccountSupport.calculateFee(any(), any())).willReturn(new BigDecimal("1.50"));
       given(tradeRepository.save(any(Trade.class))).willAnswer(inv -> inv.getArgument(0));
       given(holdingsRepository.findByUserIdAndAccountIdAndSymbolWithLock(TEST_USER_ID, TEST_ACCOUNT_ID, TEST_SYMBOL))
@@ -361,7 +355,7 @@ class TradingServiceImplTest {
         .willReturn(new BigDecimal("20"), new BigDecimal("5"));
       given(marketDataService.tradePrice(new TradeQuote(TEST_SYMBOL, TEST_TRADE_DATE, null), PriceType.CLOSE, null))
         .willReturn(TEST_PRICE);
-      given(tradeAccountSupport.getAccountBalance(TEST_ACCOUNT_ID)).willReturn(testAccountBalance);
+      given(tradeAccountSupport.getAccountBalance(TEST_ACCOUNT_ID, TEST_USER_ID)).willReturn(testAccountBalance);
       given(tradeAccountSupport.calculateFee(any(), any())).willReturn(new BigDecimal("1.50"));
       given(holdingsRepository.findByUserIdAndAccountIdAndSymbolWithLock(TEST_USER_ID, TEST_ACCOUNT_ID, TEST_SYMBOL))
         .willReturn(Optional.of(holdings));
@@ -409,7 +403,7 @@ class TradingServiceImplTest {
         .willReturn(existingQuantity);
       given(marketDataService.tradePrice(new TradeQuote(TEST_SYMBOL, TEST_TRADE_DATE, null), PriceType.CLOSE, null))
         .willReturn(TEST_PRICE);
-      given(tradeAccountSupport.getAccountBalance(TEST_ACCOUNT_ID))
+      given(tradeAccountSupport.getAccountBalance(TEST_ACCOUNT_ID, TEST_USER_ID))
         .willReturn(testAccountBalance);
       given(tradeAccountSupport.calculateFee(any(), any())).willReturn(fee);
       given(holdingsRepository.findByUserIdAndAccountIdAndSymbolWithLock(
@@ -466,9 +460,7 @@ class TradingServiceImplTest {
         .totalInvestedAmount(existingQuantity.multiply(avgPrice))
         .build();
       testAccountBalance = AccountBalanceDto.builder()
-        .accountId(String.valueOf(TEST_ACCOUNT_ID))
         .balanceUsd(new BigDecimal("10000.00"))
-        .balanceKrw(BigDecimal.ZERO)
         .commissionRate(new BigDecimal("0.001"))
         .slippageRate(new BigDecimal("0.001"))
         .build();
@@ -483,7 +475,7 @@ class TradingServiceImplTest {
         .willReturn(existingQuantity);
       given(marketDataService.tradePrice(new TradeQuote(TEST_SYMBOL, TEST_TRADE_DATE, null), PriceType.CLOSE, null))
         .willReturn(TEST_PRICE);
-      given(tradeAccountSupport.getAccountBalance(TEST_ACCOUNT_ID))
+      given(tradeAccountSupport.getAccountBalance(TEST_ACCOUNT_ID, TEST_USER_ID))
         .willReturn(testAccountBalance);
       given(tradeAccountSupport.calculateFee(any(), any())).willReturn(new BigDecimal("1.50"));
       given(holdingsRepository.findByUserIdAndAccountIdAndSymbolWithLock(
@@ -531,7 +523,7 @@ class TradingServiceImplTest {
         .willReturn(existingQuantity);
       given(marketDataService.tradePrice(new TradeQuote(TEST_SYMBOL, TEST_TRADE_DATE, null), PriceType.CLOSE, null))
         .willReturn(TEST_PRICE);
-      given(tradeAccountSupport.getAccountBalance(TEST_ACCOUNT_ID))
+      given(tradeAccountSupport.getAccountBalance(TEST_ACCOUNT_ID, TEST_USER_ID))
         .willReturn(testAccountBalance);
       given(tradeAccountSupport.calculateFee(any(), any())).willReturn(fee);
       given(holdingsRepository.findByUserIdAndAccountIdAndSymbolWithLock(
@@ -691,7 +683,7 @@ class TradingServiceImplTest {
         .tradeDate(TEST_TRADE_DATE)
         .build();
 
-      given(tradeAccountSupport.getAccountBalance(TEST_ACCOUNT_ID))
+      given(tradeAccountSupport.getAccountBalance(TEST_ACCOUNT_ID, TEST_USER_ID))
         .willReturn(testAccountBalance);
       given(marketDataService.tradePrice(new TradeQuote(TEST_SYMBOL, TEST_TRADE_DATE, null), PriceType.CLOSE, null)).willReturn(TEST_PRICE);
       stubFeeRate("0.001");
@@ -715,7 +707,7 @@ class TradingServiceImplTest {
     @Test
     @DisplayName("체결가가 0 이면 나누지 않고 매수 가능 수량 0 을 준다")
     void calculateBuyingCapacity_ZeroPrice_ZeroShares() {
-      given(tradeAccountSupport.getAccountBalance(TEST_ACCOUNT_ID))
+      given(tradeAccountSupport.getAccountBalance(TEST_ACCOUNT_ID, TEST_USER_ID))
         .willReturn(balance("100.00", null));
       given(marketDataService.tradePrice(new TradeQuote(TEST_SYMBOL, TEST_TRADE_DATE, null), PriceType.CLOSE, null)).willReturn(BigDecimal.ZERO);
       stubFeeRate("0");
@@ -731,7 +723,7 @@ class TradingServiceImplTest {
     @DisplayName("슬리피지를 더한 체결가와 수수료까지 넣어 센다")
     void calculateBuyingCapacity_SlippageAndFee_CountsTradeTotal() {
       // given
-      given(tradeAccountSupport.getAccountBalance(TEST_ACCOUNT_ID))
+      given(tradeAccountSupport.getAccountBalance(TEST_ACCOUNT_ID, TEST_USER_ID))
         .willReturn(balance("90.00", "0.001"));
       given(marketDataService.tradePrice(new TradeQuote(TEST_SYMBOL, TEST_TRADE_DATE, null), PriceType.CLOSE, null)).willReturn(new BigDecimal("8.97"));
       given(tradeProperties.getCalculation()).willReturn(calculationProps);
@@ -752,7 +744,7 @@ class TradingServiceImplTest {
     @DisplayName("가격 유형을 고르면 그 가격으로 센다")
     void calculateBuyingCapacity_PriceType_UsesThatPrice() {
       // given
-      given(tradeAccountSupport.getAccountBalance(TEST_ACCOUNT_ID))
+      given(tradeAccountSupport.getAccountBalance(TEST_ACCOUNT_ID, TEST_USER_ID))
         .willReturn(balance("100.00", null));
       given(marketDataService.tradePrice(new TradeQuote(TEST_SYMBOL, TEST_TRADE_DATE, null), PriceType.HIGH, null)).willReturn(new BigDecimal("10.00"));
       stubFeeRate("0");
@@ -771,7 +763,7 @@ class TradingServiceImplTest {
     void calculateBuyingCapacity_Manual_SkipsSlippage() {
       // given
       BigDecimal manualPrice = new BigDecimal("9.00");
-      given(tradeAccountSupport.getAccountBalance(TEST_ACCOUNT_ID))
+      given(tradeAccountSupport.getAccountBalance(TEST_ACCOUNT_ID, TEST_USER_ID))
         .willReturn(balance("90.00", "0.001"));
       given(marketDataService.tradePrice(new TradeQuote(TEST_SYMBOL, TEST_TRADE_DATE, null), PriceType.MANUAL, manualPrice)).willReturn(manualPrice);
       stubFeeRate("0");
@@ -789,7 +781,7 @@ class TradingServiceImplTest {
     @DisplayName("수수료 반올림까지 체결 때와 같게 센다")
     void calculateBuyingCapacity_FeeRounding_MatchesTradeTotal() {
       // given
-      given(tradeAccountSupport.getAccountBalance(TEST_ACCOUNT_ID))
+      given(tradeAccountSupport.getAccountBalance(TEST_ACCOUNT_ID, TEST_USER_ID))
         .willReturn(balance("100.35", null));
       given(marketDataService.tradePrice(new TradeQuote(TEST_SYMBOL, TEST_TRADE_DATE, null), PriceType.CLOSE, null)).willReturn(new BigDecimal("10.01"));
       stubFeeRate("0.0025");
@@ -808,7 +800,7 @@ class TradingServiceImplTest {
     @DisplayName("잔액이 한 주 값보다 적으면 0주")
     void calculateBuyingCapacity_NotEnoughForOneShare_ReturnsZero() {
       // given
-      given(tradeAccountSupport.getAccountBalance(TEST_ACCOUNT_ID))
+      given(tradeAccountSupport.getAccountBalance(TEST_ACCOUNT_ID, TEST_USER_ID))
         .willReturn(balance("5.00", null));
       given(marketDataService.tradePrice(new TradeQuote(TEST_SYMBOL, TEST_TRADE_DATE, null), PriceType.CLOSE, null)).willReturn(new BigDecimal("8.97"));
       stubFeeRate("0.0025");
@@ -834,7 +826,6 @@ class TradingServiceImplTest {
 
     private AccountBalanceDto balance(String balanceUsd, String slippageRate) {
       return AccountBalanceDto.builder()
-        .accountId(String.valueOf(TEST_ACCOUNT_ID))
         .balanceUsd(new BigDecimal(balanceUsd))
         .commissionRate(new BigDecimal("0.0025"))
         .slippageRate(slippageRate == null ? null : new BigDecimal(slippageRate))
@@ -871,7 +862,7 @@ class TradingServiceImplTest {
       given(tradeRepository.calculateSellableQuantity(
         TEST_USER_ID, TEST_ACCOUNT_ID, TEST_SYMBOL, TEST_TRADE_DATE))
         .willReturn(sellableQuantity);
-      given(tradeAccountSupport.getAccountBalance(TEST_ACCOUNT_ID))
+      given(tradeAccountSupport.getAccountBalance(TEST_ACCOUNT_ID, TEST_USER_ID))
         .willReturn(testAccountBalance);
       given(marketDataService.tradePrice(new TradeQuote(TEST_SYMBOL, TEST_TRADE_DATE, null), PriceType.CLOSE, null)).willReturn(TEST_PRICE);
       stubFeeRate("0.001");
@@ -895,7 +886,7 @@ class TradingServiceImplTest {
     void calculateSellingCapacity_SlippageAndFee_CountsProceeds() {
       // given
       stubSellable("10");
-      given(tradeAccountSupport.getAccountBalance(TEST_ACCOUNT_ID))
+      given(tradeAccountSupport.getAccountBalance(TEST_ACCOUNT_ID, TEST_USER_ID))
         .willReturn(balance("0.00", "0.001"));
       given(marketDataService.tradePrice(new TradeQuote(TEST_SYMBOL, TEST_TRADE_DATE, null), PriceType.CLOSE, null)).willReturn(new BigDecimal("100.00"));
       given(tradeProperties.getCalculation()).willReturn(calculationProps);
@@ -916,7 +907,7 @@ class TradingServiceImplTest {
     void calculateSellingCapacity_PriceType_UsesThatPrice() {
       // given
       stubSellable("10");
-      given(tradeAccountSupport.getAccountBalance(TEST_ACCOUNT_ID))
+      given(tradeAccountSupport.getAccountBalance(TEST_ACCOUNT_ID, TEST_USER_ID))
         .willReturn(balance("0.00", null));
       given(marketDataService.tradePrice(new TradeQuote(TEST_SYMBOL, TEST_TRADE_DATE, null), PriceType.HIGH, null)).willReturn(new BigDecimal("10.00"));
       stubFeeRate("0");
@@ -936,7 +927,7 @@ class TradingServiceImplTest {
       // given
       BigDecimal manualPrice = new BigDecimal("9.00");
       stubSellable("10");
-      given(tradeAccountSupport.getAccountBalance(TEST_ACCOUNT_ID))
+      given(tradeAccountSupport.getAccountBalance(TEST_ACCOUNT_ID, TEST_USER_ID))
         .willReturn(balance("0.00", "0.001"));
       given(marketDataService.tradePrice(new TradeQuote(TEST_SYMBOL, TEST_TRADE_DATE, null), PriceType.MANUAL, manualPrice)).willReturn(manualPrice);
       stubFeeRate("0");
@@ -955,7 +946,7 @@ class TradingServiceImplTest {
     void calculateSellingCapacity_AccountNotFound_KeepsError() {
       // given
       TradeException notFound = new TradeException(TradeResponse.ACCOUNT_NOT_FOUND);
-      given(tradeAccountSupport.getAccountBalance(TEST_ACCOUNT_ID)).willThrow(notFound);
+      given(tradeAccountSupport.getAccountBalance(TEST_ACCOUNT_ID, TEST_USER_ID)).willThrow(notFound);
 
       // when & then
       assertThatThrownBy(() -> tradingService.calculateSellingCapacity(
@@ -977,7 +968,7 @@ class TradingServiceImplTest {
     void calculateBuyingCapacity_PriceUnavailable_KeepsError() {
       // given
       TradeException unavailable = new TradeException(TradeResponse.PRICE_DATA_UNAVAILABLE);
-      given(tradeAccountSupport.getAccountBalance(TEST_ACCOUNT_ID))
+      given(tradeAccountSupport.getAccountBalance(TEST_ACCOUNT_ID, TEST_USER_ID))
         .willReturn(testAccountBalance);
       given(marketDataService.tradePrice(new TradeQuote(TEST_SYMBOL, TEST_TRADE_DATE, null), PriceType.CLOSE, null)).willThrow(unavailable);
 
@@ -992,7 +983,7 @@ class TradingServiceImplTest {
       // given
       BigDecimal manualPrice = new BigDecimal("999.00");
       TradeException outOfRange = new TradeException(TradeResponse.MANUAL_PRICE_OUT_OF_RANGE);
-      given(tradeAccountSupport.getAccountBalance(TEST_ACCOUNT_ID))
+      given(tradeAccountSupport.getAccountBalance(TEST_ACCOUNT_ID, TEST_USER_ID))
         .willReturn(testAccountBalance);
       given(marketDataService.tradePrice(new TradeQuote(TEST_SYMBOL, TEST_TRADE_DATE, null), PriceType.MANUAL, manualPrice)).willThrow(outOfRange);
 
@@ -1006,7 +997,7 @@ class TradingServiceImplTest {
     void calculateBuyingCapacity_AccountNotFound_KeepsError() {
       // given
       TradeException notFound = new TradeException(TradeResponse.ACCOUNT_NOT_FOUND);
-      given(tradeAccountSupport.getAccountBalance(TEST_ACCOUNT_ID)).willThrow(notFound);
+      given(tradeAccountSupport.getAccountBalance(TEST_ACCOUNT_ID, TEST_USER_ID)).willThrow(notFound);
 
       // when & then
       assertThatThrownBy(() -> tradingService.calculateBuyingCapacity(
@@ -1019,7 +1010,7 @@ class TradingServiceImplTest {
       // given
       TradeException unavailable = new TradeException(TradeResponse.PRICE_DATA_UNAVAILABLE);
       stubSellable("10");
-      given(tradeAccountSupport.getAccountBalance(TEST_ACCOUNT_ID))
+      given(tradeAccountSupport.getAccountBalance(TEST_ACCOUNT_ID, TEST_USER_ID))
         .willReturn(testAccountBalance);
       given(marketDataService.tradePrice(new TradeQuote(TEST_SYMBOL, TEST_TRADE_DATE, null), PriceType.CLOSE, null)).willThrow(unavailable);
 
@@ -1051,7 +1042,7 @@ class TradingServiceImplTest {
     void buyStock_SaveFails_TransactionFailed() {
       given(marketDataService.tradePrice(new TradeQuote(TEST_SYMBOL, TEST_TRADE_DATE, null), PriceType.CLOSE, null))
         .willReturn(TEST_PRICE);
-      given(tradeAccountSupport.getAccountBalance(TEST_ACCOUNT_ID)).willReturn(testAccountBalance);
+      given(tradeAccountSupport.getAccountBalance(TEST_ACCOUNT_ID, TEST_USER_ID)).willReturn(testAccountBalance);
       given(tradeAccountSupport.calculateFee(any(), any())).willReturn(new BigDecimal("1.50"));
       given(tradeRepository.save(any(Trade.class))).willThrow(new IllegalStateException("db down"));
 
@@ -1073,7 +1064,7 @@ class TradingServiceImplTest {
     private void stubBuyPath() {
       given(marketDataService.tradePrice(new TradeQuote(TEST_SYMBOL, TEST_TRADE_DATE, null), PriceType.CLOSE, null))
         .willReturn(TEST_PRICE);
-      given(tradeAccountSupport.getAccountBalance(TEST_ACCOUNT_ID)).willReturn(testAccountBalance);
+      given(tradeAccountSupport.getAccountBalance(TEST_ACCOUNT_ID, TEST_USER_ID)).willReturn(testAccountBalance);
       given(tradeAccountSupport.calculateFee(any(), any())).willReturn(new BigDecimal("1.50"));
     }
 
@@ -1087,7 +1078,7 @@ class TradingServiceImplTest {
 
       assertThat(result.id()).isEqualTo(7L);
       verify(marketDataService, never()).tradePrice(any(), any(), any());
-      verify(tradeAccountSupport, never()).getAccountBalance(any());
+      verify(tradeAccountSupport, never()).getAccountBalance(any(), any());
       verify(tradeRepository, never()).save(any(Trade.class));
     }
 
@@ -1241,7 +1232,7 @@ class TradingServiceImplTest {
       given(marketDataService.quoteOn(TEST_SYMBOL, SATURDAY)).willReturn(new TradeQuote(TEST_SYMBOL, FRIDAY, null));
       given(marketDataService.tradePrice(new TradeQuote(TEST_SYMBOL, FRIDAY, null), PriceType.CLOSE, null))
         .willReturn(TEST_PRICE);
-      given(tradeAccountSupport.getAccountBalance(TEST_ACCOUNT_ID)).willReturn(testAccountBalance);
+      given(tradeAccountSupport.getAccountBalance(TEST_ACCOUNT_ID, TEST_USER_ID)).willReturn(testAccountBalance);
       given(tradeAccountSupport.calculateFee(any(), any())).willReturn(new BigDecimal("1.50"));
       given(tradeRepository.save(any(Trade.class))).willAnswer(invocation -> invocation.getArgument(0));
 
@@ -1261,7 +1252,7 @@ class TradingServiceImplTest {
         .symbol(TEST_SYMBOL)
         .tradeDate(SATURDAY)
         .build();
-      given(tradeAccountSupport.getAccountBalance(TEST_ACCOUNT_ID)).willReturn(testAccountBalance);
+      given(tradeAccountSupport.getAccountBalance(TEST_ACCOUNT_ID, TEST_USER_ID)).willReturn(testAccountBalance);
       given(marketDataService.quoteOn(TEST_SYMBOL, SATURDAY)).willReturn(new TradeQuote(TEST_SYMBOL, FRIDAY, null));
       given(marketDataService.tradePrice(new TradeQuote(TEST_SYMBOL, FRIDAY, null), PriceType.CLOSE, null))
         .willReturn(TEST_PRICE);
@@ -1284,7 +1275,7 @@ class TradingServiceImplTest {
         .isInstanceOf(TradeException.class)
         .hasFieldOrPropertyWithValue("errorCode", "FUTURE_DATE_NOT_ALLOWED");
       verify(marketDataService, never()).tradePrice(any(), any(), any());
-      verify(tradeAccountSupport, never()).getAccountBalance(any());
+      verify(tradeAccountSupport, never()).getAccountBalance(any(), any());
     }
   }
 }
