@@ -147,16 +147,14 @@ class TradingServiceIT {
   @BeforeEach
   void setUp() {
     testAccountBalance = AccountBalanceDto.builder()
-      .accountId(String.valueOf(TEST_ACCOUNT_ID))
       .balanceUsd(INITIAL_BALANCE)
-      .balanceKrw(BigDecimal.ZERO)
       .commissionRate(new BigDecimal("0.001"))
       .build();
 
     // 거래일 확정은 받은 날짜 그대로(시세 서비스는 목)
     given(marketDataService.quoteOn(any(), any())).willAnswer(invocation -> new TradeQuote(invocation.getArgument(0), invocation.getArgument(1), null));
     given(marketDataService.tradePrice(argThat(q -> q != null && TEST_SYMBOL.equals(q.symbol())), any(PriceType.class), any())).willReturn(STOCK_PRICE);
-    given(accountPort.getAccountBalance(any(Long.class)))
+    given(accountPort.getAccountBalance(TEST_ACCOUNT_ID, TEST_USER_ID))
       .willReturn(testAccountBalance);
   }
 
@@ -515,7 +513,7 @@ class TradingServiceIT {
           inTransaction.add(TransactionSynchronizationManager.isActualTransactionActive());
           return STOCK_PRICE;
         });
-      given(accountPort.getAccountBalance(any(Long.class)))
+      given(accountPort.getAccountBalance(TEST_ACCOUNT_ID, TEST_USER_ID))
         .willAnswer(invocation -> {
           inTransaction.add(TransactionSynchronizationManager.isActualTransactionActive());
           return testAccountBalance;

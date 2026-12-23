@@ -27,12 +27,12 @@ class UserServiceClientWrapperTest {
   private final UserServiceClientWrapper wrapper = new UserServiceClientWrapper(client);
 
   @Test
-  @DisplayName("정상일 때는 사용자 서비스가 준 잔액을 그대로 돌려준다")
+  @DisplayName("정상일 때는 받은 사용자 · 계좌로 사용자 서비스가 준 잔액을 그대로 돌려준다")
   void delegates() {
     AccountBalanceDto balance = AccountBalanceDto.builder().balanceUsd(new BigDecimal("12.50")).build();
-    given(client.getAccountBalance(20L)).willReturn(balance);
+    given(client.getAccountBalance(20L, "user-1")).willReturn(balance);
 
-    assertThat(wrapper.getAccountBalance(20L)).isSameAs(balance);
+    assertThat(wrapper.getAccountBalance(20L, "user-1")).isSameAs(balance);
   }
 
   @Test
@@ -40,7 +40,7 @@ class UserServiceClientWrapperTest {
   void fallback_Throws() {
     RuntimeException down = new RuntimeException("down");
 
-    assertThatThrownBy(() -> ReflectionTestUtils.invokeMethod(wrapper, "getAccountBalanceFallback", 20L, down))
+    assertThatThrownBy(() -> ReflectionTestUtils.invokeMethod(wrapper, "getAccountBalanceFallback", 20L, "user-1", down))
       .isInstanceOf(TradeException.class)
       .hasMessage(TradeResponse.USER_SERVICE_ERROR.getMessage())
       .hasCause(down);
@@ -49,11 +49,11 @@ class UserServiceClientWrapperTest {
   @Test
   @DisplayName("4xx 는 장애로 보지 않고 그 예외가 그대로 난다. 계좌 없음 · 접근 거부를 서비스 불가로 바꾸지 않는다")
   void fallback_ClientError_Rethrown() {
-    Request request = Request.create(Request.HttpMethod.GET, "/api/accounts/20/balance", Map.of(), null,
+    Request request = Request.create(Request.HttpMethod.GET, "/api/internal/accounts/20/balance", Map.of(), null,
       StandardCharsets.UTF_8, null);
     FeignException.NotFound notFound = new FeignException.NotFound("Not Found", request, null, Map.of());
 
-    assertThatThrownBy(() -> ReflectionTestUtils.invokeMethod(wrapper, "getAccountBalanceFallback", 20L, notFound))
+    assertThatThrownBy(() -> ReflectionTestUtils.invokeMethod(wrapper, "getAccountBalanceFallback", 20L, "user-1", notFound))
       .isSameAs(notFound);
   }
 
