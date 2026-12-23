@@ -1,13 +1,15 @@
 package com.muscat.backtest.domain.engine;
 
 import com.muscat.backtest.common.constants.BacktestConstants;
-import com.muscat.backtest.common.enums.type.PeriodEnd;
+import com.muscat.backtest.common.enums.response.BacktestResponse;
+import com.muscat.backtest.common.exception.BacktestException;
 import com.muscat.backtest.common.util.PriceLookup;
 import com.muscat.backtest.domain.calculation.BacktestCalculations;
 import com.muscat.backtest.domain.calculation.RoundPurchase;
 import com.muscat.backtest.domain.calculation.StrategyCalculator;
 import com.muscat.backtest.domain.calculation.TradeCosts;
 import com.muscat.backtest.domain.dto.request.SimulationRequest;
+import com.muscat.backtest.domain.model.RunOptions;
 import com.muscat.backtest.domain.model.SimulationCalculationResult;
 import com.muscat.backtest.domain.model.SimulationContext;
 import com.muscat.backtest.domain.model.StrategyTransaction;
@@ -24,9 +26,9 @@ import org.jspecify.annotations.Nullable;
 @Slf4j
 public final class SimulationCalculator {
 
-  // 산 날 원금(KRW) · 쓴 달러 · 주식 수 · 수수료(USD) · 남은 달러
-  record Purchase(BigDecimal investmentKrw, BigDecimal usdAmount, BigDecimal shares, BigDecimal fee,
-                  BigDecimal remainingCash) {}
+  // 산 날 체결가(USD) · 원금(KRW) · 쓴 달러 · 주식 수 · 수수료(USD) · 남은 달러
+  record Purchase(BigDecimal price, BigDecimal investmentKrw, BigDecimal usdAmount, BigDecimal shares,
+                  BigDecimal fee, BigDecimal remainingCash) {}
 
   private SimulationCalculator() {}
 
@@ -34,13 +36,14 @@ public final class SimulationCalculator {
   public static SimulationCalculationResult calculate(SimulationContext context, Function<LocalDate, BigDecimal> fx,
                                                       Function<LocalDate, BigDecimal> closeOn) {
     SimulationRequest request = context.request();
-    TradeCosts costs = request.tradeCosts();
-    BigDecimal purchasePriceUsd = costs.buyPrice(PriceLookup.effectiveClose(context.purchaseData()));
+    RunOptions options = context.options();
+    TradeCosts costs = options.costs();
     BigDecimal purchaseFxRate = context.purchaseFxRate().rate();
     BigDecimal currentFxRate = context.currentFxRate().rate();
     BigDecimal currentPriceUsd = context.valuationPrice();
-    Purchase purchase = purchase(request.getInvestmentAmount(), request.getSharesPerPurchase(), purchasePriceUsd,
-      purchaseFxRate, costs.feeRate());
+    Purchase purchase = purchase(request.getInvestmentAmount(), request.getSharesPerPurchase(),
+      PriceLookup.effectiveClose(context.purchaseData()), purchaseFxRate, costs);
+    BigDecimal purchasePriceUsd = purchase.price();
     log.debug("매수 계산: 원금 {}원 → {}달러, {}주 (환율 {})", purchase.investmentKrw(), purchase.usdAmount(),
       purchase.shares(), purchaseFxRate);
     BigDecimal remainingCash = purchase.remainingCash();
@@ -59,7 +62,7 @@ public final class SimulationCalculator {
     BigDecimal fxReturn = currentFxRate.subtract(purchaseFxRate);
     BigDecimal fxReturnPercent = Amounts.calculateReturnRate(purchaseFxRate, currentFxRate);
 
-    boolean reinvested = Boolean.TRUE.equals(request.getReinvestDividends());
+    boolean reinvested = options.reinvestDividends();
     SimulationDividends.Result dividends = reinvested
       ? SimulationDividends.reinvest(context, trail, purchase.shares(), remainingCash, closeOn)
       : SimulationDividends.keepAsCash(context, trail, purchase.shares(), remainingCash);
@@ -77,11 +80,11 @@ public final class SimulationCalculator {
     // 재투자를 끄면 세후 배당을 현금으로(켜면 이미 주식 수에 포함)
     BigDecimal cashDividendKrw = !reinvested && Decimals.isPositive(totalDividends)
       ? Amounts.convertUsdToKrw(
-      BacktestCalculations.afterDividendTax(totalDividends, request.getDividendTaxRate(), false), currentFxRate)
+      BacktestCalculations.afterDividendTax(totalDividends, options.dividendTaxRate(), false), currentFxRate)
       : BigDecimal.ZERO;
 
     // 기간 끝에 팔면 주식 0 · 판 돈은 남은 현금으로(환율은 평가일 환율)
-    StrategyTransaction endSale = PeriodEnd.sells(request.getPeriodEnd())
+    StrategyTransaction endSale = options.sellAtEnd()
       ? PeriodEndSale.of(shares, StrategyCalculator.holdingCost(trail.taxTransactions()), context.priceMap(),
       context.valuationDate(), currentPriceUsd, costs, currentFxRate)
       : null;
@@ -123,24 +126,27 @@ public final class SimulationCalculator {
   }
 
   // 투자 금액이면 환전한 달러로 수수료를 빼고 사고, 주식 수면 정한 주식 수 × 매수 체결가 + 수수료를 원화로
-  static Purchase purchase(BigDecimal investmentKrw, Integer shares, BigDecimal priceUsd, BigDecimal fxRate,
-                           BigDecimal feeRate) {
+  static Purchase purchase(BigDecimal investmentKrw, Integer shares, BigDecimal marketPrice, BigDecimal fxRate,
+                           TradeCosts costs) {
     if (shares != null) {
-      RoundPurchase bought = RoundPurchase.byShares(shares, priceUsd, fxRate, feeRate);
-      return new Purchase(bought.amountKrw(), bought.costUsd(), bought.shares(), bought.feeUsd(), BigDecimal.ZERO);
+      RoundPurchase bought = RoundPurchase.byShares(shares, marketPrice, fxRate, costs);
+      return new Purchase(bought.price(), bought.amountKrw(), bought.costUsd(), bought.shares(), bought.feeUsd(),
+        BigDecimal.ZERO);
     }
     BigDecimal usdAmount = Amounts.convertKrwToUsd(investmentKrw, fxRate);
-    BigDecimal boughtShares = BacktestCalculations.calculateSharesWithFee(usdAmount, priceUsd, feeRate);
-    BigDecimal fee = BacktestCalculations.calculateTradingFee(usdAmount, feeRate);
-    BigDecimal totalCost = BacktestCalculations.calculateTotalCost(boughtShares, priceUsd, fee);
-    return new Purchase(investmentKrw, usdAmount, boughtShares, fee,
+    TradeCosts.Purchase bought = costs.buyWithUsd(usdAmount, marketPrice);
+    // 수수료가 투자금 이상이거나 투자금이 너무 적음
+    if (!Decimals.isPositive(bought.shares())) {
+      throw new BacktestException(BacktestResponse.INSUFFICIENT_INVESTMENT);
+    }
+    BigDecimal totalCost = BacktestCalculations.calculateTotalCost(bought.shares(), bought.price(), bought.fee());
+    return new Purchase(bought.price(), investmentKrw, usdAmount, bought.shares(), bought.fee(),
       BacktestCalculations.calculateRemainingCash(usdAmount, totalCost));
   }
 
-  // 양도세와 연말 정리를 켜면 매수일 뒤 연말 정리 날, 아니면 null
+  // 연말 정리를 켜면 매수일 뒤 연말 정리 날, 아니면 null
   private static @Nullable NavigableSet<LocalDate> harvestDates(SimulationContext context) {
-    SimulationRequest request = context.request();
-    return YearEndHarvest.enabled(request.getCapitalGainsTax(), request.getYearEndHarvest())
+    return context.options().yearEndHarvest()
       ? YearEndHarvest.dates(context.priceMap(), context.purchaseData().date(), context.valuationDate())
       : null;
   }

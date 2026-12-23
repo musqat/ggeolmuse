@@ -27,8 +27,12 @@ class StrategyLogContextTest {
   private static final LocalDate START = LocalDate.of(2024, 1, 1);
   private static final LocalDate END = LocalDate.of(2024, 3, 31);
 
+  // 시세를 부를 때 로그 문맥의 작업 이름
+  private String operation;
+
   // 어느 시세 호출이든 실패하는 포트(컨텍스트를 넣은 뒤 try 안에서 실패)
   private final MarketDataPort market = mock(MarketDataPort.class, invocation -> {
+    operation = MDC.get(BacktestLogger.OPERATION);
     throw new IllegalStateException("market down");
   });
   private final ResponseMapper mapper = mock(ResponseMapper.class);
@@ -49,7 +53,7 @@ class StrategyLogContextTest {
   void dca() {
     DCAStrategy strategy = new DCAStrategy(market, mapper, clock);
 
-    assertCleared(() -> strategy.execute(DcaStrategyRequest.builder().userId("user-1").symbol("AAPL")
+    assertCleared("STRATEGY_DCA", () -> strategy.execute(DcaStrategyRequest.builder().userId("user-1").symbol("AAPL")
       .startDate(START).endDate(END).amountPerPurchase(new BigDecimal("100000")).purchaseDay(15).build()));
   }
 
@@ -58,7 +62,7 @@ class StrategyLogContextTest {
   void conditional() {
     ConditionalPurchaseStrategy strategy = new ConditionalPurchaseStrategy(market, mapper, clock);
 
-    assertCleared(() -> strategy.execute(ConditionalStrategyRequest.builder().userId("user-1").symbol("AAPL")
+    assertCleared("STRATEGY_CONDITIONAL", () -> strategy.execute(ConditionalStrategyRequest.builder().userId("user-1").symbol("AAPL")
       .startDate(START).endDate(END).amountPerPurchase(new BigDecimal("100000")).maxPurchases(3)
       .dropPercentage(new BigDecimal("0.05")).build()));
   }
@@ -68,16 +72,17 @@ class StrategyLogContextTest {
   void signal() {
     MaCrossStrategy strategy = new MaCrossStrategy(market, mapper, clock);
 
-    assertCleared(() -> strategy.execute(MaCrossStrategyRequest.builder().userId("user-1").symbol("AAPL")
+    assertCleared("STRATEGY_MA_CROSS", () -> strategy.execute(MaCrossStrategyRequest.builder().userId("user-1").symbol("AAPL")
       .startDate(START).endDate(END).investmentAmount(new BigDecimal("1300000"))
       .shortWindow(2).longWindow(3).executionTiming(ExecutionTiming.SAME_DAY_CLOSE)
       .purchaseFxRate(new BigDecimal("1300")).build()));
   }
 
-  // 시세 실패까지 간 뒤 사용자 · 작업 · 종목은 빠지고 추적 ID 는 남는지
-  private static void assertCleared(Executable run) {
+  // 시세를 부를 때 작업 이름이 있고 시세 실패까지 간 뒤 사용자 · 작업 · 종목은 빠지고 추적 ID 는 남는지
+  private void assertCleared(String expectedOperation, Executable run) {
     assertThatThrownBy(run::execute).hasMessageContaining("market down");
 
+    assertThat(operation).isEqualTo(expectedOperation);
     assertThat(MDC.get(BacktestLogger.USER_ID)).isNull();
     assertThat(MDC.get(BacktestLogger.OPERATION)).isNull();
     assertThat(MDC.get(BacktestLogger.SYMBOL)).isNull();

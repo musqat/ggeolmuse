@@ -11,16 +11,6 @@ public interface SignalStrategyRequest extends StrategyRequest {
 
   BigDecimal getInvestmentAmount();
 
-  BigDecimal getPurchaseFxRate();
-
-  BigDecimal getCurrentFxRate();
-
-  Boolean getReinvestDividends();
-
-  BigDecimal getTradingFeeRate();
-
-  BigDecimal getDividendTaxRate();
-
   TaxSale getTaxSale();
 
   String getSignalSymbol();

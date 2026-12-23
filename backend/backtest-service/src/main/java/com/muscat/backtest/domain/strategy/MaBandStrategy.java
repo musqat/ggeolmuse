@@ -28,7 +28,7 @@ public class MaBandStrategy extends SignalStrategy<MaBandStrategyRequest> {
   }
 
   @Override
-  String label() {
+  public String label() {
     return "이동평균 밴드";
   }
 

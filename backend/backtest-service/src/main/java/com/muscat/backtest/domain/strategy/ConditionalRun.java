@@ -8,6 +8,7 @@ import com.muscat.backtest.domain.dto.request.ConditionalStrategyRequest;
 import com.muscat.backtest.domain.engine.CapitalGainsTaxPayer;
 import com.muscat.backtest.domain.engine.TradeLedger;
 import com.muscat.backtest.domain.model.PurchaseDecision;
+import com.muscat.backtest.domain.model.RunOptions;
 import com.muscat.backtest.domain.model.SkippedSpan;
 import com.muscat.backtest.domain.model.StrategyTransaction;
 import com.muscat.commonlib.dto.OHLCPriceDto;
@@ -42,14 +43,13 @@ final class ConditionalRun {
   private @Nullable PartOrder partOrder;
 
   // sells: 익절 · 손절 · 트레일링 스탑 · 부분 익절 가운데 하나라도 켰는지
-  ConditionalRun(ConditionalStrategyRequest request, CapitalGainsTaxPayer taxPayer, FxRates fxRates,
+  ConditionalRun(ConditionalStrategyRequest request, RunOptions options, CapitalGainsTaxPayer taxPayer, FxRates fxRates,
                  Set<LocalDate> harvestDates, boolean sells) {
     this.request = request;
     this.taxPayer = taxPayer;
     this.harvestDates = harvestDates;
     this.sells = sells;
-    this.ledger = new TradeLedger(request.tradeCosts(), request.getPurchaseFxRate(), fxRates,
-      Boolean.TRUE.equals(request.getCapitalGainsTax()));
+    this.ledger = new TradeLedger(options, fxRates);
     this.rounds = new PurchaseRounds(request.getMaxPurchases(), request.getTotalInvestment());
     this.sizing = CashFirstPurchase.of(request);
     this.exits = TakeProfitStopLoss.of(request.getTakeProfitRate(), request.getStopLossRate());
@@ -135,10 +135,10 @@ final class ConditionalRun {
     TakeProfitStopLoss.Exit exit = exits.check(priceData, holding.shares(), holding.cost());
     return exit == null
       ? null
-      : ledger.sell(holding, date, date, exit.price(), holding.shares(), holding.cost(), exit.trigger(), null);
+      : ledger.sellAll(holding, date, date, exit.price(), exit.trigger(), null);
   }
 
-  // 전날 닿은 몫을 오늘 시가에 팖(닿은 뒤 바뀐 원가는 지금 보유 기준, 없으면 null)
+  // 전날 닿은 몫을 오늘 시가에 팖(지금 보유 상한, 없으면 null)
   private @Nullable StrategyTransaction sellPartOrder(LocalDate date, OHLCPriceDto priceData) {
     PartOrder due = partOrder;
     partOrder = null;
@@ -146,8 +146,8 @@ final class ConditionalRun {
       return null;
     }
     BigDecimal open = PriceLookup.effectiveOpen(priceData);
-    SaleShare exit = due.exit().rebased(holding.shares(), holding.cost());
-    StrategyTransaction sale = ledger.sell(holding, due.signalDate(), date, open, exit.shares(), exit.cost(),
+    SaleShare exit = due.exit().rebased(holding.shares());
+    StrategyTransaction sale = ledger.sell(holding, due.signalDate(), date, open, exit.shares(),
       exit.trigger(), null);
     partials.sold(open);
     return sale;
@@ -163,8 +163,7 @@ final class ConditionalRun {
       partOrder = new PartOrder(date, exit);
       return null;
     }
-    StrategyTransaction sale = ledger.sell(holding, date, date, close, exit.shares(), exit.cost(), exit.trigger(),
-      null);
+    StrategyTransaction sale = ledger.sell(holding, date, date, close, exit.shares(), exit.trigger(), null);
     partials.sold(close);
     return sale;
   }
@@ -173,13 +172,12 @@ final class ConditionalRun {
   private @Nullable StrategyTransaction buy(OHLCPriceDto priceData, LocalDate date, PurchaseDecision decision,
                                   boolean roundsUsed) {
     BigDecimal fxRate = ledger.fxOn(date);
-    BigDecimal price = ledger.buyPrice(decision.price());
-    CashFirstPurchase.Fill fill = sizing.fill(price, fxRate, ledger.cash(), roundsUsed,
+    CashFirstPurchase.Fill fill = sizing.fill(decision.price(), fxRate, ledger.cash(), roundsUsed,
       rounds.budgetLeft());
     if (fill == null) {
       return null;
     }
-    return StrategyTransaction.buy(new StrategyTransaction.Order(null, null, date, priceData.date(), price,
+    return StrategyTransaction.buy(new StrategyTransaction.Order(null, null, date, priceData.date(), fill.price(),
       fxRate, ledger.defaultFxDate(date), decision.trigger()), fill.shares(), fill.fee(), fill.deposit(), fill.cashUsed());
   }
 

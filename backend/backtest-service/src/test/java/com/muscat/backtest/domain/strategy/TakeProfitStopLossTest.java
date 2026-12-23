@@ -3,6 +3,7 @@ package com.muscat.backtest.domain.strategy;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.tuple;
 
+import com.muscat.backtest.Candles;
 import com.muscat.commonlib.dto.OHLCPriceDto;
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -22,8 +23,7 @@ class TakeProfitStopLossTest {
 
   // 시가 · 고가 · 저가 · 종가 일봉
   private static OHLCPriceDto candle(String open, String high, String low, String close) {
-    return new OHLCPriceDto("AAA", LocalDate.of(2024, 3, 5), number(open), number(high), number(low), number(close),
-      number(close), 1_000L, "USD", true);
+    return Candles.bar("AAA", LocalDate.of(2024, 3, 5), open, high, low, close);
   }
 
   // 판 값 · 익절인지 · 거래 이유(안 팔면 null)

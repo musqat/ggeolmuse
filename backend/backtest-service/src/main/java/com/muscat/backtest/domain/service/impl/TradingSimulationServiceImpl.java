@@ -1,7 +1,6 @@
 package com.muscat.backtest.domain.service.impl;
 
 import com.muscat.backtest.common.enums.type.BacktestType;
-import com.muscat.backtest.common.enums.type.PeriodEnd;
 import com.muscat.backtest.common.logging.BacktestLogger;
 import com.muscat.backtest.common.util.FxPath;
 import com.muscat.backtest.common.util.PriceLookup;
@@ -21,6 +20,7 @@ import com.muscat.backtest.domain.engine.StrategyPerformance;
 import com.muscat.backtest.domain.engine.YearEndHarvest;
 import com.muscat.backtest.domain.mapper.ResponseMapper;
 import com.muscat.backtest.domain.model.OptimalTiming;
+import com.muscat.backtest.domain.model.RunOptions;
 import com.muscat.backtest.domain.model.SimulationCalculationResult;
 import com.muscat.backtest.domain.model.SimulationContext;
 import com.muscat.backtest.domain.port.MarketDataPort;
@@ -94,12 +94,12 @@ public class TradingSimulationServiceImpl implements TradingSimulationService {
 
   // 연말 정리를 켠 2년 이상 결과에 기간 끝에 한 번에 판 양도세와 연말 정리하고 기간 끝에 판 양도세 비교를 더함
   private void compareYearEnd(SimulationRequest request, SimulationResponse response) {
-    if (!YearEndHarvest.compares(request.getCapitalGainsTax(), request.getYearEndHarvest(), request.getPurchaseDate(),
-      request.valuationDate(LocalDate.now(clock)))) {
+    RunOptions options = RunOptions.of(request, LocalDate.now(clock));
+    if (!options.comparesHarvest()) {
       return;
     }
     response.setCapitalGainsTax(response.getCapitalGainsTax().withHarvestComparison(YearEndHarvest.comparison(
-      request.getPeriodEnd(), response.getCapitalGainsTax().totalTaxKrw(),
+      options.sellAtEnd(), response.getCapitalGainsTax().totalTaxKrw(),
       harvest -> simulate(request.yearEndVariant(harvest)).getCapitalGainsTax().totalTaxKrw())));
   }
 
@@ -109,9 +109,8 @@ public class TradingSimulationServiceImpl implements TradingSimulationService {
     if (request.getSaleDate() != null) {
       BacktestRequestValidator.requireDateRange(request.getPurchaseDate(), request.getSaleDate());
     }
-    LocalDate today = LocalDate.now(clock);
-    LocalDate valuationDate = request.valuationDate(today);
-    boolean valuedToday = valuationDate.equals(today);
+    RunOptions options = RunOptions.of(request, LocalDate.now(clock));
+    LocalDate valuationDate = options.valuationDate();
 
     Map<LocalDate, OHLCPriceDto> priceMap = loadPriceMap(request.getSymbol(),
       request.getPurchaseDate(), valuationDate);
@@ -122,36 +121,36 @@ public class TradingSimulationServiceImpl implements TradingSimulationService {
 
     // 수동 환율이 설정되어 있으면 사용, 없으면 실제로 산 날 환율(그날 환율이 없으면 기본 환율)
     FxRateDto purchaseFxRate;
-    if (request.getPurchaseFxRate() != null) {
-      purchaseFxRate = new FxRateDto(tradeDate, request.getPurchaseFxRate());
+    if (options.purchaseFxRate() != null) {
+      purchaseFxRate = new FxRateDto(tradeDate, options.purchaseFxRate());
     } else {
       purchaseFxRate = BacktestDataLookups.getHistoricalFxRate(marketDataPort, tradeDate);
     }
 
     // 평가일 시세(오늘이면 현재가, 과거면 평가일 조정 종가)
-    BigDecimal valuationPrice = valuedToday
+    BigDecimal valuationPrice = options.valuedToday()
       ? marketDataPort.getCurrentPrice(request.getSymbol()).currentPrice()
       : PriceLookup.effectiveClose(getHistoricalPrice(request.getSymbol(), valuationDate, priceMap));
 
     FxRateDto currentFxRate;
-    if (request.getCurrentFxRate() != null) {
-      currentFxRate = new FxRateDto(valuationDate, request.getCurrentFxRate());
-    } else if (valuedToday) {
-      currentFxRate = BacktestDataLookups.getCurrentFxRate(marketDataPort, today);
+    if (options.currentFxRate() != null) {
+      currentFxRate = new FxRateDto(valuationDate, options.currentFxRate());
+    } else if (options.valuedToday()) {
+      currentFxRate = BacktestDataLookups.getCurrentFxRate(marketDataPort, options.today());
     } else {
       currentFxRate = BacktestDataLookups.getHistoricalFxRate(marketDataPort, valuationDate);
     }
 
     // 배당 이력 조회 (실제 매수일 ~ 평가일, 기간 끝에 팔면 판 날까지)
-    LocalDate dividendsUntil = PeriodEnd.sells(request.getPeriodEnd())
+    LocalDate dividendsUntil = options.sellAtEnd()
       ? PeriodEndSale.saleDate(priceMap, valuationDate)
       : valuationDate;
     List<DividendDto> dividendList = marketDataPort.getDividendHistory(
       request.getSymbol(), tradeDate.toString(), dividendsUntil.toString());
     DividendHistoryDto dividendHistory = DividendHistoryDto.of(request.getSymbol(), dividendList);
 
-    return new SimulationContext(request, purchaseData, purchaseFxRate, valuationPrice,
-      currentFxRate, dividendHistory, valuationDate, priceMap);
+    return new SimulationContext(request, options, purchaseData, purchaseFxRate, valuationPrice,
+      currentFxRate, dividendHistory, priceMap);
   }
 
   // 최적 타이밍 · 일별 가치 · 지표를 더한 응답
@@ -170,7 +169,7 @@ public class TradingSimulationServiceImpl implements TradingSimulationService {
       ? List.of(context.request().getSymbol())
       : List.of());
 
-    response.setCapitalGainsTax(Boolean.TRUE.equals(context.request().getCapitalGainsTax())
+    response.setCapitalGainsTax(context.options().capitalGainsTax()
       ? CapitalGainsTaxCalculator.of(CapitalGainsTaxCalculator.realizedGains(calculation.taxTransactions()),
       CapitalGainsTaxCalculator.Payments.NONE, calculation.totalAssetKrw(), calculation.currentValueKrw(),
       calculation.investmentKrw())
@@ -189,14 +188,14 @@ public class TradingSimulationServiceImpl implements TradingSimulationService {
   private List<PurchaseDayReturn> purchaseDayReturns(List<OHLCPriceDto> candles, SimulationContext context,
                                                      SimulationCalculationResult calculation, Map<String, BigDecimal> fxRates) {
     SimulationRequest request = context.request();
-    if (candles.isEmpty() || (fxRates == null && request.getPurchaseFxRate() == null)) {
+    RunOptions options = context.options();
+    if (candles.isEmpty() || (fxRates == null && options.purchaseFxRate() == null)) {
       return List.of();
     }
     try {
       return PurchaseDayReturns.of(candles, purchaseFx(context, calculation, fxRates),
         new PurchaseDayReturns.Inputs(request.getInvestmentAmount(), request.getSharesPerPurchase(),
-          request.tradeCosts(),
-          Boolean.TRUE.equals(request.getReinvestDividends()), request.getDividendTaxRate(), context.dividendHistory(),
+          options.costs(), options.reinvestDividends(), options.dividendTaxRate(), context.dividendHistory(),
           exDatePrices(context), calculation.currentPriceUsd(), calculation.currentFxRate(), context.valuationDate()));
     } catch (RuntimeException e) {
       log.warn("매수일별 수익률 계산 실패: {}", e.getMessage());
@@ -208,7 +207,7 @@ public class TradingSimulationServiceImpl implements TradingSimulationService {
   private Function<LocalDate, BigDecimal> purchaseFx(SimulationContext context,
                                                      SimulationCalculationResult calculation, Map<String, BigDecimal> fxRates) {
     LocalDate tradeDate = context.purchaseData().date();
-    BigDecimal manual = context.request().getPurchaseFxRate();
+    BigDecimal manual = context.options().purchaseFxRate();
     Function<LocalDate, BigDecimal> market = FxPath.marketFromBulk(fxRates, marketDataPort.defaultFxRate());
     return date -> date.equals(tradeDate) ? calculation.purchaseFxRate() : manual != null ? manual : market.apply(date);
   }
@@ -216,7 +215,7 @@ public class TradingSimulationServiceImpl implements TradingSimulationService {
   // 재투자면 받는 배당(금액이 있는 것)의 배당락일 주가(결과 계산과 같은 조회, 재투자가 아니면 비움)
   private Map<LocalDate, BigDecimal> exDatePrices(SimulationContext context) {
     Map<LocalDate, BigDecimal> prices = new HashMap<>();
-    if (!Boolean.TRUE.equals(context.request().getReinvestDividends()) || context.dividendHistory() == null
+    if (!context.options().reinvestDividends() || context.dividendHistory() == null
       || context.dividendHistory().getDividends() == null) {
       return prices;
     }
@@ -257,9 +256,9 @@ public class TradingSimulationServiceImpl implements TradingSimulationService {
 
   // 일별 원화 환율: 수동 환율이거나 기간 환율 기록이 없으면 매수 · 평가일 환율을 날짜 비례로, 아니면 시장 환율
   private static Function<LocalDate, BigDecimal> fxPath(SimulationContext context, Map<String, BigDecimal> fxRates) {
-    SimulationRequest request = context.request();
+    RunOptions options = context.options();
     BigDecimal purchaseFxRate = context.purchaseFxRate().rate();
-    if (request.getPurchaseFxRate() != null || request.getCurrentFxRate() != null
+    if (options.purchaseFxRate() != null || options.currentFxRate() != null
       || fxRates == null || fxRates.isEmpty()) {
       return FxPath.interpolated(context.purchaseData().date(), purchaseFxRate,
         context.valuationDate(), context.currentFxRate().rate());

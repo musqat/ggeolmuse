@@ -1,5 +1,7 @@
 package com.muscat.backtest.domain.engine;
 
+import static com.muscat.backtest.Candles.bar;
+import static com.muscat.backtest.Candles.candle;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.tuple;
@@ -67,18 +69,6 @@ class PortfolioEngineTest {
     engine = new PortfolioEngine(marketData, Clock.systemDefaultZone());
     lenient().when(marketData.defaultFxRate()).thenReturn(new BigDecimal("1350"));
     lenient().when(marketData.getDividendHistory(anyString(), anyString(), anyString())).thenReturn(List.of());
-  }
-
-  // 받은 날짜 일봉(시가 · 고가 · 저가 · 종가 · 수정 종가 같음)
-  private static OHLCPriceDto candle(String symbol, LocalDate date, String close) {
-    BigDecimal price = new BigDecimal(close);
-    return new OHLCPriceDto(symbol, date, price, price, price, price, price, 1_000L, "USD", true);
-  }
-
-  // 받은 날짜 시가 · 고가 · 저가 · 종가(수정 종가는 종가) 일봉
-  private static OHLCPriceDto bar(String symbol, LocalDate date, String open, String high, String low, String close) {
-    return new OHLCPriceDto(symbol, date, new BigDecimal(open), new BigDecimal(high), new BigDecimal(low),
-      new BigDecimal(close), new BigDecimal(close), 1_000L, "USD", true);
   }
 
   private static LocalDate day(int offset) {

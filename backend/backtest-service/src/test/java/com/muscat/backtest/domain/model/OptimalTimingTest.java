@@ -1,8 +1,8 @@
 package com.muscat.backtest.domain.model;
 
+import static com.muscat.backtest.Candles.candle;
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.muscat.commonlib.dto.OHLCPriceDto;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
@@ -19,11 +19,6 @@ class OptimalTimingTest {
   private static final LocalDate D3 = LocalDate.of(2024, 1, 4);
   private static final LocalDate D4 = LocalDate.of(2024, 1, 5);
   private static final Function<LocalDate, BigDecimal> FLAT_FX = date -> new BigDecimal("1000");
-
-  private static OHLCPriceDto candle(LocalDate date, String close) {
-    BigDecimal c = new BigDecimal(close);
-    return new OHLCPriceDto("AAPL", date, c, c, c, c, c, 1L, "USD", true);
-  }
 
   @Test
   @DisplayName("앞서 원화 주가가 가장 낮은 날에 사서 가장 많이 오른 날에 팔고, 매도일이 매수일보다 앞서지 않음")

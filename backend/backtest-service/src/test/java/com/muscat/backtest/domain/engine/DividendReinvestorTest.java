@@ -1,5 +1,6 @@
 package com.muscat.backtest.domain.engine;
 
+import static com.muscat.backtest.Candles.candle;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyList;
@@ -111,11 +112,6 @@ class DividendReinvestorTest {
 
     assertThat(early.get(1).getActualDate()).isEqualTo(EX);
     assertThat(early.get(1).getShares()).isEqualByComparingTo("0.4");
-  }
-
-  private static OHLCPriceDto candle(LocalDate date, String close) {
-    BigDecimal price = new BigDecimal(close);
-    return new OHLCPriceDto("AAPL", date, price, price, price, price, price, 1L, "USD", true);
   }
 
   // 배당락일 EX · 지급일이 토요일(2025-06-14)인 주당 2달러 배당

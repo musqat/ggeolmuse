@@ -3,12 +3,13 @@ package com.muscat.backtest.domain.engine;
 import com.muscat.backtest.common.constants.BacktestConstants.CapitalGains;
 import com.muscat.backtest.common.constants.BacktestConstants.Money;
 import com.muscat.backtest.common.constants.BacktestConstants.TransactionTrigger;
-import com.muscat.backtest.common.enums.type.PeriodEnd;
 import com.muscat.backtest.common.util.PriceLookup;
 import com.muscat.backtest.common.util.Settlement;
+import com.muscat.backtest.domain.calculation.BacktestCalculations;
 import com.muscat.backtest.domain.calculation.CapitalGainsTaxCalculator;
 import com.muscat.backtest.domain.calculation.TradeCosts;
 import com.muscat.backtest.domain.dto.response.CapitalGainsTax;
+import com.muscat.backtest.domain.model.RunOptions;
 import com.muscat.backtest.domain.model.StrategyTransaction;
 import com.muscat.commonlib.dto.OHLCPriceDto;
 import java.math.BigDecimal;
@@ -30,9 +31,6 @@ import org.jspecify.annotations.Nullable;
 // 연말 정리: 결제가 같은 해 안에 끝나는 마지막 거래일에 같은 해 실현 이익을 연 공제에 맞추도록 이익 난 보유분(공제 채우기)이나 손실 난 보유분(손실 상계)을 팔고 판 돈 전부로 당일 종가에 다시 삼
 public final class YearEndHarvest {
 
-  // 수수료를 센트로 반올림해 판 돈이 늘어도 공제를 넘지 않게 목표에서 빼는 달러
-  private static final BigDecimal FEE_ROUNDING_USD = new BigDecimal("0.01");
-
   /** 연말 정리로 팔 종목(종목이 없으면 빈 이름) · 주식 수 · 공제 채우기인지 */
   public record Sale(String symbol, BigDecimal shares, boolean gain) {}
 
@@ -50,28 +48,22 @@ public final class YearEndHarvest {
     }
   }
 
-  // 종목 하나의 연말 정리 날 매도 체결가 · 보유 · 원화 원가 · 수수료 뺀 평가 손익(원화)
+  // 종목 하나의 연말 정리 날 시장가 · 보유 · 원화 원가 · 수수료 뺀 평가 손익(원화)
   private record Holding(String symbol, BigDecimal price, BigDecimal shares, BigDecimal costKrw, BigDecimal gainKrw) {}
 
   private YearEndHarvest() {}
 
-  // 양도세와 연말 정리를 둘 다 켰는지
-  public static boolean enabled(Boolean capitalGainsTax, Boolean yearEndHarvest) {
-    return Boolean.TRUE.equals(capitalGainsTax) && Boolean.TRUE.equals(yearEndHarvest);
-  }
-
-  // 양도세 · 연말 정리를 켜고 시작일 + 2년이 평가일 이하인지(기간 끝에 한 번에 판 양도세와 견주는지)
-  public static boolean compares(Boolean capitalGainsTax, Boolean yearEndHarvest, LocalDate start,
-                                 LocalDate valuationDate) {
-    return enabled(capitalGainsTax, yearEndHarvest) && !start.plusYears(2).isAfter(valuationDate);
-  }
-
   // 기간 끝에 한 번에 판 양도세와 연말 정리하고 판 양도세 비교
-  public static CapitalGainsTax.HarvestComparison comparison(PeriodEnd periodEnd, BigDecimal currentTax,
+  public static CapitalGainsTax.HarvestComparison comparison(boolean sellAtEnd, BigDecimal currentTax,
                                                              Function<Boolean, BigDecimal> taxOf) {
     BigDecimal sellAtEndTax = taxOf.apply(false);
-    BigDecimal harvestTax = PeriodEnd.sells(periodEnd) ? currentTax : taxOf.apply(true);
+    BigDecimal harvestTax = sellAtEnd ? currentTax : taxOf.apply(true);
     return CapitalGainsTax.HarvestComparison.of(sellAtEndTax, harvestTax);
+  }
+
+  // 연말 정리를 켠 실행의 연말 정리 날(끄면 빈 값)
+  public static NavigableSet<LocalDate> dates(RunOptions options, Map<LocalDate, OHLCPriceDto> priceMap) {
+    return options.yearEndHarvest() ? dates(priceMap, options.start(), options.valuationDate()) : new TreeSet<>();
   }
 
   // 쓸 수 있는 일봉 날짜로 본 연말 정리 날
@@ -110,8 +102,7 @@ public final class YearEndHarvest {
                                 TradeCosts costs, BigDecimal fxRate) {
     BigDecimal realized = CapitalGainsTaxCalculator.realizedByYear(CapitalGainsTaxCalculator.realizedGains(transactions))
       .getOrDefault(date.getYear(), BigDecimal.ZERO);
-    BigDecimal margin = charged(costs) ? FEE_ROUNDING_USD.multiply(fxRate) : BigDecimal.ZERO;
-    BigDecimal room = CapitalGains.ANNUAL_DEDUCTION_KRW.subtract(margin).subtract(realized);
+    BigDecimal room = CapitalGains.ANNUAL_DEDUCTION_KRW.subtract(costs.feeRounding().multiply(fxRate)).subtract(realized);
     if (room.abs().compareTo(fxRate) < 0) {
       return List.of();
     }
@@ -142,13 +133,11 @@ public final class YearEndHarvest {
   private static List<Holding> holdings(List<StrategyTransaction> transactions, Map<String, BigDecimal> prices,
                                         TradeCosts costs, BigDecimal fxRate) {
     Map<String, CapitalGainsTaxCalculator.HoldingKrw> held = CapitalGainsTaxCalculator.holdingsKrw(transactions);
-    BigDecimal kept = BigDecimal.ONE.subtract(costs.feeRate());
     List<Holding> holdings = new ArrayList<>();
-    prices.forEach((symbol, marketPrice) -> {
-      BigDecimal price = costs.sellPrice(marketPrice);
+    prices.forEach((symbol, price) -> {
       CapitalGainsTaxCalculator.HoldingKrw holding = held.get(symbol);
       if (holding != null && holding.shares().signum() > 0) {
-        BigDecimal gainKrw = holding.shares().multiply(price).multiply(kept).multiply(fxRate).subtract(holding.costKrw());
+        BigDecimal gainKrw = holding.shares().multiply(costs.netPrice(price)).multiply(fxRate).subtract(holding.costKrw());
         holdings.add(new Holding(symbol, price, holding.shares(), holding.costKrw(), gainKrw));
       }
     });
@@ -157,10 +146,8 @@ public final class YearEndHarvest {
 
   // 정한 주식을 판 거래의 원화 실현 이익(판 돈 × 환율 - 판 몫 원화 원가, 양도세 계산과 같은 반올림)
   private static BigDecimal realizedKrw(Holding holding, BigDecimal shares, TradeCosts costs, BigDecimal fxRate) {
-    BigDecimal gross = shares.multiply(holding.price()).setScale(8, RoundingMode.HALF_UP);
-    BigDecimal proceeds = gross.subtract(costs.fee(gross));
-    BigDecimal soldCost = holding.costKrw().multiply(shares).divide(holding.shares(), 8, RoundingMode.HALF_UP);
-    return proceeds.multiply(fxRate).subtract(soldCost);
+    BigDecimal soldCost = BacktestCalculations.soldCost(holding.costKrw(), shares, holding.shares());
+    return costs.sell(shares, holding.price()).proceeds().multiply(fxRate).subtract(soldCost);
   }
 
   // 종목 하나를 받은 가격에 연말 정리한 거래(기본 환율 날이면 받은 날짜를 남김, 팔 것이 없으면 null)
@@ -176,36 +163,24 @@ public final class YearEndHarvest {
       : trade;
   }
 
-  // 시장가의 매도 체결가에 정한 주식을 팔고(매도 수수료 뺌, 판 몫 원가 = 보유 원가 × 판 수 ÷ 보유 수, 전량이면 원가 전부) 판 돈 전부로 매수 체결가에 다시 산 거래(매수 수수료 뺌)
+  // 시장가의 매도 체결가에 정한 주식을 팔고(매도 수수료 뺌) 판 돈 전부로 매수 체결가에 다시 산 거래(매수 수수료 뺌)
   public static Trade trade(LocalDate date, Sale sale, BigDecimal marketPrice, BigDecimal heldShares,
                             BigDecimal heldCostUsd, TradeCosts costs, BigDecimal fxRate) {
-    BigDecimal sellPrice = costs.sellPrice(marketPrice);
-    BigDecimal buyPrice = costs.buyPrice(marketPrice);
-    boolean all = sale.shares().compareTo(heldShares) >= 0;
-    BigDecimal shares = all ? heldShares : sale.shares();
-    BigDecimal soldCost = all
-      ? heldCostUsd
-      : heldCostUsd.multiply(shares).divide(heldShares, Money.SHARES_SCALE, RoundingMode.HALF_UP);
-    BigDecimal gross = shares.multiply(sellPrice).setScale(8, RoundingMode.HALF_UP);
-    BigDecimal sellFee = costs.fee(gross);
-    BigDecimal proceeds = gross.subtract(sellFee);
-    BigDecimal buyFee = costs.fee(proceeds);
-    StrategyTransaction saleTx = StrategyTransaction.harvestSale(order(date, sellPrice, fxRate,
-        sale.gain() ? TransactionTrigger.HARVEST_GAIN_SELL : TransactionTrigger.HARVEST_LOSS_SELL),
-      shares, sellFee, proceeds, proceeds.subtract(soldCost));
-    StrategyTransaction rebuy = StrategyTransaction.harvestBuy(order(date, buyPrice, fxRate,
-        sale.gain() ? TransactionTrigger.HARVEST_GAIN_BUY : TransactionTrigger.HARVEST_LOSS_BUY),
-      proceeds.subtract(buyFee).divide(buyPrice, Money.SHARES_SCALE, RoundingMode.HALF_UP), buyFee, proceeds);
-    return new Trade(saleTx, rebuy);
+    BigDecimal shares = sale.shares().min(heldShares);
+    TradeCosts.Sale sold = costs.sell(shares, marketPrice);
+    BigDecimal proceeds = sold.proceeds();
+    TradeCosts.Purchase bought = costs.buyWithUsd(proceeds, marketPrice);
+    return new Trade(
+      StrategyTransaction.harvestSale(order(date, sold.price(), fxRate,
+          sale.gain() ? TransactionTrigger.HARVEST_GAIN_SELL : TransactionTrigger.HARVEST_LOSS_SELL), shares,
+        sold.fee(), proceeds, proceeds.subtract(BacktestCalculations.soldCost(heldCostUsd, shares, heldShares))),
+      StrategyTransaction.harvestBuy(order(date, bought.price(), fxRate,
+          sale.gain() ? TransactionTrigger.HARVEST_GAIN_BUY : TransactionTrigger.HARVEST_LOSS_BUY), bought.shares(),
+        bought.fee(), proceeds));
   }
 
   // 받은 날짜 · 가격 · 환율 · 이유 문구의 거래
   private static StrategyTransaction.Order order(LocalDate date, BigDecimal price, BigDecimal fxRate, String trigger) {
     return new StrategyTransaction.Order(null, null, date, date, price, fxRate, null, trigger);
-  }
-
-  // 수수료율이 0 보다 큰지
-  private static boolean charged(TradeCosts costs) {
-    return costs.feeRate().signum() > 0;
   }
 }

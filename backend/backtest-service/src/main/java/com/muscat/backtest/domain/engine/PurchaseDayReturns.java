@@ -46,7 +46,7 @@ public final class PurchaseDayReturns {
   // 받은 날짜 종가 · 환율로 같은 투자 금액이나 같은 주식 수를 사서 평가일까지 보유했을 때(수수료 · 남은 현금 · 배당 재투자 또는 세후 현금 배당)
   private static PurchaseDayReturn returnOn(LocalDate date, BigDecimal priceUsd, BigDecimal fxRate, Inputs in) {
     SimulationCalculator.Purchase purchase = SimulationCalculator.purchase(in.investmentKrw(), in.shares(),
-      in.costs().buyPrice(priceUsd), fxRate, in.costs().feeRate());
+      priceUsd, fxRate, in.costs());
     BigDecimal investmentKrw = purchase.investmentKrw();
     BigDecimal usdAmount = purchase.usdAmount();
     BigDecimal shares = purchase.shares();

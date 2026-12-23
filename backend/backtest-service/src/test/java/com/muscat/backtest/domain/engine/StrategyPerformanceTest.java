@@ -1,5 +1,6 @@
 package com.muscat.backtest.domain.engine;
 
+import static com.muscat.backtest.Candles.candle;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.muscat.backtest.common.constants.BacktestConstants;
@@ -36,11 +37,6 @@ class StrategyPerformanceTest {
     return StrategyTransaction.builder().kind((new BigDecimal(shares)).signum() < 0 ? TransactionKind.SELL : TransactionKind.BUY).date(date).actualDate(date).price(new BigDecimal(price))
       .shares(new BigDecimal(shares)).amount(new BigDecimal("1300000")).fxRate(FX).trigger("월정액")
       .fee(BigDecimal.ZERO).build();
-  }
-
-  private static OHLCPriceDto candle(LocalDate date, String close) {
-    BigDecimal price = new BigDecimal(close);
-    return new OHLCPriceDto("AAPL", date, price, price, price, price, null, 1000L, "USD", true);
   }
 
   private static Map<LocalDate, OHLCPriceDto> prices(OHLCPriceDto... candles) {

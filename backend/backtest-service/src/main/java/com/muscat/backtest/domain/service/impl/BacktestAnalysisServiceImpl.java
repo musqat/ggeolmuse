@@ -27,6 +27,7 @@ import com.muscat.backtest.domain.engine.YearEndHarvest;
 import com.muscat.backtest.domain.mapper.ComparisonRequestMapper;
 import com.muscat.backtest.domain.mapper.ResponseMapper;
 import com.muscat.backtest.domain.model.ComparisonItem;
+import com.muscat.backtest.domain.model.RunOptions;
 import com.muscat.backtest.domain.model.StrategyParameter;
 import com.muscat.backtest.domain.port.MarketDataPort;
 import com.muscat.backtest.domain.service.BacktestAnalysisService;
@@ -116,13 +117,13 @@ public class BacktestAnalysisServiceImpl implements BacktestAnalysisService {
 
   // 포트폴리오 사본 요청으로 연말 정리 비교를 더한 결과
   private PortfolioResponse compareYearEnd(PortfolioRequest request, PortfolioResponse response) {
-    if (!YearEndHarvest.compares(request.getCapitalGainsTax(), request.getYearEndHarvest(), request.getStartDate(),
-      response.endDate())) {
+    RunOptions options = RunOptions.of(request, LocalDate.now(clock));
+    if (!options.comparesHarvest()) {
       return response;
     }
     return response.toBuilder()
       .capitalGainsTax(response.capitalGainsTax().withHarvestComparison(YearEndHarvest.comparison(
-        request.getPeriodEnd(), response.capitalGainsTax().totalTaxKrw(),
+        options.sellAtEnd(), response.capitalGainsTax().totalTaxKrw(),
         harvest -> portfolioTax(request.yearEndVariant(harvest)))))
       .build();
   }
@@ -155,14 +156,12 @@ public class BacktestAnalysisServiceImpl implements BacktestAnalysisService {
   // 연말 정리를 켠 2년 이상 결과에 기간 끝에 한 번에 판 양도세와 연말 정리하고 기간 끝에 판 양도세 비교를 더함
   private void compareYearEnd(Map<StrategyType, InvestmentStrategy> strategies, StrategyRequest request,
                               StrategyResponse result) {
-    LocalDate today = LocalDate.now(clock);
-    LocalDate valuationDate = request.getEndDate().isAfter(today) ? today : request.getEndDate();
-    if (!YearEndHarvest.compares(request.getCapitalGainsTax(), request.getYearEndHarvest(), request.getStartDate(),
-      valuationDate)) {
+    RunOptions options = RunOptions.of(request, LocalDate.now(clock));
+    if (!options.comparesHarvest()) {
       return;
     }
     result.setCapitalGainsTax(result.getCapitalGainsTax().withHarvestComparison(YearEndHarvest.comparison(
-      request.getPeriodEnd(), result.getCapitalGainsTax().totalTaxKrw(),
+      options.sellAtEnd(), result.getCapitalGainsTax().totalTaxKrw(),
       harvest -> execute(strategies, request.yearEndVariant(harvest)).getCapitalGainsTax().totalTaxKrw())));
   }
 

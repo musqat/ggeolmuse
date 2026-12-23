@@ -3,7 +3,6 @@ package com.muscat.backtest.domain.dto.request;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.muscat.backtest.common.constants.BacktestConstants.Money;
 import com.muscat.backtest.common.enums.type.PeriodEnd;
-import com.muscat.backtest.domain.calculation.TradeCosts;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.DecimalMax;
 import jakarta.validation.constraints.DecimalMin;
@@ -19,7 +18,7 @@ import lombok.experimental.SuperBuilder;
 @Data
 @SuperBuilder(toBuilder = true)
 @NoArgsConstructor
-public abstract class RequestOptions implements HistorySource {
+public abstract class RequestOptions implements HistorySource, RunOptionFields {
 
   @Schema(description = "매수 시 환율 (수동 설정 시, null이면 자동)", example = "1300.00")
   @Positive(message = "매수 환율은 0보다 커야 합니다")
@@ -66,10 +65,5 @@ public abstract class RequestOptions implements HistorySource {
   // 비우면 미국 원천징수 15%
   public BigDecimal getDividendTaxRate() {
     return dividendTaxRate != null ? dividendTaxRate : Money.DEFAULT_DIVIDEND_TAX_RATE;
-  }
-
-  // 사고파는 비용(비운 칸은 0)
-  public TradeCosts tradeCosts() {
-    return TradeCosts.of(tradingFeeRate, slippageRate);
   }
 }

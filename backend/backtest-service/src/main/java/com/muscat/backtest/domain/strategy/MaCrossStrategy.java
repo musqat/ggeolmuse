@@ -28,7 +28,7 @@ public class MaCrossStrategy extends SignalStrategy<MaCrossStrategyRequest> {
   }
 
   @Override
-  String label() {
+  public String label() {
     return "이동평균 교차";
   }
 

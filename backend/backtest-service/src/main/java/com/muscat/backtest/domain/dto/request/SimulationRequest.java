@@ -54,11 +54,6 @@ public class SimulationRequest extends RequestOptions {
   @Schema(description = "토큰의 이메일로 채움", accessMode = Schema.AccessMode.READ_ONLY)
   private String userId;
 
-  // 평가일(매도일이 없거나 오늘 이후면 오늘)
-  public LocalDate valuationDate(LocalDate today) {
-    return saleDate != null && saleDate.isBefore(today) ? saleDate : today;
-  }
-
   // 투자 금액 · 주식 수 가운데 하나만
   @JsonIgnore
   @Schema(hidden = true)

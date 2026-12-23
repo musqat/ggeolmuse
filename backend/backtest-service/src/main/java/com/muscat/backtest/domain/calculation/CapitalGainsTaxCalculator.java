@@ -65,7 +65,7 @@ public final class CapitalGainsTaxCalculator {
       }
       BigDecimal sold = tx.getShares().negate();
       BigDecimal soldCost = Decimals.isPositive(holding.shares)
-        ? holding.cost.multiply(sold.min(holding.shares)).divide(holding.shares, 8, RoundingMode.HALF_UP)
+        ? BacktestCalculations.soldCost(holding.cost, sold, holding.shares)
         : BigDecimal.ZERO;
       BigDecimal saleFx = tx.getSettlementFxRate() != null ? tx.getSettlementFxRate() : tx.getFxRate();
       gains.add(new Gain(Settlement.date(tx.tradedOn()),

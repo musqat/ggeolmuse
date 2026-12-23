@@ -38,7 +38,7 @@ final class TrailingStop {
       return null;
     }
     BigDecimal drop = Amounts.calculateReturnRate(reference, close).abs();
-    return SaleShare.of(held, cost, sellRate, String.format("%s %.1f%%", TransactionTrigger.TRAILING_STOP, drop));
+    return SaleShare.of(held, sellRate, String.format("%s %.1f%%", TransactionTrigger.TRAILING_STOP, drop));
   }
 
   // 판 값이 새 기준가

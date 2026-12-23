@@ -1,5 +1,6 @@
 package com.muscat.backtest.domain.calculation;
 
+import static com.muscat.backtest.Candles.candle;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.muscat.backtest.common.enums.type.TransactionKind;
@@ -20,16 +21,11 @@ class BenchmarkCalculatorTest {
 
   private static final LocalDate D0 = LocalDate.of(2020, 1, 2);
 
-  private static OHLCPriceDto price(LocalDate date, String close) {
-    BigDecimal c = new BigDecimal(close);
-    return new OHLCPriceDto("AAA", date, c, c, c, c, c, 1000L, "USD", true);
-  }
-
   // 하루씩 이어진 종가
   private static Map<LocalDate, OHLCPriceDto> daily(String... closes) {
     Map<LocalDate, OHLCPriceDto> map = new LinkedHashMap<>();
     for (int i = 0; i < closes.length; i++) {
-      map.put(D0.plusDays(i), price(D0.plusDays(i), closes[i]));
+      map.put(D0.plusDays(i), candle(D0.plusDays(i), closes[i]));
     }
     return map;
   }
@@ -86,8 +82,8 @@ class BenchmarkCalculatorTest {
   @DisplayName("초과 연수익은 전략 연평균 수익률 − 보유 연평균 수익률")
   void excessCagr() {
     Map<LocalDate, OHLCPriceDto> prices = new LinkedHashMap<>();
-    prices.put(D0, price(D0, "100"));
-    prices.put(D0.plusYears(2), price(D0.plusYears(2), "121"));
+    prices.put(D0, candle(D0, "100"));
+    prices.put(D0.plusYears(2), candle(D0.plusYears(2), "121"));
 
     Benchmark benchmark = BenchmarkCalculator.of(prices, List.of(trade(D0, "1")), D0, D0.plusYears(2),
       withCagr("12.50"));

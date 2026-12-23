@@ -5,15 +5,14 @@ import com.muscat.backtest.common.constants.BacktestConstants.Portfolio;
 import com.muscat.backtest.common.constants.BacktestConstants.TransactionTrigger;
 import com.muscat.backtest.common.enums.type.DcaFrequency;
 import com.muscat.backtest.common.enums.type.ExecutionTiming;
-import com.muscat.backtest.common.enums.type.PeriodEnd;
 import com.muscat.backtest.common.enums.type.PortfolioRebalance;
 import com.muscat.backtest.common.enums.type.PortfolioStrategyType;
-import com.muscat.backtest.common.enums.type.TaxSale;
 import com.muscat.backtest.common.enums.type.TradeReason;
 import com.muscat.backtest.common.util.FxRates;
 import com.muscat.backtest.common.util.PriceLookup;
 import com.muscat.backtest.domain.calculation.BacktestCalculations;
 import com.muscat.backtest.domain.calculation.CapitalGainsTaxCalculator;
+import com.muscat.backtest.domain.calculation.TradeCosts;
 import com.muscat.backtest.domain.dto.market.DividendHistoryDto.DividendPayment;
 import com.muscat.backtest.domain.dto.market.FxRateDto;
 import com.muscat.backtest.domain.dto.request.PortfolioRequest;
@@ -21,6 +20,7 @@ import com.muscat.backtest.domain.dto.response.DailyValue;
 import com.muscat.backtest.domain.engine.PortfolioEngine.Dividend;
 import com.muscat.backtest.domain.engine.PortfolioEngine.Position;
 import com.muscat.backtest.domain.engine.PortfolioEngine.Result;
+import com.muscat.backtest.domain.model.RunOptions;
 import com.muscat.backtest.domain.model.StrategyTransaction;
 import com.muscat.backtest.domain.strategy.SignalAction;
 import com.muscat.backtest.domain.strategy.SignalHolding;
@@ -50,6 +50,8 @@ import org.jspecify.annotations.Nullable;
 final class PortfolioRun {
 
   private final PortfolioRequest request;
+  private final RunOptions options;
+  private final TradeCosts costs;
   private final List<Line> lines;
   private final List<Line> targets;
   private final FxRates fxRates;
@@ -66,19 +68,20 @@ final class PortfolioRun {
   private boolean bought;
   private int rebalancedPeriod = Integer.MIN_VALUE;
 
-  PortfolioRun(PortfolioRequest request, List<Line> lines, FxRates fxRates, LocalDate valuationDate,
+  PortfolioRun(PortfolioRequest request, RunOptions options, List<Line> lines, FxRates fxRates,
                Set<LocalDate> harvestDates) {
     this.request = request;
+    this.options = options;
+    this.costs = options.costs();
     this.lines = lines;
     this.targets = lines.stream().filter(line -> line.signal == null).toList();
     this.fxRates = fxRates;
-    this.valuationDate = valuationDate;
-    this.taxPayer = new CapitalGainsTaxPayer(Boolean.TRUE.equals(request.getCapitalGainsTax()));
+    this.valuationDate = options.valuationDate();
+    this.taxPayer = new CapitalGainsTaxPayer(options.capitalGainsTax());
     this.rebalance = PortfolioRebalance.orNone(request.getRebalance());
-    this.taxSalePlan = new PortfolioTaxSalePlan(request.getTaxSale(), request.tradeCosts());
+    this.taxSalePlan = new PortfolioTaxSalePlan(request.getTaxSale(), costs);
     this.harvestDates = harvestDates;
-    this.ledger = new TradeLedger(request.tradeCosts(), request.getPurchaseFxRate(), fxRates,
-      Boolean.TRUE.equals(request.getCapitalGainsTax()));
+    this.ledger = new TradeLedger(options, fxRates);
   }
 
   // 시가 매도 → 양도세 납부 → 배당 → 시가 매수 → 익절 · 손절 → 신호 매매 → 회차 매수 → 리밸런싱 → 연말 정리 → 기간 끝 매도 → 평가(평가일은 마무리에서)
@@ -93,7 +96,7 @@ final class PortfolioRun {
     Map<Line, BigDecimal> soldAtOpen = sellAtOpen(date);
     Map<Line, BigDecimal> morning = morningShares(soldAtOpen);
     payDueTax(date, fx);
-    receiveDividends(date, Boolean.TRUE.equals(request.getReinvestDividends()), morning, soldAtOpen.keySet());
+    receiveDividends(date, options.reinvestDividends(), morning, soldAtOpen.keySet());
     lines.forEach(line -> fill(line, date, true));
     lines.forEach(line -> sellOrFollow(line, date));
     for (Line line : lines) {
@@ -108,7 +111,7 @@ final class PortfolioRun {
     if (harvestDates.contains(date)) {
       harvest(date, fx);
     }
-    if (PeriodEnd.sells(request.getPeriodEnd())) {
+    if (options.sellAtEnd()) {
       lines.stream().filter(line -> date.equals(line.candles.lastKey())).forEach(line -> sellAtEnd(line, date));
     }
     if (bought && date.isBefore(valuationDate)) {
@@ -120,7 +123,7 @@ final class PortfolioRun {
 
   // 당일 일봉과 주식이 있는 줄(기간 끝에 당일 파는 줄은 빼고)을 연말 정리 계획대로 당일 종가에 팔고 다시 삼(현금 · 신호 줄 몫은 그대로)
   private void harvest(LocalDate date, BigDecimal fx) {
-    boolean sellsAtEnd = PeriodEnd.sells(request.getPeriodEnd());
+    boolean sellsAtEnd = options.sellAtEnd();
     Map<String, Line> harvestable = new HashMap<>();
     lines.stream()
       .filter(line -> line.holding.held() && line.candles.containsKey(date))
@@ -128,11 +131,11 @@ final class PortfolioRun {
       .forEach(line -> harvestable.put(line.symbol, line));
     Map<String, BigDecimal> prices = new HashMap<>();
     harvestable.forEach((symbol, line) -> prices.put(symbol, line.lastClose));
-    for (YearEndHarvest.Sale sale : YearEndHarvest.plan(date, ledger.transactions(), prices,
-      request.tradeCosts(), fx)) {
+    for (YearEndHarvest.Sale sale : YearEndHarvest.plan(date, ledger.transactions(), prices, costs,
+      fx)) {
       Line line = Objects.requireNonNull(harvestable.get(sale.symbol()));
       YearEndHarvest.Trade trade = YearEndHarvest.trade(date, sale, line.close(), line.holding.shares(),
-        line.holding.cost(), request.tradeCosts(), fx);
+        line.holding.cost(), costs, fx);
       ledger.harvest(line.holding, new YearEndHarvest.Trade(
         trade.sale().labeled(line.symbol, sale.gain() ? TradeReason.HARVEST_GAIN_SELL : TradeReason.HARVEST_LOSS_SELL)
           .withDefaultFxDate(ledger.saleDefaultFxDate(date)),
@@ -169,7 +172,7 @@ final class PortfolioRun {
           continue;
         }
         BigDecimal gross = payment.getAmount().multiply(held).setScale(2, RoundingMode.HALF_UP);
-        BigDecimal afterTax = BacktestCalculations.afterDividendTax(gross, request.getDividendTaxRate(), true);
+        BigDecimal afterTax = BacktestCalculations.afterDividendTax(gross, options.dividendTaxRate(), true);
         if (!Decimals.isPositive(afterTax)) {
           continue;
         }
@@ -213,12 +216,7 @@ final class PortfolioRun {
     BigDecimal deposit = free.compareTo(needUsd) >= 0
       ? BigDecimal.ZERO
       : Amounts.roundKrw(amount.subtract(free.multiply(fx))).max(BigDecimal.ZERO);
-    BigDecimal spendUsd = cashUsed.add(deposit.divide(fx, 8, RoundingMode.HALF_UP));
-    BigDecimal fee = ledger.fee(spendUsd);
-    BigDecimal price = ledger.buyPrice(close);
-    bought(line, ledger.buy(line.holding, StrategyTransaction.buy(new StrategyTransaction.Order(line.symbol, reason,
-        planned, date, price, fx, ledger.defaultFxDate(date), trigger),
-      spendUsd.subtract(fee).divide(price, 8, RoundingMode.HALF_UP), fee, deposit, cashUsed)));
+    bought(line, ledger.buyWithCashAndDeposit(line.holding, planned, date, close, cashUsed, deposit, trigger, reason));
   }
 
   // 모의 계좌에 남긴 매수를 넣은 돈 · 첫 매수일에 반영
@@ -251,8 +249,7 @@ final class PortfolioRun {
       line.nextOpen);
     line.order = action.order(date);
     if (action == SignalAction.SELL_NOW) {
-      sell(line, line.holding.shares(), line.holding.cost(), line.close(), TradeReason.STRATEGY_SELL,
-        line.signal.sellTrigger(), date);
+      sellAll(line, date, date, line.close(), TradeReason.STRATEGY_SELL, line.signal.sellTrigger());
     } else if (action == SignalAction.BUY_NOW) {
       buyOnSignal(line, date, date, line.close());
     }
@@ -281,8 +278,7 @@ final class PortfolioRun {
     line.order = null;
     BigDecimal open = PriceLookup.effectiveOpen(candle);
     if (!buy && line.holding.held()) {
-      credit(line, recordSale(line, line.holding.shares(), line.holding.cost(), open, TradeReason.STRATEGY_SELL,
-        Objects.requireNonNull(line.signal).sellTrigger(), signalDate, date));
+      sellAll(line, signalDate, date, open, TradeReason.STRATEGY_SELL, Objects.requireNonNull(line.signal).sellTrigger());
     } else if (buy && line.holding.shares().signum() == 0 && (line.share == null || line.share.signum() > 0)) {
       buyOnSignal(line, signalDate, date, open);
     }
@@ -297,8 +293,8 @@ final class PortfolioRun {
     if (exit == null) {
       return false;
     }
-    TradeReason reason = exit.takeProfit() ? TradeReason.TAKE_PROFIT : TradeReason.STOP_LOSS;
-    sell(line, line.holding.shares(), line.holding.cost(), exit.price(), reason, exit.trigger(), date);
+    sellAll(line, date, date, exit.price(), exit.takeProfit() ? TradeReason.TAKE_PROFIT : TradeReason.STOP_LOSS,
+      exit.trigger());
     return true;
   }
 
@@ -317,8 +313,7 @@ final class PortfolioRun {
   // 줄의 마지막 거래일 종가에 남은 주식 전량을 팔고 판 돈을 현금에 넣음(남은 주식이 없으면 그대로)
   private void sellAtEnd(Line line, LocalDate date) {
     if (line.holding.held()) {
-      sell(line, line.holding.shares(), line.holding.cost(), line.close(), TradeReason.PERIOD_END_SALE,
-        TransactionTrigger.PERIOD_END_SALE, date);
+      sellAll(line, date, date, line.close(), TradeReason.PERIOD_END_SALE, TransactionTrigger.PERIOD_END_SALE);
     }
   }
 
@@ -327,7 +322,7 @@ final class PortfolioRun {
     if (!rebalance.enabled() || targets.isEmpty()) {
       return false;
     }
-    boolean sellsAtEnd = PeriodEnd.sells(request.getPeriodEnd());
+    boolean sellsAtEnd = options.sellAtEnd();
     LocalDate allBought = null;
     for (Line line : targets) {
       if (line.firstBought == null || !line.candles.containsKey(date)
@@ -363,29 +358,17 @@ final class PortfolioRun {
     }
   }
 
-  // 넘는 달러만큼 당일 종가에 팔고 판 몫의 원가는 보유 원가 × 판 수량 ÷ 보유 수량
+  // 넘는 달러만큼 당일 종가에 팖(보유 상한)
   private void sellExcess(Line line, BigDecimal excessUsd, LocalDate date) {
-    BigDecimal price = line.close();
-    BigDecimal held = line.holding.shares();
-    BigDecimal shares = excessUsd.divide(price, Money.SHARES_SCALE, RoundingMode.HALF_UP).min(held);
-    BigDecimal soldCost = line.holding.cost().multiply(shares).divide(held, 8, RoundingMode.HALF_UP);
-    sell(line, shares, soldCost, price, TradeReason.REBALANCE_SELL, TransactionTrigger.REBALANCE_SELL, date);
+    BigDecimal shares = excessUsd.divide(line.close(), Money.SHARES_SCALE, RoundingMode.HALF_UP).min(line.holding.shares());
+    ledger.sell(line.holding, date, date, line.close(), shares, TransactionTrigger.REBALANCE_SELL,
+      TradeReason.REBALANCE_SELL);
   }
 
-  // 정한 주식을 받은 가격에 팔아 매도 수수료를 뺀 판 돈 · 판 몫의 원가 대비 실현 손익을 남기고 판 돈은 현금(신호 줄은 줄 몫)
-  private void sell(Line line, BigDecimal shares, BigDecimal soldCost, BigDecimal price, TradeReason reason,
-                    String trigger, LocalDate date) {
-    credit(line, recordSale(line, shares, soldCost, price, reason, trigger, date, date));
-  }
-
-  // 모의 계좌에 판 거래(계획일은 신호 난 날)를 남기고 매도 수수료를 뺀 판 돈
-  private BigDecimal recordSale(Line line, BigDecimal shares, BigDecimal soldCost, BigDecimal price,
-                                TradeReason reason, String trigger, LocalDate planned, LocalDate date) {
-    return ledger.sell(line.holding, planned, date, price, shares, soldCost, trigger, reason).getProceeds();
-  }
-
-  // 신호 줄의 판 돈을 신호 줄 몫으로 셈
-  private void credit(Line line, BigDecimal proceeds) {
+  // 줄의 주식 전량을 받은 가격에 팔고(계획일은 신호 난 날) 신호 줄이면 판 돈을 줄 몫으로 셈
+  private void sellAll(Line line, LocalDate planned, LocalDate date, BigDecimal price, TradeReason reason,
+                       String trigger) {
+    BigDecimal proceeds = ledger.sellAll(line.holding, planned, date, price, trigger, reason).getProceeds();
     if (line.signal != null) {
       line.share = Objects.requireNonNull(line.share).add(proceeds);
     }
@@ -418,10 +401,8 @@ final class PortfolioRun {
 
   // 판 돈(수수료 뺌)이 정한 달러 이상이 되게 당일 종가에 팔고(보유 상한) 판 돈은 공용 현금
   private void sellLineForTax(Line line, BigDecimal usd, LocalDate date) {
-    BigDecimal held = line.holding.shares();
-    BigDecimal shares = TaxSale.shares(usd, ledger.sellPrice(line.close()), request.tradeCosts().feeRate(), held);
-    BigDecimal soldCost = line.holding.cost().multiply(shares).divide(held, 8, RoundingMode.HALF_UP);
-    recordSale(line, shares, soldCost, line.close(), TradeReason.TAX_SALE, TransactionTrigger.TAX_SALE, date, date);
+    BigDecimal shares = costs.sharesToSell(usd, line.close(), line.holding.shares());
+    ledger.sell(line.holding, date, date, line.close(), shares, TransactionTrigger.TAX_SALE, TradeReason.TAX_SALE);
   }
 
   // 공용 현금으로 못 낸 양도세를 신호 줄 몫에서 줄 순서대로 뺌
@@ -474,7 +455,7 @@ final class PortfolioRun {
     }
     List<StrategyTransaction> transactions = ledger.transactions();
     Function<LocalDate, BigDecimal> fxPath = StrategyFinalizer.fxPath(transactions, valuationDate,
-      request.getPurchaseFxRate(), request.getCurrentFxRate(), rate, fxRates);
+      options.purchaseFxRate(), options.currentFxRate(), rate, fxRates);
     List<StrategyPerformance.Point> points = new ArrayList<>();
     for (Day day : days) {
       BigDecimal fx = fxPath.apply(day.date());

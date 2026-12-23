@@ -15,6 +15,7 @@ import com.muscat.backtest.domain.dto.market.FxRateDto;
 import com.muscat.backtest.domain.dto.request.PortfolioAsset;
 import com.muscat.backtest.domain.dto.request.PortfolioRequest;
 import com.muscat.backtest.domain.dto.request.PortfolioStrategy;
+import com.muscat.backtest.domain.model.RunOptions;
 import com.muscat.backtest.domain.model.StrategyTransaction;
 import com.muscat.backtest.domain.port.MarketDataPort;
 import com.muscat.backtest.domain.service.support.BacktestDataLookups;
@@ -63,24 +64,24 @@ public class PortfolioEngine {
 
   // 줄마다 일봉 · 회차 · 배당을 받아 줄들의 쓸 수 있는 일봉 날짜를 합친 날마다 돌리고 평가일 환율로 평가
   public Result run(PortfolioRequest request) {
-    LocalDate today = LocalDate.now(clock);
-    LocalDate valuationDate = request.getEndDate().isAfter(today) ? today : request.getEndDate();
+    RunOptions options = RunOptions.of(request, LocalDate.now(clock));
+    LocalDate valuationDate = options.valuationDate();
     log.info("포트폴리오 실행 시작: {}개 종목 · {} · {} ~ {}", request.getAssets().size(),
       PortfolioMethod.orLumpSum(request.getMethod()), request.getStartDate(), valuationDate);
 
     List<PortfolioRun.Line> lines = request.getAssets().stream().map(asset -> line(request, asset, valuationDate)).toList();
     NavigableSet<LocalDate> dates = PortfolioRun.dates(lines);
-    FxRates fxRates = request.getPurchaseFxRate() == null
+    FxRates fxRates = options.purchaseFxRate() == null
       ? BacktestDataLookups.buildDailyFxRateMap(marketData, dates.first(), valuationDate)
       : FxRates.EMPTY;
-    FxRateDto currentFx = request.getCurrentFxRate() != null
-      ? new FxRateDto(valuationDate, request.getCurrentFxRate())
-      : BacktestDataLookups.getFxRateAt(marketData, valuationDate, today);
+    FxRateDto currentFx = options.currentFxRate() != null
+      ? new FxRateDto(valuationDate, options.currentFxRate())
+      : BacktestDataLookups.getFxRateAt(marketData, valuationDate, options.today());
 
-    Set<LocalDate> harvestDates = YearEndHarvest.enabled(request.getCapitalGainsTax(), request.getYearEndHarvest())
+    Set<LocalDate> harvestDates = options.yearEndHarvest()
       ? YearEndHarvest.dates(dates, request.getStartDate(), valuationDate)
       : Set.of();
-    PortfolioRun run = new PortfolioRun(request, lines, fxRates, valuationDate, harvestDates);
+    PortfolioRun run = new PortfolioRun(request, options, lines, fxRates, harvestDates);
     dates.forEach(run::day);
     // 마지막 일봉 뒤 평가일까지 배당락일이 온 배당은 현금으로
     run.receiveDividends(valuationDate, false, Map.of(), Set.of());

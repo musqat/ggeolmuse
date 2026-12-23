@@ -5,16 +5,15 @@ import com.muscat.backtest.common.enums.type.DcaFrequency;
 import com.muscat.backtest.common.enums.type.SkipReason;
 import com.muscat.backtest.common.enums.type.StrategyType;
 import com.muscat.backtest.common.exception.BacktestException;
-import com.muscat.backtest.common.logging.BacktestLogger;
 import com.muscat.backtest.common.util.FxRates;
 import com.muscat.backtest.common.util.PriceLookup;
 import com.muscat.backtest.domain.calculation.RoundPurchase;
 import com.muscat.backtest.domain.dto.request.DcaStrategyRequest;
 import com.muscat.backtest.domain.dto.request.StrategyRequest;
 import com.muscat.backtest.domain.dto.response.StrategyResponse;
-import com.muscat.backtest.domain.engine.StrategyFinalizer;
-import com.muscat.backtest.domain.engine.YearEndHarvest;
+import com.muscat.backtest.domain.engine.CapitalGainsTaxPayer;
 import com.muscat.backtest.domain.mapper.ResponseMapper;
+import com.muscat.backtest.domain.model.RunOptions;
 import com.muscat.backtest.domain.model.SkippedRound;
 import com.muscat.backtest.domain.model.StrategyTransaction;
 import com.muscat.backtest.domain.port.MarketDataPort;
@@ -39,7 +38,7 @@ import org.springframework.stereotype.Component;
 @Component
 @RequiredArgsConstructor
 @Slf4j
-public class DCAStrategy implements InvestmentStrategy {
+public class DCAStrategy implements InvestmentStrategy, StrategyRule<DcaStrategyRequest> {
 
   private final MarketDataPort marketData;
   private final ResponseMapper responseMapper;
@@ -57,57 +56,31 @@ public class DCAStrategy implements InvestmentStrategy {
 
   @Override
   public StrategyResponse execute(StrategyRequest request) {
-    // null 은 검증이 막음
-    if (request != null && !(request instanceof DcaStrategyRequest)) {
-      throw new BacktestException(BacktestResponse.STRATEGY_TYPE_MISMATCH);
-    }
-    return runDca((DcaStrategyRequest) request);
+    return StrategyRunner.run(this, request, marketData, responseMapper, clock);
   }
 
-  private StrategyResponse runDca(DcaStrategyRequest request) {
-    validateDcaRequest(request);
-
-    BacktestLogger.setStrategyContext(request.getUserId(), "DCA", request.getSymbol());
-
-    try {
-      DcaFrequency frequency = DcaFrequency.orMonthly(request.getFrequency());
-      log.info("DCA 전략 실행 시작: {} - {} 회당 {}", request.getSymbol(), frequency, request.perPurchase());
-
-      LocalDate today = LocalDate.now(clock);
-      LocalDate actualEndDate = request.getEndDate().isAfter(today) ? today : request.getEndDate();
-
-      if (!actualEndDate.equals(request.getEndDate())) {
-        log.info("종료일이 미래로 설정되어 오늘 날짜로 조정: {} -> {}", request.getEndDate(), actualEndDate);
-      }
-
-      StrategyPurchases purchases = executeRegularInvestments(request, frequency, actualEndDate);
-      List<StrategyTransaction> transactions = purchases.transactions();
-      List<SkippedRound> skippedRounds = purchases.skippedRounds();
-
-      // 마무리(평가일 시세/환율/배당재투자/계산) — 공통 로직 위임
-      StrategyFinalizer.Result finalized = StrategyFinalizer.run(
-        marketData,
-        StrategyFinalizer.Settings.of(request, actualEndDate, today, Boolean.TRUE.equals(request.getReinvestDividends()),
-          YearEndHarvest.enabled(request.getCapitalGainsTax(), request.getYearEndHarvest())),
-        transactions, purchases.priceMap(), purchases.dailyFx());
-
-      log.info("DCA 전략 실행 완료: {} - {}회 투자, 수익률 {}%",
-        request.getSymbol(), finalized.transactions().size(),
-        finalized.calculation().getTotalReturnPercent());
-
-      StrategyResponse response = finalized.fill(responseMapper.toStrategyResponse(
-        request, finalized.transactions(), finalized.calculation(), finalized.currentPrice(), skippedRounds));
-      response.setSkippedSpan(purchases.skippedSpan());
-      response.setCapitalGainsTax(Boolean.TRUE.equals(request.getCapitalGainsTax()) ? finalized.capitalGainsTax() : null);
-      return response;
-
-    } finally {
-      BacktestLogger.clearContext();
-    }
+  @Override
+  public Class<DcaStrategyRequest> requestType() {
+    return DcaStrategyRequest.class;
   }
 
-  // DCA 전략 특화 요청 검증
-  private void validateDcaRequest(DcaStrategyRequest request) {
+  @Override
+  public String label() {
+    return "DCA";
+  }
+
+  @Override
+  public String logContext() {
+    return "DCA";
+  }
+
+  @Override
+  public boolean showsTradeStats() {
+    return false;
+  }
+
+  @Override
+  public void prepare(DcaStrategyRequest request) {
     BacktestRequestValidator.requireNonNull(request);
     BacktestRequestValidator.requireSymbol(request.getSymbol());
     BacktestRequestValidator.requireDateRange(request.getStartDate(), request.getEndDate());
@@ -127,8 +100,11 @@ public class DCAStrategy implements InvestmentStrategy {
   }
 
   // 정기 적립식 투자 실행(쓸 시세가 없거나 계산이 실패한 회차는 사지 않고 이유를 남김)
-  private StrategyPurchases executeRegularInvestments(
-    DcaStrategyRequest request, DcaFrequency frequency, LocalDate actualEndDate) {
+  @Override
+  public StrategyPurchases trade(DcaStrategyRequest request, RunOptions options, CapitalGainsTaxPayer taxPayer) {
+    DcaFrequency frequency = DcaFrequency.orMonthly(request.getFrequency());
+    LocalDate actualEndDate = options.valuationDate();
+    log.info("DCA 전략 실행 시작: {} - {} 회당 {}", request.getSymbol(), frequency, request.perPurchase());
 
     List<StrategyTransaction> transactions = new ArrayList<>();
     Integer sharesPerPurchase = request.getSharesPerPurchase();
@@ -153,7 +129,7 @@ public class DCAStrategy implements InvestmentStrategy {
 
     //  BULK API 사용: 기간의 날마다 환율을 한 번에 조회
     FxRates fxRateMap = FxRates.EMPTY;
-    if (request.getPurchaseFxRate() == null) {
+    if (options.purchaseFxRate() == null) {
       // 첫 매수일부터 평가일까지
       LocalDate firstTrade = rounds.stream().map(DcaSchedule.Round::trade).filter(Objects::nonNull)
         .map(OHLCPriceDto::date).min(LocalDate::compareTo).orElse(actualEndDate);
@@ -179,15 +155,15 @@ public class DCAStrategy implements InvestmentStrategy {
       }
 
       // 환율 조회 (메모리에서, 실제로 사는 날)
-      BigDecimal purchaseFxRate = request.getPurchaseFxRate() != null
-        ? request.getPurchaseFxRate() : Objects.requireNonNull(fxRateMap.get(priceData.date()));
+      BigDecimal purchaseFxRate = options.purchaseFxRate() != null
+        ? options.purchaseFxRate() : Objects.requireNonNull(fxRateMap.get(priceData.date()));
 
       try {
         // 회당 금액이면 수수료를 차감하고 남은 달러로, 주식 수면 매수 체결가 × 주식 수 + 수수료를 원화로
-        BigDecimal price = request.tradeCosts().buyPrice(PriceLookup.effectiveClose(priceData));
+        BigDecimal close = PriceLookup.effectiveClose(priceData);
         RoundPurchase purchase = sharesPerPurchase != null
-          ? RoundPurchase.byShares(sharesPerPurchase, price, purchaseFxRate, request.getTradingFeeRate())
-          : RoundPurchase.byAmount(request.getAmountPerPurchase(), price, purchaseFxRate, request.getTradingFeeRate());
+          ? RoundPurchase.byShares(sharesPerPurchase, close, purchaseFxRate, options.costs())
+          : RoundPurchase.byAmount(request.getAmountPerPurchase(), close, purchaseFxRate, options.costs());
         if (budget.exceeds(purchase.amountKrw())) {
           budget.shortOn(currentDate);
           continue;
@@ -195,7 +171,7 @@ public class DCAStrategy implements InvestmentStrategy {
 
         // 거래 기록 생성
         StrategyTransaction transaction = StrategyTransaction.buy(new StrategyTransaction.Order(null, null,
-            currentDate, priceData.date(), price, purchaseFxRate,
+            currentDate, priceData.date(), purchase.price(), purchaseFxRate,
             fxRateMap.isDefault(priceData.date()) ? priceData.date() : null,
             sharesPerPurchase != null ? frequency.trigger(sharesPerPurchase, interval) : frequency.trigger()),
           purchase.shares(), purchase.feeUsd(), purchase.amountKrw(), null);
@@ -212,7 +188,7 @@ public class DCAStrategy implements InvestmentStrategy {
     }
 
     log.info("적립식 못 산 회차 {}, 예산 부족 {}회", skippedRounds.size(), budget.shortRounds());
-    return new StrategyPurchases(transactions, skippedRounds, priceMap, fxRateMap, budget.span());
+    return new StrategyPurchases(transactions, skippedRounds, priceMap, fxRateMap, budget.span(), null);
   }
 
 }

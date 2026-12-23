@@ -6,6 +6,7 @@ import com.muscat.backtest.common.enums.type.PeriodEnd;
 import com.muscat.backtest.domain.dto.market.DividendHistoryDto;
 import com.muscat.backtest.domain.dto.market.FxRateDto;
 import com.muscat.backtest.domain.dto.request.SimulationRequest;
+import com.muscat.backtest.domain.model.RunOptions;
 import com.muscat.backtest.domain.model.SimulationCalculationResult;
 import com.muscat.backtest.domain.model.SimulationContext;
 import com.muscat.commonlib.dto.OHLCPriceDto;
@@ -31,9 +32,10 @@ class SimulationCalculatorTest {
   private static SimulationContext context(SimulationRequest.SimulationRequestBuilder<?, ?> request) {
     BigDecimal price = new BigDecimal("100");
     OHLCPriceDto bought = new OHLCPriceDto("AAPL", BUY, price, price, price, price, price, 1L, "USD", true);
-    return new SimulationContext(request.symbol("AAPL").purchaseDate(BUY).tradingFeeRate(new BigDecimal("0.001")).build(),
-      bought, new FxRateDto(BUY, new BigDecimal("1300")), new BigDecimal("120"),
-      new FxRateDto(VALUATION, new BigDecimal("1400")), DividendHistoryDto.of("AAPL", List.of()), VALUATION,
+    SimulationRequest built = request.symbol("AAPL").purchaseDate(BUY).saleDate(VALUATION)
+      .tradingFeeRate(new BigDecimal("0.001")).build();
+    return new SimulationContext(built, RunOptions.of(built, VALUATION), bought, new FxRateDto(BUY, new BigDecimal("1300")), new BigDecimal("120"),
+      new FxRateDto(VALUATION, new BigDecimal("1400")), DividendHistoryDto.of("AAPL", List.of()),
       Map.of(BUY, bought));
   }
 

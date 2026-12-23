@@ -49,7 +49,7 @@ final class SimulationDividends {
       .sorted(Comparator.comparing(DividendHistoryDto.DividendPayment::getExDate))
       .toList();
 
-    BigDecimal taxRate = context.request().getDividendTaxRate();
+    BigDecimal taxRate = context.options().dividendTaxRate();
     BigDecimal held = shares;
     for (var dividend : dividends) {
       held = trail.harvestBefore(dividend.getExDate(), held, cash);
@@ -92,7 +92,7 @@ final class SimulationDividends {
 
   // 세후 배당(반올림 없음)을 현금으로 쌓고 배당락일마다 보유 단계를 남김
   static Result keepAsCash(SimulationContext context, HoldingTrail trail, BigDecimal shares, BigDecimal cash) {
-    BigDecimal taxRate = context.request().getDividendTaxRate();
+    BigDecimal taxRate = context.options().dividendTaxRate();
     BigDecimal held = shares;
     BigDecimal kept = cash;
     BigDecimal grossDividends = BigDecimal.ZERO;

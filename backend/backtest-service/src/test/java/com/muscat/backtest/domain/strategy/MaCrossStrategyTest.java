@@ -12,6 +12,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 
+import com.muscat.backtest.Candles;
 import com.muscat.backtest.common.enums.response.BacktestResponse;
 import com.muscat.backtest.common.enums.type.ExecutionTiming;
 import com.muscat.backtest.common.enums.type.PeriodEnd;
@@ -84,15 +85,12 @@ class MaCrossStrategyTest {
 
   // 시작일에서 offset 일 뒤 일봉(종가 · 수정 종가 같음)
   private static OHLCPriceDto day(int offset, String close) {
-    BigDecimal price = new BigDecimal(close);
-    return new OHLCPriceDto(SYMBOL, START.plusDays(offset), price, price, price, price, price, 1_000L, "USD", true);
+    return Candles.candle(SYMBOL, START.plusDays(offset), close);
   }
 
   // 종가와 수정 종가가 다른 일봉(수정 종가가 null 이면 그 칸 없음)
   private static OHLCPriceDto adjusted(int offset, String close, String adjustedClose) {
-    BigDecimal price = new BigDecimal(close);
-    return new OHLCPriceDto(SYMBOL, START.plusDays(offset), price, price, price, price,
-      adjustedClose == null ? null : new BigDecimal(adjustedClose), 1_000L, "USD", true);
+    return Candles.adjusted(SYMBOL, START.plusDays(offset), close, adjustedClose);
   }
 
   // 2 · 3일 선: 1일째 골든 크로스(10), 4일째 데드 크로스(12), 6일째 골든 크로스(30), 시작일 앞 이틀은 신호용
@@ -651,8 +649,7 @@ class MaCrossStrategyTest {
 
   // 신호 종목의 시작일에서 offset 일 뒤 일봉
   private static OHLCPriceDto signalDay(int offset, String close) {
-    BigDecimal price = new BigDecimal(close);
-    return new OHLCPriceDto(SIGNAL, START.plusDays(offset), price, price, price, price, price, 1_000L, "USD", true);
+    return Candles.candle(SIGNAL, START.plusDays(offset), close);
   }
 
   // crossing() 과 같은 값의 신호 종목 일봉: 1일째 골든 크로스, 4일째 데드 크로스, 6일째 골든 크로스
@@ -1105,9 +1102,7 @@ class MaCrossStrategyTest {
 
     // 시가 · 종가가 다른 일봉(수정 종가는 종가)
     private OHLCPriceDto bar(int offset, String open, String close) {
-      BigDecimal o = new BigDecimal(open);
-      BigDecimal c = new BigDecimal(close);
-      return new OHLCPriceDto(SYMBOL, START.plusDays(offset), o, o.max(c), o.min(c), c, c, 1_000L, "USD", true);
+      return Candles.openClose(SYMBOL, START.plusDays(offset), open, close);
     }
 
     private MaCrossStrategyRequest.MaCrossStrategyRequestBuilder<?, ?> nextOpen(int days) {

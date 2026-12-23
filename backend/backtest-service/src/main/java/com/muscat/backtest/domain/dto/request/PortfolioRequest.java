@@ -9,7 +9,6 @@ import com.muscat.backtest.common.enums.type.PortfolioMethod;
 import com.muscat.backtest.common.enums.type.PortfolioRebalance;
 import com.muscat.backtest.common.enums.type.PortfolioStrategyType;
 import com.muscat.backtest.common.enums.type.PortfolioTaxSale;
-import com.muscat.backtest.domain.calculation.TradeCosts;
 import com.muscat.commonlib.util.Amounts;
 import com.muscat.commonlib.util.Decimals;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -31,7 +30,7 @@ import lombok.NoArgsConstructor;
 @Builder(toBuilder = true)
 @NoArgsConstructor
 @AllArgsConstructor
-public class PortfolioRequest implements HistorySource {
+public class PortfolioRequest implements HistorySource, RunOptionFields {
 
 
   @Schema(description = "시작일", example = "2020-01-01", requiredMode = Schema.RequiredMode.REQUIRED)
@@ -134,10 +133,5 @@ public class PortfolioRequest implements HistorySource {
   // 비우면 미국 원천징수 15%
   public BigDecimal getDividendTaxRate() {
     return dividendTaxRate != null ? dividendTaxRate : Money.DEFAULT_DIVIDEND_TAX_RATE;
-  }
-
-  // 사고파는 비용(비운 칸은 0)
-  public TradeCosts tradeCosts() {
-    return TradeCosts.of(tradingFeeRate, slippageRate);
   }
 }

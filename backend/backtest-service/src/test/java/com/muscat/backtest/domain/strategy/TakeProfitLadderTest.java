@@ -40,7 +40,7 @@ class TakeProfitLadderTest {
     // 원가 1000달러 · 10주라 평균 단가 100, 단계 120
     assertThat(ladder.check(number("119.99"), number("10"), number("1000"))).isNull();
     assertThat(ladder.check(number("120"), number("10"), number("1000")))
-      .isEqualTo(new SaleShare(number("2.50000000"), number("250.00000000"), false, "부분 익절 +20%"));
+      .isEqualTo(new SaleShare(number("2.50000000"), false, "부분 익절 +20%"));
   }
 
   @Test
@@ -51,11 +51,11 @@ class TakeProfitLadderTest {
 
     // 130 은 두 단계를 다 넘지만 첫 단계부터
     assertThat(ladder.check(number("130"), number("10"), number("1000")))
-      .isEqualTo(new SaleShare(number("5.00000000"), number("500.00000000"), false, "부분 익절 +10%"));
+      .isEqualTo(new SaleShare(number("5.00000000"), false, "부분 익절 +10%"));
     ladder.sold();
     assertThat(ladder.check(number("129.99"), number("5"), number("500"))).isNull();
     assertThat(ladder.check(number("130"), number("5"), number("500")))
-      .isEqualTo(new SaleShare(number("2.50000000"), number("250.00000000"), false, "부분 익절 +30%"));
+      .isEqualTo(new SaleShare(number("2.50000000"), false, "부분 익절 +30%"));
     ladder.sold();
     assertThat(ladder.check(number("1000"), number("2.5"), number("250"))).isNull();
   }
@@ -68,14 +68,14 @@ class TakeProfitLadderTest {
 
     assertThat(ladder.check(number("110"), number("10"), number("1000"))).isNotNull();
     assertThat(ladder.check(number("110"), number("10"), number("1000")))
-      .isEqualTo(new SaleShare(number("10"), number("1000"), true, "부분 익절 +10%"));
+      .isEqualTo(new SaleShare(number("10"), true, "부분 익절 +10%"));
     ladder.sold();
     assertThat(ladder.check(number("200"), number("10"), number("1000"))).isNull();
 
     ladder.open();
     // 원가 990달러 · 10주라 평균 단가 99, 단계 108.9
     assertThat(ladder.check(number("108.9"), number("10"), number("990")))
-      .isEqualTo(new SaleShare(number("10"), number("990"), true, "부분 익절 +10%"));
+      .isEqualTo(new SaleShare(number("10"), true, "부분 익절 +10%"));
   }
 
   @Test

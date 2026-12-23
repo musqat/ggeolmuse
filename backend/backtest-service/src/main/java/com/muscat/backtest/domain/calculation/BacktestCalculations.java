@@ -16,7 +16,7 @@ import java.util.stream.Collectors;
 import lombok.extern.slf4j.Slf4j;
 import org.jspecify.annotations.Nullable;
 
-// BacktestCalculations: 주식 수 · 평균 단가 · 배당 · 수수료 계산 정적 함수 모음
+// BacktestCalculations: 판 몫 원가 · 평균 단가 · 배당 · 남은 현금 계산 정적 함수 모음
 @Slf4j
 public final class BacktestCalculations {
 
@@ -26,24 +26,8 @@ public final class BacktestCalculations {
   // 스케일 상수
   private static final int USD_SCALE = Amounts.USD_SCALE;
   private static final RoundingMode HALF_UP = CommonConstants.DEFAULT_ROUNDING_MODE;
-  public static final int SHARES_SCALE = 6;
   public static final int PERCENT_PRECISION = 4;
 
-
-  // 매수 가능한 주식 수량
-  public static BigDecimal calculateShares(BigDecimal investmentAmount, BigDecimal fxRate,
-                                           BigDecimal stockPrice) {
-    if (Decimals.isZero(fxRate)) {
-      throw new BacktestException(BacktestResponse.FX_CONVERSION_ERROR);
-    }
-    if (Decimals.isZero(stockPrice)) {
-      throw new BacktestException(BacktestResponse.SHARES_CALCULATION_ERROR);
-    }
-
-    return investmentAmount
-      .divide(fxRate, 8, HALF_UP)
-      .divide(stockPrice, 8, HALF_UP);
-  }
 
   // 평균 매수가(USD, 사들인 달러 합 ÷ 주식수)
   public static BigDecimal calculateAveragePrice(@Nullable BigDecimal totalUsdBought, BigDecimal totalShares) {
@@ -197,66 +181,11 @@ public final class BacktestCalculations {
       .setScale(USD_SCALE, HALF_UP);
   }
 
-  // 매수 한 번의 수수료(USD, 투자금 KRW 를 받은 환율로 바꾼 달러 × 수수료율)
-  public static BigDecimal calculatePurchaseFee(BigDecimal investmentAmount, @Nullable BigDecimal fxRate,
-                                                @Nullable BigDecimal feeRate) {
-    if (feeRate == null || feeRate.signum() <= 0) {
-      return BigDecimal.ZERO;
-    }
-    if (fxRate == null || Decimals.isZero(fxRate)) {
-      throw new BacktestException(BacktestResponse.FX_CONVERSION_ERROR);
-    }
-    return investmentAmount.divide(fxRate, 8, HALF_UP).multiply(feeRate)
-      .setScale(USD_SCALE, HALF_UP);
-  }
-
-  // 수수료를 뺀 달러로 살 수 있는 주식 수(수수료 0 이면 calculateShares 와 같음)
-  public static BigDecimal calculateSharesAfterFee(BigDecimal investmentAmount, BigDecimal fxRate,
-                                                   BigDecimal stockPrice, BigDecimal feeUsd) {
-    BigDecimal shares = calculateShares(investmentAmount, fxRate, stockPrice);
-    if (!Decimals.isPositive(feeUsd)) {
-      return shares;
-    }
-    return investmentAmount.divide(fxRate, 8, HALF_UP).subtract(feeUsd)
-      .divide(stockPrice, 8, HALF_UP);
-  }
-
-  // 수수료를 고려한 소수점 주식수 계산 (fractional shares)
-  public static BigDecimal calculateSharesWithFee(@Nullable BigDecimal usdAmount, BigDecimal stockPrice,
-                                                  @Nullable BigDecimal feeRate) {
-    if (usdAmount == null || feeRate == null) {
-      throw new BacktestException(BacktestResponse.SHARES_CALCULATION_ERROR);
-    }
-    if (Decimals.isZero(stockPrice)) {
-      throw new BacktestException(BacktestResponse.SHARES_CALCULATION_ERROR);
-    }
-
-    // 수수료 계산
-    BigDecimal feeAmount = usdAmount.multiply(feeRate).setScale(USD_SCALE, HALF_UP);
-    BigDecimal netAmount = usdAmount.subtract(feeAmount);
-
-    // 음수 방지
-    if (!Decimals.isPositive(netAmount)) {
-      throw new BacktestException(BacktestResponse.INSUFFICIENT_INVESTMENT);
-    }
-
-    // 소수점 주식수 계산 (8자리 정밀도)
-    BigDecimal shares = netAmount.divide(stockPrice, 8, HALF_UP);
-
-    // 주식을 전혀 살 수 없는 경우 (매우 작은 금액)
-    if (Decimals.isZero(shares)) {
-      throw new BacktestException(BacktestResponse.INSUFFICIENT_INVESTMENT);
-    }
-
-    return shares;
-  }
-
-  // 매매수수료 계산 (USD)
-  public static BigDecimal calculateTradingFee(@Nullable BigDecimal usdAmount, @Nullable BigDecimal feeRate) {
-    if (usdAmount == null || feeRate == null) {
-      return BigDecimal.ZERO;
-    }
-    return usdAmount.multiply(feeRate).setScale(USD_SCALE, HALF_UP);
+  // 판 몫의 원가: 보유 원가 × 판 수 ÷ 보유 수, 보유 전부면 원가 전부
+  public static BigDecimal soldCost(BigDecimal cost, BigDecimal sold, BigDecimal held) {
+    return sold.compareTo(held) >= 0
+      ? cost
+      : cost.multiply(sold).divide(held, BacktestConstants.Money.SHARES_SCALE, HALF_UP);
   }
 
   // 실제 사용된 총 비용 계산 (주식구매비 + 수수료)
