@@ -33,9 +33,8 @@ public interface FxCollectionService {
   record Status(int missingCount, List<LocalDate> missingDates, boolean running, Progress progress) {
   }
 
+  /** 이미 돌고 있으면 false */
   boolean start(Mode mode);
-
-  void collect(Mode mode);
 
   boolean isRunning();
 

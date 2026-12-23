@@ -20,4 +20,9 @@ public final class AdminJobStates {
   public static AdminJobState pod(DataSource dataSource) {
     return new AdminJobState(new JdbcTemplate(dataSource), new ObjectMapper(), Clock.systemDefaultZone());
   }
+
+  // 부른 스레드에서 바로 도는 작업 실행기
+  public static AdminJobs jobs(AdminJobState state) {
+    return new AdminJobs(state, new BackgroundTasks());
+  }
 }

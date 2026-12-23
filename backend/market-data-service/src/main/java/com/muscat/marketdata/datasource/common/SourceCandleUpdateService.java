@@ -11,20 +11,16 @@ import com.muscat.marketdata.domain.repository.AssetRepository;
 import com.muscat.marketdata.domain.repository.CandleRepository;
 import com.muscat.marketdata.domain.repository.DividendRepository;
 import com.muscat.marketdata.domain.service.CandleService;
+import com.muscat.marketdata.domain.service.support.CandleMerge;
 import com.muscat.marketdata.domain.service.support.CollectionStats;
 import com.muscat.marketdata.domain.service.support.DividendMerge;
-import com.muscat.marketdata.domain.service.support.SplitScale;
 import com.muscat.marketdata.infra.kafka.DividendEventProducer;
 import com.muscat.marketdata.infra.kafka.SplitEventProducer;
-import java.math.BigDecimal;
-import java.math.RoundingMode;
 import java.time.Clock;
 import java.time.LocalDate;
-import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -63,15 +59,6 @@ public class SourceCandleUpdateService implements com.muscat.marketdata.domain.s
   // 관리자 재수집 기본값과 같음(이 날부터 받을 때는 과거 종가 비교 안 함)
   private static final LocalDate FULL_HISTORY_FROM = LocalDate.of(1970, 1, 1);
 
-  // candle 가격 · 배당 · 분할 계수 컬럼의 소수 자릿수
-  private static final int DB_SCALE = 8;
-
-  // 서버 차이(84종목 상대 차이 최대 1.4e-6)와 배당 변화(가장 작아도 2.7e-4) 사이의 adjclose 허용치
-  private static final BigDecimal ADJUSTED_CLOSE_TOLERANCE = new BigDecimal("0.00001");
-
-  // 배당 금액 칸의 마지막 자리 한 단위(분할 비율을 곱한 뒤 비교 허용치)
-  private static final BigDecimal DIVIDEND_UNIT = new BigDecimal("0.00000001");
-
   // self-injection: saveBoth에서 proxy 통해 호출해야 REQUIRES_NEW가 실제로 적용됨
   @Lazy
   @Autowired
@@ -90,8 +77,8 @@ public class SourceCandleUpdateService implements com.muscat.marketdata.domain.s
         return 0;
       }
       // 받은 봉에 처음 보는 분할이 있을 때만 분할 기준 배당도 받음
-      boolean newSplit = candles.stream().anyMatch(candle -> isSplit(candle.getSplitCoefficient()))
-        && !newSplits(loadExisting(symbol, from, to), candles).isEmpty();
+      boolean newSplit = CandleMerge.hasSplit(candles)
+        && !CandleMerge.newSplits(loadExisting(symbol, from, to), candles).isEmpty();
       dividends = newSplit ? dividendSource.fetchDividends(symbol, from, to) : List.of();
     } catch (SymbolNotFoundException e) {
       collectionStats.recordSymbolEmpty();
@@ -124,13 +111,14 @@ public class SourceCandleUpdateService implements com.muscat.marketdata.domain.s
                           List<DividendDto> dividends) {
     try {
       Map<String, Candle> existing = loadExisting(symbol, from, to);
-      List<Candle> newSplits = newSplits(existing, candles);
-      if ((scaleChanged(existing, candles) || !newSplits.isEmpty()) && isPartialWindow(symbol, from)) {
+      List<Candle> newSplits = CandleMerge.newSplits(existing, candles);
+      if ((CandleMerge.scaleChanged(existing, candles) || !newSplits.isEmpty()) && isPartialWindow(symbol, from)) {
         resyncFullHistory(symbol, to);
         return 0;
       }
 
-      Merged merged = mergeIntoExisting(existing, candles);
+      CandleMerge.Result merged = CandleMerge.merge(existing, candles);
+      int inserted = merged.inserts().isEmpty() ? 0 : candleRepository.insertIgnoringExisting(merged.inserts());
       // 새로 넣은 날은 시세 없던 날이라 캐시에 없음, 고친 날만 비움
       if (!merged.updatedDates().isEmpty()) {
         afterCommit(() -> candleService.evictOhlc(symbol, merged.updatedDates()));
@@ -162,9 +150,9 @@ public class SourceCandleUpdateService implements com.muscat.marketdata.domain.s
       newSplits.forEach(split ->
         splitEventProducer.publishSplitDetected(symbol, split.getDate(), split.getSplitCoefficient()));
 
-      collectionStats.recordSymbol(merged.inserted(), merged.updatedDates().size());
+      collectionStats.recordSymbol(inserted, merged.updatedDates().size());
       log.debug("[캔들저장] 완료: symbol={}, 받음={}, 신규={}, 갱신={}",
-        symbol, candles.size(), merged.inserted(), merged.updatedDates().size());
+        symbol, candles.size(), inserted, merged.updatedDates().size());
       return candles.size();
     } catch (DataAccessException | KafkaException | MarketDataException e) {
       rollbackThisSymbol();
@@ -227,51 +215,7 @@ public class SourceCandleUpdateService implements com.muscat.marketdata.domain.s
     return candleRepository
       .findBySymbolAndDateBetweenOrderByDateAsc(symbol, from, to)
       .stream()
-      .collect(Collectors.toMap(SourceCandleUpdateService::key, c -> c, (a, b) -> a));
-  }
-
-  // 없는 행만 넣고 값이 달라진 행만 고침(adjusted_close 는 배당 때마다 과거까지 바뀌어 기존 행도 봄)
-  private Merged mergeIntoExisting(Map<String, Candle> existing, List<Candle> candles) {
-    List<Candle> inserts = new ArrayList<>();
-    List<LocalDate> updatedDates = new ArrayList<>();
-
-    for (Candle fresh : candles) {
-      Candle prev = existing.get(key(fresh));
-      if (prev == null) {
-        inserts.add(fresh);
-      } else if (changed(prev, fresh)) {
-        copyValues(prev, fresh);
-        updatedDates.add(fresh.getDate());
-      }
-    }
-
-    int inserted = inserts.isEmpty() ? 0 : candleRepository.insertIgnoringExisting(inserts);
-
-    return new Merged(inserted, updatedDates);
-  }
-
-  // 기존 데이터와 겹치는 날짜 중 가장 이른 날의 종가 비교(분할이 나면 과거 종가가 전부 분할 기준으로 바뀜)
-  private static boolean scaleChanged(Map<String, Candle> existing, List<Candle> candles) {
-    return candles.stream()
-      .filter(fresh -> existing.containsKey(key(fresh)))
-      .min(Comparator.comparing(Candle::getDate))
-      .map(fresh -> SplitScale.isScaleChange(existing.get(key(fresh)).getClose(), fresh.getClose()))
-      .orElse(false);
-  }
-
-  // 처음 보는 분할 봉(저장된 봉이 없거나 계수 1 이던 날에 1 이 아닌 계수)
-  private static List<Candle> newSplits(Map<String, Candle> existing, List<Candle> candles) {
-    return candles.stream()
-      .filter(fresh -> isSplit(fresh.getSplitCoefficient()))
-      .filter(fresh -> {
-        Candle prev = existing.get(key(fresh));
-        return prev == null || !isSplit(prev.getSplitCoefficient());
-      })
-      .toList();
-  }
-
-  private static boolean isSplit(BigDecimal coefficient) {
-    return coefficient != null && coefficient.compareTo(BigDecimal.ONE) != 0;
+      .collect(Collectors.toMap(CandleMerge::key, c -> c, (a, b) -> a));
   }
 
   // 분할 기준으로 바뀐 주당 배당을 캔들과 같은 트랜잭션에 저장
@@ -285,7 +229,7 @@ public class SourceCandleUpdateService implements com.muscat.marketdata.domain.s
     afterCommit(candleService::evictDividendYieldOrder);
     // 분할로만 바뀐 지난 배당은 배당 이벤트에서 제외
     List<Dividend> announced = changes.stream()
-      .filter(change -> !splitOnly(change, splits))
+      .filter(change -> !change.isSplitOnly(splits))
       .map(DividendMerge.Change::row)
       .toList();
     // 트랜잭션 안에서 보내 발행이 실패하면 캔들 · 배당 저장도 되돌림
@@ -293,22 +237,6 @@ public class SourceCandleUpdateService implements com.muscat.marketdata.domain.s
       dividendEventProducer.publishBatch(announced);
     }
     collectionStats.recordDividends(rows.size());
-  }
-
-  // 지난 배당의 주당 금액이 배당락일 뒤 새 분할 비율의 곱만큼만 바뀌었는지
-  private static boolean splitOnly(DividendMerge.Change change, List<Candle> splits) {
-    if (change.before() == null) {
-      return false;
-    }
-    BigDecimal factor = splits.stream()
-      .filter(split -> split.getDate().isAfter(change.row().getExDate()))
-      .map(Candle::getSplitCoefficient)
-      .reduce(BigDecimal.ONE, BigDecimal::multiply);
-    if (factor.compareTo(BigDecimal.ONE) == 0) {
-      return false;
-    }
-    BigDecimal gap = change.before().subtract(change.row().getAmount().multiply(factor)).abs();
-    return gap.compareTo(factor.add(BigDecimal.ONE).multiply(DIVIDEND_UNIT)) <= 0;
   }
 
   // 실패한 종목 트랜잭션만 조용히 롤백
@@ -332,8 +260,6 @@ public class SourceCandleUpdateService implements com.muscat.marketdata.domain.s
     log.info("[캔들저장] 분할이 보여 배당까지 전 기간을 다시 받는다: symbol={}", symbol);
   }
 
-  private record Merged(int inserted, List<LocalDate> updatedDates) {}
-
   // 트랜잭션 안이면 커밋 뒤에, 밖이면 바로(커밋 전에 비우면 옛 값이 다시 캐시됨)
   private static void afterCommit(Runnable action) {
     if (!TransactionSynchronizationManager.isSynchronizationActive()) {
@@ -346,45 +272,5 @@ public class SourceCandleUpdateService implements com.muscat.marketdata.domain.s
         action.run();
       }
     });
-  }
-
-  // UNIQUE(symbol, date, currency) 와 같은 기준
-  private static String key(Candle c) {
-    return c.getDate() + "|" + c.getCurrency();
-  }
-
-  private static boolean changed(Candle prev, Candle fresh) {
-    return differs(prev.getOpen(), fresh.getOpen())
-      || differs(prev.getHigh(), fresh.getHigh())
-      || differs(prev.getLow(), fresh.getLow())
-      || differs(prev.getClose(), fresh.getClose())
-      || adjustedCloseDiffers(prev.getAdjustedClose(), fresh.getAdjustedClose())
-      || differs(prev.getDividendAmount(), fresh.getDividendAmount())
-      || differs(prev.getSplitCoefficient(), fresh.getSplitCoefficient())
-      || !Objects.equals(prev.getVolume(), fresh.getVolume());
-  }
-
-  // 소수 8자리로 맞춘 뒤 비교(야후는 124.80750274658203 처럼 주고 DB 는 8자리로 반올림 저장)
-  private static boolean differs(BigDecimal a, BigDecimal b) {
-    if (a == null || b == null) {
-      return a != b;
-    }
-    return a.setScale(DB_SCALE, RoundingMode.HALF_UP).compareTo(b.setScale(DB_SCALE, RoundingMode.HALF_UP)) != 0;
-  }
-
-  // 8자리 비교 먼저(1e-4 크기 값은 반올림만으로도 상대 차이가 허용치를 넘음)
-  private static boolean adjustedCloseDiffers(BigDecimal stored, BigDecimal fetched) {
-    if (!differs(stored, fetched)) {
-      return false;
-    }
-    if (stored == null || fetched == null || stored.signum() == 0) {
-      return true;
-    }
-    BigDecimal gap = stored.subtract(fetched).abs();
-    return gap.compareTo(stored.abs().multiply(ADJUSTED_CLOSE_TOLERANCE)) > 0;
-  }
-
-  private static void copyValues(Candle target, Candle source) {
-    target.overwriteValues(source);
   }
 }

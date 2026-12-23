@@ -1,0 +1,85 @@
+package com.muscat.marketdata.domain.service.support;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import com.muscat.marketdata.domain.entity.Candle;
+import com.muscat.marketdata.domain.entity.Dividend;
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.util.List;
+import java.util.Map;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+
+@DisplayName("일봉 · 배당 견주기")
+class CandleMergeTest {
+
+  private static final LocalDate DAY = LocalDate.of(2026, 12, 22);
+
+  private static Candle candle(LocalDate date, String close, String adjustedClose, String split) {
+    return Candle.builder().symbol("AAPL").date(date).currency("USD")
+      .open(BigDecimal.TEN).high(BigDecimal.TEN).low(BigDecimal.TEN).close(new BigDecimal(close))
+      .adjustedClose(new BigDecimal(adjustedClose)).volume(100L).dividendAmount(BigDecimal.ZERO)
+      .splitCoefficient(new BigDecimal(split)).build();
+  }
+
+  private static Map<String, Candle> stored(Candle candle) {
+    return Map.of(CandleMerge.key(candle), candle);
+  }
+
+  @Test
+  @DisplayName("없는 날은 넣을 행으로, 값이 바뀐 날은 고친 날로 가른다")
+  void merge() {
+    Candle prev = candle(DAY, "10", "10", "1");
+    Candle next = candle(DAY.plusDays(1), "11", "11", "1");
+
+    CandleMerge.Result result = CandleMerge.merge(stored(prev), List.of(candle(DAY, "10.5", "10", "1"), next));
+
+    assertThat(result.inserts()).containsExactly(next);
+    assertThat(result.updatedDates()).containsExactly(DAY);
+    assertThat(prev.getClose()).isEqualByComparingTo("10.5");
+  }
+
+  @ParameterizedTest(name = "종가 {0} · 수정 종가 {1} → 고침 {2}")
+  @CsvSource({
+    "100.000000004,100,false", "100.000000005,100,true",
+    "100,100.001,false", "100,100.0011,true"
+  })
+  @DisplayName("종가는 소수 8자리, 수정 종가는 십만분의 1까지 같은 값으로 본다")
+  void tolerance(String close, String adjustedClose, boolean updated) {
+    CandleMerge.Result result = CandleMerge.merge(stored(candle(DAY, "100", "100", "1")),
+      List.of(candle(DAY, close, adjustedClose, "1")));
+
+    assertThat(result.updatedDates()).hasSize(updated ? 1 : 0);
+  }
+
+  @ParameterizedTest(name = "저장된 계수 {0} · 받은 계수 {1} → 새 분할 {2}")
+  @CsvSource({"1,4,true", "4,4,false", "1,1,false"})
+  @DisplayName("계수 1 이던 날에 다른 계수가 오면 새 분할이다")
+  void newSplits(String before, String after, boolean expected) {
+    List<Candle> found = CandleMerge.newSplits(stored(candle(DAY, "10", "10", before)),
+      List.of(candle(DAY, "10", "10", after)));
+
+    assertThat(found).hasSize(expected ? 1 : 0);
+  }
+
+  @ParameterizedTest(name = "주당 {0} → {1} · 분할일 {2} → {3}")
+  @CsvSource({"0.40,0.10,2026-12-23,true", "0.40,0.11,2026-12-23,false", "0.40,0.10,2026-12-22,false"})
+  @DisplayName("배당락일 뒤 분할 비율만큼만 바뀐 배당만 분할로만 바뀐 배당이다")
+  void splitOnly(String before, String after, LocalDate splitDate, boolean expected) {
+    Dividend row = Dividend.builder().symbol("AAPL").exDate(DAY).amount(new BigDecimal(after)).build();
+    DividendMerge.Change change = new DividendMerge.Change(row, new BigDecimal(before));
+
+    assertThat(change.isSplitOnly(List.of(candle(splitDate, "10", "10", "4")))).isEqualTo(expected);
+  }
+
+  @Test
+  @DisplayName("없던 배당은 분할로만 바뀐 배당이 아니다")
+  void newDividend() {
+    Dividend row = Dividend.builder().symbol("AAPL").exDate(DAY).amount(BigDecimal.ONE).build();
+
+    assertThat(new DividendMerge.Change(row, null).isSplitOnly(List.of(candle(DAY.plusDays(1), "10", "10", "4")))).isFalse();
+  }
+}
