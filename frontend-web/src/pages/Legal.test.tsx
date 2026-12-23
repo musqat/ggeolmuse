@@ -8,7 +8,8 @@ describe('약관 · 처리방침', () => {
 
     expect(screen.getByRole('heading', { level: 1, name: '이용약관' })).toBeInTheDocument()
     expect(screen.getByText(/실제 주문 · 입출금은 없습니다/)).toBeInTheDocument()
-    expect(screen.getByText(/투자 권유가 아닙니다/)).toBeInTheDocument()
+    expect(screen.getByText(/투자 권유가 아닙니다/)).toHaveTextContent('AI 대화의 답은')
+    expect(screen.getByText(/AI 대화의 답은 사실과 다를 수 있습니다/)).toBeInTheDocument()
   })
 
   it('처리방침은 모으는 항목 · 보관 기간 · 맡기는 곳을 적는다', () => {

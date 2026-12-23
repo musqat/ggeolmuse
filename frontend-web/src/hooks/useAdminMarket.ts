@@ -125,12 +125,12 @@ export const useAdminMarket = () => {
   const toggleAll = (symbols: string[]) => select(selected.size === symbols.length ? [] : symbols);
 
   // 일괄 삭제
-  const handleBulkDelete = async () => {
-    if (selected.size === 0) return;
+  const handleBulkDelete = async (symbols: string[]) => {
+    if (symbols.length === 0) return;
     await run({
-      confirm: { text: `${selected.size}개 종목을 비활성화하시겠습니까?`, danger: true },
+      confirm: { text: `${symbols.length}개 종목을 비활성화하시겠습니까?`, danger: true },
       call: async () => {
-        const res = await marketAdminApi.bulkDeleteAssets([...selected]);
+        const res = await marketAdminApi.bulkDeleteAssets(symbols);
         notify.success(res.message);
         select([]);
         await loadAssets();
@@ -139,13 +139,13 @@ export const useAdminMarket = () => {
     });
   };
 
-  // 고른 종목을 한 번에 상장으로 되돌리기(상장폐지 · 제외 탭)
-  const handleBulkRestore = async () => {
-    if (selected.size === 0) return;
+  // 고른 종목을 한 번에 상장으로 되돌리기
+  const handleBulkRestore = async (symbols: string[]) => {
+    if (symbols.length === 0) return;
     await run({
-      confirm: { text: `${selected.size}개 종목을 상장 상태로 되돌리시겠습니까?` },
+      confirm: { text: `${symbols.length}개 종목을 상장 상태로 되돌리시겠습니까?` },
       call: async () => {
-        const res = await marketAdminApi.bulkRestoreAssets([...selected]);
+        const res = await marketAdminApi.bulkRestoreAssets(symbols);
         notify.success(res.message);
         select([]);
         await loadAssets();
