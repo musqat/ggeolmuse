@@ -89,7 +89,7 @@ func run(cfg config, skipMissing bool, out io.Writer) int {
 	return code
 }
 
-// 일봉 · 수정 종가와 마지막 날짜
+// 일봉 · 수정 종가와 종가가 있는 마지막 날짜
 func checkYahoo(cfg config) (string, error) {
 	query := url.Values{
 		"interval": {"1d"}, "events": {"div,splits"}, "includeAdjustedClose": {"true"},
@@ -116,18 +116,25 @@ func checkYahoo(cfg config) (string, error) {
 		return "", errors.New("일봉 없음")
 	}
 	r := body.Chart.Result[0]
-	last := len(r.Timestamp) - 1
-	if len(r.Indicators.Quote) == 0 || last >= len(r.Indicators.Quote[0].Close) || r.Indicators.Quote[0].Close[last] == nil {
-		return "", errors.New("마지막 종가 없음")
+	if len(r.Indicators.Quote) == 0 || len(r.Indicators.Quote[0].Close) != len(r.Timestamp) {
+		return "", errors.New("종가 칸이 일봉 수와 다름")
 	}
 	if len(r.Indicators.Adj) == 0 || len(r.Indicators.Adj[0].Close) != len(r.Timestamp) {
 		return "", errors.New("수정 종가 칸이 일봉 수와 다름")
 	}
+	// 종가가 비어 온 마지막 일봉은 건너뜀
+	last := len(r.Timestamp) - 1
+	for last >= 0 && r.Indicators.Quote[0].Close[last] == nil {
+		last--
+	}
+	if last < 0 {
+		return "", errors.New("종가 있는 일봉 없음")
+	}
 	day := time.Unix(r.Timestamp[last], 0).UTC()
 	if cfg.now.Sub(day) > maxCandleAge {
-		return "", fmt.Errorf("마지막 일봉 %s", day.Format(time.DateOnly))
+		return "", fmt.Errorf("마지막 종가 %s", day.Format(time.DateOnly))
 	}
-	return fmt.Sprintf("AAPL 일봉 %d개, 마지막 %s", len(r.Timestamp), day.Format(time.DateOnly)), nil
+	return fmt.Sprintf("AAPL 일봉 %d개, 마지막 종가 %s", len(r.Timestamp), day.Format(time.DateOnly)), nil
 }
 
 // 티커 목록과 직전 분기(없으면 그 앞) 주식 수
