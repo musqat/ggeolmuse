@@ -14,6 +14,7 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -33,6 +34,8 @@ import com.muscat.user.domain.user.service.UserAdminService;
 import com.muscat.user.domain.user.service.UserEmailService;
 import com.muscat.user.domain.user.service.UserService;
 import java.math.BigDecimal;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
@@ -53,6 +56,7 @@ import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.ContextConfiguration;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.json.JsonCompareMode;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
@@ -268,7 +272,7 @@ class AdminUserControllerTest {
   }
 
   @Test
-  @DisplayName("배당 정산은 쪽마다 계좌 · 종목 · 배당락일 · 금액을 돌려주고 마지막 쪽인지 알린다")
+  @DisplayName("배당 정산 한 쪽의 응답은 dividend-settlements.json 과 같다")
   void getDividendSettlements() throws Exception {
     given(accountLedgerService.getDividendSettlements(1, 2)).willReturn(new PageImpl<>(List.of(DividendSettlement.of(
       20L, "AAPL", LocalDate.of(2024, 2, 9), new BigDecimal("2.03"), LocalDateTime.of(2026, 10, 18, 9, 0))),
@@ -276,11 +280,8 @@ class AdminUserControllerTest {
 
     mockMvc.perform(get(BASE + "/dividend-settlements").param("page", "1").param("size", "2").with(admin()))
       .andExpect(status().isOk())
-      .andExpect(jsonPath("$.content[0].accountId").value(20))
-      .andExpect(jsonPath("$.content[0].symbol").value("AAPL"))
-      .andExpect(jsonPath("$.content[0].exDate").value("2024-02-09"))
-      .andExpect(jsonPath("$.content[0].amount").value(2.03))
-      .andExpect(jsonPath("$.last").value(true));
+      .andExpect(content().json(Files.readString(Path.of("..", "contracts", "user-internal", "dividend-settlements.json")),
+        JsonCompareMode.STRICT));
   }
 
   @Test

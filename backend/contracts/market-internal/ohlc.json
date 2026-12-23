@@ -1,0 +1,12 @@
+{
+  "symbol": "AAPL",
+  "date": "2026-11-27",
+  "openPrice": 227.13,
+  "highPrice": 231.05,
+  "lowPrice": 226.41,
+  "closePrice": 230.12,
+  "adjustedClose": 229.87,
+  "volume": 51234000,
+  "currency": "USD",
+  "available": true
+}

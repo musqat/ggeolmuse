@@ -14,7 +14,7 @@ import tools.jackson.databind.DeserializationFeature;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.json.JsonMapper;
 
-// market-data 내부 API 고정 파일(backend/contracts/market-internal)을 trade · backtest 가 쓰는 공용 DTO 로 읽음
+// market-data 내부 API 고정 파일(backend/contracts/market-internal)을 trade · backtest · user 가 쓰는 공용 DTO 로 읽음
 @DisplayName("market-data 내부 API 계약(공용 DTO)")
 class MarketInternalContractTest {
 
@@ -53,5 +53,39 @@ class MarketInternalContractTest {
         new BigDecimal("230.12"));
     assertThat(first.volume()).isEqualTo(51234000L);
     assertThat(first.currency()).isEqualTo("USD");
+  }
+
+  @Test
+  @DisplayName("하루 캔들은 날짜 · 시가 · 고가 · 저가 · 종가 · 수정 종가를 읽는다")
+  void ohlc() throws Exception {
+    OHLCPriceDto candle = mapper.readValue(Files.readString(CONTRACTS.resolve("ohlc.json")), OHLCPriceDto.class);
+
+    assertThat(candle.date()).isEqualTo(LocalDate.of(2026, 11, 27));
+    assertThat(candle.openPrice()).isEqualByComparingTo("227.13");
+    assertThat(candle.highPrice()).isEqualByComparingTo("231.05");
+    assertThat(candle.lowPrice()).isEqualByComparingTo("226.41");
+    assertThat(candle.closePrice()).isEqualByComparingTo("230.12");
+    assertThat(candle.adjustedClose()).isEqualByComparingTo("229.87");
+    assertThat(candle.available()).isTrue();
+  }
+
+  @Test
+  @DisplayName("환율은 날짜 · 환율을 읽는다")
+  void fx() throws Exception {
+    FxRateDto rate = mapper.readValue(Files.readString(CONTRACTS.resolve("fx.json")), FxRateDto.class);
+
+    assertThat(rate.date()).isEqualTo(LocalDate.of(2026, 11, 30));
+    assertThat(rate.rate()).isEqualByComparingTo("1468.5");
+  }
+
+  @Test
+  @DisplayName("환율 최저 · 최고는 값과 날짜를 읽는다")
+  void fxRange() throws Exception {
+    FxRateRangeDto range = mapper.readValue(Files.readString(CONTRACTS.resolve("fx-range.json")), FxRateRangeDto.class);
+
+    assertThat(range.min()).isEqualByComparingTo("1053.37");
+    assertThat(range.minDate()).isEqualTo(LocalDate.of(2018, 4, 3));
+    assertThat(range.max()).isEqualByComparingTo("1554.4");
+    assertThat(range.maxDate()).isEqualTo(LocalDate.of(2026, 7, 2));
   }
 }
