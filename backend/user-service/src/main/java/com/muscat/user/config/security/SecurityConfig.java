@@ -67,7 +67,8 @@ public class SecurityConfig {
   public SecurityFilterChain internalSecurityFilterChain(HttpSecurity http) throws Exception {
     return ServiceSecurity.internalChain(http, jwtAuthenticationConverter(),
       InternalRoute.of("/api/internal/users/admin-role", TRADE_CALLER, MARKET_CALLER, BACKTEST_CALLER, CHAT_CALLER),
-      InternalRoute.of("/api/internal/accounts/exchanges", TRADE_CALLER));
+      InternalRoute.of("/api/internal/accounts/exchanges", TRADE_CALLER),
+      InternalRoute.of("/api/internal/accounts/*/balance", TRADE_CALLER));
   }
 
   // 사용자 · 계좌 경로(8080)는 JWT 인증 필요

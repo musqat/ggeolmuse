@@ -16,6 +16,7 @@ import com.muscat.user.config.AppProperties;
 import com.muscat.user.domain.account.dto.response.BalanceResponseDto;
 import com.muscat.user.domain.account.dto.response.ExchangeCalculationResult;
 import com.muscat.user.domain.account.dto.response.ExchangeRateRangeDto;
+import com.muscat.user.domain.account.dto.response.OrderBalanceDto;
 import com.muscat.user.domain.account.entity.Account;
 import com.muscat.user.domain.account.port.MarketDataPort;
 import com.muscat.user.domain.account.repository.AccountRepository;
@@ -60,6 +61,13 @@ public class AccountBalanceServiceImpl implements AccountBalanceService {
     BigDecimal currentExchangeRate = currentRateOrFallback();
 
     return BalanceResponseDto.of(account, currentExchangeRate, accountCalculator);
+  }
+
+  @Override
+  public OrderBalanceDto getOrderBalance(Long accountId, Long userId) {
+    return accountRepository.findByIdAndUserId(accountId, userId)
+      .map(OrderBalanceDto::from)
+      .orElseThrow(() -> new AccountException(AccountResponse.ACCOUNT_NOT_FOUND));
   }
 
   // KRW 입금 처리

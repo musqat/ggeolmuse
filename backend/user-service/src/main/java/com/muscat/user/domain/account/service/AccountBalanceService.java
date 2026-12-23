@@ -3,6 +3,7 @@ package com.muscat.user.domain.account.service;
 import com.muscat.commonlib.idempotency.IdempotencyKey;
 import com.muscat.user.domain.account.dto.response.BalanceResponseDto;
 import com.muscat.user.domain.account.dto.response.ExchangeRateRangeDto;
+import com.muscat.user.domain.account.dto.response.OrderBalanceDto;
 import java.math.BigDecimal;
 
 // 잔액 조회 · 입금 · 환전 · 환율
@@ -10,6 +11,9 @@ public interface AccountBalanceService {
 
   // 계좌 잔액 조회
   BalanceResponseDto getAccountBalance(Long accountId, Long userId);
+
+  // 주문 계산용 USD 잔액 · 수수료율 · 슬리피지율(환율 조회 없음)
+  OrderBalanceDto getOrderBalance(Long accountId, Long userId);
 
   // KRW 입금(하루 안의 같은 중복 요청 키는 한 번만)
   void depositKrw(Long accountId, Long userId, BigDecimal krwAmount, IdempotencyKey key);

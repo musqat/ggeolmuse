@@ -24,6 +24,7 @@ import com.muscat.user.common.exception.AccountException;
 import com.muscat.user.config.AppProperties;
 import com.muscat.user.domain.account.dto.response.BalanceResponseDto;
 import com.muscat.user.domain.account.dto.response.ExchangeCalculationResult;
+import com.muscat.user.domain.account.dto.response.OrderBalanceDto;
 import com.muscat.user.domain.account.entity.Account;
 import com.muscat.user.domain.account.port.MarketDataPort;
 import com.muscat.user.domain.account.repository.AccountRepository;
@@ -516,6 +517,29 @@ class AccountBalanceServiceImplTest {
       assertThatThrownBy(() ->
         accountBalanceService.getAccountBalance(accountId, userId)
       ).isInstanceOf(AccountException.class)
+        .hasMessage(AccountResponse.ACCOUNT_NOT_FOUND.getMessage());
+    }
+
+    @Test
+    @DisplayName("주문용 잔액은 환율을 조회하지 않고 달러 잔액 · 수수료율 · 슬리피지율을 돌려준다")
+    void getOrderBalance_WithoutExchangeRate() {
+      given(accountRepository.findByIdAndUserId(accountId, userId)).willReturn(Optional.of(testAccount));
+
+      OrderBalanceDto result = accountBalanceService.getOrderBalance(accountId, userId);
+
+      assertThat(result.balanceUsd()).isEqualByComparingTo(testAccount.getBalanceUsd());
+      assertThat(result.commissionRate()).isEqualByComparingTo(testAccount.getCommissionRate());
+      assertThat(result.slippageRate()).isEqualByComparingTo(testAccount.getSlippageRate());
+      verifyNoInteractions(marketDataPort);
+    }
+
+    @Test
+    @DisplayName("주문용 잔액도 남의 계좌거나 없는 계좌면 계좌 없음 예외가 난다")
+    void getOrderBalance_AccountNotFound_ThrowsException() {
+      given(accountRepository.findByIdAndUserId(accountId, userId)).willReturn(Optional.empty());
+
+      assertThatThrownBy(() -> accountBalanceService.getOrderBalance(accountId, userId))
+        .isInstanceOf(AccountException.class)
         .hasMessage(AccountResponse.ACCOUNT_NOT_FOUND.getMessage());
     }
   }
