@@ -12,6 +12,8 @@ import com.muscat.user.config.security.AuthUtil;
 import com.muscat.user.config.security.SecurityConfig;
 import com.muscat.user.domain.account.controller.InternalAccountController;
 import com.muscat.user.domain.account.dto.response.ExchangeRecordDto;
+import com.muscat.user.domain.account.dto.response.OrderBalanceDto;
+import com.muscat.user.domain.account.service.AccountBalanceService;
 import com.muscat.user.domain.account.service.AccountHistoryService;
 import java.math.BigDecimal;
 import java.nio.file.Files;
@@ -51,6 +53,9 @@ class InternalUserApiContractTest {
   @MockitoBean
   private AccountHistoryService accountHistoryService;
 
+  @MockitoBean
+  private AccountBalanceService accountBalanceService;
+
   private static String contract(String file) throws Exception {
     return Files.readString(CONTRACTS.resolve(file));
   }
@@ -76,5 +81,17 @@ class InternalUserApiContractTest {
     mockMvc.perform(get("/api/internal/accounts/exchanges").param("keycloakId", "kc-1").with(TRADE))
       .andExpect(status().isOk())
       .andExpect(content().json(contract("exchanges.json"), JsonCompareMode.STRICT));
+  }
+
+  @Test
+  @DisplayName("주문용 잔액 응답은 balance.json 과 같다")
+  void balance() throws Exception {
+    given(authUtil.requireUserId("kc-1")).willReturn(7L);
+    given(accountBalanceService.getOrderBalance(3L, 7L)).willReturn(new OrderBalanceDto(new BigDecimal("1234.56"),
+      new BigDecimal("0.001000"), new BigDecimal("0.000500")));
+
+    mockMvc.perform(get("/api/internal/accounts/3/balance").param("keycloakId", "kc-1").with(TRADE))
+      .andExpect(status().isOk())
+      .andExpect(content().json(contract("balance.json"), JsonCompareMode.STRICT));
   }
 }

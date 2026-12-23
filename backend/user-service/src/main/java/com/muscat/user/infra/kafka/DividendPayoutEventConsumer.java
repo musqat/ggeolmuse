@@ -1,7 +1,7 @@
 package com.muscat.user.infra.kafka;
 
 import com.muscat.messaging.event.DividendPayoutEvent;
-import com.muscat.user.domain.account.service.AccountService;
+import com.muscat.user.domain.account.service.AccountLedgerService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.kafka.annotation.KafkaListener;
@@ -17,7 +17,7 @@ import org.springframework.stereotype.Component;
 @RequiredArgsConstructor
 public class DividendPayoutEventConsumer {
 
-  private final AccountService accountService;
+  private final AccountLedgerService accountLedgerService;
 
   @KafkaListener(
     topics = "trading.dividend.payout",
@@ -33,7 +33,7 @@ public class DividendPayoutEventConsumer {
     log.info("배당 몫 이벤트 수신: accountId={}, symbol={}, exDate={}, netAmount={}, partition={}, offset={}",
       event.getAccountId(), event.getSymbol(), event.getExDate(), event.getNetAmount(), partition, offset);
     try {
-      accountService.applyDividendPayout(event);
+      accountLedgerService.applyDividendPayout(event);
       acknowledgment.acknowledge();
     } catch (Exception ex) {
       log.error("배당 몫 반영 실패: accountId={}, symbol={}, exDate={}, error={}",

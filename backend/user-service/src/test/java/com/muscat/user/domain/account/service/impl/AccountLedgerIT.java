@@ -54,6 +54,12 @@ class AccountLedgerIT {
   private AccountServiceImpl accountService;
 
   @Autowired
+  private AccountBalanceServiceImpl accountBalanceService;
+
+  @Autowired
+  private AccountLedgerServiceImpl accountLedgerService;
+
+  @Autowired
   private AccountRepository accountRepository;
 
   @Autowired
@@ -104,12 +110,12 @@ class AccountLedgerIT {
   @Test
   @DisplayName("입금 · 환전 · 매수 · 매도 · 배당 뒤 계좌마다 시작 잔액 + 변화 합이 잔액과 같아 대조에서 어긋난 계좌가 없다")
   void everyWritePathKeepsLedger() {
-    accountService.depositKrw(account.getId(), userId, new BigDecimal("300000"), null);
-    accountService.exchangeKrwToUsd(account.getId(), userId, new BigDecimal("1300000"), new BigDecimal("1300"), null);
-    accountService.processTradeEvent(trade(11L, TradeCompletedEvent.TradeType.BUY, "400.00"));
-    accountService.processTradeEvent(trade(12L, TradeCompletedEvent.TradeType.SELL, "150.25"));
-    accountService.applyDividendPayout(payout("3.40"));
-    accountService.exchangeUsdToKrw(account.getId(), userId, new BigDecimal("100.00"), new BigDecimal("1300"), null);
+    accountBalanceService.depositKrw(account.getId(), userId, new BigDecimal("300000"), null);
+    accountBalanceService.exchangeKrwToUsd(account.getId(), userId, new BigDecimal("1300000"), new BigDecimal("1300"), null);
+    accountLedgerService.processTradeEvent(trade(11L, TradeCompletedEvent.TradeType.BUY, "400.00"));
+    accountLedgerService.processTradeEvent(trade(12L, TradeCompletedEvent.TradeType.SELL, "150.25"));
+    accountLedgerService.applyDividendPayout(payout("3.40"));
+    accountBalanceService.exchangeUsdToKrw(account.getId(), userId, new BigDecimal("100.00"), new BigDecimal("1300"), null);
 
     Account after = accountRepository.findById(account.getId()).orElseThrow();
     BigDecimal usdChanges = jdbcTemplate.queryForObject(
@@ -121,10 +127,10 @@ class AccountLedgerIT {
   @Test
   @DisplayName("같은 체결을 두 번 반영하면 출처 제약 위반으로 두 번째 반영이 되돌려진다")
   void sameTradeTwiceViolatesSource() {
-    accountService.exchangeKrwToUsd(account.getId(), userId, new BigDecimal("650000"), new BigDecimal("1300"), null);
-    accountService.processTradeEvent(trade(21L, TradeCompletedEvent.TradeType.BUY, "100.00"));
+    accountBalanceService.exchangeKrwToUsd(account.getId(), userId, new BigDecimal("650000"), new BigDecimal("1300"), null);
+    accountLedgerService.processTradeEvent(trade(21L, TradeCompletedEvent.TradeType.BUY, "100.00"));
 
-    assertThatThrownBy(() -> accountService.processTradeEvent(trade(21L, TradeCompletedEvent.TradeType.BUY, "100.00")))
+    assertThatThrownBy(() -> accountLedgerService.processTradeEvent(trade(21L, TradeCompletedEvent.TradeType.BUY, "100.00")))
       .isInstanceOf(DataIntegrityViolationException.class);
     assertThat(accountRepository.findById(account.getId()).orElseThrow().getBalanceUsd()).isEqualByComparingTo("400.00");
   }

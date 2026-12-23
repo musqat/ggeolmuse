@@ -23,10 +23,6 @@ public class AccountCalculator {
 
   // USD 잔액을 현재 환율로 KRW 환산
   public BigDecimal calculateUsdValueInKrw(Account account, BigDecimal currentExchangeRate) {
-    if (account.getBalanceUsd() == null || currentExchangeRate == null) {
-      return BigDecimal.ZERO;
-    }
-
     if (Amounts.isEqual(account.getBalanceUsd(), BigDecimal.ZERO, USD.name())) {
       return BigDecimal.ZERO;
     }
@@ -40,10 +36,7 @@ public class AccountCalculator {
 
   // 총 자산 가치 (KRW + USD 환산가치)
   public BigDecimal calculateTotalValueInKrw(Account account, BigDecimal currentExchangeRate) {
-    BigDecimal krwValue = account.getBalanceKrw() != null ? account.getBalanceKrw() : BigDecimal.ZERO;
-    BigDecimal usdValueInKrw = calculateUsdValueInKrw(account, currentExchangeRate);
-
-    return Amounts.roundKrw(krwValue.add(usdValueInKrw));
+    return Amounts.roundKrw(account.getBalanceKrw().add(calculateUsdValueInKrw(account, currentExchangeRate)));
   }
 
   // 환전 요청 유효성 검증
@@ -75,14 +68,8 @@ public class AccountCalculator {
 
   // 평균 환율 계산(환전한 원화 누계 / 환전으로 받은 달러 누계)
   public BigDecimal calculateNewAverageRate(Account account, BigDecimal newKrwAmount, BigDecimal newExchangeRate) {
-    BigDecimal currentTotalKrw = account.getTotalExchangedKrw() != null ?
-      account.getTotalExchangedKrw() : BigDecimal.ZERO;
-    BigDecimal currentTotalUsd = account.getTotalExchangedUsd() != null ?
-      account.getTotalExchangedUsd() : BigDecimal.ZERO;
-
-    BigDecimal newTotalKrw = currentTotalKrw.add(newKrwAmount);
-    BigDecimal additionalUsd = Amounts.calculateKrwToUsd(newKrwAmount, newExchangeRate);
-    BigDecimal newTotalUsd = currentTotalUsd.add(additionalUsd);
+    BigDecimal newTotalKrw = account.getTotalExchangedKrw().add(newKrwAmount);
+    BigDecimal newTotalUsd = account.getTotalExchangedUsd().add(Amounts.calculateKrwToUsd(newKrwAmount, newExchangeRate));
 
     if (Amounts.isEqual(newTotalUsd, BigDecimal.ZERO, USD.name())) {
       return BigDecimal.ZERO;
@@ -96,12 +83,9 @@ public class AccountCalculator {
   public BigDecimal getBalanceByCurrency(Account account, String currency) {
     CurrencyType type = CurrencyType.of(currency.toUpperCase(Locale.ROOT))
       .orElseThrow(() -> new AccountException(AccountResponse.INVALID_CURRENCY));
-    BigDecimal balance = switch (type) {
+    return switch (type) {
       case KRW -> account.getBalanceKrw();
       case USD -> account.getBalanceUsd();
     };
-    return balance != null ? balance : BigDecimal.ZERO;
   }
-
-
 }

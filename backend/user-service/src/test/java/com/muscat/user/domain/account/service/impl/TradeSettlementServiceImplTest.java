@@ -19,7 +19,7 @@ import com.muscat.user.domain.account.entity.TradeSettlement;
 import com.muscat.user.domain.account.port.TradeRejectedPort;
 import com.muscat.user.domain.account.port.TradeSettledPort;
 import com.muscat.user.domain.account.repository.TradeSettlementRepository;
-import com.muscat.user.domain.account.service.AccountService;
+import com.muscat.user.domain.account.service.AccountLedgerService;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.LocalDateTime;
@@ -39,7 +39,7 @@ import org.springframework.transaction.PlatformTransactionManager;
 class TradeSettlementServiceImplTest {
 
   @Mock
-  private AccountService accountService;
+  private AccountLedgerService accountLedgerService;
 
   @Mock
   private TradeSettlementRepository tradeSettlementRepository;
@@ -65,7 +65,7 @@ class TradeSettlementServiceImplTest {
 
   @BeforeEach
   void setUp() {
-    service = new TradeSettlementServiceImpl(accountService, tradeSettlementRepository,
+    service = new TradeSettlementServiceImpl(accountLedgerService, tradeSettlementRepository,
       tradeRejectedPort, tradeSettledPort, transactionManager, Clock.systemDefaultZone());
   }
 
@@ -74,7 +74,7 @@ class TradeSettlementServiceImplTest {
   void settle_NewTrade_AppliesAndRecords() {
     service.settle(event);
 
-    verify(accountService).processTradeEvent(event);
+    verify(accountLedgerService).processTradeEvent(event);
     ArgumentCaptor<TradeSettlement> saved = ArgumentCaptor.forClass(TradeSettlement.class);
     verify(tradeSettlementRepository).saveAndFlush(saved.capture());
     assertThat(saved.getValue().getTradeId()).isEqualTo(7L);
@@ -102,7 +102,7 @@ class TradeSettlementServiceImplTest {
 
     service.settle(event);
 
-    verify(accountService, never()).processTradeEvent(any());
+    verify(accountLedgerService, never()).processTradeEvent(any());
     verify(tradeSettlementRepository, never()).saveAndFlush(any());
     verify(tradeSettledPort).publish(event);
     verify(tradeRejectedPort, never()).publish(any(), any(), any());
@@ -116,7 +116,7 @@ class TradeSettlementServiceImplTest {
 
     service.settle(event);
 
-    verify(accountService, never()).processTradeEvent(any());
+    verify(accountLedgerService, never()).processTradeEvent(any());
     verify(tradeSettlementRepository, never()).saveAndFlush(any());
     verify(tradeRejectedPort)
       .publish(event, "INSUFFICIENT_USD_BALANCE", AccountResponse.INSUFFICIENT_USD_BALANCE.getMessage());
@@ -137,7 +137,7 @@ class TradeSettlementServiceImplTest {
   @Test
   @DisplayName("기술 실패는 기록 · 발행 없이 그 예외가 그대로 난다")
   void settle_TechnicalFailure_Rethrows() {
-    willThrow(new IllegalStateException("db down")).given(accountService).processTradeEvent(event);
+    willThrow(new IllegalStateException("db down")).given(accountLedgerService).processTradeEvent(event);
 
     assertThatThrownBy(() -> service.settle(event)).isInstanceOf(IllegalStateException.class);
     verify(tradeSettlementRepository, never()).saveAndFlush(any());
@@ -163,7 +163,7 @@ class TradeSettlementServiceImplTest {
   @DisplayName("잔액 부족이면 REJECTED 를 저장하고 반영 실패를 발행한다")
   void settle_InsufficientBalance_RejectsAndPublishes() {
     willThrow(new AccountException(AccountResponse.INSUFFICIENT_USD_BALANCE))
-      .given(accountService).processTradeEvent(event);
+      .given(accountLedgerService).processTradeEvent(event);
 
     service.settle(event);
 
@@ -180,7 +180,7 @@ class TradeSettlementServiceImplTest {
   @DisplayName("반영 실패는 REJECTED 를 커밋한 뒤에 보낸다")
   void settle_InsufficientBalance_PublishesAfterCommit() {
     willThrow(new AccountException(AccountResponse.INSUFFICIENT_USD_BALANCE))
-      .given(accountService).processTradeEvent(event);
+      .given(accountLedgerService).processTradeEvent(event);
 
     service.settle(event);
 
@@ -194,7 +194,7 @@ class TradeSettlementServiceImplTest {
   @DisplayName("5xx AccountException 은 업무 실패로 보지 않고 그 예외가 그대로 난다")
   void settle_ServerErrorCode_Rethrows() {
     willThrow(new AccountException(AccountResponse.EXCHANGE_RATE_SERVICE_ERROR))
-      .given(accountService).processTradeEvent(event);
+      .given(accountLedgerService).processTradeEvent(event);
 
     assertThatThrownBy(() -> service.settle(event)).isInstanceOf(AccountException.class);
     verify(tradeRejectedPort, never()).publish(any(), any(), any());
@@ -204,7 +204,7 @@ class TradeSettlementServiceImplTest {
   @DisplayName("반영 실패 발행이 실패해도 REJECTED 는 커밋돼 있고 예외가 난다")
   void settle_PublishFails_Throws() {
     willThrow(new AccountException(AccountResponse.INSUFFICIENT_USD_BALANCE))
-      .given(accountService).processTradeEvent(event);
+      .given(accountLedgerService).processTradeEvent(event);
     willThrow(new IllegalStateException("broker down"))
       .given(tradeRejectedPort).publish(any(), any(), any());
 

@@ -111,31 +111,14 @@ class AccountCalculatorTest {
     }
 
     @Test
-    @DisplayName("USD 잔액이 null인 경우")
-    void calculateUsdValue_NullBalance() {
-      // given
-      Account account = Account.builder().build();
-
-      // when
-      BigDecimal result = accountCalculator.calculateUsdValueInKrw(account, testExchangeRate);
-
-      // then
-      assertThat(result).isEqualByComparingTo(BigDecimal.ZERO);
-    }
-
-    @Test
-    @DisplayName("환율이 null인 경우")
-    void calculateUsdValue_NullRate() {
-      // given
+    @DisplayName("환율이 없으면 달러 잔액을 0원으로 보지 않고 거절한다")
+    void calculateUsdValue_NullRate_Throws() {
       Account account = Account.builder()
         .balanceUsd(new BigDecimal("1000"))
         .build();
 
-      // when
-      BigDecimal result = accountCalculator.calculateUsdValueInKrw(account, null);
-
-      // then
-      assertThat(result).isEqualByComparingTo(BigDecimal.ZERO);
+      assertThatThrownBy(() -> accountCalculator.calculateUsdValueInKrw(account, null))
+        .isInstanceOf(BusinessException.class);
     }
   }
 
@@ -445,8 +428,8 @@ class AccountCalculatorTest {
     }
 
     @Test
-    @DisplayName("null 잔액인 경우 0 반환")
-    void getBalanceByCurrency_NullBalance() {
+    @DisplayName("잔액을 넣지 않은 새 계좌는 0")
+    void getBalanceByCurrency_NewAccount() {
       // given
       Account account = Account.builder().build();
 

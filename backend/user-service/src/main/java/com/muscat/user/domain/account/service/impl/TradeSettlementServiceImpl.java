@@ -8,7 +8,7 @@ import com.muscat.user.domain.account.entity.TradeSettlement;
 import com.muscat.user.domain.account.port.TradeRejectedPort;
 import com.muscat.user.domain.account.port.TradeSettledPort;
 import com.muscat.user.domain.account.repository.TradeSettlementRepository;
-import com.muscat.user.domain.account.service.AccountService;
+import com.muscat.user.domain.account.service.AccountLedgerService;
 import com.muscat.user.domain.account.service.TradeSettlementService;
 import java.time.Clock;
 import java.time.LocalDateTime;
@@ -24,20 +24,20 @@ import org.springframework.transaction.support.TransactionTemplate;
 @Service
 public class TradeSettlementServiceImpl implements TradeSettlementService {
 
-  private final AccountService accountService;
+  private final AccountLedgerService accountLedgerService;
   private final TradeSettlementRepository tradeSettlementRepository;
   private final TradeRejectedPort tradeRejectedPort;
   private final TradeSettledPort tradeSettledPort;
   private final TransactionTemplate transactionTemplate;
   private final Clock clock;
 
-  public TradeSettlementServiceImpl(AccountService accountService,
+  public TradeSettlementServiceImpl(AccountLedgerService accountLedgerService,
                                     TradeSettlementRepository tradeSettlementRepository,
                                     TradeRejectedPort tradeRejectedPort,
                                     TradeSettledPort tradeSettledPort,
                                     PlatformTransactionManager transactionManager,
                                     Clock clock) {
-    this.accountService = accountService;
+    this.accountLedgerService = accountLedgerService;
     this.tradeSettlementRepository = tradeSettlementRepository;
     this.tradeRejectedPort = tradeRejectedPort;
     this.tradeSettledPort = tradeSettledPort;
@@ -68,7 +68,7 @@ public class TradeSettlementServiceImpl implements TradeSettlementService {
       return done.get();
     }
 
-    accountService.processTradeEvent(event);
+    accountLedgerService.processTradeEvent(event);
     TradeSettlement applied = TradeSettlement.applied(event.getTradeId(), event.getAccountId(), LocalDateTime.now(clock));
     tradeSettlementRepository.saveAndFlush(applied);
     return applied;

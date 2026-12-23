@@ -15,6 +15,7 @@ import com.muscat.user.domain.account.dto.response.AccountSummaryDto;
 import com.muscat.user.domain.account.dto.response.BalanceResponseDto;
 import com.muscat.user.domain.account.dto.response.ExchangeRateRangeDto;
 import com.muscat.user.domain.account.entity.Account;
+import com.muscat.user.domain.account.service.AccountBalanceService;
 import com.muscat.user.domain.account.service.AccountService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -48,6 +49,7 @@ import org.springframework.web.bind.annotation.RestController;
 public class AccountController {
 
   private final AccountService accountService;
+  private final AccountBalanceService accountBalanceService;
   private final AuthUtil authUtil;
 
   @Operation(summary = "계좌 생성", description = "새로운 계좌를 생성합니다")
@@ -120,7 +122,7 @@ public class AccountController {
     @Parameter(hidden = true) @AuthenticationPrincipal Jwt jwt) {
 
     Long userId = authUtil.requireUserId(jwt);
-    BalanceResponseDto balance = accountService.getAccountBalance(accountId, userId);
+    BalanceResponseDto balance = accountBalanceService.getAccountBalance(accountId, userId);
 
     return ResponseEntity.ok(balance);
   }
@@ -143,7 +145,7 @@ public class AccountController {
 
     IdempotencyKey key = IdempotencyKey.parse(idempotencyKey, () -> new AccountException(AccountResponse.INVALID_IDEMPOTENCY_KEY));
     Long userId = authUtil.requireUserId(jwt);
-    accountService.depositKrw(accountId, userId, request.getKrwAmount(), key);
+    accountBalanceService.depositKrw(accountId, userId, request.getKrwAmount(), key);
 
     log.info("KRW 입금 요청: 사용자={}, 계좌={}, 금액={}원",
       userId, accountId, request.getKrwAmount());
@@ -171,10 +173,10 @@ public class AccountController {
     Long userId = authUtil.requireUserId(jwt);
 
     if (KRW.is(request.getFromCurrency()) && USD.is(request.getToCurrency())) {
-      accountService.exchangeKrwToUsd(accountId, userId, request.getOriginalAmount(),
+      accountBalanceService.exchangeKrwToUsd(accountId, userId, request.getOriginalAmount(),
         request.getExchangeRate(), key);
     } else if (USD.is(request.getFromCurrency()) && KRW.is(request.getToCurrency())) {
-      accountService.exchangeUsdToKrw(accountId, userId, request.getOriginalAmount(),
+      accountBalanceService.exchangeUsdToKrw(accountId, userId, request.getOriginalAmount(),
         request.getExchangeRate(), key);
     } else {
       throw new AccountException(AccountResponse.INVALID_CURRENCY);
@@ -196,7 +198,7 @@ public class AccountController {
   public ResponseEntity<BigDecimal> getCurrentExchangeRate() {
     log.debug("현재 환율 조회 요청");
 
-    BigDecimal currentRate = accountService.getCurrentExchangeRate();
+    BigDecimal currentRate = accountBalanceService.getCurrentExchangeRate();
 
     return ResponseEntity.ok(currentRate);
   }
@@ -207,6 +209,6 @@ public class AccountController {
   })
   @GetMapping("/exchange-rates/range")
   public ResponseEntity<ExchangeRateRangeDto> getExchangeRateRange() {
-    return ResponseEntity.ok(accountService.getExchangeRateRange());
+    return ResponseEntity.ok(accountBalanceService.getExchangeRateRange());
   }
 }

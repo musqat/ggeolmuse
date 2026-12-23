@@ -51,6 +51,12 @@ class AccountServiceIntegrationTest {
   private AccountServiceImpl accountService;
 
   @Autowired
+  private AccountBalanceServiceImpl accountBalanceService;
+
+  @Autowired
+  private AccountLedgerServiceImpl accountLedgerService;
+
+  @Autowired
   private AccountRepository accountRepository;
 
   @Autowired
@@ -185,7 +191,7 @@ class AccountServiceIntegrationTest {
       long historiesCountBefore = accountHistoryRepository.count();
 
       // when
-      accountService.exchangeKrwToUsd(
+      accountBalanceService.exchangeKrwToUsd(
         testAccount.getId(), testUserId, krwAmount, TEST_EXCHANGE_RATE);
 
       // then - DB에서 계좌 재조회
@@ -211,7 +217,7 @@ class AccountServiceIntegrationTest {
     void exchangeUsdToKrw_UpdatesBalance() {
       // given - 먼저 USD 잔액 확보
       BigDecimal krwAmount = new BigDecimal("100000");
-      accountService.exchangeKrwToUsd(
+      accountBalanceService.exchangeKrwToUsd(
         testAccount.getId(), testUserId, krwAmount, TEST_EXCHANGE_RATE);
 
       Account accountAfterFirstExchange = accountRepository.findById(testAccount.getId())
@@ -221,7 +227,7 @@ class AccountServiceIntegrationTest {
 
       // when - USD → KRW 환전
       BigDecimal usdAmountToSell = new BigDecimal("50.00");
-      accountService.exchangeUsdToKrw(
+      accountBalanceService.exchangeUsdToKrw(
         testAccount.getId(), testUserId, usdAmountToSell, TEST_EXCHANGE_RATE);
 
       // then
@@ -246,7 +252,7 @@ class AccountServiceIntegrationTest {
 
       // when & then
       assertThatThrownBy(() ->
-        accountService.exchangeKrwToUsd(
+        accountBalanceService.exchangeKrwToUsd(
           testAccount.getId(), testUserId, excessiveAmount, TEST_EXCHANGE_RATE))
         .isInstanceOf(BusinessException.class);
 
@@ -259,10 +265,10 @@ class AccountServiceIntegrationTest {
     @Test
     @DisplayName("환전 → 매수 → 환전 뒤 평균 환율은 환전한 원화 누계를 환전한 달러 누계로 나눈 값이다")
     void exchangeBuyExchange_AverageRateIsWeightedByExchangedUsd() {
-      accountService.exchangeKrwToUsd(testAccount.getId(), testUserId, new BigDecimal("130000"), new BigDecimal("1300"));
-      accountService.updateUsdBalance(testAccount.getId(), testUserId, new BigDecimal("-90.00"),
+      accountBalanceService.exchangeKrwToUsd(testAccount.getId(), testUserId, new BigDecimal("130000"), new BigDecimal("1300"));
+      accountLedgerService.updateUsdBalance(testAccount.getId(), testUserId, new BigDecimal("-90.00"),
         TransactionType.TRADE_BUY, "주식 매수: AAPL");
-      accountService.exchangeKrwToUsd(testAccount.getId(), testUserId, new BigDecimal("140000"), new BigDecimal("1400"));
+      accountBalanceService.exchangeKrwToUsd(testAccount.getId(), testUserId, new BigDecimal("140000"), new BigDecimal("1400"));
 
       // (130,000 + 140,000) 원 / (100 + 100) 달러
       Account account = accountRepository.findById(testAccount.getId()).orElseThrow();
@@ -273,10 +279,10 @@ class AccountServiceIntegrationTest {
     @Test
     @DisplayName("매수로 달러를 거의 다 쓴 뒤 적은 금액을 환전해도 평균 환율은 두 환전의 달러 가중 평균이다")
     void exchangeAfterSpendingAlmostAllUsd_AverageRateIsWeightedByExchangedUsd() {
-      accountService.exchangeKrwToUsd(testAccount.getId(), testUserId, new BigDecimal("650000"), TEST_EXCHANGE_RATE);
-      accountService.updateUsdBalance(testAccount.getId(), testUserId, new BigDecimal("-499.99"),
+      accountBalanceService.exchangeKrwToUsd(testAccount.getId(), testUserId, new BigDecimal("650000"), TEST_EXCHANGE_RATE);
+      accountLedgerService.updateUsdBalance(testAccount.getId(), testUserId, new BigDecimal("-499.99"),
         TransactionType.TRADE_BUY, "주식 매수: AAPL");
-      accountService.exchangeKrwToUsd(testAccount.getId(), testUserId, new BigDecimal("1400"), new BigDecimal("1400"));
+      accountBalanceService.exchangeKrwToUsd(testAccount.getId(), testUserId, new BigDecimal("1400"), new BigDecimal("1400"));
 
       // (650,000 + 1,400) 원 / (500 + 1) 달러
       Account account = accountRepository.findById(testAccount.getId()).orElseThrow();
@@ -287,9 +293,9 @@ class AccountServiceIntegrationTest {
     @Test
     @DisplayName("부분 역환전 뒤 환전하면 역환전한 달러는 평균 환율에 무게를 갖지 않는다")
     void exchangeAfterPartialReverseExchange_ReversedUsdHasNoWeight() {
-      accountService.exchangeKrwToUsd(testAccount.getId(), testUserId, new BigDecimal("130000"), TEST_EXCHANGE_RATE);
-      accountService.exchangeUsdToKrw(testAccount.getId(), testUserId, new BigDecimal("99.99"), TEST_EXCHANGE_RATE);
-      accountService.exchangeKrwToUsd(testAccount.getId(), testUserId, new BigDecimal("140000"), new BigDecimal("1400"));
+      accountBalanceService.exchangeKrwToUsd(testAccount.getId(), testUserId, new BigDecimal("130000"), TEST_EXCHANGE_RATE);
+      accountBalanceService.exchangeUsdToKrw(testAccount.getId(), testUserId, new BigDecimal("99.99"), TEST_EXCHANGE_RATE);
+      accountBalanceService.exchangeKrwToUsd(testAccount.getId(), testUserId, new BigDecimal("140000"), new BigDecimal("1400"));
 
       // 남은 0.01 달러 몫(13 원 / 0.01 달러)과 새 환전(140,000 원 / 100 달러)
       Account account = accountRepository.findById(testAccount.getId()).orElseThrow();
@@ -308,7 +314,7 @@ class AccountServiceIntegrationTest {
       ReflectionTestUtils.setField(stale, "avgExchangeRate", new BigDecimal("1300"));
       accountRepository.save(stale);
 
-      accountService.exchangeKrwToUsd(testAccount.getId(), testUserId, new BigDecimal("13000"), TEST_EXCHANGE_RATE);
+      accountBalanceService.exchangeKrwToUsd(testAccount.getId(), testUserId, new BigDecimal("13000"), TEST_EXCHANGE_RATE);
 
       // (1,300,000 + 13,000) 원 / (1,300,000 / 1,300 + 10) 달러
       Account account = accountRepository.findById(testAccount.getId()).orElseThrow();
@@ -340,7 +346,7 @@ class AccountServiceIntegrationTest {
       long historiesCountBefore = accountHistoryRepository.count();
 
       // when
-      accountService.depositKrw(testAccount.getId(), testUserId, depositAmount);
+      accountBalanceService.depositKrw(testAccount.getId(), testUserId, depositAmount);
 
       // then
       Account updatedAccount = accountRepository.findById(testAccount.getId()).orElseThrow();
@@ -367,7 +373,7 @@ class AccountServiceIntegrationTest {
       testAccount = accountService.createAccount(testUserId, request);
 
       // USD 잔액 확보
-      accountService.exchangeKrwToUsd(
+      accountBalanceService.exchangeKrwToUsd(
         testAccount.getId(), testUserId, new BigDecimal("100000"), TEST_EXCHANGE_RATE);
     }
 
@@ -380,7 +386,7 @@ class AccountServiceIntegrationTest {
       BigDecimal increaseAmount = new BigDecimal("50.00");
 
       // when
-      accountService.updateUsdBalance(
+      accountLedgerService.updateUsdBalance(
         testAccount.getId(), testUserId, increaseAmount, TransactionType.TRADE_SELL, "주식 매도: AAPL");
 
       // then
@@ -403,7 +409,7 @@ class AccountServiceIntegrationTest {
       BigDecimal decreaseAmount = new BigDecimal("-30.00");
 
       // when
-      accountService.updateUsdBalance(
+      accountLedgerService.updateUsdBalance(
         testAccount.getId(), testUserId, decreaseAmount, TransactionType.TRADE_BUY, "주식 매수: TSLA");
 
       // then
@@ -427,7 +433,7 @@ class AccountServiceIntegrationTest {
       Account testAccount = accountService.createAccount(testUserId, request);
 
       // 거래내역 생성
-      accountService.depositKrw(testAccount.getId(), testUserId, new BigDecimal("100000"));
+      accountBalanceService.depositKrw(testAccount.getId(), testUserId, new BigDecimal("100000"));
 
       Long accountId = testAccount.getId();
       assertThat(accountRepository.findById(accountId)).isPresent();
@@ -458,11 +464,11 @@ class AccountServiceIntegrationTest {
       Account testAccount = accountService.createAccount(testUserId, request);
 
       // KRW → USD 환전
-      accountService.exchangeKrwToUsd(
+      accountBalanceService.exchangeKrwToUsd(
         testAccount.getId(), testUserId, new BigDecimal("100000"), TEST_EXCHANGE_RATE);
 
       // when
-      BalanceResponseDto balance = accountService.getAccountBalance(
+      BalanceResponseDto balance = accountBalanceService.getAccountBalance(
         testAccount.getId(), testUserId);
 
       // then
@@ -489,24 +495,24 @@ class AccountServiceIntegrationTest {
       assertThat(account.getId()).isNotNull();
 
       // 2. KRW 입금
-      accountService.depositKrw(account.getId(), testUserId, new BigDecimal("500000"));
+      accountBalanceService.depositKrw(account.getId(), testUserId, new BigDecimal("500000"));
       Account afterDeposit = accountRepository.findById(account.getId()).orElseThrow();
       assertThat(afterDeposit.getBalanceKrw()).isEqualByComparingTo(
         initialKrwAmount.add(new BigDecimal("500000")));
 
       // 3. KRW → USD 환전
-      accountService.exchangeKrwToUsd(
+      accountBalanceService.exchangeKrwToUsd(
         account.getId(), testUserId, new BigDecimal("200000"), TEST_EXCHANGE_RATE);
       Account afterExchange = accountRepository.findById(account.getId()).orElseThrow();
       assertThat(afterExchange.getBalanceUsd()).isGreaterThan(BigDecimal.ZERO);
 
       // 4. USD 잔액 업데이트 (주식 거래 시뮬레이션)
-      accountService.updateUsdBalance(
+      accountLedgerService.updateUsdBalance(
         account.getId(), testUserId, new BigDecimal("-50.00"), TransactionType.TRADE_BUY, "주식 매수: AAPL");
       Account afterTrade = accountRepository.findById(account.getId()).orElseThrow();
 
       // 5. 최종 잔액 조회
-      BalanceResponseDto finalBalance = accountService.getAccountBalance(
+      BalanceResponseDto finalBalance = accountBalanceService.getAccountBalance(
         account.getId(), testUserId);
       assertThat(finalBalance).isNotNull();
       assertThat(finalBalance.currentValueKrw()).isNotNull();
@@ -567,7 +573,7 @@ class AccountServiceIntegrationTest {
         return new FxRateDto(LocalDate.now(), TEST_EXCHANGE_RATE, "TEST_SOURCE");
       }).given(marketDataPort).getLatestFxRate();
 
-      accountService.getAccountBalance(account.getId(), testUserId);
+      accountBalanceService.getAccountBalance(account.getId(), testUserId);
 
       assertThat(inTransaction).containsExactly(false);
     }
@@ -581,8 +587,8 @@ class AccountServiceIntegrationTest {
         return null;
       }).given(marketDataPort).getFxRateRange();
 
-      accountService.exchangeKrwToUsd(account.getId(), testUserId, new BigDecimal("100000"), TEST_EXCHANGE_RATE);
-      accountService.exchangeUsdToKrw(account.getId(), testUserId, new BigDecimal("10"), TEST_EXCHANGE_RATE);
+      accountBalanceService.exchangeKrwToUsd(account.getId(), testUserId, new BigDecimal("100000"), TEST_EXCHANGE_RATE);
+      accountBalanceService.exchangeUsdToKrw(account.getId(), testUserId, new BigDecimal("10"), TEST_EXCHANGE_RATE);
 
       assertThat(inTransaction).containsExactly(false, false);
       assertThat(accountRepository.findById(account.getId()).orElseThrow().getBalanceUsd())
@@ -597,7 +603,7 @@ class AccountServiceIntegrationTest {
         return new FxRateDto(LocalDate.now(), TEST_EXCHANGE_RATE, "TEST_SOURCE");
       }).given(marketDataPort).getLatestFxRate();
 
-      accountService.getCurrentExchangeRate();
+      accountBalanceService.getCurrentExchangeRate();
 
       assertThat(inTransaction).containsExactly(false);
     }
@@ -626,8 +632,8 @@ class AccountServiceIntegrationTest {
       Account account = newAccount(testUserId);
       long historiesBefore = accountHistoryRepository.count();
 
-      accountService.depositKrw(account.getId(), testUserId, new BigDecimal("500000"), key);
-      accountService.depositKrw(account.getId(), testUserId, new BigDecimal("500000.00"), key);
+      accountBalanceService.depositKrw(account.getId(), testUserId, new BigDecimal("500000"), key);
+      accountBalanceService.depositKrw(account.getId(), testUserId, new BigDecimal("500000.00"), key);
 
       assertThat(krwOf(account)).isEqualByComparingTo(initialKrwAmount.add(new BigDecimal("500000")));
       assertThat(accountHistoryRepository.count()).isEqualTo(historiesBefore + 1);
@@ -637,9 +643,9 @@ class AccountServiceIntegrationTest {
     @DisplayName("같은 키에 다른 금액이면 422 이고 잔액은 첫 입금 그대로다")
     void deposit_SameKeyOtherAmount_Unprocessable() {
       Account account = newAccount(testUserId);
-      accountService.depositKrw(account.getId(), testUserId, new BigDecimal("500000"), key);
+      accountBalanceService.depositKrw(account.getId(), testUserId, new BigDecimal("500000"), key);
 
-      assertThatThrownBy(() -> accountService.depositKrw(account.getId(), testUserId, new BigDecimal("600000"), key))
+      assertThatThrownBy(() -> accountBalanceService.depositKrw(account.getId(), testUserId, new BigDecimal("600000"), key))
         .isInstanceOf(AccountException.class)
         .extracting("code").isEqualTo(AccountResponse.IDEMPOTENCY_KEY_REUSED);
       assertThat(krwOf(account)).isEqualByComparingTo(initialKrwAmount.add(new BigDecimal("500000")));
@@ -650,9 +656,9 @@ class AccountServiceIntegrationTest {
     void exchange_SameKeyTwice_AppliedOnceWithoutRemoteCall() {
       Account account = newAccount(testUserId);
 
-      accountService.exchangeKrwToUsd(account.getId(), testUserId, new BigDecimal("100000"), TEST_EXCHANGE_RATE, key);
+      accountBalanceService.exchangeKrwToUsd(account.getId(), testUserId, new BigDecimal("100000"), TEST_EXCHANGE_RATE, key);
       BigDecimal usdAfterFirst = accountRepository.findById(account.getId()).orElseThrow().getBalanceUsd();
-      accountService.exchangeKrwToUsd(account.getId(), testUserId, new BigDecimal("100000"), TEST_EXCHANGE_RATE, key);
+      accountBalanceService.exchangeKrwToUsd(account.getId(), testUserId, new BigDecimal("100000"), TEST_EXCHANGE_RATE, key);
 
       assertThat(accountRepository.findById(account.getId()).orElseThrow().getBalanceUsd())
         .isEqualByComparingTo(usdAfterFirst);
@@ -664,9 +670,9 @@ class AccountServiceIntegrationTest {
     @DisplayName("같은 키라도 방향이 다른 환전이면 422 다")
     void exchange_SameKeyOtherDirection_Unprocessable() {
       Account account = newAccount(testUserId);
-      accountService.exchangeKrwToUsd(account.getId(), testUserId, new BigDecimal("100000"), TEST_EXCHANGE_RATE, key);
+      accountBalanceService.exchangeKrwToUsd(account.getId(), testUserId, new BigDecimal("100000"), TEST_EXCHANGE_RATE, key);
 
-      assertThatThrownBy(() -> accountService.exchangeUsdToKrw(
+      assertThatThrownBy(() -> accountBalanceService.exchangeUsdToKrw(
         account.getId(), testUserId, new BigDecimal("100000"), TEST_EXCHANGE_RATE, key))
         .isInstanceOf(AccountException.class)
         .extracting("code").isEqualTo(AccountResponse.IDEMPOTENCY_KEY_REUSED);
@@ -678,11 +684,11 @@ class AccountServiceIntegrationTest {
       Account account = newAccount(testUserId);
       BigDecimal amount = initialKrwAmount.add(new BigDecimal("1000000"));
 
-      assertThatThrownBy(() -> accountService.exchangeKrwToUsd(
+      assertThatThrownBy(() -> accountBalanceService.exchangeKrwToUsd(
         account.getId(), testUserId, amount, TEST_EXCHANGE_RATE, key))
         .isInstanceOf(BusinessException.class);
-      accountService.depositKrw(account.getId(), testUserId, new BigDecimal("1000000"));
-      accountService.exchangeKrwToUsd(account.getId(), testUserId, amount, TEST_EXCHANGE_RATE, key);
+      accountBalanceService.depositKrw(account.getId(), testUserId, new BigDecimal("1000000"));
+      accountBalanceService.exchangeKrwToUsd(account.getId(), testUserId, amount, TEST_EXCHANGE_RATE, key);
 
       assertThat(krwOf(account)).isEqualByComparingTo(BigDecimal.ZERO);
     }
@@ -696,8 +702,8 @@ class AccountServiceIntegrationTest {
       Account mine = newAccount(testUserId);
       Account theirs = newAccount(other.getId());
 
-      accountService.depositKrw(mine.getId(), testUserId, new BigDecimal("500000"), key);
-      accountService.depositKrw(theirs.getId(), other.getId(), new BigDecimal("500000"), key);
+      accountBalanceService.depositKrw(mine.getId(), testUserId, new BigDecimal("500000"), key);
+      accountBalanceService.depositKrw(theirs.getId(), other.getId(), new BigDecimal("500000"), key);
 
       assertThat(krwOf(mine)).isEqualByComparingTo(initialKrwAmount.add(new BigDecimal("500000")));
       assertThat(krwOf(theirs)).isEqualByComparingTo(initialKrwAmount.add(new BigDecimal("500000")));

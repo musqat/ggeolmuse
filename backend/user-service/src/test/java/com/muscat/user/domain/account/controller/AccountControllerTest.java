@@ -24,6 +24,7 @@ import com.muscat.user.config.security.SecurityConfig;
 import com.muscat.user.domain.account.dto.response.BalanceResponseDto;
 import com.muscat.user.domain.account.dto.response.ExchangeRateRangeDto;
 import com.muscat.user.domain.account.entity.Account;
+import com.muscat.user.domain.account.service.AccountBalanceService;
 import com.muscat.user.domain.account.service.AccountService;
 import java.math.BigDecimal;
 import java.util.List;
@@ -56,6 +57,9 @@ class AccountControllerTest {
 
   @MockitoBean
   private AccountService accountService;
+
+  @MockitoBean
+  private AccountBalanceService accountBalanceService;
 
   @MockitoBean
   private AuthUtil authUtil;
@@ -132,7 +136,7 @@ class AccountControllerTest {
   @Test
   @DisplayName("계좌 삭제 · 잔액 조회는 경로의 계좌와 토큰의 사용자로 부른다")
   void deleteAndBalance_UsePathAndUser() throws Exception {
-    given(accountService.getAccountBalance(ACCOUNT_ID, USER_ID)).willReturn(new BalanceResponseDto("연습", "100-1",
+    given(accountBalanceService.getAccountBalance(ACCOUNT_ID, USER_ID)).willReturn(new BalanceResponseDto("연습", "100-1",
       new BigDecimal("12.50"), new BigDecimal("50000"), null, null, null, null, null));
 
     mockMvc.perform(delete(BASE + "/" + ACCOUNT_ID).with(jwt())).andExpect(status().isOk());
@@ -155,7 +159,7 @@ class AccountControllerTest {
         """))
       .andExpect(status().isBadRequest());
 
-    verify(accountService).depositKrw(ACCOUNT_ID, USER_ID, new BigDecimal("1000000"), null);
+    verify(accountBalanceService).depositKrw(ACCOUNT_ID, USER_ID, new BigDecimal("1000000"), null);
   }
 
   @Test
@@ -170,8 +174,8 @@ class AccountControllerTest {
         .header("Idempotency-Key", key))
       .andExpect(status().isOk());
 
-    verify(accountService).depositKrw(ACCOUNT_ID, USER_ID, new BigDecimal("1000000"), new IdempotencyKey(key));
-    verify(accountService).exchangeKrwToUsd(ACCOUNT_ID, USER_ID, new BigDecimal("100"), new BigDecimal("1300"),
+    verify(accountBalanceService).depositKrw(ACCOUNT_ID, USER_ID, new BigDecimal("1000000"), new IdempotencyKey(key));
+    verify(accountBalanceService).exchangeKrwToUsd(ACCOUNT_ID, USER_ID, new BigDecimal("100"), new BigDecimal("1300"),
       new IdempotencyKey(key));
   }
 
@@ -187,8 +191,8 @@ class AccountControllerTest {
         .header("Idempotency-Key", ""))
       .andExpect(status().isBadRequest());
 
-    verify(accountService, never()).depositKrw(anyLong(), anyLong(), any(), any());
-    verify(accountService, never()).exchangeKrwToUsd(anyLong(), anyLong(), any(), any(), any());
+    verify(accountBalanceService, never()).depositKrw(anyLong(), anyLong(), any(), any());
+    verify(accountBalanceService, never()).exchangeKrwToUsd(anyLong(), anyLong(), any(), any(), any());
   }
 
   @Test
@@ -199,8 +203,8 @@ class AccountControllerTest {
     mockMvc.perform(json(post(BASE + "/" + ACCOUNT_ID + "/exchange"), exchangeBody("USD", "KRW")))
       .andExpect(status().isOk());
 
-    verify(accountService).exchangeKrwToUsd(ACCOUNT_ID, USER_ID, new BigDecimal("100"), new BigDecimal("1300"), null);
-    verify(accountService).exchangeUsdToKrw(ACCOUNT_ID, USER_ID, new BigDecimal("100"), new BigDecimal("1300"), null);
+    verify(accountBalanceService).exchangeKrwToUsd(ACCOUNT_ID, USER_ID, new BigDecimal("100"), new BigDecimal("1300"), null);
+    verify(accountBalanceService).exchangeUsdToKrw(ACCOUNT_ID, USER_ID, new BigDecimal("100"), new BigDecimal("1300"), null);
   }
 
   @Test
@@ -209,15 +213,15 @@ class AccountControllerTest {
     mockMvc.perform(json(post(BASE + "/" + ACCOUNT_ID + "/exchange"), exchangeBody("KRW", "KRW")))
       .andExpect(status().isBadRequest());
 
-    verify(accountService, never()).exchangeKrwToUsd(anyLong(), anyLong(), any(), any(), any());
-    verify(accountService, never()).exchangeUsdToKrw(anyLong(), anyLong(), any(), any(), any());
+    verify(accountBalanceService, never()).exchangeKrwToUsd(anyLong(), anyLong(), any(), any(), any());
+    verify(accountBalanceService, never()).exchangeUsdToKrw(anyLong(), anyLong(), any(), any(), any());
   }
 
   @Test
   @DisplayName("환율 조회: 현재 · 범위")
   void exchangeRates() throws Exception {
-    given(accountService.getCurrentExchangeRate()).willReturn(new BigDecimal("1350.5"));
-    given(accountService.getExchangeRateRange()).willReturn(new ExchangeRateRangeDto(new BigDecimal("1000"), new BigDecimal("1633")));
+    given(accountBalanceService.getCurrentExchangeRate()).willReturn(new BigDecimal("1350.5"));
+    given(accountBalanceService.getExchangeRateRange()).willReturn(new ExchangeRateRangeDto(new BigDecimal("1000"), new BigDecimal("1633")));
 
     mockMvc.perform(get(BASE + "/exchange-rates/current").with(jwt()))
       .andExpect(status().isOk()).andExpect(content().string("1350.5"));
@@ -230,7 +234,7 @@ class AccountControllerTest {
   @Test
   @DisplayName("현재 환율을 못 받으면 503 과 환율을 못 불러왔다는 문구를 준다")
   void currentExchangeRate_Unavailable_ServiceUnavailable() throws Exception {
-    given(accountService.getCurrentExchangeRate())
+    given(accountBalanceService.getCurrentExchangeRate())
       .willThrow(new AccountException(AccountResponse.EXCHANGE_RATE_SERVICE_ERROR));
 
     mockMvc.perform(get(BASE + "/exchange-rates/current").with(jwt()))

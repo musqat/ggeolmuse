@@ -62,6 +62,9 @@ class AccountIdempotencyIT {
   private AccountServiceImpl accountService;
 
   @Autowired
+  private AccountBalanceServiceImpl accountBalanceService;
+
+  @Autowired
   private AccountRepository accountRepository;
 
   @Autowired
@@ -124,7 +127,7 @@ class AccountIdempotencyIT {
     CountDownLatch start = new CountDownLatch(1);
     Callable<Void> deposit = () -> {
       start.await();
-      accountService.depositKrw(account.getId(), user.getId(), AMOUNT, KEY);
+      accountBalanceService.depositKrw(account.getId(), user.getId(), AMOUNT, KEY);
       return null;
     };
     Future<Void> first = pool.submit(deposit);

@@ -46,6 +46,9 @@ class DividendPayoutIntegrationTest {
   private AccountServiceImpl accountService;
 
   @Autowired
+  private AccountLedgerServiceImpl accountLedgerService;
+
+  @Autowired
   private AccountRepository accountRepository;
 
   @Autowired
@@ -133,11 +136,11 @@ class DividendPayoutIntegrationTest {
   @Test
   @DisplayName("금액이 빠진 이벤트는 0 원 목표로 보지 않아 이미 넣은 배당을 되찾지 않는다")
   void missingAmount_KeepsCredited() {
-    accountService.applyDividendPayout(payout("2.03"));
+    accountLedgerService.applyDividendPayout(payout("2.03"));
     DividendPayoutEvent broken = payout("2.03");
     broken.setNetAmount(null);
 
-    assertThatNullPointerException().isThrownBy(() -> accountService.applyDividendPayout(broken));
+    assertThatNullPointerException().isThrownBy(() -> accountLedgerService.applyDividendPayout(broken));
 
     assertThat(usdBalance()).isEqualByComparingTo("2.03");
     assertThat(histories(TransactionType.DIVIDEND_REVERSAL)).isEmpty();
@@ -148,7 +151,7 @@ class DividendPayoutIntegrationTest {
   void firstTarget_Credited() {
     changeUsd("100.00");
 
-    accountService.applyDividendPayout(payout("2.03"));
+    accountLedgerService.applyDividendPayout(payout("2.03"));
 
     assertThat(usdBalance()).isEqualByComparingTo("102.03");
     assertThat(settlement()).get().extracting(DividendSettlement::getAmount)
@@ -161,8 +164,8 @@ class DividendPayoutIntegrationTest {
   void sameTargetTwice_CreditedOnce() {
     changeUsd("100.00");
 
-    accountService.applyDividendPayout(payout("2.03"));
-    accountService.applyDividendPayout(payout("2.03"));
+    accountLedgerService.applyDividendPayout(payout("2.03"));
+    accountLedgerService.applyDividendPayout(payout("2.03"));
 
     assertThat(usdBalance()).isEqualByComparingTo("102.03");
     assertThat(histories(TransactionType.DIVIDEND)).hasSize(1);
@@ -172,9 +175,9 @@ class DividendPayoutIntegrationTest {
   @DisplayName("목표가 줄면 차이만큼 빼고 배당 반환으로 남긴다")
   void lowerTarget_ReversesDifference() {
     changeUsd("100.00");
-    accountService.applyDividendPayout(payout("2.03"));
+    accountLedgerService.applyDividendPayout(payout("2.03"));
 
-    accountService.applyDividendPayout(payout("0.00"));
+    accountLedgerService.applyDividendPayout(payout("0.00"));
 
     assertThat(usdBalance()).isEqualByComparingTo("100.00");
     assertThat(settlement()).get().extracting(DividendSettlement::getAmount)
@@ -189,10 +192,10 @@ class DividendPayoutIntegrationTest {
   @DisplayName("배당 반환은 잔액이 모자라도 마이너스로 뺀다")
   void reversalBeyondBalance_GoesNegative() {
     changeUsd("1.00");
-    accountService.applyDividendPayout(payout("2.03"));
+    accountLedgerService.applyDividendPayout(payout("2.03"));
     changeUsd("-2.00");
 
-    accountService.applyDividendPayout(payout("0.00"));
+    accountLedgerService.applyDividendPayout(payout("0.00"));
 
     assertThat(usdBalance()).isEqualByComparingTo("-1.00");
   }
@@ -201,11 +204,11 @@ class DividendPayoutIntegrationTest {
   @DisplayName("반환으로 마이너스가 된 계좌에도 다시 늘어난 배당은 들어간다")
   void creditAfterNegative_Applies() {
     changeUsd("1.00");
-    accountService.applyDividendPayout(payout("2.03"));
+    accountLedgerService.applyDividendPayout(payout("2.03"));
     changeUsd("-2.00");
-    accountService.applyDividendPayout(payout("0.00"));
+    accountLedgerService.applyDividendPayout(payout("0.00"));
 
-    accountService.applyDividendPayout(payout("0.50"));
+    accountLedgerService.applyDividendPayout(payout("0.50"));
 
     assertThat(usdBalance()).isEqualByComparingTo("-0.50");
     assertThat(histories(TransactionType.DIVIDEND)).hasSize(2);
@@ -216,7 +219,7 @@ class DividendPayoutIntegrationTest {
   void zeroTargetWithoutCredit_NoOp() {
     changeUsd("100.00");
 
-    accountService.applyDividendPayout(payout("0.00"));
+    accountLedgerService.applyDividendPayout(payout("0.00"));
 
     assertThat(usdBalance()).isEqualByComparingTo("100.00");
     assertThat(settlement()).isEmpty();
@@ -233,8 +236,8 @@ class DividendPayoutIntegrationTest {
       DividendSettlement.of(account.getId(), "AAPL", EX_DATE.plusMonths(3), new BigDecimal("2.11"), now));
     dividendSettlementRepository.save(DividendSettlement.of(account.getId(), "AAPL", EX_DATE, new BigDecimal("2.03"), now));
 
-    Page<DividendSettlement> first = accountService.getDividendSettlements(0, 2);
-    Page<DividendSettlement> second = accountService.getDividendSettlements(1, 2);
+    Page<DividendSettlement> first = accountLedgerService.getDividendSettlements(0, 2);
+    Page<DividendSettlement> second = accountLedgerService.getDividendSettlements(1, 2);
 
     assertThat(first.getContent()).extracting(DividendSettlement::getSymbol, DividendSettlement::getExDate)
       .containsExactly(tuple("AAPL", EX_DATE), tuple("AAPL", EX_DATE.plusMonths(3)));
@@ -249,7 +252,7 @@ class DividendPayoutIntegrationTest {
     DividendPayoutEvent event = payout("2.03");
     event.setAccountId(account.getId() + 1000);
 
-    assertThatCode(() -> accountService.applyDividendPayout(event)).doesNotThrowAnyException();
+    assertThatCode(() -> accountLedgerService.applyDividendPayout(event)).doesNotThrowAnyException();
     assertThat(dividendSettlementRepository.findAll()).isEmpty();
   }
 }

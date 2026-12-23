@@ -62,6 +62,9 @@ class AccountLockIT {
   private AccountServiceImpl accountService;
 
   @Autowired
+  private AccountLedgerServiceImpl accountLedgerService;
+
+  @Autowired
   private AccountRepository accountRepository;
 
   @Autowired
@@ -107,7 +110,7 @@ class AccountLockIT {
     request.setAccountName("잠금 계좌");
     request.setCommissionRate(BigDecimal.ZERO);
     account = accountService.createAccount(userId, request);
-    accountService.updateUsdBalance(account.getId(), userId, new BigDecimal("100.00"), TransactionType.TRADE_SELL,
+    accountLedgerService.updateUsdBalance(account.getId(), userId, new BigDecimal("100.00"), TransactionType.TRADE_SELL,
       "시작 잔액");
   }
 
@@ -128,13 +131,13 @@ class AccountLockIT {
 
     // 정산은 매수 30달러를 반영한 뒤 잠금을 쥔 채 커밋을 미룸
     Future<?> settlement = pool.submit(() -> transactionTemplate.executeWithoutResult(status -> {
-      accountService.processTradeEvent(buy("30.00"));
+      accountLedgerService.processTradeEvent(buy("30.00"));
       settled.countDown();
       await(commit);
     }));
     assertThat(settled.await(10, TimeUnit.SECONDS)).isTrue();
 
-    Future<?> dividend = pool.submit(() -> accountService.applyDividendPayout(payout("10.00")));
+    Future<?> dividend = pool.submit(() -> accountLedgerService.applyDividendPayout(payout("10.00")));
     awaitLockWaiter();
     commit.countDown();
 
@@ -152,7 +155,7 @@ class AccountLockIT {
     ExecutorService pool = Executors.newSingleThreadExecutor();
     // 비밀번호 확인 사이(계좌는 이미 읽음)에 다른 트랜잭션이 배당을 반영해 커밋
     doAnswer(invocation -> {
-      pool.submit(() -> accountService.applyDividendPayout(payout("10.00"))).get(10, TimeUnit.SECONDS);
+      pool.submit(() -> accountLedgerService.applyDividendPayout(payout("10.00"))).get(10, TimeUnit.SECONDS);
       return true;
     }).when(passwordEncoder).matches(any(), any());
 
@@ -168,8 +171,8 @@ class AccountLockIT {
   void versionIncrementsOnChange() {
     long before = version();
 
-    accountService.applyDividendPayout(payout("10.00"));
-    accountService.processTradeEvent(buy("30.00"));
+    accountLedgerService.applyDividendPayout(payout("10.00"));
+    accountLedgerService.processTradeEvent(buy("30.00"));
 
     assertThat(version()).isEqualTo(before + 2);
   }

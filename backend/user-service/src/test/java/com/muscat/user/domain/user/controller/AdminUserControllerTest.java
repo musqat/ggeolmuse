@@ -26,6 +26,7 @@ import com.muscat.user.config.security.AuthUtil;
 import com.muscat.user.config.security.SecurityConfig;
 import com.muscat.user.domain.account.entity.Account;
 import com.muscat.user.domain.account.entity.DividendSettlement;
+import com.muscat.user.domain.account.service.AccountLedgerService;
 import com.muscat.user.domain.account.service.AccountService;
 import com.muscat.user.domain.user.entity.User;
 import com.muscat.user.domain.user.service.UserAdminService;
@@ -80,6 +81,9 @@ class AdminUserControllerTest {
 
   @MockitoBean
   private AccountService accountService;
+
+  @MockitoBean
+  private AccountLedgerService accountLedgerService;
 
   @MockitoBean
   private AuthUtil authUtil;
@@ -156,7 +160,7 @@ class AdminUserControllerTest {
       .andExpect(status().isBadRequest())
       .andExpect(jsonPath("$.errorCode").value("INVALID_PARAMETER"));
 
-    verify(accountService, never()).getDividendSettlements(anyInt(), anyInt());
+    verify(accountLedgerService, never()).getDividendSettlements(anyInt(), anyInt());
   }
 
   @Test
@@ -266,7 +270,7 @@ class AdminUserControllerTest {
   @Test
   @DisplayName("배당 정산은 쪽마다 계좌 · 종목 · 배당락일 · 금액을 돌려주고 마지막 쪽인지 알린다")
   void getDividendSettlements() throws Exception {
-    given(accountService.getDividendSettlements(1, 2)).willReturn(new PageImpl<>(List.of(DividendSettlement.of(
+    given(accountLedgerService.getDividendSettlements(1, 2)).willReturn(new PageImpl<>(List.of(DividendSettlement.of(
       20L, "AAPL", LocalDate.of(2024, 2, 9), new BigDecimal("2.03"), LocalDateTime.of(2026, 10, 18, 9, 0))),
       PageRequest.of(1, 2), 3));
 

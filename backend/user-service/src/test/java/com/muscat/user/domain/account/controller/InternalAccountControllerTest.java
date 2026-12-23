@@ -11,10 +11,14 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.muscat.commonlib.security.ServiceSecurity;
+import com.muscat.user.common.enums.response.AccountResponse;
+import com.muscat.user.common.exception.AccountException;
 import com.muscat.user.common.exception.GlobalExceptionHandler;
 import com.muscat.user.config.security.AuthUtil;
 import com.muscat.user.config.security.SecurityConfig;
 import com.muscat.user.domain.account.dto.response.ExchangeRecordDto;
+import com.muscat.user.domain.account.dto.response.OrderBalanceDto;
+import com.muscat.user.domain.account.service.AccountBalanceService;
 import com.muscat.user.domain.account.service.AccountHistoryService;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
@@ -41,6 +45,7 @@ class InternalAccountControllerTest {
   private static final long USER_ID = 7L;
   private static final String KEYCLOAK_ID = "kc-7";
   private static final String EXCHANGES = "/api/internal/accounts/exchanges";
+  private static final String BALANCE = "/api/internal/accounts/3/balance";
   private static final RequestPostProcessor SERVICE =
     jwt().jwt(j -> j.claim("azp", ServiceSecurity.TRADE_CALLER))
       .authorities(new SimpleGrantedAuthority(ServiceSecurity.SERVICE_ROLE));
@@ -50,6 +55,9 @@ class InternalAccountControllerTest {
 
   @MockitoBean
   private AccountHistoryService accountHistoryService;
+
+  @MockitoBean
+  private AccountBalanceService accountBalanceService;
 
   @MockitoBean
   private AuthUtil authUtil;
@@ -117,6 +125,50 @@ class InternalAccountControllerTest {
     mockMvc.perform(get(EXCHANGES).param("keycloakId", KEYCLOAK_ID).with(SERVICE))
       .andExpect(status().isOk())
       .andExpect(jsonPath("$[0].exchangedAt").value("2024-09-02T10:15:30"));
+  }
+
+  @Test
+  @DisplayName("주문용 잔액은 서비스 토큰을 가진 trade 호출자만 받는다")
+  void balance_OnlyTradeCaller() throws Exception {
+    mockMvc.perform(get(BALANCE).param("keycloakId", KEYCLOAK_ID)).andExpect(status().isUnauthorized());
+    mockMvc.perform(get(BALANCE).param("keycloakId", KEYCLOAK_ID).with(jwt().jwt(j -> j.subject(KEYCLOAK_ID))))
+      .andExpect(status().isForbidden());
+    mockMvc.perform(get(BALANCE).param("keycloakId", KEYCLOAK_ID)
+        .with(jwt().jwt(j -> j.claim("azp", ServiceSecurity.BACKTEST_CALLER))
+          .authorities(new SimpleGrantedAuthority(ServiceSecurity.SERVICE_ROLE))))
+      .andExpect(status().isForbidden());
+
+    verify(accountBalanceService, never()).getOrderBalance(anyLong(), anyLong());
+  }
+
+  @Test
+  @DisplayName("주문용 잔액은 받은 Keycloak ID 의 사용자 계좌에서 달러 잔액 · 수수료율 · 슬리피지율만 돌려준다")
+  void balance_OfGivenUser() throws Exception {
+    given(accountBalanceService.getOrderBalance(3L, USER_ID)).willReturn(
+      new OrderBalanceDto(new BigDecimal("1234.56"), new BigDecimal("0.001000"), new BigDecimal("0.000500")));
+
+    mockMvc.perform(get(BALANCE).param("keycloakId", KEYCLOAK_ID).with(SERVICE))
+      .andExpect(status().isOk())
+      .andExpect(content().json("""
+        {"balanceUsd":1234.56,"commissionRate":0.001000,"slippageRate":0.000500}
+        """, JsonCompareMode.STRICT));
+  }
+
+  @Test
+  @DisplayName("그 사용자의 계좌가 아니거나 없는 계좌면 404")
+  void balance_NotOwned_NotFound() throws Exception {
+    given(accountBalanceService.getOrderBalance(3L, USER_ID))
+      .willThrow(new AccountException(AccountResponse.ACCOUNT_NOT_FOUND));
+
+    mockMvc.perform(get(BALANCE).param("keycloakId", KEYCLOAK_ID).with(SERVICE)).andExpect(status().isNotFound());
+  }
+
+  @Test
+  @DisplayName("사용자 Keycloak ID 가 없으면 잔액도 400")
+  void balance_MissingKeycloakId_BadRequest() throws Exception {
+    mockMvc.perform(get(BALANCE).with(SERVICE)).andExpect(status().isBadRequest());
+
+    verify(accountBalanceService, never()).getOrderBalance(anyLong(), anyLong());
   }
 
   @Test
