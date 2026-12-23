@@ -12,6 +12,7 @@ import static org.mockito.Mockito.verify;
 
 import com.muscat.backtest.common.enums.type.TransactionKind;
 import com.muscat.backtest.common.util.FxRates;
+import com.muscat.backtest.domain.calculation.CapitalGainsTaxCalculator;
 import com.muscat.backtest.domain.calculation.TradeCosts;
 import com.muscat.backtest.domain.dto.market.FxRateDto;
 import com.muscat.backtest.domain.dto.request.ConditionalStrategyRequest;
@@ -156,7 +157,7 @@ class StrategyFinalizerTest {
       assertThat(result.performance().dailyValues()).extracting(DailyValue::valueUsd)
         .usingElementComparator(BigDecimal::compareTo)
         .containsExactly(new BigDecimal("1000.00"), new BigDecimal("1089.00"), new BigDecimal("1089.00"));
-      assertThat(result.capitalGainsTax().years()).singleElement()
+      assertThat(result.capitalGainsTax(CapitalGainsTaxCalculator.Payments.NONE).years()).singleElement()
         .satisfies(year -> assertThat(year.realizedGainKrw()).isEqualByComparingTo("120150"));
       // 판 날 뒤 배당은 받지 않음
       verify(marketData).getDividendHistory("AAPL", "2024-01-02", "2024-01-07");

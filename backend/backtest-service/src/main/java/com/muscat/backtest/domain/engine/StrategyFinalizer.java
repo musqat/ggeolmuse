@@ -53,11 +53,6 @@ public final class StrategyFinalizer {
       return CapitalGainsTaxCalculator.of(CapitalGainsTaxCalculator.realizedGains(transactions), payments,
         calculation.getTotalAssetKrw(), calculation.getCurrentValueKrw(), calculation.getTotalInvested());
     }
-
-    // 기간 안 납부가 없는 전략의 양도세
-    public CapitalGainsTax capitalGainsTax() {
-      return capitalGainsTax(CapitalGainsTaxCalculator.Payments.NONE);
-    }
   }
 
   private StrategyFinalizer() {}

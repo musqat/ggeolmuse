@@ -5,14 +5,13 @@ import com.muscat.backtest.common.enums.type.DcaFrequency;
 import com.muscat.backtest.common.enums.type.SkipReason;
 import com.muscat.backtest.common.enums.type.StrategyType;
 import com.muscat.backtest.common.exception.BacktestException;
-import com.muscat.backtest.common.logging.BacktestLogger;
 import com.muscat.backtest.common.util.FxRates;
 import com.muscat.backtest.common.util.PriceLookup;
 import com.muscat.backtest.domain.calculation.RoundPurchase;
 import com.muscat.backtest.domain.dto.request.DcaStrategyRequest;
 import com.muscat.backtest.domain.dto.request.StrategyRequest;
 import com.muscat.backtest.domain.dto.response.StrategyResponse;
-import com.muscat.backtest.domain.engine.StrategyFinalizer;
+import com.muscat.backtest.domain.engine.CapitalGainsTaxPayer;
 import com.muscat.backtest.domain.mapper.ResponseMapper;
 import com.muscat.backtest.domain.model.RunOptions;
 import com.muscat.backtest.domain.model.SkippedRound;
@@ -39,7 +38,7 @@ import org.springframework.stereotype.Component;
 @Component
 @RequiredArgsConstructor
 @Slf4j
-public class DCAStrategy implements InvestmentStrategy {
+public class DCAStrategy implements InvestmentStrategy, StrategyRule<DcaStrategyRequest> {
 
   private final MarketDataPort marketData;
   private final ResponseMapper responseMapper;
@@ -57,54 +56,31 @@ public class DCAStrategy implements InvestmentStrategy {
 
   @Override
   public StrategyResponse execute(StrategyRequest request) {
-    // null 은 검증이 막음
-    if (request != null && !(request instanceof DcaStrategyRequest)) {
-      throw new BacktestException(BacktestResponse.STRATEGY_TYPE_MISMATCH);
-    }
-    return runDca((DcaStrategyRequest) request);
+    return StrategyRunner.run(this, request, marketData, responseMapper, clock);
   }
 
-  private StrategyResponse runDca(DcaStrategyRequest request) {
-    validateDcaRequest(request);
-
-    BacktestLogger.setStrategyContext(request.getUserId(), "DCA", request.getSymbol());
-
-    try {
-      DcaFrequency frequency = DcaFrequency.orMonthly(request.getFrequency());
-      log.info("DCA 전략 실행 시작: {} - {} 회당 {}", request.getSymbol(), frequency, request.perPurchase());
-
-      RunOptions options = RunOptions.of(request, LocalDate.now(clock));
-      LocalDate actualEndDate = options.valuationDate();
-
-      if (!actualEndDate.equals(request.getEndDate())) {
-        log.info("종료일이 미래로 설정되어 오늘 날짜로 조정: {} -> {}", request.getEndDate(), actualEndDate);
-      }
-
-      StrategyPurchases purchases = executeRegularInvestments(request, options, frequency);
-      List<StrategyTransaction> transactions = purchases.transactions();
-      List<SkippedRound> skippedRounds = purchases.skippedRounds();
-
-      // 마무리(평가일 시세/환율/배당재투자/계산) — 공통 로직 위임
-      StrategyFinalizer.Result finalized = StrategyFinalizer.run(
-        marketData, request.getSymbol(), options, null, transactions, purchases.priceMap(), purchases.dailyFx());
-
-      log.info("DCA 전략 실행 완료: {} - {}회 투자, 수익률 {}%",
-        request.getSymbol(), finalized.transactions().size(),
-        finalized.calculation().getTotalReturnPercent());
-
-      StrategyResponse response = finalized.fill(responseMapper.toStrategyResponse(
-        request, finalized.transactions(), finalized.calculation(), finalized.currentPrice(), skippedRounds));
-      response.setSkippedSpan(purchases.skippedSpan());
-      response.setCapitalGainsTax(options.capitalGainsTax() ? finalized.capitalGainsTax() : null);
-      return response;
-
-    } finally {
-      BacktestLogger.clearContext();
-    }
+  @Override
+  public Class<DcaStrategyRequest> requestType() {
+    return DcaStrategyRequest.class;
   }
 
-  // DCA 전략 특화 요청 검증
-  private void validateDcaRequest(DcaStrategyRequest request) {
+  @Override
+  public String label() {
+    return "DCA";
+  }
+
+  @Override
+  public String logContext() {
+    return "DCA";
+  }
+
+  @Override
+  public boolean showsTradeStats() {
+    return false;
+  }
+
+  @Override
+  public void prepare(DcaStrategyRequest request) {
     BacktestRequestValidator.requireNonNull(request);
     BacktestRequestValidator.requireSymbol(request.getSymbol());
     BacktestRequestValidator.requireDateRange(request.getStartDate(), request.getEndDate());
@@ -124,10 +100,12 @@ public class DCAStrategy implements InvestmentStrategy {
   }
 
   // 정기 적립식 투자 실행(쓸 시세가 없거나 계산이 실패한 회차는 사지 않고 이유를 남김)
-  private StrategyPurchases executeRegularInvestments(
-    DcaStrategyRequest request, RunOptions options, DcaFrequency frequency) {
-
+  @Override
+  public StrategyPurchases trade(DcaStrategyRequest request, RunOptions options, CapitalGainsTaxPayer taxPayer) {
+    DcaFrequency frequency = DcaFrequency.orMonthly(request.getFrequency());
     LocalDate actualEndDate = options.valuationDate();
+    log.info("DCA 전략 실행 시작: {} - {} 회당 {}", request.getSymbol(), frequency, request.perPurchase());
+
     List<StrategyTransaction> transactions = new ArrayList<>();
     Integer sharesPerPurchase = request.getSharesPerPurchase();
 
@@ -210,7 +188,7 @@ public class DCAStrategy implements InvestmentStrategy {
     }
 
     log.info("적립식 못 산 회차 {}, 예산 부족 {}회", skippedRounds.size(), budget.shortRounds());
-    return new StrategyPurchases(transactions, skippedRounds, priceMap, fxRateMap, budget.span());
+    return new StrategyPurchases(transactions, skippedRounds, priceMap, fxRateMap, budget.span(), null);
   }
 
 }
