@@ -12,6 +12,7 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.NullSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 @DisplayName("수동 환율 · 수수료율 · 배당 세율 범위 검사")
@@ -109,6 +110,29 @@ class RateRangeValidationTest {
         assertThat(violatedFields(request)).as(request.getClass().getSimpleName())
           .doesNotContain("purchaseFxRate", "currentFxRate", "tradingFeeRate", "dividendTaxRate");
       }
+    }
+  }
+
+  private static final List<Class<?>> WITH_SLIPPAGE = List.of(DcaStrategyRequest.class,
+    ConditionalStrategyRequest.class, MaCrossStrategyRequest.class, MaBandStrategyRequest.class,
+    SimulationRequest.class, SymbolComparisonRequest.class, StrategyComparisonRequest.class, PortfolioRequest.class);
+
+  @ParameterizedTest
+  @ValueSource(strings = {"-0.001", "0.0101", "1"})
+  @DisplayName("슬리피지율이 0 미만이거나 1% 를 넘으면 모든 요청에서 막음")
+  void rejectsSlippageRateOutOfRange(String rate) {
+    for (Class<?> type : WITH_SLIPPAGE) {
+      assertThat(validator.validateValue(type, "slippageRate", new BigDecimal(rate))).as(type.getSimpleName()).hasSize(1);
+    }
+  }
+
+  @ParameterizedTest
+  @NullSource
+  @ValueSource(strings = {"0", "0.001", "0.01"})
+  @DisplayName("슬리피지율이 없거나 0 이상 1% 이하면 통과")
+  void acceptsSlippageRateInRange(String rate) {
+    for (Class<?> type : WITH_SLIPPAGE) {
+      assertThat(validator.validateValue(type, "slippageRate", decimal(rate))).as(type.getSimpleName()).isEmpty();
     }
   }
 }

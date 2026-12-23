@@ -116,13 +116,46 @@ describe('AssetListSection', () => {
     const user = userEvent.setup()
     const listed = renderList({ selected: new Set(['AAPL']) })
     await user.click(screen.getByRole('button', { name: '선택 삭제 (1)' }))
-    expect(listed.onBulkDelete).toHaveBeenCalled()
+    expect(listed.onBulkDelete).toHaveBeenCalledWith(['AAPL'])
     cleanup()
 
     const excluded = renderList({ listStatus: 'EXCLUDED', selected: new Set(['AAPL']) })
     expect(screen.queryByRole('button', { name: /선택 삭제/ })).toBeNull()
     await user.click(screen.getByRole('button', { name: '선택 복구 (1)' }))
-    expect(excluded.onBulkRestore).toHaveBeenCalled()
+    expect(excluded.onBulkRestore).toHaveBeenCalledWith(['AAPL'])
+  })
+
+  // 검색은 탭과 상관없이 상장 · 폐지 종목을 함께 돌려줌
+  const FOUND = [
+    { ...ASSETS[0], active: true },
+    { ...ASSETS[0], symbol: 'GONE', active: false, inactiveReason: 'DELISTED' as const },
+  ]
+
+  it.each(['LISTED', 'DELISTED'] as const)('검색 결과는 %s 탭에서도 종목마다 상장이면 삭제, 아니면 복구를 보인다', (listStatus) => {
+    renderList({ searchMode: true, listStatus, assets: FOUND })
+
+    expect(rowOf('AAPL').getByRole('button', { name: '삭제' })).toBeInTheDocument()
+    expect(rowOf('AAPL').queryByRole('button', { name: '복구' })).toBeNull()
+    expect(rowOf('GONE').getByRole('button', { name: '복구' })).toBeInTheDocument()
+    expect(rowOf('GONE').queryByRole('button', { name: '삭제' })).toBeNull()
+    expect(rowOf('GONE').getByText('상장폐지')).toBeInTheDocument()
+  })
+
+  it('검색 결과에서 섞어 고르면 상장 종목만 삭제하고 나머지만 복구한다', async () => {
+    const user = userEvent.setup()
+    const props = renderList({ searchMode: true, assets: FOUND, selected: new Set(['AAPL', 'GONE']) })
+
+    await user.click(screen.getByRole('button', { name: '선택 삭제 (1)' }))
+    await user.click(screen.getByRole('button', { name: '선택 복구 (1)' }))
+
+    expect(props.onBulkDelete).toHaveBeenCalledWith(['AAPL'])
+    expect(props.onBulkRestore).toHaveBeenCalledWith(['GONE'])
+  })
+
+  it('검색 결과가 모두 상장 종목이면 사유 칸이 없다', () => {
+    renderList({ searchMode: true, listStatus: 'DELISTED', assets: [FOUND[0]] })
+
+    expect(screen.queryByRole('columnheader', { name: '사유' })).toBeNull()
   })
 
   it('열 헤더를 누르면 오름차순, 같은 열을 다시 누르면 방향이 바뀐다', async () => {

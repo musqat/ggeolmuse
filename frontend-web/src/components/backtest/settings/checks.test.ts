@@ -5,6 +5,7 @@ import {
   budgetIssue,
   countErrors,
   feeIssue,
+  slippageIssue,
   firstIssue,
   fxGapNotice,
   fxRateIssue,
@@ -317,6 +318,14 @@ describe('설정 칸 검사', () => {
     expect(feeIssue('0.25')).toBeNull()
     expect(feeIssue('.')).toEqual(error('숫자로'))
     expect(feeIssue('100')).toEqual(error('100 아래'))
+  })
+
+  it('슬리피지: 비면 0, 숫자가 아니거나 1% 를 넘으면 오류', () => {
+    expect(slippageIssue('')).toBeNull()
+    expect(slippageIssue('0')).toBeNull()
+    expect(slippageIssue('1')).toBeNull()
+    expect(slippageIssue('.')).toEqual(error('숫자로'))
+    expect(slippageIssue('1.01')).toEqual(error('1 이하'))
   })
 
   it('직접 입력 환율: 비면 시장 환율, 적으면 0 보다 크게', () => {

@@ -12,6 +12,7 @@ import static org.mockito.Mockito.verify;
 import com.muscat.backtest.common.enums.type.PeriodEnd;
 import com.muscat.backtest.common.enums.type.TransactionKind;
 import com.muscat.backtest.common.util.FxRates;
+import com.muscat.backtest.domain.calculation.TradeCosts;
 import com.muscat.backtest.domain.dto.market.FxRateDto;
 import com.muscat.backtest.domain.dto.request.ConditionalStrategyRequest;
 import com.muscat.backtest.domain.dto.response.DailyValue;
@@ -243,19 +244,21 @@ class StrategyFinalizerTest {
   // 수동 환율 · 배당 재투자 · 연말 정리 없는 AAPL FIRST ~ VALUATION 마무리 설정
   private static StrategyFinalizer.Settings settings(PeriodEnd periodEnd, BigDecimal tradingFeeRate) {
     return new StrategyFinalizer.Settings("AAPL", FIRST, VALUATION, TODAY, null, null, false, BigDecimal.ZERO, periodEnd,
-      tradingFeeRate, false, null);
+      TradeCosts.of(tradingFeeRate, null), false, null);
   }
 
   @Test
-  @DisplayName("요청의 종목 · 시작일 · 수동 환율 · 세율 · 수수료 · 기간 끝과 받은 오늘을 마무리 설정으로 옮긴다")
+  @DisplayName("요청의 종목 · 시작일 · 수동 환율 · 세율 · 수수료 · 슬리피지 · 기간 끝과 받은 오늘을 마무리 설정으로 옮긴다")
   void settings_fromRequestOptions() {
     ConditionalStrategyRequest request = ConditionalStrategyRequest.builder().symbol("AAPL").startDate(FIRST)
       .currentFxRate(new BigDecimal("1400")).purchaseFxRate(new BigDecimal("1300"))
-      .dividendTaxRate(new BigDecimal("0.15")).tradingFeeRate(new BigDecimal("0.001")).periodEnd(PeriodEnd.HOLD).build();
+      .dividendTaxRate(new BigDecimal("0.15")).tradingFeeRate(new BigDecimal("0.001")).slippageRate(new BigDecimal("0.002"))
+      .periodEnd(PeriodEnd.HOLD).build();
 
     StrategyFinalizer.Settings settings = StrategyFinalizer.Settings.of(request, VALUATION, TODAY, true, false);
 
     assertThat(settings).isEqualTo(new StrategyFinalizer.Settings("AAPL", FIRST, VALUATION, TODAY, new BigDecimal("1400"),
-      new BigDecimal("1300"), true, new BigDecimal("0.15"), PeriodEnd.HOLD, new BigDecimal("0.001"), false, null));
+      new BigDecimal("1300"), true, new BigDecimal("0.15"), PeriodEnd.HOLD,
+      new TradeCosts(new BigDecimal("0.001"), new BigDecimal("0.002")), false, null));
   }
 }

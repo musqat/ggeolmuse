@@ -2,6 +2,7 @@ package com.muscat.backtest.domain.engine;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.muscat.backtest.common.enums.type.PeriodEnd;
 import com.muscat.backtest.domain.dto.market.DividendHistoryDto;
 import com.muscat.backtest.domain.dto.market.FxRateDto;
 import com.muscat.backtest.domain.dto.request.SimulationRequest;
@@ -69,5 +70,21 @@ class SimulationCalculatorTest {
     assertThat(result.remainingCash()).isEqualByComparingTo("0");
     assertThat(result.taxTransactions()).singleElement()
       .satisfies(tx -> assertThat(tx.getCashUsed()).isEqualByComparingTo("300.30"));
+  }
+
+  @Test
+  @DisplayName("슬리피지가 있으면 비싸진 체결가로 사고 기간 끝에는 싸진 체결가로 팔며 매수가 · 주가 차이는 체결가 기준")
+  void slippage() {
+    SimulationCalculationResult result = SimulationCalculator.calculate(context(SimulationRequest.builder()
+      .sharesPerPurchase(3).slippageRate(new BigDecimal("0.01")).periodEnd(PeriodEnd.SELL_AT_END)), FX, NO_CLOSE);
+
+    // 101 × 3주 + 수수료 0.30달러, 마지막 일봉 100 의 매도 체결가 99 × 3주 - 0.30달러
+    assertThat(result.purchasePriceUsd()).isEqualByComparingTo("101");
+    assertThat(result.stockReturn()).isEqualByComparingTo("19");
+    assertThat(result.currentPriceUsd()).isEqualByComparingTo("120");
+    assertThat(result.investmentKrw()).isEqualByComparingTo("394290");
+    assertThat(result.remainingCash()).isEqualByComparingTo("296.70");
+    assertThat(result.taxTransactions()).last().satisfies(sale ->
+      assertThat(sale.getPrice()).isEqualByComparingTo("99"));
   }
 }

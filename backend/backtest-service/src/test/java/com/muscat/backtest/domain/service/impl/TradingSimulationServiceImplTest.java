@@ -1571,6 +1571,18 @@ class TradingSimulationServiceImplTest {
         .isEqualByComparingTo(response.getTotalReturnPercent());
     }
 
+    @Test
+    @DisplayName("슬리피지가 있어도 산 날의 점은 위 총 수익률과 같다")
+    void firstPointMatchesWithSlippage() {
+      SimulationResponse response = service.runSimulation(SimulationRequest.builder().symbol(TEST_SYMBOL)
+        .purchaseDate(purchaseDate).saleDate(saleDate).investmentAmount(new BigDecimal("1350000"))
+        .slippageRate(new BigDecimal("0.01")).build(), false);
+
+      assertThat(response.getPurchasePrice()).isEqualByComparingTo("101");
+      assertThat(response.getPurchaseDayReturns().getFirst().returnPercent())
+        .isEqualByComparingTo(response.getTotalReturnPercent());
+    }
+
     private SimulationResponse runShares(int shares, String feeRate) {
       return service.runSimulation(SimulationRequest.builder().dividendTaxRate(BigDecimal.ZERO)
         .symbol(TEST_SYMBOL).purchaseDate(purchaseDate).saleDate(saleDate)

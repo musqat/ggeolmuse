@@ -946,6 +946,21 @@ class ConditionalPurchaseStrategyTest {
       }
 
       @Test
+      @DisplayName("슬리피지가 있으면 조건가보다 비싸게 사고, 체결가로 센 평균 단가의 익절 기준가에 닿으면 기준가보다 싸게 판다")
+      void slippage() {
+        ConditionalStrategyRequest request = selling(3, 10).takeProfitRate(new BigDecimal("0.1"))
+          .slippageRate(new BigDecimal("0.01")).amountPerPurchase(new BigDecimal("1313000")).build();
+        stubMarket(request, afterEntry(candle(2, "101", "112", "100", "105")), false);
+
+        strategy.execute(request);
+
+        // 100 의 매수 체결가 101 에 10주, 기준가 111.1 의 매도 체결가 109.989
+        assertThat(trades()).containsExactly(tuple("101", ENTRY.toArray()[1], 1), tuple("109.989", "10.0%익절", -1));
+        assertThat(executed().getFirst().getShares()).isEqualByComparingTo("10");
+        assertThat(executed().getLast().getRealizedProfit()).isEqualByComparingTo("89.89");
+      }
+
+      @Test
       @DisplayName("시가부터 익절 기준가 위면 시가에 판다")
       void sellsAtOpenWhenGapAbove() {
         ConditionalStrategyRequest request = selling(3, 10).takeProfitRate(new BigDecimal("0.1")).build();
@@ -1526,6 +1541,20 @@ class ConditionalPurchaseStrategyTest {
           strategy.execute(request);
 
           assertThat(trades()).containsExactly(ENTRY, tuple("99", TEN, -1));
+        }
+
+        @Test
+        @DisplayName("슬리피지가 있어도 고점 기준가는 체결가가 아니라 산 날 시장가에서 시작한다")
+        void referenceIgnoresSlippage() {
+          ConditionalStrategyRequest request = selling(3, 10).trailingStopRate(new BigDecimal("0.1"))
+            .slippageRate(new BigDecimal("0.01")).build();
+          // 시장가 100 의 -10% 는 90, 체결가 101 의 -10% 는 90.9
+          stubMarket(request, afterEntry(day(2, "90.5")), false);
+
+          strategy.execute(request);
+
+          assertThat(executed()).singleElement()
+            .satisfies(buy -> assertThat(buy.getPrice()).isEqualByComparingTo("101"));
         }
 
         @Test

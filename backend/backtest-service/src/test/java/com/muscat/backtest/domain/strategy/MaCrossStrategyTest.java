@@ -298,6 +298,20 @@ class MaCrossStrategyTest {
     }
 
     @Test
+    @DisplayName("슬리피지가 있으면 신호가 난 날은 그대로이고 매수 · 매도 · 재매수 체결가만 불리하게 움직인다")
+    void slippage() {
+      stubMarket(crossing());
+
+      strategy.execute(request(7).slippageRate(new BigDecimal("0.01")).investmentAmount(new BigDecimal("1313000")).build());
+
+      // 100주 × 11.88달러 = 1188달러 ÷ 30.3달러
+      assertThat(trades()).containsExactly(
+        tuple(START.plusDays(1), "10.1", "골든 크로스", "100"),
+        tuple(START.plusDays(4), "11.88", "데드 크로스", "-100"),
+        tuple(START.plusDays(6), "30.3", "골든 크로스", "39.20792079"));
+    }
+
+    @Test
     @DisplayName("기간 끝 매도를 고르면 남은 주식을 마지막 거래일 종가에 판다")
     void sellAtEnd() {
       stubMarket(crossing());
@@ -791,6 +805,17 @@ class MaCrossStrategyTest {
       assertThat(trades.get(1).getRealizedProfit()).isEqualByComparingTo("980");
       assertThat(trades.get(2).getCashUsed()).isEqualByComparingTo("1980");
       assertThat(response.getTradeStats().trailingStopCount()).isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("슬리피지가 있어도 고점 대비 하락은 체결가가 아니라 산 날 시장가부터 본다")
+    void baselineIgnoresSlippage() {
+      // 시장가 10 의 -10% 는 9, 체결가 10.1 의 -10% 는 9.09
+      stubMarket(List.of(day(-2, "8"), day(-1, "8"), day(0, "8"), day(1, "10"), day(2, "9.05")));
+
+      strategy.execute(request(2).trailingStopRate(new BigDecimal("0.1")).slippageRate(new BigDecimal("0.01")).build());
+
+      assertThat(trades()).singleElement().extracting(trade -> trade.toList().get(1)).isEqualTo("10.1");
     }
 
     @Test

@@ -6,6 +6,7 @@ import com.muscat.backtest.common.util.PriceLookup;
 import com.muscat.backtest.domain.calculation.BacktestCalculations;
 import com.muscat.backtest.domain.calculation.RoundPurchase;
 import com.muscat.backtest.domain.calculation.StrategyCalculator;
+import com.muscat.backtest.domain.calculation.TradeCosts;
 import com.muscat.backtest.domain.dto.request.SimulationRequest;
 import com.muscat.backtest.domain.model.SimulationCalculationResult;
 import com.muscat.backtest.domain.model.SimulationContext;
@@ -33,12 +34,13 @@ public final class SimulationCalculator {
   public static SimulationCalculationResult calculate(SimulationContext context, Function<LocalDate, BigDecimal> fx,
                                                       Function<LocalDate, BigDecimal> closeOn) {
     SimulationRequest request = context.request();
-    BigDecimal purchasePriceUsd = PriceLookup.effectiveClose(context.purchaseData());
+    TradeCosts costs = request.tradeCosts();
+    BigDecimal purchasePriceUsd = costs.buyPrice(PriceLookup.effectiveClose(context.purchaseData()));
     BigDecimal purchaseFxRate = context.purchaseFxRate().rate();
     BigDecimal currentFxRate = context.currentFxRate().rate();
     BigDecimal currentPriceUsd = context.valuationPrice();
     Purchase purchase = purchase(request.getInvestmentAmount(), request.getSharesPerPurchase(), purchasePriceUsd,
-      purchaseFxRate, request.getTradingFeeRate());
+      purchaseFxRate, costs.feeRate());
     log.debug("매수 계산: 원금 {}원 → {}달러, {}주 (환율 {})", purchase.investmentKrw(), purchase.usdAmount(),
       purchase.shares(), purchaseFxRate);
     BigDecimal remainingCash = purchase.remainingCash();
@@ -47,7 +49,7 @@ public final class SimulationCalculator {
 
     // 매수일부터의 보유 단계 · 양도세 계산 거래(산 것 · 재투자 · 연말 정리 · 기간 끝 매도)
     LocalDate tradeDate = context.purchaseData().date();
-    HoldingTrail trail = new HoldingTrail(harvestDates(context), context.priceMap(), request.getTradingFeeRate(), fx);
+    HoldingTrail trail = new HoldingTrail(harvestDates(context), context.priceMap(), costs, fx);
     trail.step(tradeDate, purchase.shares(), remainingCash);
     trail.taxTrade(StrategyTransaction.buy(new StrategyTransaction.Order(null, null, tradeDate, tradeDate,
       purchasePriceUsd, purchaseFxRate, null, null), purchase.shares(), tradingFee, null, buyCostUsd));
@@ -81,7 +83,7 @@ public final class SimulationCalculator {
     // 기간 끝에 팔면 주식 0 · 판 돈은 남은 현금으로(환율은 평가일 환율)
     StrategyTransaction endSale = PeriodEnd.sells(request.getPeriodEnd())
       ? PeriodEndSale.of(shares, StrategyCalculator.holdingCost(trail.taxTransactions()), context.priceMap(),
-      context.valuationDate(), currentPriceUsd, request.getTradingFeeRate(), currentFxRate)
+      context.valuationDate(), currentPriceUsd, costs, currentFxRate)
       : null;
     BigDecimal heldShares = shares;
     if (endSale != null) {
@@ -120,7 +122,7 @@ public final class SimulationCalculator {
       trail.harvestTransactions(endSale));
   }
 
-  // 투자 금액이면 환전한 달러로 수수료를 빼고 사고, 주식 수면 정한 주식 수 × 종가 + 수수료를 원화로
+  // 투자 금액이면 환전한 달러로 수수료를 빼고 사고, 주식 수면 정한 주식 수 × 매수 체결가 + 수수료를 원화로
   static Purchase purchase(BigDecimal investmentKrw, Integer shares, BigDecimal priceUsd, BigDecimal fxRate,
                            BigDecimal feeRate) {
     if (shares != null) {

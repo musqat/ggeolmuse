@@ -2,6 +2,7 @@ package com.muscat.backtest.domain.engine;
 
 import com.muscat.backtest.common.util.PriceLookup;
 import com.muscat.backtest.domain.calculation.StrategyCalculator;
+import com.muscat.backtest.domain.calculation.TradeCosts;
 import com.muscat.backtest.domain.model.HoldingStep;
 import com.muscat.backtest.domain.model.StrategyTransaction;
 import com.muscat.commonlib.dto.OHLCPriceDto;
@@ -20,17 +21,17 @@ final class HoldingTrail {
 
   private final @Nullable NavigableSet<LocalDate> dates;
   private final Map<LocalDate, OHLCPriceDto> priceMap;
-  private final BigDecimal feeRate;
+  private final TradeCosts costs;
   private final Function<LocalDate, BigDecimal> fx;
   private final List<StrategyTransaction> taxTransactions = new ArrayList<>();
   private final List<HoldingStep> steps = new ArrayList<>();
   private final List<StrategyTransaction> trades = new ArrayList<>();
 
-  HoldingTrail(@Nullable NavigableSet<LocalDate> dates, Map<LocalDate, OHLCPriceDto> priceMap, BigDecimal feeRate,
+  HoldingTrail(@Nullable NavigableSet<LocalDate> dates, Map<LocalDate, OHLCPriceDto> priceMap, TradeCosts costs,
                Function<LocalDate, BigDecimal> fx) {
     this.dates = dates;
     this.priceMap = priceMap;
-    this.feeRate = feeRate;
+    this.costs = costs;
     this.fx = fx;
   }
 
@@ -64,7 +65,7 @@ final class HoldingTrail {
       LocalDate date = dates.pollFirst();
       YearEndHarvest.Trade trade = YearEndHarvest.single(date, taxTransactions,
         PriceLookup.effectiveClose(Objects.requireNonNull(priceMap.get(date))), held, StrategyCalculator.holdingCost(taxTransactions),
-        feeRate, fx.apply(date), false);
+        costs, fx.apply(date), false);
       if (trade != null) {
         List.of(trade.sale(), trade.rebuy()).forEach(tx -> {
           taxTransactions.add(tx);

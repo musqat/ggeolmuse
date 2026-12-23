@@ -13,8 +13,8 @@ interface AssetListSectionProps {
   // 보는 목록 탭(상장 · 상장폐지 · 제외)
   listStatus: AssetListStatus;
   onListStatusChange: (status: AssetListStatus) => void;
-  onBulkDelete: () => void;
-  onBulkRestore: () => void;
+  onBulkDelete: (symbols: string[]) => void;
+  onBulkRestore: (symbols: string[]) => void;
   onUpdatePrice: (symbol: string) => void;
   onUpdateMarketCap: (symbol: string) => void;
   onUpdateName: (symbol: string, name: string) => Promise<boolean> | void;
@@ -112,6 +112,12 @@ export default function AssetListSection({
 }: AssetListSectionProps) {
   const listActive = listStatus === 'LISTED';
   const listTitle = LIST_TABS.find(t => t.status === listStatus)?.title;
+  // 상장 종목인지(검색 결과는 탭과 상관없이 섞여 종목 값으로 봄)
+  const isListed = (asset: Asset) => asset.active ?? listActive;
+  const showReason = searchMode ? assets.some(a => !isListed(a)) : !listActive;
+  const picked = assets.filter(a => selected.has(a.symbol));
+  const toDelete = picked.filter(isListed).map(a => a.symbol);
+  const toRestore = picked.filter(a => !isListed(a)).map(a => a.symbol);
   const currentSymbols = assets.map(a => a.symbol);
   const allSelected = currentSymbols.length > 0 && currentSymbols.every(s => selected.has(s));
 
@@ -217,24 +223,24 @@ export default function AssetListSection({
               </select>
             </div>
           )}
-          {selected.size > 0 && listActive && (
+          {toDelete.length > 0 && (
             <button
-              onClick={onBulkDelete}
+              onClick={() => onBulkDelete(toDelete)}
               disabled={loading}
               className={`px-4 py-2 ${SOLID_BUTTON.danger} rounded-lg flex items-center gap-2 transition disabled:opacity-50`}
             >
               <Trash2 className="w-5 h-5" />
-              선택 삭제 ({selected.size})
+              선택 삭제 ({toDelete.length})
             </button>
           )}
-          {selected.size > 0 && !listActive && (
+          {toRestore.length > 0 && (
             <button
-              onClick={onBulkRestore}
+              onClick={() => onBulkRestore(toRestore)}
               disabled={loading}
               className={`px-4 py-2 ${SOLID_BUTTON.confirm} rounded-lg flex items-center gap-2 transition disabled:opacity-50`}
             >
               <Undo2 className="w-5 h-5" />
-              선택 복구 ({selected.size})
+              선택 복구 ({toRestore.length})
             </button>
           )}
           <button
@@ -295,7 +301,7 @@ export default function AssetListSection({
               <th className="px-6 py-3 text-left text-xs font-medium text-tx-2 uppercase tracking-wider">
                 타입
               </th>
-              {!listActive && (
+              {showReason && (
                 <th className="px-6 py-3 text-left text-xs font-medium text-tx-2 uppercase tracking-wider">
                   사유
                 </th>
@@ -384,7 +390,7 @@ export default function AssetListSection({
                     {asset.assetType}
                   </span>
                 </td>
-                {!listActive && (
+                {showReason && (
                   <td className="px-6 py-4 whitespace-nowrap text-sm text-tx-2">
                     {asset.inactiveReason ? REASON_LABEL[asset.inactiveReason] : <span className="text-tx-3">-</span>}
                   </td>
@@ -411,7 +417,7 @@ export default function AssetListSection({
                         시총
                       </button>
                     )}
-                    {listActive ? (
+                    {isListed(asset) ? (
                       <button
                         onClick={() => onDelete(asset.symbol)}
                         disabled={loading}

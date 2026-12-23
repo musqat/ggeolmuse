@@ -39,6 +39,10 @@ export const oneOf = <T extends string>(value: unknown, allowed: readonly T[], f
 
 export const makeSnapshot = (parts: Omit<SettingsSnapshot, 'v'>): SettingsSnapshot => ({ v: VERSION, ...parts });
 
+// 슬리피지 칸이 없는 세부 설정은 슬리피지 0
+const withSlippage = (options: unknown) =>
+  isRecord(options) && !('slippageRate' in options) ? { ...options, slippageRate: '0' } : options;
+
 // 저장 버전이 다르거나 JSON 이 아니면 null
 export const parseSnapshot = (text: string | null): SettingsSnapshot | null => {
   if (text === null) return null;
@@ -50,7 +54,7 @@ export const parseSnapshot = (text: string | null): SettingsSnapshot | null => {
       mode: typeof value.mode === 'string' ? value.mode : '',
       symbol: typeof value.symbol === 'string' ? value.symbol : '',
       period: value.period,
-      options: value.options,
+      options: withSlippage(value.options),
       modes: isRecord(value.modes) ? value.modes : {},
     };
   } catch {

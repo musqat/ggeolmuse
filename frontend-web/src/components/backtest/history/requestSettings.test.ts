@@ -18,7 +18,8 @@ const END = '2024-06-28'
 const options: BacktestOptions = {
   ...DEFAULT_OPTIONS,
   periodEnd: 'SELL_AT_END',
-  tradingFeeRate: '0.25',
+  tradingFeeRate: '0.3',
+  slippageRate: '0.2',
   dividendTax: false,
   capitalGainsTax: true,
   fxMode: 'manual',
@@ -34,7 +35,7 @@ const requestOf = <T>(built: { request: T } | { error: string }): string => {
 const PERIOD = { start: START, end: END, agoCount: '1', agoUnit: 'YEAR', agoOn: false }
 
 describe('settingsFromRequest', () => {
-  it('단순 매수: 종목 · 기간 · 금액 · 세부 설정(수수료 · 환율 직접 입력)을 되돌린다', () => {
+  it('단순 매수: 종목 · 기간 · 금액 · 세부 설정(수수료 · 슬리피지 · 환율 직접 입력)을 되돌린다', () => {
     const json = requestOf(buildSimpleRequest(
       { ...options, purchaseDate: START, saleDate: END, initialInvestment: '500000', unit: 'AMOUNT', shares: '1' }, 'AAPL', ctx))
 
@@ -43,11 +44,17 @@ describe('settingsFromRequest', () => {
       symbol: 'AAPL',
       period: PERIOD,
       options: {
-        periodEnd: 'SELL_AT_END', tradingFeeRate: '0.25', dividendTax: false, capitalGainsTax: true,
+        periodEnd: 'SELL_AT_END', tradingFeeRate: '0.3', slippageRate: '0.2', dividendTax: false, capitalGainsTax: true,
         fxMode: 'manual', manualPurchaseFxRate: '1300', manualCurrentFxRate: '1400',
       },
       modes: { simple: { unit: 'AMOUNT', amount: '500000' } },
     })
+  })
+
+  it('슬리피지율이 없는 기록은 슬리피지 0 으로 되돌린다', () => {
+    const settings = settingsFromRequest('SIMPLE', JSON.stringify({ symbol: 'AAPL', purchaseDate: START, saleDate: END }))
+
+    expect(settings?.options).toMatchObject({ tradingFeeRate: '0', slippageRate: '0' })
   })
 
   it('적립식: 주식 수 · 예산 · N개월마다 · 고른 첫 매수일을 되돌린다', () => {

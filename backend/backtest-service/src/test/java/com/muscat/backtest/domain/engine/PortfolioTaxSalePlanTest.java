@@ -3,6 +3,7 @@ package com.muscat.backtest.domain.engine;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.muscat.backtest.common.enums.type.PortfolioTaxSale;
+import com.muscat.backtest.domain.calculation.TradeCosts;
 import com.muscat.backtest.domain.engine.PortfolioTaxSalePlan.Candidate;
 import com.muscat.backtest.domain.engine.PortfolioTaxSalePlan.Sale;
 import java.math.BigDecimal;
@@ -22,7 +23,7 @@ class PortfolioTaxSalePlanTest {
   }
 
   private static List<Sale> plan(PortfolioTaxSale method, String feeRate, List<Candidate> lines, String needUsd) {
-    return new PortfolioTaxSalePlan(method, feeRate == null ? null : new BigDecimal(feeRate))
+    return new PortfolioTaxSalePlan(method, TradeCosts.of(feeRate == null ? null : new BigDecimal(feeRate), null))
       .plan(lines, new BigDecimal(needUsd), FX);
   }
 
@@ -45,11 +46,11 @@ class PortfolioTaxSalePlanTest {
   @Test
   @DisplayName("평가 손익을 쓰는 방식은 손실 종목부터 · 이익 손실 섞기 둘뿐")
   void usesGain() {
-    assertThat(new PortfolioTaxSalePlan(PortfolioTaxSale.LOSS_FIRST, null).usesGain()).isTrue();
-    assertThat(new PortfolioTaxSalePlan(PortfolioTaxSale.GAIN_NEUTRAL, null).usesGain()).isTrue();
-    assertThat(new PortfolioTaxSalePlan(PortfolioTaxSale.TARGET_WEIGHT, null).usesGain()).isFalse();
-    assertThat(new PortfolioTaxSalePlan(PortfolioTaxSale.CUSTOM_ORDER, null).usesGain()).isFalse();
-    assertThat(new PortfolioTaxSalePlan(null, null).usesGain()).isFalse();
+    assertThat(new PortfolioTaxSalePlan(PortfolioTaxSale.LOSS_FIRST, TradeCosts.NONE).usesGain()).isTrue();
+    assertThat(new PortfolioTaxSalePlan(PortfolioTaxSale.GAIN_NEUTRAL, TradeCosts.NONE).usesGain()).isTrue();
+    assertThat(new PortfolioTaxSalePlan(PortfolioTaxSale.TARGET_WEIGHT, TradeCosts.NONE).usesGain()).isFalse();
+    assertThat(new PortfolioTaxSalePlan(PortfolioTaxSale.CUSTOM_ORDER, TradeCosts.NONE).usesGain()).isFalse();
+    assertThat(new PortfolioTaxSalePlan(null, TradeCosts.NONE).usesGain()).isFalse();
   }
 
   @Test

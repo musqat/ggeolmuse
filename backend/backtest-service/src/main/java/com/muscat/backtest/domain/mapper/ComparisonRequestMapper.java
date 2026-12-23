@@ -54,13 +54,14 @@ public final class ComparisonRequestMapper {
     throw new BacktestException(BacktestResponse.STRATEGY_TYPE_MISMATCH);
   }
 
-  // 비교 요청의 매도일(종료일) · 투자금 · 수수료 · 환율 · 배당 · 양도세 · 기간 끝 옵션으로 채운 단순 시뮬레이션 요청
+  // 비교 요청의 매도일(종료일) · 투자금 · 수수료 · 슬리피지 · 환율 · 배당 · 양도세 · 기간 끝 옵션으로 채운 단순 시뮬레이션 요청
   private static SimulationRequest.SimulationRequestBuilder<?, ?> simulationWithOptions(BaseComparisonRequest request) {
     return SimulationRequest.builder()
       .saleDate(request.getEndDate())
       .investmentAmount(request.getInvestmentAmount())
       .userId(request.getUserId())
       .tradingFeeRate(orZero(request.getTradingFeeRate()))
+      .slippageRate(request.getSlippageRate())
       .purchaseFxRate(request.getPurchaseFxRate())
       .currentFxRate(request.getCurrentFxRate())
       .reinvestDividends(reinvests(request))
@@ -87,6 +88,7 @@ public final class ComparisonRequestMapper {
       .reinvestDividends(reinvests(request))
       .dividendTaxRate(request.getDividendTaxRate())
       .tradingFeeRate(orZero(request.getTradingFeeRate()))
+      .slippageRate(request.getSlippageRate())
       .capitalGainsTax(request.getCapitalGainsTax())
       .periodEnd(request.getPeriodEnd())
       .build();
@@ -114,6 +116,7 @@ public final class ComparisonRequestMapper {
       .reinvestDividends(!sells && reinvests(request))
       .dividendTaxRate(request.getDividendTaxRate())
       .tradingFeeRate(orZero(request.getTradingFeeRate()))
+      .slippageRate(request.getSlippageRate())
       .capitalGainsTax(request.getCapitalGainsTax())
       .periodEnd(request.getPeriodEnd())
       .build();
@@ -135,6 +138,7 @@ public final class ComparisonRequestMapper {
       .reinvestDividends(false)
       .dividendTaxRate(request.getDividendTaxRate())
       .tradingFeeRate(orZero(request.getTradingFeeRate()))
+      .slippageRate(request.getSlippageRate())
       .capitalGainsTax(request.getCapitalGainsTax())
       .periodEnd(request.getPeriodEnd())
       .build();
@@ -157,6 +161,7 @@ public final class ComparisonRequestMapper {
       .reinvestDividends(false)
       .dividendTaxRate(request.getDividendTaxRate())
       .tradingFeeRate(orZero(request.getTradingFeeRate()))
+      .slippageRate(request.getSlippageRate())
       .capitalGainsTax(request.getCapitalGainsTax())
       .periodEnd(request.getPeriodEnd())
       .build();

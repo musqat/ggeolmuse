@@ -26,6 +26,7 @@ const values: PortfolioValues = {
   rebalance: 'NONE',
   reinvestDividends: true,
   tradingFeeRate: '0.25',
+  slippageRate: '0.1',
   dividendTax: true,
   capitalGainsTax: true,
   periodEnd: 'SELL_AT_END',
@@ -36,7 +37,7 @@ const values: PortfolioValues = {
   yearEndHarvest: false,
 }
 
-const options = { reinvestDividends: true, tradingFeeRate: 0.0025, dividendTaxRate: 0.15, capitalGainsTax: true, periodEnd: 'SELL_AT_END' }
+const options = { reinvestDividends: true, tradingFeeRate: 0.0025, slippageRate: 0.001, dividendTaxRate: 0.15, capitalGainsTax: true, periodEnd: 'SELL_AT_END' }
 
 describe('buildPortfolioRequest', () => {
   it('양도세 · 연말 정리를 둘 다 켰을 때만 yearEndHarvest 를 싣는다', () => {

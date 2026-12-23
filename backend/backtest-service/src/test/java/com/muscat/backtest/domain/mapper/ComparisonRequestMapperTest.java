@@ -13,6 +13,7 @@ import com.muscat.backtest.domain.dto.request.ConditionalStrategyRequest;
 import com.muscat.backtest.domain.dto.request.DcaStrategyRequest;
 import com.muscat.backtest.domain.dto.request.MaBandStrategyRequest;
 import com.muscat.backtest.domain.dto.request.MaCrossStrategyRequest;
+import com.muscat.backtest.domain.dto.request.RequestOptions;
 import com.muscat.backtest.domain.dto.request.SimulationRequest;
 import com.muscat.backtest.domain.dto.request.StrategyComparisonRequest;
 import com.muscat.backtest.domain.dto.request.SymbolComparisonRequest;
@@ -23,6 +24,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.EnumSource;
 
 @DisplayName("ComparisonRequestMapper 비교 요청 만들기")
 class ComparisonRequestMapperTest {
@@ -30,13 +32,14 @@ class ComparisonRequestMapperTest {
   private static final LocalDate START = LocalDate.of(2023, 1, 2);
   private static final LocalDate END = LocalDate.of(2024, 1, 2);
 
-  // 기간 · 투자금 100만원 · 사용자와 수수료 · 환율 둘 · 재투자 · 배당세 · 양도세 · 기간 끝 매도를 모두 채운 비교 요청
+  // 기간 · 투자금 100만원 · 사용자와 수수료 · 슬리피지 · 환율 둘 · 재투자 · 배당세 · 양도세 · 기간 끝 매도를 모두 채운 비교 요청
   private static <T extends BaseComparisonRequest> T withOptions(T request) {
     request.setStartDate(START);
     request.setEndDate(END);
     request.setInvestmentAmount(new BigDecimal("1000000"));
     request.setUserId("user-1");
     request.setTradingFeeRate(new BigDecimal("0.001"));
+    request.setSlippageRate(new BigDecimal("0.002"));
     request.setPurchaseFxRate(new BigDecimal("1300"));
     request.setCurrentFxRate(new BigDecimal("1350"));
     request.setReinvestDividends(true);
@@ -63,7 +66,7 @@ class ComparisonRequestMapperTest {
   }
 
   @Test
-  @DisplayName("종목 비교는 종목 · 시작일 매수 · 종료일 매도와 투자금 · 수수료 · 환율 · 배당 · 양도세 · 기간 끝 옵션 그대로")
+  @DisplayName("종목 비교는 종목 · 시작일 매수 · 종료일 매도와 투자금 · 수수료 · 슬리피지 · 환율 · 배당 · 양도세 · 기간 끝 옵션 그대로")
   void symbolSimulation() {
     SimulationRequest simulation = ComparisonRequestMapper.symbolSimulation(
       withOptions(new SymbolComparisonRequest()), "MSFT");
@@ -74,6 +77,7 @@ class ComparisonRequestMapperTest {
     assertThat(simulation.getInvestmentAmount()).isEqualByComparingTo("1000000");
     assertThat(simulation.getUserId()).isEqualTo("user-1");
     assertThat(simulation.getTradingFeeRate()).isEqualByComparingTo("0.001");
+    assertThat(simulation.getSlippageRate()).isEqualByComparingTo("0.002");
     assertThat(simulation.getPurchaseFxRate()).isEqualByComparingTo("1300");
     assertThat(simulation.getCurrentFxRate()).isEqualByComparingTo("1350");
     assertThat(simulation.getReinvestDividends()).isTrue();
@@ -93,6 +97,16 @@ class ComparisonRequestMapperTest {
     assertThat(simulation.getSymbol()).isEqualTo("AAPL");
     assertThat(simulation.getPurchaseDate()).isEqualTo(LocalDate.of(2023, 6, 1));
     assertThat(simulation.getSaleDate()).isEqualTo(END);
+  }
+
+  @ParameterizedTest
+  @EnumSource(value = StrategyType.class, names = {"DCA", "CONDITIONAL_PURCHASE", "MA_CROSS", "MA_BAND"})
+  @DisplayName("전략 칩마다 비교 요청의 수수료율 · 슬리피지율 그대로")
+  void strategyCosts(StrategyType type) {
+    RequestOptions strategy = (RequestOptions) ComparisonRequestMapper.strategyRequest(strategies(), chip(type));
+
+    assertThat(strategy.getTradingFeeRate()).isEqualByComparingTo("0.001");
+    assertThat(strategy.getSlippageRate()).isEqualByComparingTo("0.002");
   }
 
   @Test

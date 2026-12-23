@@ -10,8 +10,7 @@ import { HoldingsTable } from '../components/portfolio/HoldingsTable';
 import { allocationItems, totalAssetsUsd } from '../utils/portfolioAllocation';
 import { formatKrw, formatUsd } from '../utils/format';
 import { LoadError } from '../components/common/LoadError';
-import { settingsFromRequest } from '../components/backtest/history/requestSettings';
-import { holdingsPortfolioRequest } from '../utils/backtestLinks';
+import { holdingsBacktestSettings, holdingsPortfolioRequest } from '../utils/backtestLinks';
 import { getTodayString } from '../utils/dateUtils';
 
 const Portfolio: React.FC = () => {
@@ -81,7 +80,7 @@ const Portfolio: React.FC = () => {
               type="button"
               onClick={() =>
                 navigate('/backtest', {
-                  state: { settings: settingsFromRequest('PORTFOLIO', JSON.stringify(holdingsRequest)), from: 'portfolio' },
+                  state: { settings: holdingsBacktestSettings(holdingsRequest), from: 'portfolio' },
                 })
               }
               className="mt-3 md:mt-0 px-4 py-2 border border-brand text-brand rounded-lg hover:bg-brand-bg transition-colors text-sm font-semibold"

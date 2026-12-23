@@ -55,6 +55,11 @@ public abstract class BaseComparisonRequest implements HistorySource {
   @DecimalMax(value = "1", inclusive = false, message = "수수료율은 0 이상 1 미만이어야 합니다")
   private BigDecimal tradingFeeRate;
 
+  @Schema(description = "슬리피지율 (0.1% = 0.001, 체결가를 매수는 비싸게 · 매도는 싸게, 배당 재투자는 빼고, 비우면 0)", example = "0.001")
+  @DecimalMin(value = "0", message = "슬리피지율은 0 이상 0.01 이하여야 합니다")
+  @DecimalMax(value = "0.01", message = "슬리피지율은 0 이상 0.01 이하여야 합니다")
+  private BigDecimal slippageRate;
+
   @Schema(description = "배당 원천징수세율 (미국 원천징수 15% = 0.15, 비우면 0.15, 떼지 않으려면 0)", example = "0.15")
   @DecimalMin(value = "0", message = "배당 세율은 0 이상 1 미만이어야 합니다")
   @DecimalMax(value = "1", inclusive = false, message = "배당 세율은 0 이상 1 미만이어야 합니다")

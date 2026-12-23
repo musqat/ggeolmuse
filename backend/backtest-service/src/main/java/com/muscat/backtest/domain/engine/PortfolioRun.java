@@ -75,9 +75,9 @@ final class PortfolioRun {
     this.valuationDate = valuationDate;
     this.taxPayer = new CapitalGainsTaxPayer(Boolean.TRUE.equals(request.getCapitalGainsTax()));
     this.rebalance = PortfolioRebalance.orNone(request.getRebalance());
-    this.taxSalePlan = new PortfolioTaxSalePlan(request.getTaxSale(), request.getTradingFeeRate());
+    this.taxSalePlan = new PortfolioTaxSalePlan(request.getTaxSale(), request.tradeCosts());
     this.harvestDates = harvestDates;
-    this.ledger = new TradeLedger(request.getTradingFeeRate(), request.getPurchaseFxRate(), fxRates,
+    this.ledger = new TradeLedger(request.tradeCosts(), request.getPurchaseFxRate(), fxRates,
       Boolean.TRUE.equals(request.getCapitalGainsTax()));
   }
 
@@ -129,10 +129,10 @@ final class PortfolioRun {
     Map<String, BigDecimal> prices = new HashMap<>();
     harvestable.forEach((symbol, line) -> prices.put(symbol, line.lastClose));
     for (YearEndHarvest.Sale sale : YearEndHarvest.plan(date, ledger.transactions(), prices,
-      request.getTradingFeeRate(), fx)) {
+      request.tradeCosts(), fx)) {
       Line line = Objects.requireNonNull(harvestable.get(sale.symbol()));
       YearEndHarvest.Trade trade = YearEndHarvest.trade(date, sale, line.close(), line.holding.shares(),
-        line.holding.cost(), request.getTradingFeeRate(), fx);
+        line.holding.cost(), request.tradeCosts(), fx);
       ledger.harvest(line.holding, new YearEndHarvest.Trade(
         trade.sale().labeled(line.symbol, sale.gain() ? TradeReason.HARVEST_GAIN_SELL : TradeReason.HARVEST_LOSS_SELL)
           .withDefaultFxDate(ledger.saleDefaultFxDate(date)),
@@ -198,14 +198,14 @@ final class PortfolioRun {
   // 줄 금액만큼 당일 종가에 삼, 공용 현금(신호 줄 몫 빼고)을 먼저 쓰고 모자란 만큼 새 돈(원 단위)
   private void buy(Line line, LocalDate date, LocalDate planned, BigDecimal fx) {
     boolean lumpSum = line.type == PortfolioStrategyType.LUMP_SUM;
-    BigDecimal price = PriceLookup.effectiveClose(Objects.requireNonNull(line.candles.get(date)));
+    BigDecimal close = PriceLookup.effectiveClose(Objects.requireNonNull(line.candles.get(date)));
     TradeReason reason = lumpSum ? TradeReason.BUY : TradeReason.DCA_BUY;
     String trigger = lumpSum ? TransactionTrigger.LUMP_SUM_PURCHASE : DcaFrequency.orMonthly(request.getFrequency()).trigger();
     BigDecimal amount = line.plannedKrw;
     line.contributedKrw = line.contributedKrw.add(amount);
     BigDecimal free = freeCash();
     if (!Decimals.isPositive(free)) {
-      bought(line, ledger.buyWithDeposit(line.holding, planned, date, price, amount, trigger, reason));
+      bought(line, ledger.buyWithDeposit(line.holding, planned, date, close, amount, trigger, reason));
       return;
     }
     BigDecimal needUsd = amount.divide(fx, 8, RoundingMode.HALF_UP);
@@ -215,6 +215,7 @@ final class PortfolioRun {
       : Amounts.roundKrw(amount.subtract(free.multiply(fx))).max(BigDecimal.ZERO);
     BigDecimal spendUsd = cashUsed.add(deposit.divide(fx, 8, RoundingMode.HALF_UP));
     BigDecimal fee = ledger.fee(spendUsd);
+    BigDecimal price = ledger.buyPrice(close);
     bought(line, ledger.buy(line.holding, StrategyTransaction.buy(new StrategyTransaction.Order(line.symbol, reason,
         planned, date, price, fx, ledger.defaultFxDate(date), trigger),
       spendUsd.subtract(fee).divide(price, 8, RoundingMode.HALF_UP), fee, deposit, cashUsed)));
@@ -418,7 +419,7 @@ final class PortfolioRun {
   // 판 돈(수수료 뺌)이 정한 달러 이상이 되게 당일 종가에 팔고(보유 상한) 판 돈은 공용 현금
   private void sellLineForTax(Line line, BigDecimal usd, LocalDate date) {
     BigDecimal held = line.holding.shares();
-    BigDecimal shares = TaxSale.shares(usd, line.lastClose, request.getTradingFeeRate(), held);
+    BigDecimal shares = TaxSale.shares(usd, ledger.sellPrice(line.close()), request.tradeCosts().feeRate(), held);
     BigDecimal soldCost = line.holding.cost().multiply(shares).divide(held, 8, RoundingMode.HALF_UP);
     recordSale(line, shares, soldCost, line.close(), TradeReason.TAX_SALE, TransactionTrigger.TAX_SALE, date, date);
   }

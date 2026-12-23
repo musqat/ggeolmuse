@@ -14,6 +14,7 @@ import com.muscat.commonlib.dto.OHLCPriceDto;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Objects;
 import java.util.Set;
 import lombok.extern.slf4j.Slf4j;
 import org.jspecify.annotations.Nullable;
@@ -47,7 +48,7 @@ final class ConditionalRun {
     this.taxPayer = taxPayer;
     this.harvestDates = harvestDates;
     this.sells = sells;
-    this.ledger = new TradeLedger(request.getTradingFeeRate(), request.getPurchaseFxRate(), fxRates,
+    this.ledger = new TradeLedger(request.tradeCosts(), request.getPurchaseFxRate(), fxRates,
       Boolean.TRUE.equals(request.getCapitalGainsTax()));
     this.rounds = new PurchaseRounds(request.getMaxPurchases(), request.getTotalInvestment());
     this.sizing = CashFirstPurchase.of(request);
@@ -120,7 +121,7 @@ final class ConditionalRun {
     }
     if (transaction != null) {
       if (!holding.held()) {
-        partials.open(transaction.getPrice(), close);
+        partials.open(Objects.requireNonNull(purchaseDecision.price()), close);
       }
       ledger.buy(holding, transaction);
       rounds.bought(transaction.getAmount());
@@ -168,16 +169,17 @@ final class ConditionalRun {
     return sale;
   }
 
-  // 조건 매수가 · 당일 환율로 판 돈 먼저 쓰는 매수 거래(못 사면 null)
+  // 조건 매수가의 매수 체결가 · 당일 환율로 판 돈 먼저 쓰는 매수 거래(못 사면 null)
   private @Nullable StrategyTransaction buy(OHLCPriceDto priceData, LocalDate date, PurchaseDecision decision,
                                   boolean roundsUsed) {
     BigDecimal fxRate = ledger.fxOn(date);
-    CashFirstPurchase.Fill fill = sizing.fill(decision.price(), fxRate, ledger.cash(), roundsUsed,
+    BigDecimal price = ledger.buyPrice(decision.price());
+    CashFirstPurchase.Fill fill = sizing.fill(price, fxRate, ledger.cash(), roundsUsed,
       rounds.budgetLeft());
     if (fill == null) {
       return null;
     }
-    return StrategyTransaction.buy(new StrategyTransaction.Order(null, null, date, priceData.date(), decision.price(),
+    return StrategyTransaction.buy(new StrategyTransaction.Order(null, null, date, priceData.date(), price,
       fxRate, ledger.defaultFxDate(date), decision.trigger()), fill.shares(), fill.fee(), fill.deposit(), fill.cashUsed());
   }
 

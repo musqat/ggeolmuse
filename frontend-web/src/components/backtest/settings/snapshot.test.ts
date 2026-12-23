@@ -6,7 +6,7 @@ const snapshot: SettingsSnapshot = {
   mode: 'dca',
   symbol: 'MSFT',
   period: { start: '2025-10-08', end: '', agoCount: '1', agoUnit: 'YEAR', agoOn: true },
-  options: { dividendTax: false },
+  options: { dividendTax: false, slippageRate: '0.1' },
   modes: { dca: { amount: '200000' } },
 }
 
@@ -41,6 +41,12 @@ describe('저장한 설정 읽기', () => {
     expect(parseSnapshot('{')).toBeNull()
     expect(parseSnapshot(null)).toBeNull()
     expect(parseSnapshot(JSON.stringify({ v: 1 }))).toEqual({ v: 1, mode: '', symbol: '', period: undefined, options: undefined, modes: {} })
+  })
+
+  it('슬리피지 칸이 없는 설정은 슬리피지 0 으로 읽음', () => {
+    const saved = JSON.stringify({ ...snapshot, options: { tradingFeeRate: '0' } })
+
+    expect(parseSnapshot(saved)?.options).toEqual({ tradingFeeRate: '0', slippageRate: '0' })
   })
 
   it('직전 설정은 브라우저 저장소 한 칸에 두고, 저장소가 막히면 저장 · 읽기를 건너뜀', () => {

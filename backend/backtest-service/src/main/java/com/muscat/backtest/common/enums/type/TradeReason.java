@@ -15,7 +15,7 @@ public enum TradeReason {
   STRATEGY_SELL,          // 이동평균 · 밴드 줄의 매도 신호에 전량 매도
   TAX_SALE,               // 양도세 낼 현금이 모자라 판매 방식대로 매도
   HARVEST_GAIN_SELL,      // 연말에 공제를 채우도록 이익 난 종목 매도
-  HARVEST_GAIN_BUY,       // 공제 채우기로 판 돈 전부로 같은 값에 다시 매수
+  HARVEST_GAIN_BUY,       // 공제 채우기로 판 돈 전부로 같은 날 종가에 다시 매수
   HARVEST_LOSS_SELL,      // 연말에 실현 이익을 공제까지 내리도록 손실 난 종목 매도
-  HARVEST_LOSS_BUY        // 손실 상계로 판 돈 전부로 같은 값에 다시 매수
+  HARVEST_LOSS_BUY        // 손실 상계로 판 돈 전부로 같은 날 종가에 다시 매수
 }

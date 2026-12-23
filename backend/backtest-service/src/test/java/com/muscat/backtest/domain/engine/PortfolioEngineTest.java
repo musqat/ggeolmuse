@@ -790,6 +790,27 @@ class PortfolioEngineTest {
   class PeriodEndAndTax {
 
     @Test
+    @DisplayName("슬리피지가 있으면 사고팔 때 체결가가 불리하게 움직이고 배당 재투자와 평가는 종가 그대로다")
+    void slippage() {
+      prices("AAA", candle("AAA", day(0), "10"), candle("AAA", day(1), "10"), candle("AAA", day(2), "12"));
+      dividends("AAA", dividend("AAA", day(1), "0.5"));
+      PortfolioRequest.PortfolioRequestBuilder request = request(day(2), asset("AAA", "1313000"))
+        .slippageRate(new BigDecimal("0.01")).reinvestDividends(true);
+
+      PortfolioEngine.Result held = engine.run(request.build());
+      PortfolioEngine.Result sold = engine.run(request.periodEnd(PeriodEnd.SELL_AT_END).build());
+
+      // 1010달러 ÷ 10.1달러 = 100주, 배당 50달러 ÷ 10달러 = 5주
+      assertThat(held.transactions()).extracting(tx -> tuple(tx.getReason(), plain(tx.getPrice()), plain(tx.getShares())))
+        .containsExactly(tuple(TradeReason.BUY, "10.1", "100"), tuple(TradeReason.DIVIDEND_REINVESTMENT, "10", "5"));
+      assertThat(plain(held.stockValueKrw())).isEqualTo("1638000");
+      assertThat(sold.transactions()).last().satisfies(sale -> {
+        assertThat(sale.getPrice()).isEqualByComparingTo("11.88");
+        assertThat(sale.getProceeds()).isEqualByComparingTo("1247.4");
+      });
+    }
+
+    @Test
     @DisplayName("기간 끝에 팔면 종목마다 일봉이 있는 마지막 거래일 종가에 전량 팔고 판 돈은 현금으로 남긴다")
     void sellsEachAtItsLastTradingDay() {
       prices("AAA", candle("AAA", day(0), "10"), candle("AAA", day(1), "11"), candle("AAA", day(2), "12"));
@@ -1248,6 +1269,22 @@ class PortfolioEngineTest {
       assertThat(result.transactions()).filteredOn(StrategyTransaction::isTaxPayment)
         .extracting(tx -> plain(tx.getTaxPaid())).containsExactly("219.41");
       assertThat(plain(result.taxPayments().paidKrw().get(2024))).isEqualTo("285234");
+    }
+
+    @Test
+    @DisplayName("슬리피지가 있어도 싸진 체결가로 셈한 만큼 팔아 양도세를 다 낸다")
+    void lossFirstWithSlippage() {
+      PortfolioEngine.Result result = engine.run(scenario(PortfolioTaxSale.LOSS_FIRST, "20", "2", "80")
+        .slippageRate(new BigDecimal("0.01")).build());
+
+      List<StrategyTransaction> taxSales = result.transactions().stream()
+        .filter(tx -> tx.getReason() == TradeReason.TAX_SALE).toList();
+      assertThat(taxSales).extracting(StrategyTransaction::getSymbol, tx -> plain(tx.getPrice()))
+        .containsExactly(tuple("BBB", "1.98"), tuple("SIG", "79.2"));
+      BigDecimal proceeds = taxSales.stream().map(StrategyTransaction::getProceeds).reduce(BigDecimal.ZERO, BigDecimal::add);
+      assertThat(result.transactions()).filteredOn(StrategyTransaction::isTaxPayment).singleElement()
+        .satisfies(payment -> assertThat(proceeds.subtract(payment.getTaxPaid()))
+          .isBetween(BigDecimal.ZERO, new BigDecimal("0.01")));
     }
 
     @Test

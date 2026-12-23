@@ -175,7 +175,7 @@ afterEach(() => {
   vi.useRealTimers()
 })
 
-const common = { reinvestDividends: false, tradingFeeRate: 0, dividendTaxRate: 0.15, capitalGainsTax: true, periodEnd: 'HOLD' }
+const common = { reinvestDividends: false, tradingFeeRate: 0.0025, slippageRate: 0.001, dividendTaxRate: 0.15, capitalGainsTax: true, periodEnd: 'HOLD' }
 const detailToggle = () => screen.getByRole('button', { name: /세부 설정/ })
 const reinvestRadio = () => within(screen.getByRole('radiogroup', { name: '배당' })).getByRole('radio', { name: '재투자' })
 const amountInput = () => screen.getByRole('textbox', { name: '금액(원)' })
@@ -1001,15 +1001,15 @@ describe('Backtest 페이지 칸 오류 · 요약', () => {
     renderPage()
     await userEvent.click(screen.getByRole('radio', { name: '주식 수' }))
 
-    expect(await screen.findByText('≈ 27만원(시작일 값 · 기본 환율 기준)')).toBeInTheDocument()
-    expect(summary()).toHaveTextContent('시작일에 1주 매수 ≈ 27만원(시작일 값 · 기본 환율 기준)')
+    expect(await screen.findByText('≈ 27만 946원(시작일 값 · 기본 환율 기준)')).toBeInTheDocument()
+    expect(summary()).toHaveTextContent('시작일에 1주 매수 ≈ 27만 946원(시작일 값 · 기본 환율 기준)')
     await selectMode('적립식')
     await userEvent.click(screen.getByRole('radio', { name: '주식 수' }))
-    expect(await screen.findByText('≈ 27만원(시작일 값 · 기본 환율 기준)')).toBeInTheDocument()
-    expect(summary()).toHaveTextContent('매달 8일 1주 · 12회 ≈ 324만원(시작일 값 · 기본 환율 기준)')
+    expect(await screen.findByText('≈ 27만 946원(시작일 값 · 기본 환율 기준)')).toBeInTheDocument()
+    expect(summary()).toHaveTextContent('매달 8일 1주 · 12회 ≈ 325만 1,352원(시작일 값 · 기본 환율 기준)')
     await selectMode('조건부')
     await userEvent.click(screen.getByRole('radio', { name: '주식 수' }))
-    expect(await screen.findByText('≈ 27만원(시작일 값 · 기본 환율 기준)')).toBeInTheDocument()
+    expect(await screen.findByText('≈ 27만 946원(시작일 값 · 기본 환율 기준)')).toBeInTheDocument()
     expect(summary()).toHaveTextContent('(시작일 값 · 기본 환율 기준)')
   })
 

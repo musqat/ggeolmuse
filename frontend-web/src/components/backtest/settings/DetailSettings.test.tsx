@@ -41,7 +41,7 @@ describe('DetailSettings', () => {
     render(<Harness />)
 
     expect(toggle()).toHaveAttribute('aria-expanded', 'false')
-    expect(toggle()).toHaveTextContent('세부 설정끝까지 보유 · 배당세 15% · 양도세 22% · 배당 현금 · 수수료 0% · 환율 자동')
+    expect(toggle()).toHaveTextContent('세부 설정끝까지 보유 · 배당세 15% · 양도세 22% · 배당 현금 · 수수료 0.25% · 슬리피지 0.1% · 환율 자동')
     await userEvent.click(toggle())
 
     expect(toggle()).toHaveAttribute('aria-expanded', 'true')
@@ -56,9 +56,9 @@ describe('DetailSettings', () => {
     await userEvent.click(within(screen.getByRole('radiogroup', { name: '배당' })).getByRole('radio', { name: '재투자' }))
     await userEvent.click(toggle())
 
-    expect(toggle()).toHaveTextContent('끝까지 보유 · 배당세 끔 · 양도세 22% · 배당 재투자 · 수수료 0% · 환율 자동')
+    expect(toggle()).toHaveTextContent('끝까지 보유 · 배당세 끔 · 양도세 22% · 배당 재투자 · 수수료 0.25% · 슬리피지 0.1% · 환율 자동')
     expect(within(toggle()).getByText('배당세 끔').tagName).toBe('B')
-    expect(within(toggle()).getByText('수수료 0%').tagName).not.toBe('B')
+    expect(within(toggle()).getByText('수수료 0.25%').tagName).not.toBe('B')
   })
 
   it('마지막 거래일에 팔기 · 양도세 끔을 고르면 값이 바뀌고 접힌 줄에서 진하게 보인다', async () => {
@@ -113,14 +113,32 @@ describe('DetailSettings', () => {
     expect(screen.getByText('익절 · 손절이 있는 조건부 매수는 재투자 안 함')).toBeInTheDocument()
   })
 
+  it('슬리피지는 숫자와 점 하나만 받고 설명과 오류를 함께 읽히며, 바꾸면 접힌 줄에서 진하게 보인다', async () => {
+    let options!: BacktestOptionsState
+    const { rerender } = render(<Harness startOpen seen={(o) => (options = o)} />)
+    const slippage = () => screen.getByRole('textbox', { name: '슬리피지(퍼센트)' })
+    const note = '살 때 시장가보다 비싸게, 팔 때 싸게 체결되는 비율'
+    expect(slippage()).toHaveAccessibleDescription(note)
+    await userEvent.clear(slippage())
+    await userEvent.type(slippage(), '2.0.5%')
+
+    expect(options.slippageRate).toBe('2.05')
+    rerender(<Harness startOpen seen={(o) => (options = o)} messages={{ slippage: { kind: 'error', text: '1 이하' } }} />)
+    expect(slippage()).toHaveAttribute('aria-invalid', 'true')
+    expect(slippage()).toHaveAccessibleDescription(`1 이하 ${note}`)
+    await userEvent.click(toggle())
+    expect(toggle()).toHaveTextContent('고칠 칸 있음 · 끝까지 보유')
+    expect(within(toggle()).getByText('슬리피지 2.05%').tagName).toBe('B')
+  })
+
   it('수수료는 숫자와 점 하나만 받고, 오류가 있으면 칸 아래와 접힌 줄에 보인다', async () => {
     let options!: BacktestOptionsState
     const { rerender } = render(<Harness startOpen seen={(o) => (options = o)} />)
     const fee = screen.getByRole('textbox', { name: '수수료(퍼센트)' })
     await userEvent.clear(fee)
-    await userEvent.type(fee, '0.2.5%')
+    await userEvent.type(fee, '0.3.5%')
 
-    expect(options.tradingFeeRate).toBe('0.25')
+    expect(options.tradingFeeRate).toBe('0.35')
     rerender(<Harness startOpen seen={(o) => (options = o)} messages={{ fee: { kind: 'error', text: '100 아래' } }} />)
     expect(screen.getByRole('textbox', { name: '수수료(퍼센트)' })).toHaveAttribute('aria-invalid', 'true')
     expect(screen.getByRole('textbox', { name: '수수료(퍼센트)' })).toHaveAccessibleDescription('100 아래')
@@ -259,7 +277,7 @@ describe('DetailSettings', () => {
     const chip = screen.getByRole('button', { name: '연말 정리' })
     expect(chip).toHaveAttribute('aria-pressed', 'false')
     expect(chip).toHaveAccessibleDescription(
-      '결제가 그해 안에 끝나는 마지막 거래일(T+1, 2024-05-28 전은 T+2, 2017-09-05 전은 T+3)에 250만원 공제를 채우거나 손실로 상계하도록 팔고 같은 값에 다시 삼',
+      '결제가 그해 안에 끝나는 마지막 거래일(T+1, 2024-05-28 전은 T+2, 2017-09-05 전은 T+3)에 250만원 공제를 채우거나 손실로 상계하도록 팔고 그날 종가에 다시 삼',
     )
     await userEvent.click(chip)
 

@@ -3,6 +3,7 @@ package com.muscat.backtest.domain.engine;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.muscat.backtest.common.constants.BacktestConstants.TransactionTrigger;
+import com.muscat.backtest.domain.calculation.TradeCosts;
 import com.muscat.backtest.domain.model.StrategyTransaction;
 import com.muscat.commonlib.dto.OHLCPriceDto;
 import java.math.BigDecimal;
@@ -29,7 +30,7 @@ class HoldingTrailTest {
   // 100달러에 10주(원가 100만원)를 산 뒤 연말 정리 날 종가 150달러
   private static HoldingTrail boughtTenShares() {
     HoldingTrail trail = new HoldingTrail(new TreeSet<>(List.of(HARVEST)), Map.of(HARVEST, candle(HARVEST, "150")),
-      new BigDecimal("0.001"), FX);
+      TradeCosts.of(new BigDecimal("0.001"), null), FX);
     trail.taxTrade(StrategyTransaction.buy(new StrategyTransaction.Order(null, null, BUY, BUY, new BigDecimal("100"),
       new BigDecimal("1000"), null, null), new BigDecimal("10"), BigDecimal.ZERO, null, new BigDecimal("1000")));
     return trail;
@@ -74,7 +75,7 @@ class HoldingTrailTest {
   @Test
   @DisplayName("연말 정리 날이 null 이면 주식 수 그대로이고 연말 정리 거래는 null")
   void offWithoutDates() {
-    HoldingTrail trail = new HoldingTrail(null, Map.of(), null, FX);
+    HoldingTrail trail = new HoldingTrail(null, Map.of(), TradeCosts.NONE, FX);
 
     assertThat(trail.harvestBefore(HARVEST, new BigDecimal("10"), BigDecimal.ZERO)).isEqualByComparingTo("10");
     assertThat(trail.harvestTransactions(endSale())).isNull();

@@ -367,7 +367,7 @@ describe('useAdminMarket 고르기 · 일괄 삭제', () => {
     const { result } = await renderLoaded()
     act(() => result.current.toggleAll(['AAPL', 'MSFT']))
 
-    await act(() => result.current.handleBulkDelete())
+    await act(() => result.current.handleBulkDelete([...result.current.selected]))
 
     expect(api.bulkDeleteAssets).toHaveBeenCalledWith(['AAPL', 'MSFT'])
     expect(alertSpy).toHaveBeenCalledWith('2개 비활성화')
@@ -383,7 +383,7 @@ describe('useAdminMarket 고르기 · 일괄 삭제', () => {
     await act(() => result.current.loadAssets())
     await waitFor(() => expect(result.current.assets).toEqual([asset('MSFT')]))
     expect([...result.current.selected]).toEqual(['MSFT'])
-    await act(() => result.current.handleBulkDelete())
+    await act(() => result.current.handleBulkDelete([...result.current.selected]))
 
     expect(confirmSpy).toHaveBeenCalledWith('1개 종목을 비활성화하시겠습니까?', { danger: true })
     expect(api.bulkDeleteAssets).toHaveBeenCalledWith(['MSFT'])
@@ -392,7 +392,7 @@ describe('useAdminMarket 고르기 · 일괄 삭제', () => {
   it('고른 것이 없으면 묻지도 않는다', async () => {
     const { result } = await renderLoaded()
 
-    await act(() => result.current.handleBulkDelete())
+    await act(() => result.current.handleBulkDelete([]))
 
     expect(confirmSpy).not.toHaveBeenCalled()
     expect(api.bulkDeleteAssets).not.toHaveBeenCalled()
@@ -404,7 +404,7 @@ describe('useAdminMarket 고르기 · 일괄 삭제', () => {
     act(() => result.current.toggleAll(['PFF', 'BRSP']))
     getAll.mockClear()
 
-    await act(() => result.current.handleBulkRestore())
+    await act(() => result.current.handleBulkRestore([...result.current.selected]))
 
     expect(api.bulkRestoreAssets).toHaveBeenCalledWith(['PFF', 'BRSP'])
     expect(alertSpy).toHaveBeenCalledWith('2개 종목을 되살렸습니다.')
@@ -415,10 +415,10 @@ describe('useAdminMarket 고르기 · 일괄 삭제', () => {
   it('일괄 복구는 고른 것이 없거나 확인을 취소하면 부르지 않는다', async () => {
     const { result } = await renderLoaded()
 
-    await act(() => result.current.handleBulkRestore())
+    await act(() => result.current.handleBulkRestore([]))
     confirmSpy.mockResolvedValue(false)
     act(() => result.current.toggleOne('PFF'))
-    await act(() => result.current.handleBulkRestore())
+    await act(() => result.current.handleBulkRestore([...result.current.selected]))
 
     expect(api.bulkRestoreAssets).not.toHaveBeenCalled()
     expect(result.current.selected.size).toBe(1)

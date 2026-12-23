@@ -704,6 +704,25 @@ class DCAStrategyTest {
     }
 
     @Test
+    @DisplayName("슬리피지가 있으면 회차마다 비싸진 체결가로 사고 기간 끝에는 싸진 체결가로 판다")
+    void slippage() {
+      DcaStrategyRequest request = monthly(LocalDate.of(2024, 2, 29), 2).slippageRate(new BigDecimal("0.01"))
+        .periodEnd(PeriodEnd.SELL_AT_END).build();
+      stubMarket(request, List.of(createOHLC(LocalDate.of(2024, 1, 15), new BigDecimal("100.00")),
+          createOHLC(LocalDate.of(2024, 2, 15), new BigDecimal("120.00"))),
+        java.util.Map.of("2024-01-15", new BigDecimal("1300"), "2024-02-15", new BigDecimal("1350")));
+
+      dcaStrategy.execute(request);
+
+      List<StrategyTransaction> transactions = executed();
+      assertThat(transactions).extracting(StrategyTransaction::getPrice).usingElementComparator(BigDecimal::compareTo)
+        .containsExactly(new BigDecimal("101"), new BigDecimal("121.2"), new BigDecimal("118.8"));
+      // 202달러 × 1300, 242.40달러 × 1350
+      assertThat(transactions).extracting(StrategyTransaction::getAmount).usingElementComparator(BigDecimal::compareTo)
+        .containsExactly(new BigDecimal("262600"), new BigDecimal("327240"), BigDecimal.ZERO);
+    }
+
+    @Test
     @DisplayName("양도세를 켜도 판 거래가 없으면 연도 없이 세금 0 이고 세후 평가는 총 자산이다")
     void capitalGainsTaxWithoutSales() {
       DcaStrategyRequest request = monthly(LocalDate.of(2024, 2, 29), 2).capitalGainsTax(true).build();

@@ -183,8 +183,8 @@ public class DCAStrategy implements InvestmentStrategy {
         ? request.getPurchaseFxRate() : Objects.requireNonNull(fxRateMap.get(priceData.date()));
 
       try {
-        // 회당 금액이면 수수료를 차감하고 남은 달러로, 주식 수면 종가 × 주식 수 + 수수료를 원화로
-        BigDecimal price = PriceLookup.effectiveClose(priceData);
+        // 회당 금액이면 수수료를 차감하고 남은 달러로, 주식 수면 매수 체결가 × 주식 수 + 수수료를 원화로
+        BigDecimal price = request.tradeCosts().buyPrice(PriceLookup.effectiveClose(priceData));
         RoundPurchase purchase = sharesPerPurchase != null
           ? RoundPurchase.byShares(sharesPerPurchase, price, purchaseFxRate, request.getTradingFeeRate())
           : RoundPurchase.byAmount(request.getAmountPerPurchase(), price, purchaseFxRate, request.getTradingFeeRate());

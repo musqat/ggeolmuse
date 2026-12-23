@@ -2,6 +2,7 @@ package com.muscat.backtest.domain.engine;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.muscat.backtest.domain.calculation.TradeCosts;
 import com.muscat.backtest.domain.dto.market.DividendDto;
 import com.muscat.backtest.domain.dto.market.DividendHistoryDto;
 import com.muscat.backtest.domain.dto.market.FxRateDto;
@@ -40,7 +41,7 @@ class SimulationDividendsTest {
   }
 
   private static HoldingTrail trail() {
-    return new HoldingTrail(null, Map.of(), null, FX);
+    return new HoldingTrail(null, Map.of(), TradeCosts.NONE, FX);
   }
 
   @Test
