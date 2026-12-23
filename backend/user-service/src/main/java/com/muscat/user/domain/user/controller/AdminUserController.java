@@ -6,6 +6,7 @@ import com.muscat.user.common.validation.ValidNickname;
 import com.muscat.user.common.validation.ValidPassword;
 import com.muscat.user.domain.account.entity.Account;
 import com.muscat.user.domain.account.entity.DividendSettlement;
+import com.muscat.user.domain.account.service.AccountLedgerService;
 import com.muscat.user.domain.account.service.AccountService;
 import com.muscat.user.domain.user.entity.User;
 import com.muscat.user.domain.user.service.UserAdminService;
@@ -57,6 +58,7 @@ public class AdminUserController {
   private final UserAdminService userAdminService;
   private final UserEmailService userEmailService;
   private final AccountService accountService;
+  private final AccountLedgerService accountLedgerService;
 
   // 전체 사용자 목록 조회 (페이징)
   @GetMapping
@@ -145,7 +147,7 @@ public class AdminUserController {
   public ResponseEntity<DividendSettlementPage> getDividendSettlements(
     @RequestParam(defaultValue = "0") @Min(0) int page,
     @RequestParam(defaultValue = "500") @Min(1) @Max(MAX_SETTLEMENT_PAGE_SIZE) int size) {
-    Page<DividendSettlement> settlements = accountService.getDividendSettlements(page, size);
+    Page<DividendSettlement> settlements = accountLedgerService.getDividendSettlements(page, size);
     return ResponseEntity.ok(new DividendSettlementPage(
       settlements.map(DividendSettlementResponse::from).getContent(), settlements.isLast()));
   }

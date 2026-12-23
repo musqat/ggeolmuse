@@ -43,4 +43,4 @@
 - 보유 다시 쌓기 · 분할 · 배당 몫: [HoldingsRebuilder.java](../../backend/trade-service/src/main/java/com/muscat/trade/domain/service/support/HoldingsRebuilder.java) ·
   [StockSplitServiceImpl.java](../../backend/trade-service/src/main/java/com/muscat/trade/domain/service/impl/StockSplitServiceImpl.java) ·
   [DividendEntitlement.java](../../backend/trade-service/src/main/java/com/muscat/trade/domain/service/support/DividendEntitlement.java)
-- 환율 범위: [AccountServiceImpl.java](../../backend/user-service/src/main/java/com/muscat/user/domain/account/service/impl/AccountServiceImpl.java)
+- 환율 범위: [AccountBalanceServiceImpl.java](../../backend/user-service/src/main/java/com/muscat/user/domain/account/service/impl/AccountBalanceServiceImpl.java)
