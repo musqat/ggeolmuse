@@ -1,5 +1,6 @@
 package com.muscat.trade.domain.entity;
 
+import com.muscat.trade.common.constants.TradeScales;
 import com.muscat.trade.domain.service.support.DividendAmounts;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -41,10 +42,10 @@ public class DividendPayout {
   @Column(nullable = false)
   private LocalDate exDate;
 
-  @Column(nullable = false, precision = 19, scale = 6)
+  @Column(nullable = false, precision = 19, scale = TradeScales.QUANTITY)
   private BigDecimal shares;
 
-  @Column(nullable = false, precision = 19, scale = 6)
+  @Column(nullable = false, precision = 19, scale = TradeScales.DIVIDEND_PER_SHARE)
   private BigDecimal dividendPerShare;
 
   @Column(nullable = false, precision = 19, scale = 2)

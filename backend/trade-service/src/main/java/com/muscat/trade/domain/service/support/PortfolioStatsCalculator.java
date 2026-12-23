@@ -3,8 +3,8 @@ package com.muscat.trade.domain.service.support;
 import static java.math.BigDecimal.ZERO;
 
 import com.muscat.commonlib.util.Amounts;
+import com.muscat.trade.common.constants.TradeScales;
 import com.muscat.trade.common.enums.type.PriceType;
-import com.muscat.trade.common.enums.type.TradeStatus;
 import com.muscat.trade.common.enums.type.TradeType;
 import com.muscat.trade.domain.dto.account.ExchangeRecordDto;
 import com.muscat.trade.domain.dto.response.DividendStatsResponse;
@@ -56,7 +56,6 @@ import org.jspecify.annotations.Nullable;
 // 계좌 통계 탭 · 시장 비교 계산(완료 체결은 수익 흐름 계산과 같은 순서 · 실현 손익 식, 원화는 그 날짜 환율)
 public final class PortfolioStatsCalculator {
 
-  private static final int QUANTITY_SCALE = 6;
   private static final int TOP_SYMBOLS = 5;
 
   // 매도 하나의 실현 손익과 줄어든 투자금액(USD, 반올림 전)
@@ -94,8 +93,7 @@ public final class PortfolioStatsCalculator {
   }
 
   // until 이하 거래일의 완료 체결과 until 이하 배당락일의 배당 몫
-  public static Replay replay(List<Trade> trades, List<DividendPayout> payouts, LocalDate until,
-                              int pricePrecision) {
+  public static Replay replay(List<Trade> trades, List<DividendPayout> payouts, LocalDate until) {
     Map<String, Holdings> positions = new HashMap<>();
     Map<String, BigDecimal> realized = new HashMap<>();
     Map<String, BigDecimal> fees = new HashMap<>();
@@ -104,7 +102,7 @@ public final class PortfolioStatsCalculator {
     for (Trade trade : completedUntil(trades, until)) {
       String symbol = trade.getSymbol();
       BigDecimal investedBefore = invested(positions.get(symbol));
-      BigDecimal gain = ProfitFlowCalculator.apply(positions, trade, pricePrecision);
+      BigDecimal gain = ProfitFlowCalculator.apply(positions, trade);
       fees.merge(symbol, trade.getFee(), BigDecimal::add);
       if (trade.getTradeType() == TradeType.SELL) {
         realized.merge(symbol, gain, BigDecimal::add);
@@ -130,7 +128,7 @@ public final class PortfolioStatsCalculator {
   // until 이하 거래일의 완료 체결(수익 흐름 계산과 같은 순서)
   private static List<Trade> completedUntil(List<Trade> trades, LocalDate until) {
     return trades.stream()
-      .filter(trade -> trade.getStatus() == TradeStatus.COMPLETED && !trade.getTradeDate().isAfter(until))
+      .filter(trade -> trade.countsInHoldings() && !trade.getTradeDate().isAfter(until))
       .sorted(TradeOrder.LEDGER)
       .toList();
   }
@@ -361,15 +359,14 @@ public final class PortfolioStatsCalculator {
   }
 
   // 거래 패턴(accounts 는 계좌마다 모든 상태 체결, start 가 null 이면 전체 기간)
-  public static TradingHabitsResponse habits(List<List<Trade>> accounts, @Nullable LocalDate start, LocalDate today,
-                                             int pricePrecision) {
+  public static TradingHabitsResponse habits(List<List<Trade>> accounts, @Nullable LocalDate start, LocalDate today) {
     List<Trade> traded = new ArrayList<>();
     List<SellResult> sells = new ArrayList<>();
     HeldDays held = HeldDays.NONE;
     for (List<Trade> trades : accounts) {
       List<Trade> completed = completedUntil(trades, today);
       completed.stream().filter(trade -> inPeriod(trade, start)).forEach(traded::add);
-      replay(trades, List.of(), today, pricePrecision).sells().stream()
+      replay(trades, List.of(), today).sells().stream()
         .filter(sell -> inPeriod(sell.trade(), start))
         .forEach(sells::add);
       held = held.plus(heldDays(completed, start));
@@ -496,11 +493,10 @@ public final class PortfolioStatsCalculator {
 
   // 시장 비교(계좌마다 셈한 SPY 수익을 날짜마다 더해 기간 첫 날부터, 종가 · 환율이 빠진 날짜가 있으면 빈 값)
   public static MarketComparisonResponse market(List<AccountFlow> accounts,
-                                                NavigableMap<LocalDate, BigDecimal> closes, Map<LocalDate, BigDecimal> fxRates, @Nullable LocalDate start,
-                                                int pricePrecision) {
+                                                NavigableMap<LocalDate, BigDecimal> closes, Map<LocalDate, BigDecimal> fxRates, @Nullable LocalDate start) {
     List<List<ProfitPoint>> series = new ArrayList<>();
     for (AccountFlow account : accounts) {
-      List<ProfitPoint> points = marketPoints(account, closes, fxRates, pricePrecision);
+      List<ProfitPoint> points = marketPoints(account, closes, fxRates);
       if (points == null) {
         return MarketComparisonResponse.empty();
       }
@@ -516,9 +512,9 @@ public final class PortfolioStatsCalculator {
 
   // 계좌 하나의 점 날짜마다 SPY 원화 수익(매수는 체결 금액 + 수수료만큼 사고 매도는 줄어든 투자금액 비율만큼 팜, 종가 · 환율이 빠지면 null)
   private static @Nullable List<ProfitPoint> marketPoints(AccountFlow account, NavigableMap<LocalDate, BigDecimal> closes,
-                                                Map<LocalDate, BigDecimal> fxRates, int pricePrecision) {
+                                                Map<LocalDate, BigDecimal> fxRates) {
     List<Trade> completed = account.trades().stream()
-      .filter(trade -> trade.getStatus() == TradeStatus.COMPLETED)
+      .filter(Trade::countsInHoldings)
       .sorted(TradeOrder.LEDGER)
       .toList();
     Map<String, Holdings> positions = new HashMap<>();
@@ -537,7 +533,7 @@ public final class PortfolioStatsCalculator {
         }
         BigDecimal investedBefore = sum(positions.values().stream().map(Holdings::getTotalInvestedAmount));
         BigDecimal symbolBefore = invested(positions.get(trade.getSymbol()));
-        ProfitFlowCalculator.apply(positions, trade, pricePrecision);
+        ProfitFlowCalculator.apply(positions, trade);
         if (trade.getTradeType() == TradeType.BUY) {
           BigDecimal amount = trade.getQuantity().multiply(trade.getPrice()).add(trade.getFee());
           shares = shares.add(amount.divide(close, MathContext.DECIMAL128));
@@ -586,7 +582,7 @@ public final class PortfolioStatsCalculator {
   }
 
   private static BigDecimal quantity(BigDecimal quantity) {
-    return quantity.setScale(QUANTITY_SCALE, RoundingMode.HALF_UP);
+    return quantity.setScale(TradeScales.QUANTITY, RoundingMode.HALF_UP);
   }
 
 

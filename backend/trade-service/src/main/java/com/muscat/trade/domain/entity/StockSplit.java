@@ -1,5 +1,6 @@
 package com.muscat.trade.domain.entity;
 
+import com.muscat.trade.common.constants.TradeScales;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
@@ -33,7 +34,7 @@ public class StockSplit {
   private LocalDate splitDate;
 
   // 분할 전 1주가 분할 뒤 몇 주인지
-  @Column(nullable = false, precision = 19, scale = 8)
+  @Column(nullable = false, precision = 19, scale = TradeScales.SPLIT_RATIO)
   private BigDecimal ratio;
 
   // 분할로 수량 · 체결가를 맞춘 체결 수

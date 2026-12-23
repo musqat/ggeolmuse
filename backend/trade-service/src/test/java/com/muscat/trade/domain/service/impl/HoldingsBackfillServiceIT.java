@@ -6,7 +6,6 @@ import com.muscat.jpatest.TradeJpaTestConfig;
 import com.muscat.trade.common.enums.type.TradeStatus;
 import com.muscat.trade.common.enums.type.TradeType;
 import com.muscat.trade.common.logging.TradeLogger;
-import com.muscat.trade.config.TradeProperties;
 import com.muscat.trade.domain.entity.Holdings;
 import com.muscat.trade.domain.entity.Trade;
 import com.muscat.trade.domain.repository.HoldingsRepository;
@@ -60,11 +59,6 @@ class HoldingsBackfillServiceIT {
 
   @TestConfiguration
   static class Beans {
-    @Bean
-    TradeProperties tradeProperties() {
-      return new TradeProperties();
-    }
-
     @Bean
     MeterRegistry meterRegistry() {
       return new SimpleMeterRegistry();

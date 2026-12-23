@@ -1,6 +1,5 @@
 package com.muscat.trade.domain.service.support;
 
-import com.muscat.trade.common.enums.type.TradeStatus;
 import com.muscat.trade.common.enums.type.TradeType;
 import com.muscat.trade.domain.dto.market.DividendDto;
 import com.muscat.trade.domain.entity.Trade;
@@ -62,7 +61,7 @@ public final class DividendEntitlement {
   }
 
   private static boolean counts(Trade trade, LocalDate exDate) {
-    return trade.getStatus() == TradeStatus.COMPLETED && trade.getTradeDate().isBefore(exDate);
+    return trade.countsInHoldings() && trade.getTradeDate().isBefore(exDate);
   }
 
   // 배당락일마다 그 전날 보유로 센 몫(보유가 0 이면 0 몫)

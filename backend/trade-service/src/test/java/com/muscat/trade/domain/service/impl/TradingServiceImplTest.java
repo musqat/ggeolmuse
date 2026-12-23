@@ -22,7 +22,6 @@ import com.muscat.trade.common.exception.NotEnoughHoldingsException;
 import com.muscat.trade.common.exception.TradeException;
 import com.muscat.trade.common.logging.TradeLogger;
 import com.muscat.trade.common.metrics.TradeMetrics;
-import com.muscat.trade.config.TradeProperties;
 import com.muscat.trade.domain.dto.OrderCommand;
 import com.muscat.trade.domain.dto.account.AccountBalanceDto;
 import com.muscat.trade.domain.dto.market.TradeQuote;
@@ -80,8 +79,6 @@ class TradingServiceImplTest {
   @Mock
   private TradeLogger tradeLogger;
   @Mock
-  private TradeProperties tradeProperties;
-  @Mock
   private TradeAccountSupport tradeAccountSupport;
   @Mock
   private ApplicationEventPublisher eventPublisher;
@@ -107,7 +104,6 @@ class TradingServiceImplTest {
   private static final LocalDate TEST_TRADE_DATE = LocalDate.of(2024, 1, 15);
 
   private AccountBalanceDto testAccountBalance;
-  private TradeProperties.Calculation calculationProps;
 
   @BeforeEach
   void setUp() {
@@ -116,15 +112,8 @@ class TradingServiceImplTest {
       .commissionRate(new BigDecimal("0.001"))
       .build();
 
-    calculationProps = new TradeProperties.Calculation();
-    calculationProps.setPricePrecision(2);
-
     // 거래일 확정은 받은 날짜 그대로(거래일 테스트는 따로 정함)
     lenient().when(marketDataService.quoteOn(any(), any())).thenAnswer(invocation -> new TradeQuote(invocation.getArgument(0), invocation.getArgument(1), null));
-  }
-
-  private void stubTradePropertiesForHoldingsUpdate() {
-    given(tradeProperties.getCalculation()).willReturn(calculationProps);
   }
 
   @Nested
@@ -164,7 +153,6 @@ class TradingServiceImplTest {
     @DisplayName("매수는 계좌 슬리피지율만큼 비싸게 체결된다")
     void buyStock_WithSlippage_RaisesTradePrice() {
       // given
-      stubTradePropertiesForHoldingsUpdate();
       testAccountBalance = AccountBalanceDto.builder()
         .balanceUsd(new BigDecimal("10000.00"))
         .commissionRate(new BigDecimal("0.001"))
@@ -315,7 +303,6 @@ class TradingServiceImplTest {
     @Test
     @DisplayName("락을 잡은 뒤 다른 매도가 보유를 가져갔으면 거래 처리 오류가 아니라 보유 부족으로 끝난다")
     void sellStock_HoldingsTakenUnderLock_InsufficientHoldings() {
-      stubTradePropertiesForHoldingsUpdate();
       Holdings beforeLock = Holdings.builder().id(1L).userId(TEST_USER_ID).accountId(TEST_ACCOUNT_ID)
         .symbol(TEST_SYMBOL).totalQuantity(new BigDecimal("20")).avgPurchasePrice(new BigDecimal("140.00"))
         .totalInvestedAmount(new BigDecimal("2800.00")).build();
@@ -375,7 +362,6 @@ class TradingServiceImplTest {
     @DisplayName("정상적으로 주식이 매도된다 (부분 매도)")
     void sellStock_PartialSell_Success() {
       // given
-      stubTradePropertiesForHoldingsUpdate();
       BigDecimal existingQuantity = new BigDecimal("20");
       BigDecimal avgPrice = new BigDecimal("140.00");
       BigDecimal totalInvestedAmount = existingQuantity.multiply(avgPrice);
@@ -447,7 +433,6 @@ class TradingServiceImplTest {
     @DisplayName("매도는 계좌 슬리피지율만큼 싸게 체결된다")
     void sellStock_WithSlippage_LowersTradePrice() {
       // given
-      stubTradePropertiesForHoldingsUpdate();
       BigDecimal existingQuantity = new BigDecimal("20");
       BigDecimal avgPrice = new BigDecimal("140.00");
       Holdings existingHoldings = Holdings.builder()
@@ -497,7 +482,6 @@ class TradingServiceImplTest {
     @DisplayName("전량 매도 시 Holdings가 삭제된다")
     void sellStock_FullSell_DeletesHoldings() {
       // given
-      stubTradePropertiesForHoldingsUpdate();
       BigDecimal existingQuantity = TEST_QUANTITY;
       BigDecimal avgPrice = new BigDecimal("140.00");
 
@@ -726,7 +710,6 @@ class TradingServiceImplTest {
       given(tradeAccountSupport.getAccountBalance(TEST_ACCOUNT_ID, TEST_USER_ID))
         .willReturn(balance("90.00", "0.001"));
       given(marketDataService.tradePrice(new TradeQuote(TEST_SYMBOL, TEST_TRADE_DATE, null), PriceType.CLOSE, null)).willReturn(new BigDecimal("8.97"));
-      given(tradeProperties.getCalculation()).willReturn(calculationProps);
       stubFeeRate("0.0025");
 
       // when
@@ -889,7 +872,6 @@ class TradingServiceImplTest {
       given(tradeAccountSupport.getAccountBalance(TEST_ACCOUNT_ID, TEST_USER_ID))
         .willReturn(balance("0.00", "0.001"));
       given(marketDataService.tradePrice(new TradeQuote(TEST_SYMBOL, TEST_TRADE_DATE, null), PriceType.CLOSE, null)).willReturn(new BigDecimal("100.00"));
-      given(tradeProperties.getCalculation()).willReturn(calculationProps);
       stubFeeRate("0.0025");
 
       // when

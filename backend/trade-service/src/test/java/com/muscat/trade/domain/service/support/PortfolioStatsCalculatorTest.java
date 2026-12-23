@@ -136,7 +136,7 @@ class PortfolioStatsCalculatorTest {
         buy("MSFT", "2", "50.00", "0.00", D2));
 
       Replay replay = PortfolioStatsCalculator.replay(trades,
-        List.of(payout("AAPL", D2, "3.00"), payout("MSFT", D3, "0.50"), payout("AAPL", D4, "9.00")), D3, 2);
+        List.of(payout("AAPL", D2, "3.00"), payout("MSFT", D3, "0.50"), payout("AAPL", D4, "9.00")), D3);
 
       assertThat(replay.sells()).extracting(SellResult::trade).containsExactly(aaplSell, msftSell);
       assertThat(replay.sells().get(0).realizedUsd()).isEqualByComparingTo("100");
@@ -391,10 +391,10 @@ class PortfolioStatsCalculatorTest {
       Map<LocalDate, BigDecimal> rates = Map.of(D1, new BigDecimal("1300"), D2, new BigDecimal("1310"),
         D3, new BigDecimal("1320"), D4, new BigDecimal("1320"));
       List<DailyProfit> flow = ProfitFlowCalculator.calculate(trades, payouts, closes, rates,
-        List.of(D1, D2, D3, D4), 2);
+        List.of(D1, D2, D3, D4));
 
       SymbolContributionResponse response = PortfolioStatsCalculator.symbolContributions(
-        PortfolioStatsCalculator.replay(trades, payouts, D4, 2).symbols(), Map.of(), closes, rates, D4, null);
+        PortfolioStatsCalculator.replay(trades, payouts, D4).symbols(), Map.of(), closes, rates, D4, null);
 
       assertThat(response.totalKrw()).isEqualByComparingTo(flow.getLast().profitKrw());
       assertThat(response.symbols()).extracting(SymbolContribution::totalKrw)
@@ -693,7 +693,7 @@ class PortfolioStatsCalculatorTest {
     private static final LocalDate START = BEFORE.plusDays(1);
 
     private TradingHabitsResponse habits(List<Trade> trades) {
-      return PortfolioStatsCalculator.habits(List.of(trades), START, TODAY, 2);
+      return PortfolioStatsCalculator.habits(List.of(trades), START, TODAY);
     }
 
     private Trade otherAccount(TradeType type, String symbol, String quantity, String price, LocalDate tradeDate) {
@@ -771,7 +771,7 @@ class PortfolioStatsCalculatorTest {
         otherAccount(TradeType.BUY, "MSFT", "2", "50.00", LocalDate.of(2024, 10, 14)),
         otherAccount(TradeType.SELL, "MSFT", "2", "50.00", LocalDate.of(2024, 10, 21)));
 
-      TradingHabitsResponse response = PortfolioStatsCalculator.habits(List.of(account, other), START, TODAY, 2);
+      TradingHabitsResponse response = PortfolioStatsCalculator.habits(List.of(account, other), START, TODAY);
 
       assertThat(response.averageHoldingDays()).isEqualByComparingTo("25.3").hasScaleOf(1);
     }
@@ -854,7 +854,7 @@ class PortfolioStatsCalculatorTest {
         Stream.of(PriceType.OPEN, PriceType.HIGH, PriceType.LOW, PriceType.MANUAL)
           .map(priceType -> new PriceTypeTrades(priceType, 0)).toList(), 0);
 
-      assertThat(PortfolioStatsCalculator.habits(List.of(), START, TODAY, 2)).isEqualTo(empty);
+      assertThat(PortfolioStatsCalculator.habits(List.of(), START, TODAY)).isEqualTo(empty);
       assertThat(habits(List.of(
         buy("AAPL", "1", "100.00", "0.00", D1),
         sell("AAPL", "1", "110.00", "0.00", BEFORE)))).isEqualTo(empty);
@@ -875,7 +875,7 @@ class PortfolioStatsCalculatorTest {
 
     private static MarketComparisonResponse market(List<AccountFlow> accounts,
                                                    NavigableMap<LocalDate, BigDecimal> closes, Map<LocalDate, BigDecimal> rates, LocalDate start) {
-      return PortfolioStatsCalculator.market(accounts, closes, rates, start, 2);
+      return PortfolioStatsCalculator.market(accounts, closes, rates, start);
     }
 
     private static void assertPoints(MarketComparisonResponse response, Object... dateAndProfit) {
@@ -916,7 +916,7 @@ class PortfolioStatsCalculatorTest {
         sell("SPY", "1", "520.00", "0.00", D3));
       NavigableMap<LocalDate, BigDecimal> spy = closes(D1, "500.00", D2, "510.00", D3, "520.00", D4, "515.00");
       List<DailyProfit> flow = ProfitFlowCalculator.calculate(trades, List.of(), Map.of("SPY", spy), rates,
-        List.of(D1, D2, D3, D4), 2);
+        List.of(D1, D2, D3, D4));
 
       MarketComparisonResponse response = market(List.of(new AccountFlow(trades, flowPoints(D1, D2, D3, D4))), spy,
         rates, null);

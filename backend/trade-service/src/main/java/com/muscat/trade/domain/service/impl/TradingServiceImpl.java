@@ -12,7 +12,6 @@ import com.muscat.trade.common.exception.TradeException;
 import com.muscat.trade.common.logging.TradeLogger;
 import com.muscat.trade.common.metrics.TradeMetrics;
 import com.muscat.trade.common.util.SlippagePricing;
-import com.muscat.trade.config.TradeProperties;
 import com.muscat.trade.domain.dto.OrderCommand;
 import com.muscat.trade.domain.dto.account.AccountBalanceDto;
 import com.muscat.trade.domain.dto.market.TradeQuote;
@@ -58,7 +57,6 @@ public class TradingServiceImpl implements TradingService {
   private final HoldingsRepository holdingsRepository;
   private final MarketDataService marketDataService;
   private final TradeLogger tradeLogger;
-  private final TradeProperties tradeProperties;
   private final TradeAccountSupport tradeAccountSupport;
   private final ApplicationEventPublisher eventPublisher;
   private final TransactionTemplate transactionTemplate;
@@ -278,8 +276,7 @@ public class TradingServiceImpl implements TradingService {
       return marketPrice;
     }
 
-    BigDecimal adjusted = SlippagePricing.apply(marketPrice, rate, tradeType,
-      tradeProperties.getCalculation().getPricePrecision());
+    BigDecimal adjusted = SlippagePricing.apply(marketPrice, rate, tradeType);
     log.debug("슬리피지 반영: 종목={}, 구분={}, 시장가={}, 율={}, 체결가={}",
       symbol, tradeType, marketPrice, rate, adjusted);
     return adjusted;
@@ -362,7 +359,7 @@ public class TradingServiceImpl implements TradingService {
       log.info("거래 DB 트랜잭션 완료: tradeId={}", result.getId());
       // 커넥션을 돌려준 뒤 알림(발행 · 발행 시각 저장이 주문 커넥션을 쥐지 않게)
       eventPublisher.publishEvent(new TradeSavedEvent(result));
-      if (result.getStatus() == TradeStatus.COMPLETED) {
+      if (result.countsInHoldings()) {
         tradeMetrics.recordCompleted(result.getTradeType(), result.getTotalAmount());
       }
 
@@ -397,22 +394,8 @@ public class TradingServiceImpl implements TradingService {
       }
     }
 
-    Trade trade = Trade.builder()
-      .userId(userId)
-      .accountId(accountId)
-      .symbol(symbol)
-      .tradeType(tradeType)
-      .quantity(order.quantity())
-      .price(prepared.tradePrice())
-      .priceType(order.priceType())
-      .totalAmount(prepared.amounts().total())
-      .fee(prepared.amounts().fee())
-      .tradeDate(tradeDate)
-      .executedAt(LocalDateTime.now(clock))
-      .status(tradeType == TradeType.BUY ? TradeStatus.PENDING : TradeStatus.COMPLETED)
-      .build();
-
-    Trade savedTrade = tradeRepository.save(trade);
+    Trade savedTrade = tradeRepository.save(Trade.place(order, tradeDate, prepared.tradePrice(),
+      prepared.amounts().fee(), prepared.amounts().total(), LocalDateTime.now(clock)));
     if (tradeType == TradeType.SELL) {
       applySellToHoldings(savedTrade);
     }
@@ -437,8 +420,7 @@ public class TradingServiceImpl implements TradingService {
     BigDecimal oldQuantity = existing.map(Holdings::getTotalQuantity).orElse(BigDecimal.ZERO);
     BigDecimal oldAvgPrice = existing.map(Holdings::getAvgPurchasePrice).orElse(BigDecimal.ZERO);
 
-    HoldingsCalculator.Applied applied = HoldingsCalculator.apply(existing.orElse(null), trade,
-      tradeProperties.getCalculation().getPricePrecision());
+    HoldingsCalculator.Applied applied = HoldingsCalculator.apply(existing.orElse(null), trade);
     if (applied.uncovered()) {
       log.error("매도 수량이 보유보다 많음: userId={}, symbol={}", trade.getUserId(), trade.getSymbol());
       throw new TradeException(TradeResponse.INSUFFICIENT_HOLDINGS);

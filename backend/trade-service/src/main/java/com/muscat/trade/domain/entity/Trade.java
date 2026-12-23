@@ -1,8 +1,10 @@
 package com.muscat.trade.domain.entity;
 
+import com.muscat.trade.common.constants.TradeScales;
 import com.muscat.trade.common.enums.type.PriceType;
 import com.muscat.trade.common.enums.type.TradeStatus;
 import com.muscat.trade.common.enums.type.TradeType;
+import com.muscat.trade.domain.dto.OrderCommand;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -29,9 +31,15 @@ import org.hibernate.annotations.CreationTimestamp;
 @Builder
 public class Trade {
 
-  // price · split_ratio 컬럼의 소수 자리
-  private static final int PRICE_SCALE = 6;
-  private static final int RATIO_SCALE = 8;
+  // 정산됨 이벤트를 받은 결과(대기 매수 완료 · 이미 반영한 매도의 확인 · 해당 없음)
+  public enum Settlement {
+    BUY_COMPLETED, SELL_ACKNOWLEDGED, IGNORED
+  }
+
+  // 취소 결과(보유에 들어가기 전 · 보유에 들어간 뒤 · 이미 취소됨)
+  public enum Cancellation {
+    WAS_PENDING, WAS_COUNTED, ALREADY_CANCELLED
+  }
 
   @Id
   @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -50,10 +58,10 @@ public class Trade {
   @Column(nullable = false)
   private TradeType tradeType; // BUY, SELL
 
-  @Column(nullable = false, precision = 15, scale = 6)
+  @Column(nullable = false, precision = 15, scale = TradeScales.QUANTITY)
   private BigDecimal quantity; // 거래 수량
 
-  @Column(nullable = false, precision = 19, scale = 6)
+  @Column(nullable = false, precision = 19, scale = TradeScales.PRICE)
   private BigDecimal price; // 체결가 (USD)
 
   @Enumerated(EnumType.STRING)
@@ -91,36 +99,71 @@ public class Trade {
 
   private LocalDateTime cancelledAt; // 취소 시각
 
-  @Column(precision = 19, scale = 8)
+  @Column(precision = 19, scale = TradeScales.SPLIT_RATIO)
   private BigDecimal splitRatio; // 분할로 맞춘 비율 누적(분할 뒤 주식 수 ÷ 처음 주식 수)
 
-  @Column(precision = 15, scale = 6)
+  @Column(precision = 15, scale = TradeScales.QUANTITY)
   private BigDecimal preSplitQuantity; // 분할로 맞추기 전 처음 수량
 
-  @Column(precision = 19, scale = 6)
+  @Column(precision = 19, scale = TradeScales.PRICE)
   private BigDecimal preSplitPrice; // 분할로 맞추기 전 처음 체결가
 
   private LocalDateTime splitAppliedAt; // 마지막으로 분할을 반영한 시각
 
-  // 잔액 정산이 끝난 대기 체결만 완료
-  public void complete() {
-    if (this.status == TradeStatus.PENDING) {
-      this.status = TradeStatus.COMPLETED;
-    }
+  // 새 체결(매수는 정산을 기다리는 대기, 매도는 바로 완료)
+  public static Trade place(OrderCommand order, LocalDate tradeDate, BigDecimal price, BigDecimal fee,
+                            BigDecimal totalAmount, LocalDateTime at) {
+    return Trade.builder()
+      .userId(order.userId())
+      .accountId(order.accountId())
+      .symbol(order.symbol())
+      .tradeType(order.tradeType())
+      .quantity(order.quantity())
+      .price(price)
+      .priceType(order.priceType())
+      .totalAmount(totalAmount)
+      .fee(fee)
+      .tradeDate(tradeDate)
+      .executedAt(at)
+      .status(order.tradeType() == TradeType.BUY ? TradeStatus.PENDING : TradeStatus.COMPLETED)
+      .build();
   }
 
-  // 처음 받은 정산 확인 시각만 남김
-  public void markSettled(LocalDateTime at) {
+  // 보유 · 수익 계산에 들어가는 체결인지(완료된 것만)
+  public boolean countsInHoldings() {
+    return this.status == TradeStatus.COMPLETED;
+  }
+
+  // 정산됨 반영(대기 매수는 완료, 완료된 매도는 처음 받은 정산 시각만 남김)
+  public Settlement settle(LocalDateTime at) {
+    if (this.status == TradeStatus.PENDING) {
+      this.status = TradeStatus.COMPLETED;
+      markSettled(at);
+      return Settlement.BUY_COMPLETED;
+    }
+    if (this.tradeType == TradeType.SELL && this.status == TradeStatus.COMPLETED) {
+      markSettled(at);
+      return Settlement.SELL_ACKNOWLEDGED;
+    }
+    return Settlement.IGNORED;
+  }
+
+  private void markSettled(LocalDateTime at) {
     if (this.settledAt == null) {
       this.settledAt = at;
     }
   }
 
-  // 잔액 반영 실패로 취소
-  public void cancel(String reason, LocalDateTime at) {
+  // 잔액 반영 실패로 취소(이미 취소됐으면 처음 사유 · 시각 그대로)
+  public Cancellation cancel(String reason, LocalDateTime at) {
+    if (this.status == TradeStatus.CANCELLED) {
+      return Cancellation.ALREADY_CANCELLED;
+    }
+    Cancellation result = countsInHoldings() ? Cancellation.WAS_COUNTED : Cancellation.WAS_PENDING;
     this.status = TradeStatus.CANCELLED;
     this.cancelReason = reason;
     this.cancelledAt = at;
+    return result;
   }
 
   // 수량을 분할 뒤 수량으로, 체결가를 분할 비율로 나눈 값으로 바꿈(처음 수량 · 체결가는 첫 분할 때 한 번, 총액 · 수수료는 그대로)
@@ -131,8 +174,8 @@ public class Trade {
     }
     this.quantity = splitQuantity;
     this.splitAppliedAt = at;
-    this.price = this.price.divide(ratio, PRICE_SCALE, RoundingMode.HALF_UP);
+    this.price = this.price.divide(ratio, TradeScales.PRICE, RoundingMode.HALF_UP);
     this.splitRatio = (this.splitRatio == null ? BigDecimal.ONE : this.splitRatio).multiply(ratio)
-      .setScale(RATIO_SCALE, RoundingMode.HALF_UP);
+      .setScale(TradeScales.SPLIT_RATIO, RoundingMode.HALF_UP);
   }
 }

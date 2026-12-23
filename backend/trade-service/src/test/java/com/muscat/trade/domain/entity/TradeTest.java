@@ -2,16 +2,22 @@ package com.muscat.trade.domain.entity;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.muscat.trade.common.enums.type.PriceType;
 import com.muscat.trade.common.enums.type.TradeStatus;
 import com.muscat.trade.common.enums.type.TradeType;
+import com.muscat.trade.domain.dto.OrderCommand;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 @DisplayName("Trade Entity 테스트")
 class TradeTest {
+
+  private static final LocalDateTime AT = LocalDateTime.of(2026, 10, 19, 9, 0);
 
   @Test
   @DisplayName("Builder로 Trade 객체 생성")
@@ -156,23 +162,68 @@ class TradeTest {
   }
 
   @Test
-  @DisplayName("대기 체결을 완료하면 COMPLETED 가 된다")
-  void complete_Pending_BecomesCompleted() {
-    Trade trade = Trade.builder().status(TradeStatus.PENDING).build();
+  @DisplayName("다시 취소하면 처음 사유와 시각을 그대로 둔다")
+  void cancel_Twice_KeepsFirst() {
+    Trade trade = Trade.builder().build();
+    trade.cancel("INSUFFICIENT_USD_BALANCE", AT);
 
-    trade.complete();
-
-    assertThat(trade.getStatus()).isEqualTo(TradeStatus.COMPLETED);
+    assertThat(trade.cancel("ACCOUNT_NOT_FOUND", AT.plusHours(1))).isEqualTo(Trade.Cancellation.ALREADY_CANCELLED);
+    assertThat(trade.getCancelReason()).isEqualTo("INSUFFICIENT_USD_BALANCE");
+    assertThat(trade.getCancelledAt()).isEqualTo(AT);
   }
 
   @Test
-  @DisplayName("취소된 체결은 완료로 바꾸지 않는다")
-  void complete_Cancelled_Unchanged() {
-    Trade trade = Trade.builder().build();
-    trade.cancel("INSUFFICIENT_USD_BALANCE", LocalDateTime.of(2026, 10, 19, 9, 0));
+  @DisplayName("취소 결과는 보유에 들어갔던 체결인지로 갈린다")
+  void cancel_TellsWhetherCounted() {
+    assertThat(Trade.builder().status(TradeStatus.PENDING).build().cancel("X", AT))
+      .isEqualTo(Trade.Cancellation.WAS_PENDING);
+    assertThat(Trade.builder().status(TradeStatus.COMPLETED).build().cancel("X", AT))
+      .isEqualTo(Trade.Cancellation.WAS_COUNTED);
+  }
 
-    trade.complete();
+  @ParameterizedTest(name = "{0} · {1} → {2}")
+  @DisplayName("정산됨은 대기 매수를 완료하고, 완료된 매도는 확인 시각만 남기고, 나머지는 바꾸지 않는다")
+  @CsvSource({
+    "BUY, PENDING, BUY_COMPLETED, COMPLETED, true",
+    "SELL, COMPLETED, SELL_ACKNOWLEDGED, COMPLETED, true",
+    "BUY, COMPLETED, IGNORED, COMPLETED, false",
+    "BUY, CANCELLED, IGNORED, CANCELLED, false",
+    "SELL, CANCELLED, IGNORED, CANCELLED, false"})
+  void settle_ByTypeAndStatus(TradeType type, TradeStatus before, Trade.Settlement expected, TradeStatus after,
+                              boolean stamped) {
+    Trade trade = Trade.builder().tradeType(type).status(before).build();
 
-    assertThat(trade.getStatus()).isEqualTo(TradeStatus.CANCELLED);
+    assertThat(trade.settle(AT)).isEqualTo(expected);
+    assertThat(trade.getStatus()).isEqualTo(after);
+    assertThat(trade.getSettledAt()).isEqualTo(stamped ? AT : null);
+  }
+
+  @Test
+  @DisplayName("매도의 정산됨이 다시 와도 처음 받은 시각을 그대로 둔다")
+  void settle_SellTwice_KeepsFirstTime() {
+    Trade trade = Trade.builder().tradeType(TradeType.SELL).build();
+    trade.settle(AT);
+    trade.settle(AT.plusHours(1));
+
+    assertThat(trade.getSettledAt()).isEqualTo(AT);
+  }
+
+  @ParameterizedTest(name = "{0} → {1}")
+  @DisplayName("새 매수는 대기, 새 매도는 완료로 시작하고 완료만 보유에 들어간다")
+  @CsvSource({"BUY, PENDING, false", "SELL, COMPLETED, true"})
+  void place_StartsByType(TradeType type, TradeStatus status, boolean counted) {
+    OrderCommand order = new OrderCommand("user-1", 20L, "AAPL", new BigDecimal("3"), LocalDate.of(2026, 10, 18),
+      PriceType.CLOSE, null, type, null);
+
+    Trade trade = Trade.place(order, LocalDate.of(2026, 10, 16), new BigDecimal("150.15"), new BigDecimal("1.13"),
+      new BigDecimal("451.58"), AT);
+
+    assertThat(trade.getStatus()).isEqualTo(status);
+    assertThat(trade.countsInHoldings()).isEqualTo(counted);
+    assertThat(trade).extracting(Trade::getUserId, Trade::getAccountId, Trade::getSymbol, Trade::getTradeType,
+        Trade::getPriceType, Trade::getTradeDate, Trade::getExecutedAt)
+      .containsExactly("user-1", 20L, "AAPL", type, PriceType.CLOSE, LocalDate.of(2026, 10, 16), AT);
+    assertThat(trade).extracting(Trade::getQuantity, Trade::getPrice, Trade::getFee, Trade::getTotalAmount)
+      .containsExactly(new BigDecimal("3"), new BigDecimal("150.15"), new BigDecimal("1.13"), new BigDecimal("451.58"));
   }
 }

@@ -10,11 +10,10 @@ import org.junit.jupiter.api.Test;
 class TradePropertiesTest {
 
   @Test
-  @DisplayName("기본값: 기본 수수료율 0.25%, 금액 소수 둘째 자리")
+  @DisplayName("기본 수수료율은 0.25%")
   void defaultValues_AreCorrect() {
     TradeProperties properties = new TradeProperties();
 
     assertThat(properties.getFee().getDefaultRate()).isEqualByComparingTo(new BigDecimal("0.0025"));
-    assertThat(properties.getCalculation().getPricePrecision()).isEqualTo(2);
   }
 }

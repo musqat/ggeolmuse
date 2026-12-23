@@ -1,5 +1,6 @@
 package com.muscat.trade.domain.entity;
 
+import com.muscat.trade.common.constants.TradeScales;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
@@ -9,6 +10,7 @@ import jakarta.persistence.Table;
 import jakarta.persistence.UniqueConstraint;
 import jakarta.persistence.Version;
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.LocalDateTime;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -42,11 +44,11 @@ public class Holdings {
   // 보유량 칸(15, 6)에 들어가는 가장 큰 수량
   public static final BigDecimal MAX_QUANTITY = new BigDecimal("999999999.999999");
 
-  @Column(nullable = false, precision = 15, scale = 6)
+  @Column(nullable = false, precision = 15, scale = TradeScales.QUANTITY)
   @Builder.Default
   private BigDecimal totalQuantity = BigDecimal.ZERO; // 현재 보유량
 
-  @Column(nullable = false, precision = 15, scale = 2)
+  @Column(nullable = false, precision = 15, scale = TradeScales.AVG_PRICE)
   @Builder.Default
   private BigDecimal avgPurchasePrice = BigDecimal.ZERO; // 평균 매수가 (USD)
 
@@ -68,12 +70,12 @@ public class Holdings {
   private Long version;
 
   // 매수: 평균 매수가 재계산 (가중 평균)
-  public void addPurchase(BigDecimal quantity, BigDecimal price, int pricePrecision) {
+  public void addPurchase(BigDecimal quantity, BigDecimal price) {
     BigDecimal currentTotalValue = this.totalQuantity.multiply(this.avgPurchasePrice);
     BigDecimal newTotalValue = currentTotalValue.add(quantity.multiply(price));
     BigDecimal newTotalQuantity = this.totalQuantity.add(quantity);
-    BigDecimal newAvgPrice = newTotalValue.divide(newTotalQuantity, pricePrecision,
-      java.math.RoundingMode.HALF_UP);
+    BigDecimal newAvgPrice = newTotalValue.divide(newTotalQuantity, TradeScales.AVG_PRICE,
+      RoundingMode.HALF_UP);
 
     this.totalQuantity = newTotalQuantity;
     this.avgPurchasePrice = newAvgPrice;
@@ -81,9 +83,9 @@ public class Holdings {
   }
 
   // 매도: 수량 감소 (평균 매수가는 유지)
-  public void sellShares(BigDecimal quantity, int sellRatioPrecision) {
-    BigDecimal sellRatio = quantity.divide(this.totalQuantity, sellRatioPrecision,
-      java.math.RoundingMode.HALF_UP);
+  public void sellShares(BigDecimal quantity) {
+    BigDecimal sellRatio = quantity.divide(this.totalQuantity, TradeScales.SELL_RATIO,
+      RoundingMode.HALF_UP);
     BigDecimal soldAmount = this.totalInvestedAmount.multiply(sellRatio);
 
     this.totalQuantity = this.totalQuantity.subtract(quantity);

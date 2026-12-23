@@ -6,7 +6,6 @@ public final class TradeConstants {
 
   // 계산 상수
   public static final BigDecimal PERCENTAGE_MULTIPLIER = new BigDecimal("100");
-  public static final int SELL_RATIO_PRECISION = 6;
   // 미국 주식 배당 원천징수(15%, 뺀 뒤 금액을 입금)
   public static final BigDecimal DIVIDEND_TAX_RATE = new BigDecimal("0.15");
 

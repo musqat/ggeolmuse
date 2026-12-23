@@ -1,5 +1,6 @@
 package com.muscat.trade.domain.service.support;
 
+import com.muscat.commonlib.util.Amounts;
 import com.muscat.trade.common.constants.TradeConstants;
 import com.muscat.trade.common.enums.response.TradeResponse;
 import com.muscat.trade.common.exception.TradeException;
@@ -9,7 +10,6 @@ import com.muscat.trade.domain.dto.account.AccountBalanceDto;
 import com.muscat.trade.domain.port.AccountPort;
 import feign.FeignException;
 import java.math.BigDecimal;
-import java.math.RoundingMode;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
@@ -29,8 +29,7 @@ public class TradeAccountSupport {
     BigDecimal commissionRate = accountBalance.getCommissionRate();
 
     if (commissionRate != null && commissionRate.signum() >= 0) {
-      BigDecimal fee = tradeAmount.multiply(commissionRate)
-        .setScale(tradeProperties.getCalculation().getPricePrecision(), RoundingMode.HALF_UP);
+      BigDecimal fee = Amounts.roundUsd(tradeAmount.multiply(commissionRate));
 
       log.debug("수수료 계산: 거래금액={}, 수수료율={}%, 수수료={}",
         tradeAmount, commissionRate.multiply(TradeConstants.PERCENTAGE_MULTIPLIER), fee);
@@ -41,8 +40,7 @@ public class TradeAccountSupport {
     log.debug("기본 수수료율 사용: 거래금액={}, 기본수수료율={}%",
       tradeAmount,
       tradeProperties.getFee().getDefaultRate().multiply(TradeConstants.PERCENTAGE_MULTIPLIER));
-    return tradeAmount.multiply(tradeProperties.getFee().getDefaultRate())
-      .setScale(tradeProperties.getCalculation().getPricePrecision(), RoundingMode.HALF_UP);
+    return Amounts.roundUsd(tradeAmount.multiply(tradeProperties.getFee().getDefaultRate()));
   }
 
   // 그 사용자의 계좌 잔액 조회
