@@ -1,6 +1,7 @@
 package com.muscat.trade.domain.service.impl;
 
 import com.muscat.commonlib.dto.OHLCPriceDto;
+import com.muscat.trade.common.constants.TradeScales;
 import com.muscat.trade.common.enums.response.TradeResponse;
 import com.muscat.trade.common.enums.type.TradeStatus;
 import com.muscat.trade.common.enums.type.TradeType;
@@ -43,9 +44,6 @@ import org.springframework.transaction.support.TransactionTemplate;
 @Service
 @RequiredArgsConstructor
 public class StockSplitServiceImpl implements StockSplitService {
-
-  // trades.quantity 컬럼의 소수 자리
-  private static final int QUANTITY_SCALE = 6;
 
   private final TradeRepository tradeRepository;
   private final StockSplitRepository stockSplitRepository;
@@ -156,7 +154,7 @@ public class StockSplitServiceImpl implements StockSplitService {
       for (Trade trade : group) {
         BigDecimal factor = factors.get(trade);
         exact = exact.add(trade.getQuantity().multiply(factor));
-        BigDecimal next = exact.setScale(QUANTITY_SCALE, RoundingMode.HALF_UP);
+        BigDecimal next = exact.setScale(TradeScales.QUANTITY, RoundingMode.HALF_UP);
         trade.applySplit(factor, next.subtract(rounded), at);
         rounded = next;
       }

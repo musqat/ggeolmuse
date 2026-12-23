@@ -11,7 +11,7 @@ import com.muscat.marketdata.datasource.common.SymbolCollector;
 import com.muscat.marketdata.domain.service.AssetPriceBatchUpdater;
 import com.muscat.marketdata.domain.service.AssetService;
 import com.muscat.marketdata.domain.service.CandleRefreshService;
-import com.muscat.marketdata.domain.service.UnadjustedScanService;
+import com.muscat.marketdata.domain.service.SymbolScanService;
 import java.util.List;
 import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
 import org.junit.jupiter.api.DisplayName;
@@ -28,7 +28,7 @@ class AdminMarketControllerTest {
 
   @Mock private AssetService assetService;
   @Mock private AssetPriceBatchUpdater priceBatchUpdater;
-  @Mock private UnadjustedScanService scanService;
+  @Mock private SymbolScanService scanService;
   @Mock private CandleRefreshService candleRefreshService;
   @Mock private AdminJobRunner jobRunner;
   @Mock private ObjectProvider<SymbolCollector> symbolCollectorProvider;

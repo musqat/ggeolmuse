@@ -8,6 +8,7 @@ import com.muscat.trade.domain.dto.request.TradeRequestDto;
 import com.muscat.trade.domain.dto.request.TradingCapacityRequestDto;
 import com.muscat.trade.domain.dto.response.TradeResponseDto;
 import com.muscat.trade.domain.dto.response.TradingCapacityResponseDto;
+import com.muscat.trade.domain.service.TradingCapacityService;
 import com.muscat.trade.domain.service.TradingService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -38,6 +39,7 @@ import org.springframework.web.bind.annotation.RestController;
 public class TradingController {
 
   private final TradingService tradingService;
+  private final TradingCapacityService tradingCapacityService;
 
   @Operation(
     summary = "주식 매수",
@@ -243,7 +245,7 @@ public class TradingController {
     log.info("매수 가능 수량 계산 요청: userId={}, accountId={}, symbol={}, tradeDate={}",
       userId, request.getAccountId(), request.getSymbol(), request.getTradeDate());
 
-    TradingCapacityResponseDto result = tradingService.calculateBuyingCapacity(userId, request);
+    TradingCapacityResponseDto result = tradingCapacityService.calculateBuyingCapacity(userId, request);
 
     return ResponseEntity.ok(result);
   }
@@ -302,7 +304,7 @@ public class TradingController {
     log.info("매도 가능 수량 계산 요청: userId={}, accountId={}, symbol={}, tradeDate={}",
       userId, request.getAccountId(), request.getSymbol(), request.getTradeDate());
 
-    TradingCapacityResponseDto result = tradingService.calculateSellingCapacity(userId, request);
+    TradingCapacityResponseDto result = tradingCapacityService.calculateSellingCapacity(userId, request);
 
     return ResponseEntity.ok(result);
   }

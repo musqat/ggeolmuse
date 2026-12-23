@@ -1,28 +1,28 @@
 package com.muscat.user.domain.account.service.impl;
 
 import static com.muscat.user.common.enums.type.CurrencyType.KRW;
-import static com.muscat.user.common.enums.type.CurrencyType.USD;
 
 import com.muscat.commonlib.dto.FxRateDto;
 import com.muscat.commonlib.dto.FxRateRangeDto;
-import com.muscat.commonlib.exception.BaseException;
+import com.muscat.commonlib.exception.BusinessException;
+import com.muscat.commonlib.exception.CommonResponse;
 import com.muscat.commonlib.idempotency.IdempotencyKey;
 import com.muscat.commonlib.util.Amounts;
 import com.muscat.user.common.enums.response.AccountResponse;
-import com.muscat.user.common.enums.type.CurrencyType;
 import com.muscat.user.common.enums.type.TransactionType;
 import com.muscat.user.common.exception.AccountException;
 import com.muscat.user.config.AppProperties;
 import com.muscat.user.domain.account.dto.response.BalanceResponseDto;
-import com.muscat.user.domain.account.dto.response.ExchangeCalculationResult;
 import com.muscat.user.domain.account.dto.response.ExchangeRateRangeDto;
 import com.muscat.user.domain.account.dto.response.OrderBalanceDto;
 import com.muscat.user.domain.account.entity.Account;
+import com.muscat.user.domain.account.entity.AccountHistory;
+import com.muscat.user.domain.account.entity.BalanceChange;
+import com.muscat.user.domain.account.entity.ExchangeDirection;
 import com.muscat.user.domain.account.port.MarketDataPort;
+import com.muscat.user.domain.account.repository.AccountHistoryRepository;
 import com.muscat.user.domain.account.repository.AccountRepository;
 import com.muscat.user.domain.account.service.AccountBalanceService;
-import com.muscat.user.domain.account.service.AccountHistoryService;
-import com.muscat.user.domain.account.service.support.AccountCalculator;
 import com.muscat.user.domain.account.service.support.AccountLogger;
 import com.muscat.user.domain.account.service.support.IdempotencyGuard;
 import com.muscat.user.domain.account.service.support.LedgerReferences;
@@ -40,12 +40,11 @@ import org.springframework.transaction.support.TransactionTemplate;
 @Slf4j
 public class AccountBalanceServiceImpl implements AccountBalanceService {
 
-  // 잔액 부족 오류 코드(공통 오류 코드)
-  private static final String INSUFFICIENT_BALANCE_CODE = "INSUFFICIENT_BALANCE";
+  // 감사 로그에 남기는 큰 입금의 기준(이 값은 빼고)
+  private static final BigDecimal LARGE_DEPOSIT_KRW = new BigDecimal("50000000");
 
   private final AccountRepository accountRepository;
-  private final AccountHistoryService accountHistoryService;
-  private final AccountCalculator accountCalculator;
+  private final AccountHistoryRepository accountHistoryRepository;
   private final AccountLogger accountLogger;
   private final MarketDataPort marketDataPort;
   private final TransactionTemplate transactionTemplate;
@@ -60,7 +59,7 @@ public class AccountBalanceServiceImpl implements AccountBalanceService {
 
     BigDecimal currentExchangeRate = currentRateOrFallback();
 
-    return BalanceResponseDto.of(account, currentExchangeRate, accountCalculator);
+    return BalanceResponseDto.of(account, currentExchangeRate);
   }
 
   @Override
@@ -85,134 +84,60 @@ public class AccountBalanceServiceImpl implements AccountBalanceService {
 
     krwAmount = Amounts.roundKrw(krwAmount);
 
-    if (krwAmount.compareTo(new BigDecimal("50000000")) > 0) {
+    if (krwAmount.compareTo(LARGE_DEPOSIT_KRW) > 0) {
       accountLogger.logLargeTransaction(accountId, "KRW_DEPOSIT", krwAmount, KRW.name());
     }
 
-    // 검증 + 상태 변경
-    account.depositKrw(krwAmount);
-
-    // 인프라 처리 (Service 책임)
     String referenceId = LedgerReferences.next(TransactionType.DEPOSIT);
-    accountHistoryService.createDepositHistory(
-      accountId, krwAmount, CurrencyType.KRW.name(),
-      "KRW 입금", referenceId);
+    accountHistoryRepository.save(AccountHistory.deposit(account, account.depositKrw(krwAmount), referenceId));
 
     accountLogger.logKrwDeposit(accountId, krwAmount, referenceId);
 
     log.info("KRW 입금 완료: 계좌={}, 입금액={}", accountId, Amounts.formatAmount(krwAmount, KRW.name()));
   }
 
-  // KRW → USD 환전 처리 (수수료 없음)
+  // 환전 처리 (수수료 없음)
   @Override
-  public void exchangeKrwToUsd(Long accountId, Long userId, BigDecimal krwAmount,
-                               BigDecimal exchangeRate, IdempotencyKey key) {
-    runOnce(userId, key, IdempotencyKey.fingerprint("EXCHANGE_KRW_TO_USD", accountId, krwAmount, exchangeRate),
+  public void exchange(Long accountId, Long userId, ExchangeDirection direction, BigDecimal amount,
+                       BigDecimal exchangeRate, IdempotencyKey key) {
+    runOnce(userId, key, IdempotencyKey.fingerprint("EXCHANGE_" + direction, accountId, amount, exchangeRate),
       () -> validateExchangeRate(exchangeRate),
-      () -> applyKrwToUsd(accountId, userId, krwAmount, exchangeRate));
+      () -> applyExchange(accountId, userId, direction, amount, exchangeRate));
   }
 
-  // 잠금 · 잔액 변경 · 내역 · 이벤트
-  private void applyKrwToUsd(Long accountId, Long userId, BigDecimal krwAmount, BigDecimal exchangeRate) {
+  // 잠금 · 잔액 변경 · 내역
+  private void applyExchange(Long accountId, Long userId, ExchangeDirection direction, BigDecimal amount,
+                             BigDecimal requestedRate) {
     Account account = accountRepository.findByIdAndUserIdWithLock(accountId, userId)
       .orElseThrow(() -> new AccountException(AccountResponse.ACCOUNT_NOT_FOUND));
-    accountLogger.logExchangeStart(accountId, KRW.name(), USD.name(), krwAmount, exchangeRate);
+    accountLogger.logExchangeStart(accountId, direction, amount, requestedRate);
 
-    exchangeRate = Amounts.roundExchangeRate(exchangeRate);
+    BigDecimal exchangeRate = Amounts.roundExchangeRate(requestedRate);
+    BalanceChange change = exchangeOrLogShortage(account, direction, amount, exchangeRate);
+    if (amount.compareTo(direction.getLargeAmount()) > 0) {
+      accountLogger.logLargeTransaction(accountId, direction.name(), amount, direction.getFrom().name());
+    }
 
-    // 잔액 검사 실패는 오류 코드로 구분
+    AccountHistory row = AccountHistory.exchange(account, direction, change, exchangeRate,
+      LedgerReferences.next(TransactionType.EXCHANGE));
+    accountHistoryRepository.save(row);
+
+    accountLogger.logExchangeComplete(direction, row);
+    log.info("환전 완료: 계좌={}, 방향={}, 평균환율={}", accountId, direction, account.getAvgExchangeRate());
+  }
+
+  // 잔액이 모자란 환전은 감사 로그를 남기고 거절
+  private BalanceChange exchangeOrLogShortage(Account account, ExchangeDirection direction, BigDecimal amount,
+                                              BigDecimal exchangeRate) {
     try {
-      accountCalculator.validateExchangeRequest(account, krwAmount, KRW.name());
-    } catch (BaseException e) {
-      if (INSUFFICIENT_BALANCE_CODE.equals(e.getErrorCode())) {
-        accountLogger.logInsufficientBalance(accountId, KRW.name(),
-          krwAmount, account.getBalanceKrw());
+      return account.exchange(direction, amount, exchangeRate);
+    } catch (BusinessException e) {
+      if (e.getCode() == CommonResponse.INSUFFICIENT_BALANCE) {
+        accountLogger.logInsufficientBalance(account.getId(), direction.getFrom().name(), amount,
+          account.balanceOf(direction.getFrom()));
       }
       throw e;
     }
-
-    ExchangeCalculationResult calculation = accountCalculator.calculateExchangeWithCommission(
-      account, krwAmount, KRW.name(), USD.name(), exchangeRate);
-
-    if (krwAmount.compareTo(new BigDecimal("10000000")) > 0) {
-      accountLogger.logLargeTransaction(accountId, "KRW_TO_USD", krwAmount, KRW.name());
-    }
-
-    BigDecimal totalDeduction = calculation.getTotalKrwDeduction();
-    account.alignExchangeTotals();
-    BigDecimal newAvgRate = accountCalculator.calculateNewAverageRate(account, krwAmount,
-      exchangeRate);
-
-    // 검증 + 상태 변경
-    account.executeExchangeKrwToUsd(totalDeduction, calculation.getFinalAmount(),
-      newAvgRate, krwAmount);
-
-    String referenceId = LedgerReferences.next(TransactionType.EXCHANGE);
-
-    accountHistoryService.createExchangeHistory(
-      accountId, CurrencyType.KRW.name(), CurrencyType.USD.name(),
-      krwAmount, calculation.getFinalAmount(), exchangeRate,
-      String.format("KRW → USD 환전 (환율: %s)", exchangeRate),
-      referenceId);
-
-    accountLogger.logExchangeComplete(accountId, calculation, account, referenceId);
-
-    log.info("KRW→USD 환전 완료: 계좌={}, {}, 평균환율={}",
-      accountId, calculation.getSummary(), account.getAvgExchangeRate());
-  }
-
-  // USD → KRW 환전 처리
-  @Override
-  public void exchangeUsdToKrw(Long accountId, Long userId, BigDecimal usdAmount,
-                               BigDecimal exchangeRate, IdempotencyKey key) {
-    runOnce(userId, key, IdempotencyKey.fingerprint("EXCHANGE_USD_TO_KRW", accountId, usdAmount, exchangeRate),
-      () -> validateExchangeRate(exchangeRate),
-      () -> applyUsdToKrw(accountId, userId, usdAmount, exchangeRate));
-  }
-
-  // 잠금 · 잔액 변경 · 내역 · 이벤트
-  private void applyUsdToKrw(Long accountId, Long userId, BigDecimal usdAmount, BigDecimal exchangeRate) {
-    Account account = accountRepository.findByIdAndUserIdWithLock(accountId, userId)
-      .orElseThrow(() -> new AccountException(AccountResponse.ACCOUNT_NOT_FOUND));
-    accountLogger.logExchangeStart(accountId, USD.name(), KRW.name(), usdAmount, exchangeRate);
-
-    exchangeRate = Amounts.roundExchangeRate(exchangeRate);
-
-    try {
-      accountCalculator.validateExchangeRequest(account, usdAmount, USD.name());
-    } catch (BaseException e) {
-      if (INSUFFICIENT_BALANCE_CODE.equals(e.getErrorCode())) {
-        accountLogger.logInsufficientBalance(accountId, USD.name(),
-          usdAmount, account.getBalanceUsd());
-      }
-      throw e;
-    }
-
-    ExchangeCalculationResult calculation = accountCalculator.calculateExchangeWithCommission(
-      account, usdAmount, USD.name(), KRW.name(), exchangeRate);
-
-    if (usdAmount.compareTo(new BigDecimal("10000")) > 0) {
-      accountLogger.logLargeTransaction(accountId, "USD_TO_KRW", usdAmount, USD.name());
-    }
-
-    // 검증 + 상태 변경 + 평균환율 리셋
-    account.executeExchangeUsdToKrw(usdAmount, calculation.getFinalAmount());
-
-    if (account.getBalanceUsd().compareTo(BigDecimal.ZERO) == 0) {
-      log.debug("USD 잔액 0 - 평균환율 리셋: accountId={}", accountId);
-    }
-    String referenceId = LedgerReferences.next(TransactionType.EXCHANGE);
-
-    accountHistoryService.createExchangeHistory(
-      accountId, CurrencyType.USD.name(), CurrencyType.KRW.name(),
-      usdAmount, calculation.getBeforeCommissionAmount(), exchangeRate,
-      String.format("USD → KRW 환전 (환율: %s)", exchangeRate),
-      referenceId);
-
-    accountLogger.logExchangeComplete(accountId, calculation, account, referenceId);
-
-    log.info("USD→KRW 환전 완료: 계좌={}, {}",
-      accountId, calculation.getSummary());
   }
 
   // 키가 있으면 끝난 요청인지 먼저 보고 트랜잭션 첫 줄에서 키를 차지(키 충돌은 먼저 끝난 요청의 결과)

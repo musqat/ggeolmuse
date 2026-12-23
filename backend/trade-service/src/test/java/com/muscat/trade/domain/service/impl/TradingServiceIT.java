@@ -629,7 +629,7 @@ class TradingServiceIT {
 
     // 계좌 통계 수익 탭과 같은 재생으로 낸 평균 단가(투자금액 ÷ 수량)
     private BigDecimal statsAveragePrice() {
-      SymbolTotals totals = PortfolioStatsCalculator.replay(tradeRepository.findAll(), List.of(), LocalDate.now(), 2)
+      SymbolTotals totals = PortfolioStatsCalculator.replay(tradeRepository.findAll(), List.of(), LocalDate.now())
         .symbols().get(TEST_SYMBOL);
       return totals.investedUsd().divide(totals.quantity(), 2, RoundingMode.HALF_UP);
     }

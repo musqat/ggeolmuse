@@ -1,9 +1,7 @@
 package com.muscat.trade.domain.service.impl;
 
 import com.muscat.trade.common.enums.type.FlowPeriod;
-import com.muscat.trade.common.enums.type.TradeStatus;
 import com.muscat.trade.common.exception.TradeException;
-import com.muscat.trade.config.TradeProperties;
 import com.muscat.trade.domain.dto.account.ExchangeRecordDto;
 import com.muscat.trade.domain.dto.response.DividendStatsResponse;
 import com.muscat.trade.domain.dto.response.FxStatsResponse;
@@ -48,7 +46,6 @@ public class PortfolioStatsServiceImpl implements PortfolioStatsService {
   private final PortfolioStatsReader portfolioStatsReader;
   private final ProfitFlowService profitFlowService;
   private final AccountPort accountPort;
-  private final TradeProperties tradeProperties;
   private final Clock clock;
 
   // 달마다 수익 · 기간 안 매도 · 기간 끝에 들고 있는 종목, accountId 는 계좌 ID 또는 all
@@ -145,7 +142,7 @@ public class PortfolioStatsServiceImpl implements PortfolioStatsService {
     List<AccountActivity> activities = portfolioStatsReader.activities(userId, accountId);
     LocalDate today = LocalDate.now(clock);
     return PortfolioStatsCalculator.habits(activities.stream().map(AccountActivity::trades).toList(),
-      period.startFrom(today), today, tradeProperties.getCalculation().getPricePrecision());
+      period.startFrom(today), today);
   }
 
   // 같은 날짜에 같은 돈을 SPY 에 넣었을 때의 수익 흐름(날짜는 수익 흐름 점과 같음), accountId 는 계좌 ID 또는 all
@@ -167,7 +164,7 @@ public class PortfolioStatsServiceImpl implements PortfolioStatsService {
     }
     LocalDate firstTrade = activities.stream()
       .flatMap(activity -> activity.trades().stream())
-      .filter(trade -> trade.getStatus() == TradeStatus.COMPLETED)
+      .filter(Trade::countsInHoldings)
       .map(Trade::getTradeDate)
       .min(LocalDate::compareTo)
       .orElseThrow();
@@ -175,8 +172,7 @@ public class PortfolioStatsServiceImpl implements PortfolioStatsService {
     if (closes.floorKey(firstTrade) == null) {
       return MarketComparisonResponse.empty();
     }
-    return PortfolioStatsCalculator.market(accounts, closes, portfolioStatsReader.fxRates(dates), start,
-      tradeProperties.getCalculation().getPricePrecision());
+    return PortfolioStatsCalculator.market(accounts, closes, portfolioStatsReader.fxRates(dates), start);
   }
 
   // 첫 체결일 앞 14일부터 오늘까지 SPY 종가(못 받으면 빈 값)
@@ -198,9 +194,8 @@ public class PortfolioStatsServiceImpl implements PortfolioStatsService {
   }
 
   private List<Replay> replay(List<AccountActivity> activities, LocalDate until) {
-    int pricePrecision = tradeProperties.getCalculation().getPricePrecision();
     return activities.stream()
-      .map(activity -> PortfolioStatsCalculator.replay(activity.trades(), activity.payouts(), until, pricePrecision))
+      .map(activity -> PortfolioStatsCalculator.replay(activity.trades(), activity.payouts(), until))
       .toList();
   }
 
@@ -209,7 +204,7 @@ public class PortfolioStatsServiceImpl implements PortfolioStatsService {
                                                                   Map<String, LocalDate> closeFrom, LocalDate to) {
     Map<String, LocalDate> firstTrades = activities.stream()
       .flatMap(activity -> activity.trades().stream())
-      .filter(trade -> trade.getStatus() == TradeStatus.COMPLETED)
+      .filter(Trade::countsInHoldings)
       .collect(Collectors.toMap(Trade::getSymbol, Trade::getTradeDate, (a, b) -> a.isBefore(b) ? a : b));
     Map<String, NavigableMap<LocalDate, BigDecimal>> closes = new HashMap<>();
     new TreeMap<>(closeFrom).forEach((symbol, from) ->

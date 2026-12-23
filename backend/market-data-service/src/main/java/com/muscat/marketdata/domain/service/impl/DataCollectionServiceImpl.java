@@ -72,7 +72,7 @@ public class DataCollectionServiceImpl implements DataCollectionService {
   // 거래가 거의 없는 ETF 는 첫 수집 뒤 비활성으로 돌림(갱신 대상과 화면에서 빠짐, 돌렸으면 true)
   private boolean deactivateThinEtf(String symbol) {
     Asset asset = assetRepository.findById(symbol).orElse(null);
-    if (asset == null || !"ETF".equals(asset.getAssetType()) || !Boolean.TRUE.equals(asset.getActive())) {
+    if (asset == null || !asset.isEtf() || !asset.isListed()) {
       return false;
     }
     MarketDataProperties.Etf rule = properties.getEtf();

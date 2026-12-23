@@ -57,7 +57,7 @@ public class CurrentPriceReader {
     var asset = assetRepository.findById(upperSymbol).orElse(null);
     String name = asset != null ? asset.getName() : null;
     Long marketCap = asset != null ? asset.getMarketCap() : null;
-    boolean active = asset != null && Boolean.TRUE.equals(asset.getActive());
+    boolean active = asset != null && asset.isListed();
 
     // 주가 정보 DTO 생성 (adjustedClose 사용)
     StockPriceDto result = StockPriceDto.builder()

@@ -1,6 +1,5 @@
 package com.muscat.trade.infra.kafka;
 
-import com.muscat.trade.common.enums.type.TradeStatus;
 import com.muscat.trade.domain.entity.Trade;
 import com.muscat.trade.domain.event.TradeCancelledEvent;
 import com.muscat.trade.domain.event.TradeConfirmedEvent;
@@ -32,7 +31,7 @@ public class DividendReconcileTrigger {
   public void onTradeSaved(TradeSavedEvent event) {
     Trade trade = event.trade();
     // 대기 매수는 보유가 그대로라 완료할 때 요청
-    if (trade.getStatus() == TradeStatus.PENDING) {
+    if (!trade.countsInHoldings()) {
       return;
     }
     request(trade.getUserId(), trade.getAccountId(), trade.getSymbol());

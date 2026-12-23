@@ -1,7 +1,6 @@
 package com.muscat.trade.domain.service.impl;
 
 import com.muscat.messaging.event.TradeRejectedEvent;
-import com.muscat.trade.common.enums.type.TradeStatus;
 import com.muscat.trade.domain.entity.Trade;
 import com.muscat.trade.domain.event.TradeCancelledEvent;
 import com.muscat.trade.domain.repository.TradeRepository;
@@ -36,19 +35,19 @@ public class TradeCancellationServiceImpl implements TradeCancellationService {
       return;
     }
     Trade trade = found.get();
-    if (trade.getStatus() == TradeStatus.CANCELLED) {
-      log.info("이미 취소한 체결: tradeId={}", trade.getId());
-      return;
-    }
     if (!trade.getUserId().equals(event.getUserId())) {
       log.error("반영 실패 이벤트와 체결의 사용자가 다름: tradeId={}, eventUserId={}",
         trade.getId(), event.getUserId());
       return;
     }
 
+    Trade.Cancellation cancellation = trade.cancel(event.getReasonCode(), LocalDateTime.now(clock));
+    if (cancellation == Trade.Cancellation.ALREADY_CANCELLED) {
+      log.info("이미 취소한 체결: tradeId={}", trade.getId());
+      return;
+    }
     // 대기 매수는 보유에 들어간 적이 없어, 다시 쌓다 찾은 보유보다 많은 매도는 옛것이라 세지 않음
-    boolean reviewUncovered = trade.getStatus() != TradeStatus.PENDING;
-    trade.cancel(event.getReasonCode(), LocalDateTime.now(clock));
+    boolean reviewUncovered = cancellation == Trade.Cancellation.WAS_COUNTED;
     holdingsRebuilder.rebuild(trade.getUserId(), trade.getAccountId(), trade.getSymbol(), reviewUncovered);
     eventPublisher.publishEvent(new TradeCancelledEvent(trade.getUserId(), trade.getAccountId(), trade.getSymbol()));
     log.info("잔액 반영 실패로 체결 취소: tradeId={}, reason={}", trade.getId(), event.getReasonCode());

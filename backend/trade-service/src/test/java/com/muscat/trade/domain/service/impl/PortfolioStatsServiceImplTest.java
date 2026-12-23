@@ -18,7 +18,6 @@ import com.muscat.trade.common.enums.type.FlowPeriod;
 import com.muscat.trade.common.enums.type.TradeStatus;
 import com.muscat.trade.common.enums.type.TradeType;
 import com.muscat.trade.common.exception.TradeException;
-import com.muscat.trade.config.TradeProperties;
 import com.muscat.trade.domain.dto.account.ExchangeRecordDto;
 import com.muscat.trade.domain.dto.response.DividendStatsResponse;
 import com.muscat.trade.domain.dto.response.DividendStatsResponse.Payout;
@@ -99,7 +98,7 @@ class PortfolioStatsServiceImplTest {
     Clock clock = Clock.fixed(Instant.parse("2024-11-10T01:00:00Z"), ZoneId.of("Asia/Seoul"));
     service = new PortfolioStatsServiceImpl(
       new PortfolioStatsReader(tradeRepository, dividendPayoutRepository, marketDataPort),
-      profitFlowService, accountPort, new TradeProperties(), clock);
+      profitFlowService, accountPort, clock);
   }
 
   private Trade trade(long accountId, TradeType type, String symbol, String quantity, String price, String fee,

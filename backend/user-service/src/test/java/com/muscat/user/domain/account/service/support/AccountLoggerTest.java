@@ -2,8 +2,10 @@ package com.muscat.user.domain.account.service.support;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.muscat.user.domain.account.dto.response.ExchangeCalculationResult;
 import com.muscat.user.domain.account.entity.Account;
+import com.muscat.user.domain.account.entity.AccountHistory;
+import com.muscat.user.domain.account.entity.BalanceChange;
+import com.muscat.user.domain.account.entity.ExchangeDirection;
 import java.math.BigDecimal;
 import java.util.List;
 import org.junit.jupiter.api.AfterEach;
@@ -34,15 +36,14 @@ class AccountLoggerTest {
     MDC.put("traceId", "trace-1");
     Account account = Account.builder().id(3L).balanceKrw(new BigDecimal("150000"))
       .balanceUsd(new BigDecimal("12.50")).build();
-    ExchangeCalculationResult result = ExchangeCalculationResult.ofKrwToUsd(new BigDecimal("13000"), new BigDecimal("1300"));
+    AccountHistory row = AccountHistory.exchange(account, ExchangeDirection.KRW_TO_USD,
+      new BalanceChange(new BigDecimal("-13000"), new BigDecimal("10.00")), new BigDecimal("1300"), "ref-2");
 
     List<Runnable> calls = List.of(
       () -> accountLogger.logAccountCreation(7L, 3L, "100-1", BigDecimal.ZERO),
       () -> accountLogger.logKrwDeposit(3L, new BigDecimal("50000"), "ref-1"),
-      () -> accountLogger.logExchangeStart(3L, "KRW", "USD", new BigDecimal("13000"), new BigDecimal("1300")),
-      () -> accountLogger.logExchangeComplete(3L, result, account, "ref-2"),
-      () -> accountLogger.logExchangeFailure(3L, "KRW", "USD", new BigDecimal("13000"), "잔액 부족",
-        new IllegalStateException("잔액 부족")),
+      () -> accountLogger.logExchangeStart(3L, ExchangeDirection.KRW_TO_USD, new BigDecimal("13000"), new BigDecimal("1300")),
+      () -> accountLogger.logExchangeComplete(ExchangeDirection.KRW_TO_USD, row),
       () -> accountLogger.logInsufficientBalance(3L, "KRW", new BigDecimal("200000"), new BigDecimal("150000")),
       () -> accountLogger.logAbnormalExchangeRate(new BigDecimal("1"), "환전"),
       () -> accountLogger.logLargeTransaction(3L, "KRW_DEPOSIT", new BigDecimal("100000000"), "KRW"),
@@ -58,7 +59,7 @@ class AccountLoggerTest {
   @Test
   @DisplayName("환전이 시작 로그 뒤에 실패해도(완료 로그 없음) 거래 MDC 가 남지 않는다")
   void exchangeStartThenFailure_LeavesNoMdc() {
-    accountLogger.logExchangeStart(3L, "KRW", "USD", new BigDecimal("13000"), new BigDecimal("1300"));
+    accountLogger.logExchangeStart(3L, ExchangeDirection.KRW_TO_USD, new BigDecimal("13000"), new BigDecimal("1300"));
 
     // 잔액 부족 등으로 완료 로그 없이 끝난 요청(같은 스레드의 다음 요청에 값이 안 묻는지)
     assertTxKeysCleared();

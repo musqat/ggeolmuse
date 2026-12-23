@@ -7,7 +7,6 @@ import static org.mockito.Mockito.verify;
 import com.muscat.trade.common.enums.type.TradeStatus;
 import com.muscat.trade.common.enums.type.TradeType;
 import com.muscat.trade.common.logging.TradeLogger;
-import com.muscat.trade.config.TradeProperties;
 import com.muscat.trade.domain.entity.Holdings;
 import com.muscat.trade.domain.entity.Trade;
 import com.muscat.trade.domain.repository.HoldingsRepository;
@@ -35,9 +34,6 @@ class HoldingsRebuilderTest {
   private HoldingsRepository holdingsRepository;
 
   @Mock
-  private TradeProperties tradeProperties;
-
-  @Mock
   private TradeLogger tradeLogger;
 
   private final SimpleMeterRegistry meterRegistry = new SimpleMeterRegistry();
@@ -45,11 +41,7 @@ class HoldingsRebuilderTest {
 
   @BeforeEach
   void setUp() {
-    TradeProperties.Calculation calculation = new TradeProperties.Calculation();
-    calculation.setPricePrecision(2);
-    given(tradeProperties.getCalculation()).willReturn(calculation);
-    rebuilder = new HoldingsRebuilder(tradeRepository, holdingsRepository, tradeProperties, tradeLogger,
-      meterRegistry);
+    rebuilder = new HoldingsRebuilder(tradeRepository, holdingsRepository, tradeLogger, meterRegistry);
   }
 
   private static Trade trade(long id, TradeType type, String quantity, String price) {

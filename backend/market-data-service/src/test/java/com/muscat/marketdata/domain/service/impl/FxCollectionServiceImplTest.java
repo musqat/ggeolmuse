@@ -36,7 +36,6 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.jdbc.datasource.embedded.EmbeddedDatabase;
-import org.springframework.test.util.ReflectionTestUtils;
 
 @ExtendWith(MockitoExtension.class)
 @DisplayName("관리자 환율 수집")
@@ -81,8 +80,9 @@ class FxCollectionServiceImplTest {
     properties = new MarketDataProperties();
     properties.getFxIngest().setStartDate(START);
     db = AdminJobStates.database();
+    AdminJobState state = AdminJobStates.pod(db);
     service = new FxCollectionServiceImpl(collector, fxRateRepository, adminJobRunRepository, properties,
-      AdminJobStates.pod(db), Clock.systemDefaultZone());
+      AdminJobStates.jobs(state), state, Clock.systemDefaultZone());
   }
 
   @AfterEach
@@ -97,7 +97,7 @@ class FxCollectionServiceImplTest {
     given(collector.missingWeekdays(START, today())).willReturn(missing);
     given(collector.collectSingleDate(any(), eq(true))).willAnswer(i -> rate(i.getArgument(0)));
 
-    service.collect(Mode.MISSING);
+    service.start(Mode.MISSING);
 
     ArgumentCaptor<FxRate> saved = ArgumentCaptor.forClass(FxRate.class);
     verify(fxRateRepository, times(2)).save(saved.capture());
@@ -122,7 +122,7 @@ class FxCollectionServiceImplTest {
     List<LocalDate> expected = FxDataCollector.weekdays(start, today());
     given(collector.collectSingleDate(any(), eq(true))).willAnswer(i -> rate(i.getArgument(0)));
 
-    service.collect(Mode.ALL);
+    service.start(Mode.ALL);
 
     verify(fxRateRepository, times(expected.size())).save(any());
     verify(collector, never()).missingWeekdays(any(), any());
@@ -136,7 +136,7 @@ class FxCollectionServiceImplTest {
     given(collector.missingWeekdays(START, today())).willReturn(missing);
     given(collector.collectSingleDate(any(), anyBoolean())).willThrow(new IllegalStateException("환율 폴백 기간 초과"));
 
-    service.collect(Mode.MISSING);
+    service.start(Mode.MISSING);
 
     FxCollectionService.Progress last = service.lastProgress();
     assertThat(last.getProcessed()).isEqualTo(10);
@@ -155,7 +155,7 @@ class FxCollectionServiceImplTest {
     given(collector.collectSingleDate(eq(missing.get(9)), eq(true))).willReturn(rate(missing.get(9)));
     given(collector.collectSingleDate(eq(missing.get(19)), eq(true))).willReturn(rate(missing.get(19)));
 
-    service.collect(Mode.MISSING);
+    service.start(Mode.MISSING);
 
     FxCollectionService.Progress last = service.lastProgress();
     assertThat(last.getProcessed()).isEqualTo(20);
@@ -167,7 +167,6 @@ class FxCollectionServiceImplTest {
   @Test
   @DisplayName("시작하면 수집을 돌리고, 이미 돌고 있으면 시작하지 않는다")
   void startOnlyOnce() {
-    ReflectionTestUtils.setField(service, "self", service);
     given(collector.missingWeekdays(START, today())).willReturn(List.of());
 
     assertThat(service.start(Mode.MISSING)).isTrue();
@@ -227,7 +226,7 @@ class FxCollectionServiceImplTest {
   void failureRecorded() {
     given(collector.missingWeekdays(START, today())).willThrow(new IllegalStateException("db down"));
 
-    service.collect(Mode.MISSING);
+    service.start(Mode.MISSING);
 
     assertThat(service.isRunning()).isFalse();
     assertThat(service.lastProgress().getStoppedReason()).isEqualTo("db down");

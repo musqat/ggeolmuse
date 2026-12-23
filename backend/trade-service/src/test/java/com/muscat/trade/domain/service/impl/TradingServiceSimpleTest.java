@@ -11,7 +11,6 @@ import com.muscat.trade.common.enums.type.PriceType;
 import com.muscat.trade.common.enums.type.TradeType;
 import com.muscat.trade.common.exception.NotEnoughHoldingsException;
 import com.muscat.trade.common.logging.TradeLogger;
-import com.muscat.trade.config.TradeProperties;
 import com.muscat.trade.domain.dto.OrderCommand;
 import com.muscat.trade.domain.dto.market.TradeQuote;
 import com.muscat.trade.domain.entity.Holdings;
@@ -50,9 +49,6 @@ class TradingServiceSimpleTest {
 
   @Mock
   private TradeLogger tradeLogger;
-
-  @Mock
-  private TradeProperties tradeProperties;
 
   @Mock
   private TradeAccountSupport tradeAccountSupport;

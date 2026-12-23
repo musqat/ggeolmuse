@@ -1,7 +1,6 @@
 package com.muscat.trade.domain.service.support;
 
 import com.muscat.commonlib.util.Amounts;
-import com.muscat.trade.common.enums.type.TradeStatus;
 import com.muscat.trade.common.enums.type.TradeType;
 import com.muscat.trade.domain.dto.response.ProfitFlowResponse;
 import com.muscat.trade.domain.dto.response.ProfitFlowResponse.ProfitPoint;
@@ -36,9 +35,9 @@ public final class ProfitFlowCalculator {
   // days 는 오름차순, 그 날짜 이하 가장 늦은 종가로 평가, 환율이 없는 날은 건너뜀
   public static List<DailyProfit> calculate(List<Trade> trades, List<DividendPayout> payouts,
                                             Map<String, NavigableMap<LocalDate, BigDecimal>> closes, Map<LocalDate, BigDecimal> fxRates,
-                                            List<LocalDate> days, int pricePrecision) {
+                                            List<LocalDate> days) {
     List<Trade> completed = trades.stream()
-      .filter(trade -> trade.getStatus() == TradeStatus.COMPLETED)
+      .filter(Trade::countsInHoldings)
       .sorted(TradeOrder.LEDGER)
       .toList();
     List<DividendPayout> sortedPayouts = payouts.stream()
@@ -55,7 +54,7 @@ public final class ProfitFlowCalculator {
     for (LocalDate day : days) {
       while (nextTrade < completed.size() && !completed.get(nextTrade).getTradeDate().isAfter(day)) {
         Trade trade = completed.get(nextTrade++);
-        realized = realized.add(apply(positions, trade, pricePrecision));
+        realized = realized.add(apply(positions, trade));
         fees = fees.add(trade.getFee());
       }
       while (nextPayout < sortedPayouts.size() && !sortedPayouts.get(nextPayout).getExDate().isAfter(day)) {
@@ -77,12 +76,12 @@ public final class ProfitFlowCalculator {
   }
 
   // 보유에 반영하고 매도면 실현 손익(체결 금액 − 줄어든 투자금액, 보유보다 많은 매도는 들고 있던 수량만)
-  static BigDecimal apply(Map<String, Holdings> positions, Trade trade, int pricePrecision) {
+  static BigDecimal apply(Map<String, Holdings> positions, Trade trade) {
     Holdings before = positions.get(trade.getSymbol());
     BigDecimal heldQuantity = before == null ? BigDecimal.ZERO : before.getTotalQuantity();
     BigDecimal investedBefore = before == null ? BigDecimal.ZERO : before.getTotalInvestedAmount();
 
-    Holdings after = HoldingsCalculator.apply(before, trade, pricePrecision).holdings();
+    Holdings after = HoldingsCalculator.apply(before, trade).holdings();
     if (after == null) {
       positions.remove(trade.getSymbol());
     } else {

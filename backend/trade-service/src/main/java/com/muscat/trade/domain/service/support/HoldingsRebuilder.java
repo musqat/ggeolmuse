@@ -1,8 +1,8 @@
 package com.muscat.trade.domain.service.support;
 
+import com.muscat.trade.common.constants.TradeScales;
 import com.muscat.trade.common.enums.type.TradeStatus;
 import com.muscat.trade.common.logging.TradeLogger;
-import com.muscat.trade.config.TradeProperties;
 import com.muscat.trade.domain.entity.Holdings;
 import com.muscat.trade.domain.entity.Trade;
 import com.muscat.trade.domain.repository.HoldingsRepository;
@@ -21,20 +21,15 @@ import org.springframework.stereotype.Component;
 @Component
 public class HoldingsRebuilder {
 
-  // holdings.avg_purchase_price 컬럼의 소수 자리
-  private static final int AVG_PRICE_SCALE = 2;
-
   private final TradeRepository tradeRepository;
   private final HoldingsRepository holdingsRepository;
-  private final TradeProperties tradeProperties;
   private final TradeLogger tradeLogger;
   private final Counter uncoveredSells;
 
   public HoldingsRebuilder(TradeRepository tradeRepository, HoldingsRepository holdingsRepository,
-                           TradeProperties tradeProperties, TradeLogger tradeLogger, MeterRegistry meterRegistry) {
+                           TradeLogger tradeLogger, MeterRegistry meterRegistry) {
     this.tradeRepository = tradeRepository;
     this.holdingsRepository = holdingsRepository;
-    this.tradeProperties = tradeProperties;
     this.tradeLogger = tradeLogger;
     // 시작 때 0 으로 등록(첫 증가 때 생긴 시계열은 increase 가 첫 값을 못 셈)
     this.uncoveredSells = Counter.builder("trade.cancel.review").tag("reason", "uncovered_sell")
@@ -50,13 +45,12 @@ public class HoldingsRebuilder {
   public boolean rebuild(String userId, Long accountId, String symbol, boolean reviewUncovered) {
     Optional<Holdings> existing =
       holdingsRepository.findByUserIdAndAccountIdAndSymbolWithLock(userId, accountId, symbol);
-    int pricePrecision = tradeProperties.getCalculation().getPricePrecision();
 
     Holdings rebuilt = null;
     List<Trade> ledger = tradeRepository.findByUserIdAndAccountIdAndSymbolAndStatusOrderByExecutedAtAscIdAsc(
       userId, accountId, symbol, TradeStatus.COMPLETED).stream().sorted(TradeOrder.LEDGER).toList();
     for (Trade trade : ledger) {
-      HoldingsCalculator.Applied applied = HoldingsCalculator.apply(rebuilt, trade, pricePrecision);
+      HoldingsCalculator.Applied applied = HoldingsCalculator.apply(rebuilt, trade);
       if (applied.uncovered()) {
         if (reviewUncovered) {
           uncoveredSells.increment();
@@ -71,7 +65,7 @@ public class HoldingsRebuilder {
     BigDecimal oldAvgPrice = existing.map(Holdings::getAvgPurchasePrice).orElse(BigDecimal.ZERO);
     boolean changed = rebuilt == null ? existing.isPresent()
       : existing.isEmpty() || oldQuantity.compareTo(rebuilt.getTotalQuantity()) != 0
-      || oldAvgPrice.compareTo(rebuilt.getAvgPurchasePrice().setScale(AVG_PRICE_SCALE, RoundingMode.HALF_UP)) != 0;
+      || oldAvgPrice.compareTo(rebuilt.getAvgPurchasePrice().setScale(TradeScales.AVG_PRICE, RoundingMode.HALF_UP)) != 0;
     if (rebuilt == null) {
       existing.ifPresent(holdingsRepository::delete);
     } else if (existing.isPresent()) {

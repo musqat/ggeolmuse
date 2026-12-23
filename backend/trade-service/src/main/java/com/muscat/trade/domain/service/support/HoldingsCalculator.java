@@ -1,6 +1,5 @@
 package com.muscat.trade.domain.service.support;
 
-import com.muscat.trade.common.constants.TradeConstants;
 import com.muscat.trade.common.enums.type.TradeType;
 import com.muscat.trade.domain.entity.Holdings;
 import com.muscat.trade.domain.entity.Trade;
@@ -17,7 +16,7 @@ public final class HoldingsCalculator {
   }
 
   // current 를 직접 변경(보유가 없을 때 매수면 새 보유)
-  public static Applied apply(@Nullable Holdings current, Trade trade, int pricePrecision) {
+  public static Applied apply(@Nullable Holdings current, Trade trade) {
     if (trade.getTradeType() == TradeType.BUY) {
       if (current == null) {
         return new Applied(Holdings.builder()
@@ -30,7 +29,7 @@ public final class HoldingsCalculator {
           .totalInvestedAmount(trade.getQuantity().multiply(trade.getPrice()))
           .build(), false);
       }
-      current.addPurchase(trade.getQuantity(), trade.getPrice(), pricePrecision);
+      current.addPurchase(trade.getQuantity(), trade.getPrice());
       return new Applied(current, false);
     }
 
@@ -40,7 +39,7 @@ public final class HoldingsCalculator {
     if (current.getTotalQuantity().compareTo(trade.getQuantity()) == 0) {
       return new Applied(null, false);
     }
-    current.sellShares(trade.getQuantity(), TradeConstants.SELL_RATIO_PRECISION);
+    current.sellShares(trade.getQuantity());
     return new Applied(current, false);
   }
 }

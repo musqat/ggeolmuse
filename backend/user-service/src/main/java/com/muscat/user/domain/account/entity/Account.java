@@ -1,7 +1,10 @@
 package com.muscat.user.domain.account.entity;
 
+import com.muscat.commonlib.exception.BusinessException;
+import com.muscat.commonlib.exception.CommonResponse;
 import com.muscat.commonlib.util.Amounts;
 import com.muscat.user.common.enums.response.AccountResponse;
+import com.muscat.user.common.enums.type.CurrencyType;
 import com.muscat.user.common.exception.AccountException;
 import com.muscat.user.domain.user.entity.User;
 import jakarta.persistence.Column;
@@ -117,31 +120,33 @@ public class Account {
       id, accountNumber, accountName, balanceKrw, balanceUsd);
   }
 
-  // 잔액 검증
-  public void validateSufficientKrwBalance(BigDecimal amount) {
-    if (this.balanceKrw.compareTo(amount) < 0) {
-      throw new AccountException(
-        AccountResponse.INSUFFICIENT_BALANCE
-      );
-    }
+  public BigDecimal balanceOf(CurrencyType currency) {
+    return switch (currency) {
+      case KRW -> balanceKrw;
+      case USD -> balanceUsd;
+    };
   }
 
-  public void validateSufficientUsdBalance(BigDecimal amount) {
-    if (this.balanceUsd.compareTo(amount) < 0) {
-      throw new AccountException(
-        AccountResponse.INSUFFICIENT_USD_BALANCE
-      );
+  // 원화로 환산한 총 자산(달러 잔액이 0 이면 환율을 보지 않음)
+  public BigDecimal totalValueInKrw(BigDecimal exchangeRate) {
+    if (this.balanceUsd.signum() == 0) {
+      return Amounts.roundKrw(this.balanceKrw);
     }
+    if (exchangeRate == null || exchangeRate.signum() <= 0) {
+      throw new BusinessException(CommonResponse.INVALID_EXCHANGE_RATE);
+    }
+    return Amounts.roundKrw(this.balanceKrw.add(Amounts.roundKrw(this.balanceUsd.multiply(exchangeRate))));
   }
 
   // KRW 입금
-  public void depositKrw(BigDecimal amount) {
+  public BalanceChange depositKrw(BigDecimal amount) {
     Amounts.validatePositiveAmount(amount);
     this.balanceKrw = this.balanceKrw.add(amount);
+    return BalanceChange.krw(amount);
   }
 
   // USD 잔액 조정(거래 서비스 전용: 양수 · 음수 모두 가능, 빼서 마이너스가 될 때만 거절)
-  public void adjustUsdBalance(BigDecimal amount) {
+  public BalanceChange adjustUsdBalance(BigDecimal amount) {
     BigDecimal newBalance = this.balanceUsd.add(amount);
 
     if (amount.signum() < 0 && newBalance.compareTo(BigDecimal.ZERO) < 0) {
@@ -151,33 +156,45 @@ public class Account {
     }
 
     this.balanceUsd = newBalance;
+    return BalanceChange.usd(amount);
   }
 
   // 배당 몫 조정(반환으로 잔액이 마이너스가 되어도 막지 않음)
-  public void applyDividendAdjustment(BigDecimal amount) {
+  public BalanceChange applyDividendAdjustment(BigDecimal amount) {
     this.balanceUsd = this.balanceUsd.add(amount);
+    return BalanceChange.usd(amount);
   }
 
-  // KRW -> USD 환전(새 평균이 정상 환율 범위 밖이면 이번 환전 금액으로 두 누계 다시 시작)
-  public void executeExchangeKrwToUsd(BigDecimal krwToDeduct, BigDecimal usdToAdd,
-                                      BigDecimal newAvgRate, BigDecimal krwAmountForAvg) {
-    validateSufficientKrwBalance(krwToDeduct);
+  // 환전(최소 금액 → 잔액 → 최대 금액 순서로 검증)
+  public BalanceChange exchange(ExchangeDirection direction, BigDecimal amount, BigDecimal exchangeRate) {
+    String from = direction.getFrom().name();
+    Amounts.validateMinimumExchangeAmount(amount, from);
+    Amounts.validateSufficientBalance(balanceOf(direction.getFrom()), amount, from);
+    BigDecimal received = direction.convert(amount, exchangeRate);
 
-    this.balanceKrw = this.balanceKrw.subtract(krwToDeduct);
-    this.balanceUsd = this.balanceUsd.add(usdToAdd);
-    if (Amounts.isExchangeRateInRange(newAvgRate)) {
-      this.totalExchangedKrw = this.totalExchangedKrw.add(krwAmountForAvg);
-      this.totalExchangedUsd = this.totalExchangedUsd.add(usdToAdd);
-      this.avgExchangeRate = newAvgRate;
-    } else {
-      this.totalExchangedKrw = krwAmountForAvg;
-      this.totalExchangedUsd = usdToAdd;
-      this.avgExchangeRate = ratio(krwAmountForAvg, usdToAdd);
-    }
+    return switch (direction) {
+      case KRW_TO_USD -> exchangeKrwToUsd(amount, received);
+      case USD_TO_KRW -> exchangeUsdToKrw(amount, received);
+    };
+  }
+
+  // 새 평균이 정상 환율 범위 밖이면 이번 환전 금액으로 두 누계 다시 시작
+  private BalanceChange exchangeKrwToUsd(BigDecimal krw, BigDecimal usd) {
+    alignExchangeTotals();
+    BigDecimal totalKrw = this.totalExchangedKrw.add(krw);
+    BigDecimal totalUsd = this.totalExchangedUsd.add(usd);
+    boolean restart = !Amounts.isExchangeRateInRange(ratio(totalKrw, totalUsd));
+
+    this.balanceKrw = this.balanceKrw.subtract(krw);
+    this.balanceUsd = this.balanceUsd.add(usd);
+    this.totalExchangedKrw = restart ? krw : totalKrw;
+    this.totalExchangedUsd = restart ? usd : totalUsd;
+    this.avgExchangeRate = ratio(this.totalExchangedKrw, this.totalExchangedUsd);
+    return new BalanceChange(krw.negate(), usd);
   }
 
   // 평균 환율과 1% 넘게 어긋난 환전 누계 맞춤(평균 환율 0 이면 두 누계 0, 아니면 달러 누계 = 원화 누계 / 평균 환율)
-  public void alignExchangeTotals() {
+  void alignExchangeTotals() {
     if (this.avgExchangeRate.signum() == 0) {
       this.totalExchangedKrw = BigDecimal.ZERO;
       this.totalExchangedUsd = BigDecimal.ZERO;
@@ -192,22 +209,19 @@ public class Account {
       this.totalExchangedKrw.divide(this.avgExchangeRate, 10, Amounts.ROUND_MODE));
   }
 
-  // USD -> KRW 환전(남은 달러 잔액 비율만큼 두 환전 누계 축소, 달러 잔액이 0 이면 평균 환율도 0)
-  public void executeExchangeUsdToKrw(BigDecimal usdToDeduct, BigDecimal krwToAdd) {
-    validateSufficientUsdBalance(usdToDeduct);
-
+  // 남은 달러 잔액 비율만큼 두 환전 누계 축소, 달러 잔액이 0 이면 평균 환율도 0
+  private BalanceChange exchangeUsdToKrw(BigDecimal usd, BigDecimal krw) {
     BigDecimal usdBefore = this.balanceUsd;
-    this.balanceUsd = this.balanceUsd.subtract(usdToDeduct);
-    this.balanceKrw = this.balanceKrw.add(krwToAdd);
+    this.balanceUsd = this.balanceUsd.subtract(usd);
+    this.balanceKrw = this.balanceKrw.add(krw);
 
-    BigDecimal remaining = usdBefore.signum() > 0
-      ? this.balanceUsd.divide(usdBefore, 10, Amounts.ROUND_MODE)
-      : BigDecimal.ZERO;
+    BigDecimal remaining = this.balanceUsd.divide(usdBefore, 10, Amounts.ROUND_MODE);
     this.totalExchangedKrw = Amounts.roundKrw(this.totalExchangedKrw.multiply(remaining));
     this.totalExchangedUsd = Amounts.roundUsd(this.totalExchangedUsd.multiply(remaining));
     if (this.balanceUsd.signum() == 0) {
       this.avgExchangeRate = BigDecimal.ZERO;
     }
+    return new BalanceChange(krw, usd.negate());
   }
 
   // 원화 / 달러 환율(소수 6자리)

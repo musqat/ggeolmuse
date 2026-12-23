@@ -277,10 +277,10 @@ public class AssetServiceImpl implements AssetService {
         .orElseThrow(() -> new MarketDataException(MarketDataResponse.SYMBOL_NOT_FOUND));
       candles.stream()
         .max(Comparator.comparing(Candle::getDate))
-        .filter(latest -> asset.getLatestDate() == null || !latest.getDate().isBefore(asset.getLatestDate()))
         .ifPresent(latest -> {
-          asset.updateLatestClose(latest.getClose(), latest.getDate());
-          assetRepository.save(asset);
+          if (asset.updateLatestClose(latest.getClose(), latest.getDate())) {
+            assetRepository.save(asset);
+          }
         });
       return saved;
     });

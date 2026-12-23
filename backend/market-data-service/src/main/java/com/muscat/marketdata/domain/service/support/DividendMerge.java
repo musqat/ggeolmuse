@@ -1,6 +1,7 @@
 package com.muscat.marketdata.domain.service.support;
 
 import com.muscat.marketdata.domain.dto.DividendDto;
+import com.muscat.marketdata.domain.entity.Candle;
 import com.muscat.marketdata.domain.entity.Dividend;
 import com.muscat.marketdata.domain.mapper.MarketDataMapper;
 import com.muscat.marketdata.domain.repository.DividendRepository;
@@ -16,11 +17,30 @@ public final class DividendMerge {
   // dividend.amount 칸의 소수 자리
   private static final int DB_SCALE = 8;
 
+  // 배당 금액 칸의 마지막 자리 한 단위(분할 비율을 곱한 뒤 비교 허용치)
+  private static final BigDecimal UNIT = BigDecimal.ONE.movePointLeft(DB_SCALE);
+
   private DividendMerge() {
   }
 
   // 바뀐 행과 바꾸기 전 주당 금액(없던 배당은 빈 값)
   public record Change(Dividend row, BigDecimal before) {
+
+    // 주당 금액이 배당락일 뒤 새 분할 비율의 곱만큼만 바뀌었는지
+    public boolean isSplitOnly(List<Candle> splits) {
+      if (before == null) {
+        return false;
+      }
+      BigDecimal factor = splits.stream()
+        .filter(split -> split.getDate().isAfter(row.getExDate()))
+        .map(Candle::getSplitCoefficient)
+        .reduce(BigDecimal.ONE, BigDecimal::multiply);
+      if (factor.compareTo(BigDecimal.ONE) == 0) {
+        return false;
+      }
+      BigDecimal gap = before.subtract(row.getAmount().multiply(factor)).abs();
+      return gap.compareTo(factor.add(BigDecimal.ONE).multiply(UNIT)) <= 0;
+    }
   }
 
   public static List<Dividend> changedRows(DividendRepository repository, List<DividendDto> fetched) {

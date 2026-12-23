@@ -24,10 +24,10 @@ import com.muscat.marketdata.domain.dto.admin.UpdateResponse;
 import com.muscat.marketdata.domain.entity.Asset;
 import com.muscat.marketdata.domain.service.AssetPriceBatchUpdater;
 import com.muscat.marketdata.domain.service.AssetService;
-import com.muscat.marketdata.domain.service.CandleGapScanService;
 import com.muscat.marketdata.domain.service.CandleRefreshService;
 import com.muscat.marketdata.domain.service.FxCollectionService;
-import com.muscat.marketdata.domain.service.UnadjustedScanService;
+import com.muscat.marketdata.domain.service.SymbolScanService;
+import com.muscat.marketdata.domain.service.SymbolScanService.Kind;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
@@ -58,8 +58,7 @@ public class AdminMarketController {
 
   private final AssetService assetService;
   private final AssetPriceBatchUpdater priceBatchUpdater;
-  private final UnadjustedScanService scanService;
-  private final CandleGapScanService gapScanService;
+  private final SymbolScanService scanService;
   private final CandleRefreshService candleRefreshService;
   private final FxCollectionService fxCollectionService;
   private final AdminJobRunner jobRunner;
@@ -254,23 +253,7 @@ public class AdminMarketController {
   // 분할 계수가 기록된 종목(탐색이 몇 분 걸려 마지막 결과만)
   @GetMapping("/candles/unadjusted")
   public ResponseEntity<UnadjustedResponse> findUnadjusted() {
-    UnadjustedScanService.Result last = scanService.getLast();
-
-    if (last == null) {
-      return ResponseEntity.ok(UnadjustedResponse.builder()
-        .running(scanService.isRunning())
-        .build());
-    }
-
-    return ResponseEntity.ok(UnadjustedResponse.builder()
-      .running(scanService.isRunning())
-      .from(last.getFrom())
-      .count(last.getCount())
-      .symbols(last.getSymbols())
-      .finishedAt(last.getFinishedAt() != null ? last.getFinishedAt().toString() : null)
-      .tookMillis(last.getTookMillis())
-      .error(last.getError())
-      .build());
+    return ResponseEntity.ok(lastScan(Kind.SPLITS));
   }
 
   // 분할 종목 탐색 시작(결과는 GET 으로)
@@ -278,7 +261,7 @@ public class AdminMarketController {
   public ResponseEntity<UnadjustedResponse> scanUnadjusted(
     @RequestParam(defaultValue = "1970-01-01") LocalDate from) {
 
-    boolean started = scanService.start(from);
+    boolean started = scanService.start(Kind.SPLITS, from);
     log.info("분할 종목 탐색 요청: from={}, started={}", from, started);
 
     return ResponseEntity.accepted().body(UnadjustedResponse.builder()
@@ -290,8 +273,13 @@ public class AdminMarketController {
   // 일봉이 오래 빈 종목(탐색이 전 종목 일봉을 훑어 마지막 결과만)
   @GetMapping("/candles/gaps")
   public ResponseEntity<UnadjustedResponse> findCandleGaps() {
-    CandleGapScanService.Result last = gapScanService.getLast();
-    UnadjustedResponse.UnadjustedResponseBuilder body = UnadjustedResponse.builder().running(gapScanService.isRunning());
+    return ResponseEntity.ok(lastScan(Kind.GAPS));
+  }
+
+  // 진행 여부와 마지막 탐색 결과(탐색한 적이 없으면 진행 여부만)
+  private UnadjustedResponse lastScan(Kind kind) {
+    SymbolScanService.Result last = scanService.getLast(kind);
+    UnadjustedResponse.UnadjustedResponseBuilder body = UnadjustedResponse.builder().running(scanService.isRunning(kind));
     if (last != null) {
       body.from(last.getFrom())
         .count(last.getCount())
@@ -300,13 +288,13 @@ public class AdminMarketController {
         .tookMillis(last.getTookMillis())
         .error(last.getError());
     }
-    return ResponseEntity.ok(body.build());
+    return body.build();
   }
 
   // 빈 구간 종목 탐색 시작(시작일이 없으면 최근 2년, 결과는 GET 으로, 다시 받기는 /candles/refresh)
   @PostMapping("/candles/gaps/scan")
   public ResponseEntity<UnadjustedResponse> scanCandleGaps(@RequestParam(required = false) LocalDate from) {
-    boolean started = gapScanService.start(from);
+    boolean started = scanService.start(Kind.GAPS, from);
     log.info("빈 구간 종목 탐색 요청: from={}, started={}", from, started);
 
     return ResponseEntity.accepted().body(UnadjustedResponse.builder().running(true).from(from).build());

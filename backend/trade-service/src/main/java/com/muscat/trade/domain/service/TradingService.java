@@ -1,9 +1,7 @@
 package com.muscat.trade.domain.service;
 
 import com.muscat.trade.domain.dto.OrderCommand;
-import com.muscat.trade.domain.dto.request.TradingCapacityRequestDto;
 import com.muscat.trade.domain.dto.response.TradeResponseDto;
-import com.muscat.trade.domain.dto.response.TradingCapacityResponseDto;
 import java.util.List;
 
 public interface TradingService {
@@ -19,10 +17,4 @@ public interface TradingService {
 
   // 사용자의 체결 한 건(없거나 남의 체결이면 TRADE_NOT_FOUND)
   TradeResponseDto getTrade(String userId, Long tradeId);
-
-  // 매수 가능한 주식 수량 계산
-  TradingCapacityResponseDto calculateBuyingCapacity(String userId, TradingCapacityRequestDto request);
-
-  // 매도 가능한 주식 수량 계산
-  TradingCapacityResponseDto calculateSellingCapacity(String userId, TradingCapacityRequestDto request);
 }

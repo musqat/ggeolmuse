@@ -32,7 +32,7 @@ class HoldingsCalculatorTest {
   @DisplayName("첫 매수는 체결가로 새 보유를 만들고, 투자금은 평균 단가처럼 수수료를 뺀 체결 금액이다")
   void apply_FirstBuy_CreatesHoldings() {
     HoldingsCalculator.Applied applied =
-      HoldingsCalculator.apply(null, trade(TradeType.BUY, "10", "150.00", "1501.50"), 2);
+      HoldingsCalculator.apply(null, trade(TradeType.BUY, "10", "150.00", "1501.50"));
 
     assertThat(applied.uncovered()).isFalse();
     assertThat(applied.holdings().getTotalQuantity()).isEqualByComparingTo("10");
@@ -43,8 +43,8 @@ class HoldingsCalculatorTest {
   @Test
   @DisplayName("같은 체결이면 첫 매수와 추가 매수가 투자금에 같은 금액을 더한다")
   void apply_FirstAndAdditionalBuy_SameBasis() {
-    Holdings first = HoldingsCalculator.apply(null, trade(TradeType.BUY, "10", "150.00", "1501.50"), 2).holdings();
-    HoldingsCalculator.apply(first, trade(TradeType.BUY, "10", "150.00", "1501.50"), 2);
+    Holdings first = HoldingsCalculator.apply(null, trade(TradeType.BUY, "10", "150.00", "1501.50")).holdings();
+    HoldingsCalculator.apply(first, trade(TradeType.BUY, "10", "150.00", "1501.50"));
 
     assertThat(first.getTotalInvestedAmount()).isEqualByComparingTo("3000.00");
     assertThat(first.getTotalInvestedAmount())
@@ -57,7 +57,7 @@ class HoldingsCalculatorTest {
     Holdings current = holdings("5", "140.00", "700.00");
 
     HoldingsCalculator.Applied applied =
-      HoldingsCalculator.apply(current, trade(TradeType.BUY, "10", "150.00", "1501.50"), 2);
+      HoldingsCalculator.apply(current, trade(TradeType.BUY, "10", "150.00", "1501.50"));
 
     assertThat(applied.holdings()).isSameAs(current);
     assertThat(current.getTotalQuantity()).isEqualByComparingTo("15");
@@ -71,7 +71,7 @@ class HoldingsCalculatorTest {
     Holdings current = holdings("10", "150.00", "1500.00");
 
     HoldingsCalculator.Applied applied =
-      HoldingsCalculator.apply(current, trade(TradeType.SELL, "4", "160.00", "640.00"), 2);
+      HoldingsCalculator.apply(current, trade(TradeType.SELL, "4", "160.00", "640.00"));
 
     assertThat(applied.uncovered()).isFalse();
     assertThat(current.getTotalQuantity()).isEqualByComparingTo("6");
@@ -83,7 +83,7 @@ class HoldingsCalculatorTest {
   @DisplayName("전량 매도면 보유가 없어진다")
   void apply_FullSell_RemovesHoldings() {
     HoldingsCalculator.Applied applied = HoldingsCalculator.apply(
-      holdings("10", "150.00", "1500.00"), trade(TradeType.SELL, "10", "160.00", "1600.00"), 2);
+      holdings("10", "150.00", "1500.00"), trade(TradeType.SELL, "10", "160.00", "1600.00"));
 
     assertThat(applied.holdings()).isNull();
     assertThat(applied.uncovered()).isFalse();
@@ -93,10 +93,10 @@ class HoldingsCalculatorTest {
   @DisplayName("보유보다 많이 팔거나 보유가 없으면 uncovered")
   void apply_Oversell_Uncovered() {
     assertThat(HoldingsCalculator.apply(
-      holdings("3", "150.00", "450.00"), trade(TradeType.SELL, "4", "160.00", "640.00"), 2).uncovered())
+      holdings("3", "150.00", "450.00"), trade(TradeType.SELL, "4", "160.00", "640.00")).uncovered())
       .isTrue();
     assertThat(HoldingsCalculator.apply(
-      null, trade(TradeType.SELL, "1", "160.00", "160.00"), 2).uncovered())
+      null, trade(TradeType.SELL, "1", "160.00", "160.00")).uncovered())
       .isTrue();
   }
 }

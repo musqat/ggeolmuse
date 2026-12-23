@@ -8,6 +8,7 @@ import com.muscat.marketdata.domain.repository.AdminJobRunRepository;
 import com.muscat.marketdata.domain.repository.FxRateRepository;
 import com.muscat.marketdata.domain.service.FxCollectionService;
 import com.muscat.marketdata.domain.service.support.AdminJobState;
+import com.muscat.marketdata.domain.service.support.AdminJobs;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -16,9 +17,6 @@ import java.util.List;
 import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.context.annotation.Lazy;
-import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
 
 // 관리자 환율 수집(빠진 날 채우기 · 전체 받기, 최근 날부터, 백그라운드로 하나만 실행 · 진행과 마지막 결과는 파드 사이 공유)
@@ -37,27 +35,17 @@ public class FxCollectionServiceImpl implements FxCollectionService {
   private final FxRateRepository fxRateRepository;
   private final AdminJobRunRepository adminJobRunRepository;
   private final MarketDataProperties properties;
+  private final AdminJobs jobs;
   private final AdminJobState jobState;
   private final Clock clock;
 
-  // self-injection(같은 빈에서 직접 부르면 @Async 프록시를 안 탐)
-  @Lazy
-  @Autowired
-  private FxCollectionService self;
-
-  /** 이미 돌고 있으면 false */
   @Override
   public boolean start(Mode mode) {
-    if (!jobState.tryStart(JOB_NAME)) {
-      return false;
-    }
-    self.collect(mode);
-    return true;
+    return jobs.start(JOB_NAME, () -> collect(mode));
   }
 
-  @Async
-  @Override
-  public void collect(Mode mode) {
+  // 최근 날부터 받아 저장하고 마지막 진행을 돌려줌
+  private Progress collect(Mode mode) {
     Progress current = Progress.builder().mode(mode).startedAt(LocalDateTime.now(clock.withZone(KST))).build();
     jobState.save(JOB_NAME, current);
     try {
@@ -96,9 +84,8 @@ public class FxCollectionServiceImpl implements FxCollectionService {
     } catch (Exception e) {
       log.error("[환율수집] 관리자 {} 실패", mode, e);
       current = current.toBuilder().finishedAt(LocalDateTime.now(clock.withZone(KST))).stoppedReason(e.getMessage()).build();
-    } finally {
-      jobState.finish(JOB_NAME, current);
     }
+    return current;
   }
 
   // 그 날짜 환율을 받아 저장(받으면 true)

@@ -1,7 +1,6 @@
 package com.muscat.user.domain.account.dto.response;
 
 import com.muscat.user.domain.account.entity.Account;
-import com.muscat.user.domain.account.service.support.AccountCalculator;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.math.BigDecimal;
 
@@ -39,14 +38,13 @@ public record BalanceResponseDto(
   BigDecimal slippageRate          // 슬리피지율
 ) {
 
-  public static BalanceResponseDto of(Account account, BigDecimal currentRate,
-                                      AccountCalculator calculator) {
+  public static BalanceResponseDto of(Account account, BigDecimal currentRate) {
     return new BalanceResponseDto(
       account.getAccountName(),
       account.getAccountNumber(),
       account.getBalanceUsd(),
       account.getBalanceKrw(),
-      calculator.calculateTotalValueInKrw(account, currentRate),
+      account.totalValueInKrw(currentRate),
       account.getAvgExchangeRate(),
       currentRate,
       account.getCommissionRate(),

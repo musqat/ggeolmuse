@@ -1,5 +1,6 @@
 package com.muscat.trade.common.util;
 
+import com.muscat.trade.common.constants.TradeScales;
 import com.muscat.trade.common.enums.type.TradeType;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -12,7 +13,7 @@ public final class SlippagePricing {
   }
 
   public static BigDecimal apply(BigDecimal marketPrice, @Nullable BigDecimal slippageRate,
-                                 TradeType tradeType, int scale) {
+                                 TradeType tradeType) {
     if (slippageRate == null || slippageRate.signum() <= 0) {
       return marketPrice;
     }
@@ -21,6 +22,6 @@ public final class SlippagePricing {
       ? BigDecimal.ONE.add(slippageRate)
       : BigDecimal.ONE.subtract(slippageRate);
 
-    return marketPrice.multiply(factor).setScale(scale, RoundingMode.HALF_UP);
+    return marketPrice.multiply(factor).setScale(TradeScales.EXECUTION_PRICE, RoundingMode.HALF_UP);
   }
 }

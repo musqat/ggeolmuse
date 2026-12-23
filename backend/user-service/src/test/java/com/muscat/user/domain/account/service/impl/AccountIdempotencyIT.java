@@ -15,7 +15,7 @@ import com.muscat.user.domain.account.port.MarketDataPort;
 import com.muscat.user.domain.account.repository.AccountHistoryRepository;
 import com.muscat.user.domain.account.repository.AccountRepository;
 import com.muscat.user.domain.account.repository.IdempotencyRecordRepository;
-import com.muscat.user.domain.account.service.AccountHistoryService;
+import com.muscat.user.domain.account.service.support.AccountLogger;
 import com.muscat.user.domain.account.service.support.IdempotencyGuard;
 import com.muscat.user.domain.user.entity.User;
 import com.muscat.user.domain.user.repository.UserRepository;
@@ -77,7 +77,7 @@ class AccountIdempotencyIT {
   private UserRepository userRepository;
 
   @MockitoSpyBean
-  private AccountHistoryService accountHistoryService;
+  private AccountLogger accountLogger;
 
   @MockitoSpyBean
   private IdempotencyGuard idempotencyGuard;
@@ -121,7 +121,7 @@ class AccountIdempotencyIT {
       assertThat(firstChecks.await(10, TimeUnit.SECONDS)).isTrue();
       Thread.sleep(200);
       return invocation.callRealMethod();
-    }).given(accountHistoryService).createDepositHistory(any(), any(), any(), any(), any());
+    }).given(accountLogger).logKrwDeposit(any(), any(), any());
 
     ExecutorService pool = Executors.newFixedThreadPool(2);
     CountDownLatch start = new CountDownLatch(1);

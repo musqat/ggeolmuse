@@ -2,7 +2,6 @@ package com.muscat.trade.domain.service.impl;
 
 import com.muscat.trade.common.enums.type.FlowPeriod;
 import com.muscat.trade.common.enums.type.TradeStatus;
-import com.muscat.trade.config.TradeProperties;
 import com.muscat.trade.domain.dto.response.ProfitFlowResponse;
 import com.muscat.trade.domain.dto.response.ProfitFlowResponse.ProfitPoint;
 import com.muscat.trade.domain.entity.AccountProfitDaily;
@@ -41,7 +40,6 @@ public class ProfitFlowServiceImpl implements ProfitFlowService {
   private final PortfolioStatsReader portfolioStatsReader;
   private final AccountProfitDailyRepository accountProfitDailyRepository;
   private final AccountProfitStore accountProfitStore;
-  private final TradeProperties tradeProperties;
   private final Clock clock;
 
   // accountId 는 계좌 ID 또는 all, 남의 계좌면 접근 거부
@@ -72,7 +70,7 @@ public class ProfitFlowServiceImpl implements ProfitFlowService {
     List<AccountProfitDaily> stored =
       accountProfitDailyRepository.findByUserIdAndAccountIdOrderByTradeDateAsc(userId, accountId);
     LocalDate first = earliest(trades.stream()
-      .filter(trade -> trade.getStatus() == TradeStatus.COMPLETED)
+      .filter(Trade::countsInHoldings)
       .map(Trade::getTradeDate));
     if (first == null) {
       if (!stored.isEmpty()) {
@@ -149,7 +147,7 @@ public class ProfitFlowServiceImpl implements ProfitFlowService {
   private List<DailyProfit> compute(List<Trade> trades, List<DividendPayout> payouts, LocalDate from,
                                     LocalDate today) {
     List<Trade> completed = trades.stream()
-      .filter(trade -> trade.getStatus() == TradeStatus.COMPLETED)
+      .filter(Trade::countsInHoldings)
       .toList();
     TreeSet<LocalDate> days = new TreeSet<>();
     Map<String, NavigableMap<LocalDate, BigDecimal>> closes = new HashMap<>();
@@ -165,7 +163,6 @@ public class ProfitFlowServiceImpl implements ProfitFlowService {
     payouts.forEach(payout -> days.add(payout.getExDate()));
     List<LocalDate> range = List.copyOf(days.subSet(from, true, today, true));
 
-    return ProfitFlowCalculator.calculate(trades, payouts, closes, portfolioStatsReader.fxRates(range), range,
-      tradeProperties.getCalculation().getPricePrecision());
+    return ProfitFlowCalculator.calculate(trades, payouts, closes, portfolioStatsReader.fxRates(range), range);
   }
 }

@@ -91,7 +91,7 @@ class ProfitFlowCalculatorTest {
 
     List<DailyProfit> days = ProfitFlowCalculator.calculate(trades, List.of(payout("AAPL", D4, "1.20")),
       Map.of("AAPL", closes(D1, "101.00", D2, "105.00", D3, "110.00", D4, "108.00")), rates,
-      List.of(D1, D2, D3, D4), 2);
+      List.of(D1, D2, D3, D4));
 
     assertThat(days).extracting(DailyProfit::date).containsExactly(D1, D2, D3, D4);
     assertThat(days).extracting(DailyProfit::profitKrw)
@@ -118,7 +118,7 @@ class ProfitFlowCalculatorTest {
     rates.putAll(fx("1320", D3));
 
     List<DailyProfit> days = ProfitFlowCalculator.calculate(trades, List.of(),
-      Map.of("AAPL", closes(D1, "101.00"), "MSFT", closes(D2, "50.00")), rates, List.of(D1, D2, D3), 2);
+      Map.of("AAPL", closes(D1, "101.00"), "MSFT", closes(D2, "50.00")), rates, List.of(D1, D2, D3));
 
     assertThat(days).extracting(DailyProfit::investedUsd).usingElementComparator(BigDecimal::compareTo)
       .containsExactly(new BigDecimal("1000.00"), new BigDecimal("1100.00"), new BigDecimal("100.00"));
@@ -130,7 +130,7 @@ class ProfitFlowCalculatorTest {
   @DisplayName("종가가 없는 날은 그 앞 가장 늦은 종가로 평가하고, 환율이 없는 날은 점을 만들지 않는다")
   void calculate_UsesEarlierCloseAndSkipsDayWithoutFx() {
     List<DailyProfit> days = ProfitFlowCalculator.calculate(List.of(buy("AAPL", "10", "100.00", "0.00", D1)),
-      List.of(), Map.of("AAPL", closes(D1, "101.00")), fx("1000", D1, D2), List.of(D1, D2, D3), 2);
+      List.of(), Map.of("AAPL", closes(D1, "101.00")), fx("1000", D1, D2), List.of(D1, D2, D3));
 
     assertThat(days).extracting(DailyProfit::date).containsExactly(D1, D2);
     assertThat(days.getLast().unrealizedUsd()).isEqualByComparingTo("10.00");
@@ -148,7 +148,7 @@ class ProfitFlowCalculatorTest {
 
     List<DailyProfit> days = ProfitFlowCalculator.calculate(trades,
       List.of(payout("AAPL", LocalDate.of(2023, 12, 29), "2.00")),
-      Map.of("AAPL", closes(D1, "100.00", D2, "120.00")), fx("1", D1, D2), List.of(D1, D2), 2);
+      Map.of("AAPL", closes(D1, "100.00", D2, "120.00")), fx("1", D1, D2), List.of(D1, D2));
 
     assertThat(days.getFirst().unrealizedUsd()).isEqualByComparingTo("0.00");
     assertThat(days.getFirst().dividendUsd()).isEqualByComparingTo("2.00");
@@ -167,7 +167,7 @@ class ProfitFlowCalculatorTest {
       sell("TSLA", "2", "50.00", "0.00", D2));
 
     List<DailyProfit> days = ProfitFlowCalculator.calculate(trades, List.of(),
-      Map.of("AAPL", closes(D1, "100.00"), "MSFT", closes(D1, "10.00")), fx("1", D1, D2), List.of(D1, D2), 2);
+      Map.of("AAPL", closes(D1, "100.00"), "MSFT", closes(D1, "10.00")), fx("1", D1, D2), List.of(D1, D2));
 
     assertThat(days.getLast().realizedUsd()).isEqualByComparingTo("40.00");
     assertThat(days.getLast().unrealizedUsd()).isEqualByComparingTo("0.00");
@@ -177,7 +177,7 @@ class ProfitFlowCalculatorTest {
   @DisplayName("종가를 하나도 못 받은 종목은 0 으로 평가한다")
   void calculate_NoCloseValuedAtZero() {
     List<DailyProfit> days = ProfitFlowCalculator.calculate(List.of(buy("AAPL", "2", "50.00", "0.00", D1)),
-      List.of(), Map.of(), fx("1", D1), List.of(D1), 2);
+      List.of(), Map.of(), fx("1", D1), List.of(D1));
 
     assertThat(days.getFirst().unrealizedUsd()).isEqualByComparingTo("-100.00");
   }

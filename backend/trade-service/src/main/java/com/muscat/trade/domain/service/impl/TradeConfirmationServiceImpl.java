@@ -1,8 +1,6 @@
 package com.muscat.trade.domain.service.impl;
 
 import com.muscat.messaging.event.TradeSettledEvent;
-import com.muscat.trade.common.enums.type.TradeStatus;
-import com.muscat.trade.common.enums.type.TradeType;
 import com.muscat.trade.common.metrics.TradeMetrics;
 import com.muscat.trade.domain.entity.Trade;
 import com.muscat.trade.domain.event.TradeConfirmedEvent;
@@ -44,17 +42,14 @@ public class TradeConfirmationServiceImpl implements TradeConfirmationService {
         trade.getId(), event.getUserId());
       return;
     }
-    if (trade.getTradeType() == TradeType.SELL && trade.getStatus() == TradeStatus.COMPLETED) {
-      trade.markSettled(LocalDateTime.now(clock));
-      return;
-    }
-    if (trade.getStatus() != TradeStatus.PENDING) {
+    Trade.Settlement settlement = trade.settle(LocalDateTime.now(clock));
+    if (settlement == Trade.Settlement.IGNORED) {
       log.info("대기 체결이 아니라 넘어감: tradeId={}, status={}", trade.getId(), trade.getStatus());
+    }
+    if (settlement != Trade.Settlement.BUY_COMPLETED) {
       return;
     }
 
-    trade.complete();
-    trade.markSettled(LocalDateTime.now(clock));
     holdingsRebuilder.rebuild(trade.getUserId(), trade.getAccountId(), trade.getSymbol(), false);
     eventPublisher.publishEvent(new TradeConfirmedEvent(trade.getUserId(), trade.getAccountId(), trade.getSymbol()));
     tradeMetrics.recordCompleted(trade.getTradeType(), trade.getTotalAmount());
