@@ -4,6 +4,7 @@ import com.muscat.user.domain.account.dto.response.ExchangeCalculationResult;
 import com.muscat.user.domain.account.entity.Account;
 import java.math.BigDecimal;
 import lombok.extern.slf4j.Slf4j;
+import org.jspecify.annotations.Nullable;
 import org.slf4j.LoggerFactory;
 import org.slf4j.MDC;
 import org.springframework.stereotype.Component;
@@ -111,23 +112,19 @@ public class AccountLogger {
 
 
   // MDC 설정
-  private void setupMDC(String txType, Long accountId, String status, String txId) {
-    if (txType != null) {
-      MDC.put(TX_TYPE, txType);
-    }
+  private void setupMDC(String txType, @Nullable Long accountId, String status, @Nullable String txId) {
+    MDC.put(TX_TYPE, txType);
     if (accountId != null) {
       MDC.put(ACCOUNT_ID, String.valueOf(accountId));
     }
-    if (status != null) {
-      MDC.put(TX_STATUS, status);
-    }
+    MDC.put(TX_STATUS, status);
     if (txId != null) {
       MDC.put(TX_ID, txId);
     }
   }
 
   // MDC로 래핑된 로깅 실행
-  private void executeWithMDC(String txType, Long accountId, String status, String txId,
+  private void executeWithMDC(String txType, @Nullable Long accountId, String status, @Nullable String txId,
                               Runnable logAction) {
     try {
       setupMDC(txType, accountId, status, txId);
@@ -140,7 +137,7 @@ public class AccountLogger {
   // USD 포지션 존재 확인
   private boolean hasUsdPosition(Account account) {
     return account.getBalanceUsd().compareTo(BigDecimal.ZERO) > 0 &&
-      account.getAvgExchangeRate() != null &&
+
       account.getAvgExchangeRate().compareTo(BigDecimal.ZERO) > 0;
   }
 
