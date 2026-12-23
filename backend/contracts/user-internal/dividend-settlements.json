@@ -1,0 +1,11 @@
+{
+  "content": [
+    {
+      "accountId": 20,
+      "symbol": "AAPL",
+      "exDate": "2024-02-09",
+      "amount": 2.03
+    }
+  ],
+  "last": true
+}
