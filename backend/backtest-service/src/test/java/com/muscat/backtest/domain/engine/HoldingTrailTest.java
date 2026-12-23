@@ -1,11 +1,11 @@
 package com.muscat.backtest.domain.engine;
 
+import static com.muscat.backtest.Candles.candle;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.muscat.backtest.common.constants.BacktestConstants.TransactionTrigger;
 import com.muscat.backtest.domain.calculation.TradeCosts;
 import com.muscat.backtest.domain.model.StrategyTransaction;
-import com.muscat.commonlib.dto.OHLCPriceDto;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
@@ -21,11 +21,6 @@ class HoldingTrailTest {
   private static final LocalDate BUY = LocalDate.of(2024, 1, 2);
   private static final LocalDate HARVEST = LocalDate.of(2024, 12, 30);
   private static final Function<LocalDate, BigDecimal> FX = date -> new BigDecimal("1000");
-
-  private static OHLCPriceDto candle(LocalDate date, String close) {
-    BigDecimal c = new BigDecimal(close);
-    return new OHLCPriceDto("AAPL", date, c, c, c, c, c, 1L, "USD", true);
-  }
 
   // 100달러에 10주(원가 100만원)를 산 뒤 연말 정리 날 종가 150달러
   private static HoldingTrail boughtTenShares() {

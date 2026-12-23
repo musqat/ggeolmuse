@@ -118,7 +118,7 @@ public class StrategyCalculator {
     for (StrategyTransaction tx : transactions) {
       if (tx.isSell()) {
         if (shares.signum() > 0) {
-          cost = cost.subtract(cost.multiply(tx.getShares().negate()).divide(shares, 8, RoundingMode.HALF_UP));
+          cost = cost.subtract(BacktestCalculations.soldCost(cost, tx.getShares().negate(), shares));
         }
       } else {
         cost = cost.add(tx.costUsd());

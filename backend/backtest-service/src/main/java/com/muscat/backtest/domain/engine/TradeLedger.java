@@ -1,11 +1,11 @@
 package com.muscat.backtest.domain.engine;
 
-import com.muscat.backtest.common.constants.BacktestConstants.Money;
 import com.muscat.backtest.common.constants.BacktestConstants.TransactionTrigger;
 import com.muscat.backtest.common.enums.type.TaxSale;
 import com.muscat.backtest.common.enums.type.TradeReason;
 import com.muscat.backtest.common.util.FxRates;
 import com.muscat.backtest.common.util.Settlement;
+import com.muscat.backtest.domain.calculation.BacktestCalculations;
 import com.muscat.backtest.domain.calculation.RoundPurchase;
 import com.muscat.backtest.domain.calculation.TradeCosts;
 import com.muscat.backtest.domain.model.StrategyTransaction;
@@ -95,39 +95,30 @@ public final class TradeLedger {
     return capitalGainsTax ? defaultFxDate(date) : null;
   }
 
-  // 거래 달러 × 수수료율(USD 두 자리)
-  public BigDecimal fee(BigDecimal usd) {
-    return costs.fee(usd);
-  }
-
-  // 시장가에 살 때의 체결가(슬리피지만큼 비쌈)
-  public BigDecimal buyPrice(BigDecimal marketPrice) {
-    return costs.buyPrice(marketPrice);
-  }
-
-  // 시장가에 팔 때의 체결가(슬리피지만큼 쌈)
-  public BigDecimal sellPrice(BigDecimal marketPrice) {
-    return costs.sellPrice(marketPrice);
-  }
-
   // 원화를 새로 넣어 받은 날짜 환율 · 시장가의 매수 체결가로 산 거래(수수료를 뺀 달러로 소수 주)
   public StrategyTransaction buyWithDeposit(Holding holding, LocalDate planned, LocalDate date,
                                             BigDecimal marketPrice, BigDecimal krw, String trigger,
                                             @Nullable TradeReason reason) {
-    BigDecimal price = buyPrice(marketPrice);
-    RoundPurchase purchase = RoundPurchase.byAmount(krw, price, fxOn(date), costs.feeRate());
-    return buy(holding, StrategyTransaction.buy(order(holding, planned, date, price, defaultFxDate(date), trigger,
-      reason), purchase.shares(), purchase.feeUsd(), purchase.amountKrw(), null));
+    RoundPurchase purchase = RoundPurchase.byAmount(krw, marketPrice, fxOn(date), costs);
+    return buy(holding, StrategyTransaction.buy(order(holding, planned, date, purchase.price(), defaultFxDate(date),
+      trigger, reason), purchase.shares(), purchase.feeUsd(), purchase.amountKrw(), null));
   }
 
   // 현금 달러로 시장가의 매수 체결가에 산 거래(수수료는 쓴 달러에서 뺌, 새 돈 없음)
   public StrategyTransaction buyWithCash(Holding holding, LocalDate planned, LocalDate date,
                                          BigDecimal marketPrice, BigDecimal usd, String trigger,
                                          @Nullable TradeReason reason) {
-    BigDecimal price = buyPrice(marketPrice);
-    BigDecimal fee = fee(usd);
-    return buy(holding, StrategyTransaction.buy(order(holding, planned, date, price, defaultFxDate(date), trigger,
-      reason), usd.subtract(fee).divide(price, 8, RoundingMode.HALF_UP), fee, BigDecimal.ZERO, usd));
+    return buyWithCashAndDeposit(holding, planned, date, marketPrice, usd, BigDecimal.ZERO, trigger, reason);
+  }
+
+  // 현금 달러에 새로 넣은 원화를 받은 날짜 환율로 바꿔 더한 달러로 산 거래(수수료는 쓴 달러에서 뺌)
+  public StrategyTransaction buyWithCashAndDeposit(Holding holding, LocalDate planned, LocalDate date,
+                                                   BigDecimal marketPrice, BigDecimal cashUsd, BigDecimal krw,
+                                                   String trigger, @Nullable TradeReason reason) {
+    BigDecimal usd = cashUsd.add(krw.divide(fxOn(date), 8, RoundingMode.HALF_UP));
+    TradeCosts.Purchase purchase = costs.buyWithUsd(usd, marketPrice);
+    return buy(holding, StrategyTransaction.buy(order(holding, planned, date, purchase.price(), defaultFxDate(date),
+      trigger, reason), purchase.shares(), purchase.fee(), krw, cashUsd));
   }
 
   // 산 거래를 남기고 쓴 현금을 빼고 보유 · 원가에 더함
@@ -141,15 +132,21 @@ public final class TradeLedger {
     return buy;
   }
 
+  // 보유 전량을 판 거래
+  public StrategyTransaction sellAll(Holding holding, LocalDate planned, LocalDate date, BigDecimal marketPrice,
+                                     String trigger, @Nullable TradeReason reason) {
+    return sell(holding, planned, date, marketPrice, holding.shares, trigger, reason);
+  }
+
   // 받은 날짜 · 시장가의 매도 체결가로 정한 주식을 팔아 매도 수수료를 뺀 판 돈을 현금에 넣고 판 몫 원가 대비 실현 손익을 남긴 거래
   public StrategyTransaction sell(Holding holding, LocalDate planned, LocalDate date, BigDecimal marketPrice,
-                                  BigDecimal shares, BigDecimal soldCost, String trigger, @Nullable TradeReason reason) {
-    BigDecimal price = sellPrice(marketPrice);
-    BigDecimal gross = shares.multiply(price).setScale(8, RoundingMode.HALF_UP);
-    BigDecimal fee = fee(gross);
-    BigDecimal proceeds = gross.subtract(fee);
-    StrategyTransaction sale = StrategyTransaction.sell(order(holding, planned, date, price, saleDefaultFxDate(date),
-      trigger, reason), shares, fee, proceeds, proceeds.subtract(soldCost)).withSettlementFxRate(settlementFxOn(date));
+                                  BigDecimal shares, String trigger, @Nullable TradeReason reason) {
+    BigDecimal soldCost = BacktestCalculations.soldCost(holding.cost, shares, holding.shares);
+    TradeCosts.Sale sold = costs.sell(shares, marketPrice);
+    BigDecimal proceeds = sold.proceeds();
+    StrategyTransaction sale = StrategyTransaction.sell(order(holding, planned, date, sold.price(),
+      saleDefaultFxDate(date), trigger, reason), shares, sold.fee(), proceeds, proceeds.subtract(soldCost))
+      .withSettlementFxRate(settlementFxOn(date));
     transactions.add(sale);
     cash = cash.add(proceeds);
     holding.shares = holding.shares.subtract(shares);
@@ -187,20 +184,15 @@ public final class TradeLedger {
     return sale;
   }
 
-  // 양도세에 모자란 달러만큼 받은 가격에 판 거래(보유 상한, 판 몫 원가는 보유 원가 × 판 수 ÷ 보유 수, 모자라지 않거나 보유가 없으면 null)
+  // 양도세에 모자란 달러만큼 받은 가격에 판 거래(보유 상한, 모자라지 않거나 보유가 없으면 null)
   private @Nullable StrategyTransaction sellForTax(CapitalGainsTaxPayer taxPayer, Holding holding, LocalDate date,
                                          BigDecimal price) {
     BigDecimal shortfall = taxShortfall(taxPayer, date);
     if (shortfall.signum() <= 0 || !holding.held()) {
       return null;
     }
-    BigDecimal shares = TaxSale.shares(shortfall, sellPrice(price), costs.feeRate(), holding.shares);
-    boolean all = shares.compareTo(holding.shares) >= 0;
-    BigDecimal sold = all ? holding.shares : shares;
-    BigDecimal soldCost = all
-      ? holding.cost
-      : holding.cost.multiply(shares).divide(holding.shares, Money.SHARES_SCALE, RoundingMode.HALF_UP);
-    return sell(holding, date, date, price, sold, soldCost, TransactionTrigger.TAX_SALE, null);
+    return sell(holding, date, date, price, costs.sharesToSell(shortfall, price, holding.shares),
+      TransactionTrigger.TAX_SALE, null);
   }
 
   // 받은 날짜까지 납부일이 온 양도세에 모자란 현금(USD)

@@ -12,6 +12,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 
+import com.muscat.backtest.Candles;
 import com.muscat.backtest.common.enums.response.BacktestResponse;
 import com.muscat.backtest.common.enums.type.ExecutionTiming;
 import com.muscat.backtest.common.enums.type.SkipReason;
@@ -77,22 +78,17 @@ class MaBandStrategyTest {
 
   // 시작일에서 offset 일 뒤 일봉(종가 · 수정 종가 같음)
   private static OHLCPriceDto day(int offset, String close) {
-    BigDecimal price = new BigDecimal(close);
-    return new OHLCPriceDto(SYMBOL, START.plusDays(offset), price, price, price, price, price, 1_000L, "USD", true);
+    return Candles.candle(SYMBOL, START.plusDays(offset), close);
   }
 
   // 시가 · 종가가 다른 일봉(수정 종가는 종가)
   private static OHLCPriceDto bar(int offset, String open, String close) {
-    BigDecimal o = new BigDecimal(open);
-    BigDecimal c = new BigDecimal(close);
-    return new OHLCPriceDto(SYMBOL, START.plusDays(offset), o, o.max(c), o.min(c), c, c, 1_000L, "USD", true);
+    return Candles.openClose(SYMBOL, START.plusDays(offset), open, close);
   }
 
   // 종가와 수정 종가가 다른 일봉
   private static OHLCPriceDto adjusted(int offset, String close, String adjustedClose) {
-    BigDecimal price = new BigDecimal(close);
-    return new OHLCPriceDto(SYMBOL, START.plusDays(offset), price, price, price, price, new BigDecimal(adjustedClose),
-      1_000L, "USD", true);
+    return Candles.adjusted(SYMBOL, START.plusDays(offset), close, adjustedClose);
   }
 
   // 3일 평균 ±10%: 1일째 위 선(14.67) 위 20 에 사고, 3일째 20 은 사이(18.60 ~ 22.73), 4일째 아래 선(17.70) 아래 17 에 팔고,
@@ -352,8 +348,7 @@ class MaBandStrategyTest {
 
   // 신호 종목의 시작일에서 offset 일 뒤 일봉
   private static OHLCPriceDto signalDay(int offset, String close) {
-    BigDecimal price = new BigDecimal(close);
-    return new OHLCPriceDto(SIGNAL, START.plusDays(offset), price, price, price, price, price, 1_000L, "USD", true);
+    return Candles.candle(SIGNAL, START.plusDays(offset), close);
   }
 
   @Nested

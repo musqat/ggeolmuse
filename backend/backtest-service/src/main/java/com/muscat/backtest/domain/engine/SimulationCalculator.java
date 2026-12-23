@@ -1,7 +1,9 @@
 package com.muscat.backtest.domain.engine;
 
 import com.muscat.backtest.common.constants.BacktestConstants;
+import com.muscat.backtest.common.enums.response.BacktestResponse;
 import com.muscat.backtest.common.enums.type.PeriodEnd;
+import com.muscat.backtest.common.exception.BacktestException;
 import com.muscat.backtest.common.util.PriceLookup;
 import com.muscat.backtest.domain.calculation.BacktestCalculations;
 import com.muscat.backtest.domain.calculation.RoundPurchase;
@@ -24,9 +26,9 @@ import org.jspecify.annotations.Nullable;
 @Slf4j
 public final class SimulationCalculator {
 
-  // 산 날 원금(KRW) · 쓴 달러 · 주식 수 · 수수료(USD) · 남은 달러
-  record Purchase(BigDecimal investmentKrw, BigDecimal usdAmount, BigDecimal shares, BigDecimal fee,
-                  BigDecimal remainingCash) {}
+  // 산 날 체결가(USD) · 원금(KRW) · 쓴 달러 · 주식 수 · 수수료(USD) · 남은 달러
+  record Purchase(BigDecimal price, BigDecimal investmentKrw, BigDecimal usdAmount, BigDecimal shares,
+                  BigDecimal fee, BigDecimal remainingCash) {}
 
   private SimulationCalculator() {}
 
@@ -35,12 +37,12 @@ public final class SimulationCalculator {
                                                       Function<LocalDate, BigDecimal> closeOn) {
     SimulationRequest request = context.request();
     TradeCosts costs = request.tradeCosts();
-    BigDecimal purchasePriceUsd = costs.buyPrice(PriceLookup.effectiveClose(context.purchaseData()));
     BigDecimal purchaseFxRate = context.purchaseFxRate().rate();
     BigDecimal currentFxRate = context.currentFxRate().rate();
     BigDecimal currentPriceUsd = context.valuationPrice();
-    Purchase purchase = purchase(request.getInvestmentAmount(), request.getSharesPerPurchase(), purchasePriceUsd,
-      purchaseFxRate, costs.feeRate());
+    Purchase purchase = purchase(request.getInvestmentAmount(), request.getSharesPerPurchase(),
+      PriceLookup.effectiveClose(context.purchaseData()), purchaseFxRate, costs);
+    BigDecimal purchasePriceUsd = purchase.price();
     log.debug("매수 계산: 원금 {}원 → {}달러, {}주 (환율 {})", purchase.investmentKrw(), purchase.usdAmount(),
       purchase.shares(), purchaseFxRate);
     BigDecimal remainingCash = purchase.remainingCash();
@@ -123,17 +125,21 @@ public final class SimulationCalculator {
   }
 
   // 투자 금액이면 환전한 달러로 수수료를 빼고 사고, 주식 수면 정한 주식 수 × 매수 체결가 + 수수료를 원화로
-  static Purchase purchase(BigDecimal investmentKrw, Integer shares, BigDecimal priceUsd, BigDecimal fxRate,
-                           BigDecimal feeRate) {
+  static Purchase purchase(BigDecimal investmentKrw, Integer shares, BigDecimal marketPrice, BigDecimal fxRate,
+                           TradeCosts costs) {
     if (shares != null) {
-      RoundPurchase bought = RoundPurchase.byShares(shares, priceUsd, fxRate, feeRate);
-      return new Purchase(bought.amountKrw(), bought.costUsd(), bought.shares(), bought.feeUsd(), BigDecimal.ZERO);
+      RoundPurchase bought = RoundPurchase.byShares(shares, marketPrice, fxRate, costs);
+      return new Purchase(bought.price(), bought.amountKrw(), bought.costUsd(), bought.shares(), bought.feeUsd(),
+        BigDecimal.ZERO);
     }
     BigDecimal usdAmount = Amounts.convertKrwToUsd(investmentKrw, fxRate);
-    BigDecimal boughtShares = BacktestCalculations.calculateSharesWithFee(usdAmount, priceUsd, feeRate);
-    BigDecimal fee = BacktestCalculations.calculateTradingFee(usdAmount, feeRate);
-    BigDecimal totalCost = BacktestCalculations.calculateTotalCost(boughtShares, priceUsd, fee);
-    return new Purchase(investmentKrw, usdAmount, boughtShares, fee,
+    TradeCosts.Purchase bought = costs.buyWithUsd(usdAmount, marketPrice);
+    // 수수료가 투자금 이상이거나 투자금이 너무 적음
+    if (!Decimals.isPositive(bought.shares())) {
+      throw new BacktestException(BacktestResponse.INSUFFICIENT_INVESTMENT);
+    }
+    BigDecimal totalCost = BacktestCalculations.calculateTotalCost(bought.shares(), bought.price(), bought.fee());
+    return new Purchase(bought.price(), investmentKrw, usdAmount, bought.shares(), bought.fee(),
       BacktestCalculations.calculateRemainingCash(usdAmount, totalCost));
   }
 

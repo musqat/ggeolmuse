@@ -135,10 +135,10 @@ final class ConditionalRun {
     TakeProfitStopLoss.Exit exit = exits.check(priceData, holding.shares(), holding.cost());
     return exit == null
       ? null
-      : ledger.sell(holding, date, date, exit.price(), holding.shares(), holding.cost(), exit.trigger(), null);
+      : ledger.sellAll(holding, date, date, exit.price(), exit.trigger(), null);
   }
 
-  // 전날 닿은 몫을 오늘 시가에 팖(닿은 뒤 바뀐 원가는 지금 보유 기준, 없으면 null)
+  // 전날 닿은 몫을 오늘 시가에 팖(지금 보유 상한, 없으면 null)
   private @Nullable StrategyTransaction sellPartOrder(LocalDate date, OHLCPriceDto priceData) {
     PartOrder due = partOrder;
     partOrder = null;
@@ -146,8 +146,8 @@ final class ConditionalRun {
       return null;
     }
     BigDecimal open = PriceLookup.effectiveOpen(priceData);
-    SaleShare exit = due.exit().rebased(holding.shares(), holding.cost());
-    StrategyTransaction sale = ledger.sell(holding, due.signalDate(), date, open, exit.shares(), exit.cost(),
+    SaleShare exit = due.exit().rebased(holding.shares());
+    StrategyTransaction sale = ledger.sell(holding, due.signalDate(), date, open, exit.shares(),
       exit.trigger(), null);
     partials.sold(open);
     return sale;
@@ -163,8 +163,7 @@ final class ConditionalRun {
       partOrder = new PartOrder(date, exit);
       return null;
     }
-    StrategyTransaction sale = ledger.sell(holding, date, date, close, exit.shares(), exit.cost(), exit.trigger(),
-      null);
+    StrategyTransaction sale = ledger.sell(holding, date, date, close, exit.shares(), exit.trigger(), null);
     partials.sold(close);
     return sale;
   }
@@ -173,13 +172,12 @@ final class ConditionalRun {
   private @Nullable StrategyTransaction buy(OHLCPriceDto priceData, LocalDate date, PurchaseDecision decision,
                                   boolean roundsUsed) {
     BigDecimal fxRate = ledger.fxOn(date);
-    BigDecimal price = ledger.buyPrice(decision.price());
-    CashFirstPurchase.Fill fill = sizing.fill(price, fxRate, ledger.cash(), roundsUsed,
+    CashFirstPurchase.Fill fill = sizing.fill(decision.price(), fxRate, ledger.cash(), roundsUsed,
       rounds.budgetLeft());
     if (fill == null) {
       return null;
     }
-    return StrategyTransaction.buy(new StrategyTransaction.Order(null, null, date, priceData.date(), price,
+    return StrategyTransaction.buy(new StrategyTransaction.Order(null, null, date, priceData.date(), fill.price(),
       fxRate, ledger.defaultFxDate(date), decision.trigger()), fill.shares(), fill.fee(), fill.deposit(), fill.cashUsed());
   }
 

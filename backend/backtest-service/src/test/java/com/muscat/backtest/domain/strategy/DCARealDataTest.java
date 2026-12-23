@@ -8,6 +8,7 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.verify;
 
+import com.muscat.backtest.Candles;
 import com.muscat.backtest.common.enums.type.StrategyType;
 import com.muscat.backtest.domain.calculation.StrategyCalculationResult;
 import com.muscat.backtest.domain.dto.market.DividendDto;
@@ -134,9 +135,7 @@ class DCARealDataTest {
   );
 
   private static OHLCPriceDto bar(String date, String close, String adj) {
-    BigDecimal c = new BigDecimal(close);
-    return new OHLCPriceDto(SYMBOL, LocalDate.parse(date), c, c, c, c,
-      new BigDecimal(adj), 1_000_000L, "USD", true);
+    return Candles.adjusted(SYMBOL, LocalDate.parse(date), close, adj);
   }
 
   private static DividendDto div(String date, String amount) {

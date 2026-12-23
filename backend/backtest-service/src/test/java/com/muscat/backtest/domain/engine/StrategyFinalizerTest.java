@@ -1,5 +1,6 @@
 package com.muscat.backtest.domain.engine;
 
+import static com.muscat.backtest.Candles.candle;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.anyString;
@@ -128,11 +129,6 @@ class StrategyFinalizerTest {
       given(marketData.getDividendHistory(eq("AAPL"), anyString(), anyString())).willReturn(List.of());
       return StrategyFinalizer.run(marketData, settings(periodEnd, new BigDecimal("0.01")), new ArrayList<>(transactions),
         priceMap, FxRates.EMPTY);
-    }
-
-    private OHLCPriceDto candle(LocalDate date, String close) {
-      BigDecimal price = new BigDecimal(close);
-      return new OHLCPriceDto("AAPL", date, price, price, price, price, price, 1_000L, "USD", true);
     }
 
     @Test

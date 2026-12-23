@@ -68,15 +68,9 @@ abstract class SignalStrategy<R extends RequestOptions & SignalStrategyRequest> 
       partials.open(price, price);
     }
 
-    // 받은 날짜 · 가격으로 정한 주식 · 원가를 판 거래(계획일은 신호 난 날)
-    private void sell(LocalDate planned, LocalDate date, BigDecimal price, BigDecimal shares,
-                      BigDecimal cost, String trigger) {
-      ledger.sell(holding, planned, date, price, shares, cost, trigger, null);
-    }
-
-    // 보유 전량 매도
+    // 보유 전량 매도(계획일은 신호 난 날)
     private void sellAll(LocalDate planned, LocalDate date, BigDecimal price, String trigger) {
-      sell(planned, date, price, holding.shares(), holding.cost(), trigger);
+      ledger.sellAll(holding, planned, date, price, trigger, null);
     }
 
     // 종가가 트레일링 스탑 다음 부분 익절에 닿으면 팔 몫(아니면 null)
@@ -86,7 +80,7 @@ abstract class SignalStrategy<R extends RequestOptions & SignalStrategyRequest> 
 
     // 팔 몫을 받은 날짜 · 가격에 팖(계획일은 닿은 날, 다 팔았으면 true)
     private boolean sellPart(LocalDate planned, LocalDate date, BigDecimal price, SaleShare exit) {
-      sell(planned, date, price, exit.shares(), exit.cost(), exit.trigger());
+      ledger.sell(holding, planned, date, price, exit.shares(), exit.trigger(), null);
       partials.sold(price);
       return exit.all();
     }
@@ -250,9 +244,8 @@ abstract class SignalStrategy<R extends RequestOptions & SignalStrategyRequest> 
         if (due != null && !due.buy() && position.held()) {
           book.sellAll(due.signalDate(), date, PriceLookup.effectiveOpen(candle), signal.sellTrigger());
         }
-        // 닿은 뒤 바뀐 원가는 지금 보유 기준으로
         if (partDue != null && position.held() && book.sellPart(partDue.signalDate(), date,
-          PriceLookup.effectiveOpen(candle), partDue.exit().rebased(position.shares(), position.cost()))) {
+          PriceLookup.effectiveOpen(candle), partDue.exit().rebased(position.shares()))) {
           target.soldOut();
           wanted = false;
         }

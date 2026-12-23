@@ -184,10 +184,10 @@ public class DCAStrategy implements InvestmentStrategy {
 
       try {
         // 회당 금액이면 수수료를 차감하고 남은 달러로, 주식 수면 매수 체결가 × 주식 수 + 수수료를 원화로
-        BigDecimal price = request.tradeCosts().buyPrice(PriceLookup.effectiveClose(priceData));
+        BigDecimal close = PriceLookup.effectiveClose(priceData);
         RoundPurchase purchase = sharesPerPurchase != null
-          ? RoundPurchase.byShares(sharesPerPurchase, price, purchaseFxRate, request.getTradingFeeRate())
-          : RoundPurchase.byAmount(request.getAmountPerPurchase(), price, purchaseFxRate, request.getTradingFeeRate());
+          ? RoundPurchase.byShares(sharesPerPurchase, close, purchaseFxRate, request.tradeCosts())
+          : RoundPurchase.byAmount(request.getAmountPerPurchase(), close, purchaseFxRate, request.tradeCosts());
         if (budget.exceeds(purchase.amountKrw())) {
           budget.shortOn(currentDate);
           continue;
@@ -195,7 +195,7 @@ public class DCAStrategy implements InvestmentStrategy {
 
         // 거래 기록 생성
         StrategyTransaction transaction = StrategyTransaction.buy(new StrategyTransaction.Order(null, null,
-            currentDate, priceData.date(), price, purchaseFxRate,
+            currentDate, priceData.date(), purchase.price(), purchaseFxRate,
             fxRateMap.isDefault(priceData.date()) ? priceData.date() : null,
             sharesPerPurchase != null ? frequency.trigger(sharesPerPurchase, interval) : frequency.trigger()),
           purchase.shares(), purchase.feeUsd(), purchase.amountKrw(), null);

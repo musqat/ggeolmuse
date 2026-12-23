@@ -2,6 +2,7 @@ package com.muscat.backtest.domain.engine;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.muscat.backtest.Candles;
 import com.muscat.backtest.domain.dto.response.DailyValue;
 import com.muscat.backtest.domain.model.HoldingStep;
 import com.muscat.backtest.domain.model.SimulationCalculationResult;
@@ -23,8 +24,7 @@ class SimulationPerformanceTest {
   private static final Function<LocalDate, BigDecimal> FX = date -> new BigDecimal("1000");
 
   private static OHLCPriceDto candle(LocalDate date, String close, boolean usable) {
-    BigDecimal c = new BigDecimal(close);
-    return new OHLCPriceDto("AAPL", date, c, c, c, c, c, 1L, "USD", usable);
+    return Candles.candle("AAPL", date, close, usable);
   }
 
   // 원금 100만원 · 매수 환율 1000 · 평가일 환율 1000 · 총자산 140만원과 보유 단계만 채운 결과

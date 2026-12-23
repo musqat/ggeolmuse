@@ -58,15 +58,6 @@ class TradeLedgerTest {
   }
 
   @Test
-  @DisplayName("수수료는 거래 달러 × 수수료율을 센트로 반올림, 수수료율이 없으면 0")
-  void fee() {
-    assertThat(new TradeLedger(TradeCosts.of(new BigDecimal("0.0025"), null), null, FxRates.EMPTY, false).fee(new BigDecimal("1234.56")))
-      .isEqualTo(new BigDecimal("3.09"));
-    assertThat(new TradeLedger(TradeCosts.NONE, null, FxRates.EMPTY, false).fee(new BigDecimal("1234.56")))
-      .isEqualByComparingTo("0");
-  }
-
-  @Test
   @DisplayName("원화로 산 거래는 수수료를 뺀 달러로 소수 주를 사고 현금은 그대로, 보유 · 원가만 늘림")
   void buyWithDeposit() {
     TradeLedger ledger = new TradeLedger(FEE, null, FX_RATES, false);
@@ -107,7 +98,7 @@ class TradeLedgerTest {
   private static StrategyTransaction soldOn(TradeLedger ledger) {
     TradeLedger.Holding holding = new TradeLedger.Holding();
     ledger.buy(holding, deposit(MARKET, 10, "100"));
-    return ledger.sell(holding, MARKET, MARKET, new BigDecimal("120"), new BigDecimal("4"), new BigDecimal("400"), "익절", null);
+    return ledger.sell(holding, MARKET, MARKET, new BigDecimal("120"), new BigDecimal("4"), "익절", null);
   }
 
   @Test
@@ -117,8 +108,7 @@ class TradeLedgerTest {
     TradeLedger.Holding holding = new TradeLedger.Holding();
     ledger.buy(holding, deposit(MARKET, 10, "100"));
 
-    StrategyTransaction sale = ledger.sell(holding, MARKET, DEFAULTED, new BigDecimal("120"), new BigDecimal("4"),
-      new BigDecimal("400"), "익절", null);
+    StrategyTransaction sale = ledger.sell(holding, MARKET, DEFAULTED, new BigDecimal("120"), new BigDecimal("4"), "익절", null);
 
     assertThat(sale.getDate()).isEqualTo(MARKET);
     assertThat(sale.getActualDate()).isEqualTo(DEFAULTED);
@@ -144,8 +134,7 @@ class TradeLedgerTest {
     TradeLedger.Holding holding = new TradeLedger.Holding("SPY");
     ledger.buy(holding, deposit(MARKET, 10, "100"));
 
-    StrategyTransaction sale = ledger.sell(holding, DEFAULTED, DEFAULTED, new BigDecimal("120"), BigDecimal.TEN,
-      new BigDecimal("1000"), "10.0%익절", TradeReason.TAKE_PROFIT);
+    StrategyTransaction sale = ledger.sell(holding, DEFAULTED, DEFAULTED, new BigDecimal("120"), BigDecimal.TEN, "10.0%익절", TradeReason.TAKE_PROFIT);
 
     assertThat(sale.getDefaultFxDate()).isEqualTo(DEFAULTED);
     assertThat(ledger.saleDefaultFxDate(DEFAULTED)).isEqualTo(DEFAULTED);
@@ -161,8 +150,7 @@ class TradeLedgerTest {
     TradeLedger ledger = new TradeLedger(FEE, null, FX_RATES, false);
     TradeLedger.Holding holding = new TradeLedger.Holding();
     ledger.buy(holding, deposit(MARKET, 10, "100"));
-    ledger.sell(holding, MARKET, MARKET, new BigDecimal("120"), new BigDecimal("4"), new BigDecimal("400"), "익절",
-      null);
+    ledger.sell(holding, MARKET, MARKET, new BigDecimal("120"), new BigDecimal("4"), "익절", null);
 
     StrategyTransaction buy = ledger.buyWithCash(holding, MARKET, MARKET, new BigDecimal("100"), ledger.cash(),
       "골든 크로스", null);
@@ -184,8 +172,7 @@ class TradeLedgerTest {
     CapitalGainsTaxPayer payer = new CapitalGainsTaxPayer(true);
     ledger.buy(holding, deposit(LocalDate.of(2024, 1, 15), 10, "100"));
     // 130만원어치 10주를 4100달러에 팔아 403만원 이익, 공제 뒤 22% 33만 6,600원(258.92달러)
-    ledger.sell(holding, LocalDate.of(2024, 3, 15), LocalDate.of(2024, 3, 15), new BigDecimal("410"), BigDecimal.TEN,
-      new BigDecimal("1000"), "익절", null);
+    ledger.sell(holding, LocalDate.of(2024, 3, 15), LocalDate.of(2024, 3, 15), new BigDecimal("410"), BigDecimal.TEN, "익절", null);
     ledger.buy(holding, StrategyTransaction.builder().kind(TransactionKind.BUY).date(LocalDate.of(2024, 6, 3)).actualDate(LocalDate.of(2024, 6, 3))
       .price(new BigDecimal("100")).shares(new BigDecimal("40")).amount(BigDecimal.ZERO).cashUsed(new BigDecimal("4000"))
       .fxRate(new BigDecimal("1300")).build());
@@ -193,7 +180,7 @@ class TradeLedgerTest {
 
     assertThat(ledger.taxShortfall(payer, due)).isEqualByComparingTo("158.92");
     assertThat(ledger.payTax(payer, due, TradeReason.TAX_PAYMENT)).isEqualByComparingTo("100");
-    ledger.sell(holding, due, due, new BigDecimal("100"), BigDecimal.TWO, new BigDecimal("200"), "양도세 납부용 매도", null);
+    ledger.sell(holding, due, due, new BigDecimal("100"), BigDecimal.TWO, "양도세 납부용 매도", null);
     assertThat(ledger.payTax(payer, due, TradeReason.TAX_PAYMENT)).isEqualByComparingTo("158.92");
 
     assertThat(ledger.transactions()).filteredOn(StrategyTransaction::isTaxPayment).singleElement()
@@ -214,8 +201,7 @@ class TradeLedgerTest {
   private static TradeLedger taxDue(TradeLedger.Holding holding, TradeCosts costs) {
     TradeLedger ledger = new TradeLedger(costs, new BigDecimal("1300"), FxRates.EMPTY, true);
     ledger.buy(holding, deposit(LocalDate.of(2024, 1, 15), 10, "100"));
-    ledger.sell(holding, LocalDate.of(2024, 3, 15), LocalDate.of(2024, 3, 15), new BigDecimal("410"), BigDecimal.TEN,
-      new BigDecimal("1000"), "익절", null);
+    ledger.sell(holding, LocalDate.of(2024, 3, 15), LocalDate.of(2024, 3, 15), new BigDecimal("410"), BigDecimal.TEN, "익절", null);
     ledger.buyWithCash(holding, LocalDate.of(2024, 6, 3), LocalDate.of(2024, 6, 3), new BigDecimal("100"),
       new BigDecimal("4000"), "매수", null);
     return ledger;
@@ -298,8 +284,7 @@ class TradeLedgerTest {
 
     StrategyTransaction bought = ledger.buyWithDeposit(holding, MARKET, MARKET, new BigDecimal("100"),
       new BigDecimal("1313000"), "매수", null);
-    StrategyTransaction sold = ledger.sell(holding, MARKET, MARKET, new BigDecimal("120"), BigDecimal.TEN,
-      holding.cost(), "매도", null);
+    StrategyTransaction sold = ledger.sell(holding, MARKET, MARKET, new BigDecimal("120"), BigDecimal.TEN, "매도", null);
     StrategyTransaction rebought = ledger.buyWithCash(holding, MARKET, MARKET, new BigDecimal("100"), ledger.cash(),
       "매수", null);
 

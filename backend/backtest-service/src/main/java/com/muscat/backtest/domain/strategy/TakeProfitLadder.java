@@ -40,7 +40,7 @@ final class TakeProfitLadder {
       return null;
     }
     String gain = step.gainRate().movePointRight(2).stripTrailingZeros().toPlainString();
-    return SaleShare.of(held, cost, step.sellRate(),
+    return SaleShare.of(held, step.sellRate(),
       String.format("%s +%s%%", TransactionTrigger.PARTIAL_TAKE_PROFIT, gain));
   }
 

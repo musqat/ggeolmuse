@@ -12,6 +12,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 
+import com.muscat.backtest.Candles;
 import com.muscat.backtest.common.enums.response.BacktestResponse;
 import com.muscat.backtest.common.enums.type.ExecutionTiming;
 import com.muscat.backtest.common.enums.type.PeriodEnd;
@@ -20,7 +21,6 @@ import com.muscat.backtest.common.enums.type.SkipReason;
 import com.muscat.backtest.common.enums.type.StrategyType;
 import com.muscat.backtest.common.enums.type.TaxSale;
 import com.muscat.backtest.common.exception.BacktestException;
-import com.muscat.backtest.domain.calculation.BacktestCalculations;
 import com.muscat.backtest.domain.calculation.StrategyCalculationResult;
 import com.muscat.backtest.domain.dto.market.FxRateDto;
 import com.muscat.backtest.domain.dto.request.ConditionalStrategyRequest;
@@ -382,8 +382,7 @@ class ConditionalPurchaseStrategyTest {
     private static final LocalDate START = LocalDate.of(2024, 3, 4);
 
     private OHLCPriceDto day(int offset, String close) {
-      BigDecimal price = new BigDecimal(close);
-      return new OHLCPriceDto(SYMBOL, START.plusDays(offset), price, price, price, price, price, 1_000L, "USD", true);
+      return Candles.candle(SYMBOL, START.plusDays(offset), close);
     }
 
     // 회당 130만원(환율 1300 이면 1000달러), 전날 종가 대비 장중 10% 하락 시 매수
@@ -439,9 +438,7 @@ class ConditionalPurchaseStrategyTest {
     }
 
     private OHLCPriceDto candle(int offset, String open, String high, String low, String close) {
-      BigDecimal c = new BigDecimal(close);
-      return new OHLCPriceDto(SYMBOL, START.plusDays(offset), new BigDecimal(open), high == null ? null : new BigDecimal(high),
-        new BigDecimal(low), c, c, 1_000L, "USD", true);
+      return Candles.bar(SYMBOL, START.plusDays(offset), open, high, low, close);
     }
 
     private List<Tuple> priceAndTrigger() {
@@ -673,8 +670,7 @@ class ConditionalPurchaseStrategyTest {
       strategy.execute(request);
 
       // 회당 130만원 · 기본 환율 1350 · 매수가 90
-      assertThat(executed().getFirst().getShares()).isEqualByComparingTo(
-        BacktestCalculations.calculateShares(new BigDecimal("1300000"), new BigDecimal("1350"), new BigDecimal("90")));
+      assertThat(executed().getFirst().getShares()).isEqualByComparingTo("10.69958848");
     }
 
     @Test

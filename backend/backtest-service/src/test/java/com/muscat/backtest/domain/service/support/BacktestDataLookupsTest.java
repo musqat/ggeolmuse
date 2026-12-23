@@ -8,6 +8,7 @@ import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 
+import com.muscat.backtest.Candles;
 import com.muscat.backtest.common.enums.response.BacktestResponse;
 import com.muscat.backtest.common.exception.BacktestException;
 import com.muscat.backtest.common.util.FxRates;
@@ -46,8 +47,7 @@ class BacktestDataLookupsTest {
   }
 
   private static OHLCPriceDto ohlc(LocalDate date, String close, boolean available) {
-    BigDecimal price = new BigDecimal(close);
-    return new OHLCPriceDto(SYMBOL, date, price, price, price, price, price, 1_000L, "USD", available);
+    return Candles.candle(SYMBOL, date, close, available);
   }
 
   @Nested

@@ -7,7 +7,6 @@ import com.muscat.backtest.domain.model.StrategyTransaction;
 import com.muscat.commonlib.dto.OHLCPriceDto;
 import com.muscat.commonlib.util.Decimals;
 import java.math.BigDecimal;
-import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.util.Comparator;
 import java.util.Map;
@@ -32,12 +31,9 @@ public final class PeriodEndSale {
     }
     Optional<OHLCPriceDto> last = lastCandle(priceMap, valuationDate);
     LocalDate date = last.map(OHLCPriceDto::date).orElse(valuationDate);
-    BigDecimal price = costs.sellPrice(last.map(PriceLookup::effectiveClose).orElse(valuationPrice));
-    BigDecimal gross = shares.multiply(price).setScale(8, RoundingMode.HALF_UP);
-    BigDecimal fee = costs.fee(gross);
-    BigDecimal proceeds = gross.subtract(fee);
-    return StrategyTransaction.sell(new StrategyTransaction.Order(null, null, date, date, price, fxRate, null,
-      TransactionTrigger.PERIOD_END_SALE), shares, fee, proceeds, proceeds.subtract(costUsd));
+    TradeCosts.Sale sold = costs.sell(shares, last.map(PriceLookup::effectiveClose).orElse(valuationPrice));
+    return StrategyTransaction.sell(new StrategyTransaction.Order(null, null, date, date, sold.price(), fxRate, null,
+      TransactionTrigger.PERIOD_END_SALE), shares, sold.fee(), sold.proceeds(), sold.proceeds().subtract(costUsd));
   }
 
   private static Optional<OHLCPriceDto> lastCandle(Map<LocalDate, OHLCPriceDto> priceMap, LocalDate valuationDate) {

@@ -3,6 +3,7 @@ package com.muscat.backtest.domain.strategy;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.muscat.backtest.domain.calculation.TradeCosts;
 import com.muscat.backtest.domain.strategy.CashFirstPurchase.Fill;
 import java.math.BigDecimal;
 import org.junit.jupiter.api.DisplayName;
@@ -14,9 +15,9 @@ class CashFirstPurchaseTest {
   private static final BigDecimal PRICE = new BigDecimal("10");
   private static final BigDecimal FX = new BigDecimal("1300");
   // 회당 13만원(환율 1300 에 100달러), 수수료 없음
-  private static final CashFirstPurchase BY_AMOUNT = new CashFirstPurchase(new BigDecimal("130000"), null, null);
+  private static final CashFirstPurchase BY_AMOUNT = new CashFirstPurchase(new BigDecimal("130000"), null, TradeCosts.NONE);
   // 회당 3주(10달러 · 환율 1300 에 3만 9천원), 수수료 없음
-  private static final CashFirstPurchase BY_SHARES = new CashFirstPurchase(null, 3, null);
+  private static final CashFirstPurchase BY_SHARES = new CashFirstPurchase(null, 3, TradeCosts.NONE);
 
   private static void assertFill(Fill fill, String shares, String deposit, String cashUsed) {
     assertThat(fill.shares()).isEqualByComparingTo(shares);

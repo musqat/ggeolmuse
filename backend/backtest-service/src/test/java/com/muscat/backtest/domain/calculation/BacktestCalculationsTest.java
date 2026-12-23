@@ -20,49 +20,14 @@ import org.junit.jupiter.api.Test;
 @DisplayName("BacktestCalculations 단위 테스트")
 class BacktestCalculationsTest {
 
-  @Nested
-  @DisplayName("주식 수량 계산 테스트")
-  class CalculateSharesTests {
+  @Test
+  @DisplayName("판 몫의 원가는 보유 원가의 판 비율만큼이고 보유 전부면 원가 전부")
+  void soldCost() {
+    BigDecimal cost = new BigDecimal("100.123456789");
 
-    @Test
-    @DisplayName("정상적인 주식 수량 계산")
-    void calculateShares_Success() {
-      // given
-      BigDecimal investmentAmount = new BigDecimal("1300000"); // 1,300,000 KRW
-      BigDecimal fxRate = new BigDecimal("1300"); // 1 USD = 1,300 KRW
-      BigDecimal stockPrice = new BigDecimal("100"); // $100 per share
-
-      // when
-      BigDecimal shares = BacktestCalculations.calculateShares(investmentAmount, fxRate,
-        stockPrice);
-
-      // then - 1,300,000 / 1,300 / 100 = 10 shares
-      assertThat(shares).isEqualByComparingTo(new BigDecimal("10.00000000"));
-    }
-
-    @Test
-    @DisplayName("환율이 0인 경우 예외 발생")
-    void calculateShares_ZeroFxRate_ThrowsException() {
-      // when & then
-      assertThatThrownBy(() ->
-        BacktestCalculations.calculateShares(new BigDecimal("1300000"), BigDecimal.ZERO,
-          new BigDecimal("100")))
-        .isInstanceOf(BacktestException.class)
-        .extracting("code")
-        .isEqualTo(BacktestResponse.FX_CONVERSION_ERROR);
-    }
-
-    @Test
-    @DisplayName("주식가격이 0인 경우 예외 발생")
-    void calculateShares_ZeroStockPrice_ThrowsException() {
-      // when & then
-      assertThatThrownBy(() ->
-        BacktestCalculations.calculateShares(new BigDecimal("1300000"), new BigDecimal("1300"),
-          BigDecimal.ZERO))
-        .isInstanceOf(BacktestException.class)
-        .extracting("code")
-        .isEqualTo(BacktestResponse.SHARES_CALCULATION_ERROR);
-    }
+    assertThat(BacktestCalculations.soldCost(cost, new BigDecimal("2"), new BigDecimal("8")))
+      .isEqualByComparingTo("25.03086420");
+    assertThat(BacktestCalculations.soldCost(cost, new BigDecimal("8"), new BigDecimal("8.0"))).isEqualTo(cost);
   }
 
   @Nested
@@ -359,66 +324,6 @@ class BacktestCalculationsTest {
   }
 
   @Nested
-  @DisplayName("수수료 포함 주식 수량 계산 테스트")
-  class CalculateSharesWithFeeTests {
-
-    @Test
-    @DisplayName("수수료 공제 후 주식 수량 계산")
-    void calculateSharesWithFee_Success() {
-      // given
-      BigDecimal usdAmount = new BigDecimal("1000");
-      BigDecimal stockPrice = new BigDecimal("100");
-      BigDecimal feeRate = new BigDecimal("0.01"); // 1% fee
-
-      // when
-      BigDecimal shares = BacktestCalculations.calculateSharesWithFee(usdAmount, stockPrice,
-        feeRate);
-
-      // then - (1000 - 10) / 100 = 9.9 shares
-      assertThat(shares).isEqualByComparingTo(new BigDecimal("9.90000000"));
-    }
-
-    @Test
-    @DisplayName("주식가격이 0인 경우 예외 발생")
-    void calculateSharesWithFee_ZeroPrice_ThrowsException() {
-      // when & then
-      assertThatThrownBy(() ->
-        BacktestCalculations.calculateSharesWithFee(
-          new BigDecimal("1000"), BigDecimal.ZERO, new BigDecimal("0.01")))
-        .isInstanceOf(BacktestException.class);
-    }
-  }
-
-  @Nested
-  @DisplayName("매매 수수료 계산 테스트")
-  class CalculateTradingFeeTests {
-
-    @Test
-    @DisplayName("정상적인 수수료 계산")
-    void calculateTradingFee_Success() {
-      // given
-      BigDecimal usdAmount = new BigDecimal("1000");
-      BigDecimal feeRate = new BigDecimal("0.01"); // 1%
-
-      // when
-      BigDecimal fee = BacktestCalculations.calculateTradingFee(usdAmount, feeRate);
-
-      // then - 1000 * 0.01 = 10
-      assertThat(fee).isEqualByComparingTo(new BigDecimal("10.00"));
-    }
-
-    @Test
-    @DisplayName("null 파라미터인 경우 0 반환")
-    void calculateTradingFee_NullParams_ReturnsZero() {
-      // when
-      BigDecimal fee = BacktestCalculations.calculateTradingFee(null, new BigDecimal("0.01"));
-
-      // then
-      assertThat(fee).isEqualByComparingTo(BigDecimal.ZERO);
-    }
-  }
-
-  @Nested
   @DisplayName("총 비용 계산 테스트")
   class CalculateTotalCostTests {
 
@@ -493,63 +398,6 @@ class BacktestCalculationsTest {
   }
 
   @Nested
-  @DisplayName("매수 수수료")
-  class PurchaseFeeTests {
-
-    @Test
-    @DisplayName("투자금을 환율로 바꾼 달러에 수수료율을 곱한다")
-    void calculatePurchaseFee() {
-      assertThat(BacktestCalculations.calculatePurchaseFee(
-        new BigDecimal("1300000"), new BigDecimal("1300"), new BigDecimal("0.01")))
-        .isEqualByComparingTo("10.00");
-    }
-
-    @Test
-    @DisplayName("환율이 0 이거나 없으면 환율 변환 오류")
-    void calculatePurchaseFee_NoFxRate() {
-      assertThatThrownBy(() -> BacktestCalculations.calculatePurchaseFee(
-        new BigDecimal("1300000"), BigDecimal.ZERO, new BigDecimal("0.01")))
-        .isInstanceOf(BacktestException.class)
-        .extracting("code").isEqualTo(BacktestResponse.FX_CONVERSION_ERROR);
-      assertThatThrownBy(() -> BacktestCalculations.calculatePurchaseFee(
-        new BigDecimal("1300000"), null, new BigDecimal("0.01")))
-        .isInstanceOf(BacktestException.class)
-        .extracting("code").isEqualTo(BacktestResponse.FX_CONVERSION_ERROR);
-    }
-
-    @Test
-    @DisplayName("수수료율이 없거나 0 이면 0")
-    void calculatePurchaseFee_NoRate() {
-      assertThat(BacktestCalculations.calculatePurchaseFee(
-        new BigDecimal("1300000"), new BigDecimal("1300"), null)).isEqualByComparingTo("0");
-      assertThat(BacktestCalculations.calculatePurchaseFee(
-        new BigDecimal("1300000"), new BigDecimal("1300"), BigDecimal.ZERO))
-        .isEqualByComparingTo("0");
-    }
-
-    @Test
-    @DisplayName("수수료를 뺀 달러로 주식 수를 센다")
-    void calculateSharesAfterFee() {
-      assertThat(BacktestCalculations.calculateSharesAfterFee(
-        new BigDecimal("1300000"), new BigDecimal("1300"), new BigDecimal("100"),
-        new BigDecimal("10.00")))
-        .isEqualByComparingTo("9.9");
-    }
-
-    @Test
-    @DisplayName("수수료가 0 이면 calculateShares 와 같다")
-    void calculateSharesAfterFee_NoFee() {
-      BigDecimal amount = new BigDecimal("1000000");
-      BigDecimal fxRate = new BigDecimal("1337.77");
-      BigDecimal price = new BigDecimal("187.31");
-
-      assertThat(BacktestCalculations.calculateSharesAfterFee(amount, fxRate, price,
-        BigDecimal.ZERO))
-        .isEqualTo(BacktestCalculations.calculateShares(amount, fxRate, price));
-    }
-  }
-
-  @Nested
   @DisplayName("입력 경계")
   class InputBoundaryTests {
 
@@ -571,23 +419,6 @@ class BacktestCalculationsTest {
 
       assertThat(BacktestCalculations.calculateTotalDividends(null, none, LocalDate.of(2024, 1, 1), LocalDate.of(2024, 12, 31)))
         .isEqualByComparingTo("0");
-    }
-
-    @Test
-    @DisplayName("수수료 반영 주식 수: null 은 계산 오류, 수수료가 투자금 이상이거나 너무 적어 한 조각도 못 사면 투자금 부족")
-    void sharesWithFeeBoundaries() {
-      assertThatThrownBy(() -> BacktestCalculations.calculateSharesWithFee(null, BigDecimal.TEN, BigDecimal.ZERO))
-        .isInstanceOf(BacktestException.class)
-        .extracting("code")
-        .isEqualTo(BacktestResponse.SHARES_CALCULATION_ERROR);
-      assertThatThrownBy(() -> BacktestCalculations.calculateSharesWithFee(new BigDecimal("100"), BigDecimal.TEN, BigDecimal.ONE))
-        .isInstanceOf(BacktestException.class)
-        .extracting("code")
-        .isEqualTo(BacktestResponse.INSUFFICIENT_INVESTMENT);
-      assertThatThrownBy(() -> BacktestCalculations.calculateSharesWithFee(new BigDecimal("0.000001"), new BigDecimal("1000"), BigDecimal.ZERO))
-        .isInstanceOf(BacktestException.class)
-        .extracting("code")
-        .isEqualTo(BacktestResponse.INSUFFICIENT_INVESTMENT);
     }
   }
 
