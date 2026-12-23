@@ -35,4 +35,21 @@ public record TradingCapacityResponseDto(
   BigDecimal maxSellableShares
 ) {
 
+  private static final String CURRENCY = "USD";
+
+  // 매도 칸은 비움
+  public static TradingCapacityResponseDto forBuy(String symbol, LocalDate tradeDate, BigDecimal currentPrice,
+                                                  BigDecimal availableBalance, BigDecimal maxShares,
+                                                  BigDecimal totalValue) {
+    return new TradingCapacityResponseDto(symbol, tradeDate, currentPrice, availableBalance, maxShares, totalValue,
+      CURRENCY, null, null);
+  }
+
+  // 잔액 · 매수 칸은 비움
+  public static TradingCapacityResponseDto forSell(String symbol, LocalDate tradeDate, BigDecimal currentPrice,
+                                                   BigDecimal currentHoldings, BigDecimal maxSellableShares,
+                                                   BigDecimal totalValue) {
+    return new TradingCapacityResponseDto(symbol, tradeDate, currentPrice, null, null, totalValue, CURRENCY,
+      currentHoldings, maxSellableShares);
+  }
 }

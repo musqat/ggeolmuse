@@ -11,6 +11,7 @@ import com.muscat.trade.domain.dto.response.TransactionHistoryItem;
 import com.muscat.trade.domain.entity.Trade;
 import com.muscat.trade.domain.repository.TradeRepository;
 import com.muscat.trade.domain.service.DividendService;
+import com.muscat.trade.domain.service.impl.TransactionHistoryServiceImpl;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -20,7 +21,6 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.data.domain.PageImpl;
@@ -48,13 +48,14 @@ class TransactionHistoryControllerSimpleTest {
   @Mock
   private DividendService dividendService;
 
-  @InjectMocks
   private TransactionHistoryController transactionHistoryController;
 
   private Jwt mockJwt;
 
   @BeforeEach
   void setUp() {
+    transactionHistoryController = new TransactionHistoryController(
+      new TransactionHistoryServiceImpl(tradeRepository, dividendService));
     mockJwt = Jwt.withTokenValue("token")
       .header("alg", "none")
       .subject("test-user-123")

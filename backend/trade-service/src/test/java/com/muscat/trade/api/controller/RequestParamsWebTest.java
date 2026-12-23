@@ -15,6 +15,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.muscat.trade.common.exception.GlobalExceptionHandler;
 import com.muscat.trade.config.security.SecurityConfig;
 import com.muscat.trade.domain.service.HoldingsService;
+import com.muscat.trade.domain.service.TradingCapacityService;
 import com.muscat.trade.domain.service.TradingService;
 import java.util.List;
 import org.junit.jupiter.api.DisplayName;
@@ -43,6 +44,9 @@ class RequestParamsWebTest {
 
   @MockitoBean
   private TradingService tradingService;
+
+  @MockitoBean
+  private TradingCapacityService tradingCapacityService;
 
   @MockitoBean
   private HoldingsService holdingsService;

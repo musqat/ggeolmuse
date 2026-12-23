@@ -43,9 +43,12 @@ public class UserServiceClientWrapper implements AccountPort {
   }
 
   private AccountBalanceDto getAccountBalanceFallback(Long accountId, String keycloakId, Exception ex) {
-    // 4xx 는 장애가 아님(계좌 없음 · 접근 거부를 서비스 불가로 바꾸지 않고 그대로)
-    if (ex instanceof FeignException.FeignClientException clientError) {
-      throw clientError;
+    // 404 · 403 은 장애가 아니라 계좌 없음 · 접근 거부(남의 계좌도 404)
+    if (ex instanceof FeignException.NotFound) {
+      throw new TradeException(TradeResponse.ACCOUNT_NOT_FOUND, ex);
+    }
+    if (ex instanceof FeignException.Forbidden) {
+      throw new TradeException(TradeResponse.ACCOUNT_ACCESS_DENIED, ex);
     }
     log.error("계좌 잔액 조회 실패(대체 동작): accountId={}, error={}", accountId, ex.getMessage());
     throw new TradeException(TradeResponse.USER_SERVICE_ERROR, ex);

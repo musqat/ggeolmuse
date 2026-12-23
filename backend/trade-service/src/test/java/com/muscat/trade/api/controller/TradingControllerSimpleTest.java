@@ -20,6 +20,7 @@ import com.muscat.trade.domain.dto.request.TradeRequestDto;
 import com.muscat.trade.domain.dto.request.TradingCapacityRequestDto;
 import com.muscat.trade.domain.dto.response.TradeResponseDto;
 import com.muscat.trade.domain.dto.response.TradingCapacityResponseDto;
+import com.muscat.trade.domain.service.TradingCapacityService;
 import com.muscat.trade.domain.service.TradingService;
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -40,6 +41,9 @@ class TradingControllerSimpleTest {
 
   @Mock
   private TradingService tradingService;
+
+  @Mock
+  private TradingCapacityService tradingCapacityService;
 
   @InjectMocks
   private TradingController tradingController;
@@ -187,7 +191,7 @@ class TradingControllerSimpleTest {
       new BigDecimal("50")
     );
 
-    when(tradingService.calculateBuyingCapacity(eq("test-user-123"),
+    when(tradingCapacityService.calculateBuyingCapacity(eq("test-user-123"),
       any(TradingCapacityRequestDto.class)))
       .thenReturn(expectedResponse);
 
@@ -209,7 +213,7 @@ class TradingControllerSimpleTest {
       .accountId("1").symbol("AAPL").tradeDate(LocalDate.of(2024, 1, 15)).build();
     TradingCapacityResponseDto expected = new TradingCapacityResponseDto("AAPL", LocalDate.of(2024, 1, 15),
       new BigDecimal("150.00"), null, null, new BigDecimal("6000.00"), "USD", new BigDecimal("50"), new BigDecimal("40"));
-    when(tradingService.calculateSellingCapacity(eq("test-user-123"), same(request))).thenReturn(expected);
+    when(tradingCapacityService.calculateSellingCapacity(eq("test-user-123"), same(request))).thenReturn(expected);
 
     ResponseEntity<TradingCapacityResponseDto> response = tradingController.calculateSellingCapacity(mockJwt, request);
 

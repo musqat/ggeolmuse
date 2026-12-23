@@ -11,6 +11,7 @@ import com.muscat.trade.domain.dto.account.AccountBalanceDto;
 import com.muscat.trade.domain.dto.account.ExchangeRecordDto;
 import feign.FeignException;
 import feign.Request;
+import feign.Response;
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDateTime;
@@ -18,6 +19,8 @@ import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.test.util.ReflectionTestUtils;
 
 @DisplayName("사용자 서비스 잔액 · 환전 기록 호출과 대체 동작")
@@ -46,15 +49,19 @@ class UserServiceClientWrapperTest {
       .hasCause(down);
   }
 
-  @Test
-  @DisplayName("4xx 는 장애로 보지 않고 그 예외가 그대로 난다. 계좌 없음 · 접근 거부를 서비스 불가로 바꾸지 않는다")
-  void fallback_ClientError_Rethrown() {
+  @ParameterizedTest(name = "{0} → {1}")
+  @DisplayName("404 는 계좌 없음, 403 은 접근 거부, 나머지 4xx 는 사용자 서비스 오류로 바뀐다")
+  @CsvSource({"404, ACCOUNT_NOT_FOUND", "403, ACCOUNT_ACCESS_DENIED", "401, USER_SERVICE_ERROR"})
+  void fallback_ClientError_MappedToCode(int status, TradeResponse expected) {
     Request request = Request.create(Request.HttpMethod.GET, "/api/internal/accounts/20/balance", Map.of(), null,
       StandardCharsets.UTF_8, null);
-    FeignException.NotFound notFound = new FeignException.NotFound("Not Found", request, null, Map.of());
+    FeignException error = FeignException.errorStatus("UserServiceClient#getAccountBalance",
+      Response.builder().status(status).request(request).headers(Map.of()).build());
 
-    assertThatThrownBy(() -> ReflectionTestUtils.invokeMethod(wrapper, "getAccountBalanceFallback", 20L, "user-1", notFound))
-      .isSameAs(notFound);
+    assertThatThrownBy(() -> ReflectionTestUtils.invokeMethod(wrapper, "getAccountBalanceFallback", 20L, "user-1", error))
+      .isInstanceOf(TradeException.class)
+      .hasMessage(expected.getMessage())
+      .hasCause(error);
   }
 
   @Test
