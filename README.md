@@ -211,7 +211,7 @@ ggeolmuse/
 
 - 값 범위 — 체결 수량 · 가격 · 보유 수량 · 원화 잔액에 DB 검사 제약
 - 계약 파일 — Kafka 이벤트 `backend/messaging/src/test/resources/contracts/events`, `backend/contracts/market-internal` · `user-internal`
-- 컴파일 검사 — Error Prone · NullAway(`@NullMarked` 패키지), 형식 검사 spotless
+- 컴파일 검사 — Error Prone · NullAway(`@NullMarked` 패키지)
 - E2E — 문서 · 차트 · 인프라만 바뀐 PR 은 건너뜀, 같은 스택에 k6 스모크
 
 - 커버리지 기준 — 업무 서비스 라인 90 · 분기 80, 공용 모듈 80 · 80, 게이트웨이 70 · 30, 미달이면 CI 실패
