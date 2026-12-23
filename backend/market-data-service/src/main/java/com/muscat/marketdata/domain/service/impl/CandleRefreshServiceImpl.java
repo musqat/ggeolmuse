@@ -53,7 +53,7 @@ public class CandleRefreshServiceImpl implements CandleRefreshService {
         continue;
       }
       // 상장폐지 종목 제외(야후 404 라 발행해도 빈 응답)
-      if (!Boolean.TRUE.equals(asset.getActive())) {
+      if (!asset.isListed()) {
         delisted++;
         continue;
       }

@@ -5,15 +5,12 @@ import com.muscat.marketdata.domain.entity.Asset;
 import com.muscat.marketdata.domain.port.AssetEventPort;
 import com.muscat.marketdata.domain.repository.AssetRepository;
 import com.muscat.marketdata.domain.service.CandleService;
+import com.muscat.marketdata.domain.service.support.ListingReconciliation;
 import com.muscat.marketdata.domain.service.support.TaskRuns;
 import jakarta.annotation.PostConstruct;
 import java.time.Clock;
 import java.time.LocalDate;
-import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
-import java.util.Set;
-import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -174,22 +171,15 @@ public class SymbolCollector {
         return false;
       }
 
-      List<Asset> stored = assetRepository.findAll();
-      Map<String, Asset> known = stored.stream()
-        .collect(Collectors.toMap(Asset::getSymbol, a -> a, (first, dup) -> first));
+      ListingReconciliation.Plan plan = ListingReconciliation.plan(
+        fetched, listing.listedSymbols(), listing.complete(), assetRepository.findAll());
 
-      refreshListingNames(fetched, known);
-      delistMissing(listing, stored);
-      restoreRelisted(listing, stored);
-      recollectNoCandles(listing, stored, from, to);
+      followRenames(plan.renames());
+      closeMissing(plan, listing.listedSymbols().size());
+      restoreRelisted(plan.relisted());
+      recollectNoCandles(plan.withoutCandles(), from, to);
 
-      // 경계에서 한 번 더 거르는 중복
-      Set<String> seen = new java.util.HashSet<>();
-      List<Asset> newcomers = fetched.stream()
-        .filter(a -> !known.containsKey(a.getSymbol()))
-        .filter(a -> seen.add(a.getSymbol()))
-        .toList();
-
+      List<Asset> newcomers = plan.newcomers();
       if (newcomers.isEmpty()) {
         log.info("[신규종목] 조회 {}개, 신규 없음", fetched.size());
         return true;
@@ -216,78 +206,41 @@ public class SymbolCollector {
     }
   }
 
-  // 상장폐지로 내렸던 종목 가운데 거른 목록에 다시 나온 것 되살림(폐지일 없이 꺼 둔 종목 · 관리자가 지운 종목 · 일봉이 끊긴 종목은 둠)
-  private void restoreRelisted(SymbolCatalog.Listing listing, List<Asset> stored) {
-    Set<String> kept = listing.assets().stream()
-      .map(Asset::getSymbol)
-      .collect(Collectors.toSet());
-    List<Asset> relisted = stored.stream()
-      .filter(a -> !Boolean.TRUE.equals(a.getActive()) && a.getDelistedDate() != null)
-      .filter(a -> a.getInactiveReason() != InactiveReason.ADMIN_DELETED
-        && a.getInactiveReason() != InactiveReason.NO_CANDLES)
-      .filter(a -> kept.contains(a.getSymbol()))
-      .toList();
+  // 상장폐지로 내렸던 종목 가운데 목록에 다시 나온 것 되살림
+  private void restoreRelisted(List<Asset> relisted) {
     if (relisted.isEmpty()) {
       return;
     }
     relisted.forEach(Asset::restore);
     assetRepository.saveAll(relisted);
     candleService.evictDividendYieldOrder();
-    log.info("[종목목록] 목록에 다시 나온 폐지 종목 {}개 되살림: {}", relisted.size(),
-      relisted.stream().map(Asset::getSymbol).toList());
+    log.info("[종목목록] 목록에 다시 나온 폐지 종목 {}개 되살림: {}", relisted.size(), symbols(relisted));
   }
 
-  // 일봉 끊김으로 내린 종목 가운데 거른 목록에 있는 것만 배당 없이 일봉 수집 요청(한 종목 발행이 실패해도 나머지는 계속)
-  private void recollectNoCandles(SymbolCatalog.Listing listing, List<Asset> stored, LocalDate from, LocalDate to) {
-    Set<String> kept = listing.assets().stream()
-      .map(Asset::getSymbol)
-      .collect(Collectors.toSet());
-    List<Asset> stale = stored.stream()
-      .filter(a -> a.getInactiveReason() == InactiveReason.NO_CANDLES && kept.contains(a.getSymbol()))
-      .toList();
-    for (Asset asset : stale) {
+  // 일봉 끊긴 종목은 배당 없이 일봉 수집만 요청(한 종목 발행이 실패해도 나머지는 계속)
+  private void recollectNoCandles(List<Asset> withoutCandles, LocalDate from, LocalDate to) {
+    for (Asset asset : withoutCandles) {
       try {
         assetEventPort.publishAssetCreated(asset, true, from, to, false);
       } catch (Exception e) {
         log.warn("[일봉끊김] 수집 요청 실패: symbol={}, error={}", asset.getSymbol(), e.getMessage());
       }
     }
-    if (!stale.isEmpty()) {
-      log.info("[일봉끊김] 목록에 있는 일봉 끊긴 종목 {}개 수집 요청", stale.size());
+    if (!withoutCandles.isEmpty()) {
+      log.info("[일봉끊김] 목록에 있는 일봉 끊긴 종목 {}개 수집 요청", withoutCandles.size());
     }
   }
 
-  // 거르기 전 상장 목록에 없는 활성 종목 내림 · 걸러진 활성 종목 비활성(목록 이름이 없는 관리자 추가 종목 · 지수는 둠)
-  private void delistMissing(SymbolCatalog.Listing listing, List<Asset> stored) {
-    if (!listing.complete()) {
-      log.info("[상장폐지] 상한 · 대체 목록이라 건너뛴다");
-      return;
+  // 목록에서 빠진 종목은 상장폐지로 내리고 이름 규칙에 걸린 종목은 폐지일 없이 비활성
+  private void closeMissing(ListingReconciliation.Plan plan, int listedCount) {
+    switch (plan.coverage()) {
+      case PARTIAL -> log.info("[상장폐지] 상한 · 대체 목록이라 건너뛴다");
+      case TOO_SHORT -> log.warn("[상장폐지] 목록 {}개가 활성 {}개의 절반 미만이라 내리지 않는다",
+        listedCount, plan.activeCount());
+      case FULL -> { }
     }
-
-    Set<String> listed = listing.listedSymbols();
-    List<Asset> active = stored.stream()
-      .filter(a -> Boolean.TRUE.equals(a.getActive()))
-      .filter(a -> !Asset.INDEX_TYPE.equals(a.getAssetType()))
-      .toList();
-
-    // 활성 종목의 절반 미만이면 목록 조회 이상으로 보고 멈춤
-    if (listed.size() < active.size() * 0.5) {
-      log.warn("[상장폐지] 목록 {}개가 활성 {}개의 절반 미만이라 내리지 않는다", listed.size(), active.size());
-      return;
-    }
-
-    List<Asset> missing = active.stream()
-      .filter(a -> a.getSourceName() != null && !listed.contains(a.getSymbol()))
-      .toList();
-
-    // 목록에는 있지만 보통주 · ETF 가 아니라 걸러진 활성 종목(아직 상장이라 폐지일 없이 비활성)
-    Set<String> kept = listing.assets().stream()
-      .map(Asset::getSymbol)
-      .collect(Collectors.toSet());
-    List<Asset> filtered = active.stream()
-      .filter(a -> a.getSourceName() != null && listed.contains(a.getSymbol()) && !kept.contains(a.getSymbol()))
-      .toList();
-
+    List<Asset> missing = plan.missing();
+    List<Asset> filtered = plan.filtered();
     if (missing.isEmpty() && filtered.isEmpty()) {
       return;
     }
@@ -298,34 +251,24 @@ public class SymbolCollector {
     assetRepository.saveAll(Stream.concat(missing.stream(), filtered.stream()).toList());
     candleService.evictDividendYieldOrder();
     if (!missing.isEmpty()) {
-      log.info("[상장폐지] 목록에 없는 활성 종목 {}개 내림: {}", missing.size(),
-        missing.stream().map(Asset::getSymbol).toList());
+      log.info("[상장폐지] 목록에 없는 활성 종목 {}개 내림: {}", missing.size(), symbols(missing));
     }
     if (!filtered.isEmpty()) {
-      log.info("[종목목록] 보통주 · ETF 가 아닌 활성 종목 {}개 비활성: {}", filtered.size(),
-        filtered.stream().map(Asset::getSymbol).toList());
+      log.info("[종목목록] 보통주 · ETF 가 아닌 활성 종목 {}개 비활성: {}", filtered.size(), symbols(filtered));
     }
   }
 
-  // 상장 목록 이름이 바뀐 기존 종목 따라 고침(손으로 고친 이름은 두고 목록 이름만 갱신)
-  private void refreshListingNames(List<Asset> fetched, Map<String, Asset> known) {
-    List<Asset> changed = new ArrayList<>();
-    int renamed = 0;
-    for (Asset listed : fetched) {
-      Asset asset = known.get(listed.getSymbol());
-      if (asset == null || listed.getName().equals(asset.getSourceName())) {
-        continue;
-      }
-      if (asset.getSourceName() != null && asset.getSourceName().equals(asset.getName())) {
-        asset.followListing(listed.getName(), listed.getAssetType());
-        renamed++;
-      }
-      asset.recordSourceName(listed.getName());
-      changed.add(asset);
+  // 상장 목록 이름이 바뀐 기존 종목 따라 고침
+  private void followRenames(List<ListingReconciliation.Rename> renames) {
+    if (renames.isEmpty()) {
+      return;
     }
-    if (!changed.isEmpty()) {
-      assetRepository.saveAll(changed);
-      log.info("[신규종목] 목록 이름이 바뀐 종목 {}개(이름 · 유형 갱신 {}개)", changed.size(), renamed);
-    }
+    long renamed = renames.stream().filter(ListingReconciliation.Rename::apply).count();
+    assetRepository.saveAll(renames.stream().map(ListingReconciliation.Rename::stored).toList());
+    log.info("[신규종목] 목록 이름이 바뀐 종목 {}개(이름 · 유형 갱신 {}개)", renames.size(), renamed);
+  }
+
+  private static List<String> symbols(List<Asset> assets) {
+    return assets.stream().map(Asset::getSymbol).toList();
   }
 }

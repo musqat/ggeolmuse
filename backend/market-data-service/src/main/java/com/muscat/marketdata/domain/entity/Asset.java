@@ -17,6 +17,11 @@ public class Asset {
   // 지수 자산 유형(공개 목록 · 상장 폐지 · 시가총액 · 배당 수집 대상 아님)
   public static final String INDEX_TYPE = "INDEX";
 
+  private static final String ETF_TYPE = "ETF";
+
+  // 마지막 일봉 뒤 이 일수가 지나면 일봉이 끊긴 종목
+  private static final int STALE_DAYS = 30;
+
   @Id
   @Column(name = "symbol", nullable = false, length = 16)
   private String symbol;
@@ -65,25 +70,42 @@ public class Asset {
   @Column(name = "inactive_reason", length = 16)
   private InactiveReason inactiveReason;
 
+  public boolean isListed() {
+    return Boolean.TRUE.equals(active);
+  }
+
+  public boolean isIndex() {
+    return INDEX_TYPE.equals(assetType);
+  }
+
+  public boolean isEtf() {
+    return ETF_TYPE.equals(assetType);
+  }
+
+  // 공급원 상장 목록에서 이름을 받은 적이 있는 종목(관리자가 손으로 넣은 종목은 아님)
+  public boolean isFromListing() {
+    return sourceName != null;
+  }
+
   // 상장폐지(상장 여부를 끄고 폐지일을 남김)
   public void delist(LocalDate date) {
-    this.active = false;
-    this.delistedDate = date;
-    this.inactiveReason = InactiveReason.DELISTED;
+    close(date, InactiveReason.DELISTED);
   }
 
   // 관리자 삭제(상장폐지 탭에 남기되 08:00 되살리기 대상에서 빠짐)
   public void deleteByAdmin(LocalDate date) {
-    this.active = false;
-    this.delistedDate = date;
-    this.inactiveReason = InactiveReason.ADMIN_DELETED;
+    close(date, InactiveReason.ADMIN_DELETED);
   }
 
   // 공급원 일봉이 끊겨 내림(상장폐지 탭에 남기되 08:00 되살리기 대상에서 빠짐)
   public void delistForNoCandles(LocalDate date) {
+    close(date, InactiveReason.NO_CANDLES);
+  }
+
+  private void close(LocalDate date, InactiveReason reason) {
     this.active = false;
     this.delistedDate = date;
-    this.inactiveReason = InactiveReason.NO_CANDLES;
+    this.inactiveReason = reason;
   }
 
   // 이름 규칙 · 거래량 기준 등으로 비활성(폐지일은 그대로)
@@ -99,24 +121,63 @@ public class Asset {
     this.inactiveReason = null;
   }
 
+  // 상장 목록에 다시 나오면 되살릴 종목(폐지일 없이 꺼 둔 종목 · 관리자가 지운 종목 · 일봉이 끊긴 종목은 아님)
+  public boolean isRelistable() {
+    return !isListed() && delistedDate != null
+      && inactiveReason != InactiveReason.ADMIN_DELETED && !isClosedForNoCandles();
+  }
+
+  // 일봉이 끊겨 내린 종목
+  public boolean isClosedForNoCandles() {
+    return inactiveReason == InactiveReason.NO_CANDLES;
+  }
+
+  // 마지막 일봉이 오래된 활성 종목(일봉이 없던 종목은 아님)
+  public boolean hasStaleCandles(LocalDate today) {
+    return isListed() && latestDate != null && isStale(latestDate, today);
+  }
+
+  // 일봉 끊김으로 내린 종목에 최근 일봉이 들어오면 되살림(되살렸으면 true)
+  public boolean reviveByCandle(LocalDate candleDate, LocalDate today) {
+    if (!isClosedForNoCandles() || isStale(candleDate, today)) {
+      return false;
+    }
+    restore();
+    return true;
+  }
+
+  private static boolean isStale(LocalDate candleDate, LocalDate today) {
+    return candleDate.isBefore(today.minusDays(STALE_DAYS));
+  }
+
   public void rename(String name) {
     this.name = name;
   }
 
-  // 공급원 목록의 이름 · 종류를 따름
-  public void followListing(String name, String assetType) {
-    this.name = name;
-    this.assetType = assetType;
+  // 상장 목록의 이름이 지난번에 받은 이름과 다른지
+  public boolean isRenamedInListing(String listedName) {
+    return !listedName.equals(sourceName);
   }
 
-  // 공급원이 준 이름(관리자가 바꾼 이름과 가르는 기준)
-  public void recordSourceName(String sourceName) {
-    this.sourceName = sourceName;
+  // 상장 목록의 이름 · 유형을 따름(관리자가 고친 이름이면 목록 이름만 적음, 이름을 바꿨으면 true)
+  public boolean followListing(String listedName, String listedType) {
+    boolean untouched = sourceName != null && sourceName.equals(name);
+    if (untouched) {
+      this.name = listedName;
+      this.assetType = listedType;
+    }
+    this.sourceName = listedName;
+    return untouched;
   }
 
-  public void updateLatestClose(BigDecimal close, LocalDate date) {
+  // 저장된 날짜보다 오래되지 않은 일봉이면 최신 종가로 둠(바꿨으면 true)
+  public boolean updateLatestClose(BigDecimal close, LocalDate date) {
+    if (latestDate != null && date.isBefore(latestDate)) {
+      return false;
+    }
     this.latestClose = close;
     this.latestDate = date;
+    return true;
   }
 
   // 전 기간 일봉을 받은 마지막 봉 날짜

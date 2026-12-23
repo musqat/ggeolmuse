@@ -191,7 +191,7 @@ public class SymbolCatalog {
 
     return assets.stream()
       .filter(a -> {
-        if ("ETF".equals(a.getAssetType())) {
+        if (a.isEtf()) {
           return true;
         }
         String name = a.getName();

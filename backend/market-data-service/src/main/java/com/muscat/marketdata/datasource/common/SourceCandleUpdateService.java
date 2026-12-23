@@ -1,6 +1,5 @@
 package com.muscat.marketdata.datasource.common;
 
-import com.muscat.marketdata.common.enums.InactiveReason;
 import com.muscat.marketdata.common.exception.MarketDataException;
 import com.muscat.marketdata.datasource.common.MarketDataProvider.CandleSource;
 import com.muscat.marketdata.datasource.common.MarketDataProvider.DividendSource;
@@ -61,9 +60,6 @@ public class SourceCandleUpdateService implements com.muscat.marketdata.domain.s
   private final SplitEventProducer splitEventProducer;
   private final Clock clock;
 
-  // 공급원에 없는 종목을 일봉 끊김으로 내릴 마지막 일봉 뒤 경과 일수
-  private static final int STALE_DAYS = 30;
-
   // 관리자 재수집 기본값과 같음(이 날부터 받을 때는 과거 종가 비교 안 함)
   private static final LocalDate FULL_HISTORY_FROM = LocalDate.of(1970, 1, 1);
 
@@ -113,9 +109,7 @@ public class SourceCandleUpdateService implements com.muscat.marketdata.domain.s
   private void delistIfStale(String symbol) {
     LocalDate today = LocalDate.now(clock);
     assetRepository.findById(symbol)
-      .filter(a -> Boolean.TRUE.equals(a.getActive())
-        && a.getLatestDate() != null
-        && a.getLatestDate().isBefore(today.minusDays(STALE_DAYS)))
+      .filter(a -> a.hasStaleCandles(today))
       .ifPresent(a -> {
         a.delistForNoCandles(today);
         assetRepository.save(a);
@@ -146,20 +140,13 @@ public class SourceCandleUpdateService implements com.muscat.marketdata.domain.s
       candles.stream()
         .max(Comparator.comparing(Candle::getDate))
         .ifPresent(latest -> assetRepository.findById(symbol).ifPresent(asset -> {
-          boolean touched = false;
-          if (asset.getLatestDate() == null || !latest.getDate().isBefore(asset.getLatestDate())) {
-            asset.updateLatestClose(latest.getClose(), latest.getDate());
-            touched = true;
-          }
+          boolean touched = asset.updateLatestClose(latest.getClose(), latest.getDate());
           // 전 기간을 받았으면 받은 최신 봉 날짜 기록(분할 찾기가 이 날짜 뒤에 난 분할만 봄)
           if (from != null && !from.isAfter(FULL_HISTORY_FROM)) {
             asset.markFullHistoryThrough(latest.getDate());
             touched = true;
           }
-          // 일봉 끊김으로 내린 종목은 STALE_DAYS 안의 봉이 들어오면 되살림
-          if (asset.getInactiveReason() == InactiveReason.NO_CANDLES
-            && !latest.getDate().isBefore(LocalDate.now(clock).minusDays(STALE_DAYS))) {
-            asset.restore();
+          if (asset.reviveByCandle(latest.getDate(), LocalDate.now(clock))) {
             touched = true;
             afterCommit(candleService::evictDividendYieldOrder);
             log.info("[일봉끊김] 일봉이 다시 들어와 되살림: symbol={}, 최신 일봉={}", symbol, latest.getDate());
