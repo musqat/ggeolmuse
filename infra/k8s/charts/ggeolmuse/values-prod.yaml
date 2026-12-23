@@ -219,7 +219,7 @@ services:
   backtestService:
     replicaCount: 2
     image:
-      tag: "3.5.3"
+      tag: "3.5.4"
     env:
       TZ: "Asia/Seoul"
     probes:
@@ -261,7 +261,7 @@ services:
 frontend:
   replicaCount: 2
   image:
-    tag: "3.5.3"
+    tag: "3.5.4"
   env:
     apiUrl: https://ggeolmuse.com/api
     keycloakUrl: https://ggeolmuse.com/auth
