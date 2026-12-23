@@ -7,6 +7,7 @@ import static org.springframework.test.web.client.match.MockRestRequestMatchers.
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withResourceNotFound;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
 
+import com.muscat.marketdata.datasource.sec.SecSharesClient.IssuerShares;
 import com.muscat.marketdata.datasource.sec.SecSharesClient.SharesFact;
 import java.time.LocalDate;
 import java.util.List;
@@ -87,10 +88,10 @@ class SecSharesClientTest {
       .andRespond(withSuccess(frame(row(9, "2025-12-31", 500_000_000L)), MediaType.APPLICATION_JSON));
 
     assertThat(client.sharesByTicker(TODAY)).containsOnly(
-      Map.entry("AAPL", 14_700_000_000L),
-      Map.entry("GOOGL", 12_000_000_000L),
-      Map.entry("GOOG", 12_000_000_000L),
-      Map.entry("NOFACT", 500_000_000L));
+      Map.entry("AAPL", new IssuerShares(320193, "AAPL", 14_700_000_000L)),
+      Map.entry("GOOGL", new IssuerShares(1652044, "GOOG", 12_000_000_000L)),
+      Map.entry("GOOG", new IssuerShares(1652044, "GOOG", 12_000_000_000L)),
+      Map.entry("NOFACT", new IssuerShares(9, "NOFACT", 500_000_000L)));
     server.verify();
   }
 
@@ -105,7 +106,8 @@ class SecSharesClientTest {
       server.expect(requestTo(FRAME + older + ".json")).andRespond(withResourceNotFound());
     }
 
-    assertThat(client.sharesByTicker(TODAY)).containsOnly(Map.entry("AAPL", 14_900_000_000L));
+    assertThat(client.sharesByTicker(TODAY)).containsOnly(
+      Map.entry("AAPL", new IssuerShares(320193, "AAPL", 14_900_000_000L)));
     server.verify();
   }
 

@@ -59,7 +59,7 @@ class AlphaVantageMarketCapSourceTest {
     overviews();
 
     Map<String, Long> caps = source.fetchMarketCaps(
-      Stream.of("AAPL", "NONE", "BAD", "ZERO", "NOFIELD", "DOWN").map(AlphaVantageMarketCapSourceTest::asset).toList());
+      Stream.of("AAPL", "NONE", "BAD", "ZERO", "NOFIELD", "DOWN").map(AlphaVantageMarketCapSourceTest::asset).toList()).found();
 
     assertThat(caps).containsOnly(Map.entry("AAPL", 3_000_000_000_000L), Map.entry("ZERO", 0L));
     verify(rateLimiter, times(6)).waitIfNeeded();

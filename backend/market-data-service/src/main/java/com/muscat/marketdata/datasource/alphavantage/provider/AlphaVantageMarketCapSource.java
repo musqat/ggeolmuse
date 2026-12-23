@@ -3,6 +3,7 @@ package com.muscat.marketdata.datasource.alphavantage.provider;
 import com.muscat.marketdata.datasource.alphavantage.client.AlphaVantageClient;
 import com.muscat.marketdata.datasource.alphavantage.client.AlphaVantageRateLimiter;
 import com.muscat.marketdata.datasource.common.MarketDataProvider.MarketCapSource;
+import com.muscat.marketdata.datasource.common.MarketDataProvider.MarketCaps;
 import com.muscat.marketdata.domain.entity.Asset;
 import java.util.HashMap;
 import java.util.List;
@@ -28,7 +29,7 @@ public class AlphaVantageMarketCapSource implements MarketCapSource {
 
   // 한 종목 실패는 건너뛰고 나머지를 이어 받음
   @Override
-  public Map<String, Long> fetchMarketCaps(List<Asset> assets) {
+  public MarketCaps fetchMarketCaps(List<Asset> assets) {
     Map<String, Long> found = new HashMap<>();
     for (Asset asset : assets) {
       String symbol = asset.getSymbol();
@@ -41,7 +42,7 @@ public class AlphaVantageMarketCapSource implements MarketCapSource {
         log.warn("[AV-MarketCap] 건너뜀: symbol={}", symbol);
       }
     }
-    return found;
+    return MarketCaps.of(found);
   }
 
   /**

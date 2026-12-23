@@ -8,6 +8,7 @@ import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 
 // 데이터 공급원 이름과 공급원별 소스 인터페이스
 public final class MarketDataProvider {
@@ -52,7 +53,15 @@ public final class MarketDataProvider {
 
   // 종목별 시가총액(찾은 종목만, AlphaVantage 는 종목마다 OVERVIEW, Yahoo 는 SEC 주식 수 × 최근 종가)
   public interface MarketCapSource {
-    Map<String, Long> fetchMarketCaps(List<Asset> assets);
+    MarketCaps fetchMarketCaps(List<Asset> assets);
+  }
+
+  // 찾은 시가총액과 시가총액이 없는 종목(발행사 값을 붙일 수 없는 회사채 · 우선주 · 지수증권)
+  public record MarketCaps(Map<String, Long> found, Set<String> none) {
+
+    public static MarketCaps of(Map<String, Long> found) {
+      return new MarketCaps(found, Set.of());
+    }
   }
 
   /**

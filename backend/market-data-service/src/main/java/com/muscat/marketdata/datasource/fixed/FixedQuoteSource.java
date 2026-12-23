@@ -8,6 +8,7 @@ import com.muscat.marketdata.datasource.common.MarketDataProvider.DividendSource
 import com.muscat.marketdata.datasource.common.MarketDataProvider.FxSource;
 import com.muscat.marketdata.datasource.common.MarketDataProvider.ListingSource;
 import com.muscat.marketdata.datasource.common.MarketDataProvider.MarketCapSource;
+import com.muscat.marketdata.datasource.common.MarketDataProvider.MarketCaps;
 import com.muscat.marketdata.domain.dto.DividendDto;
 import com.muscat.marketdata.domain.entity.Asset;
 import com.muscat.marketdata.domain.entity.Candle;
@@ -151,8 +152,8 @@ public class FixedQuoteSource implements ListingSource, CandleSource, DividendSo
   // 시가총액은 목록 값 그대로라 바꾸는 종목 없음
   // 고정 데이터에는 시가총액 갱신이 없음
   @Override
-  public Map<String, Long> fetchMarketCaps(List<Asset> assets) {
-    return Map.of();
+  public MarketCaps fetchMarketCaps(List<Asset> assets) {
+    return MarketCaps.of(Map.of());
   }
 
   private static Asset toAsset(Listed listed) {

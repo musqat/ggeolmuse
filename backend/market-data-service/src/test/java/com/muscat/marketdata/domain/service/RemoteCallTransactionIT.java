@@ -8,6 +8,7 @@ import static org.mockito.BDDMockito.given;
 import com.muscat.marketdata.datasource.common.MarketCapUpdater;
 import com.muscat.marketdata.datasource.common.MarketDataProvider.CandleSource;
 import com.muscat.marketdata.datasource.sec.SecSharesClient;
+import com.muscat.marketdata.datasource.sec.SecSharesClient.IssuerShares;
 import com.muscat.marketdata.datasource.yf.provider.YfSymbolSource;
 import com.muscat.marketdata.domain.entity.Asset;
 import com.muscat.marketdata.domain.entity.Candle;
@@ -127,7 +128,8 @@ class RemoteCallTransactionIT {
     Asset listed = asset("AAPL");
     listed.updateLatestClose(new BigDecimal("2"), DAY);
     assetRepository.save(listed);
-    given(secSharesClient.sharesByTicker(any())).willAnswer(recording(Map.of("AAPL", 1_500_000L)));
+    given(secSharesClient.sharesByTicker(any())).willAnswer(recording(
+      Map.of("AAPL", new IssuerShares(320193, "AAPL", 1_500_000L))));
 
     assetService.updateAssetMarketCap("AAPL");
     marketCapUpdater.updateAll(assetRepository.findAll());

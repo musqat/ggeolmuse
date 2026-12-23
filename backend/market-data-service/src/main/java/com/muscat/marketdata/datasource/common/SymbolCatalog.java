@@ -44,6 +44,9 @@ public class SymbolCatalog {
   public static final String DEFAULT_EXCLUDE_NAME_PATTERNS =
     "warrant,unit,right,preferred stock,preferred share,preferred securities,depositary shares series,notes due";
 
+  // 우선주에 투자하는 상장 펀드(이름이 Fund 로 끝남, 그 펀드의 우선주는 뒤에 종류가 더 적힘)
+  private static final Pattern FUND_NAME = Pattern.compile("(?i).*\\bfund( inc\\.?)?\\s*");
+
   @Value("${marketdata.symbol-loader.exclude-name-patterns:" + DEFAULT_EXCLUDE_NAME_PATTERNS + "}")
   private String excludeNamePatterns;
 
@@ -155,8 +158,13 @@ public class SymbolCatalog {
 
   // 보통주가 아닌 종목 제외(ETF 는 남김, 만료 없이 주식처럼 거래)
   List<Asset> excludeNonCommonStock(List<Asset> assets) {
-    List<Asset> kept = excludeByNamePatterns(assets, excludeNamePatterns);
-    kept = kept.stream().filter(a -> !NON_COMMON_SYMBOL.matcher(a.getSymbol()).matches()).toList();
+    Set<String> passed = excludeByNamePatterns(assets, excludeNamePatterns).stream()
+      .map(Asset::getSymbol)
+      .collect(Collectors.toSet());
+    List<Asset> kept = assets.stream()
+      .filter(a -> passed.contains(a.getSymbol()) || a.getName() != null && FUND_NAME.matcher(a.getName()).matches())
+      .filter(a -> !NON_COMMON_SYMBOL.matcher(a.getSymbol()).matches())
+      .toList();
 
     int removed = assets.size() - kept.size();
     if (removed > 0) {
