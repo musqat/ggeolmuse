@@ -60,7 +60,7 @@ EC2 세 대의 kubeadm 클러스터
 ## 로컬 kind 3노드
 
 - 확인 — 노드 분산 · NetworkPolicy · 게이트웨이 응답 · 워커 하나를 비웠을 때 응답
-- CI — 차트 · `kind/` · 부품이 바뀐 PR 과 매일 03:00 에 `up.sh` · `check.sh`
+- CI — 차트 · `kind/` · 부품이 바뀐 PR 과 월요일 03:00 에 `up.sh` · `check.sh`
 - 스키마 — PR 마다 `kubeconform.sh`
 
 | | kind |

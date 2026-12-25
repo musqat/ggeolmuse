@@ -1,6 +1,6 @@
 name: 릴리스
 
-# master push 의 CI(검사 · E2E)가 끝에서 부르면 머지한 PR 의 빌드할 서비스 칸에서 체크한 서비스(수동 실행은 입력한 서비스) 가운데 운영 배포 이후 바뀐 것만(전체 다시 빌드를 체크하면 여덟 서비스 모두, 수동 실행에서 강제를 켜면 고른 서비스를 바뀌지 않아도) 빌드 · 푸시하고 운영 태그를 커밋(ArgoCD 반영), 끝에 롤아웃 · 스모크 요청 확인
+# master push 의 CI 가 부르면(PR 에서 통과한 코드 그대로면 바로, 아니면 검사 · E2E 뒤) 머지한 PR 의 빌드할 서비스 칸에서 체크한 서비스(수동 실행은 입력한 서비스) 가운데 운영 배포 이후 바뀐 것만(전체 다시 빌드를 체크하면 여덟 서비스 모두, 수동 실행에서 강제를 켜면 고른 서비스를 바뀌지 않아도) 빌드 · 푸시하고 운영 태그를 커밋(ArgoCD 반영), 끝에 롤아웃 · 스모크 요청 확인
 on:
   workflow_call:
     inputs:
@@ -170,63 +170,21 @@ jobs:
         with:
           ref: ${{ needs.plan.outputs.sha }}
 
-      - name: 빌드 위치
-        id: ctx
-        if: steps.hub.outputs.skip != 'true'
-        run: |
-          case "$SERVICE" in
-            chat-service) printf 'context=backend/chat-service\nfile=backend/chat-service/Dockerfile\n' ;;
-            frontend-web) printf 'context=frontend-web\nfile=frontend-web/Dockerfile\n' ;;
-            *) printf 'context=.\nfile=backend/%s/Dockerfile\n' "$SERVICE" ;;
-          esac >> "$GITHUB_OUTPUT"
-
       # Docker Hub 쓰기 토큰
       - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4
         if: steps.hub.outputs.skip != 'true'
         with:
           username: ${{ secrets.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_PUSH_TOKEN }}
-      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4
+      # 푸시 전에 스캔(고친 버전이 나온 CRITICAL 이면 Hub 에 올리지 않음), 판정만 하고 Security 탭에는 올리지 않음
+      - name: 이미지 빌드 · 스캔
         if: steps.hub.outputs.skip != 'true'
-
-      # 이미지 OS 패치 레이어를 날마다 새로 만드는 빌드 날짜(KST)
-      - name: 패치 날짜
-        id: patch-date
-        if: steps.hub.outputs.skip != 'true'
-        run: echo "date=$(TZ=Asia/Seoul date +%F)" >> "$GITHUB_OUTPUT"
-
-      # 푸시 전에 스캔(고친 버전이 나온 CRITICAL 이면 Hub 에 올리지 않음), 받기가 한 번 실패해도 아래 단계가 한 번 더
-      - id: image
-        if: steps.hub.outputs.skip != 'true'
-        continue-on-error: true
-        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7
+        uses: ./.github/actions/app-image
         with:
-          context: ${{ steps.ctx.outputs.context }}
-          file: ${{ steps.ctx.outputs.file }}
-          load: true
-          build-args: PATCH_DATE=${{ steps.patch-date.outputs.date }}
-          tags: muscathan/${{ matrix.service }}:${{ fromJSON(needs.plan.outputs.tags)[matrix.service] }}
-          labels: org.opencontainers.image.revision=${{ needs.plan.outputs.sha }}
-          cache-from: type=gha,scope=${{ matrix.service }}
-
-      - if: steps.image.outcome == 'failure'
-        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7
-        with:
-          context: ${{ steps.ctx.outputs.context }}
-          file: ${{ steps.ctx.outputs.file }}
-          load: true
-          build-args: PATCH_DATE=${{ steps.patch-date.outputs.date }}
-          tags: muscathan/${{ matrix.service }}:${{ fromJSON(needs.plan.outputs.tags)[matrix.service] }}
-          labels: org.opencontainers.image.revision=${{ needs.plan.outputs.sha }}
-          cache-from: type=gha,scope=${{ matrix.service }}
-
-      # 판정만 하고 Security 탭에는 올리지 않음
-      - name: Trivy 이미지 스캔
-        if: steps.hub.outputs.skip != 'true'
-        uses: ./.github/actions/trivy-image-scan
-        with:
+          service: ${{ matrix.service }}
           image: muscathan/${{ matrix.service }}:${{ fromJSON(needs.plan.outputs.tags)[matrix.service] }}
-          name: release-${{ matrix.service }}
+          labels: org.opencontainers.image.revision=${{ needs.plan.outputs.sha }}
+          scan-name: release-${{ matrix.service }}
           require-report: 'true'
           upload: 'false'
 
@@ -395,37 +353,14 @@ jobs:
     timeout-minutes: 30
     # 읽기 전용 ArgoCD 토큰 시크릿이 있는 환경
     environment: release
-    env:
-      SERVICES: ${{ needs.deploy.outputs.services }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           ref: ${{ needs.deploy.outputs.commit }}
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
-        with:
-          go-version-file: tools/go.mod
-          cache: false
-
-      # 토큰이 없으면 실패(확인 없이 끝난 릴리스를 성공으로 보지 않음)
       - name: 롤아웃 · 스모크 확인
-        working-directory: tools
-        env:
-          ARGOCD_TOKEN: ${{ secrets.ARGOCD_TOKEN }}
-          # ArgoCD 앞 Cloudflare Access 서비스 토큰
-          CF_ACCESS_CLIENT_ID: ${{ secrets.CF_ACCESS_CLIENT_ID }}
-          CF_ACCESS_CLIENT_SECRET: ${{ secrets.CF_ACCESS_CLIENT_SECRET }}
-        run: |
-          if [ -z "$ARGOCD_TOKEN" ]; then
-            echo "::error::환경 release 에 ARGOCD_TOKEN 없음(환경 release 에 읽기 전용 ArgoCD 토큰을 넣고 이 작업을 다시 돌림)"
-            exit 1
-          fi
-          {
-            echo "### 롤아웃 확인"
-            echo '```'
-          } >> "$GITHUB_STEP_SUMMARY"
-          set +e
-          go run ./cmd/rollout-check -values ../infra/k8s/charts/ggeolmuse/values-prod.yaml -only "$(jq -r 'join(",")' <<<"$SERVICES")" \
-            -argocd https://argocd.ggeolmuse.com -site https://ggeolmuse.com -wait 20m | tee -a "$GITHUB_STEP_SUMMARY"
-          code=${PIPESTATUS[0]}
-          echo '```' >> "$GITHUB_STEP_SUMMARY"
-          exit "$code"
+        uses: ./.github/actions/rollout-check
+        with:
+          only: ${{ join(fromJSON(needs.deploy.outputs.services), ',') }}
+          argocd-token: ${{ secrets.ARGOCD_TOKEN }}
+          cf-access-client-id: ${{ secrets.CF_ACCESS_CLIENT_ID }}
+          cf-access-client-secret: ${{ secrets.CF_ACCESS_CLIENT_SECRET }}

@@ -119,7 +119,7 @@ updates:
 
   # 워크플로 · 저장소 안 액션의 커밋 고정
   - package-ecosystem: github-actions
-    directories: [/, /.github/actions/install-trivy, /.github/actions/trivy-image-scan]
+    directories: [/, /.github/actions/app-image, /.github/actions/install-trivy, /.github/actions/rollout-check, /.github/actions/trivy-image-scan]
     schedule:
       interval: monthly
       time: "09:00"

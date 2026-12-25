@@ -115,21 +115,10 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           ref: ${{ needs.rollback.outputs.commit }}
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
-        with:
-          go-version-file: tools/go.mod
-          cache: false
       - name: 롤아웃 · 스모크 확인
-        working-directory: tools
-        env:
-          SERVICE: ${{ inputs.service }}
-          ARGOCD_TOKEN: ${{ secrets.ARGOCD_TOKEN }}
-          CF_ACCESS_CLIENT_ID: ${{ secrets.CF_ACCESS_CLIENT_ID }}
-          CF_ACCESS_CLIENT_SECRET: ${{ secrets.CF_ACCESS_CLIENT_SECRET }}
-        run: |
-          if [ -z "$ARGOCD_TOKEN" ]; then
-            echo "::error::환경 release 에 ARGOCD_TOKEN 없음"
-            exit 1
-          fi
-          go run ./cmd/rollout-check -values ../infra/k8s/charts/ggeolmuse/values-prod.yaml -only "$SERVICE" \
-            -argocd https://argocd.ggeolmuse.com -site https://ggeolmuse.com -wait 20m | tee -a "$GITHUB_STEP_SUMMARY"
+        uses: ./.github/actions/rollout-check
+        with:
+          only: ${{ inputs.service }}
+          argocd-token: ${{ secrets.ARGOCD_TOKEN }}
+          cf-access-client-id: ${{ secrets.CF_ACCESS_CLIENT_ID }}
+          cf-access-client-secret: ${{ secrets.CF_ACCESS_CLIENT_SECRET }}

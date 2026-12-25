@@ -1,0 +1,84 @@
+name: App image
+description: 앱 이미지 하나를 오늘 OS 패치로 빌드(받기 실패면 한 번 더)하고 Trivy 로 스캔한다(올리지는 않음)
+
+inputs:
+  service:
+    description: 서비스 이름(빌드 위치와 빌드 캐시 이름)
+    required: true
+  image:
+    description: 붙일 이미지 이름과 태그
+    required: true
+  scan-name:
+    description: 스캔 리포트 이름(비면 서비스 이름)
+    required: false
+    default: ''
+  labels:
+    description: 이미지 레이블
+    required: false
+    default: ''
+  cache-write:
+    description: true 면 빌드 캐시 저장
+    required: false
+    default: 'false'
+  require-report:
+    description: true 면 스캔 리포트가 없을 때 실패, 아니면 경고만
+    required: false
+    default: 'false'
+  upload:
+    description: false 면 스캔 결과를 Security 탭에 올리지 않음(security-events 쓰기 권한이 없는 잡)
+    required: false
+    default: 'true'
+
+runs:
+  using: composite
+  steps:
+    # 이미지 OS 패치 레이어를 날마다 새로 만드는 빌드 날짜(KST)
+    - name: 빌드 위치 · 패치 날짜
+      id: build
+      shell: bash
+      env:
+        SERVICE: ${{ inputs.service }}
+      run: |
+        case "$SERVICE" in
+          chat-service) printf 'context=backend/chat-service\nfile=backend/chat-service/Dockerfile\n' ;;
+          frontend-web) printf 'context=frontend-web\nfile=frontend-web/Dockerfile\n' ;;
+          *) printf 'context=.\nfile=backend/%s/Dockerfile\n' "$SERVICE" ;;
+        esac >> "$GITHUB_OUTPUT"
+        echo "date=$(TZ=Asia/Seoul date +%F)" >> "$GITHUB_OUTPUT"
+    - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4
+
+    # 받기가 한 번 실패해도(Maven Central · Docker Hub) 아래 단계가 같은 빌드를 한 번 더
+    - name: 이미지 빌드
+      id: image
+      continue-on-error: true
+      uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7
+      with:
+        context: ${{ steps.build.outputs.context }}
+        file: ${{ steps.build.outputs.file }}
+        tags: ${{ inputs.image }}
+        labels: ${{ inputs.labels }}
+        load: true
+        build-args: PATCH_DATE=${{ steps.build.outputs.date }}
+        cache-from: type=gha,scope=${{ inputs.service }}
+        cache-to: ${{ inputs.cache-write == 'true' && format('type=gha,mode=max,scope={0}', inputs.service) || '' }}
+    - name: 이미지 빌드(다시)
+      if: steps.image.outcome == 'failure'
+      uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7
+      with:
+        context: ${{ steps.build.outputs.context }}
+        file: ${{ steps.build.outputs.file }}
+        tags: ${{ inputs.image }}
+        labels: ${{ inputs.labels }}
+        load: true
+        build-args: PATCH_DATE=${{ steps.build.outputs.date }}
+        cache-from: type=gha,scope=${{ inputs.service }}
+        cache-to: ${{ inputs.cache-write == 'true' && format('type=gha,mode=max,scope={0}', inputs.service) || '' }}
+
+    # 고친 버전이 나온 CRITICAL 이면 실패
+    - name: Trivy 이미지 스캔
+      uses: ./.github/actions/trivy-image-scan
+      with:
+        image: ${{ inputs.image }}
+        name: ${{ inputs.scan-name || inputs.service }}
+        require-report: ${{ inputs.require-report }}
+        upload: ${{ inputs.upload }}
