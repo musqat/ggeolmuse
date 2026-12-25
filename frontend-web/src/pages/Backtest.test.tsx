@@ -640,16 +640,15 @@ describe('Backtest 페이지 실행', () => {
     expect(await screen.findByText('결과: compare-strategies')).toBeInTheDocument()
   })
 
-  it('단순: 10만원 아래면 알림으로 막는다', async () => {
+  it('단순: 10만원 아래면 금액 칸 오류로 막는다', async () => {
     renderPage()
     const input = screen.getByRole('textbox', { name: '금액(원)' })
     await userEvent.clear(input)
     await userEvent.type(input, '50000')
     await runBacktest()
 
-    expect(alertSpy).toHaveBeenCalledWith(
-      '최소 10만원 이상 투자해주세요. (미국 주식 1주 구매를 위해 약 30만원 권장)'
-    )
+    expect(summary()).toHaveTextContent('고칠 칸 1개')
+    expect(input).toHaveAccessibleDescription('10만원 이상')
     expect(backtestApi.runSimulation).not.toHaveBeenCalled()
   })
 

@@ -75,7 +75,7 @@ export const useMaCrossMode = (shared: SharedModeProps): ModeController => {
     saved: values,
     load: mode.load,
     prepare: (ctx) => {
-      const built = buildMaCrossRequest(
+      const request = buildMaCrossRequest(
         {
           startDate: period.start,
           endDate: period.end,
@@ -89,16 +89,16 @@ export const useMaCrossMode = (shared: SharedModeProps): ModeController => {
         symbol,
         ctx,
       );
-      if ('error' in built) return built;
+      if (!request) return null;
       return strategyRun({
-        request: built.request,
+        request,
         call: backtestApi.runMaCrossStrategy,
         mode: 'ma-cross',
         fxMode: options.values.fxMode,
         failureMessage: '이동평균 교차 전략 실행에 실패했습니다.',
-        windows: { short: built.request.shortWindow, long: built.request.longWindow },
-        maCrossRequest: built.request,
-        sellRules: sellRulesOf(built.request),
+        windows: { short: request.shortWindow, long: request.longWindow },
+        maCrossRequest: request,
+        sellRules: sellRulesOf(request),
       });
     },
     renderResult: (result, inputs) =>

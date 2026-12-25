@@ -79,7 +79,7 @@ export const useMaBandMode = (shared: SharedModeProps): ModeController => {
     saved: values,
     load: mode.load,
     prepare: (ctx) => {
-      const built = buildMaBandRequest(
+      const request = buildMaBandRequest(
         {
           startDate: period.start,
           endDate: period.end,
@@ -94,15 +94,15 @@ export const useMaBandMode = (shared: SharedModeProps): ModeController => {
         symbol,
         ctx,
       );
-      if ('error' in built) return built;
+      if (!request) return null;
       return strategyRun({
-        request: built.request,
+        request,
         call: backtestApi.runMaBandStrategy,
         mode: 'ma-band',
         fxMode: options.values.fxMode,
         failureMessage: '이동평균 밴드 전략 실행에 실패했습니다.',
-        band: { window: built.request.bandWindow, upperRate: built.request.upperRate, lowerRate: built.request.lowerRate },
-        sellRules: sellRulesOf(built.request),
+        band: { window: request.bandWindow, upperRate: request.upperRate, lowerRate: request.lowerRate },
+        sellRules: sellRulesOf(request),
       });
     },
     renderResult: (result, inputs) =>

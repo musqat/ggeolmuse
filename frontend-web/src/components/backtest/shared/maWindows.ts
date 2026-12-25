@@ -4,8 +4,6 @@ export const MA_WINDOWS = { short: '20', long: '60' };
 export const MA_MIN_WINDOW = 2;
 export const MA_MAX_WINDOW = 250;
 
-export const WINDOWS_ERROR = '이동평균 기간은 2 ~ 250 사이 정수로, 짧은 기간을 긴 기간보다 짧게 입력해주세요.';
-
 // 2 ~ 250 정수가 아니면 undefined
 export const parseWindow = (text: string) => {
   const value = Number(text.trim());

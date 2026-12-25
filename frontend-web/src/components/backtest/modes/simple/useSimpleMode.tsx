@@ -8,7 +8,7 @@ import { DEFAULTS, readSaved } from './values';
 import { useModeValues } from '../useModeValues';
 import { amountUnitOf } from '../ruleFields';
 import { useRoundCost } from '../../shared/amountUnit';
-import { amountIssue, countErrors } from '../../settings/checks';
+import { countErrors, simpleAmountIssue } from '../../settings/checks';
 import { simpleHow } from '../../settings/summary';
 
 const LABEL = '금액';
@@ -28,7 +28,7 @@ export const useSimpleMode = (shared: SharedModeProps): ModeController => {
     amount,
     options: options.values,
   });
-  const amountMessage = amountIssue({ byShares, amount, shares, label: LABEL });
+  const amountMessage = simpleAmountIssue({ byShares, amount, shares, label: LABEL });
 
   return {
     id: 'simple',
@@ -59,7 +59,7 @@ export const useSimpleMode = (shared: SharedModeProps): ModeController => {
     saved: values,
     load: mode.load,
     prepare: (ctx) => {
-      const built = buildSimpleRequest(
+      const request = buildSimpleRequest(
         {
           purchaseDate: period.start,
           saleDate: period.end,
@@ -71,8 +71,7 @@ export const useSimpleMode = (shared: SharedModeProps): ModeController => {
         symbol,
         ctx,
       );
-      if ('error' in built) return built;
-      const { request } = built;
+      if (!request) return null;
       return {
         execute: async (source) => ({
           ...(await backtestApi.runSimulation(withSource(request, source))).data,

@@ -59,7 +59,7 @@ export const usePortfolioMode = (shared: SharedModeProps): ModeController => {
   const rounds = countRounds(cadence, parseMonths(months) ?? 1, first, end, monthDay);
   const amounts = rowAmounts(rows, allocation, total);
 
-  const rowMessages = portfolioRowIssues(rows, allocation, supportedSymbols);
+  const rowMessages = portfolioRowIssues(rows, allocation, supportedSymbols, total);
   const totalLabel = perRoundOnly ? '회당 총액' : '총액';
   const totalMessage =
     allocation === 'WEIGHT' ? wonIssue(total, totalLabel) : null;
@@ -139,7 +139,7 @@ export const usePortfolioMode = (shared: SharedModeProps): ModeController => {
     saved: values,
     load: mode.load,
     prepare: (ctx) => {
-      const built = buildPortfolioRequest(
+      const request = buildPortfolioRequest(
         {
           startDate: period.start,
           endDate: period.end,
@@ -157,8 +157,7 @@ export const usePortfolioMode = (shared: SharedModeProps): ModeController => {
         },
         ctx,
       );
-      if ('error' in built) return built;
-      const { request } = built;
+      if (!request) return null;
       return {
         execute: async (source) => ({
           ...(await backtestApi.runPortfolio(withSource(request, source))).data,

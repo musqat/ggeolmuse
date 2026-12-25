@@ -49,17 +49,26 @@ export const dotDate = (date: string) => date.replace(/-/g, '.');
 interface PeriodCheck {
   start: string;
   end: string;
+  today: string;
   agoOn: boolean;
   agoCount: string;
 }
 
 // 기간 칸 오류(끝 날짜는 빈 칸을 오늘로 채운 값)
-export const periodIssue = ({ start, end, agoOn, agoCount }: PeriodCheck): FieldMessage | null => {
+export const periodIssue = ({ start, end, today, agoOn, agoCount }: PeriodCheck): FieldMessage | null => {
   if (agoOn && parseAgo(agoCount) === undefined) {
     return { kind: 'error', text: Number(agoCount) > 99 ? '99 이하' : '몇 주 · 달 · 년 전인지 1 이상' };
   }
+  if (!start) return { kind: 'error', text: '시작일 비어 있음' };
   if (end <= start) return { kind: 'error', text: '끝 날짜가 시작일과 같거나 앞' };
+  if (start >= today) return { kind: 'error', text: '시작일은 오늘보다 앞' };
   return null;
+};
+
+// 요청에 싣는 끝 날짜(비면 오늘), 기간이 맞지 않으면 null
+export const requestEnd = (start: string, end: string, today: string): string | null => {
+  const last = end || today;
+  return periodIssue({ start, end: last, today, agoOn: false, agoCount: '' }) ? null : last;
 };
 
 export interface PeriodValues {

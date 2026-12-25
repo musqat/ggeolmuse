@@ -23,12 +23,6 @@ const read = (params: StrategyParams) => {
   };
 };
 
-// 적은 익절 · 손절 비율(범위 검사는 check)
-const sellRatesOf = (params: StrategyParams) => {
-  const sell = toSellRates(params.takeProfit, params.stopLoss);
-  return 'rates' in sell ? sell.rates : {};
-};
-
 // 회차 상한에 쓸 기간 · 최대 횟수 · 원금으로 살 수 있는 회차 · 매도 규칙
 const plan = (params: StrategyParams, common: ComparisonCommon) => {
   const { p, amount, max } = read(params);
@@ -53,8 +47,9 @@ export const conditionalStrategy: ComparisonStrategyDef = {
       return '최대 횟수는 비우거나 1 이상의 정수로 입력해주세요.';
     }
     if (!(drop > 0 && drop <= 100)) return `${DIRECTIONS[direction].rate}은 0~100 사이여야 합니다.`;
-    const sell = toSellRates(p.takeProfit, p.stopLoss);
-    return 'error' in sell ? sell.error : conditionalRoundIssue(plan(params, common));
+    if (!toSellRates(p.takeProfit, undefined)) return '익절 비율은 0보다 커야 합니다.';
+    if (!toSellRates(undefined, p.stopLoss)) return '손절 비율은 0보다 크고 100보다 작아야 합니다.';
+    return conditionalRoundIssue(plan(params, common));
   },
   load: (params, common) => conditionalLoad(plan(params, common)),
   toRequest: (params) => {
@@ -66,7 +61,7 @@ export const conditionalStrategy: ComparisonStrategyDef = {
       direction,
       dropPercentage: drop / 100,
       ...(max !== undefined && { maxPurchases: max }),
-      ...sellRatesOf(p),
+      ...toSellRates(p.takeProfit, p.stopLoss),
     };
   },
   // 횟수는 원금 ÷ 회당 금액과 최대 횟수 가운데 작은 쪽

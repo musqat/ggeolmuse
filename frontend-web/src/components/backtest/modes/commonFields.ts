@@ -22,7 +22,7 @@ export const commonFields = (
   const symbolMessage = symbolIssue(symbol, supportedSymbols);
   const notice = fxGapNotice(fxGap.from ?? period.start, options.values);
   const periodMessage =
-    periodIssue({ start: period.start, end, agoOn: period.agoOn, agoCount: period.agoCount }) ??
+    periodIssue({ start: period.start, end, today, agoOn: period.agoOn, agoCount: period.agoCount }) ??
     (notice && fxGap.manualAction ? { ...notice, action: { label: '직접 입력', onClick: openManualFx } } : notice);
   const symbolField: SymbolFieldProps = { symbol, onChange: setSymbol, supportedSymbols, message: symbolMessage };
   const periodField: PeriodFieldProps = { period, message: periodMessage };

@@ -35,9 +35,9 @@ const options: BacktestOptions = {
   manualCurrentFxRate: '1400',
 }
 
-const requestOf = <T>(built: { request: T } | { error: string }): string => {
-  if ('error' in built) throw new Error(built.error)
-  return JSON.stringify(built.request)
+const requestOf = (request: object | null): string => {
+  if (!request) throw new Error('맞지 않는 칸이 있는 설정')
+  return JSON.stringify(request)
 }
 
 const PERIOD = { start: START, end: END, agoCount: '1', agoUnit: 'YEAR', agoOn: false }

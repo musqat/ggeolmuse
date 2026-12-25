@@ -59,7 +59,7 @@ export const useSymbolComparisonMode = (shared: SharedModeProps): ModeController
       on('symbols')([symbol, ...symbols].slice(0, MAX_SYMBOLS));
     },
     prepare: (ctx) => {
-      const built = buildSymbolComparisonRequest(
+      const request = buildSymbolComparisonRequest(
         {
           symbols,
           purchaseDate: period.start,
@@ -69,8 +69,7 @@ export const useSymbolComparisonMode = (shared: SharedModeProps): ModeController
         },
         ctx,
       );
-      if ('error' in built) return built;
-      const { request } = built;
+      if (!request) return null;
       return {
         execute: async (source) => ({
           ...(await backtestApi.compareSymbols(withSource(request, source))).data,

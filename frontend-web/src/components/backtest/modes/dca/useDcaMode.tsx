@@ -98,7 +98,7 @@ export const useDcaMode = (shared: SharedModeProps): ModeController => {
     saved: values,
     load: mode.load,
     prepare: (ctx) => {
-      const built = buildDcaRequest(
+      const request = buildDcaRequest(
         {
           startDate: period.start,
           endDate: period.end,
@@ -115,14 +115,14 @@ export const useDcaMode = (shared: SharedModeProps): ModeController => {
         symbol,
         ctx,
       );
-      if ('error' in built) return built;
+      if (!request) return null;
       return strategyRun({
-        request: built.request,
+        request,
         call: backtestApi.runDcaStrategy,
         mode: 'dca',
         fxMode: options.values.fxMode,
         failureMessage: 'DCA 전략 실행에 실패했습니다.',
-        budget: built.request.totalInvestmentLimit,
+        budget: request.totalInvestmentLimit,
       });
     },
     renderResult: (result, inputs) =>

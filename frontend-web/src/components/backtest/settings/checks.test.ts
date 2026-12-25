@@ -18,6 +18,7 @@ import {
   portfolioRowMessageList,
   sellIssue,
   signalIssue,
+  simpleAmountIssue,
   symbolIssue,
   symbolsIssue,
   trailingIssues,
@@ -56,6 +57,13 @@ describe('설정 칸 검사', () => {
     expect(amountIssue({ byShares: true, amount: '', shares: '1000001', label: '금액' })).toEqual(
       error('한 번에 1,000,000주까지 계산 · 더 크면 금액으로')
     )
+  })
+
+  it('단순 매수 금액은 10만원부터, 주식 수 단위는 금액을 보지 않는다', () => {
+    expect(simpleAmountIssue({ byShares: false, amount: '100000', shares: '', label: '금액' })).toBeNull()
+    expect(simpleAmountIssue({ byShares: false, amount: '99999', shares: '', label: '금액' })).toEqual(error('10만원 이상'))
+    expect(simpleAmountIssue({ byShares: false, amount: '', shares: '', label: '금액' })).toEqual(error('금액 비어 있음'))
+    expect(simpleAmountIssue({ byShares: true, amount: '1', shares: '1', label: '금액' })).toBeNull()
   })
 
   it('원 단위 금액: 금액 검사에 더해 원 미만이 있으면 원 단위로', () => {
@@ -180,23 +188,31 @@ describe('설정 칸 검사', () => {
     const list = ['SPY', 'QQQ', 'IAU', 'TLT']
 
     it('종목은 비었거나 목록에 없거나 앞 줄과 같으면, 금액 방식은 금액 · 비율 방식은 0 초과 100 이하 비율이 아니면 그 줄 오류', () => {
-      expect(portfolioRowIssues([row('SPY', '6000000', ''), row('qqq', '4000000', '')], 'AMOUNT', list)).toEqual([ok, ok])
-      expect(portfolioRowIssues([row('', '', '50'), row('ZZZ', '0', '50'), row(' spy ', '1', '')], 'AMOUNT', list)).toEqual([
+      expect(portfolioRowIssues([row('SPY', '6000000', ''), row('qqq', '4000000', '')], 'AMOUNT', list, '')).toEqual([ok, ok])
+      expect(portfolioRowIssues([row('', '', '50'), row('ZZZ', '0', '50'), row(' spy ', '1', '')], 'AMOUNT', list, '')).toEqual([
         { symbol: error('1번 줄 종목 비어 있음'), value: error('1번 줄 금액 비어 있음'), ...noSell, ...noSignal },
         { symbol: error('2번 줄 종목 목록에서 고르기'), value: error('2번 줄 금액 0 보다 크게'), ...noSell, ...noSignal },
         ok,
       ])
-      expect(portfolioRowIssues([row('SPY', '', '60'), row('QQQ', '', ''), row(' spy ', '', '100.5'), row('QQQ', '', '0')], 'WEIGHT', list)).toEqual([
+      expect(portfolioRowIssues([row('SPY', '', '60'), row('QQQ', '', ''), row(' spy ', '', '100.5'), row('QQQ', '', '0')], 'WEIGHT', list, '')).toEqual([
         ok,
         { symbol: null, value: error('2번 줄 비율 비어 있음'), ...noSell, ...noSignal },
         { symbol: error('3번 줄 종목이 앞 줄과 같음'), value: error('3번 줄 비율 0 초과 100 이하'), ...noSell, ...noSignal },
         { symbol: error('4번 줄 종목이 앞 줄과 같음'), value: error('4번 줄 비율 0 초과 100 이하'), ...noSell, ...noSignal },
       ])
-      expect(portfolioRowIssues([row('ZZZ', '1', '')], 'AMOUNT', [])).toEqual([ok])
+      expect(portfolioRowIssues([row('ZZZ', '1', '')], 'AMOUNT', [], '')).toEqual([ok])
+    })
+
+    it('비율 방식은 총액을 비율로 나눈 줄 금액이 1원 아래면 그 줄 오류, 총액이 맞지 않으면 보지 않는다', () => {
+      const rows = [row('SPY', '', '99.6'), row('QQQ', '', '0.4')]
+
+      expect(portfolioRowIssues(rows, 'WEIGHT', list, '100')).toEqual([ok, { ...ok, value: error('2번 줄 비율로 나눈 금액이 1원 아래') }])
+      expect(portfolioRowIssues(rows, 'WEIGHT', list, '1000')).toEqual([ok, ok])
+      expect(portfolioRowIssues(rows, 'WEIGHT', list, '0')).toEqual([ok, ok])
     })
 
     it('금액 방식 줄 금액에 원 미만이 있으면 원 단위로, 소수 자리가 0 뿐이면 통과', () => {
-      expect(portfolioRowIssues([row('SPY', '1000000.5', ''), row('QQQ', '1000000.0', '')], 'AMOUNT', list)).toEqual([
+      expect(portfolioRowIssues([row('SPY', '1000000.5', ''), row('QQQ', '1000000.0', '')], 'AMOUNT', list, '')).toEqual([
         { ...ok, value: error('1번 줄 금액 원 단위로') },
         ok,
       ])
@@ -211,17 +227,17 @@ describe('설정 칸 검사', () => {
         { ...ok, takeProfit: error('4번 줄 익절 0 보다 크게'), stopLoss: error('4번 줄 손절 0 보다 크게') },
       ]
 
-      expect(portfolioRowIssues(rows, 'AMOUNT', list)).toEqual(expected)
-      expect(portfolioRowIssues(rows, 'WEIGHT', list)).toEqual(expected)
-      expect(portfolioRowIssues([row('SPY', '1', '', '250', '99.9')], 'AMOUNT', list)).toEqual([ok])
+      expect(portfolioRowIssues(rows, 'AMOUNT', list, '')).toEqual(expected)
+      expect(portfolioRowIssues(rows, 'WEIGHT', list, '')).toEqual(expected)
+      expect(portfolioRowIssues([row('SPY', '1', '', '250', '99.9')], 'AMOUNT', list, '')).toEqual([ok])
     })
 
     it('이동평균 줄은 두 기간이 2 ~ 250 정수이고 짧은 기간이 긴 기간보다 짧은지, 밴드 줄은 평균 기간과 위 · 아래 비율을 본다', () => {
       const cross = (shortWindow: string, longWindow: string) => ({ ...row('SPY', '1', ''), strategy: 'MA_CROSS' as const, shortWindow, longWindow })
       const band = (bandWindow: string, upper: string, lower: string) => ({ ...row('QQQ', '1', ''), strategy: 'MA_BAND' as const, bandWindow, upper, lower })
 
-      expect(portfolioRowIssues([cross('20', '60'), band('200', '2.5', '0')], 'AMOUNT', list)).toEqual([ok, ok])
-      expect(portfolioRowIssues([cross('1', '251'), band('', '', '100')], 'AMOUNT', list)).toEqual([
+      expect(portfolioRowIssues([cross('20', '60'), band('200', '2.5', '0')], 'AMOUNT', list, '')).toEqual([ok, ok])
+      expect(portfolioRowIssues([cross('1', '251'), band('', '', '100')], 'AMOUNT', list, '')).toEqual([
         { ...ok, shortWindow: error('1번 줄 짧은 기간 2 ~ 250 사이 정수'), longWindow: error('1번 줄 긴 기간 2 ~ 250 사이 정수') },
         {
           ...ok,
@@ -230,10 +246,10 @@ describe('설정 칸 검사', () => {
           lower: error('2번 줄 아래 비율 0 이상 100 미만'),
         },
       ])
-      expect(portfolioRowIssues([band('200', '2.5', '99.9999999')], 'AMOUNT', list)).toEqual([
+      expect(portfolioRowIssues([band('200', '2.5', '99.9999999')], 'AMOUNT', list, '')).toEqual([
         { ...ok, lower: error('1번 줄 아래 비율 0 이상 99.999999 이하') },
       ])
-      expect(portfolioRowIssues([cross('60', '60'), band('2.5', '-1', '2.5')], 'WEIGHT', list)).toEqual([
+      expect(portfolioRowIssues([cross('60', '60'), band('2.5', '-1', '2.5')], 'WEIGHT', list, '')).toEqual([
         { ...ok, value: error('1번 줄 비율 비어 있음'), shortWindow: error('1번 줄 짧은 기간 긴 기간보다 짧게') },
         { ...ok, value: error('2번 줄 비율 비어 있음'), bandWindow: error('2번 줄 밴드 기간 2 ~ 250 사이 정수'), upper: error('2번 줄 위 비율 0 이상 100 미만') },
       ])
@@ -261,6 +277,7 @@ describe('설정 칸 검사', () => {
           ],
           'AMOUNT',
           list,
+          '',
         ),
       ).toEqual([ok, ok, ok])
     })

@@ -208,8 +208,8 @@ const Backtest: React.FC = () => {
       return;
     }
     const prepared = current.prepare({ today: getTodayString() });
-    if ("error" in prepared) {
-      notify.error(prepared.error);
+    if (!prepared) {
+      notify.error("입력값을 확인해주세요.");
       return;
     }
     saveLastSettings(snapshot());

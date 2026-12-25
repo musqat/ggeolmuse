@@ -129,7 +129,7 @@ export const useConditionalMode = (shared: SharedModeProps): ModeController => {
     saved: values,
     load: mode.load,
     prepare: (ctx) => {
-      const built = buildConditionalRequest(
+      const request = buildConditionalRequest(
         {
           startDate: period.start,
           endDate: period.end,
@@ -142,15 +142,15 @@ export const useConditionalMode = (shared: SharedModeProps): ModeController => {
         symbol,
         ctx,
       );
-      if ('error' in built) return built;
+      if (!request) return null;
       return strategyRun({
-        request: built.request,
+        request,
         call: backtestApi.runConditionalStrategy,
         mode: 'conditional',
         fxMode: options.values.fxMode,
         failureMessage: '조건부 전략 실행에 실패했습니다.',
-        budget: built.request.totalInvestment,
-        sellRules: sellRulesOf(built.request),
+        budget: request.totalInvestment,
+        sellRules: sellRulesOf(request),
       });
     },
     renderResult: (result, inputs) =>

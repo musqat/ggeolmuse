@@ -144,7 +144,7 @@ export const useStrategyComparisonMode = (shared: SharedModeProps): ModeControll
     saved: values,
     load: mode.load,
     prepare: (ctx) => {
-      const built = buildStrategyComparisonRequest(
+      const request = buildStrategyComparisonRequest(
         {
           symbol,
           startDate: period.start,
@@ -155,8 +155,7 @@ export const useStrategyComparisonMode = (shared: SharedModeProps): ModeControll
         },
         ctx,
       );
-      if ('error' in built) return built;
-      const { request } = built;
+      if (!request) return null;
       return {
         execute: async (source) => ({
           ...(await backtestApi.compareStrategies(withSource(request, source))).data,
