@@ -18,7 +18,7 @@ etcd 는 백업하지 않는다. 컨트롤 플레인 1대를 잃으면 클러스
 | 업무 데이터(계좌 · 거래 · 시세 · 백테스트 · Keycloak) | RDS | 그대로 |
 | 앱 · 모니터링 매니페스트 | git | ArgoCD 가 다시 맞춤 |
 | 시크릿 값 | AWS Secrets Manager | External Secrets 가 다시 받음 |
-| 클러스터 부품(Calico · metrics-server · Envoy Gateway · EBS CSI · External Secrets · ArgoCD) | git(`addons.sh` · `versions.env`) | 스크립트 한 번 |
+| 클러스터 부품(Calico · metrics-server · Envoy Gateway · EBS CSI · External Secrets · ArgoCD) | git(`addons.sh` · `versions.env` · ArgoCD 앱 목록) | 스크립트 한 번, metrics-server 는 ArgoCD 가 다시 맞춤 |
 | Kafka 볼륨 | 없음 | 빈 볼륨으로 시작(토픽 · 오프셋 새로) |
 | 지표 · 로그 · 트레이스 볼륨 | 없음 | 빈 볼륨으로 시작 |
 
@@ -50,6 +50,7 @@ etcd 에만 있고 잃으면 안 되는 것이 없다. 반대로 백업을 두�
 
 ## 코드
 
+- 다시 만드는 순서: [RUNBOOK.md](../../infra/k8s/bootstrap/RUNBOOK.md) · [rebuild.sh](../../infra/k8s/bootstrap/rebuild.sh)
 - 클러스터 부품: [addons.sh](../../infra/k8s/bootstrap/addons.sh) · [versions.env](../../infra/k8s/versions.env)
 - 컨트롤 플레인 설정: [kubeadm-config.yaml](../../infra/k8s/bootstrap/kubeadm-config.yaml) · [control-plane.sh](../../infra/k8s/bootstrap/control-plane.sh)
 - ArgoCD 루트 앱: [root.yaml](../../infra/k8s/argocd/root.yaml)

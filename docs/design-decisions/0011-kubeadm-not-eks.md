@@ -19,8 +19,8 @@ EC2 세 대에 kubeadm 으로 클러스터를 직접 만든다.
 | worker-a | r5a.large(16GiB) | 스팟([설계 결정 0012](0012-spot-workers.md)) |
 | worker-b | r5.large(16GiB) | 스팟 |
 
-- 노드 준비 · kubeadm 시작은 리포의 스크립트, 클러스터 부품(Calico · metrics-server · EBS CSI · External Secrets · ArgoCD)은 `addons.sh` 가
-  `versions.env` 의 버전으로 깐다
+- 노드 준비 · kubeadm 시작은 리포의 스크립트, 클러스터 부품(Calico · EBS CSI · External Secrets · ArgoCD)은 `addons.sh` 가
+  `versions.env` 의 버전으로 깐다. metrics-server 는 ArgoCD 가 맞춘다
 - 컨트롤 플레인에는 앱을 올리지 않는다
 - 노드 셋은 평일 07 ~ 19시에만 켠다([설계 결정 0008](0008-weekday-hours.md))
 

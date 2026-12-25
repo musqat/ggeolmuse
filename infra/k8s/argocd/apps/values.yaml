@@ -10,6 +10,18 @@ argocd:
   valueFiles:
     - infra/k8s/argocd/values-argocd.yaml
 
+# 클러스터 부품(이름 = helm 릴리스 이름, 리포 값으로 자동 동기화, 지우기 · 되돌리기 없음)
+addons:
+  metrics-server:
+    repoURL: https://kubernetes-sigs.github.io/metrics-server/
+    chart: metrics-server
+    version: 3.14.0
+    namespace: kube-system
+    values:
+      # kubelet 서빙 인증서가 자체 서명
+      args:
+        - --kubelet-insecure-tls
+
 # 앱 차트의 값 파일(infra/k8s/charts/ggeolmuse 안 경로)
 ggeolmuse:
   valueFiles:
