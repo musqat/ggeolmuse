@@ -23,6 +23,9 @@ import org.springframework.stereotype.Component;
 @RequiredArgsConstructor
 public class MarketDataScheduler {
 
+  // 캔들 이벤트 발행을 멈추는 연속 실패 수(브로커가 없으면 한 번에 5초)
+  private static final int MAX_CONSECUTIVE_FAILURES = 3;
+
   private final AssetRepository assetRepository;
   private final FxRateRepository fxRateRepository;
   private final AssetEventPort assetEventPort;
@@ -64,12 +67,19 @@ public class MarketDataScheduler {
     LocalDate from = today.minusDays(candleLookbackDays);
 
     int published = 0;
+    int consecutiveFailures = 0;
     for (Asset asset : assets) {
       try {
         assetEventPort.publishAssetCreated(asset, true, from, today, true);
         published++;
+        consecutiveFailures = 0;
       } catch (Exception e) {
+        consecutiveFailures++;
         log.warn("[스케줄러] 캔들 이벤트 발행 실패: symbol={}", asset.getSymbol(), e);
+        if (consecutiveFailures >= MAX_CONSECUTIVE_FAILURES) {
+          log.error("[스케줄러] 캔들 이벤트 발행이 연달아 {}번 실패해 멈춤", MAX_CONSECUTIVE_FAILURES);
+          break;
+        }
       }
     }
 

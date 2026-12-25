@@ -25,6 +25,7 @@ import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.List;
 import java.util.Optional;
+import java.util.stream.IntStream;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -85,6 +86,19 @@ class MarketDataSchedulerTest {
     scheduler.updateCandles();
 
     verify(producer).publishAssetCreated(aapl, true, today.minusDays(30), today, true);
+  }
+
+  @Test
+  @DisplayName("발행이 세 번 연달아 실패하면 캔들 갱신을 멈춘다")
+  void stopsWhenPublishKeepsFailing() {
+    collected(100, 95);
+    given(assetRepository.findByActiveTrue())
+      .willReturn(IntStream.range(0, 10).mapToObj(i -> Asset.builder().symbol("S" + i).build()).toList());
+    willThrow(new IllegalStateException("broker down")).given(producer).publishAssetCreated(any(), anyBoolean(), any(), any(), anyBoolean());
+
+    scheduler.updateCandles();
+
+    verify(producer, times(3)).publishAssetCreated(any(), anyBoolean(), any(), any(), anyBoolean());
   }
 
   @Test

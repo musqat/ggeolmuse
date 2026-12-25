@@ -63,6 +63,7 @@ class KafkaFactoriesTest {
       .containsEntry(ProducerConfig.ACKS_CONFIG, "all")
       .containsEntry(ProducerConfig.RETRIES_CONFIG, 3)
       .containsEntry(ProducerConfig.ENABLE_IDEMPOTENCE_CONFIG, true)
+      .containsEntry(ProducerConfig.MAX_BLOCK_MS_CONFIG, 5000)
       .containsEntry(ProducerConfig.COMPRESSION_TYPE_CONFIG, "gzip");
   }
 

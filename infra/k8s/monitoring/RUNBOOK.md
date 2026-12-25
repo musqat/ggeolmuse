@@ -264,5 +264,5 @@ config 리포의 `marketdata.sec.user-agent`(연락처가 든 User-Agent)를 본
 보고, 종목 수가 활성 종목의 20% 이상이고 절반 이상이 실패가 아니면 그 시각을 캔들 작업의 성공으로 남긴다(`task="candles"`, 위 MarketDataTaskMissing 과 같은 테이블 · 지표).
 절반 이상 실패면 로그에 `완료로 보지 않음` 경고를 남긴다. 신규 상장 · 관리자 재수집처럼 몇 종목만 받은 수집은 성공으로 남기지 않는다. Yahoo 의 404 밖 HTTP 오류 · 연결 실패 · JSON 아닌 차단 화면은 그 종목의 실패로 센다(404 는 빈값).
 
-market-data 로그에 `캔들 업데이트 시작` 이 없으면 스케줄러(ShedLock 잠금 · 초기 수집 진행 중), `수집 진행` 에서 멈췄으면 Yahoo 응답
+market-data 로그에 `캔들 업데이트 시작` 이 없으면 스케줄러(ShedLock 잠금 · 초기 수집 진행 중), `캔들 이벤트 발행이 연달아 3번 실패해 멈춤` 이면 Kafka 브로커, `수집 진행` 에서 멈췄으면 Yahoo 응답
 (로그의 `HTTP오류` · `연결실패` 수)과 KafkaCollectionLag 를 본다. 다시 받으려면 관리자 토큰으로 `POST /api/admin/market/batch/candles` 를 부른다.

@@ -43,7 +43,7 @@ public final class KafkaFactories {
   private KafkaFactories() {
   }
 
-  // 문자열 키 · JSON 값, acks=all · 재시도 3 · 멱등 전송(압축 · 배치 값은 서비스가 더함)
+  // 문자열 키 · JSON 값, acks=all · 재시도 3 · 멱등 전송 · 브로커를 못 찾으면 5초 안에 실패(압축 · 배치 값은 서비스가 더함)
   public static Map<String, Object> producerProps(KafkaConnection connection) {
     Map<String, Object> props = connection.props();
     props.put(ProducerConfig.KEY_SERIALIZER_CLASS_CONFIG, StringSerializer.class);
@@ -51,6 +51,7 @@ public final class KafkaFactories {
     props.put(ProducerConfig.ACKS_CONFIG, "all");
     props.put(ProducerConfig.RETRIES_CONFIG, 3);
     props.put(ProducerConfig.ENABLE_IDEMPOTENCE_CONFIG, true);
+    props.put(ProducerConfig.MAX_BLOCK_MS_CONFIG, 5000);
     return props;
   }
 

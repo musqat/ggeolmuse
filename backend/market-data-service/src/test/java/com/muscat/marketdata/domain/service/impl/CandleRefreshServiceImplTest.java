@@ -1,6 +1,7 @@
 package com.muscat.marketdata.domain.service.impl;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.argThat;
@@ -11,6 +12,8 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 
+import com.muscat.marketdata.common.enums.response.MarketDataResponse;
+import com.muscat.marketdata.common.exception.MarketDataException;
 import com.muscat.marketdata.domain.entity.AdminJobRun;
 import com.muscat.marketdata.domain.entity.Asset;
 import com.muscat.marketdata.domain.model.CandleRefreshResult;
@@ -92,11 +95,29 @@ class CandleRefreshServiceImplTest {
 
     InOrder order = inOrder(adminJobRunRepository, refreshAllPublisher);
     order.verify(adminJobRunRepository).save(run);
-    order.verify(refreshAllPublisher).publish(eq(active), eq(LocalDate.of(1970, 1, 1)), any(LocalDate.class));
+    order.verify(refreshAllPublisher).publish(eq(JOB), eq(active), eq(LocalDate.of(1970, 1, 1)), any(LocalDate.class));
     verifyNoInteractions(assetEventPort);
     assertThat(run.getName()).isEqualTo(JOB);
     assertThat(run.getPublished()).isEqualTo(2);
     assertThat(run.getLastRunAt()).isNotNull();
+  }
+
+  @Test
+  @DisplayName("전체 재수집을 한 지 6시간이 안 됐으면 거절하고, 지났으면 다시 발행한다")
+  void refreshAll_RejectsWithinCooldown() {
+    LocalDateTime now = LocalDateTime.now(ZoneId.of("Asia/Seoul"));
+    given(adminJobRunRepository.findById(JOB)).willReturn(Optional.of(new AdminJobRun(JOB, now.minusHours(5), 2)));
+
+    assertThatThrownBy(() -> service.refreshAll())
+      .isInstanceOf(MarketDataException.class)
+      .hasMessage(MarketDataResponse.CANDLE_REFRESH_TOO_SOON.getMessage());
+    verify(adminJobRunRepository, never()).save(any());
+    verifyNoInteractions(refreshAllPublisher);
+
+    given(adminJobRunRepository.findById(JOB)).willReturn(Optional.of(new AdminJobRun(JOB, now.minusHours(7), 2)));
+    service.refreshAll();
+
+    verify(refreshAllPublisher).publish(eq(JOB), any(), any(), any());
   }
 
   @Test
