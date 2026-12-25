@@ -22,8 +22,9 @@ wait_for() {
   done
 }
 
-helm repo add metrics-server https://kubernetes-sigs.github.io/metrics-server/ --force-update
-if [ "$profile" = aws ]; then
+if [ "$profile" = kind ]; then
+  helm repo add metrics-server https://kubernetes-sigs.github.io/metrics-server/ --force-update
+else
   helm repo add aws-ebs-csi-driver https://kubernetes-sigs.github.io/aws-ebs-csi-driver --force-update
   helm repo add external-secrets https://charts.external-secrets.io --force-update
   helm repo add argo https://argoproj.github.io/argo-helm --force-update
@@ -44,13 +45,13 @@ kubectl wait --for=condition=Available tigerastatus/calico --timeout=10m
 kubectl apply -f "$root/infra/k8s/addons/imds-deny.yaml"
 kubectl wait --for=condition=Ready nodes --all --timeout=10m
 
-echo "metrics-server ${METRICS_SERVER_CHART}"
-# kubelet 서빙 인증서가 자체 서명
-helm upgrade --install metrics-server metrics-server/metrics-server --version "$METRICS_SERVER_CHART" \
-  -n kube-system --set 'args={--kubelet-insecure-tls}' --wait
-
-# kind 만 Envoy Gateway 로 들어옴(AWS 는 앱 차트의 cloudflared 가 Cloudflare Tunnel 로)
+# kind 는 ArgoCD 없이 metrics-server 를 직접 깔고 Envoy Gateway 로 들어옴(AWS 는 ArgoCD 가 metrics-server 를, 앱 차트의 cloudflared 가 Cloudflare Tunnel 을)
 if [ "$profile" = kind ]; then
+  echo "metrics-server ${METRICS_SERVER_CHART}"
+  # kubelet 서빙 인증서가 자체 서명
+  helm upgrade --install metrics-server metrics-server/metrics-server --version "$METRICS_SERVER_CHART" \
+    -n kube-system --set 'args={--kubelet-insecure-tls}' --wait
+
   echo "Envoy Gateway ${ENVOY_GATEWAY_VERSION}"
   # Gateway API CRD 를 같이 깖, Envoy 파드 · 노드 포트는 앱 차트의 Gateway 가 정함
   helm upgrade --install eg oci://docker.io/envoyproxy/gateway-helm --version "$ENVOY_GATEWAY_VERSION" \

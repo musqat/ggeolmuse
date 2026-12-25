@@ -18,7 +18,7 @@ etcd 는 백업하지 않는다. 컨트롤 플레인 1대를 잃으면 클러스
 | 업무 데이터(계좌 · 거래 · 시세 · 백테스트 · Keycloak) | RDS | 그대로 |
 | 앱 · 모니터링 매니페스트 | git | ArgoCD 가 다시 맞춤 |
 | 시크릿 값 | AWS Secrets Manager | External Secrets 가 다시 받음 |
-| 클러스터 부품(Calico · metrics-server · Envoy Gateway · EBS CSI · External Secrets · ArgoCD) | git(`addons.sh` · `versions.env`) | 스크립트 한 번 |
+| 클러스터 부품(Calico · metrics-server · Envoy Gateway · EBS CSI · External Secrets · ArgoCD) | git(`addons.sh` · `versions.env` · ArgoCD 앱 목록) | 스크립트 한 번, metrics-server 는 ArgoCD 가 다시 맞춤 |
 | Kafka 볼륨 | 없음 | 빈 볼륨으로 시작(토픽 · 오프셋 새로) |
 | 지표 · 로그 · 트레이스 볼륨 | 없음 | 빈 볼륨으로 시작 |
 

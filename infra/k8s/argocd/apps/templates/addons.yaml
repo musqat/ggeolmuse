@@ -1,0 +1,32 @@
+{{- /* 클러스터 부품마다 Application 하나(리포 값으로 자동 동기화, 리포에서 빠진 리소스는 지우지 않고 손으로 고친 것은 되돌리지 않음, 파이널라이저 없음이라 Application 을 지워도 부품은 남음) */ -}}
+{{- range $name, $r := .Values.addons }}
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: {{ $name }}
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: {{ $r.repoURL }}
+    chart: {{ $r.chart }}
+    targetRevision: {{ $r.version }}
+    helm:
+      releaseName: {{ $name }}
+      valuesObject:
+        {{- toYaml $r.values | nindent 8 }}
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: {{ $r.namespace }}
+  syncPolicy:
+    automated:
+      prune: false
+      selfHeal: false
+    retry:
+      limit: 5
+      backoff:
+        duration: 5s
+        factor: 2
+        maxDuration: 3m
+{{- end }}
