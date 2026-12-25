@@ -51,7 +51,7 @@ class DividendReinvestorTest {
   }
 
   private static BigDecimal reinvest(List<StrategyTransaction> transactions, List<Plan> plans, String taxRate) {
-    return DividendReinvestor.reinvest(transactions, plans, new BigDecimal(taxRate), FX, date -> {});
+    return DividendReinvestor.reinvest(transactions, plans, new BigDecimal(taxRate), FX, false, date -> {});
   }
 
   @Test
@@ -131,7 +131,7 @@ class DividendReinvestorTest {
   }
 
   @Test
-  @DisplayName("더 사기 전에 더 사는 날을 넘기고 더 산 날 환율 · 기본 환율 날을 남김")
+  @DisplayName("더 사기 전에 더 사는 날을 넘기고 더 산 날 환율 · 기본 환율 날을 남기며, 원가로 남기게 했을 때만 배당을 쓴 달러로 남김")
   void harvestDateAndFx() {
     TradeFx defaulted = new TradeFx(null, new FxRates(Map.of(MONDAY, new BigDecimal("1360")), Set.of(MONDAY)),
       new BigDecimal("1300"));
@@ -140,11 +140,12 @@ class DividendReinvestorTest {
     List<StrategyTransaction> transactions = new ArrayList<>(List.of(bought(BUY, "10")));
     List<LocalDate> passed = new ArrayList<>();
 
-    DividendReinvestor.reinvest(transactions, plans, BigDecimal.ZERO, defaulted, passed::add);
-    DividendReinvestor.reinvest(transactions, plans, BigDecimal.ZERO, manual, passed::add);
+    DividendReinvestor.reinvest(transactions, plans, BigDecimal.ZERO, defaulted, false, passed::add);
+    DividendReinvestor.reinvest(transactions, plans, BigDecimal.ZERO, manual, true, passed::add);
 
     assertThat(passed).containsExactly(MONDAY, MONDAY);
-    assertThat(transactions.subList(1, 3)).extracting(tx -> tuple(tx.getFxRate().intValue(), tx.getDefaultFxDate()))
-      .containsExactly(tuple(1360, MONDAY), tuple(1250, null));
+    assertThat(transactions.subList(1, 3)).extracting(tx -> tuple(tx.getFxRate().intValue(), tx.getDefaultFxDate(),
+        tx.getCashUsed()))
+      .containsExactly(tuple(1360, MONDAY, null), tuple(1250, null, new BigDecimal("20.00")));
   }
 }

@@ -14,7 +14,7 @@ import com.muscat.backtest.domain.dto.request.SimulationRequest;
 import com.muscat.backtest.domain.dto.response.PurchaseDayReturn;
 import com.muscat.backtest.domain.dto.response.SimulationResponse;
 import com.muscat.backtest.domain.engine.DividendReinvestor;
-import com.muscat.backtest.domain.engine.PeriodEndSale;
+import com.muscat.backtest.domain.engine.HoldingEvents;
 import com.muscat.backtest.domain.engine.PurchaseDayReturns;
 import com.muscat.backtest.domain.engine.SimulationCalculator;
 import com.muscat.backtest.domain.engine.SimulationPerformance;
@@ -90,8 +90,7 @@ public class TradingSimulationServiceImpl implements TradingSimulationService {
       context.valuationDate());
     Map<String, BigDecimal> fxRates = bulkFxRates(candles, context.options());
     Function<LocalDate, BigDecimal> fx = fxPath(context, fxRates);
-    SimulationCalculationResult calculation = SimulationCalculator.calculate(context, fx,
-      FxRates.ofBulk(fxRates));
+    SimulationCalculationResult calculation = SimulationCalculator.calculate(context, FxRates.ofBulk(fxRates));
     return buildSimulationResponse(context, calculation, candles, fxRates, fx);
   }
 
@@ -145,9 +144,7 @@ public class TradingSimulationServiceImpl implements TradingSimulationService {
     }
 
     // 배당 이력 조회 (실제 매수일 ~ 평가일, 기간 끝에 팔면 판 날까지)
-    LocalDate dividendsUntil = options.sellAtEnd()
-      ? PeriodEndSale.saleDate(priceMap, valuationDate)
-      : valuationDate;
+    LocalDate dividendsUntil = HoldingEvents.dividendsUntil(options, priceMap);
     List<DividendDto> dividendList = marketDataPort.getDividendHistory(
       request.getSymbol(), tradeDate.toString(), dividendsUntil.toString());
     DividendHistoryDto dividendHistory = DividendHistoryDto.of(request.getSymbol(), dividendList);
@@ -210,7 +207,7 @@ public class TradingSimulationServiceImpl implements TradingSimulationService {
   private static List<DividendReinvestor.Plan> reinvestments(SimulationContext context) {
     return context.options().reinvestDividends()
       ? DividendReinvestor.plan(context.dividendHistory(), context.priceMap().values(),
-      SimulationCalculator.dividendsUntil(context))
+      HoldingEvents.dividendsUntil(context.options(), context.priceMap()))
       : List.of();
   }
 

@@ -1,15 +1,15 @@
 package com.muscat.backtest.domain.engine;
 
-import com.muscat.backtest.common.constants.BacktestConstants;
 import com.muscat.backtest.common.enums.response.BacktestResponse;
+import com.muscat.backtest.common.enums.type.TransactionKind;
 import com.muscat.backtest.common.exception.BacktestException;
 import com.muscat.backtest.common.util.FxRates;
 import com.muscat.backtest.common.util.PriceLookup;
 import com.muscat.backtest.domain.calculation.BacktestCalculations;
 import com.muscat.backtest.domain.calculation.RoundPurchase;
-import com.muscat.backtest.domain.calculation.StrategyCalculator;
 import com.muscat.backtest.domain.calculation.TradeCosts;
 import com.muscat.backtest.domain.dto.request.SimulationRequest;
+import com.muscat.backtest.domain.model.HoldingStep;
 import com.muscat.backtest.domain.model.RunOptions;
 import com.muscat.backtest.domain.model.SimulationCalculationResult;
 import com.muscat.backtest.domain.model.SimulationContext;
@@ -18,10 +18,10 @@ import com.muscat.commonlib.util.Amounts;
 import com.muscat.commonlib.util.Decimals;
 import java.math.BigDecimal;
 import java.time.LocalDate;
-import java.util.NavigableSet;
-import java.util.function.Function;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.TreeMap;
 import lombok.extern.slf4j.Slf4j;
-import org.jspecify.annotations.Nullable;
 
 // 단일 매수 손익: 산 날 주식 수 · 수수료 → 배당(재투자 또는 현금) · 연말 정리 → 기간 끝 매도 → 평가일 총자산 · 수익률
 @Slf4j
@@ -33,9 +33,8 @@ public final class SimulationCalculator {
 
   private SimulationCalculator() {}
 
-  // 일별 환율 fx · 받은 날짜별 환율 dailyFx 로 낸 손익
-  public static SimulationCalculationResult calculate(SimulationContext context, Function<LocalDate, BigDecimal> fx,
-                                                      FxRates dailyFx) {
+  // 받은 날짜별 환율 dailyFx 로 낸 손익
+  public static SimulationCalculationResult calculate(SimulationContext context, FxRates dailyFx) {
     SimulationRequest request = context.request();
     RunOptions options = context.options();
     TradeCosts costs = options.costs();
@@ -51,31 +50,33 @@ public final class SimulationCalculator {
     BigDecimal tradingFee = purchase.fee();
     BigDecimal buyCostUsd = purchase.shares().multiply(purchasePriceUsd).add(tradingFee);
 
-    // 매수일부터의 보유 단계 · 양도세 계산 거래(산 것 · 재투자 · 연말 정리 · 기간 끝 매도)
+    // 산 거래에 재투자 · 연말 정리 · 기간 끝 매도를 더한 거래
     LocalDate tradeDate = context.purchaseData().date();
-    HoldingTrail trail = new HoldingTrail(harvestDates(context), context.priceMap(), costs, fx);
-    trail.step(tradeDate, purchase.shares(), remainingCash);
-    trail.taxTrade(StrategyTransaction.buy(new StrategyTransaction.Order(null, null, tradeDate, tradeDate,
-      purchasePriceUsd, purchaseFxRate, null, null), purchase.shares(), tradingFee, null, buyCostUsd));
+    List<StrategyTransaction> transactions = new ArrayList<>(List.of(StrategyTransaction.buy(
+      new StrategyTransaction.Order(null, null, tradeDate, tradeDate, purchasePriceUsd, purchaseFxRate, null, null),
+      purchase.shares(), tradingFee, null, buyCostUsd)));
+    HoldingEvents.Result events = HoldingEvents.apply(transactions, options, context.priceMap(), context.dividendHistory(),
+      currentPriceUsd, dailyFx, currentFxRate, true);
+    StrategyTransaction endSale = events.endSale();
+    for (StrategyTransaction harvest : events.harvests()) {
+      tradingFee = tradingFee.add(harvest.getFee());
+    }
 
     BigDecimal stockReturn = currentPriceUsd.subtract(purchasePriceUsd);
     BigDecimal stockReturnPercent = Amounts.calculateReturnRate(purchasePriceUsd, currentPriceUsd);
     BigDecimal fxReturn = currentFxRate.subtract(purchaseFxRate);
     BigDecimal fxReturnPercent = Amounts.calculateReturnRate(purchaseFxRate, currentFxRate);
 
+    // 기간 끝 매도 앞까지 든 주식 수
+    BigDecimal shares = transactions.stream()
+      .filter(tx -> tx != endSale)
+      .map(StrategyTransaction::getShares)
+      .reduce(BigDecimal.ZERO, BigDecimal::add);
+    // 받은 배당 총액(세전, 배당마다 배당락일 전에 산 주식 수로)
+    BigDecimal totalDividends = BacktestCalculations.calculateTotalDividends(context.dividendHistory(), transactions,
+      tradeDate, context.valuationDate());
     // 더 살 일봉이 하나도 없으면 재투자를 켰어도 현금으로 받음
-    boolean reinvested = options.reinvestDividends() && !context.priceMap().isEmpty();
-    SimulationDividends.Result dividends = reinvested
-      ? SimulationDividends.reinvest(context, trail,
-      new TradeFx(options.purchaseFxRate(), dailyFx, currentFxRate), dividendsUntil(context), purchase.shares(), remainingCash)
-      : SimulationDividends.keepAsCash(context, trail, purchase.shares(), remainingCash);
-    BigDecimal shares = trail.harvestBefore(context.valuationDate().plusDays(1), dividends.shares(),
-      dividends.cash());
-    tradingFee = tradingFee.add(trail.harvestFees());
-    // 받은 배당 총액(세전, 배당마다 배당락일 주식 수로)
-    BigDecimal totalDividends = reinvested
-      ? dividends.gross()
-      : dividends.gross().setScale(BacktestConstants.Money.SCALE, BacktestConstants.Money.ROUNDING_MODE);
+    boolean reinvested = Decimals.isPositive(events.reinvested());
 
     BigDecimal dividendYield = BacktestCalculations.calculateDividendYield(totalDividends, shares,
       currentPriceUsd);
@@ -86,18 +87,15 @@ public final class SimulationCalculator {
       BacktestCalculations.afterDividendTax(totalDividends, options.dividendTaxRate(), false), currentFxRate)
       : BigDecimal.ZERO;
 
+    List<HoldingStep> steps = HoldingSteps.of(transactions, events, remainingCash, reinvested ? new TreeMap<>()
+      : HoldingSteps.cashDividends(context.dividendHistory(), transactions, options.dividendTaxRate(), context.valuationDate()));
+
     // 기간 끝에 팔면 주식 0 · 판 돈은 남은 현금으로
-    StrategyTransaction endSale = options.sellAtEnd()
-      ? PeriodEndSale.of(shares, StrategyCalculator.holdingCost(trail.taxTransactions()), context.priceMap(),
-      currentPriceUsd, options, dailyFx, currentFxRate)
-      : null;
     BigDecimal heldShares = shares;
     if (endSale != null) {
-      trail.taxTrade(endSale);
       heldShares = BigDecimal.ZERO;
       remainingCash = remainingCash.add(endSale.getProceeds());
       tradingFee = tradingFee.add(endSale.getFee());
-      trail.step(endSale.tradedOn(), BigDecimal.ZERO, trail.steps().getLast().cashUsd().add(endSale.getProceeds()));
     }
 
     // 재투자 · 기간 끝 매도 후 현재 가치
@@ -124,8 +122,8 @@ public final class SimulationCalculator {
       stockReturn, stockReturnPercent, purchaseFxRate, currentFxRate, fxReturn, fxReturnPercent,
       totalDividends, dividendYield, tradingFee, remainingCash, totalAssetKrw, totalReturnKrw,
       totalReturnPercent,
-      dividends.reinvested(), dividends.reinvestDates(), trail.steps(), trail.taxTransactions(),
-      trail.harvestTransactions(endSale));
+      events.reinvested(), reinvestDates(transactions), steps, transactions,
+      options.yearEndHarvest() ? harvestTransactions(events) : null);
   }
 
   // 투자 금액이면 환전한 달러로 수수료를 빼고 사고, 주식 수면 정한 주식 수 × 매수 체결가 + 수수료를 원화로
@@ -147,17 +145,19 @@ public final class SimulationCalculator {
       BacktestCalculations.calculateRemainingCash(usdAmount, totalCost));
   }
 
-  // 배당을 받는 마지막 날(기간 끝에 팔면 판 날, 아니면 평가일)
-  public static LocalDate dividendsUntil(SimulationContext context) {
-    return context.options().sellAtEnd()
-      ? PeriodEndSale.saleDate(context.priceMap(), context.valuationDate())
-      : context.valuationDate();
+  private static List<LocalDate> reinvestDates(List<StrategyTransaction> transactions) {
+    return transactions.stream()
+      .filter(tx -> tx.kind() == TransactionKind.DIVIDEND_REINVESTMENT)
+      .map(StrategyTransaction::tradedOn)
+      .toList();
   }
 
-  // 연말 정리를 켜면 매수일 뒤 연말 정리 날, 아니면 null
-  private static @Nullable NavigableSet<LocalDate> harvestDates(SimulationContext context) {
-    return context.options().yearEndHarvest()
-      ? YearEndHarvest.dates(context.priceMap(), context.purchaseData().date(), context.valuationDate())
-      : null;
+  // 연말 정리 거래와 기간 끝 매도
+  private static List<StrategyTransaction> harvestTransactions(HoldingEvents.Result events) {
+    List<StrategyTransaction> all = new ArrayList<>(events.harvests());
+    if (events.endSale() != null) {
+      all.add(events.endSale());
+    }
+    return all;
   }
 }

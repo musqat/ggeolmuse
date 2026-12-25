@@ -76,9 +76,9 @@ public final class DividendReinvestor {
     return new Plan(exDate, dividend.getAmount(), planned, tradedOn, close.getValue());
   }
 
-  // 배당마다 배당락일 전에 산 주식 수로 더 산 거래를 남긴 재투자 금액 합(USD), 더 사기 전에 더 사는 날을 beforeBuy 에 넘김
+  // 배당마다 배당락일 전에 산 주식 수로 더 산 거래를 남긴 재투자 금액 합(USD), asCost 면 배당을 달러 원가로 남기고 더 사기 전에 더 사는 날을 beforeBuy 에 넘김
   public static BigDecimal reinvest(List<StrategyTransaction> transactions, List<Plan> plans, BigDecimal taxRate,
-                                    TradeFx fx, Consumer<LocalDate> beforeBuy) {
+                                    TradeFx fx, boolean asCost, Consumer<LocalDate> beforeBuy) {
     BigDecimal reinvested = BigDecimal.ZERO;
     for (Plan plan : plans) {
       beforeBuy.accept(plan.tradedOn());
@@ -92,7 +92,7 @@ public final class DividendReinvestor {
       }
       transactions.add(StrategyTransaction.reinvestment(new StrategyTransaction.Order(null, null, plan.planned(),
         plan.tradedOn(), plan.price(), fx.on(plan.tradedOn()), fx.defaultDate(plan.tradedOn()),
-        TransactionTrigger.DIVIDEND_REINVESTMENT), plan.shares(afterTax), null));
+        TransactionTrigger.DIVIDEND_REINVESTMENT), plan.shares(afterTax), asCost ? afterTax : null));
       reinvested = reinvested.add(afterTax);
     }
     return reinvested;
