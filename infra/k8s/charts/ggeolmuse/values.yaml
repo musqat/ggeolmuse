@@ -142,7 +142,7 @@ infrastructure:
 
   keycloak:
     enabled: true
-    image: quay.io/keycloak/keycloak:26.8.4@sha256:2fb894a2f22d48cecaf538fa7c552e6cbd8958dbd4f39f5c2718fbdf37778b17
+    image: quay.io/keycloak/keycloak:26.8.4@sha256:d6fa62cdbf02f731d58ecc23d26dc90d3696a7bd839d6452189ad19b454bb165
     port: 8080
     replicas: 1
     # 늘리지 않고 한 대씩 교체(같은 마이너 안 수 판 올림 포함), 마이너 이상을 올릴 때만 Recreate 로 바꾸고 CI 의 Keycloak 교체 검사도 함께
