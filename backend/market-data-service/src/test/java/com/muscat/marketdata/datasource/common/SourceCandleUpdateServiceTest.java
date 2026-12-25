@@ -10,12 +10,12 @@ import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 
+import com.muscat.marketdata.common.enums.CandleSaveOutcome;
 import com.muscat.marketdata.datasource.common.MarketDataProvider.CandleSource;
 import com.muscat.marketdata.datasource.common.MarketDataProvider.DividendSource;
 import com.muscat.marketdata.domain.entity.Asset;
 import com.muscat.marketdata.domain.entity.Candle;
 import com.muscat.marketdata.domain.model.CandleSave;
-import com.muscat.marketdata.domain.model.CandleSave.Outcome;
 import com.muscat.marketdata.domain.port.AssetEventPort;
 import com.muscat.marketdata.domain.repository.AssetRepository;
 import com.muscat.marketdata.domain.repository.CandleRepository;
@@ -107,7 +107,7 @@ class SourceCandleUpdateServiceTest {
     stub(FROM, List.of(storedD1, candle(D2, "404")), List.of(candle(D1, "100"), candle(D2, "101")));
     given(candleRepository.existsBySymbolAndDateBefore(SYMBOL, FROM)).willReturn(true);
 
-    assertThat(service.saveCandles(SYMBOL, FROM, TO)).isEqualTo(CandleSave.notSaved(Outcome.RESYNC_REQUESTED));
+    assertThat(service.saveCandles(SYMBOL, FROM, TO)).isEqualTo(CandleSave.notSaved(CandleSaveOutcome.RESYNC_REQUESTED));
 
     verify(assetEventPort).publishAssetCreated(asset, true, FULL_FROM, TO, true);
     verify(collectionStats).recordSplitResync();
@@ -169,7 +169,7 @@ class SourceCandleUpdateServiceTest {
     stub(FROM, List.of(), List.of(candle(D1, "100")));
     given(candleRepository.existsBySymbolAndDateBefore(SYMBOL, FROM)).willReturn(true);
 
-    assertThat(service.saveCandles(SYMBOL, FROM, TO)).isEqualTo(CandleSave.notSaved(Outcome.RESYNC_REQUESTED));
+    assertThat(service.saveCandles(SYMBOL, FROM, TO)).isEqualTo(CandleSave.notSaved(CandleSaveOutcome.RESYNC_REQUESTED));
 
     verify(assetEventPort).publishAssetCreated(asset, true, FULL_FROM, TO, true);
     verify(candleRepository, never()).insertIgnoringExisting(any());
@@ -361,7 +361,7 @@ class SourceCandleUpdateServiceTest {
       stub(FULL_FROM, List.of(), List.of(split(D2, "101", "4")));
       given(candleRepository.insertIgnoringExisting(any())).willThrow(new DataAccessResourceFailureException("db down"));
 
-      assertThat(service.saveCandles(SYMBOL, FULL_FROM, TO)).isEqualTo(CandleSave.notSaved(Outcome.STORE_FAILED));
+      assertThat(service.saveCandles(SYMBOL, FULL_FROM, TO)).isEqualTo(CandleSave.notSaved(CandleSaveOutcome.STORE_FAILED));
 
       verify(collectionStats).recordSymbolFailed();
       verify(splitEventProducer, never()).publishSplitDetected(any(), any(), any());
@@ -441,7 +441,7 @@ class SourceCandleUpdateServiceTest {
       stub(FULL_FROM, List.of(), List.of(split(D2, "101", "4")));
       given(dividendSource.fetchDividends(SYMBOL, FULL_FROM, TO)).willThrow(new ResourceAccessException("yahoo down"));
 
-      assertThat(service.saveCandles(SYMBOL, FULL_FROM, TO)).isEqualTo(CandleSave.notSaved(Outcome.SOURCE_FAILED));
+      assertThat(service.saveCandles(SYMBOL, FULL_FROM, TO)).isEqualTo(CandleSave.notSaved(CandleSaveOutcome.SOURCE_FAILED));
 
       verify(collectionStats).recordSymbolFailed();
       verify(splitEventProducer, never()).publishSplitDetected(any(), any(), any());
@@ -493,7 +493,7 @@ class SourceCandleUpdateServiceTest {
       given(candleRepository.findBySymbolAndDateBetweenOrderByDateAsc(SYMBOL, FROM, TO)).willReturn(List.of());
       given(candleSource.fetchDailyAdjusted(SYMBOL, FROM, TO)).willThrow(new ResourceAccessException("yahoo down"));
 
-      assertThat(service.saveCandles(SYMBOL, FROM, TO)).isEqualTo(CandleSave.notSaved(Outcome.SOURCE_FAILED));
+      assertThat(service.saveCandles(SYMBOL, FROM, TO)).isEqualTo(CandleSave.notSaved(CandleSaveOutcome.SOURCE_FAILED));
       verify(collectionStats).recordSymbolFailed();
     }
 

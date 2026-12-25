@@ -6,12 +6,12 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.BDDMockito.willThrow;
 
+import com.muscat.marketdata.common.enums.CandleSaveOutcome;
 import com.muscat.marketdata.common.enums.response.MarketDataResponse;
 import com.muscat.marketdata.common.exception.MarketDataException;
 import com.muscat.marketdata.domain.dto.DividendDto;
 import com.muscat.marketdata.domain.entity.Candle;
 import com.muscat.marketdata.domain.model.CandleSave;
-import com.muscat.marketdata.domain.model.CandleSave.Outcome;
 import com.muscat.marketdata.domain.port.AssetEventPort;
 import com.muscat.marketdata.domain.repository.CandleRepository;
 import com.muscat.marketdata.domain.repository.DividendRepository;
@@ -87,7 +87,7 @@ class SourceCandleUpdateServiceStoreTest {
     given(candleSource.fetchDailyAdjusted(eq("WHLR"), any(), any()))
       .willReturn(List.of(candle(LocalDate.of(2012, 12, 27), TOO_LARGE)));
 
-    assertThat(service.saveCandles("WHLR", FROM, TO)).isEqualTo(CandleSave.notSaved(Outcome.STORE_FAILED));
+    assertThat(service.saveCandles("WHLR", FROM, TO)).isEqualTo(CandleSave.notSaved(CandleSaveOutcome.STORE_FAILED));
     assertThat(candleRepository.findAll()).isEmpty();
   }
 
@@ -158,7 +158,7 @@ class SourceCandleUpdateServiceStoreTest {
       .willReturn(List.of(dividend(LocalDate.of(2026, 10, 1), new BigDecimal("0.5"))));
     willThrow(new MarketDataException(MarketDataResponse.EVENT_PUBLISH_FAILED)).given(dividendEventProducer).publishBatch(any());
 
-    assertThat(service.saveCandles("WHLR", FROM, TO)).isEqualTo(CandleSave.notSaved(Outcome.STORE_FAILED));
+    assertThat(service.saveCandles("WHLR", FROM, TO)).isEqualTo(CandleSave.notSaved(CandleSaveOutcome.STORE_FAILED));
 
     assertThat(candleRepository.findAll()).isEmpty();
     assertThat(dividendRepository.findAll()).isEmpty();

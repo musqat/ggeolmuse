@@ -10,12 +10,12 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 
+import com.muscat.marketdata.common.enums.CandleSaveOutcome;
 import com.muscat.marketdata.common.enums.InactiveReason;
 import com.muscat.marketdata.config.MarketDataProperties;
 import com.muscat.marketdata.domain.entity.Asset;
 import com.muscat.marketdata.domain.entity.Candle;
 import com.muscat.marketdata.domain.model.CandleSave;
-import com.muscat.marketdata.domain.model.CandleSave.Outcome;
 import com.muscat.marketdata.domain.repository.AssetRepository;
 import com.muscat.marketdata.domain.repository.CandleRepository;
 import com.muscat.marketdata.domain.service.CandleService;
@@ -65,9 +65,9 @@ class DataCollectionServiceImplTest {
   }
 
   @ParameterizedTest
-  @EnumSource(value = Outcome.class, names = "SAVED", mode = EnumSource.Mode.EXCLUDE)
+  @EnumSource(value = CandleSaveOutcome.class, names = "SAVED", mode = EnumSource.Mode.EXCLUDE)
   @DisplayName("전 기간 재수집을 요청했거나 캔들을 저장하지 못했으면 배당을 받지 않는다")
-  void dividendsSkippedWithoutCandles(Outcome outcome) {
+  void dividendsSkippedWithoutCandles(CandleSaveOutcome outcome) {
     given(updateService.saveCandles("AAPL", FROM, TO)).willReturn(CandleSave.notSaved(outcome));
 
     service.collect(event(true));

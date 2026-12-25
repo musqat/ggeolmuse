@@ -2,6 +2,7 @@ package com.muscat.marketdata.domain.service.impl;
 
 import com.muscat.marketdata.domain.entity.AdminJobRun;
 import com.muscat.marketdata.domain.entity.Asset;
+import com.muscat.marketdata.domain.model.CandleRefreshResult;
 import com.muscat.marketdata.domain.port.AssetEventPort;
 import com.muscat.marketdata.domain.repository.AdminJobRunRepository;
 import com.muscat.marketdata.domain.repository.AssetRepository;
@@ -37,7 +38,7 @@ public class CandleRefreshServiceImpl implements CandleRefreshService {
 
   // 지정한 종목만 배당까지 다시 수집(발행 뒤 Kafka 컨슈머가 비동기로 처리)
   @Override
-  public RefreshResult refresh(List<String> symbols, LocalDate from) {
+  public CandleRefreshResult refresh(List<String> symbols, LocalDate from) {
     LocalDate start = from != null ? from : FULL_FROM;
     LocalDate to = LocalDate.now(clock.withZone(NEW_YORK));
     List<String> requested = symbols != null ? symbols : List.of();
@@ -63,7 +64,7 @@ public class CandleRefreshServiceImpl implements CandleRefreshService {
 
     log.info("캔들 재수집 요청: 요청 {}개, 발행 {}개, 상장폐지 {}개, 없는 종목 {}개, from={}",
       requested.size(), published, delisted, notFound.size(), start);
-    return new RefreshResult(requested.size(), published, notFound, start, to);
+    return new CandleRefreshResult(requested.size(), published, notFound, start, to);
   }
 
   // 활성 종목 전체를 1970-01-01 부터(실행 기록을 먼저 남기고 발행은 뒤에서, 1만 건 넘게 발행하면 게이트웨이 30초를 넘김)

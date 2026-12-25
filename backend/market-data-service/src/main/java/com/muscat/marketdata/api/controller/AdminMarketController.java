@@ -1,6 +1,8 @@
 package com.muscat.marketdata.api.controller;
 
 import com.muscat.commonlib.constants.CommonConstants;
+import com.muscat.marketdata.common.enums.FxCollectMode;
+import com.muscat.marketdata.common.enums.SymbolScanKind;
 import com.muscat.marketdata.common.enums.response.MarketDataResponse;
 import com.muscat.marketdata.common.exception.MarketDataException;
 import com.muscat.marketdata.datasource.common.SymbolCollector;
@@ -22,12 +24,13 @@ import com.muscat.marketdata.domain.dto.admin.UnadjustedResponse;
 import com.muscat.marketdata.domain.dto.admin.UpdateAssetRequest;
 import com.muscat.marketdata.domain.dto.admin.UpdateResponse;
 import com.muscat.marketdata.domain.entity.Asset;
+import com.muscat.marketdata.domain.model.CandleRefreshResult;
+import com.muscat.marketdata.domain.model.SymbolScanResult;
 import com.muscat.marketdata.domain.service.AssetPriceBatchUpdater;
 import com.muscat.marketdata.domain.service.AssetService;
 import com.muscat.marketdata.domain.service.CandleRefreshService;
 import com.muscat.marketdata.domain.service.FxCollectionService;
 import com.muscat.marketdata.domain.service.SymbolScanService;
-import com.muscat.marketdata.domain.service.SymbolScanService.Kind;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
@@ -253,7 +256,7 @@ public class AdminMarketController {
   // 분할 계수가 기록된 종목(탐색이 몇 분 걸려 마지막 결과만)
   @GetMapping("/candles/unadjusted")
   public ResponseEntity<UnadjustedResponse> findUnadjusted() {
-    return ResponseEntity.ok(lastScan(Kind.SPLITS));
+    return ResponseEntity.ok(lastScan(SymbolScanKind.SPLITS));
   }
 
   // 분할 종목 탐색 시작(결과는 GET 으로)
@@ -261,7 +264,7 @@ public class AdminMarketController {
   public ResponseEntity<UnadjustedResponse> scanUnadjusted(
     @RequestParam(defaultValue = "1970-01-01") LocalDate from) {
 
-    boolean started = scanService.start(Kind.SPLITS, from);
+    boolean started = scanService.start(SymbolScanKind.SPLITS, from);
     log.info("분할 종목 탐색 요청: from={}, started={}", from, started);
 
     return ResponseEntity.accepted().body(UnadjustedResponse.builder()
@@ -273,12 +276,12 @@ public class AdminMarketController {
   // 일봉이 오래 빈 종목(탐색이 전 종목 일봉을 훑어 마지막 결과만)
   @GetMapping("/candles/gaps")
   public ResponseEntity<UnadjustedResponse> findCandleGaps() {
-    return ResponseEntity.ok(lastScan(Kind.GAPS));
+    return ResponseEntity.ok(lastScan(SymbolScanKind.GAPS));
   }
 
   // 진행 여부와 마지막 탐색 결과(탐색한 적이 없으면 진행 여부만)
-  private UnadjustedResponse lastScan(Kind kind) {
-    SymbolScanService.Result last = scanService.getLast(kind);
+  private UnadjustedResponse lastScan(SymbolScanKind kind) {
+    SymbolScanResult last = scanService.getLast(kind);
     UnadjustedResponse.UnadjustedResponseBuilder body = UnadjustedResponse.builder().running(scanService.isRunning(kind));
     if (last != null) {
       body.from(last.getFrom())
@@ -294,7 +297,7 @@ public class AdminMarketController {
   // 빈 구간 종목 탐색 시작(시작일이 없으면 최근 2년, 결과는 GET 으로, 다시 받기는 /candles/refresh)
   @PostMapping("/candles/gaps/scan")
   public ResponseEntity<UnadjustedResponse> scanCandleGaps(@RequestParam(required = false) LocalDate from) {
-    boolean started = scanService.start(Kind.GAPS, from);
+    boolean started = scanService.start(SymbolScanKind.GAPS, from);
     log.info("빈 구간 종목 탐색 요청: from={}, started={}", from, started);
 
     return ResponseEntity.accepted().body(UnadjustedResponse.builder().running(true).from(from).build());
@@ -302,7 +305,7 @@ public class AdminMarketController {
 
   @PostMapping("/candles/refresh")
   public ResponseEntity<RefreshResponse> refreshCandles(@Valid @RequestBody RefreshRequest request) {
-    CandleRefreshService.RefreshResult result = candleRefreshService.refresh(request.getSymbols(), request.getFrom());
+    CandleRefreshResult result = candleRefreshService.refresh(request.getSymbols(), request.getFrom());
     return ResponseEntity.ok(RefreshResponse.builder()
       .requested(result.requested())
       .published(result.published())
@@ -333,9 +336,9 @@ public class AdminMarketController {
   // 환율 빠진 날 채우기(missing) · 전체 다시 받기(all), 백그라운드 실행 · 진행은 GET 으로
   @PostMapping("/fx/collect")
   public ResponseEntity<FxCollectResponse> startFxCollect(@RequestParam(defaultValue = "missing") String mode) {
-    FxCollectionService.Mode parsed = switch (mode.toLowerCase(Locale.ROOT)) {
-      case "missing" -> FxCollectionService.Mode.MISSING;
-      case "all" -> FxCollectionService.Mode.ALL;
+    FxCollectMode parsed = switch (mode.toLowerCase(Locale.ROOT)) {
+      case "missing" -> FxCollectMode.MISSING;
+      case "all" -> FxCollectMode.ALL;
       default -> null;
     };
     if (parsed == null) {

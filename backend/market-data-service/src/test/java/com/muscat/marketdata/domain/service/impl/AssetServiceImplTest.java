@@ -11,6 +11,7 @@ import static org.mockito.BDDMockito.verify;
 import static org.mockito.Mockito.mock;
 import static org.springframework.test.util.ReflectionTestUtils.setField;
 
+import com.muscat.marketdata.common.enums.CandleSaveOutcome;
 import com.muscat.marketdata.common.enums.InactiveReason;
 import com.muscat.marketdata.common.exception.MarketDataException;
 import com.muscat.marketdata.datasource.common.MarketCapUpdater;
@@ -19,7 +20,6 @@ import com.muscat.marketdata.domain.dto.AssetSummaryDto;
 import com.muscat.marketdata.domain.dto.admin.AssetListStatus;
 import com.muscat.marketdata.domain.entity.Asset;
 import com.muscat.marketdata.domain.model.CandleSave;
-import com.muscat.marketdata.domain.model.CandleSave.Outcome;
 import com.muscat.marketdata.domain.port.AssetEventPort;
 import com.muscat.marketdata.domain.repository.AssetRepository;
 import com.muscat.marketdata.domain.service.CandleUpdateService;
@@ -604,9 +604,9 @@ class AssetServiceImplTest {
     }
 
     @ParameterizedTest
-    @EnumSource(value = Outcome.class, names = {"SAVED", "RESYNC_REQUESTED"})
+    @EnumSource(value = CandleSaveOutcome.class, names = {"SAVED", "RESYNC_REQUESTED"})
     @DisplayName("최근 365일 일봉을 수집과 같은 경로로 저장하고, 전 기간 재수집을 요청한 것도 성공이다")
-    void updateAssetPrice_SavedOrResync_Success(Outcome outcome) {
+    void updateAssetPrice_SavedOrResync_Success(CandleSaveOutcome outcome) {
       givenResult(new CandleSave(outcome, 0));
 
       assertThatCode(() -> assetService.updateAssetPrice("aapl")).doesNotThrowAnyException();
@@ -628,7 +628,7 @@ class AssetServiceImplTest {
     @ParameterizedTest
     @CsvSource({"EMPTY, PRICE_DATA_NOT_FOUND", "SOURCE_FAILED, DATA_SOURCE_FAILED", "STORE_FAILED, PRICE_SAVE_FAILED"})
     @DisplayName("일봉이 없으면 가격 데이터 없음, 공급원에 닿지 못하면 공급원 실패, 저장하지 못하면 저장 실패 예외가 난다")
-    void updateAssetPrice_NotSaved_ThrowsByOutcome(Outcome outcome, String errorCode) {
+    void updateAssetPrice_NotSaved_ThrowsByOutcome(CandleSaveOutcome outcome, String errorCode) {
       givenResult(CandleSave.notSaved(outcome));
 
       assertThatThrownBy(() -> assetService.updateAssetPrice(TEST_SYMBOL))

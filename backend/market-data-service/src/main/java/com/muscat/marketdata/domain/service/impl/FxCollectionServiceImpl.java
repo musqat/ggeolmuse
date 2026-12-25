@@ -1,9 +1,12 @@
 package com.muscat.marketdata.domain.service.impl;
 
+import com.muscat.marketdata.common.enums.FxCollectMode;
 import com.muscat.marketdata.config.MarketDataProperties;
 import com.muscat.marketdata.datasource.common.FxDataCollector;
 import com.muscat.marketdata.domain.entity.AdminJobRun;
 import com.muscat.marketdata.domain.entity.FxRate;
+import com.muscat.marketdata.domain.model.FxCollectProgress;
+import com.muscat.marketdata.domain.model.FxCollectStatus;
 import com.muscat.marketdata.domain.repository.AdminJobRunRepository;
 import com.muscat.marketdata.domain.repository.FxRateRepository;
 import com.muscat.marketdata.domain.service.FxCollectionService;
@@ -40,18 +43,18 @@ public class FxCollectionServiceImpl implements FxCollectionService {
   private final Clock clock;
 
   @Override
-  public boolean start(Mode mode) {
+  public boolean start(FxCollectMode mode) {
     return jobs.start(JOB_NAME, () -> collect(mode));
   }
 
   // 최근 날부터 받아 저장하고 마지막 진행을 돌려줌
-  private Progress collect(Mode mode) {
-    Progress current = Progress.builder().mode(mode).startedAt(LocalDateTime.now(clock.withZone(KST))).build();
+  private FxCollectProgress collect(FxCollectMode mode) {
+    FxCollectProgress current = FxCollectProgress.builder().mode(mode).startedAt(LocalDateTime.now(clock.withZone(KST))).build();
     jobState.save(JOB_NAME, current);
     try {
       LocalDate today = LocalDate.now(clock.withZone(KST));
       LocalDate start = properties.getFxIngest().getStartDate();
-      List<LocalDate> dates = mode == Mode.MISSING
+      List<LocalDate> dates = mode == FxCollectMode.MISSING
         ? collector.missingWeekdays(start, today)
         : FxDataCollector.weekdays(start, today);
       current = current.toBuilder().total(dates.size()).build();
@@ -106,19 +109,19 @@ public class FxCollectionServiceImpl implements FxCollectionService {
   }
 
   @Override
-  public Progress lastProgress() {
-    return jobState.detail(JOB_NAME, Progress.class).orElse(null);
+  public FxCollectProgress lastProgress() {
+    return jobState.detail(JOB_NAME, FxCollectProgress.class).orElse(null);
   }
 
   @Override
-  public Status status() {
+  public FxCollectStatus status() {
     List<LocalDate> missing = collector.missingWeekdays(properties.getFxIngest().getStartDate(), LocalDate.now(clock.withZone(KST)));
-    Progress last = lastProgress();
+    FxCollectProgress last = lastProgress();
     if (last == null) {
       last = adminJobRunRepository.findById(JOB_NAME)
-        .map(run -> Progress.builder().finishedAt(run.getLastRunAt()).filled(run.getPublished()).build())
+        .map(run -> FxCollectProgress.builder().finishedAt(run.getLastRunAt()).filled(run.getPublished()).build())
         .orElse(null);
     }
-    return new Status(missing.size(), missing.reversed().stream().limit(RECENT_MISSING).toList(), isRunning(), last);
+    return new FxCollectStatus(missing.size(), missing.reversed().stream().limit(RECENT_MISSING).toList(), isRunning(), last);
   }
 }

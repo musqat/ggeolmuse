@@ -8,13 +8,13 @@ import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 
+import com.muscat.marketdata.common.enums.CandleSaveOutcome;
 import com.muscat.marketdata.common.enums.InactiveReason;
 import com.muscat.marketdata.datasource.common.MarketDataProvider.CandleSource;
 import com.muscat.marketdata.datasource.common.MarketDataProvider.DividendSource;
 import com.muscat.marketdata.domain.entity.Asset;
 import com.muscat.marketdata.domain.entity.Candle;
 import com.muscat.marketdata.domain.model.CandleSave;
-import com.muscat.marketdata.domain.model.CandleSave.Outcome;
 import com.muscat.marketdata.domain.port.AssetEventPort;
 import com.muscat.marketdata.domain.repository.AssetRepository;
 import com.muscat.marketdata.domain.repository.CandleRepository;
@@ -86,7 +86,7 @@ class SourceCandleUpdateServiceNotFoundTest {
 
     CandleSave saved = service.saveCandles(SYMBOL, FROM, TODAY);
 
-    assertThat(saved).isEqualTo(CandleSave.notSaved(Outcome.EMPTY));
+    assertThat(saved).isEqualTo(CandleSave.notSaved(CandleSaveOutcome.EMPTY));
     assertThat(asset.getActive()).isFalse();
     assertThat(asset.getDelistedDate()).isEqualTo(TODAY);
     assertThat(asset.getInactiveReason()).isEqualTo(InactiveReason.NO_CANDLES);
@@ -100,7 +100,7 @@ class SourceCandleUpdateServiceNotFoundTest {
     willReturn(List.of()).given(candleSource).fetchDailyAdjusted(SYMBOL, FROM, TODAY);
     Asset asset = stored(LocalDate.of(2026, 11, 17));
 
-    assertThat(service.saveCandles(SYMBOL, FROM, TODAY)).isEqualTo(CandleSave.notSaved(Outcome.EMPTY));
+    assertThat(service.saveCandles(SYMBOL, FROM, TODAY)).isEqualTo(CandleSave.notSaved(CandleSaveOutcome.EMPTY));
 
     assertThat(asset.getActive()).isFalse();
     assertThat(asset.getDelistedDate()).isEqualTo(TODAY);
@@ -113,7 +113,7 @@ class SourceCandleUpdateServiceNotFoundTest {
   void 삼십일_경계_유지() {
     Asset asset = stored(LocalDate.of(2026, 11, 18));
 
-    assertThat(service.saveCandles(SYMBOL, FROM, TODAY)).isEqualTo(CandleSave.notSaved(Outcome.EMPTY));
+    assertThat(service.saveCandles(SYMBOL, FROM, TODAY)).isEqualTo(CandleSave.notSaved(CandleSaveOutcome.EMPTY));
 
     assertThat(asset.getActive()).isTrue();
     verify(assetRepository, never()).save(any());
@@ -124,7 +124,7 @@ class SourceCandleUpdateServiceNotFoundTest {
   void 일봉_없음_유지() {
     Asset asset = stored(null);
 
-    assertThat(service.saveCandles(SYMBOL, FROM, TODAY)).isEqualTo(CandleSave.notSaved(Outcome.EMPTY));
+    assertThat(service.saveCandles(SYMBOL, FROM, TODAY)).isEqualTo(CandleSave.notSaved(CandleSaveOutcome.EMPTY));
 
     assertThat(asset.getActive()).isTrue();
     verify(assetRepository, never()).save(any());
@@ -136,7 +136,7 @@ class SourceCandleUpdateServiceNotFoundTest {
     Asset asset = stored(LocalDate.of(2026, 10, 1));
     asset.delist(LocalDate.of(2026, 11, 1));
 
-    assertThat(service.saveCandles(SYMBOL, FROM, TODAY)).isEqualTo(CandleSave.notSaved(Outcome.EMPTY));
+    assertThat(service.saveCandles(SYMBOL, FROM, TODAY)).isEqualTo(CandleSave.notSaved(CandleSaveOutcome.EMPTY));
 
     assertThat(asset.getDelistedDate()).isEqualTo(LocalDate.of(2026, 11, 1));
     verify(assetRepository, never()).save(any());

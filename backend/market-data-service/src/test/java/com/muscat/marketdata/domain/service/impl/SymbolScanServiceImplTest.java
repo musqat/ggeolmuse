@@ -6,9 +6,10 @@ import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 
+import com.muscat.marketdata.common.enums.SymbolScanKind;
+import com.muscat.marketdata.domain.model.SymbolScanResult;
 import com.muscat.marketdata.domain.repository.CandleRepository;
 import com.muscat.marketdata.domain.service.SymbolScanService;
-import com.muscat.marketdata.domain.service.SymbolScanService.Kind;
 import com.muscat.marketdata.domain.service.support.AdminJobState;
 import com.muscat.marketdata.domain.service.support.AdminJobStates;
 import java.time.Clock;
@@ -63,30 +64,30 @@ class SymbolScanServiceImplTest {
   @Test
   @DisplayName("종류마다 찾은 종목을 따로 남기고 다른 파드에서도 보인다")
   void resultPerKind() {
-    assertThat(service.start(Kind.SPLITS, FROM)).isTrue();
-    assertThat(service.start(Kind.GAPS, FROM)).isTrue();
+    assertThat(service.start(SymbolScanKind.SPLITS, FROM)).isTrue();
+    assertThat(service.start(SymbolScanKind.GAPS, FROM)).isTrue();
 
     SymbolScanService otherPod = pod();
-    assertThat(otherPod.getLast(Kind.SPLITS).getSymbols()).containsExactly("AAPL", "NVDA");
-    assertThat(otherPod.getLast(Kind.SPLITS).getCount()).isEqualTo(2);
-    assertThat(otherPod.getLast(Kind.GAPS).getSymbols()).containsExactly("BXP");
-    assertThat(otherPod.getLast(Kind.GAPS).getFrom()).isEqualTo(FROM);
-    assertThat(otherPod.getLast(Kind.GAPS).getFinishedAt()).isEqualTo(CLOCK.instant());
-    assertThat(otherPod.isRunning(Kind.SPLITS)).isFalse();
+    assertThat(otherPod.getLast(SymbolScanKind.SPLITS).getSymbols()).containsExactly("AAPL", "NVDA");
+    assertThat(otherPod.getLast(SymbolScanKind.SPLITS).getCount()).isEqualTo(2);
+    assertThat(otherPod.getLast(SymbolScanKind.GAPS).getSymbols()).containsExactly("BXP");
+    assertThat(otherPod.getLast(SymbolScanKind.GAPS).getFrom()).isEqualTo(FROM);
+    assertThat(otherPod.getLast(SymbolScanKind.GAPS).getFinishedAt()).isEqualTo(CLOCK.instant());
+    assertThat(otherPod.isRunning(SymbolScanKind.SPLITS)).isFalse();
   }
 
   @Test
   @DisplayName("빈 구간 탐색은 시작일이 없으면 최근 2년을 찾는다")
   void defaultGapPeriod() {
-    service.start(Kind.GAPS, null);
+    service.start(SymbolScanKind.GAPS, null);
 
     verify(candleRepository).findSymbolsWithGaps(LocalDate.of(2024, 12, 24), SymbolScanServiceImpl.MIN_GAP_DAYS);
   }
 
   @ParameterizedTest
-  @EnumSource(Kind.class)
+  @EnumSource(SymbolScanKind.class)
   @DisplayName("다른 파드가 돌리는 탐색은 진행 중으로 보이고 이 파드에서 시작하지 않는다")
-  void otherPodRunning(Kind kind) {
+  void otherPodRunning(SymbolScanKind kind) {
     AdminJobStates.pod(db).tryStart(SymbolScanServiceImpl.jobName(kind));
 
     assertThat(service.isRunning(kind)).isTrue();
@@ -99,23 +100,23 @@ class SymbolScanServiceImplTest {
   void failureRecorded() {
     given(candleRepository.findSymbolsWithSplits(FROM)).willThrow(new IllegalStateException("db down"));
 
-    service.start(Kind.SPLITS, FROM);
+    service.start(SymbolScanKind.SPLITS, FROM);
 
-    assertThat(service.getLast(Kind.SPLITS).getCount()).isZero();
-    assertThat(service.getLast(Kind.SPLITS).getSymbols()).isEmpty();
-    assertThat(service.getLast(Kind.SPLITS).getError()).isEqualTo("db down");
-    assertThat(service.isRunning(Kind.SPLITS)).isFalse();
+    assertThat(service.getLast(SymbolScanKind.SPLITS).getCount()).isZero();
+    assertThat(service.getLast(SymbolScanKind.SPLITS).getSymbols()).isEmpty();
+    assertThat(service.getLast(SymbolScanKind.SPLITS).getError()).isEqualTo("db down");
+    assertThat(service.isRunning(SymbolScanKind.SPLITS)).isFalse();
   }
 
   @ParameterizedTest
   @CsvSource({"SPLITS,unadjusted-scan", "GAPS,candle-gap-scan"})
   @DisplayName("테이블에 저장된 탐색 결과를 읽는다")
-  void storedDetail(Kind kind, String name) {
+  void storedDetail(SymbolScanKind kind, String name) {
     new JdbcTemplate(db).update("INSERT INTO admin_job_state (name, running, heartbeat_at, detail) VALUES (?, FALSE, now(), ?)",
       name, """
         {"from":"2020-01-01","count":1,"symbols":["NVDA"],"finishedAt":"2026-12-22T00:00:00Z","tookMillis":800,"error":null}""");
 
-    SymbolScanService.Result last = service.getLast(kind);
+    SymbolScanResult last = service.getLast(kind);
 
     assertThat(last.getSymbols()).containsExactly("NVDA");
     assertThat(last.getFinishedAt()).isEqualTo(Instant.parse("2026-12-22T00:00:00Z"));
