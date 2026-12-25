@@ -4,19 +4,16 @@ import com.muscat.marketdata.common.enums.response.MarketDataResponse;
 import com.muscat.marketdata.common.exception.MarketDataException;
 import com.muscat.marketdata.datasource.common.MarketCapUpdater;
 import com.muscat.marketdata.datasource.common.MarketDataProvider.AssetInfoSource;
-import com.muscat.marketdata.datasource.common.MarketDataProvider.CandleSource;
-import com.muscat.marketdata.datasource.common.SymbolNotFoundException;
 import com.muscat.marketdata.domain.dto.AssetSummaryDto;
 import com.muscat.marketdata.domain.dto.admin.AssetListStatus;
 import com.muscat.marketdata.domain.entity.Asset;
-import com.muscat.marketdata.domain.entity.Candle;
+import com.muscat.marketdata.domain.model.CandleSave;
 import com.muscat.marketdata.domain.port.AssetEventPort;
 import com.muscat.marketdata.domain.repository.AssetRepository;
-import com.muscat.marketdata.domain.repository.CandleRepository;
 import com.muscat.marketdata.domain.service.AssetService;
+import com.muscat.marketdata.domain.service.CandleUpdateService;
 import java.time.Clock;
 import java.time.LocalDate;
-import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
 import java.util.stream.Collectors;
@@ -30,14 +27,16 @@ import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
-import org.springframework.web.client.RestClientException;
 
 @Slf4j
 @Service
 public class AssetServiceImpl implements AssetService {
 
+  // 종목 추가 때 비운 수집 기간의 길이
+  private static final int DEFAULT_COLLECT_DAYS = 365;
+
   private final AssetRepository assetRepository;
-  private final CandleRepository candleRepository;
+  private final CandleUpdateService candleUpdateService;
   private final AssetEventPort assetEventPort;
   private final TransactionTemplate transactionTemplate;
   private final Clock clock;
@@ -49,17 +48,14 @@ public class AssetServiceImpl implements AssetService {
   @Autowired(required = false)
   private MarketCapUpdater marketCapUpdater;   // 시가총액 갱신
 
-  @Autowired(required = false)
-  private CandleSource candleSource;         // 단일 가격 갱신 (updateAssetPrice)
-
   public AssetServiceImpl(
     AssetRepository assetRepository,
-    CandleRepository candleRepository,
+    CandleUpdateService candleUpdateService,
     AssetEventPort assetEventPort,
     TransactionTemplate transactionTemplate,
     Clock clock) {
     this.assetRepository = assetRepository;
-    this.candleRepository = candleRepository;
+    this.candleUpdateService = candleUpdateService;
     this.assetEventPort = assetEventPort;
     this.transactionTemplate = transactionTemplate;
     this.clock = clock;
@@ -133,6 +129,9 @@ public class AssetServiceImpl implements AssetService {
       assetType = assetType != null ? assetType : fetched.getAssetType();
     }
 
+    LocalDate collectTo = toDate != null ? toDate : LocalDate.now(clock);
+    LocalDate collectFrom = fromDate != null ? fromDate : collectTo.minusDays(DEFAULT_COLLECT_DAYS);
+
     Asset asset = Asset.builder()
       .symbol(finalSymbol)
       .name(name)
@@ -151,7 +150,7 @@ public class AssetServiceImpl implements AssetService {
 
       // Kafka 이벤트 발행 (비동기 데이터 수집)
       assetEventPort.publishAssetCreated(
-        saved, collectData, fromDate, toDate, includeDividends);
+        saved, collectData, collectFrom, collectTo, includeDividends);
       return saved;
     });
   }
@@ -169,17 +168,6 @@ public class AssetServiceImpl implements AssetService {
     }
 
     return asset;
-  }
-
-  @Override
-  @Transactional(readOnly = true)
-  public List<Asset> getAllAssets() {
-    log.debug("전체 종목 조회 요청");
-
-    List<Asset> assets = assetRepository.findAll();
-    log.debug("전체 종목 조회 성공: count={}", assets.size());
-
-    return assets;
   }
 
   @Override
@@ -233,7 +221,7 @@ public class AssetServiceImpl implements AssetService {
       pageable.getPageNumber(), pageable.getPageSize(), mapped);
   }
 
-  // 캔들은 트랜잭션 밖에서 받고 저장 · 최신 종가만 트랜잭션 안
+  // 최근 365일 일봉을 수집과 같은 경로로 저장(분할이나 빈 구간이 보이면 전 기간 재수집 요청까지)
   @Override
   @CacheEvict(cacheNames = "dividendYieldOrder", allEntries = true)
   public void updateAssetPrice(String symbol) {
@@ -241,51 +229,19 @@ public class AssetServiceImpl implements AssetService {
 
     String upperSymbol = symbol.toUpperCase();
 
-    // Asset 존재 확인
-    if (assetRepository.findById(upperSymbol).isEmpty()) {
+    if (!assetRepository.existsById(upperSymbol)) {
       throw new MarketDataException(MarketDataResponse.SYMBOL_NOT_FOUND);
     }
 
-    if (candleSource == null) {
-      log.warn("CandleSource가 활성화되지 않음");
-      throw new MarketDataException(MarketDataResponse.DATA_SOURCE_UNAVAILABLE);
-    }
-
-    // 최근 1개월치 캔들 데이터 수집
     LocalDate to = LocalDate.now(clock);
-    LocalDate from = to.minusMonths(1);
-
-    List<Candle> candles;
-    try {
-      candles = candleSource.fetchDailyAdjusted(upperSymbol, from, to);
-    } catch (SymbolNotFoundException e) {
-      throw new MarketDataException(MarketDataResponse.PRICE_DATA_NOT_FOUND, e);
-    } catch (RestClientException e) {
-      throw new MarketDataException(MarketDataResponse.DATA_SOURCE_FAILED, e);
+    CandleSave result = candleUpdateService.saveCandles(upperSymbol, to.minusDays(DEFAULT_COLLECT_DAYS), to);
+    switch (result.outcome()) {
+      case SAVED -> log.info("종목 가격 업데이트 완료: symbol={}, 받은 캔들={}", upperSymbol, result.count());
+      case RESYNC_REQUESTED -> log.info("종목 가격 업데이트를 전 기간 재수집으로 넘김: symbol={}", upperSymbol);
+      case EMPTY -> throw new MarketDataException(MarketDataResponse.PRICE_DATA_NOT_FOUND);
+      case SOURCE_FAILED -> throw new MarketDataException(MarketDataResponse.DATA_SOURCE_FAILED);
+      case STORE_FAILED -> throw new MarketDataException(MarketDataResponse.PRICE_SAVE_FAILED);
     }
-
-    if (candles.isEmpty()) {
-      throw new MarketDataException(MarketDataResponse.PRICE_DATA_NOT_FOUND);
-    }
-
-    Integer savedCount = transactionTemplate.execute(status -> {
-      // 없는 날만 한 번에 넣음
-      int saved = candleRepository.insertIgnoringExisting(candles);
-
-      // 받은 최신 봉으로 최신 종가 · 날짜 갱신 (비활성 종목 포함)
-      Asset asset = assetRepository.findById(upperSymbol)
-        .orElseThrow(() -> new MarketDataException(MarketDataResponse.SYMBOL_NOT_FOUND));
-      candles.stream()
-        .max(Comparator.comparing(Candle::getDate))
-        .ifPresent(latest -> {
-          if (asset.updateLatestClose(latest.getClose(), latest.getDate())) {
-            assetRepository.save(asset);
-          }
-        });
-      return saved;
-    });
-
-    log.info("종목 가격 업데이트 완료: symbol={}, 저장된 캔들 개수={}", upperSymbol, savedCount);
   }
 
   // 공급원이 받아 온 뒤 저장(공급원 호출 동안 트랜잭션 없음)

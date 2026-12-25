@@ -31,8 +31,6 @@ public interface AssetService {
 
   Optional<Asset> getAsset(String symbol);
 
-  List<Asset> getAllAssets();
-
   List<String> getActiveSymbols();
 
   // 가격 · 최신 데이터 날짜를 더한 요약(목록 탭: 상장 · 상장폐지 · 제외)

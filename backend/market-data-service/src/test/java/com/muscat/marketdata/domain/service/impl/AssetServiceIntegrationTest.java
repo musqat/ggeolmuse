@@ -275,53 +275,6 @@ class AssetServiceIntegrationTest {
   }
 
   @Nested
-  @DisplayName("자산 목록 조회 통합 테스트")
-  class ListAssetsIntegrationTests {
-
-    @Test
-    @DisplayName("모든 자산 목록 조회 시 DB의 모든 자산이 반환된다")
-    void getAllAssets_ReturnsAllAssets() {
-      // given
-      assetRepository.save(Asset.builder()
-        .symbol("AAPL")
-        .name("Apple Inc.")
-        .country("US")
-        .currency("USD")
-        .assetType("EQUITY")
-        .active(true)
-        .build());
-
-      assetRepository.save(Asset.builder()
-        .symbol("MSFT")
-        .name("Microsoft Corporation")
-        .country("US")
-        .currency("USD")
-        .assetType("EQUITY")
-        .active(true)
-        .build());
-
-      // when
-      List<Asset> assets = assetService.getAllAssets();
-
-      // then
-      assertThat(assets).isNotNull();
-      assertThat(assets).hasSize(2);
-      assertThat(assets).extracting("symbol")
-        .containsExactlyInAnyOrder("AAPL", "MSFT");
-    }
-
-    @Test
-    @DisplayName("빈 DB에서 조회 시 빈 리스트 반환")
-    void getAllAssets_EmptyDatabase_ReturnsEmptyList() {
-      // when
-      List<Asset> assets = assetService.getAllAssets();
-
-      // then
-      assertThat(assets).isEmpty();
-    }
-  }
-
-  @Nested
   @DisplayName("전체 플로우 통합 테스트")
   class EndToEndFlowTests {
 
@@ -345,7 +298,7 @@ class AssetServiceIntegrationTest {
       assertThat(searchResults).anyMatch(asset -> asset.getSymbol().equals(TEST_SYMBOL));
 
       // 4. 전체 목록에서 확인
-      List<Asset> allAssets = assetService.getAllAssets();
+      List<Asset> allAssets = assetRepository.findAll();
       assertThat(allAssets).hasSize(1);
       assertThat(allAssets.get(0).getSymbol()).isEqualTo(TEST_SYMBOL);
     }
@@ -362,7 +315,7 @@ class AssetServiceIntegrationTest {
         false, null, null, false);
 
       // 2. 전체 목록 확인
-      List<Asset> allAssets = assetService.getAllAssets();
+      List<Asset> allAssets = assetRepository.findAll();
       assertThat(allAssets).hasSize(3);
 
       // 3. 각 자산 개별 조회 확인
