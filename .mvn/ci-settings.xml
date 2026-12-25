@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!--
-  CI 전용 Maven 설정. 의존성 pom 이 끌고 오는 다른 저장소를 보지 않고 Maven Central 에서만 받음
+  CI 전용 Maven 설정. 의존성 pom 이 끌고 오는 다른 저장소를 보지 않고 Google 이 올려 두는 Maven Central 복제본에서만 받음(Central 은 요청이 몰리면 429)
 -->
 <settings xmlns="http://maven.apache.org/SETTINGS/1.0.0"
           xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
@@ -9,8 +9,8 @@
   <mirrors>
     <mirror>
       <id>central-only</id>
-      <name>모든 저장소를 Maven Central 로 보낸다</name>
-      <url>https://repo.maven.apache.org/maven2</url>
+      <name>모든 저장소를 Maven Central 복제본으로 보낸다</name>
+      <url>https://maven-central.storage-download.googleapis.com/maven2</url>
       <mirrorOf>*</mirrorOf>
     </mirror>
   </mirrors>
