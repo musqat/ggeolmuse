@@ -31,6 +31,6 @@ public interface UserService {
   // Admin: 강제 비밀번호 변경
   void adminUpdatePassword(Long userId, String newPassword);
 
-  // Admin: 강제 탈퇴
-  void adminDeleteUser(Long userId);
+  // Admin: 강제 탈퇴(자기 계정은 못 함)
+  void adminDeleteUser(Long userId, String actorKeycloakId);
 }

@@ -17,8 +17,8 @@ public interface UserAdminService {
   // 사용자 역할 변경(Keycloak realm role 먼저, 다음 DB 역할, 자기 역할은 못 바꿈)
   User updateUserRole(Long userId, UserRole role, String actorKeycloakId);
 
-  // 사용자 활성화/비활성화
-  User updateUserEnabled(Long userId, boolean enabled);
+  // 사용자 활성화/비활성화(자기 계정은 정지 못 함)
+  User updateUserEnabled(Long userId, boolean enabled, String actorKeycloakId);
 
   // Admin: 강제 닉네임 변경
   User adminUpdateNickname(Long userId, String nickname);

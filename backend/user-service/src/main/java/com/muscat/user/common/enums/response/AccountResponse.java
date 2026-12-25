@@ -12,6 +12,7 @@ public enum AccountResponse implements ErrorCode {
   // 400 Bad Request
   INVALID_DEPOSIT_AMOUNT("입금액이 유효하지 않습니다.", HttpStatus.BAD_REQUEST),
   INSUFFICIENT_USD_BALANCE("USD 잔액이 부족합니다.", HttpStatus.BAD_REQUEST),
+  KRW_BALANCE_LIMIT_EXCEEDED("원화 잔액은 10조 원 미만까지 둘 수 있습니다.", HttpStatus.BAD_REQUEST),
   INVALID_EXCHANGE_RATE("환율이 유효하지 않습니다.", HttpStatus.BAD_REQUEST),
   INVALID_CURRENCY("지원하지 않는 통화입니다.", HttpStatus.BAD_REQUEST),
   INVALID_TRANSACTION_TYPE("유효하지 않은 거래 타입입니다.", HttpStatus.BAD_REQUEST),

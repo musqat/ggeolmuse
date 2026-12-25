@@ -3,6 +3,7 @@ package com.muscat.user.domain.account.dto.request;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.DecimalMin;
+import jakarta.validation.constraints.Digits;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import java.math.BigDecimal;
@@ -27,11 +28,13 @@ public class ExchangeRequestDto {
   @Schema(description = "환전할 원본 금액", example = "100000.00", requiredMode = Schema.RequiredMode.REQUIRED)
   @NotNull(message = "환전할 금액을 입력해주세요")
   @DecimalMin(value = "0.01", message = "환전 금액은 0보다 커야 합니다")
+  @Digits(integer = 12, fraction = 2, message = "환전 금액은 1조 미만, 소수 2자리까지입니다")
   private BigDecimal originalAmount;  // 환전할 원본 금액
 
   @Schema(description = "환율 (USD/KRW)", example = "1350.00", requiredMode = Schema.RequiredMode.REQUIRED)
   @NotNull(message = "환율을 입력해주세요")
   @DecimalMin(value = "0.01", message = "환율은 0보다 커야 합니다")
+  @Digits(integer = 6, fraction = 10, message = "환율은 정수 6자리 · 소수 10자리까지입니다")
   private BigDecimal exchangeRate;    // 환율 (USD/KRW)
 
   // 원화는 원 단위, 달러는 센트까지

@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.muscat.commonlib.exception.BusinessException;
 import com.muscat.commonlib.exception.CommonResponse;
+import com.muscat.user.common.enums.response.AccountResponse;
 import com.muscat.user.common.exception.AccountException;
 import java.math.BigDecimal;
 import org.junit.jupiter.api.DisplayName;
@@ -222,6 +223,24 @@ class AccountTest {
     account.exchange(ExchangeDirection.KRW_TO_USD, new BigDecimal("1300000"), RATE);
 
     assertThat(account.getAvgExchangeRate()).isEqualByComparingTo("1300");
+  }
+
+  @Test
+  @DisplayName("입금 · 역환전 뒤 원화 잔액이 10조 원에 닿으면 거절하고 두 잔액은 그대로다")
+  void rejectsKrwBalanceOverLimit() {
+    Account account = account("9999999990000", "100.00");
+
+    assertThatThrownBy(() -> account.depositKrw(new BigDecimal("10000")))
+      .isInstanceOf(AccountException.class)
+      .hasMessage(AccountResponse.KRW_BALANCE_LIMIT_EXCEEDED.getMessage());
+    assertThatThrownBy(() -> account.exchange(ExchangeDirection.USD_TO_KRW, new BigDecimal("100"), RATE))
+      .isInstanceOf(AccountException.class)
+      .hasMessage(AccountResponse.KRW_BALANCE_LIMIT_EXCEEDED.getMessage());
+
+    assertThat(account.getBalanceKrw()).isEqualByComparingTo("9999999990000");
+    assertThat(account.getBalanceUsd()).isEqualByComparingTo("100");
+    account.depositKrw(new BigDecimal("9999"));
+    assertThat(account.getBalanceKrw()).isEqualByComparingTo("9999999999999");
   }
 
   @ParameterizedTest(name = "{0} {1} → {2}")

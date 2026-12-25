@@ -1,6 +1,7 @@
 package com.muscat.user.domain.user.service.support;
 
 import java.time.Duration;
+import java.util.Locale;
 import java.util.concurrent.TimeUnit;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.DataAccessException;
@@ -64,7 +65,8 @@ public class RateLimitService {
     }
   }
 
+  // 대소문자 · 앞뒤 공백만 다른 이메일은 같은 키
   private static String key(Mail kind, String email) {
-    return KEY_PREFIX + kind.key + ":" + email;
+    return KEY_PREFIX + kind.key + ":" + email.strip().toLowerCase(Locale.ROOT);
   }
 }

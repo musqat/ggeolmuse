@@ -152,8 +152,17 @@ public class UserServiceImpl implements UserService {
   }
 
   @Override
-  @Transactional
   public User getOrCreateProfile(String keycloakId, String email, String nickname, boolean emailVerified) {
+    try {
+      return Objects.requireNonNull(transactionTemplate.execute(status ->
+        loadOrCreateProfile(keycloakId, email, nickname, emailVerified)));
+    } catch (DataIntegrityViolationException | UserException e) {
+      // 같은 사용자의 다른 요청이 먼저 만들었으면 그 프로필
+      return userRepository.findByKeycloakId(keycloakId).orElseThrow(() -> e);
+    }
+  }
+
+  private User loadOrCreateProfile(String keycloakId, String email, String nickname, boolean emailVerified) {
     Optional<User> found = userRepository.findByKeycloakId(keycloakId);
     if (found.isEmpty()) {
       if (email == null || email.isBlank()) {
@@ -313,9 +322,12 @@ public class UserServiceImpl implements UserService {
   }
 
   @Override
-  public void adminDeleteUser(Long userId) {
+  public void adminDeleteUser(Long userId, String actorKeycloakId) {
     User user = Objects.requireNonNull(transactionTemplate.execute(status -> {
       User found = findUser(userId);
+      if (found.getKeycloakId().equals(actorKeycloakId)) {
+        throw new UserException(UserResponse.CANNOT_DISABLE_OWN_ACCOUNT);
+      }
       log.info("Admin이 사용자 강제 탈퇴 처리: userId={}, email={}", userId, found.getEmail());
       removeLocalUser(found);
       return found;
@@ -329,8 +341,8 @@ public class UserServiceImpl implements UserService {
   @Override
   public boolean deleteUnverified(Long userId) {
     User removed = transactionTemplate.execute(status -> {
-      User found = findUser(userId);
-      if (found.isEmailVerified()) {
+      User found = userRepository.findByIdWithLock(userId).orElse(null);
+      if (found == null || found.isEmailVerified()) {
         return null;
       }
       removeLocalUser(found);

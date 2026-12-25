@@ -1,6 +1,8 @@
 package com.muscat.user.domain.user.service.support;
 
 import static org.assertj.core.api.Assertions.assertThatCode;
+import static org.mockito.ArgumentMatchers.argThat;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.BDDMockito.willThrow;
 import static org.mockito.Mockito.mock;
@@ -10,6 +12,8 @@ import java.time.Duration;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.springframework.boot.convert.ApplicationConversionService;
+import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.data.redis.RedisConnectionFailureException;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.data.redis.core.ValueOperations;
@@ -33,11 +37,23 @@ class RevokedSubjectsTest {
   }
 
   @Test
-  @DisplayName("거부할 사용자는 토큰 수명 동안 revoked-sub:<sub> 로 남긴다")
+  @DisplayName("거부할 사용자는 정한 기간 동안 revoked-sub:<sub> 로 남긴다")
   void revokeKeepsSubjectForTokenLifetime() {
     revokedSubjects.revoke("kc-1");
 
     verify(values).set("revoked-sub:kc-1", "1", TTL);
+  }
+
+  @Test
+  @DisplayName("설정이 없으면 토큰 수명 15분에 게이트웨이의 시계 허용 1분을 더한 것보다 길게 남긴다")
+  void defaultTtlOutlivesToken() {
+    new ApplicationContextRunner()
+      .withInitializer(context -> context.getBeanFactory().setConversionService(ApplicationConversionService.getSharedInstance()))
+      .withBean(StringRedisTemplate.class, () -> redisTemplate)
+      .withBean(RevokedSubjects.class)
+      .run(context -> context.getBean(RevokedSubjects.class).revoke("kc-1"));
+
+    verify(values).set(eq("revoked-sub:kc-1"), eq("1"), argThat((Duration ttl) -> ttl.compareTo(Duration.ofMinutes(16)) > 0));
   }
 
   @Test

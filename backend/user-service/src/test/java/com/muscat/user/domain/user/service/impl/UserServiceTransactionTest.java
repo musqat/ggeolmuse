@@ -1,6 +1,7 @@
 package com.muscat.user.domain.user.service.impl;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyString;
@@ -23,6 +24,10 @@ import com.muscat.user.domain.user.service.UserService;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -34,6 +39,7 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
 @SpringBootTest
 @ActiveProfiles("test")
@@ -68,6 +74,9 @@ class UserServiceTransactionTest {
 
   @Autowired
   private PasswordEncoder passwordEncoder;
+
+  @Autowired
+  private TransactionTemplate transactionTemplate;
 
   @MockitoBean
   private KeycloakService keycloakService;
@@ -247,12 +256,33 @@ class UserServiceTransactionTest {
   }
 
   @Test
+  @DisplayName("미인증 정리는 먼저 시작한 이메일 인증이 끝나기를 기다렸다가 인증된 사용자를 남긴다")
+  void deleteUnverified_WaitsForVerification() throws Exception {
+    User user = userRepository.save(User.builder()
+      .email(EMAIL)
+      .nickname("인증 전")
+      .keycloakId(KEYCLOAK_ID)
+      .build());
+    CompletableFuture<Boolean> cleanup = Objects.requireNonNull(transactionTemplate.execute(status -> {
+      User current = userRepository.findById(user.getId()).orElseThrow();
+      current.verifyEmail();
+      userRepository.saveAndFlush(current);
+      CompletableFuture<Boolean> started = CompletableFuture.supplyAsync(() -> userService.deleteUnverified(user.getId()));
+      assertThatThrownBy(() -> started.get(500, TimeUnit.MILLISECONDS)).isInstanceOf(TimeoutException.class);
+      return started;
+    }));
+
+    assertThat(cleanup.get(10, TimeUnit.SECONDS)).isFalse();
+    assertThat(userRepository.findById(user.getId())).isPresent();
+  }
+
+  @Test
   @DisplayName("관리자 비활성 전환은 트랜잭션 밖에서 Keycloak 상태를 바꾼다")
   void updateUserEnabled_CallsKeycloakOutsideTransaction() {
     User user = savedUser();
     willAnswer(recording(null)).given(keycloakService).setEnabled(anyString(), anyBoolean());
 
-    userAdminService.updateUserEnabled(user.getId(), false);
+    userAdminService.updateUserEnabled(user.getId(), false, "kc-admin");
 
     assertThat(inTransaction).containsExactly(false);
     assertThat(userRepository.findById(user.getId()).orElseThrow().isEnabled()).isFalse();

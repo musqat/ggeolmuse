@@ -185,7 +185,7 @@ class AdminUserControllerTest {
   @DisplayName("역할 · 활성 · 닉네임 · 이메일 인증 변경은 바뀐 사용자를 돌려준다")
   void updates_ReturnUpdatedUser() throws Exception {
     given(userAdminService.updateUserRole(USER_ID, UserRole.ADMIN, "kc-admin")).willReturn(user());
-    given(userAdminService.updateUserEnabled(USER_ID, false)).willReturn(user());
+    given(userAdminService.updateUserEnabled(USER_ID, false, "kc-admin")).willReturn(user());
     given(userAdminService.adminUpdateNickname(USER_ID, "새이름")).willReturn(user());
     given(userEmailService.adminVerifyEmail(USER_ID)).willReturn(user());
 
@@ -201,7 +201,7 @@ class AdminUserControllerTest {
     expectSummary(mockMvc.perform(patch(BASE + "/" + USER_ID + "/verify-email").with(admin())));
 
     verify(userAdminService).updateUserRole(USER_ID, UserRole.ADMIN, "kc-admin");
-    verify(userAdminService).updateUserEnabled(USER_ID, false);
+    verify(userAdminService).updateUserEnabled(USER_ID, false, "kc-admin");
     verify(userAdminService).adminUpdateNickname(USER_ID, "새이름");
     verify(userEmailService).adminVerifyEmail(USER_ID);
   }
@@ -216,7 +216,7 @@ class AdminUserControllerTest {
     mockMvc.perform(delete(BASE + "/" + USER_ID).with(admin())).andExpect(status().isOk());
 
     verify(userService).adminUpdatePassword(USER_ID, "N3w-pass!");
-    verify(userService).adminDeleteUser(USER_ID);
+    verify(userService).adminDeleteUser(USER_ID, "kc-admin");
   }
 
   @Test
@@ -228,7 +228,7 @@ class AdminUserControllerTest {
         """))
       .andExpect(status().isBadRequest());
 
-    verify(userAdminService, never()).updateUserEnabled(anyLong(), anyBoolean());
+    verify(userAdminService, never()).updateUserEnabled(anyLong(), anyBoolean(), any());
   }
 
   @Test
@@ -268,7 +268,7 @@ class AdminUserControllerTest {
       .andExpect(jsonPath("$.inactiveUsers").value(3))
       .andExpect(jsonPath("$.adminUsers").value(1));
 
-    verify(userService, never()).adminDeleteUser(anyLong());
+    verify(userService, never()).adminDeleteUser(anyLong(), any());
   }
 
   @Test

@@ -22,7 +22,7 @@ import org.junit.jupiter.params.provider.MethodSource;
 @DisplayName("새 비밀번호 규칙은 가입 · 변경 · 재설정 · 관리자 변경이 같다")
 class PasswordRuleTest {
 
-  private static final String RULE = "비밀번호는 8 ~ 100자이고 영문, 숫자, 특수문자를 각각 하나 이상 포함해야 합니다";
+  private static final String RULE = "비밀번호는 8 ~ 72자(한글은 한 글자를 3자로 셈)이고 영문, 숫자, 특수문자를 각각 하나 이상 포함해야 합니다";
 
   private static ValidatorFactory factory;
   private static Validator validator;
@@ -69,17 +69,19 @@ class PasswordRuleTest {
 
   @ParameterizedTest(name = "{0}")
   @MethodSource("requests")
-  @DisplayName("8 ~ 100자에 영문 · 숫자 · 특수문자가 하나씩 있으면 통과한다")
+  @DisplayName("8 ~ 72자에 영문 · 숫자 · 특수문자가 하나씩 있으면 통과한다")
   void valid(String path, String field, Function<String, Object> request) {
     assertThat(validator.validate(request.apply("abcd123!"))).isEmpty();
-    assertThat(validator.validate(request.apply("a1!" + "x".repeat(97)))).isEmpty();
+    assertThat(validator.validate(request.apply("a1!" + "x".repeat(69)))).isEmpty();
+    assertThat(validator.validate(request.apply("a1!" + "가".repeat(23)))).isEmpty();
   }
 
   @ParameterizedTest(name = "{0}")
   @MethodSource("requests")
-  @DisplayName("빈 값 · 7자 · 101자 · 특수문자 없음 · 숫자 없음은 규칙 문구 하나로 거절한다")
+  @DisplayName("빈 값 · 7자 · 73자 · 한글이 섞여 72바이트를 넘는 값 · 특수문자 없음 · 숫자 없음은 규칙 문구 하나로 거절한다")
   void invalid(String path, String field, Function<String, Object> request) {
-    for (String password : Arrays.asList(null, "", "abc123!", "a1!" + "x".repeat(98), "abcd1234", "abcdefg!")) {
+    for (String password : Arrays.asList(null, "", "abc123!", "a1!" + "x".repeat(70), "a1!" + "가".repeat(24),
+      "abcd1234", "abcdefg!")) {
       assertThat(validator.validate(request.apply(password)))
         .as("%s / %s", path, password)
         .extracting(violation -> violation.getPropertyPath() + ": " + violation.getMessage())

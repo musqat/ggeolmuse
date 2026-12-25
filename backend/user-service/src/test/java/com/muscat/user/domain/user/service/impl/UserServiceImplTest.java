@@ -10,6 +10,7 @@ import static org.mockito.BDDMockito.willDoNothing;
 import static org.mockito.BDDMockito.willThrow;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.inOrder;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -45,11 +46,14 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.InOrder;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.dao.QueryTimeoutException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.util.ReflectionTestUtils;
@@ -319,6 +323,27 @@ class UserServiceImplTest {
       assertThat(result.getNickname()).isEqualTo(testNickname);
       assertThat(result.isEmailVerified()).isTrue();
       verify(userRepository).save(any(User.class));
+    }
+
+    @ParameterizedTest(name = "이메일 확인 때 이미 있음: {0}")
+    @ValueSource(booleans = {false, true})
+    @DisplayName("같은 사용자의 다른 요청이 먼저 만들었으면 그 프로필을 돌려준다")
+    void getOrCreateProfile_CreatedByConcurrentRequest(boolean emailFound) {
+      given(userRepository.findByKeycloakId(keycloakId)).willReturn(Optional.empty(), Optional.of(testUser));
+      given(userRepository.existsByEmailIgnoreCase(testEmail)).willReturn(emailFound);
+      lenient().when(userRepository.save(any(User.class))).thenThrow(new DataIntegrityViolationException("duplicate key"));
+
+      assertThat(userService.getOrCreateProfile(keycloakId, testEmail, testNickname, true)).isSameAs(testUser);
+    }
+
+    @Test
+    @DisplayName("만들다 난 제약 위반이 같은 사용자 때문이 아니면 그 예외가 그대로 난다")
+    void getOrCreateProfile_OtherViolation_Thrown() {
+      DataIntegrityViolationException failure = new DataIntegrityViolationException("other");
+      given(userRepository.findByKeycloakId(keycloakId)).willReturn(Optional.empty());
+      given(userRepository.save(any(User.class))).willThrow(failure);
+
+      assertThatThrownBy(() -> userService.getOrCreateProfile(keycloakId, testEmail, testNickname, true)).isSameAs(failure);
     }
 
     @Test
@@ -720,7 +745,7 @@ class UserServiceImplTest {
       willDoNothing().given(userRepository).delete(testUser);
 
       // when
-      userService.adminDeleteUser(userId);
+      userService.adminDeleteUser(userId, "kc-admin");
 
       // then
       verify(emailTokenRepository).deleteByUser(testUser);
@@ -735,10 +760,22 @@ class UserServiceImplTest {
     }
 
     @Test
+    @DisplayName("관리자는 자기 계정을 강제 탈퇴시킬 수 없다")
+    void adminDeleteUser_Self_Rejected() {
+      given(userRepository.findById(1L)).willReturn(Optional.of(testUser));
+
+      assertThatThrownBy(() -> userService.adminDeleteUser(1L, keycloakId))
+        .isInstanceOf(UserException.class)
+        .hasMessage(UserResponse.CANNOT_DISABLE_OWN_ACCOUNT.getMessage());
+      verify(userRepository, never()).delete(any());
+      verify(revokedSubjects, never()).revoke(any());
+    }
+
+    @Test
     @DisplayName("미인증 사용자를 탈퇴와 같은 길로 지운다")
     void deleteUnverified_RemovesLikeWithdrawal() {
       ReflectionTestUtils.setField(testUser, "emailVerified", false);
-      given(userRepository.findById(1L)).willReturn(Optional.of(testUser));
+      given(userRepository.findByIdWithLock(1L)).willReturn(Optional.of(testUser));
       given(accountRepository.findByUserIdWithLock(1L)).willReturn(List.of());
 
       assertThat(userService.deleteUnverified(1L)).isTrue();
@@ -752,7 +789,7 @@ class UserServiceImplTest {
     @DisplayName("그사이 인증한 사용자는 지우지 않는다")
     void deleteUnverified_SkipsVerified() {
       testUser.verifyEmail();
-      given(userRepository.findById(1L)).willReturn(Optional.of(testUser));
+      given(userRepository.findByIdWithLock(1L)).willReturn(Optional.of(testUser));
 
       assertThat(userService.deleteUnverified(1L)).isFalse();
 

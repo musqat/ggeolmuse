@@ -9,6 +9,9 @@ public interface UserRepositoryCustom {
   // Keycloak ID 로 사용자 조회 (계정 정보 포함)
   Optional<User> findByKeycloakIdWithAccounts(String keycloakId);
 
+  // 사용자 행을 잠그고 조회(인증 표시와 미인증 정리가 서로 기다림)
+  Optional<User> findByIdWithLock(Long id);
+
   // 마지막 로그인 시각 한 칸만 갱신(바꾼 행 수)
   long updateLastLoginAt(Long id, LocalDateTime at);
 }

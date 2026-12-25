@@ -22,6 +22,9 @@ import com.muscat.user.domain.user.dto.response.TokenResponseDto;
 import java.io.IOException;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneOffset;
 import java.util.Base64;
 import java.util.Map;
 import org.junit.jupiter.api.AfterEach;
@@ -45,6 +48,7 @@ import org.springframework.web.client.RestClient;
 @DisplayName("KeycloakService 단위 테스트")
 class KeycloakServiceImplTest {
 
+  private static final Instant NOW = Instant.parse("2026-12-26T03:00:00Z");
   private static final String TEST_EMAIL = "test@example.com";
   private static final String TEST_PASSWORD = "password123";
   private static final String TEST_TOKEN = "eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCJ9.test.token";
@@ -78,7 +82,8 @@ class KeycloakServiceImplTest {
 
     RestClient.Builder builder = RestClient.builder();
     keycloak = MockRestServiceServer.bindTo(builder).build();
-    keycloakService = new KeycloakServiceImpl(keycloakProperties, new AppProperties(), adminClientProperties, builder);
+    keycloakService = new KeycloakServiceImpl(keycloakProperties, new AppProperties(), adminClientProperties, builder,
+      Clock.fixed(NOW, ZoneOffset.UTC));
   }
 
   @AfterEach
@@ -247,7 +252,8 @@ class KeycloakServiceImplTest {
         .andRespond(withException(new IOException("read timed out")));
       expectAdminToken();
       keycloak.expect(once(), requestTo(USERS_URL + "?username=test%40example.com&exact=true"))
-        .andRespond(withSuccess("[{\"id\":\"" + TEST_KEYCLOAK_ID + "\"}]", MediaType.APPLICATION_JSON));
+        .andRespond(withSuccess("[{\"id\":\"" + TEST_KEYCLOAK_ID + "\",\"createdTimestamp\":" + NOW.plusSeconds(1).toEpochMilli() + "}]",
+          MediaType.APPLICATION_JSON));
       expectAdminToken();
       keycloak.expect(once(), requestTo(USER_URL)).andExpect(method(HttpMethod.DELETE)).andRespond(withStatus(HttpStatus.NO_CONTENT));
 
@@ -255,6 +261,33 @@ class KeycloakServiceImplTest {
         .isInstanceOf(KeycloakException.class)
         .hasMessage(KeycloakResponse.USER_CREATE_FAILED.getMessage());
       keycloak.verify();
+    }
+
+    @Test
+    @DisplayName("생성 응답을 못 받아도 요청 전부터 있던 계정은 지우지 않는다")
+    void createUser_NoResponse_KeepsExistingUser() {
+      expectAdminToken();
+      keycloak.expect(once(), requestTo(USERS_URL)).andExpect(method(HttpMethod.POST))
+        .andRespond(withStatus(HttpStatus.SERVICE_UNAVAILABLE));
+      expectAdminToken();
+      keycloak.expect(once(), requestTo(USERS_URL + "?username=test%40example.com&exact=true"))
+        .andRespond(withSuccess("[{\"id\":\"" + TEST_KEYCLOAK_ID + "\",\"createdTimestamp\":" + NOW.minusSeconds(1).toEpochMilli() + "}]",
+          MediaType.APPLICATION_JSON));
+
+      assertThatThrownBy(() -> keycloakService.createUser(TEST_EMAIL, TEST_PASSWORD))
+        .isInstanceOf(KeycloakException.class)
+        .hasMessage(KeycloakResponse.USER_CREATE_FAILED.getMessage());
+    }
+
+    @Test
+    @DisplayName("Keycloak 이 4xx 로 거절한 생성은 만들어진 계정을 찾지 않고 실패한다")
+    void createUser_Rejected_SkipsCleanup() {
+      expectAdminToken();
+      keycloak.expect(once(), requestTo(USERS_URL)).andExpect(method(HttpMethod.POST)).andRespond(withStatus(HttpStatus.BAD_REQUEST));
+
+      assertThatThrownBy(() -> keycloakService.createUser(TEST_EMAIL, TEST_PASSWORD))
+        .isInstanceOf(KeycloakException.class)
+        .hasMessage(KeycloakResponse.USER_CREATE_FAILED.getMessage());
     }
 
     @Test

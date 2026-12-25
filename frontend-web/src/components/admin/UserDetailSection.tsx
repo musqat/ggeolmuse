@@ -7,7 +7,7 @@ import { DialogField } from '@/components/common/DialogField';
 import { Modal } from '@/components/common/Modal';
 import { SOLID_BUTTON } from '@/styles/buttons';
 import { NICKNAME_RULE, NICKNAME_RULE_MESSAGE } from '@/utils/nickname';
-import { PASSWORD_RULE, PASSWORD_RULE_MESSAGE } from '@/utils/password';
+import { isValidPassword, PASSWORD_RULE_MESSAGE } from '@/utils/password';
 import { formatKrw, formatUsd } from '../../utils/format';
 
 interface UserDetailSectionProps {
@@ -93,7 +93,7 @@ export default function UserDetailSection({
       notify.error('비밀번호가 일치하지 않습니다.');
       return;
     }
-    if (!PASSWORD_RULE.test(newPassword)) {
+    if (!isValidPassword(newPassword)) {
       notify.error(PASSWORD_RULE_MESSAGE);
       return;
     }

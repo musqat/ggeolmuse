@@ -133,11 +133,12 @@ public class AdminUserController {
   @PatchMapping("/{userId}/enabled")
   public ResponseEntity<UserSummary> updateUserEnabled(
     @PathVariable Long userId,
-    @Valid @RequestBody UpdateEnabledRequest request) {
+    @Valid @RequestBody UpdateEnabledRequest request,
+    @AuthenticationPrincipal Jwt jwt) {
 
     log.info("사용자 활성화 상태 변경: userId={}, enabled={}", userId, request.getEnabled());
 
-    User updatedUser = userAdminService.updateUserEnabled(userId, request.getEnabled());
+    User updatedUser = userAdminService.updateUserEnabled(userId, request.getEnabled(), jwt.getSubject());
 
     return ResponseEntity.ok(UserSummary.from(updatedUser));
   }
@@ -209,10 +210,10 @@ public class AdminUserController {
 
   // 강제 탈퇴
   @DeleteMapping("/{userId}")
-  public ResponseEntity<Void> deleteUser(@PathVariable Long userId) {
+  public ResponseEntity<Void> deleteUser(@PathVariable Long userId, @AuthenticationPrincipal Jwt jwt) {
     log.info("Admin이 사용자 강제 탈퇴: userId={}", userId);
 
-    userService.adminDeleteUser(userId);
+    userService.adminDeleteUser(userId, jwt.getSubject());
 
     return ResponseEntity.ok().build();
   }

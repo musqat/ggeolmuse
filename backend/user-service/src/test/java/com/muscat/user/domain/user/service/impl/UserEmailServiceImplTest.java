@@ -129,7 +129,7 @@ class UserEmailServiceImplTest {
       ReflectionTestUtils.setField(testUser, "emailVerified", false);
 
       given(emailTokenRepository.findByTokenWithUser(Hashes.sha256Hex(token))).willReturn(Optional.of(emailToken));
-      given(userRepository.findById(1L)).willReturn(Optional.of(testUser));
+      given(userRepository.findByIdWithLock(1L)).willReturn(Optional.of(testUser));
       given(userRepository.save(testUser)).willReturn(testUser);
 
       // when
@@ -284,6 +284,7 @@ class UserEmailServiceImplTest {
       ReflectionTestUtils.setField(testUser, "emailVerified", false);
 
       given(userRepository.findById(userId)).willReturn(Optional.of(testUser));
+      given(userRepository.findByIdWithLock(userId)).willReturn(Optional.of(testUser));
       given(userRepository.save(testUser)).willReturn(testUser);
       willDoNothing().given(emailTokenRepository).deleteByUser(testUser);
 
