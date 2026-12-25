@@ -190,7 +190,7 @@ services:
   marketDataService:
     replicaCount: 2
     image:
-      tag: "3.5.9"
+      tag: "3.5.10"
     env:
       TZ: "Asia/Seoul"
       # 마켓 데이터 설정
