@@ -282,7 +282,7 @@ public class MarketController {
     @Parameter(description = "정렬 방향 (asc: 오름차순, desc: 내림차순)", example = "desc")
     @RequestParam(defaultValue = "desc") String direction,
     @Parameter(description = "자산 유형 필터 (ALL, EQUITY, ETF)", example = "ALL")
-    @RequestParam(required = false) String assetType,
+    @RequestParam(required = false) @Pattern(regexp = "(?i)ALL|EQUITY|ETF") String assetType,
     @Parameter(description = "정렬 기준 (marketCap: 시가총액, dividendYield: 최근 1년 배당수익률)", example = "marketCap")
     @RequestParam(defaultValue = "marketCap") String sort) {
     log.debug("종목 목록과 현재가 조회 요청: page={}, size={}, direction={}, assetType={}, sort={}",

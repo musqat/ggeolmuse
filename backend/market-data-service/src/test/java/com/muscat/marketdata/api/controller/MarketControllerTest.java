@@ -238,6 +238,14 @@ class MarketControllerTest {
   }
 
   @Test
+  @DisplayName("종목 목록의 유형이 ALL · EQUITY · ETF 가 아니면 400 이고 서비스를 부르지 않는다")
+  void stocksUnknownType() throws Exception {
+    mockMvc.perform(get(BASE + "/stocks").param("assetType", "random-1")).andExpect(status().isBadRequest());
+
+    verify(candleService, never()).getAllStocksWithPrices(any(), any(), any(), any());
+  }
+
+  @Test
   @DisplayName("종목 목록의 페이지 번호가 음수이거나 크기가 1~200 밖이면 400 이고 서비스를 부르지 않는다")
   void stocksPageBounds() throws Exception {
     mockMvc.perform(get(BASE + "/stocks").param("page", "-1")).andExpect(status().isBadRequest());
