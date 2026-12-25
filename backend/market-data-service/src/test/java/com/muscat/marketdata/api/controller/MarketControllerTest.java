@@ -29,6 +29,8 @@ import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.data.domain.PageImpl;
@@ -96,6 +98,18 @@ class MarketControllerTest {
       .andExpect(jsonPath("$.parameterName").value("date"));
 
     verify(candleService, never()).getOHLCPrice(anyString(), any());
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"-9999999-01-01", "0000-12-31", "+10000-01-01"})
+  @DisplayName("1 ~ 9999년 밖의 날짜로 일봉 · 환율을 물으면 400 이고 서비스까지 가지 않는다")
+  void dateOutOfRange(String date) throws Exception {
+    mockMvc.perform(get(BASE + "/ohlc/AAPL").param("date", date)).andExpect(status().isBadRequest());
+    mockMvc.perform(get(BASE + "/ohlc/AAPL/range").param("startDate", date).param("endDate", date)).andExpect(status().isBadRequest());
+    mockMvc.perform(post(BASE + "/fx/bulk").contentType(MediaType.APPLICATION_JSON).content("[\"" + date + "\"]"))
+      .andExpect(status().isBadRequest());
+
+    verifyNoInteractions(candleService, fxRateService);
   }
 
   @Test
