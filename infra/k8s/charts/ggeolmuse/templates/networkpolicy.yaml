@@ -32,7 +32,7 @@ spec:
           name: monitoring
     ports:
     - protocol: TCP
-      port: 9090
+      port: {{ .Values.global.management.port }}
     {{- if .Values.services.chatService.metrics.enabled }}
     - protocol: TCP
       port: {{ .Values.services.chatService.service.port }}
