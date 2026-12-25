@@ -11,12 +11,13 @@ const values: MaCrossValues = {
   investment: '1000000',
   shortWindow: '20',
   longWindow: '60',
+  executionTiming: 'NEXT_DAY_OPEN',
 }
 
 describe('buildMaCrossRequest', () => {
-  it('다음 거래일 시가를 고르면 executionTiming 으로 싣고, 신호 난 날 종가면 싣지 않는다', () => {
+  it('고른 체결 시점을 늘 executionTiming 으로 싣는다', () => {
     expect(buildMaCrossRequest({ ...values, executionTiming: 'NEXT_DAY_OPEN' }, 'SPY', ctx)).toMatchObject({ executionTiming: 'NEXT_DAY_OPEN' })
-    expect(buildMaCrossRequest({ ...values, executionTiming: 'SAME_DAY_CLOSE' }, 'SPY', ctx)).not.toHaveProperty('executionTiming')
+    expect(buildMaCrossRequest({ ...values, executionTiming: 'SAME_DAY_CLOSE' }, 'SPY', ctx)).toMatchObject({ executionTiming: 'SAME_DAY_CLOSE' })
   })
 
   it('양도세 · 연말 정리를 둘 다 켰을 때만 yearEndHarvest 를 싣는다', () => {
@@ -44,6 +45,7 @@ describe('buildMaCrossRequest', () => {
       dividendTaxRate: 0,
       capitalGainsTax: false,
       periodEnd: 'HOLD',
+      executionTiming: 'NEXT_DAY_OPEN',
     })
   })
 

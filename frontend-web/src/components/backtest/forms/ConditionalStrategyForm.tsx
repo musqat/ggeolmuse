@@ -48,5 +48,8 @@ export const ConditionalStrategyForm: React.FC<ConditionalStrategyFormProps> = (
       <MaxField {...max} />
       <PartialTakeProfitField {...partial} />
     </div>
+    {(trailing.stop || partial.steps.length > 0) && (
+      <p className="text-xs text-tx-2">고점 대비 하락 매도 · 부분 익절은 다음 거래일 시가에 팝니다.</p>
+    )}
   </div>
 );
