@@ -19,25 +19,33 @@ for a in "${apps[@]}"; do
 done
 
 echo "== NetworkPolicy(기본 거부, 업무 서비스 · Keycloak 은 정한 출처만)"
+# 응답 코드(연결 실패는 000), 실행 중에 받으면 출력이 빠질 때가 있어 파드가 끝난 뒤 로그로 읽음
 probe() {
-  kubectl run "np-$1" --rm -i --restart=Never --quiet --image=curlimages/curl:8.24.0 --labels="$2" -- \
-    curl -s -o /dev/null -w '%{http_code}' --max-time 3 "$3" 2>/dev/null | tr -dc '0-9'
+  local pod="np-$1"
+  kubectl delete pod "$pod" --ignore-not-found >/dev/null
+  kubectl run "$pod" --restart=Never --image=curlimages/curl:8.24.0 --labels="$2" --command -- \
+    sh -c "curl -s -o /dev/null -w '%{http_code}' --max-time 3 '$3' || true" >/dev/null
+  kubectl wait "pod/$pod" --for=jsonpath='{.status.phase}'=Succeeded --timeout=60s >/dev/null
+  kubectl logs "$pod"
+  kubectl delete pod "$pod" >/dev/null
+}
+blocked() { [ "$1" = 000 ] && ok "$2 막힘" || bad "$2 ${1:-결과 없음}"; }
+reached() {
+  case "$1" in
+    '') bad "$2 결과 없음" ;;
+    000) bad "$2 막힘" ;;
+    *) ok "$2 $1" ;;
+  esac
 }
 user_url=http://user-service:8080/
 trade_url=http://trade-service:8082/
 keycloak_url=http://keycloak:8080/auth/realms/master
-for target in user-service="$user_url" keycloak="$keycloak_url"; do
-  name="${target%%=*}"; url="${target#*=}"
-  c="$(probe "deny-$name" role=probe "$url")"
-  [ "${c:-000}" = 000 ] && ok "레이블 없는 파드 → $name 막힘" || bad "레이블 없는 파드 → $name $c"
-done
+blocked "$(probe deny-user-service role=probe "$user_url")" "레이블 없는 파드 → user-service"
+blocked "$(probe deny-keycloak role=probe "$keycloak_url")" "레이블 없는 파드 → keycloak"
 # user-service 는 호출 쌍(trade · market-data · backtest · chat)만, trade-service 는 게이트웨이만 받음
-c="$(probe allow-user-service app=backtest-service,tier=business-service "$user_url")"
-[ "${c:-000}" != 000 ] && ok "backtest-service 레이블 파드 → user-service $c" || bad "backtest-service 레이블 파드 → user-service 막힘"
-c="$(probe deny-trade-service-pair app=backtest-service,tier=business-service "$trade_url")"
-[ "${c:-000}" = 000 ] && ok "backtest-service 레이블 파드 → trade-service 막힘" || bad "backtest-service 레이블 파드 → trade-service $c"
-c="$(probe allow-keycloak tier=business-service "$keycloak_url")"
-[ "${c:-000}" != 000 ] && ok "업무 서비스 레이블 파드 → keycloak $c" || bad "업무 서비스 레이블 파드 → keycloak 막힘"
+reached "$(probe allow-user-service app=backtest-service,tier=business-service "$user_url")" "backtest-service 레이블 파드 → user-service"
+blocked "$(probe deny-trade-service-pair app=backtest-service,tier=business-service "$trade_url")" "backtest-service 레이블 파드 → trade-service"
+reached "$(probe allow-keycloak tier=business-service "$keycloak_url")" "업무 서비스 레이블 파드 → keycloak"
 
 echo "== Kafka 인증 · ACL(계정 없이는 못 붙고, 계정마다 정한 토픽만)"
 # 브로커와 같은 이미지 · 같은 노드의 파드 하나에서 네 가지를 차례로(토픽 작업 레이블로 NetworkPolicy 통과)
