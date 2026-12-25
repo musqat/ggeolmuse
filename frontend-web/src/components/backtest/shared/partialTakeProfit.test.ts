@@ -5,17 +5,15 @@ const step = (gain: string, sell: string) => ({ gain, sell })
 
 describe('toPartialTakeProfits', () => {
   it('단계가 없으면 칸을 싣지 않는다', () => {
-    expect(toPartialTakeProfits([])).toStrictEqual({ fields: {} })
+    expect(toPartialTakeProfits([])).toStrictEqual({})
   })
 
   it('단계마다 수익률 · 팔 퍼센트를 소수 비율로 바꾸고 나눗셈 끝자리 오차를 버린다', () => {
     expect(toPartialTakeProfits([step(' 20 ', '25'), step('33.3', '100')])).toStrictEqual({
-      fields: {
-        partialTakeProfits: [
-          { gainRate: 0.2, sellRate: 0.25 },
-          { gainRate: 0.333, sellRate: 1 },
-        ],
-      },
+      partialTakeProfits: [
+        { gainRate: 0.2, sellRate: 0.25 },
+        { gainRate: 0.333, sellRate: 1 },
+      ],
     })
   })
 
@@ -23,24 +21,23 @@ describe('toPartialTakeProfits', () => {
     const five = [step('10', '10'), step('20', '10'), step('30', '10'), step('40', '10'), step('50', '100')]
     const built = toPartialTakeProfits(five)
 
-    expect('fields' in built && built.fields.partialTakeProfits).toHaveLength(5)
+    expect(built?.partialTakeProfits).toHaveLength(5)
   })
 
   it.each([
-    [[step('', '25')],'부분 익절 1단계 수익률은 0보다 크고 앞 단계보다 커야 합니다.'],
-    [[step('0', '25')], '부분 익절 1단계 수익률은 0보다 크고 앞 단계보다 커야 합니다.'],
-    [[step('.', '25')], '부분 익절 1단계 수익률은 0보다 크고 앞 단계보다 커야 합니다.'],
-    [[step('20', '25'), step('20', '25')], '부분 익절 2단계 수익률은 0보다 크고 앞 단계보다 커야 합니다.'],
-    [[step('20', '25'), step('10', '25')], '부분 익절 2단계 수익률은 0보다 크고 앞 단계보다 커야 합니다.'],
-    [[step('20', '')], '부분 익절 1단계 팔 비율은 0보다 크고 100 이하여야 합니다.'],
-    [[step('20', '0')], '부분 익절 1단계 팔 비율은 0보다 크고 100 이하여야 합니다.'],
-    [[step('10', '25'), step('20', '100.5')], '부분 익절 2단계 팔 비율은 0보다 크고 100 이하여야 합니다.'],
+    [[step('', '25')]],
+    [[step('0', '25')]],
+    [[step('.', '25')]],
+    [[step('20', '25'), step('20', '25')]],
+    [[step('20', '25'), step('10', '25')]],
+    [[step('20', '')]],
+    [[step('20', '0')]],
+    [[step('10', '25'), step('20', '100.5')]],
     [
       [step('10', '1'), step('20', '1'), step('30', '1'), step('40', '1'), step('50', '1'), step('60', '1')],
-      '부분 익절은 5단계까지 넣을 수 있습니다.',
     ],
-  ])('%o 는 막는다', (steps, error) => {
-    expect(toPartialTakeProfits(steps)).toStrictEqual({ error })
+  ])('%o 는 막는다', (steps) => {
+    expect(toPartialTakeProfits(steps)).toBeNull()
   })
 })
 

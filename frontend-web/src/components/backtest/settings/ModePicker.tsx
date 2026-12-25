@@ -1,11 +1,11 @@
 import { useEffect, useId, useRef, type KeyboardEvent, type ReactNode } from 'react';
 import type { BacktestMode } from '../shared/backtestDisplay';
+import { MODES } from '../modes/catalog';
 import { RadioGroup } from './radio';
 import { GROUP_TAB, MODE_ABOUT, MODE_OPTION } from './styles';
 import { MODE_GROUPS, groupOf, type ModeGroup } from './modeGroups';
 
 interface ModePickerProps {
-  modes: { id: BacktestMode; label: string }[];
   value: BacktestMode;
   onChange: (mode: BacktestMode) => void;
   // 고른 모드 한 줄 설명
@@ -15,7 +15,7 @@ interface ModePickerProps {
 }
 
 // 백테스트 모드 고르기: 위 묶음 탭, 아래 고른 묶음의 모드 칩과 고른 모드 설명(탭을 바꾸면 그 묶음에서 마지막으로 고른 모드)
-export const ModePicker = ({ modes, value, onChange, description, tools }: ModePickerProps) => {
+export const ModePicker = ({ value, onChange, description, tools }: ModePickerProps) => {
   const id = useId();
   const current = groupOf(value);
   // 묶음마다 마지막으로 고른 모드
@@ -41,8 +41,6 @@ export const ModePicker = ({ modes, value, onChange, description, tools }: ModeP
     pick(MODE_GROUPS[next]);
     tabs.current[MODE_GROUPS[next].id]?.focus();
   };
-
-  const labels = Object.fromEntries(modes.map((mode) => [mode.id, mode.label]));
 
   return (
     <>
@@ -74,7 +72,7 @@ export const ModePicker = ({ modes, value, onChange, description, tools }: ModeP
         <div role="tabpanel" id={`${id}-panel`} aria-labelledby={`${id}-${current.id}`} className="min-w-0">
           <RadioGroup
             label="백테스트 모드"
-            options={current.modes.map((mode) => ({ value: mode, label: labels[mode] }))}
+            options={current.modes.map((mode) => ({ value: mode, label: MODES[mode].label }))}
             value={value}
             onChange={onChange}
             describedBy={`${id}-about`}

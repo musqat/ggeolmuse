@@ -7,7 +7,7 @@ import type { SignalChoice } from '../shared/signalSymbol';
 import { stepRate, type TakeProfitStep } from '../shared/partialTakeProfit';
 import type { BacktestOptions } from '../shared/backtestOptions';
 import type { PortfolioAllocation } from '@services/api';
-import { isWeightSumOk, rowAmount, rowSymbol, rowWeight, type PortfolioRow } from '../shared/portfolioRows';
+import { isWeightSumOk, rowAmount, rowAmounts, rowSymbol, rowWeight, type PortfolioRow } from '../shared/portfolioRows';
 
 // 칸 아래 한 줄(오류는 실행을 막고 경고는 안 막음), 글 뒤에 작은 단추 하나
 export interface FieldMessage {
@@ -54,6 +54,14 @@ export const amountIssue = ({ byShares, amount, shares, label }: AmountCheck): F
   if (!amount.trim()) return error(`${label} 비어 있음`);
   return parseFloat(amount) > 0 ? null : error('0 보다 크게');
 };
+
+// 단순 매수 금액의 아래 끝(원)
+const MIN_SIMPLE_AMOUNT = 100_000;
+
+// 단순 매수 금액 칸(주식 수 단위는 아래 끝 없음)
+export const simpleAmountIssue = (check: AmountCheck): FieldMessage | null =>
+  amountIssue(check) ??
+  (!check.byShares && parseFloat(check.amount) < MIN_SIMPLE_AMOUNT ? error('10만원 이상') : null);
 
 // 금액 칸 검사에 원 미만 금액 오류를 더함
 export const wonIssue = (amount: string, label: string): FieldMessage | null =>
@@ -231,13 +239,15 @@ const rowSignalIssues = (row: PortfolioRow, n: string) => {
   };
 };
 
-// 포트폴리오 줄마다 칸 오류(종목은 비었거나 목록에 없거나 앞 줄과 대문자로 같으면, 금액 방식은 0 초과 원 단위 금액 · 비율 방식은 0 초과 100 이하 비율, 익절 · 손절은 적은 때만, 이동평균 · 밴드 칸은 이동평균 교차 · 밴드 전략 줄만)
+// 포트폴리오 줄마다 칸 오류(종목은 비었거나 목록에 없거나 앞 줄과 대문자로 같으면, 금액 방식은 0 초과 원 단위 금액 · 비율 방식은 0 초과 100 이하이고 총액에서 1원 이상인 비율, 익절 · 손절은 적은 때만, 이동평균 · 밴드 칸은 이동평균 교차 · 밴드 전략 줄만)
 export const portfolioRowIssues = (
   rows: PortfolioRow[],
   allocation: PortfolioAllocation,
   supportedSymbols: string[],
-): PortfolioRowMessages[] =>
-  rows.map((row, index) => {
+  total: string,
+): PortfolioRowMessages[] => {
+  const amounts = rowAmounts(rows, allocation, total);
+  return rows.map((row, index) => {
     const n = `${index + 1}번 줄`;
     const listed = supportedSymbols.length === 0 || supportedSymbols.includes(rowSymbol(row));
     const repeated = rows.slice(0, index).some((before) => rowSymbol(before) === rowSymbol(row));
@@ -263,11 +273,14 @@ export const portfolioRowIssues = (
     const weight = rowWeight(row);
     const value = !row.weight.trim()
       ? error(`${n} 비율 비어 있음`)
-      : weight > 0 && weight <= 100
-        ? null
-        : error(`${n} 비율 0 초과 100 이하`);
+      : !(weight > 0 && weight <= 100)
+        ? error(`${n} 비율 0 초과 100 이하`)
+        : parseFloat(total) > 0 && amounts[index] < 1
+          ? error(`${n} 비율로 나눈 금액이 1원 아래`)
+          : null;
     return { symbol, value, ...others };
   });
+};
 
 // 비율 방식 줄 비율 합이 100 밖(줄 비율 칸 오류가 있으면 그 칸 오류로 셈)
 export const isWeightSumBad = (rows: PortfolioRow[], allocation: PortfolioAllocation, messages: PortfolioRowMessages[]) =>
@@ -306,21 +319,17 @@ export const bandIssues = (window: string, upper: string, lower: string) => {
   };
 };
 
-// 비면 0
-export const feeIssue = (fee: string): FieldMessage | null => {
-  if (!fee.trim()) return null;
-  const value = parseFloat(fee);
+// 세부 설정 퍼센트 칸(비면 0)
+const optionPercentIssue = (text: string, isOver: (value: number) => boolean, over: string): FieldMessage | null => {
+  if (!text.trim()) return null;
+  const value = parseFloat(text);
   if (isNaN(value)) return error('숫자로');
-  return value >= 100 ? error('100 아래') : null;
+  return isOver(value) ? error(over) : null;
 };
 
-// 비면 0
-export const slippageIssue = (slippage: string): FieldMessage | null => {
-  if (!slippage.trim()) return null;
-  const value = parseFloat(slippage);
-  if (isNaN(value)) return error('숫자로');
-  return value > 1 ? error('1 이하') : null;
-};
+export const feeIssue = (fee: string) => optionPercentIssue(fee, (value) => value >= 100, '100 아래');
+
+export const slippageIssue = (slippage: string) => optionPercentIssue(slippage, (value) => value > 1, '1 이하');
 
 // 비면 매수일 · 끝 날짜 시장 환율
 export const fxRateIssue = (rate: string): FieldMessage | null =>

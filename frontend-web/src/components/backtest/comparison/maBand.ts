@@ -1,7 +1,9 @@
 import { MaBandFields } from './fields/MaBandFields';
 import type { ComparisonStrategyDef, StrategyParams } from './types';
-import { BAND_ERROR, MA_BAND, parseBand } from '../shared/maBand';
+import { MA_BAND, parseBand } from '../shared/maBand';
 import { maBandText } from '../settings/summary';
+
+const BAND_ERROR = '밴드 기간은 2 ~ 250 사이 정수로, 위 · 아래 비율은 0 이상 100 미만으로 입력해주세요.';
 
 const DEFAULTS: StrategyParams = { bandWindow: MA_BAND.window, upperPercent: MA_BAND.upper, lowerPercent: MA_BAND.lower };
 

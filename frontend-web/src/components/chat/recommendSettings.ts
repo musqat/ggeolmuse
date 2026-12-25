@@ -1,30 +1,20 @@
 import type { BacktestHistoryMode } from '@services/api';
 import type { RecommendResponse } from '@services/aiChatApi';
-import { settingsFromRequest } from '../backtest/history/requestSettings';
+import { settingsFromRequest } from '../backtest/modes/settingsFromRequest';
+import { historyModeLabel, modeOfHistory } from '../backtest/modes/catalog';
 import type { SettingsSnapshot } from '../backtest/settings/snapshot';
 import { formatKrw } from '../../utils/format';
-import { DEFAULTS as SIMPLE } from '../backtest/modes/simple/useSimpleMode';
-import { DEFAULTS as DCA } from '../backtest/modes/dca/useDcaMode';
-import { DEFAULTS as CONDITIONAL } from '../backtest/modes/conditional/useConditionalMode';
-import { DEFAULTS as MA_CROSS } from '../backtest/modes/maCross/useMaCrossMode';
-import { DEFAULTS as MA_BAND } from '../backtest/modes/maBand/useMaBandMode';
-import { DEFAULTS as PORTFOLIO } from '../backtest/modes/portfolio/usePortfolioMode';
-import { DEFAULTS as SYMBOL_COMPARISON } from '../backtest/modes/symbolComparison/useSymbolComparisonMode';
-import { DEFAULTS as STRATEGY_COMPARISON } from '../backtest/modes/strategyComparison/useStrategyComparisonMode';
+import { DEFAULTS as SIMPLE } from '../backtest/modes/simple/values';
+import { DEFAULTS as DCA } from '../backtest/modes/dca/values';
+import { DEFAULTS as CONDITIONAL } from '../backtest/modes/conditional/values';
+import { DEFAULTS as MA_CROSS } from '../backtest/modes/maCross/values';
+import { DEFAULTS as MA_BAND } from '../backtest/modes/maBand/values';
+import { DEFAULTS as PORTFOLIO } from '../backtest/modes/portfolio/values';
+import { DEFAULTS as SYMBOL_COMPARISON } from '../backtest/modes/symbolComparison/values';
+import { DEFAULTS as STRATEGY_COMPARISON } from '../backtest/modes/strategyComparison/values';
 import { isRecord } from '../../utils/isRecord';
 
 // AI 백테스트 추천 → 백테스트 화면 설정(기록 불러오기와 같은 변환, 말하지 않은 값은 화면 기본값)
-
-export const MODE_LABELS: Record<BacktestHistoryMode, string> = {
-  SIMPLE: '단순',
-  DCA: '적립식',
-  CONDITIONAL_PURCHASE: '조건부',
-  MA_CROSS: '이동평균 교차',
-  MA_BAND: '이동평균 밴드',
-  PORTFOLIO: '포트폴리오',
-  SYMBOL_COMPARISON: '종목 비교',
-  STRATEGY_COMPARISON: '전략 비교',
-};
 
 // 한 종목 모드의 금액 칸(요청 이름)
 const AMOUNT_KEYS: Partial<Record<BacktestHistoryMode, string>> = {
@@ -36,7 +26,7 @@ const AMOUNT_KEYS: Partial<Record<BacktestHistoryMode, string>> = {
   STRATEGY_COMPARISON: 'investmentAmount',
 };
 
-const isMode = (mode: string | null): mode is BacktestHistoryMode => mode !== null && mode in MODE_LABELS;
+const isMode = (mode: string | null): mode is BacktestHistoryMode => modeOfHistory(mode) !== undefined;
 
 // 종목마다 같은 비중(합이 100 이 되게 끝 종목이 나머지)
 const equalWeights = (count: number): string[] => {
@@ -120,7 +110,7 @@ const periodText = (start: string | null, end: string | null): string => {
 export const describeRecommendation = (rec: RecommendResponse): string[] => {
   if (!isMode(rec.mode)) return [];
   const lines = [
-    `모드: ${MODE_LABELS[rec.mode]}`,
+    `모드: ${historyModeLabel(rec.mode)}`,
     `종목: ${rec.symbols.join(', ')}`,
     `기간: ${periodText(rec.start_date, rec.end_date)}`,
     `금액: ${rec.amount ? formatKrw(rec.amount) : formatKrw(Number(DEFAULT_AMOUNTS[rec.mode])) + DEFAULT_MARK}`,
@@ -136,7 +126,7 @@ export const describeRecommendation = (rec: RecommendResponse): string[] => {
   const dropped = optionTexts(rec.dropped ?? {});
   if (dropped.length > 0) {
     const values = dropped.map(([label, value]) => `${label} ${value}`).join(' · ');
-    lines.push(`넣지 못한 값: ${values} (${MODE_LABELS[rec.mode]} 모드에 칸이 없어요)`);
+    lines.push(`넣지 못한 값: ${values} (${historyModeLabel(rec.mode)} 모드에 칸이 없어요)`);
   }
   return lines;
 };

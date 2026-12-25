@@ -38,10 +38,10 @@ const PORTFOLIO_CHOICES: readonly TaxSaleChoice[] = [
 ];
 
 // 단일 종목: 세부 설정 값(현금이 생길 때 냄 · 주식을 팔아 냄)
-export const singleTaxSale = (options: Pick<BacktestOptionsState, 'taxSale' | 'setTaxSale'>): TaxSaleControl => ({
-  value: options.taxSale,
+export const singleTaxSale = ({ values, set }: Pick<BacktestOptionsState, 'values' | 'set'>): TaxSaleControl => ({
+  value: values.taxSale,
   options: SINGLE_CHOICES,
-  onChange: (value) => options.setTaxSale(oneOf(value, TAX_SALES, 'NONE')),
+  onChange: (value) => set('taxSale', oneOf(value, TAX_SALES, 'NONE')),
 });
 
 // 포트폴리오: 현금이 생길 때 냄과 파는 방식 넷, 정한 순서로 팔 때의 판매 차례

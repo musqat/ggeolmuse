@@ -1,5 +1,6 @@
 import type { SymbolComparisonRequest } from '@services/api';
-import type { BuildResult, RunContext } from '../types';
+import type { RunContext } from '../types';
+import { requestEnd } from '../../settings/period';
 import { toOptionFields, type BacktestOptions } from '../../shared/backtestOptions';
 
 export interface SymbolComparisonValues extends BacktestOptions {
@@ -9,32 +10,20 @@ export interface SymbolComparisonValues extends BacktestOptions {
   investment: string;
 }
 
-// 종목 비교 요청(검사에 걸리면 alert 문구)
+// 종목 비교 요청(맞지 않는 칸이 있으면 null)
 export const buildSymbolComparisonRequest = (
   values: SymbolComparisonValues,
   ctx: RunContext,
-): BuildResult<SymbolComparisonRequest> => {
-  if (values.symbols.length < 2) {
-    return { error: '최소 2개 이상의 종목을 선택해주세요.' };
-  }
-
+): SymbolComparisonRequest | null => {
   const investment = parseFloat(values.investment);
-  if (isNaN(investment) || investment <= 0) {
-    return { error: '올바른 투자 금액을 입력해주세요.' };
-  }
+  const endDate = requestEnd(values.purchaseDate, values.saleDate, ctx.today);
+  if (values.symbols.length < 2 || !(investment > 0) || !endDate) return null;
 
-  // 빈 매도일은 오늘로 채워 검사(오늘 매수가 길이 0 기간으로 나가지 않게)
-  const effectiveSaleDate = values.saleDate || ctx.today;
-  if (values.purchaseDate >= effectiveSaleDate) {
-    return { error: '시작일은 종료일보다 빠른 날짜여야 합니다.' };
-  }
-
-  const request: SymbolComparisonRequest = {
+  return {
     symbols: values.symbols,
     startDate: values.purchaseDate,
-    endDate: effectiveSaleDate,
+    endDate,
     investmentAmount: investment,
     ...toOptionFields(values),
   };
-  return { request };
 };

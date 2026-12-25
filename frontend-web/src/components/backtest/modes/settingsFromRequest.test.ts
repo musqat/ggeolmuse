@@ -1,14 +1,22 @@
 import { describe, it, expect } from 'vitest'
-import { settingsFromRequest } from './requestSettings'
+import { settingsFromRequest } from './settingsFromRequest'
 import { DEFAULT_OPTIONS, type BacktestOptions } from '../shared/backtestOptions'
-import { buildSimpleRequest } from '../modes/simple/request'
-import { buildDcaRequest } from '../modes/dca/request'
-import { buildConditionalRequest } from '../modes/conditional/request'
-import { buildMaCrossRequest } from '../modes/maCross/request'
-import { buildMaBandRequest } from '../modes/maBand/request'
-import { buildPortfolioRequest } from '../modes/portfolio/request'
-import { buildSymbolComparisonRequest } from '../modes/symbolComparison/request'
-import { buildStrategyComparisonRequest } from '../modes/strategyComparison/request'
+import { buildSimpleRequest } from './simple/request'
+import { buildDcaRequest } from './dca/request'
+import { buildConditionalRequest } from './conditional/request'
+import { buildMaCrossRequest } from './maCross/request'
+import { buildMaBandRequest } from './maBand/request'
+import { buildPortfolioRequest } from './portfolio/request'
+import { buildSymbolComparisonRequest } from './symbolComparison/request'
+import { buildStrategyComparisonRequest } from './strategyComparison/request'
+import { DEFAULTS as SIMPLE } from './simple/values'
+import { DEFAULTS as DCA } from './dca/values'
+import { DEFAULTS as CONDITIONAL } from './conditional/values'
+import { DEFAULTS as MA_CROSS } from './maCross/values'
+import { DEFAULTS as MA_BAND } from './maBand/values'
+import { DEFAULTS as PORTFOLIO } from './portfolio/values'
+import { DEFAULTS as SYMBOL_COMPARISON } from './symbolComparison/values'
+import { DEFAULTS as STRATEGY_COMPARISON } from './strategyComparison/values'
 
 // 화면 값 → 지금의 요청 만들기 → 기록 JSON → 되돌린 화면 값이 처음과 같은지
 const ctx = { today: '2026-12-08' }
@@ -27,9 +35,9 @@ const options: BacktestOptions = {
   manualCurrentFxRate: '1400',
 }
 
-const requestOf = <T>(built: { request: T } | { error: string }): string => {
-  if ('error' in built) throw new Error(built.error)
-  return JSON.stringify(built.request)
+const requestOf = (request: object | null): string => {
+  if (!request) throw new Error('맞지 않는 칸이 있는 설정')
+  return JSON.stringify(request)
 }
 
 const PERIOD = { start: START, end: END, agoCount: '1', agoUnit: 'YEAR', agoOn: false }
@@ -154,6 +162,22 @@ describe('settingsFromRequest', () => {
         { type: 'MA_CROSS', name: '이동평균 교차 2', params: { shortWindow: '5', longWindow: '30' } },
       ],
     })
+  })
+
+  it.each([
+    ['SIMPLE', SIMPLE],
+    ['DCA', DCA],
+    ['CONDITIONAL_PURCHASE', CONDITIONAL],
+    ['MA_CROSS', MA_CROSS],
+    ['MA_BAND', MA_BAND],
+    ['PORTFOLIO', PORTFOLIO],
+    ['SYMBOL_COMPARISON', SYMBOL_COMPARISON],
+    ['STRATEGY_COMPARISON', STRATEGY_COMPARISON],
+  ] as const)('%s: 되돌린 칸 이름은 모두 화면 기본값에 있는 칸이다', (historyMode, defaults) => {
+    const [restored] = Object.values(settingsFromRequest(historyMode, '{}')?.modes ?? {})
+
+    expect(Object.keys(restored as object)).not.toHaveLength(0)
+    expect(Object.keys(defaults)).toEqual(expect.arrayContaining(Object.keys(restored as object)))
   })
 
   it('JSON 이 아니면 null', () => {

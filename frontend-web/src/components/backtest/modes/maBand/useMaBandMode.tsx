@@ -1,4 +1,3 @@
-import { useState } from 'react';
 import { backtestApi } from '@services/api';
 import { MaBandStrategyForm } from '../../forms/MaBandStrategyForm';
 import { DcaConditionalResult } from '../../results/DcaConditionalResult';
@@ -6,70 +5,61 @@ import type { ModeController, SharedModeProps } from '../types';
 import { commonFields } from '../commonFields';
 import { sellRulesOf, strategyRun } from '../strategyRun';
 import { buildMaBandRequest } from './request';
-import { MA_BAND } from '../../shared/maBand';
+import { DEFAULTS, readSaved } from './values';
+import { useModeValues } from '../useModeValues';
+import { sellRulesFieldOf, signalRulesFieldOf } from '../ruleFields';
 import { amountIssue, bandIssues, countErrors } from '../../settings/checks';
 import { maBandAbout, maBandHow } from '../../settings/summary';
-import { pickValues } from '../../settings/snapshot';
 import { singleTaxSale } from '../../shared/taxSale';
-import { useSignalSymbol } from '../useSignalSymbol';
-import { useTrailingStop } from '../useTrailingStop';
-import { usePartialTakeProfit } from '../usePartialTakeProfit';
-import { useExecutionTiming } from '../useExecutionTiming';
 
 const LABEL = '원금';
-export const DEFAULTS = { amount: '1000000', window: MA_BAND.window, upper: MA_BAND.upper, lower: MA_BAND.lower };
 
 export const useMaBandMode = (shared: SharedModeProps): ModeController => {
   const { symbol, supportedSymbols, period, options } = shared;
-  const [investment, setInvestment] = useState(DEFAULTS.amount);
-  const [bandWindow, setBandWindow] = useState(DEFAULTS.window);
-  const [upper, setUpper] = useState(DEFAULTS.upper);
-  const [lower, setLower] = useState(DEFAULTS.lower);
+  const mode = useModeValues(DEFAULTS, readSaved);
+  const { values, on } = mode;
+  const { amount, window, upper, lower } = values;
   const { symbolField, periodField, symbolMessage, periodMessage } = commonFields(shared);
-  const signal = useSignalSymbol(symbol, supportedSymbols);
-  const trailing = useTrailingStop();
-  const partial = usePartialTakeProfit();
-  const execution = useExecutionTiming();
+  const rules = signalRulesFieldOf(mode, symbol, supportedSymbols);
+  const sellRules = sellRulesFieldOf(mode);
 
-  const amountMessage = amountIssue({ byShares: false, amount: investment, shares: '', label: LABEL });
-  const bandMessages = bandIssues(bandWindow, upper, lower);
+  const amountMessage = amountIssue({ byShares: false, amount, shares: '', label: LABEL });
+  const bandMessages = bandIssues(window, upper, lower);
 
   return {
     id: 'ma-band',
-    label: '이동평균 밴드',
-    description: maBandAbout(bandWindow, upper, lower),
+    description: maBandAbout(window, upper, lower),
     showsChartLink: true,
     form: (
       <MaBandStrategyForm
         symbol={symbolField}
         period={periodField}
-        amount={{ label: LABEL, amount: investment, onAmountChange: setInvestment, message: amountMessage }}
+        amount={{ label: LABEL, amount, onAmountChange: on('amount'), message: amountMessage }}
         band={{
-          window: bandWindow,
-          onWindowChange: setBandWindow,
+          window,
+          onWindowChange: on('window'),
           upper,
-          onUpperChange: setUpper,
+          onUpperChange: on('upper'),
           lower,
-          onLowerChange: setLower,
+          onLowerChange: on('lower'),
           messages: bandMessages,
         }}
-        signal={signal.field}
-        execution={execution.field}
-        trailing={trailing.field}
-        partial={partial.field}
+        signal={rules.signal}
+        execution={rules.execution}
+        trailing={sellRules.trailing}
+        partial={sellRules.partial}
       />
     ),
     summary: {
       subject: symbol,
       how: maBandHow({
-        amount: investment,
-        window: bandWindow,
+        amount,
+        window,
         upper,
         lower,
-        signal: signal.signalSymbol,
-        execution: execution.text,
-        trailing: trailing.text,
-        partial: partial.text,
+        signal: rules.signalSymbol,
+        execution: rules.executionText,
+        ...sellRules.texts,
       }),
     },
     errorCount: countErrors([
@@ -79,63 +69,40 @@ export const useMaBandMode = (shared: SharedModeProps): ModeController => {
       bandMessages.window,
       bandMessages.upper,
       bandMessages.lower,
-      signal.message,
-      ...trailing.messages,
-      ...partial.messages,
+      rules.message,
+      ...sellRules.messages,
     ]),
     reinvestLocked: true,
     reinvestNote: '밴드는 배당을 현금으로',
     taxSale: singleTaxSale(options),
     harvest: true,
-    saved: {
-      amount: investment,
-      window: bandWindow,
-      upper,
-      lower,
-      ...signal.saved,
-      ...execution.saved,
-      ...trailing.saved,
-      ...partial.saved,
-    },
-    load: (saved) => {
-      const next = pickValues(DEFAULTS, saved);
-      setInvestment(next.amount);
-      setBandWindow(next.window);
-      setUpper(next.upper);
-      setLower(next.lower);
-      signal.load(saved);
-      execution.load(saved);
-      trailing.load(saved);
-      partial.load(saved);
-    },
+    saved: values,
+    load: mode.load,
     prepare: (ctx) => {
-      const built = buildMaBandRequest(
+      const request = buildMaBandRequest(
         {
           startDate: period.start,
           endDate: period.end,
-          investment,
-          bandWindow,
+          ...values,
+          investment: amount,
+          bandWindow: window,
           upperPercent: upper,
           lowerPercent: lower,
-          signalSymbol: signal.signalSymbol,
-          executionTiming: execution.timing,
-          trailingStop: trailing.stop,
-          trailingSell: trailing.sell,
-          partialTakeProfits: partial.steps,
-          ...options,
+          signalSymbol: rules.signalSymbol,
+          ...options.values,
         },
         symbol,
         ctx,
       );
-      if ('error' in built) return built;
+      if (!request) return null;
       return strategyRun({
-        request: built.request,
+        request,
         call: backtestApi.runMaBandStrategy,
         mode: 'ma-band',
-        fxMode: options.fxMode,
+        fxMode: options.values.fxMode,
         failureMessage: '이동평균 밴드 전략 실행에 실패했습니다.',
-        band: { window: built.request.bandWindow, upperRate: built.request.upperRate, lowerRate: built.request.lowerRate },
-        sellRules: sellRulesOf(built.request),
+        band: { window: request.bandWindow, upperRate: request.upperRate, lowerRate: request.lowerRate },
+        sellRules: sellRulesOf(request),
       });
     },
     renderResult: (result, inputs) =>

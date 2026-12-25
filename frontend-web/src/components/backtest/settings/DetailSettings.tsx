@@ -60,6 +60,7 @@ export const DetailSettings = ({
   taxSale,
   harvest = false,
 }: DetailSettingsProps) => {
+  const { values, set } = options;
   const panelId = useId();
   const periodEndLabelId = useId();
   const taxLabelId = useId();
@@ -74,7 +75,7 @@ export const DetailSettings = ({
   const fx = useMessageLink(fxMessage);
   const hasError = [messages.fee, messages.slippage, messages.buyFx, messages.endFx].some(isError);
   const dividendNote = reinvestLocked ? (reinvestNote ?? LOCKED_NOTE) : reinvestNote;
-  const manual = options.fxMode === 'manual';
+  const manual = values.fxMode === 'manual';
 
   return (
     <div>
@@ -92,7 +93,7 @@ export const DetailSettings = ({
         {!open && (
           <span className="text-xs">
             {hasError && <span className="text-danger">고칠 칸 있음 · </span>}
-            {detailParts(options, reinvestLocked, taxSaleSummary(taxSale), harvest).map((part, index) => (
+            {detailParts(values, reinvestLocked, taxSaleSummary(taxSale), harvest).map((part, index) => (
               <Fragment key={part.text}>
                 {index > 0 && ' · '}
                 {part.changed ? <b className="font-semibold text-tx-1">{part.text}</b> : <span>{part.text}</span>}
@@ -109,8 +110,8 @@ export const DetailSettings = ({
               <RadioGroup
                 labelledBy={periodEndLabelId}
                 options={PERIOD_END_OPTIONS}
-                value={options.periodEnd}
-                onChange={options.setPeriodEnd}
+                value={values.periodEnd}
+                onChange={(value) => set('periodEnd', value)}
                 className="flex flex-wrap items-center gap-1.5"
                 optionClassName={PILL}
               />
@@ -120,33 +121,33 @@ export const DetailSettings = ({
               <div role="group" aria-labelledby={taxLabelId} className="flex flex-wrap items-center gap-1.5">
                 <button
                   type="button"
-                  aria-pressed={options.dividendTax}
-                  onClick={() => options.setDividendTax(!options.dividendTax)}
-                  className={PILL(options.dividendTax)}
+                  aria-pressed={values.dividendTax}
+                  onClick={() => set('dividendTax', !values.dividendTax)}
+                  className={PILL(values.dividendTax)}
                 >
-                  {options.dividendTax && <Check aria-hidden className="h-3.5 w-3.5" />}
+                  {values.dividendTax && <Check aria-hidden className="h-3.5 w-3.5" />}
                   배당세 15%
                 </button>
                 <button
                   type="button"
-                  aria-pressed={options.capitalGainsTax}
-                  onClick={() => options.setCapitalGainsTax(!options.capitalGainsTax)}
-                  className={PILL(options.capitalGainsTax)}
+                  aria-pressed={values.capitalGainsTax}
+                  onClick={() => set('capitalGainsTax', !values.capitalGainsTax)}
+                  className={PILL(values.capitalGainsTax)}
                 >
-                  {options.capitalGainsTax && <Check aria-hidden className="h-3.5 w-3.5" />}
+                  {values.capitalGainsTax && <Check aria-hidden className="h-3.5 w-3.5" />}
                   양도세 22%(연 250만원 공제)
                 </button>
               </div>
-              {options.capitalGainsTax && harvest && (
+              {values.capitalGainsTax && harvest && (
                 <>
                   <button
                     type="button"
-                    aria-pressed={options.yearEndHarvest}
+                    aria-pressed={values.yearEndHarvest}
                     aria-describedby={harvestNoteId}
-                    onClick={() => options.setYearEndHarvest(!options.yearEndHarvest)}
-                    className={`mt-1.5 ${PILL(options.yearEndHarvest)}`}
+                    onClick={() => set('yearEndHarvest', !values.yearEndHarvest)}
+                    className={`mt-1.5 ${PILL(values.yearEndHarvest)}`}
                   >
-                    {options.yearEndHarvest && <Check aria-hidden className="h-3.5 w-3.5" />}
+                    {values.yearEndHarvest && <Check aria-hidden className="h-3.5 w-3.5" />}
                     연말 정리
                   </button>
                   <p id={harvestNoteId} className="mt-0.5 text-xs text-tx-2">
@@ -156,7 +157,7 @@ export const DetailSettings = ({
               )}
             </SettingField>
 
-            {options.capitalGainsTax && taxSale && <TaxSaleField control={taxSale} />}
+            {values.capitalGainsTax && taxSale && <TaxSaleField control={taxSale} />}
 
             <SettingField label="배당" labelId={dividendLabelId}>
               <RadioGroup
@@ -170,8 +171,8 @@ export const DetailSettings = ({
                     describedBy: dividendNote ? dividendNoteId : undefined,
                   },
                 ]}
-                value={options.reinvestDividends && !reinvestLocked ? 'reinvest' : 'cash'}
-                onChange={(value) => options.setReinvestDividends(value === 'reinvest')}
+                value={values.reinvestDividends && !reinvestLocked ? 'reinvest' : 'cash'}
+                onChange={(value) => set('reinvestDividends', value === 'reinvest')}
                 className="flex flex-wrap items-center gap-1.5"
                 optionClassName={(checked) => `${PILL(checked)} aria-disabled:cursor-not-allowed aria-disabled:opacity-45`}
               />
@@ -191,8 +192,8 @@ export const DetailSettings = ({
                   aria-label="수수료(퍼센트)"
                   aria-invalid={fee.invalid || undefined}
                   aria-describedby={fee.describedBy}
-                  value={options.tradingFeeRate}
-                  onChange={(e) => options.setTradingFeeRate(oneDecimal(e.target.value))}
+                  value={values.tradingFeeRate}
+                  onChange={(e) => set('tradingFeeRate', oneDecimal(e.target.value))}
                 />
                 <span className={UNIT}>%</span>
               </div>
@@ -207,8 +208,8 @@ export const DetailSettings = ({
                   aria-label="슬리피지(퍼센트)"
                   aria-invalid={slippage.invalid || undefined}
                   aria-describedby={[slippage.describedBy, slippageNoteId].filter(Boolean).join(' ')}
-                  value={options.slippageRate}
-                  onChange={(e) => options.setSlippageRate(oneDecimal(e.target.value))}
+                  value={values.slippageRate}
+                  onChange={(e) => set('slippageRate', oneDecimal(e.target.value))}
                 />
                 <span className={UNIT}>%</span>
               </div>
@@ -221,8 +222,8 @@ export const DetailSettings = ({
               <RadioGroup
                 labelledBy={fxLabelId}
                 options={FX_OPTIONS}
-                value={options.fxMode}
-                onChange={options.setFxMode}
+                value={values.fxMode}
+                onChange={(value) => set('fxMode', value)}
                 className="flex flex-wrap items-center gap-1.5"
                 optionClassName={PILL}
               />
@@ -233,8 +234,8 @@ export const DetailSettings = ({
                     <span className={UNIT}>₩</span>
                     <NumberInput
                       variant="inline"
-                      value={options.manualPurchaseFxRate}
-                      onChange={options.setManualPurchaseFxRate}
+                      value={values.manualPurchaseFxRate}
+                      onChange={(value) => set('manualPurchaseFxRate', value)}
                       placeholder="1,350"
                       ariaLabel="매수 환율(원)"
                       showKoreanHint={false}
@@ -245,8 +246,8 @@ export const DetailSettings = ({
                     <span className={UNIT}>₩</span>
                     <NumberInput
                       variant="inline"
-                      value={options.manualCurrentFxRate}
-                      onChange={options.setManualCurrentFxRate}
+                      value={values.manualCurrentFxRate}
+                      onChange={(value) => set('manualCurrentFxRate', value)}
                       placeholder="1,380"
                       ariaLabel="끝 날짜 환율(원)"
                       showKoreanHint={false}

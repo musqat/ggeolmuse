@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { act, renderHook } from '@testing-library/react'
-import { dateBefore, fromLabel, parseAgo, periodIssue, presetStart, usePeriod } from './period'
+import { dateBefore, fromLabel, parseAgo, periodIssue, requestEnd, presetStart, usePeriod } from './period'
 
 // 기대값은 TZ=Asia/Seoul 전제 (vitest.config.ts 에서 고정)
 describe('기간 빠른 고르기 날짜', () => {
@@ -35,7 +35,7 @@ describe('기간 빠른 고르기 날짜', () => {
 })
 
 describe('기간 칸 오류', () => {
-  const base = { start: '2025-11-10', end: '2026-11-08', agoOn: true, agoCount: '1' }
+  const base = { start: '2025-11-10', end: '2026-11-08', today: '2026-11-08', agoOn: true, agoCount: '1' }
 
   it('빠른 고르기가 켜져 있고 숫자가 비거나 범위 밖이면 오류', () => {
     expect(periodIssue(base)).toBeNull()
@@ -49,6 +49,21 @@ describe('기간 칸 오류', () => {
       kind: 'error',
       text: '끝 날짜가 시작일과 같거나 앞',
     })
+  })
+
+  it('시작일이 비었거나 오늘 뒤면 오류', () => {
+    expect(periodIssue({ ...base, agoOn: false, start: '' })).toEqual({ kind: 'error', text: '시작일 비어 있음' })
+    expect(periodIssue({ ...base, agoOn: false, start: '2026-11-08', end: '2026-11-09' })).toEqual({
+      kind: 'error',
+      text: '시작일은 오늘보다 앞',
+    })
+  })
+
+  it('요청의 끝 날짜는 비면 오늘이고, 기간이 맞지 않으면 없다', () => {
+    expect(requestEnd('2025-11-10', '', '2026-11-08')).toBe('2026-11-08')
+    expect(requestEnd('2025-11-10', '2026-01-02', '2026-11-08')).toBe('2026-01-02')
+    expect(requestEnd('2026-01-02', '2026-01-02', '2026-11-08')).toBeNull()
+    expect(requestEnd('', '', '2026-11-08')).toBeNull()
   })
 })
 

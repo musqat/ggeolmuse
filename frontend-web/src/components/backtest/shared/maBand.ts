@@ -10,8 +10,6 @@ export interface BandSetting {
   lowerRate: number;
 }
 
-export const BAND_ERROR = '밴드 기간은 2 ~ 250 사이 정수로, 위 · 아래 비율은 0 이상 100 미만으로 입력해주세요.';
-
 // 0 이상이고 요청 비율로 바꿔 1 미만인 퍼센트(아니면 undefined)
 export const parseBandPercent = (text: string) => {
   const value = Number(text.trim());

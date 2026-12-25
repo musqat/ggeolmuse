@@ -1,5 +1,5 @@
 import type { BacktestHistoryMode, HoldingResponse, PortfolioBacktestRequest } from '../services/api';
-import { settingsFromRequest } from '../components/backtest/history/requestSettings';
+import { settingsFromRequest } from '../components/backtest/modes/settingsFromRequest';
 import { toLocalDateString, parseLocalDate, subtractMonths } from './dateUtils';
 
 // 포트폴리오 백테스트 줄 상한

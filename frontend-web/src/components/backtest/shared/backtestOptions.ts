@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import type { PeriodEnd, TaxSale } from '@services/api';
 import { oneOf, pickValues } from '../settings/snapshot';
+import { num, percent, text } from './requestFields';
 
 // 모든 모드가 같이 쓰는 세부 설정: 기간 끝 · 배당 재투자 · 수수료 · 슬리피지 · 배당세 · 양도세(낼 현금이 모자랄 때 · 연말 정리 포함) · 환율
 export interface BacktestOptions {
@@ -38,89 +39,29 @@ const FX_MODES = ['auto', 'manual'] as const;
 const PERIOD_ENDS: readonly PeriodEnd[] = ['HOLD', 'SELL_AT_END'];
 export const TAX_SALES: readonly TaxSale[] = ['NONE', 'SELL'];
 
-export interface BacktestOptionsState extends BacktestOptions {
-  setPeriodEnd: (periodEnd: PeriodEnd) => void;
-  setReinvestDividends: (reinvest: boolean) => void;
-  setTradingFeeRate: (rate: string) => void;
-  setSlippageRate: (rate: string) => void;
-  setDividendTax: (tax: boolean) => void;
-  setCapitalGainsTax: (tax: boolean) => void;
-  setTaxSale: (taxSale: TaxSale) => void;
-  setYearEndHarvest: (harvest: boolean) => void;
-  setFxMode: (mode: 'auto' | 'manual') => void;
-  setManualPurchaseFxRate: (rate: string) => void;
-  setManualCurrentFxRate: (rate: string) => void;
+export interface BacktestOptionsState {
+  values: BacktestOptions;
+  set: <K extends keyof BacktestOptions>(key: K, value: BacktestOptions[K]) => void;
   // 저장한 값(없거나 모양이 다른 칸은 기본값)
   load: (saved: unknown) => void;
 }
 
-// 상태에서 값만
-export const optionValues = (options: BacktestOptions): BacktestOptions => ({
-  periodEnd: options.periodEnd,
-  reinvestDividends: options.reinvestDividends,
-  tradingFeeRate: options.tradingFeeRate,
-  slippageRate: options.slippageRate,
-  dividendTax: options.dividendTax,
-  capitalGainsTax: options.capitalGainsTax,
-  taxSale: options.taxSale,
-  yearEndHarvest: options.yearEndHarvest,
-  fxMode: options.fxMode,
-  manualPurchaseFxRate: options.manualPurchaseFxRate,
-  manualCurrentFxRate: options.manualCurrentFxRate,
-});
+const savedOptions = (saved: unknown): BacktestOptions => {
+  const next = pickValues(DEFAULT_OPTIONS, saved);
+  return {
+    ...next,
+    periodEnd: oneOf(next.periodEnd, PERIOD_ENDS, DEFAULT_OPTIONS.periodEnd),
+    taxSale: oneOf(next.taxSale, TAX_SALES, DEFAULT_OPTIONS.taxSale),
+    fxMode: oneOf(next.fxMode, FX_MODES, DEFAULT_OPTIONS.fxMode),
+  };
+};
 
 export const useBacktestOptions = (): BacktestOptionsState => {
-  const [periodEnd, setPeriodEnd] = useState<PeriodEnd>(DEFAULT_OPTIONS.periodEnd);
-  const [reinvestDividends, setReinvestDividends] = useState(DEFAULT_OPTIONS.reinvestDividends);
-  const [tradingFeeRate, setTradingFeeRate] = useState(DEFAULT_OPTIONS.tradingFeeRate);
-  const [slippageRate, setSlippageRate] = useState(DEFAULT_OPTIONS.slippageRate);
-  const [dividendTax, setDividendTax] = useState(DEFAULT_OPTIONS.dividendTax);
-  const [capitalGainsTax, setCapitalGainsTax] = useState(DEFAULT_OPTIONS.capitalGainsTax);
-  const [taxSale, setTaxSale] = useState<TaxSale>(DEFAULT_OPTIONS.taxSale);
-  const [yearEndHarvest, setYearEndHarvest] = useState(DEFAULT_OPTIONS.yearEndHarvest);
-  const [fxMode, setFxMode] = useState<'auto' | 'manual'>(DEFAULT_OPTIONS.fxMode);
-  const [manualPurchaseFxRate, setManualPurchaseFxRate] = useState(DEFAULT_OPTIONS.manualPurchaseFxRate);
-  const [manualCurrentFxRate, setManualCurrentFxRate] = useState(DEFAULT_OPTIONS.manualCurrentFxRate);
-
-  const load = (saved: unknown) => {
-    const next = pickValues(DEFAULT_OPTIONS, saved);
-    setPeriodEnd(oneOf(next.periodEnd, PERIOD_ENDS, DEFAULT_OPTIONS.periodEnd));
-    setReinvestDividends(next.reinvestDividends);
-    setTradingFeeRate(next.tradingFeeRate);
-    setSlippageRate(next.slippageRate);
-    setDividendTax(next.dividendTax);
-    setCapitalGainsTax(next.capitalGainsTax);
-    setTaxSale(oneOf(next.taxSale, TAX_SALES, DEFAULT_OPTIONS.taxSale));
-    setYearEndHarvest(next.yearEndHarvest);
-    setFxMode(oneOf(next.fxMode, FX_MODES, DEFAULT_OPTIONS.fxMode));
-    setManualPurchaseFxRate(next.manualPurchaseFxRate);
-    setManualCurrentFxRate(next.manualCurrentFxRate);
-  };
-
+  const [values, setValues] = useState(DEFAULT_OPTIONS);
   return {
-    periodEnd,
-    setPeriodEnd,
-    reinvestDividends,
-    setReinvestDividends,
-    tradingFeeRate,
-    setTradingFeeRate,
-    slippageRate,
-    setSlippageRate,
-    dividendTax,
-    setDividendTax,
-    capitalGainsTax,
-    setCapitalGainsTax,
-    taxSale,
-    setTaxSale,
-    yearEndHarvest,
-    setYearEndHarvest,
-    fxMode,
-    setFxMode,
-    manualPurchaseFxRate,
-    setManualPurchaseFxRate,
-    manualCurrentFxRate,
-    setManualCurrentFxRate,
-    load,
+    values,
+    set: (key, value) => setValues((prev) => ({ ...prev, [key]: value })),
+    load: (saved) => setValues(savedOptions(saved)),
   };
 };
 
@@ -144,6 +85,25 @@ export const toOptionFields = (options: Omit<BacktestOptions, 'taxSale' | 'yearE
     periodEnd: options.periodEnd,
     ...(purchaseFxRate !== undefined && { purchaseFxRate }),
     ...(currentFxRate !== undefined && { currentFxRate }),
+  };
+};
+
+// 기록의 요청 칸을 옵션으로(없는 수수료 · 슬리피지는 0, 환율이 하나라도 있으면 직접 입력)
+export const fromOptionFields = (request: Record<string, unknown>): BacktestOptions => {
+  const purchase = num(request.purchaseFxRate);
+  const current = num(request.currentFxRate);
+  return {
+    periodEnd: oneOf(request.periodEnd, PERIOD_ENDS, 'HOLD'),
+    reinvestDividends: request.reinvestDividends === true,
+    tradingFeeRate: percent(request.tradingFeeRate) || '0',
+    slippageRate: percent(request.slippageRate) || '0',
+    dividendTax: num(request.dividendTaxRate) !== 0,
+    capitalGainsTax: request.capitalGainsTax !== false,
+    taxSale: oneOf(request.taxSale, TAX_SALES, 'NONE'),
+    yearEndHarvest: request.yearEndHarvest === true,
+    fxMode: purchase !== undefined || current !== undefined ? 'manual' : 'auto',
+    manualPurchaseFxRate: text(purchase),
+    manualCurrentFxRate: text(current),
   };
 };
 

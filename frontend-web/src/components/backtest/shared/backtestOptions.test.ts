@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { act, renderHook } from '@testing-library/react'
-import { DEFAULT_OPTIONS, optionValues, taxSaleFields, toOptionFields, useBacktestOptions, yearEndFields } from './backtestOptions'
+import { DEFAULT_OPTIONS, fromOptionFields, taxSaleFields, toOptionFields, useBacktestOptions, yearEndFields, type BacktestOptions } from './backtestOptions'
 
 describe('세부 설정 값', () => {
   it('기본값은 끝까지 보유 · 배당세 15% · 양도세 22%(현금이 생길 때 냄 · 연말 정리 끔) · 배당 현금 · 수수료 0.25% · 슬리피지 0.1% · 환율 자동이고 직접 입력 환율은 비움', () => {
@@ -65,16 +65,44 @@ describe('세부 설정 값', () => {
     expect(toOptionFields(harvesting)).not.toHaveProperty('yearEndHarvest')
   })
 
-  it('값만 뽑고, 저장한 값을 넣으면 없거나 모양이 다른 칸은 기본값으로 둔다', () => {
+  it('요청 칸으로 바꾼 값을 되돌리면 처음 값과 같다', () => {
+    const changed: BacktestOptions = {
+      periodEnd: 'SELL_AT_END',
+      reinvestDividends: true,
+      tradingFeeRate: '0.3',
+      slippageRate: '0.2',
+      dividendTax: false,
+      capitalGainsTax: true,
+      taxSale: 'SELL',
+      yearEndHarvest: true,
+      fxMode: 'manual',
+      manualPurchaseFxRate: '1300',
+      manualCurrentFxRate: '1400',
+    }
+    for (const options of [DEFAULT_OPTIONS, changed]) {
+      expect(fromOptionFields({ ...toOptionFields(options), ...taxSaleFields(options), ...yearEndFields(options) })).toEqual(options)
+    }
+  })
+
+  it('한 칸만 바꾸면 나머지 칸은 그대로다', () => {
+    const { result } = renderHook(() => useBacktestOptions())
+
+    act(() => result.current.set('slippageRate', '0.5'))
+    act(() => result.current.set('fxMode', 'manual'))
+
+    expect(result.current.values).toEqual({ ...DEFAULT_OPTIONS, slippageRate: '0.5', fxMode: 'manual' })
+  })
+
+  it('저장한 값을 넣으면 없거나 모양이 다른 칸은 기본값으로 둔다', () => {
     const { result } = renderHook(() => useBacktestOptions())
 
     act(() => result.current.load({ tradingFeeRate: '0.3', slippageRate: '0.2', dividendTax: false, fxMode: 'manual', reinvestDividends: 'yes' }))
-    expect(optionValues(result.current)).toEqual({ ...DEFAULT_OPTIONS, tradingFeeRate: '0.3', slippageRate: '0.2', dividendTax: false, fxMode: 'manual' })
+    expect(result.current.values).toEqual({ ...DEFAULT_OPTIONS, tradingFeeRate: '0.3', slippageRate: '0.2', dividendTax: false, fxMode: 'manual' })
     act(() => result.current.load({ fxMode: 'other', periodEnd: 'SELL', capitalGainsTax: 'no' }))
-    expect(result.current).toMatchObject({ fxMode: 'auto', periodEnd: 'HOLD', capitalGainsTax: true })
+    expect(result.current.values).toMatchObject({ fxMode: 'auto', periodEnd: 'HOLD', capitalGainsTax: true })
     act(() => result.current.load({ periodEnd: 'SELL_AT_END', capitalGainsTax: false, taxSale: 'SELL' }))
-    expect(optionValues(result.current)).toEqual({ ...DEFAULT_OPTIONS, periodEnd: 'SELL_AT_END', capitalGainsTax: false, taxSale: 'SELL' })
+    expect(result.current.values).toEqual({ ...DEFAULT_OPTIONS, periodEnd: 'SELL_AT_END', capitalGainsTax: false, taxSale: 'SELL' })
     act(() => result.current.load({ taxSale: 'LOSS_FIRST' }))
-    expect(result.current.taxSale).toBe('NONE')
+    expect(result.current.values.taxSale).toBe('NONE')
   })
 })

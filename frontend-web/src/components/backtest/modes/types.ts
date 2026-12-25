@@ -10,12 +10,9 @@ export type RunMode = BacktestMode;
 
 // 실행 순간에 정하는 값
 export interface RunContext {
-  // 빈 종료일 · 매도일을 채우고 단순 매수일이 과거인지 본다 (YYYY-MM-DD, 로컬 날짜)
+  // 빈 끝 날짜를 채우고 시작일이 과거인지 본다 (YYYY-MM-DD, 로컬 날짜)
   today: string;
 }
-
-// 검사를 통과한 요청 또는 alert 문구
-export type BuildResult<T> = { request: T } | { error: string };
 
 // 설정을 가져온 곳(기록의 출처 칸)
 export type RunSource = 'recommend';
@@ -35,8 +32,6 @@ export interface PreparedRun {
   fxMode: 'auto' | 'manual';
   failureMessage: string;
 }
-
-export type Prepared = PreparedRun | { error: string };
 
 // 실행할 때의 종목 · 시작일 · 종료일(비우면 오늘)
 export interface RunInputs {
@@ -60,8 +55,6 @@ export interface SharedModeProps {
 
 export interface ModeController {
   id: RunMode;
-  // 모드 고르기 이름
-  label: string;
   // 모드 칩 아래 한 줄 설명
   description: string;
   // 상세 차트 보기 링크
@@ -84,7 +77,8 @@ export interface ModeController {
   load: (saved: unknown) => void;
   // 이 모드로 바꿀 때
   onEnter?: () => void;
-  prepare: (ctx: RunContext) => Prepared;
+  // 맞지 않는 칸이 있으면 null
+  prepare: (ctx: RunContext) => PreparedRun | null;
   // 다른 모드 결과면 null(종목 · 기간은 실행할 때 값)
   renderResult: (result: BacktestResult, inputs: RunInputs) => ReactNode;
 }
