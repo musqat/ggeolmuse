@@ -540,7 +540,7 @@ jobs:
           }
           rules infra/k8s/charts/ggeolmuse -f infra/k8s/charts/ggeolmuse/values-prod.yaml
 
-      # 클러스터 Application 묶음 렌더 · 네임스페이스 메타데이터는 네임스페이스마다 한 앱 · ArgoCD 자신 · 모니터링 셋의 자동 동기화(지우기 없음)
+      # 클러스터 Application 묶음 렌더 · 네임스페이스 메타데이터는 네임스페이스마다 한 앱 · ArgoCD 자신 · 모니터링 넷의 자동 동기화(지우기 없음)
       - name: ArgoCD Application 묶음 렌더 · 검사
         run: |
           helm lint infra/k8s/argocd/apps
@@ -550,7 +550,7 @@ jobs:
             echo "::error::managedNamespaceMetadata 를 둔 Application 이 둘 이상인 네임스페이스: $dup"
             exit 1
           fi
-          for app in argocd prometheus loki tempo; do
+          for app in argocd prometheus loki alloy tempo; do
             body=$(awk -v name="  name: $app" '/^---/{p=0} $0 == name {p=1} p' argocd-apps.yaml)
             wants=('automated:' 'prune: false')
             if [ "$app" = argocd ] || [ "$app" = prometheus ]; then
@@ -615,6 +615,21 @@ jobs:
           for key in ALERTMANAGER_HEARTBEAT_URL ALERTMANAGER_CRITICAL_URL; do
             grep -q "key: $key\$" rendered-amc.yaml || { echo "::error::Alertmanager 웹훅 $key 없음"; exit 1; }
           done
+
+      # 묶음에 적힌 판의 Loki · Alloy 를 렌더해 설정 · 로그 규칙을 그 이미지로 검사하고 규칙마다 대응 문서가 있는지(tools/cmd/log-stack-check)
+      - name: 로그 수집 · 로그 규칙 검사
+        run: |
+          for app in loki alloy; do
+            read -r repo chart version < <(awk -v r="    $app:" '
+              $0 == r { on = 1; next }
+              on && $1 == "repoURL:" { repo = $2 }
+              on && $1 == "chart:" { chart = $2 }
+              on && $1 == "version:" { print repo, chart, $2; exit }' infra/k8s/argocd/apps/values.yaml)
+            helm template "$app" "$chart" --repo "$repo" --version "$version" -n monitoring \
+              -f "infra/k8s/monitoring/$app-values.yaml" > "$app-render.yaml"
+          done
+          cd tools
+          go run ./cmd/log-stack-check ../loki-render.yaml ../alloy-render.yaml ../infra/k8s/monitoring/RUNBOOK.md
 
       # 아침 기동 확인 스크립트를 가짜 curl 로(Prometheus 연결 실패 뒤 대기 · 연결 안 됨 · 지표 없음 문구)
       - name: 아침 기동 확인 스크립트 테스트

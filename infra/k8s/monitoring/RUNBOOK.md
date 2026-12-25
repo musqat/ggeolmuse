@@ -90,6 +90,23 @@ chat-service 의 OpenAI 호출이 10분 동안 절반 넘게 실패하고 5분 �
 OpenAI 가 계정 한도 소진(`insufficient_quota`)으로 호출을 거절했다. 이 상태가 풀릴 때까지 AI 대화 · 추천이 모두 503 이다.
 OpenAI 대시보드의 월 예산 · 결제 수단을 확인하고, 예산을 올리지 않을 거면 공지로 알린다.
 
+## 로그
+
+규칙은 [`loki-values.yaml`](loki-values.yaml) 에 있고 Loki 가 직접 본다. 앱 지표가 멀쩡해도 로그에만 남는 실패를 잡는다.
+
+### ServiceErrorLogs
+
+서비스 하나가 10분 동안 ERROR 로그를 50줄 넘게 남기고 10분 이어진다. Grafana Explore 에서
+`{namespace="default", app="<서비스>"} |~ "\"level\": ?\"ERROR\""` 로 줄을 보고, `logger` · `message` 로 묶어 많은 것부터
+본다. 줄의 `trace_id` 로 그 요청의 트레이스를 연다. Kafka · DB · Redis 연결 오류가 여러 서비스에서 같이 늘었으면 그쪽
+파드부터 본다. 늘 나는 줄이면 로그 수준을 낮춘다.
+
+### BrowserErrorLogs
+
+화면 오류 신고가 10분 동안 30건을 넘고 10분 이어진다. 한 사람이 같은 오류를 되풀이해도 늘어난다.
+`{namespace="default", app="frontend-web"} |= "client_error"` 로 오류 문구와 브라우저를 보고, 방금 나간 화면이면 이전
+이미지로 되돌린다.
+
 ## SLO
 
 게이트웨이 경로 지표(`spring_cloud_gateway_requests_seconds`)로 가용성 99.5%(5xx 아닌 응답)와 요청의 95% 1초 안

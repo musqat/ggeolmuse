@@ -69,5 +69,5 @@ AWS RDS PostgreSQL(Single-AZ) · Secrets Manager · S3(월간 덤프)
 |---|---|---|
 | `ggeolmuse-apps` | `k8s/argocd/root.yaml` | 자동(목록) |
 | `ggeolmuse` | 앱 차트 `k8s/charts/ggeolmuse` | 자동 |
-| `prometheus` · `loki` · `tempo` | 고정 차트 버전 + `k8s/monitoring/` 값 | 자동 |
+| `prometheus` · `loki` · `alloy` · `tempo` | 고정 차트 버전 + `k8s/monitoring/` 값 | 자동 |
 | `argocd` | ArgoCD 자신 | 자동 |
