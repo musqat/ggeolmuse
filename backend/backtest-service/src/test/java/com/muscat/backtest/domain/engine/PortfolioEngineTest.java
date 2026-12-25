@@ -703,8 +703,8 @@ class PortfolioEngineTest {
   class Dividends {
 
     @Test
-    @DisplayName("재투자하면 배당락일 전날까지 든 주식의 배당으로 같은 종목을 배당락일 종가에 산다")
-    void reinvestsAtExDateClose() {
+    @DisplayName("재투자하면 배당락일 전날까지 든 주식의 배당으로 같은 종목을 지급일 종가에 산다")
+    void reinvestsAtPayDateClose() {
       prices("AAA", candle("AAA", day(0), "10"), candle("AAA", day(1), "11"), candle("AAA", day(2), "12.5"),
         candle("AAA", day(3), "12.5"));
       // 산 날 배당락은 받지 않고, 금액 없는 배당은 건너뜀
@@ -720,6 +720,26 @@ class PortfolioEngineTest {
       assertThat(plain(result.cashUsd())).isEqualTo("0");
       // 104주 × 12.5
       assertThat(plain(result.totalAssetKrw())).isEqualTo("1690000");
+    }
+
+    @Test
+    @DisplayName("지급일이 있으면 배당락일 전에 산 주식의 배당으로 지급일 종가에 재투자하고 그 사이 판 줄은 현금으로 둔다")
+    void reinvestsOnPayDate() {
+      prices("AAA", candle("AAA", day(0), "10"), candle("AAA", day(1), "11"), candle("AAA", day(2), "12.5"),
+        candle("AAA", day(3), "12.5"));
+      dividends("AAA", new DividendDto("AAA", day(1), day(2), null, new BigDecimal("0.5"), "USD", "test"));
+
+      PortfolioEngine.Result held = engine.run(request(day(3), asset("AAA", "1300000")).reinvestDividends(true).build());
+      // 배당락일 고가 11 이 10% 익절 기준가에 닿음
+      PortfolioEngine.Result sold = engine.run(request(day(3), selling("AAA", "1300000", "0.1", null))
+        .reinvestDividends(true).build());
+
+      assertThat(trades(held).getLast()).isEqualTo(
+        tuple("AAA", TradeReason.DIVIDEND_REINVESTMENT, day(2), "배당 재투자", "12.5", "4", "0"));
+      assertThat(held.dividends()).extracting(d -> d.exDate()).containsExactly(day(1));
+      assertThat(sold.transactions()).extracting(StrategyTransaction::getReason)
+        .containsExactly(TradeReason.BUY, TradeReason.TAKE_PROFIT);
+      assertThat(plain(sold.cashUsd())).isEqualTo("1150");
     }
 
     @Test
@@ -745,8 +765,8 @@ class PortfolioEngineTest {
     }
 
     @Test
-    @DisplayName("재투자를 켜도 배당을 준 종목 일봉이 없는 날 받은 배당은 현금으로 둔다")
-    void keepsCashWithoutCandle() {
+    @DisplayName("배당락일에 배당을 준 종목 일봉이 없으면 그 종목의 다음 거래일 종가에 재투자한다")
+    void reinvestsAtOwnNextTradingDay() {
       prices("AAA", candle("AAA", day(0), "10"), candle("AAA", day(2), "10"));
       prices("BBB", candle("BBB", day(0), "20"), candle("BBB", day(1), "20"), candle("BBB", day(2), "20"));
       dividends("AAA", dividend("AAA", day(1), "1"));
@@ -755,9 +775,10 @@ class PortfolioEngineTest {
         .reinvestDividends(true).build());
 
       assertThat(result.transactions()).extracting(StrategyTransaction::getReason)
-        .containsExactly(TradeReason.BUY, TradeReason.BUY);
-      assertThat(plain(result.cashUsd())).isEqualTo("100");
-      assertThat(plain(result.cashKrw())).isEqualTo("130000");
+        .containsExactly(TradeReason.BUY, TradeReason.BUY, TradeReason.DIVIDEND_REINVESTMENT);
+      assertThat(result.transactions().getLast().tradedOn()).isEqualTo(day(2));
+      assertThat(plain(result.transactions().getLast().getShares())).isEqualTo("10");
+      assertThat(plain(result.cashUsd())).isEqualTo("0");
       assertThat(plain(result.totalAssetKrw())).isEqualTo("2730000");
     }
 
@@ -1073,7 +1094,7 @@ class PortfolioEngineTest {
     }
 
     @Test
-    @DisplayName("리밸런싱 매도 · 기간 끝 매도 날이 기본 환율 날이면 양도세를 켰을 때만 그 매도를 기본 환율 날로 남긴다")
+    @DisplayName("리밸런싱 매도 날이 기본 환율 날이면 양도세를 켰을 때만 그 매도를 기본 환율 날로 남기고, 기간 끝 매도는 평가일 환율로 바꿔 남기지 않는다")
     void saleDefaultFxOnlyWithTax() {
       LocalDate april3 = LocalDate.of(2024, 4, 3);
       prices("AAA", candle("AAA", START, "10"), candle("AAA", APR1, "20"), candle("AAA", APR2, "20"));
@@ -1095,9 +1116,10 @@ class PortfolioEngineTest {
       assertThat(off.defaultFxDates()).containsExactly(APR1);
       assertThat(on.transactions()).extracting(tx -> tuple(tx.getReason(), tx.getDefaultFxDate())).containsExactly(
         tuple(TradeReason.BUY, null), tuple(TradeReason.BUY, null), tuple(TradeReason.REBALANCE_SELL, APR1),
-        tuple(TradeReason.REBALANCE_BUY, APR1), tuple(TradeReason.PERIOD_END_SALE, APR2),
-        tuple(TradeReason.PERIOD_END_SALE, APR2));
-      assertThat(on.defaultFxDates()).containsExactly(APR1, APR2);
+        tuple(TradeReason.REBALANCE_BUY, APR1), tuple(TradeReason.PERIOD_END_SALE, null),
+        tuple(TradeReason.PERIOD_END_SALE, null));
+      assertThat(on.transactions().getLast().getFxRate()).isEqualByComparingTo("1500");
+      assertThat(on.defaultFxDates()).containsExactly(APR1);
     }
 
     @Test

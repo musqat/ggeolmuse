@@ -12,10 +12,10 @@ import com.muscat.backtest.domain.dto.request.DcaStrategyRequest;
 import com.muscat.backtest.domain.dto.request.StrategyRequest;
 import com.muscat.backtest.domain.dto.response.StrategyResponse;
 import com.muscat.backtest.domain.engine.CapitalGainsTaxPayer;
+import com.muscat.backtest.domain.engine.TradeLedger;
 import com.muscat.backtest.domain.mapper.ResponseMapper;
 import com.muscat.backtest.domain.model.RunOptions;
 import com.muscat.backtest.domain.model.SkippedRound;
-import com.muscat.backtest.domain.model.StrategyTransaction;
 import com.muscat.backtest.domain.port.MarketDataPort;
 import com.muscat.backtest.domain.service.support.BacktestDataLookups;
 import com.muscat.backtest.domain.validation.BacktestRequestValidator;
@@ -106,7 +106,6 @@ public class DCAStrategy implements InvestmentStrategy, StrategyRule<DcaStrategy
     LocalDate actualEndDate = options.valuationDate();
     log.info("DCA 전략 실행 시작: {} - {} 회당 {}", request.getSymbol(), frequency, request.perPurchase());
 
-    List<StrategyTransaction> transactions = new ArrayList<>();
     Integer sharesPerPurchase = request.getSharesPerPurchase();
 
     // 넣은 돈 · 예산 부족으로 사지 못한 회차 수 · 처음 못 산 계획일(최대 횟수 없음)
@@ -138,6 +137,9 @@ public class DCAStrategy implements InvestmentStrategy, StrategyRule<DcaStrategy
     }
 
     List<SkippedRound> skippedRounds = new ArrayList<>();
+    TradeLedger ledger = new TradeLedger(options, fxRateMap);
+    TradeLedger.Holding holding = new TradeLedger.Holding();
+    String trigger = sharesPerPurchase != null ? frequency.trigger(sharesPerPurchase, interval) : frequency.trigger();
 
     //  메모리에서 데이터 조회 (API 호출 없음)
     for (DcaSchedule.Round round : rounds) {
@@ -154,9 +156,7 @@ public class DCAStrategy implements InvestmentStrategy, StrategyRule<DcaStrategy
         continue;
       }
 
-      // 환율 조회 (메모리에서, 실제로 사는 날)
-      BigDecimal purchaseFxRate = options.purchaseFxRate() != null
-        ? options.purchaseFxRate() : Objects.requireNonNull(fxRateMap.get(priceData.date()));
+      BigDecimal purchaseFxRate = ledger.fxOn(priceData.date());
 
       try {
         // 회당 금액이면 수수료를 차감하고 남은 달러로, 주식 수면 매수 체결가 × 주식 수 + 수수료를 원화로
@@ -169,14 +169,7 @@ public class DCAStrategy implements InvestmentStrategy, StrategyRule<DcaStrategy
           continue;
         }
 
-        // 거래 기록 생성
-        StrategyTransaction transaction = StrategyTransaction.buy(new StrategyTransaction.Order(null, null,
-            currentDate, priceData.date(), purchase.price(), purchaseFxRate,
-            fxRateMap.isDefault(priceData.date()) ? priceData.date() : null,
-            sharesPerPurchase != null ? frequency.trigger(sharesPerPurchase, interval) : frequency.trigger()),
-          purchase.shares(), purchase.feeUsd(), purchase.amountKrw(), null);
-
-        transactions.add(transaction);
+        ledger.buyRound(holding, currentDate, priceData.date(), purchase, trigger, null);
         budget.bought(purchase.amountKrw());
 
         log.debug("DCA 투자 실행: {} - {}원 투자, {}주 매수 (총 {}원)",
@@ -188,7 +181,7 @@ public class DCAStrategy implements InvestmentStrategy, StrategyRule<DcaStrategy
     }
 
     log.info("적립식 못 산 회차 {}, 예산 부족 {}회", skippedRounds.size(), budget.shortRounds());
-    return new StrategyPurchases(transactions, skippedRounds, priceMap, fxRateMap, budget.span(), null);
+    return new StrategyPurchases(new ArrayList<>(ledger.transactions()), skippedRounds, priceMap, fxRateMap, budget.span(), null);
   }
 
 }

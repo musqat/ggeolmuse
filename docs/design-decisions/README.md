@@ -18,5 +18,5 @@
 | [0011](0011-kubeadm-not-eks.md) | 컨트롤 플레인을 EKS 대신 kubeadm 으로 직접 둔다 | 2026-11-30 | 채택 |
 | [0012](0012-spot-workers.md) | 워커 둘을 종류가 다른 스팟으로 둔다 | 2026-11-30 | 채택 |
 | [0013](0013-cloudflare-tunnel.md) | 들어오는 길을 로드 밸런서 없이 Cloudflare Tunnel 로 둔다 | 2026-11-30 | 채택 |
-| [0014](0014-capital-gains-simplified.md) | 백테스트 양도세는 체결일 환율과 이동평균 원가로 센다 | 2026-12-04 | 채택 |
+| [0014](0014-capital-gains-simplified.md) | 백테스트 양도세는 산 날 · 결제일 환율과 이동평균 원가로 센다 | 2026-12-04 | 채택 |
 | [0015](0015-kafka-single-kraft.md) | Kafka 는 브로커와 컨트롤러를 한 대가 맡는다 | 2026-12-22 | 채택 |

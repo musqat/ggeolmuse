@@ -1,6 +1,5 @@
 package com.muscat.backtest.domain.engine;
 
-import com.muscat.backtest.common.constants.BacktestConstants;
 import com.muscat.backtest.common.util.PriceLookup;
 import com.muscat.backtest.domain.calculation.BacktestCalculations;
 import com.muscat.backtest.domain.calculation.TradeCosts;
@@ -10,21 +9,20 @@ import com.muscat.commonlib.dto.OHLCPriceDto;
 import com.muscat.commonlib.util.Amounts;
 import com.muscat.commonlib.util.Decimals;
 import java.math.BigDecimal;
-import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.List;
-import java.util.Map;
+import java.util.NavigableMap;
+import java.util.TreeMap;
 import java.util.function.Function;
 
 // 기간의 거래일마다 당일에 샀다면 평가일까지의 총 수익률(단순 매수 시뮬레이션과 같은 수수료 · 슬리피지 · 배당 · 환율 계산)
 public final class PurchaseDayReturns {
 
-  /** 매수 조건과 평가일 값(주식 수가 있으면 투자 금액 대신, 재투자 가격은 배당락일마다 미리 찾아 둔 값) */
+  /** 매수 조건과 평가일 값(주식 수가 있으면 투자 금액 대신, 재투자 날 · 가격은 배당마다 미리 정해 둔 값) */
   public record Inputs(BigDecimal investmentKrw, Integer shares, TradeCosts costs, boolean reinvest,
                        BigDecimal taxRate,
-                       DividendHistoryDto dividendHistory, Map<LocalDate, BigDecimal> exDatePrices,
+                       DividendHistoryDto dividendHistory, List<DividendReinvestor.Plan> reinvestments,
                        BigDecimal valuationPriceUsd, BigDecimal currentFxRate, LocalDate valuationDate) {}
 
   private PurchaseDayReturns() {}
@@ -54,16 +52,7 @@ public final class PurchaseDayReturns {
 
     BigDecimal cashDividendUsd = BigDecimal.ZERO;
     if (in.reinvest()) {
-      for (DividendHistoryDto.DividendPayment dividend : received(date, in)) {
-        BigDecimal amount = dividend.getAmount().multiply(shares)
-          .setScale(BacktestConstants.Money.SCALE, BacktestConstants.Money.ROUNDING_MODE);
-        BigDecimal exPrice = in.exDatePrices().get(dividend.getExDate());
-        if (!Decimals.isPositive(amount) || exPrice == null) {
-          continue;
-        }
-        shares = shares.add(BacktestCalculations.afterDividendTax(amount, in.taxRate(), true)
-          .divide(exPrice, 8, RoundingMode.HALF_UP));
-      }
+      shares = shares.add(reinvestedShares(date, shares, in));
     } else {
       BigDecimal total = BacktestCalculations.calculateTotalDividends(
         in.dividendHistory(), shares, date, in.valuationDate());
@@ -83,15 +72,16 @@ public final class PurchaseDayReturns {
       Amounts.roundUsd(Amounts.calculateReturnRate(usdAmount, totalAssetUsd)));
   }
 
-  // 받은 날짜에 산 주식이 받는 배당(배당락일이 산 날 뒤 · 평가일까지, 날짜순)
-  private static List<DividendHistoryDto.DividendPayment> received(LocalDate date, Inputs in) {
-    if (in.dividendHistory() == null || in.dividendHistory().getDividends() == null) {
-      return List.of();
+  // 받은 날짜에 산 주식이 받은 배당마다 배당락일 전까지 산 주식 수로 더 산 주식 수 합
+  private static BigDecimal reinvestedShares(LocalDate date, BigDecimal bought, Inputs in) {
+    NavigableMap<LocalDate, BigDecimal> added = new TreeMap<>();
+    for (DividendReinvestor.Plan plan : in.reinvestments()) {
+      if (!BacktestCalculations.receivesDividend(date, plan.exDate())) {
+        continue;
+      }
+      BigDecimal held = added.headMap(plan.exDate()).values().stream().reduce(bought, BigDecimal::add);
+      added.merge(plan.tradedOn(), plan.shares(plan.afterTax(held, in.taxRate())), BigDecimal::add);
     }
-    return in.dividendHistory().getDividends().stream()
-      .filter(d -> d.getExDate() != null)
-      .filter(d -> BacktestCalculations.receivesDividend(date, d.getExDate()) && !d.getExDate().isAfter(in.valuationDate()))
-      .sorted(Comparator.comparing(DividendHistoryDto.DividendPayment::getExDate))
-      .toList();
+    return added.values().stream().reduce(BigDecimal.ZERO, BigDecimal::add);
   }
 }

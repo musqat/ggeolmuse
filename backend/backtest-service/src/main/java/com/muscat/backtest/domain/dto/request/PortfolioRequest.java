@@ -85,7 +85,7 @@ public class PortfolioRequest implements HistorySource, RunOptionFields {
   @Positive(message = "현재 환율은 0보다 커야 합니다")
   private BigDecimal currentFxRate;
 
-  @Schema(description = "배당금 재투자 여부 (켜면 배당락일에 배당이 나온 종목을 배당락일 종가로 삼, 끄면 현금)", example = "false")
+  @Schema(description = "배당금 재투자 여부 (켜면 배당이 나온 종목을 지급일이나 그 뒤 첫 거래일 종가로 더 삼, 끄면 현금)", example = "false")
   private Boolean reinvestDividends;
 
   @Schema(description = "매매 수수료율 (0.25% = 0.0025, 매수 · 매도마다 차감)", example = "0.0025")

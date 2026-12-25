@@ -57,7 +57,13 @@ public class StrategyTransaction {
 
   // 거래 종목 · 이유(포트폴리오만) · 계획일 · 실제 거래일 · 값(USD) · 환율 · 기본 환율 날 · 이유 문구
   public record Order(String symbol, TradeReason reason, LocalDate date, LocalDate actualDate, BigDecimal price,
-                      BigDecimal fxRate, LocalDate defaultFxDate, String trigger) {}
+                      BigDecimal fxRate, LocalDate defaultFxDate, String trigger) {
+
+    // 값만 바꾼 주문
+    public Order withPrice(BigDecimal newPrice) {
+      return new Order(symbol, reason, date, actualDate, newPrice, fxRate, defaultFxDate, trigger);
+    }
+  }
 
   // 정한 주식을 산 거래(새로 넣은 원화 · 쓴 현금(USD)이 없으면 null)
   public static StrategyTransaction buy(Order order, BigDecimal shares, BigDecimal fee, BigDecimal amount,

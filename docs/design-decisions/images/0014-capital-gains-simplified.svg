@@ -37,7 +37,7 @@
   <text class="lbl" x="32" y="154">이 프로젝트</text>
   <rect class="np" x="60" y="168" width="240" height="58" rx="8"/>
   <text class="tp" x="180" y="190" text-anchor="middle">원화 환산</text>
-  <text class="sp" x="180" y="210" text-anchor="middle">산 · 판 거래의 체결일 환율</text>
+  <text class="sp" x="180" y="210" text-anchor="middle">산 날 환율 · 판 거래의 결제일 환율</text>
   <rect class="np" x="320" y="168" width="240" height="58" rx="8"/>
   <text class="tp" x="440" y="190" text-anchor="middle">판 몫의 원가</text>
   <text class="sp" x="440" y="210" text-anchor="middle">이동평균(평균 단가와 같은 값)</text>

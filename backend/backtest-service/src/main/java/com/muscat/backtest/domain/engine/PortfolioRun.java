@@ -10,10 +10,8 @@ import com.muscat.backtest.common.enums.type.PortfolioStrategyType;
 import com.muscat.backtest.common.enums.type.TradeReason;
 import com.muscat.backtest.common.util.FxRates;
 import com.muscat.backtest.common.util.PriceLookup;
-import com.muscat.backtest.domain.calculation.BacktestCalculations;
 import com.muscat.backtest.domain.calculation.CapitalGainsTaxCalculator;
 import com.muscat.backtest.domain.calculation.TradeCosts;
-import com.muscat.backtest.domain.dto.market.DividendHistoryDto.DividendPayment;
 import com.muscat.backtest.domain.dto.market.FxRateDto;
 import com.muscat.backtest.domain.dto.request.PortfolioRequest;
 import com.muscat.backtest.domain.dto.response.DailyValue;
@@ -55,6 +53,7 @@ final class PortfolioRun {
   private final List<Line> lines;
   private final List<Line> targets;
   private final FxRates fxRates;
+  private final FxRateDto currentFx;
   private final LocalDate valuationDate;
   private final CapitalGainsTaxPayer taxPayer;
   private final PortfolioRebalance rebalance;
@@ -69,13 +68,14 @@ final class PortfolioRun {
   private int rebalancedPeriod = Integer.MIN_VALUE;
 
   PortfolioRun(PortfolioRequest request, RunOptions options, List<Line> lines, FxRates fxRates,
-               Set<LocalDate> harvestDates) {
+               FxRateDto currentFx, Set<LocalDate> harvestDates) {
     this.request = request;
     this.options = options;
     this.costs = options.costs();
     this.lines = lines;
     this.targets = lines.stream().filter(line -> line.signal == null).toList();
     this.fxRates = fxRates;
+    this.currentFx = currentFx;
     this.valuationDate = options.valuationDate();
     this.taxPayer = new CapitalGainsTaxPayer(options.capitalGainsTax());
     this.rebalance = PortfolioRebalance.orNone(request.getRebalance());
@@ -96,7 +96,7 @@ final class PortfolioRun {
     Map<Line, BigDecimal> soldAtOpen = sellAtOpen(date);
     Map<Line, BigDecimal> morning = morningShares(soldAtOpen);
     payDueTax(date, fx);
-    receiveDividends(date, options.reinvestDividends(), morning, soldAtOpen.keySet());
+    receiveDividends(date, morning, soldAtOpen.keySet());
     lines.forEach(line -> fill(line, date, true));
     lines.forEach(line -> sellOrFollow(line, date));
     for (Line line : lines) {
@@ -161,40 +161,45 @@ final class PortfolioRun {
     return morning;
   }
 
-  // 배당락일이 당일까지 온 배당을 전날까지 든 주식(당일 매도 전 보유 수, 없으면 지금 보유 수)으로 받아 세후 달러를 현금에, 재투자면 당일 종목 종가로 삼(시가에 판 줄은 빼고)
-  void receiveDividends(LocalDate date, boolean reinvest, Map<Line, BigDecimal> morning, Set<Line> soldAtOpen) {
+  // 줄마다 배당락일이 온 배당을 당일 매도 전 보유 수로 받음(재투자를 켰으면 더 사는 날에 받아 바로 더 삼)
+  private void receiveDividends(LocalDate date, Map<Line, BigDecimal> morning, Set<Line> soldAtOpen) {
     for (Line line : lines) {
       BigDecimal held = morning.getOrDefault(line, line.holding.shares());
       while (line.nextDividend < line.dividends.size()
-        && !line.dividends.get(line.nextDividend).getExDate().isAfter(date)) {
-        DividendPayment payment = line.dividends.get(line.nextDividend++);
-        if (payment.getAmount() == null) {
-          continue;
-        }
-        BigDecimal gross = payment.getAmount().multiply(held).setScale(2, RoundingMode.HALF_UP);
-        BigDecimal afterTax = BacktestCalculations.afterDividendTax(gross, options.dividendTaxRate(), true);
+        && !line.dividends.get(line.nextDividend).exDate().isAfter(date)) {
+        DividendReinvestor.Plan plan = line.dividends.get(line.nextDividend++);
+        BigDecimal afterTax = plan.afterTax(held, options.dividendTaxRate());
         if (!Decimals.isPositive(afterTax)) {
           continue;
         }
-        LocalDate exDate = payment.getExDate();
-        BigDecimal fx = ledger.fxOn(exDate);
-        dividends.add(new Dividend(line.symbol, exDate, afterTax, fx));
-        ledger.receiveDividend(afterTax);
-        OHLCPriceDto candle = line.candles.get(date);
-        if (reinvest && candle != null && !soldAtOpen.contains(line)) {
-          reinvest(line, exDate, candle, afterTax);
+        dividends.add(new Dividend(line.symbol, plan.exDate(), afterTax, ledger.fxOn(plan.exDate())));
+        if (options.reinvestDividends()) {
+          line.unpaid.add(new Unpaid(plan, afterTax));
+        } else {
+          ledger.receiveDividend(afterTax);
+        }
+      }
+      for (Unpaid due : line.takeDue(date)) {
+        ledger.receiveDividend(due.usd());
+        if (line.candles.containsKey(date) && line.holding.held() && !soldAtOpen.contains(line)) {
+          reinvest(line, due);
         }
       }
     }
   }
 
-  // 받은 배당 전부로 받은 일봉의 종가 · 환율에 삼(수수료 없음)
-  private void reinvest(Line line, LocalDate exDate, OHLCPriceDto candle, BigDecimal usd) {
-    BigDecimal price = PriceLookup.effectiveClose(candle);
-    LocalDate bought = candle.date();
+  // 마지막 일봉 뒤 평가일까지 배당락일이 온 배당과 더 사지 못한 배당을 현금으로
+  void receiveRest() {
+    receiveDividends(valuationDate, Map.of(), Set.of());
+  }
+
+  // 받은 배당 전부로 더 사는 날 종가 · 환율에 삼(수수료 없음)
+  private void reinvest(Line line, Unpaid due) {
+    DividendReinvestor.Plan plan = due.plan();
+    LocalDate date = plan.tradedOn();
     StrategyTransaction tx = StrategyTransaction.reinvestment(new StrategyTransaction.Order(line.symbol,
-      TradeReason.DIVIDEND_REINVESTMENT, exDate, bought, price, ledger.fxOn(bought), ledger.defaultFxDate(bought),
-      TransactionTrigger.DIVIDEND_REINVESTMENT), usd.divide(price, 8, RoundingMode.HALF_UP), usd);
+      TradeReason.DIVIDEND_REINVESTMENT, plan.planned(), date, plan.price(), ledger.fxOn(date), ledger.defaultFxDate(date),
+      TransactionTrigger.DIVIDEND_REINVESTMENT), plan.shares(due.usd()), due.usd());
     bought(line, ledger.buy(line.holding, tx));
   }
 
@@ -313,7 +318,8 @@ final class PortfolioRun {
   // 줄의 마지막 거래일 종가에 남은 주식 전량을 팔고 판 돈을 현금에 넣음(남은 주식이 없으면 그대로)
   private void sellAtEnd(Line line, LocalDate date) {
     if (line.holding.held()) {
-      sellAll(line, date, date, line.close(), TradeReason.PERIOD_END_SALE, TransactionTrigger.PERIOD_END_SALE);
+      sold(line, ledger.sellAtEnd(line.holding, date, line.close(),
+        PeriodEndSale.Fx.on(date, options, fxRates, currentFx.rate()), TradeReason.PERIOD_END_SALE));
     }
   }
 
@@ -368,9 +374,13 @@ final class PortfolioRun {
   // 줄의 주식 전량을 받은 가격에 팔고(계획일은 신호 난 날) 신호 줄이면 판 돈을 줄 몫으로 셈
   private void sellAll(Line line, LocalDate planned, LocalDate date, BigDecimal price, TradeReason reason,
                        String trigger) {
-    BigDecimal proceeds = ledger.sellAll(line.holding, planned, date, price, trigger, reason).getProceeds();
+    sold(line, ledger.sellAll(line.holding, planned, date, price, trigger, reason));
+  }
+
+  // 모의 계좌에 남긴 매도의 판 돈을 신호 줄 몫에 더함
+  private static void sold(Line line, StrategyTransaction sale) {
     if (line.signal != null) {
-      line.share = Objects.requireNonNull(line.share).add(proceeds);
+      line.share = Objects.requireNonNull(line.share).add(sale.getProceeds());
     }
   }
 
@@ -426,7 +436,7 @@ final class PortfolioRun {
   }
 
   // 평가일 환율로 줄마다 평가 · 현금 · 총 자산을 내고 날마다 가치(당일 환율)와 시간가중 지표를 냄
-  Result finish(LocalDate startDate, FxRateDto currentFx) {
+  Result finish(LocalDate startDate) {
     BigDecimal rate = currentFx.rate();
     List<Position> positions = lines.stream()
       .map(line -> new Position(line.symbol, line.type, line.executionTiming(), line.plannedKrw, line.holding.shares(),
@@ -482,6 +492,9 @@ final class PortfolioRun {
     return dates;
   }
 
+  // 배당락일 보유 수로 정한 세후 배당(USD)
+  private record Unpaid(DividendReinvestor.Plan plan, BigDecimal usd) {}
+
   // 종목 줄 하나의 전략 · 일봉 · 회차 · 배당 · 배당 못 받음 · 익절 · 손절 · 신호 · 체결 시점 · 판매 순서와 보유 주식 · 원가 · 당일까지 마지막 종가 · 첫 매수일 · 신호 줄 몫 현금
   static final class Line {
     private final String symbol;
@@ -489,7 +502,7 @@ final class PortfolioRun {
     private final BigDecimal plannedKrw;
     private final NavigableMap<LocalDate, OHLCPriceDto> candles;
     private final Map<LocalDate, LocalDate> rounds;
-    private final List<DividendPayment> dividends;
+    private final List<DividendReinvestor.Plan> dividends;
     private final boolean dividendsUnavailable;
     private final TakeProfitStopLoss exits;
     private final @Nullable SignalHolding signal;
@@ -497,6 +510,8 @@ final class PortfolioRun {
     private final @Nullable Integer taxSaleOrder;
     private final TradeLedger.Holding holding;
     private int nextDividend;
+    // 배당락일은 지났고 아직 더 사지 않은 배당
+    private final List<Unpaid> unpaid = new ArrayList<>();
     private @Nullable BigDecimal lastClose;
     private @Nullable LocalDate firstBought;
     // 지금까지 넣기로 한 금액(원, 리밸런싱 · 양도세 판매의 목표 비중)
@@ -507,7 +522,7 @@ final class PortfolioRun {
     private @Nullable SignalOrder order;
 
     Line(String symbol, PortfolioStrategyType type, BigDecimal plannedKrw,
-         NavigableMap<LocalDate, OHLCPriceDto> candles, Map<LocalDate, LocalDate> rounds, List<DividendPayment> dividends,
+         NavigableMap<LocalDate, OHLCPriceDto> candles, Map<LocalDate, LocalDate> rounds, List<DividendReinvestor.Plan> dividends,
          boolean dividendsUnavailable, TakeProfitStopLoss exits, @Nullable SignalHolding signal, boolean nextOpen,
          @Nullable Integer taxSaleOrder) {
       this.symbol = symbol;
@@ -522,6 +537,13 @@ final class PortfolioRun {
       this.nextOpen = nextOpen;
       this.taxSaleOrder = taxSaleOrder;
       this.holding = new TradeLedger.Holding(symbol);
+    }
+
+    // 받은 날짜까지 더 사는 날이 온 배당을 꺼냄
+    private List<Unpaid> takeDue(LocalDate date) {
+      List<Unpaid> due = unpaid.stream().filter(dividend -> !dividend.plan().tradedOn().isAfter(date)).toList();
+      unpaid.removeAll(due);
+      return due;
     }
 
     // 이동평균 · 밴드 줄의 체결 시점(한 번에 사기 · 적립식 줄은 null)

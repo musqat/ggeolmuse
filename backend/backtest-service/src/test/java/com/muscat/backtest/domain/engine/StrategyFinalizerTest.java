@@ -2,7 +2,6 @@ package com.muscat.backtest.domain.engine;
 
 import static com.muscat.backtest.Candles.candle;
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.given;
@@ -220,16 +219,14 @@ class StrategyFinalizerTest {
         new BigDecimal("2"), "USD", "test")));
     BigDecimal exClose = new BigDecimal("100");
     BigDecimal payClose = new BigDecimal("80");
-    given(marketData.getOHLCPriceRange(eq("AAPL"), anyString(), anyString())).willReturn(List.of(
-      new OHLCPriceDto("AAPL", exDate, exClose, exClose, exClose, exClose, exClose, 1_000L, "USD", true),
-      new OHLCPriceDto("AAPL", payDate, payClose, payClose, payClose, payClose, payClose, 1_000L, "USD", true)));
-    given(marketData.getBulkFxRates(anyList())).willReturn(Map.of(exDate.toString(), new BigDecimal("1350"),
-      payDate.toString(), new BigDecimal("1350")));
+    Map<LocalDate, OHLCPriceDto> prices = Map.of(
+      exDate, new OHLCPriceDto("AAPL", exDate, exClose, exClose, exClose, exClose, exClose, 1_000L, "USD", true),
+      payDate, new OHLCPriceDto("AAPL", payDate, payClose, payClose, payClose, payClose, payClose, 1_000L, "USD", true));
     RunOptions reinvesting = new RunOptions(FIRST, VALUATION, TODAY, TradeCosts.NONE, null, null, true,
       BigDecimal.ZERO, false, false, false);
 
     StrategyFinalizer.Result result = StrategyFinalizer.run(marketData, "AAPL", reinvesting, null, new ArrayList<>(List.of(buy("1350"))),
-      Map.of(), FxRates.EMPTY);
+      prices, FxRates.EMPTY);
 
     // 10주 × 2달러 = 20달러를 배당락일 100달러에 0.2주
     assertThat(result.transactions()).hasSize(2);

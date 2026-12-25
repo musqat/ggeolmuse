@@ -3,6 +3,7 @@ package com.muscat.backtest.domain.engine;
 import com.muscat.backtest.common.enums.response.BacktestResponse;
 import com.muscat.backtest.common.enums.type.DcaFrequency;
 import com.muscat.backtest.common.enums.type.ExecutionTiming;
+import com.muscat.backtest.common.enums.type.PeriodEnd;
 import com.muscat.backtest.common.enums.type.PortfolioMethod;
 import com.muscat.backtest.common.enums.type.PortfolioStrategyType;
 import com.muscat.backtest.common.exception.BacktestException;
@@ -10,7 +11,6 @@ import com.muscat.backtest.common.util.FxRates;
 import com.muscat.backtest.common.util.PriceLookup;
 import com.muscat.backtest.domain.calculation.CapitalGainsTaxCalculator;
 import com.muscat.backtest.domain.dto.market.DividendHistoryDto;
-import com.muscat.backtest.domain.dto.market.DividendHistoryDto.DividendPayment;
 import com.muscat.backtest.domain.dto.market.FxRateDto;
 import com.muscat.backtest.domain.dto.request.PortfolioAsset;
 import com.muscat.backtest.domain.dto.request.PortfolioRequest;
@@ -26,7 +26,6 @@ import com.muscat.commonlib.dto.OHLCPriceDto;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.LocalDate;
-import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.NavigableMap;
@@ -81,11 +80,10 @@ public class PortfolioEngine {
     Set<LocalDate> harvestDates = options.yearEndHarvest()
       ? YearEndHarvest.dates(dates, request.getStartDate(), valuationDate)
       : Set.of();
-    PortfolioRun run = new PortfolioRun(request, options, lines, fxRates, harvestDates);
+    PortfolioRun run = new PortfolioRun(request, options, lines, fxRates, currentFx, harvestDates);
     dates.forEach(run::day);
-    // 마지막 일봉 뒤 평가일까지 배당락일이 온 배당은 현금으로
-    run.receiveDividends(valuationDate, false, Map.of(), Set.of());
-    Result result = run.finish(dates.first(), currentFx);
+    run.receiveRest();
+    Result result = run.finish(dates.first());
     log.info("포트폴리오 실행 완료: 거래 {}건, 넣은 돈 {}원, 총 자산 {}원", result.transactions().size(),
       result.totalInvestedKrw(), result.totalAssetKrw());
     return result;
@@ -109,10 +107,8 @@ public class PortfolioEngine {
     }
     DividendHistoryDto history = BacktestDataLookups.getDividendHistory(marketData, symbol, request.getStartDate(),
       valuationDate);
-    List<DividendPayment> dividends = history.getDividends().stream()
-      .filter(dividend -> dividend.getExDate() != null)
-      .sorted(Comparator.comparing(DividendPayment::getExDate))
-      .toList();
+    List<DividendReinvestor.Plan> dividends = DividendReinvestor.plan(history, candles.values(),
+      PeriodEnd.sells(request.getPeriodEnd()) ? candles.lastKey() : valuationDate);
     SignalHolding signal = signal(type, asset.strategy(), priceMap, start);
     boolean nextOpen = signal != null && ExecutionTiming.nextDayOpen(asset.strategy().executionTiming());
     return new PortfolioRun.Line(symbol, type, request.amountOf(asset), candles,
