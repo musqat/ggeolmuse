@@ -1,24 +1,15 @@
 import { describe, it, expect } from 'vitest'
 import { buildSymbolComparisonRequest, type SymbolComparisonValues } from './request'
+import { PLAIN_OPTIONS } from '../../testOptions'
 
 const ctx = { today: '2026-10-08' }
 
 const values: SymbolComparisonValues = {
+  ...PLAIN_OPTIONS,
   symbols: ['AAPL', 'MSFT'],
   purchaseDate: '2023-01-01',
   saleDate: '',
   investment: '1000000',
-  reinvestDividends: false,
-  tradingFeeRate: '0',
-  slippageRate: '0.1',
-  dividendTax: false,
-  capitalGainsTax: false,
-  periodEnd: 'HOLD',
-  fxMode: 'auto',
-  manualPurchaseFxRate: '1300',
-  manualCurrentFxRate: '1350',
-  taxSale: 'NONE',
-  yearEndHarvest: false,
 }
 
 describe('buildSymbolComparisonRequest', () => {

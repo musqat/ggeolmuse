@@ -1,9 +1,11 @@
 import { describe, it, expect } from 'vitest'
 import { buildConditionalRequest, type ConditionalValues } from './request'
+import { PLAIN_OPTIONS } from '../../testOptions'
 
 const ctx = { today: '2026-10-08' }
 
 const values: ConditionalValues = {
+  ...PLAIN_OPTIONS,
   startDate: '2023-01-01',
   endDate: '',
   amountPerPurchase: '100000',
@@ -15,17 +17,6 @@ const values: ConditionalValues = {
   dropPercentage: '5',
   takeProfit: '',
   stopLoss: '',
-  reinvestDividends: false,
-  tradingFeeRate: '0',
-  slippageRate: '0.1',
-  dividendTax: false,
-  capitalGainsTax: false,
-  periodEnd: 'HOLD',
-  fxMode: 'auto',
-  manualPurchaseFxRate: '1300',
-  manualCurrentFxRate: '1350',
-  taxSale: 'NONE',
-  yearEndHarvest: false,
 }
 
 const base = {

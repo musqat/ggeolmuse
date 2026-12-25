@@ -25,7 +25,7 @@ export const useSimpleMode = (shared: SharedModeProps): ModeController => {
     unit: amountUnit.unit,
     shares: amountUnit.shares,
     amount: initialInvestment,
-    options,
+    options: options.values,
   });
   const amountMessage = amountIssue({ byShares, amount: initialInvestment, shares: amountUnit.shares, label: LABEL });
 
@@ -71,7 +71,7 @@ export const useSimpleMode = (shared: SharedModeProps): ModeController => {
           initialInvestment,
           unit: amountUnit.unit,
           shares: amountUnit.shares,
-          ...options,
+          ...options.values,
         },
         symbol,
         ctx,
@@ -86,7 +86,7 @@ export const useSimpleMode = (shared: SharedModeProps): ModeController => {
         mode: 'simple',
         historyType: 'STRATEGY_SIMULATION',
         params: request,
-        fxMode: options.fxMode,
+        fxMode: options.values.fxMode,
         failureMessage: '백테스트 실행에 실패했습니다.',
       };
     },

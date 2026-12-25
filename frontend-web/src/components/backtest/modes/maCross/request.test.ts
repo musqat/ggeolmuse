@@ -1,25 +1,16 @@
 import { describe, it, expect } from 'vitest'
 import { buildMaCrossRequest, type MaCrossValues } from './request'
+import { PLAIN_OPTIONS } from '../../testOptions'
 
 const ctx = { today: '2026-10-08' }
 
 const values: MaCrossValues = {
+  ...PLAIN_OPTIONS,
   startDate: '2023-01-01',
   endDate: '',
   investment: '1000000',
   shortWindow: '20',
   longWindow: '60',
-  reinvestDividends: false,
-  tradingFeeRate: '0',
-  slippageRate: '0.1',
-  dividendTax: false,
-  capitalGainsTax: false,
-  periodEnd: 'HOLD',
-  fxMode: 'auto',
-  manualPurchaseFxRate: '1300',
-  manualCurrentFxRate: '1350',
-  taxSale: 'NONE',
-  yearEndHarvest: false,
 }
 
 describe('buildMaCrossRequest', () => {

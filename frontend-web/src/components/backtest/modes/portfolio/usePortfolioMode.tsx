@@ -198,7 +198,7 @@ export const usePortfolioMode = (shared: SharedModeProps): ModeController => {
           firstPurchaseDate: firstPick.date,
           firstPickedStart: firstPick.start,
           rebalance,
-          ...options,
+          ...options.values,
           taxSale,
         },
         ctx,
@@ -213,7 +213,7 @@ export const usePortfolioMode = (shared: SharedModeProps): ModeController => {
         mode: 'portfolio',
         historyType: 'STRATEGY_SIMULATION',
         params: request,
-        fxMode: options.fxMode,
+        fxMode: options.values.fxMode,
         failureMessage: '포트폴리오 실행에 실패했습니다.',
       };
     },

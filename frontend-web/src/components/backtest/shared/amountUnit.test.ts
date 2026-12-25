@@ -4,7 +4,7 @@ import { act, renderHook, waitFor } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { stockApi } from '../../../services/api'
 import { estimateRoundCost, fetchStartQuote, parseShares, useAmountUnit, useRoundCost } from './amountUnit'
-import type { BacktestOptions } from './backtestOptions'
+import { PLAIN_OPTIONS } from '../testOptions'
 
 vi.mock('../../../services/api', () => ({
   stockApi: { getOHLCData: vi.fn(), getExchangeRatesBulk: vi.fn() },
@@ -93,10 +93,7 @@ describe('estimateRoundCost', () => {
 })
 
 describe('useRoundCost', () => {
-  const options: BacktestOptions = {
-    periodEnd: 'HOLD', reinvestDividends: false, tradingFeeRate: '0', slippageRate: '0', dividendTax: false, capitalGainsTax: false, fxMode: 'auto',
-    manualPurchaseFxRate: '1300', manualCurrentFxRate: '1350', taxSale: 'NONE', yearEndHarvest: false,
-  }
+  const options = { ...PLAIN_OPTIONS, slippageRate: '0' }
   const wrapper = ({ children }: { children: ReactNode }) =>
     createElement(QueryClientProvider, { client: new QueryClient({ defaultOptions: { queries: { retry: false } } }) }, children)
   const input = (patch = {}) => ({ symbol: 'AAPL', startDate: '2023-01-01', unit: 'SHARES' as const, shares: '2', amount: '', options, ...patch })

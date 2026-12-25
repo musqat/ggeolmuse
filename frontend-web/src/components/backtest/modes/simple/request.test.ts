@@ -1,25 +1,16 @@
 import { describe, it, expect } from 'vitest'
 import { buildSimpleRequest, type SimpleValues } from './request'
+import { PLAIN_OPTIONS } from '../../testOptions'
 
 const ctx = { today: '2026-10-08' }
 
 const values: SimpleValues = {
+  ...PLAIN_OPTIONS,
   purchaseDate: '2023-01-01',
   saleDate: '',
   initialInvestment: '300000',
   unit: 'AMOUNT',
   shares: '1',
-  reinvestDividends: false,
-  tradingFeeRate: '0',
-  slippageRate: '0.1',
-  dividendTax: false,
-  capitalGainsTax: false,
-  periodEnd: 'HOLD',
-  fxMode: 'auto',
-  manualPurchaseFxRate: '1300',
-  manualCurrentFxRate: '1350',
-  taxSale: 'NONE',
-  yearEndHarvest: false,
 }
 
 describe('buildSimpleRequest', () => {

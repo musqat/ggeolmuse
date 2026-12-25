@@ -20,7 +20,7 @@ export const commonFields = (
   const today = getTodayString();
   const end = period.end || today;
   const symbolMessage = symbolIssue(symbol, supportedSymbols);
-  const notice = fxGapNotice(fxGap.from ?? period.start, options);
+  const notice = fxGapNotice(fxGap.from ?? period.start, options.values);
   const periodMessage =
     periodIssue({ start: period.start, end, agoOn: period.agoOn, agoCount: period.agoCount }) ??
     (notice && fxGap.manualAction ? { ...notice, action: { label: '직접 입력', onClick: openManualFx } } : notice);

@@ -306,21 +306,17 @@ export const bandIssues = (window: string, upper: string, lower: string) => {
   };
 };
 
-// 비면 0
-export const feeIssue = (fee: string): FieldMessage | null => {
-  if (!fee.trim()) return null;
-  const value = parseFloat(fee);
+// 세부 설정 퍼센트 칸(비면 0)
+const optionPercentIssue = (text: string, isOver: (value: number) => boolean, over: string): FieldMessage | null => {
+  if (!text.trim()) return null;
+  const value = parseFloat(text);
   if (isNaN(value)) return error('숫자로');
-  return value >= 100 ? error('100 아래') : null;
+  return isOver(value) ? error(over) : null;
 };
 
-// 비면 0
-export const slippageIssue = (slippage: string): FieldMessage | null => {
-  if (!slippage.trim()) return null;
-  const value = parseFloat(slippage);
-  if (isNaN(value)) return error('숫자로');
-  return value > 1 ? error('1 이하') : null;
-};
+export const feeIssue = (fee: string) => optionPercentIssue(fee, (value) => value >= 100, '100 아래');
+
+export const slippageIssue = (slippage: string) => optionPercentIssue(slippage, (value) => value > 1, '1 이하');
 
 // 비면 매수일 · 끝 날짜 시장 환율
 export const fxRateIssue = (rate: string): FieldMessage | null =>

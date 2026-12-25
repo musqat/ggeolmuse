@@ -184,7 +184,7 @@ export const useStrategyComparisonMode = (shared: SharedModeProps): ModeControll
           endDate: period.end,
           investment,
           chips: views.map((view) => ({ ...view.chip, params: view.params })),
-          ...options,
+          ...options.values,
         },
         ctx,
       );
@@ -198,7 +198,7 @@ export const useStrategyComparisonMode = (shared: SharedModeProps): ModeControll
         mode: 'compare-strategies',
         historyType: 'COMPARISON',
         params: request,
-        fxMode: options.fxMode,
+        fxMode: options.values.fxMode,
         failureMessage: '전략 비교 실행에 실패했습니다.',
       };
     },

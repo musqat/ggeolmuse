@@ -75,7 +75,7 @@ export const useSymbolComparisonMode = (shared: SharedModeProps): ModeController
           purchaseDate: period.start,
           saleDate: period.end,
           investment,
-          ...options,
+          ...options.values,
         },
         ctx,
       );
@@ -89,7 +89,7 @@ export const useSymbolComparisonMode = (shared: SharedModeProps): ModeController
         mode: 'compare-symbols',
         historyType: 'COMPARISON',
         params: request,
-        fxMode: options.fxMode,
+        fxMode: options.values.fxMode,
         failureMessage: '종목 비교 실행에 실패했습니다.',
       };
     },

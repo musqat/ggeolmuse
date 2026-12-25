@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { buildPortfolioRequest, type PortfolioValues } from './request'
 import { newRow, type PortfolioRow } from '../../shared/portfolioRows'
+import { DEFAULT_OPTIONS } from '../../shared/backtestOptions'
 
 const ctx = { today: '2026-10-08' }
 
@@ -13,6 +14,10 @@ const row = (symbol: string, amount: string, weight = '', takeProfit = '', stopL
 const withStrategy = (base: PortfolioRow, patch: Partial<PortfolioRow>): PortfolioRow => ({ ...base, ...patch })
 
 const values: PortfolioValues = {
+  ...DEFAULT_OPTIONS,
+  periodEnd: 'SELL_AT_END',
+  reinvestDividends: true,
+  taxSale: 'NONE',
   startDate: '2023-01-01',
   endDate: '',
   rows: [row('SPY', '6000000', '60'), row(' qqq ', '4000000', '40')],
@@ -24,17 +29,6 @@ const values: PortfolioValues = {
   firstPurchaseDate: '',
   firstPickedStart: '',
   rebalance: 'NONE',
-  reinvestDividends: true,
-  tradingFeeRate: '0.25',
-  slippageRate: '0.1',
-  dividendTax: true,
-  capitalGainsTax: true,
-  periodEnd: 'SELL_AT_END',
-  fxMode: 'auto',
-  manualPurchaseFxRate: '',
-  manualCurrentFxRate: '',
-  taxSale: 'NONE',
-  yearEndHarvest: false,
 }
 
 const options = { reinvestDividends: true, tradingFeeRate: 0.0025, slippageRate: 0.001, dividendTaxRate: 0.15, capitalGainsTax: true, periodEnd: 'SELL_AT_END' }

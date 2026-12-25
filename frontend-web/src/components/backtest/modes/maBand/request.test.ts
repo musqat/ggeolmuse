@@ -1,26 +1,17 @@
 import { describe, it, expect } from 'vitest'
 import { buildMaBandRequest, type MaBandValues } from './request'
+import { PLAIN_OPTIONS } from '../../testOptions'
 
 const ctx = { today: '2026-10-08' }
 
 const values: MaBandValues = {
+  ...PLAIN_OPTIONS,
   startDate: '2023-01-01',
   endDate: '',
   investment: '1000000',
   bandWindow: '200',
   upperPercent: '2.5',
   lowerPercent: '2.5',
-  reinvestDividends: false,
-  tradingFeeRate: '0',
-  slippageRate: '0.1',
-  dividendTax: false,
-  capitalGainsTax: false,
-  periodEnd: 'HOLD',
-  fxMode: 'auto',
-  manualPurchaseFxRate: '1300',
-  manualCurrentFxRate: '1350',
-  taxSale: 'NONE',
-  yearEndHarvest: false,
 }
 
 const BAND_ERROR = '밴드 기간은 2 ~ 250 사이 정수로, 위 · 아래 비율은 0 이상 100 미만으로 입력해주세요.'

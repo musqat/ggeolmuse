@@ -1,47 +1,16 @@
 import type { BacktestHistoryMode } from '@services/api';
 import { strategyByType, COMPARISON_STRATEGIES } from '../comparison/catalog';
 import type { ComparisonStrategyType, StrategyParams } from '../comparison/types';
+import { fromOptionFields } from '../shared/backtestOptions';
+import { num, percent, text, type Fields } from '../shared/requestFields';
 import { SIGNAL_INDEXES } from '../shared/signalSymbol';
 import { makeSnapshot, type SettingsSnapshot } from '../settings/snapshot';
 import type { BacktestMode } from '../shared/backtestDisplay';
 import { isRecord } from '../../../utils/isRecord';
 
 // 기록의 요청 값(JSON) → 화면 설정, 화면이 기본값 위에 덮어씀(없는 칸은 기본값으로 남음)
-
-type Fields = Record<string, unknown>;
-
-
-const text = (value: unknown): string => (typeof value === 'number' || typeof value === 'string' ? String(value) : '');
-
-const num = (value: unknown): number | undefined => (typeof value === 'number' && Number.isFinite(value) ? value : undefined);
-
-// 소수 비율 → 퍼센트 글(나눗셈 끝자리 오차를 버림, 없으면 빈 칸)
-const percent = (rate: unknown): string => {
-  const value = num(rate);
-  return value === undefined ? '' : String(Number((value * 100).toFixed(6)));
-};
-
 // 기간(직접 고른 시작일 · 종료일)
 const periodOf = (start: unknown, end: unknown) => ({ start: text(start), end: text(end), agoCount: '1', agoUnit: 'YEAR', agoOn: false });
-
-// 세부 설정(배당 재투자 · 수수료 · 슬리피지 · 세금 · 환율)
-const optionsOf = (req: Fields) => {
-  const purchase = num(req.purchaseFxRate);
-  const current = num(req.currentFxRate);
-  return {
-    periodEnd: req.periodEnd === 'SELL_AT_END' ? 'SELL_AT_END' : 'HOLD',
-    reinvestDividends: req.reinvestDividends === true,
-    tradingFeeRate: percent(req.tradingFeeRate) || '0',
-    slippageRate: percent(req.slippageRate) || '0',
-    dividendTax: num(req.dividendTaxRate) !== 0,
-    capitalGainsTax: req.capitalGainsTax !== false,
-    taxSale: typeof req.taxSale === 'string' ? req.taxSale : 'NONE',
-    yearEndHarvest: req.yearEndHarvest === true,
-    fxMode: purchase !== undefined || current !== undefined ? 'manual' : 'auto',
-    manualPurchaseFxRate: text(purchase),
-    manualCurrentFxRate: text(current),
-  };
-};
 
 // 금액 또는 주식 수
 const amountOf = (req: Fields, amountKey: string) => {
@@ -89,7 +58,7 @@ const singleSnapshot = (mode: BacktestMode, req: Fields, saved: Fields): Setting
     mode,
     symbol: text(req.symbol),
     period: periodOf(req.startDate ?? req.purchaseDate, req.endDate ?? req.saleDate),
-    options: optionsOf(req),
+    options: fromOptionFields(req),
     modes: { [mode]: saved },
   });
 
@@ -214,7 +183,7 @@ export const settingsFromRequest = (type: BacktestHistoryMode, requestParams: st
         mode: 'portfolio',
         symbol: text(assets[0]?.symbol),
         period: periodOf(req.startDate, req.endDate),
-        options: optionsOf(req),
+        options: fromOptionFields(req),
         modes: {
           portfolio: {
             rows: assets.map(rowOf),
@@ -234,7 +203,7 @@ export const settingsFromRequest = (type: BacktestHistoryMode, requestParams: st
         mode: 'compare-symbols',
         symbol: symbols[0] ?? '',
         period: periodOf(req.startDate, req.endDate),
-        options: optionsOf(req),
+        options: fromOptionFields(req),
         modes: { 'compare-symbols': { symbols, investment: text(req.investmentAmount) } },
       });
     }
@@ -243,7 +212,7 @@ export const settingsFromRequest = (type: BacktestHistoryMode, requestParams: st
         mode: 'compare-strategies',
         symbol: text(req.symbol),
         period: periodOf(req.startDate, req.endDate),
-        options: optionsOf(req),
+        options: fromOptionFields(req),
         modes: { 'compare-strategies': { investment: text(req.investmentAmount), chips: chipsOf(req.strategies), openId: '' } },
       });
     default:

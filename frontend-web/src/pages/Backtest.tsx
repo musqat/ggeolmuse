@@ -5,7 +5,7 @@ import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../hooks/useAuth";
 import { stockApi } from "../services/api";
 import type { BacktestMode } from "@components/backtest/shared/backtestDisplay";
-import { optionValues, useBacktestOptions } from "@components/backtest/shared/backtestOptions";
+import { useBacktestOptions } from "@components/backtest/shared/backtestOptions";
 import { useBacktestRunner } from "@components/backtest/modes/useBacktestRunner";
 import { useSimpleMode } from "@components/backtest/modes/simple/useSimpleMode";
 import { useDcaMode } from "@components/backtest/modes/dca/useDcaMode";
@@ -95,7 +95,7 @@ const Backtest: React.FC = () => {
 
   const openManualFx = () => {
     setDetailOpen(true);
-    options.setFxMode("manual");
+    options.set("fxMode", "manual");
     focusLater('input[aria-label="매수 환율(원)"]');
   };
 
@@ -111,7 +111,7 @@ const Backtest: React.FC = () => {
   const modes = [simple, dca, conditional, maCross, maBand, portfolio, symbolComparison, strategyComparison];
   const current = modes.find((m) => m.id === mode) ?? simple;
   const resultMode = result ? modes.find((m) => m.id === result.mode) : undefined;
-  const detailMessages = detailIssues(options);
+  const detailMessages = detailIssues(options.values);
   const detailErrors = countErrors(Object.values(detailMessages));
   const errorCount = current.errorCount + detailErrors;
   const announcement = useErrorAnnouncement(errorCount);
@@ -121,7 +121,7 @@ const Backtest: React.FC = () => {
       mode,
       symbol,
       period: period.values,
-      options: optionValues(options),
+      options: options.values,
       modes: Object.fromEntries(modes.map((m) => [m.id, m.saved])),
     });
 
@@ -285,7 +285,7 @@ const Backtest: React.FC = () => {
           <SettingsSummary
             id={SUMMARY_ID}
             {...current.summary}
-            changed={changedOptions(options, !!current.reinvestLocked, taxSaleSummary(current.taxSale), current.harvest)}
+            changed={changedOptions(options.values, !!current.reinvestLocked, taxSaleSummary(current.taxSale), current.harvest)}
             start={period.start}
             end={period.end || getTodayString()}
             errorCount={errorCount}

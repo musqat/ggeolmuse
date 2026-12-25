@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { buildStrategyComparisonRequest, type StrategyComparisonValues } from './request'
+import { PLAIN_OPTIONS } from '../../testOptions'
 
 const ctx = { today: '2026-10-08' }
 
@@ -11,22 +12,12 @@ const chip = (id: string, type: 'SIMPLE' | 'DCA' | 'CONDITIONAL_PURCHASE', param
 })
 
 const values: StrategyComparisonValues = {
+  ...PLAIN_OPTIONS,
   symbol: 'AAPL',
   startDate: '2023-01-01',
   endDate: '2026-10-08',
   investment: '1000000',
   chips: [chip('s1', 'SIMPLE'), chip('s2', 'DCA')],
-  reinvestDividends: false,
-  tradingFeeRate: '0',
-  slippageRate: '0.1',
-  dividendTax: false,
-  capitalGainsTax: false,
-  periodEnd: 'HOLD',
-  fxMode: 'auto',
-  manualPurchaseFxRate: '1300',
-  manualCurrentFxRate: '1350',
-  taxSale: 'NONE',
-  yearEndHarvest: false,
 }
 
 describe('buildStrategyComparisonRequest', () => {

@@ -53,7 +53,7 @@ export const useConditionalMode = (shared: SharedModeProps): ModeController => {
     unit: amountUnit.unit,
     shares: amountUnit.shares,
     amount: amountPerPurchase,
-    options,
+    options: options.values,
   });
   const sells = hasSellRates(takeProfit, stopLoss) || trailing.on || partial.on;
 
@@ -193,7 +193,7 @@ export const useConditionalMode = (shared: SharedModeProps): ModeController => {
           trailingStop: trailing.stop,
           trailingSell: trailing.sell,
           partialTakeProfits: partial.steps,
-          ...options,
+          ...options.values,
         },
         symbol,
         ctx,
@@ -203,7 +203,7 @@ export const useConditionalMode = (shared: SharedModeProps): ModeController => {
         request: built.request,
         call: backtestApi.runConditionalStrategy,
         mode: 'conditional',
-        fxMode: options.fxMode,
+        fxMode: options.values.fxMode,
         failureMessage: '조건부 전략 실행에 실패했습니다.',
         budget: built.request.totalInvestment,
         sellRules: sellRulesOf(built.request),

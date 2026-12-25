@@ -53,7 +53,7 @@ export const useDcaMode = (shared: SharedModeProps): ModeController => {
     unit: amountUnit.unit,
     shares: amountUnit.shares,
     amount: amountPerPurchase,
-    options,
+    options: options.values,
   });
   // 고른 날의 며칠(그 달에 없어 말일로 옮겨도 그대로)
   const monthDay = firstPick.date ? dayOfMonth(firstPick.date) : undefined;
@@ -135,7 +135,7 @@ export const useDcaMode = (shared: SharedModeProps): ModeController => {
           firstPurchaseDate: firstPick.date,
           firstPickedStart: firstPick.start,
           budget: byShares ? budget : '',
-          ...options,
+          ...options.values,
         },
         symbol,
         ctx,
@@ -145,7 +145,7 @@ export const useDcaMode = (shared: SharedModeProps): ModeController => {
         request: built.request,
         call: backtestApi.runDcaStrategy,
         mode: 'dca',
-        fxMode: options.fxMode,
+        fxMode: options.values.fxMode,
         failureMessage: 'DCA 전략 실행에 실패했습니다.',
         budget: built.request.totalInvestmentLimit,
       });

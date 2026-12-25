@@ -3,7 +3,7 @@ import { useState, type ComponentProps } from 'react'
 import { fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { DetailSettings } from './DetailSettings'
-import { useBacktestOptions, type BacktestOptionsState } from '../shared/backtestOptions'
+import { useBacktestOptions, type BacktestOptions } from '../shared/backtestOptions'
 import { portfolioTaxSale, singleTaxSale } from '../shared/taxSale'
 
 type Props = Omit<ComponentProps<typeof DetailSettings>, 'options' | 'open' | 'onToggle'>
@@ -14,10 +14,10 @@ function Harness({
   seen,
   single = false,
   ...props
-}: Props & { startOpen?: boolean; seen?: (options: BacktestOptionsState) => void; single?: boolean }) {
+}: Props & { startOpen?: boolean; seen?: (options: BacktestOptions) => void; single?: boolean }) {
   const options = useBacktestOptions()
   const [open, setOpen] = useState(startOpen)
-  seen?.(options)
+  seen?.(options.values)
   return (
     <DetailSettings
       options={options}
@@ -62,7 +62,7 @@ describe('DetailSettings', () => {
   })
 
   it('마지막 거래일에 팔기 · 양도세 끔을 고르면 값이 바뀌고 접힌 줄에서 진하게 보인다', async () => {
-    let options!: BacktestOptionsState
+    let options!: BacktestOptions
     render(<Harness startOpen seen={(o) => (options = o)} />)
     await userEvent.click(within(screen.getByRole('radiogroup', { name: '기간이 끝나면' })).getByRole('radio', { name: '마지막 거래일에 팔기' }))
     await userEvent.click(screen.getByRole('button', { name: '양도세 22%(연 250만원 공제)' }))
@@ -76,7 +76,7 @@ describe('DetailSettings', () => {
   })
 
   it('파는 조건으로 재투자가 막히면 재투자는 aria-disabled 와 안내로 이어지고 고른 값은 기억한다', async () => {
-    let options!: BacktestOptionsState
+    let options!: BacktestOptions
     const { rerender } = render(<Harness startOpen seen={(o) => (options = o)} />)
     const reinvest = () => within(screen.getByRole('radiogroup', { name: '배당' })).getByRole('radio', { name: '재투자' })
     await userEvent.click(reinvest())
@@ -99,7 +99,7 @@ describe('DetailSettings', () => {
   })
 
   it('막힌 재투자는 눌러도 고르지 않는다', async () => {
-    let options!: BacktestOptionsState
+    let options!: BacktestOptions
     render(<Harness startOpen seen={(o) => (options = o)} reinvestLocked />)
     await userEvent.click(screen.getByRole('radio', { name: '재투자' }))
 
@@ -114,7 +114,7 @@ describe('DetailSettings', () => {
   })
 
   it('슬리피지는 숫자와 점 하나만 받고 설명과 오류를 함께 읽히며, 바꾸면 접힌 줄에서 진하게 보인다', async () => {
-    let options!: BacktestOptionsState
+    let options!: BacktestOptions
     const { rerender } = render(<Harness startOpen seen={(o) => (options = o)} />)
     const slippage = () => screen.getByRole('textbox', { name: '슬리피지(퍼센트)' })
     const note = '살 때 시장가보다 비싸게, 팔 때 싸게 체결되는 비율'
@@ -132,7 +132,7 @@ describe('DetailSettings', () => {
   })
 
   it('수수료는 숫자와 점 하나만 받고, 오류가 있으면 칸 아래와 접힌 줄에 보인다', async () => {
-    let options!: BacktestOptionsState
+    let options!: BacktestOptions
     const { rerender } = render(<Harness startOpen seen={(o) => (options = o)} />)
     const fee = screen.getByRole('textbox', { name: '수수료(퍼센트)' })
     await userEvent.clear(fee)
@@ -147,7 +147,7 @@ describe('DetailSettings', () => {
   })
 
   it('환율을 직접 입력으로 바꾸면 매수 · 끝 날짜 칸이 열리고 빈 칸은 그 날짜 시장 환율', async () => {
-    let options!: BacktestOptionsState
+    let options!: BacktestOptions
     render(<Harness startOpen seen={(o) => (options = o)} />)
     expect(screen.queryByRole('textbox', { name: '매수 환율(원)' })).toBeNull()
     await userEvent.click(within(screen.getByRole('radiogroup', { name: '환율' })).getByRole('radio', { name: '직접 입력' }))
@@ -179,7 +179,7 @@ describe('DetailSettings', () => {
   })
 
   it('판매 설정을 주면 양도세를 켰을 때 세금 칸 아래에 현금이 모자라면 고르기를 보이고, 고르면 접힌 줄에 진하게 적는다', async () => {
-    let options!: BacktestOptionsState
+    let options!: BacktestOptions
     render(<Harness startOpen single seen={(o) => (options = o)} />)
 
     const group = within(taxSaleGroup()!)
@@ -271,7 +271,7 @@ describe('DetailSettings', () => {
   })
 
   it('연말 정리를 주면 양도세를 켰을 때 세금 칸에 연말 정리 칩과 안내를 보이고, 켜면 접힌 줄에 진하게 적는다', async () => {
-    let options!: BacktestOptionsState
+    let options!: BacktestOptions
     render(<Harness startOpen harvest seen={(o) => (options = o)} />)
 
     const chip = screen.getByRole('button', { name: '연말 정리' })
