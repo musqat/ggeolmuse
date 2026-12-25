@@ -1,9 +1,11 @@
 import type { PriceDirection } from '@services/api';
-import type { AmountUnitValues } from '../../shared/amountUnit';
-import type { TakeProfitStep } from '../../shared/partialTakeProfit';
+import { AMOUNT_UNITS, type AmountUnitValues } from '../../shared/amountUnit';
+import { toDirection } from '../../shared/priceDirection';
 import { amountOf, percent, sellOf, text, type Fields, type Saved } from '../../shared/requestFields';
+import { SELL_RULE_DEFAULTS, savedSellRules, type SellRuleValues } from '../../shared/ruleValues';
+import { oneOf, pickValues } from '../../settings/snapshot';
 
-export interface ConditionalSettings extends AmountUnitValues {
+export interface ConditionalSettings extends AmountUnitValues, SellRuleValues {
   // 회당 금액
   amount: string;
   // 예산 · 최대 횟수(비우면 제한 없음)
@@ -15,11 +17,6 @@ export interface ConditionalSettings extends AmountUnitValues {
   // 익절 · 손절(비우면 안 함)
   takeProfit: string;
   stopLoss: string;
-  // 트레일링 스탑 고점 대비 하락 % · 보유의 팔 %(비우면 끔 · 전량)
-  trailingStop: string;
-  trailingSell: string;
-  // 부분 익절 단계(비우면 끔)
-  partialTakeProfits: TakeProfitStep[];
 }
 
 export const DEFAULTS: ConditionalSettings = {
@@ -32,9 +29,17 @@ export const DEFAULTS: ConditionalSettings = {
   percent: '5',
   takeProfit: '',
   stopLoss: '',
-  trailingStop: '',
-  trailingSell: '',
-  partialTakeProfits: [],
+  ...SELL_RULE_DEFAULTS,
+};
+
+export const readSaved = (saved: unknown): ConditionalSettings => {
+  const next = pickValues(DEFAULTS, saved);
+  return {
+    ...next,
+    ...savedSellRules(saved),
+    unit: oneOf(next.unit, AMOUNT_UNITS, DEFAULTS.unit),
+    direction: toDirection(next.direction),
+  };
 };
 
 export const fromRequest = (req: Fields): Saved<ConditionalSettings> => ({

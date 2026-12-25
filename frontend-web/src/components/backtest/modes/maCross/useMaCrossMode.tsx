@@ -1,4 +1,3 @@
-import { useState } from 'react';
 import { backtestApi } from '@services/api';
 import { MaCrossStrategyForm } from '../../forms/MaCrossStrategyForm';
 import { DcaConditionalResult } from '../../results/DcaConditionalResult';
@@ -6,64 +5,58 @@ import type { ModeController, SharedModeProps } from '../types';
 import { commonFields } from '../commonFields';
 import { sellRulesOf, strategyRun } from '../strategyRun';
 import { buildMaCrossRequest } from './request';
-import { DEFAULTS } from './values';
+import { DEFAULTS, readSaved } from './values';
+import { useModeValues } from '../useModeValues';
+import { sellRulesFieldOf, signalRulesFieldOf } from '../ruleFields';
 import { amountIssue, countErrors, windowIssues } from '../../settings/checks';
 import { maCrossAbout, maCrossHow } from '../../settings/summary';
-import { pickValues } from '../../settings/snapshot';
 import { singleTaxSale } from '../../shared/taxSale';
-import { useSignalSymbol } from '../useSignalSymbol';
-import { useTrailingStop } from '../useTrailingStop';
-import { usePartialTakeProfit } from '../usePartialTakeProfit';
-import { useExecutionTiming } from '../useExecutionTiming';
 
 const LABEL = '원금';
 
 export const useMaCrossMode = (shared: SharedModeProps): ModeController => {
   const { symbol, supportedSymbols, period, options, isAuthenticated } = shared;
-  const [investment, setInvestment] = useState(DEFAULTS.amount);
-  const [shortWindow, setShortWindow] = useState(DEFAULTS.short);
-  const [longWindow, setLongWindow] = useState(DEFAULTS.long);
+  const mode = useModeValues(DEFAULTS, readSaved);
+  const { values, on } = mode;
+  const { amount, short, long } = values;
   const { symbolField, periodField, symbolMessage, periodMessage } = commonFields(shared);
-  const signal = useSignalSymbol(symbol, supportedSymbols);
-  const trailing = useTrailingStop();
-  const partial = usePartialTakeProfit();
-  const execution = useExecutionTiming();
+  const rules = signalRulesFieldOf(mode, symbol, supportedSymbols);
+  const sellRules = sellRulesFieldOf(mode);
 
-  const amountMessage = amountIssue({ byShares: false, amount: investment, shares: '', label: LABEL });
-  const windowMessages = windowIssues(shortWindow, longWindow);
+  const amountMessage = amountIssue({ byShares: false, amount, shares: '', label: LABEL });
+  const windowMessages = windowIssues(short, long);
 
   return {
     id: 'ma-cross',
-    description: maCrossAbout(shortWindow, longWindow),
+    description: maCrossAbout(short, long),
     showsChartLink: true,
     form: (
       <MaCrossStrategyForm
         symbol={symbolField}
         period={periodField}
-        amount={{ label: LABEL, amount: investment, onAmountChange: setInvestment, message: amountMessage }}
+        amount={{ label: LABEL, amount, onAmountChange: on('amount'), message: amountMessage }}
         windows={{
-          short: shortWindow,
-          onShortChange: setShortWindow,
-          long: longWindow,
-          onLongChange: setLongWindow,
+          short,
+          onShortChange: on('short'),
+          long,
+          onLongChange: on('long'),
           messages: windowMessages,
         }}
-        signal={signal.field}
-        execution={execution.field}
-        trailing={trailing.field}
-        partial={partial.field}
+        signal={rules.signal}
+        execution={rules.execution}
+        trailing={sellRules.trailing}
+        partial={sellRules.partial}
       />
     ),
     summary: {
       subject: symbol,
       how: maCrossHow({
-        amount: investment,
-        short: shortWindow,
-        long: longWindow,
-        signal: signal.signalSymbol,
-        execution: execution.text,
-        trailing: trailing.text,
-        partial: partial.text,
+        amount,
+        short,
+        long,
+        signal: rules.signalSymbol,
+        execution: rules.executionText,
+        ...sellRules.texts,
       }),
     },
     errorCount: countErrors([
@@ -72,46 +65,25 @@ export const useMaCrossMode = (shared: SharedModeProps): ModeController => {
       amountMessage,
       windowMessages.short,
       windowMessages.long,
-      signal.message,
-      ...trailing.messages,
-      ...partial.messages,
+      rules.message,
+      ...sellRules.messages,
     ]),
     reinvestLocked: true,
     reinvestNote: '이동평균 교차는 배당을 현금으로',
     taxSale: singleTaxSale(options),
     harvest: true,
-    saved: {
-      amount: investment,
-      short: shortWindow,
-      long: longWindow,
-      ...signal.saved,
-      ...execution.saved,
-      ...trailing.saved,
-      ...partial.saved,
-    },
-    load: (saved) => {
-      const next = pickValues(DEFAULTS, saved);
-      setInvestment(next.amount);
-      setShortWindow(next.short);
-      setLongWindow(next.long);
-      signal.load(saved);
-      execution.load(saved);
-      trailing.load(saved);
-      partial.load(saved);
-    },
+    saved: values,
+    load: mode.load,
     prepare: (ctx) => {
       const built = buildMaCrossRequest(
         {
           startDate: period.start,
           endDate: period.end,
-          investment,
-          shortWindow,
-          longWindow,
-          signalSymbol: signal.signalSymbol,
-          executionTiming: execution.timing,
-          trailingStop: trailing.stop,
-          trailingSell: trailing.sell,
-          partialTakeProfits: partial.steps,
+          ...values,
+          investment: amount,
+          shortWindow: short,
+          longWindow: long,
+          signalSymbol: rules.signalSymbol,
           ...options.values,
         },
         symbol,

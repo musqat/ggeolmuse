@@ -1,33 +1,34 @@
-import { useState } from 'react';
 import { backtestApi } from '@services/api';
 import { SimpleStrategyForm } from '../../forms/SimpleStrategyForm';
 import { SimpleResult } from '../../results/SimpleResult';
 import { type ModeController, type SharedModeProps, withSource } from '../types';
 import { commonFields } from '../commonFields';
 import { buildSimpleRequest } from './request';
-import { DEFAULTS } from './values';
-import { AMOUNT_UNITS, useAmountUnit, useRoundCost } from '../../shared/amountUnit';
+import { DEFAULTS, readSaved } from './values';
+import { useModeValues } from '../useModeValues';
+import { amountUnitOf } from '../ruleFields';
+import { useRoundCost } from '../../shared/amountUnit';
 import { amountIssue, countErrors } from '../../settings/checks';
 import { simpleHow } from '../../settings/summary';
-import { oneOf, pickValues } from '../../settings/snapshot';
 
 const LABEL = '금액';
 
 export const useSimpleMode = (shared: SharedModeProps): ModeController => {
   const { symbol, period, options } = shared;
-  const [initialInvestment, setInitialInvestment] = useState(DEFAULTS.amount);
-  const amountUnit = useAmountUnit();
+  const mode = useModeValues(DEFAULTS, readSaved);
+  const { values, on } = mode;
+  const { amount, unit, shares } = values;
   const { symbolField, periodField, symbolMessage, periodMessage } = commonFields(shared, { manualAction: true });
-  const byShares = amountUnit.unit === 'SHARES';
+  const byShares = unit === 'SHARES';
   const { perRound, defaultFx } = useRoundCost({
     symbol,
     startDate: period.start,
-    unit: amountUnit.unit,
-    shares: amountUnit.shares,
-    amount: initialInvestment,
+    unit,
+    shares,
+    amount,
     options: options.values,
   });
-  const amountMessage = amountIssue({ byShares, amount: initialInvestment, shares: amountUnit.shares, label: LABEL });
+  const amountMessage = amountIssue({ byShares, amount, shares, label: LABEL });
 
   return {
     id: 'simple',
@@ -40,9 +41,9 @@ export const useSimpleMode = (shared: SharedModeProps): ModeController => {
         amount={{
           label: LABEL,
           sharesLabel: '주식 수',
-          amount: initialInvestment,
-          onAmountChange: setInitialInvestment,
-          amountUnit,
+          amount,
+          onAmountChange: on('amount'),
+          amountUnit: amountUnitOf(mode),
           perRound: byShares ? perRound : undefined,
           defaultFx,
           message: amountMessage,
@@ -51,25 +52,20 @@ export const useSimpleMode = (shared: SharedModeProps): ModeController => {
     ),
     summary: {
       subject: symbol,
-      how: simpleHow({ byShares, amount: initialInvestment, shares: amountUnit.shares, perRound, defaultFx }),
+      how: simpleHow({ byShares, amount, shares, perRound, defaultFx }),
     },
     errorCount: countErrors([symbolMessage, periodMessage, amountMessage]),
     harvest: true,
-    saved: { amount: initialInvestment, unit: amountUnit.unit, shares: amountUnit.shares },
-    load: (saved) => {
-      const next = pickValues(DEFAULTS, saved);
-      setInitialInvestment(next.amount);
-      amountUnit.setUnit(oneOf(next.unit, AMOUNT_UNITS, 'AMOUNT'));
-      amountUnit.setShares(next.shares);
-    },
+    saved: values,
+    load: mode.load,
     prepare: (ctx) => {
       const built = buildSimpleRequest(
         {
           purchaseDate: period.start,
           saleDate: period.end,
-          initialInvestment,
-          unit: amountUnit.unit,
-          shares: amountUnit.shares,
+          initialInvestment: amount,
+          unit,
+          shares,
           ...options.values,
         },
         symbol,

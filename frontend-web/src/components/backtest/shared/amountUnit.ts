@@ -1,4 +1,3 @@
-import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import type { OHLCData } from '../../../types/ohlc';
 import { parseLocalDate, toLocalDateString } from '../../../utils/dateUtils';
@@ -19,13 +18,6 @@ export interface AmountUnitState extends AmountUnitValues {
   setUnit: (unit: AmountUnit) => void;
   setShares: (shares: string) => void;
 }
-
-// 모드마다 따로 둠(탭을 바꿔도 각자 단위 · 주식 수가 남음)
-export const useAmountUnit = (): AmountUnitState => {
-  const [unit, setUnit] = useState<AmountUnit>('AMOUNT');
-  const [shares, setShares] = useState('1');
-  return { unit, setUnit, shares, setShares };
-};
 
 // 회차마다 주식 수 상한
 export const MAX_SHARES = 1_000_000;

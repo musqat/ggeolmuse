@@ -1,6 +1,7 @@
-import type { AmountUnitValues } from '../../shared/amountUnit';
-import { NO_PICK, type DcaCadence, type FirstPick } from '../../shared/dcaSchedule';
+import { AMOUNT_UNITS, type AmountUnitValues } from '../../shared/amountUnit';
+import { NO_PICK, toCadence, type DcaCadence, type FirstPick } from '../../shared/dcaSchedule';
 import { amountOf, scheduleOf, text, type Fields, type Saved } from '../../shared/requestFields';
+import { oneOf, pickValues } from '../../settings/snapshot';
 
 export interface DcaSettings extends AmountUnitValues {
   // 회당 금액
@@ -21,6 +22,11 @@ export const DEFAULTS: DcaSettings = {
   cadence: 'MONTHLY',
   months: '3',
   firstPick: NO_PICK,
+};
+
+export const readSaved = (saved: unknown): DcaSettings => {
+  const next = pickValues(DEFAULTS, saved);
+  return { ...next, unit: oneOf(next.unit, AMOUNT_UNITS, DEFAULTS.unit), cadence: toCadence(next.cadence) };
 };
 
 export const fromRequest = (req: Fields): Saved<DcaSettings> => ({

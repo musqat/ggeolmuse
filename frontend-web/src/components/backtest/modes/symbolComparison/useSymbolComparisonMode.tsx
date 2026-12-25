@@ -1,21 +1,15 @@
-import { useState } from 'react';
 import { backtestApi } from '@services/api';
 import { SymbolComparisonForm } from '../../forms/SymbolComparisonForm';
 import { SymbolComparisonResult } from '../../results/SymbolComparisonResult';
 import { type ModeController, type SharedModeProps, withSource } from '../types';
 import { commonFields } from '../commonFields';
 import { buildSymbolComparisonRequest } from './request';
-import { DEFAULTS } from './values';
+import { DEFAULTS, MAX_SYMBOLS, readSaved } from './values';
+import { useModeValues } from '../useModeValues';
 import { amountIssue, countErrors, symbolIssue, symbolsIssue } from '../../settings/checks';
-import { pickValues } from '../../settings/snapshot';
 import { formatReadableWon } from '../../../../utils/format';
 
 const LABEL = '종목마다 금액';
-const MAX_SYMBOLS = 10;
-
-// 저장한 종목 목록(글자만, 겹치지 않게, 10개까지)
-const savedSymbols = (symbols: unknown[]) =>
-  [...new Set(symbols.filter((item): item is string => typeof item === 'string' && item.trim() !== ''))].slice(0, MAX_SYMBOLS);
 
 // 요약 첫 줄의 종목(셋까지, 나머지는 외 N)
 const subjectOf = (symbols: string[]) =>
@@ -23,15 +17,16 @@ const subjectOf = (symbols: string[]) =>
 
 export const useSymbolComparisonMode = (shared: SharedModeProps): ModeController => {
   const { symbol, supportedSymbols, period, options } = shared;
-  const [symbols, setSymbols] = useState<string[]>(DEFAULTS.symbols);
-  const [investment, setInvestment] = useState(DEFAULTS.investment);
+  const mode = useModeValues(DEFAULTS, readSaved);
+  const { values, on } = mode;
+  const { symbols, investment } = values;
   const { periodField, periodMessage } = commonFields(shared);
 
   const symbolsMessage = symbolsIssue(symbols);
   const amountMessage = amountIssue({ byShares: false, amount: investment, shares: '', label: LABEL });
 
   const addSymbol = (next: string) => {
-    if (symbols.length < MAX_SYMBOLS && !symbols.includes(next)) setSymbols([...symbols, next]);
+    if (symbols.length < MAX_SYMBOLS && !symbols.includes(next)) on('symbols')([...symbols, next]);
   };
 
   return {
@@ -43,12 +38,12 @@ export const useSymbolComparisonMode = (shared: SharedModeProps): ModeController
         symbols={{
           symbols,
           onAdd: addSymbol,
-          onRemove: (removed) => setSymbols(symbols.filter((s) => s !== removed)),
+          onRemove: (removed) => on('symbols')(symbols.filter((s) => s !== removed)),
           supportedSymbols,
           message: symbolsMessage,
         }}
         period={periodField}
-        amount={{ label: LABEL, amount: investment, onAmountChange: setInvestment, message: amountMessage }}
+        amount={{ label: LABEL, amount: investment, onAmountChange: on('investment'), message: amountMessage }}
       />
     ),
     summary: {
@@ -56,16 +51,12 @@ export const useSymbolComparisonMode = (shared: SharedModeProps): ModeController
       how: `종목마다 ${formatReadableWon(parseFloat(investment))}`,
     },
     errorCount: countErrors([symbolsMessage, periodMessage, amountMessage]),
-    saved: { symbols, investment },
-    load: (saved) => {
-      const next = pickValues(DEFAULTS, saved);
-      setSymbols(savedSymbols(next.symbols));
-      setInvestment(next.investment);
-    },
+    saved: values,
+    load: mode.load,
     // 보던 종목을 맨 앞에(목록에 있는 종목만, 10개까지)
     onEnter: () => {
       if (symbolIssue(symbol, supportedSymbols) || symbols.includes(symbol)) return;
-      setSymbols([symbol, ...symbols].slice(0, MAX_SYMBOLS));
+      on('symbols')([symbol, ...symbols].slice(0, MAX_SYMBOLS));
     },
     prepare: (ctx) => {
       const built = buildSymbolComparisonRequest(

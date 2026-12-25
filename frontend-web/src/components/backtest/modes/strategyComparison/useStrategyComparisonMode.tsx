@@ -1,4 +1,3 @@
-import { useRef, useState } from 'react';
 import { backtestApi } from '@services/api';
 import { StrategyComparisonForm } from '../../forms/StrategyComparisonForm';
 import { StrategyComparisonResult } from '../../results/StrategyComparisonResult';
@@ -7,10 +6,10 @@ import type { ComparisonStrategyType } from '../../comparison/types';
 import { type ModeController, type SharedModeProps, withSource } from '../types';
 import { commonFields } from '../commonFields';
 import { buildStrategyComparisonRequest, type StrategyChip } from './request';
-import { DEFAULTS, newChip, savedChips } from './values';
+import { DEFAULTS, newChip, readSaved } from './values';
+import { useModeValues } from '../useModeValues';
 import { hasSellRates } from '../../shared/sellRates';
 import { amountIssue, countErrors, type FieldMessage } from '../../settings/checks';
-import { pickValues } from '../../settings/snapshot';
 import type { SummaryLine } from '../../settings/SettingsSummary';
 import { formatReadableWon } from '../../../../utils/format';
 import { comparisonRoundIssue } from '../../shared/roundLimit';
@@ -31,10 +30,9 @@ const nextNumber = (chips: StrategyChip[]) => Math.max(0, ...chips.map((chip) =>
 
 export const useStrategyComparisonMode = (shared: SharedModeProps): ModeController => {
   const { symbol, period, options } = shared;
-  const [investment, setInvestment] = useState(DEFAULTS.investment);
-  const [chips, setChips] = useState<StrategyChip[]>(DEFAULTS.chips);
-  const [openId, setOpenId] = useState<string | null>(DEFAULTS.openId);
-  const nextId = useRef(3);
+  const mode = useModeValues(DEFAULTS, readSaved);
+  const { values, on, update } = mode;
+  const { investment, chips, openId } = values;
   const { end, symbolField, periodField, symbolMessage, periodMessage } = commonFields(shared);
   const common = { startDate: period.start, endDate: end, investment };
 
@@ -84,21 +82,25 @@ export const useStrategyComparisonMode = (shared: SharedModeProps): ModeControll
   // 설정할 칸이 있는 칩만 더하면서 엶
   const addChip = (type: ComparisonStrategyType) => {
     if (chips.length >= MAX_COMPARISON_STRATEGIES) return;
-    const id = `s${nextId.current++}`;
-    setChips([...chips, newChip(id, type, nextName(chips, type))]);
-    if (strategyByType(type).Fields) setOpenId(id);
+    const id = `s${nextNumber(chips)}`;
+    update((prev) => ({
+      chips: [...chips, newChip(id, type, nextName(chips, type))],
+      openId: strategyByType(type).Fields ? id : prev.openId,
+    }));
   };
 
   // 열린 칩을 빼면 그 자리의 칩을 엶
   const removeChip = (id: string) => {
     const index = chips.findIndex((chip) => chip.id === id);
     const rest = chips.filter((chip) => chip.id !== id);
-    setChips(rest);
-    if (openId === id) setOpenId(rest[Math.min(index, rest.length - 1)]?.id ?? null);
+    const beside = rest[Math.min(index, rest.length - 1)]?.id ?? '';
+    update((prev) => ({ chips: rest, openId: prev.openId === id ? beside : prev.openId }));
   };
 
   const changeParam = (id: string, key: string, value: string) =>
-    setChips((prev) => prev.map((chip) => (chip.id === id ? { ...chip, params: { ...chip.params, [key]: value } } : chip)));
+    update((prev) => ({
+      chips: prev.chips.map((chip) => (chip.id === id ? { ...chip, params: { ...chip.params, [key]: value } } : chip)),
+    }));
 
   const OpenFields = open?.def.Fields;
 
@@ -110,10 +112,10 @@ export const useStrategyComparisonMode = (shared: SharedModeProps): ModeControll
       <StrategyComparisonForm
         symbol={symbolField}
         period={periodField}
-        amount={{ label: LABEL, amount: investment, onAmountChange: setInvestment, message: amountMessage }}
+        amount={{ label: LABEL, amount: investment, onAmountChange: on('investment'), message: amountMessage }}
         chips={views.map(({ chip, error, short }) => ({ id: chip.id, type: chip.type, name: chip.name, error, short }))}
         openId={openId}
-        onOpen={setOpenId}
+        onOpen={on('openId')}
         onRemove={removeChip}
         onAdd={addChip}
         chipsMessage={chipsMessage}
@@ -139,16 +141,8 @@ export const useStrategyComparisonMode = (shared: SharedModeProps): ModeControll
     errorCount:
       countErrors([symbolMessage, periodMessage, amountMessage]) + (chips.length < 2 ? 1 : 0) + badCount + (roundIssue ? 1 : 0),
     reinvestNote,
-    saved: { investment, chips, openId },
-    load: (saved) => {
-      const next = pickValues(DEFAULTS, saved);
-      // 저장한 칩 목록이 없으면 기본 칩
-      const restored = next.chips === DEFAULTS.chips ? DEFAULTS.chips : savedChips(next.chips).slice(0, MAX_COMPARISON_STRATEGIES);
-      setInvestment(next.investment);
-      setChips(restored);
-      setOpenId(restored.some((chip) => chip.id === next.openId) ? next.openId : null);
-      nextId.current = nextNumber(restored);
-    },
+    saved: values,
+    load: mode.load,
     prepare: (ctx) => {
       const built = buildStrategyComparisonRequest(
         {

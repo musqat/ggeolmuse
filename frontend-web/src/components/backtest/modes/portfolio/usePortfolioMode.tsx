@@ -1,17 +1,11 @@
-import { useState } from 'react';
-import {
-  backtestApi,
-  type PortfolioAllocation,
-  type PortfolioMethod,
-  type PortfolioRebalance,
-  type PortfolioTaxSale,
-} from '@services/api';
+import { backtestApi } from '@services/api';
 import { type ModeController, type SharedModeProps, withSource } from '../types';
 import { commonFields } from '../commonFields';
 import { PortfolioForm } from './PortfolioForm';
 import { PortfolioResult } from '../../results/portfolio/PortfolioResult';
 import { buildPortfolioRequest } from './request';
-import { DEFAULTS } from './values';
+import { DEFAULTS, readSaved } from './values';
+import { useModeValues } from '../useModeValues';
 import {
   cadenceText,
   countRounds,
@@ -19,8 +13,6 @@ import {
   parseMonths,
   resolveFirstPurchase,
   NO_PICK,
-  type DcaCadence,
-  type FirstPick,
 } from '../../shared/dcaSchedule';
 import {
   FIRST_AMOUNT,
@@ -34,8 +26,6 @@ import {
   rowsSellText,
   rowsSubject,
   saleOrder,
-  savedRows,
-  type PortfolioRow,
 } from '../../shared/portfolioRows';
 import {
   countErrors,
@@ -49,27 +39,15 @@ import {
 } from '../../settings/checks';
 import { dcaRoundIssue } from '../../shared/roundLimit';
 import { portfolioHow } from '../../settings/summary';
-import { oneOf, pickValues } from '../../settings/snapshot';
-import { PORTFOLIO_TAX_SALES, portfolioTaxSale } from '../../shared/taxSale';
-
-const ALLOCATIONS: readonly PortfolioAllocation[] = ['AMOUNT', 'WEIGHT'];
-const METHODS: readonly PortfolioMethod[] = ['LUMP_SUM', 'DCA'];
-const CADENCES: readonly DcaCadence[] = ['DAILY', 'WEEKLY', 'MONTHLY', 'MONTHS'];
-const REBALANCES: readonly PortfolioRebalance[] = ['NONE', 'YEARLY', 'QUARTERLY', 'MONTHLY'];
+import { portfolioTaxSale } from '../../shared/taxSale';
 
 export const usePortfolioMode = (shared: SharedModeProps): ModeController => {
   const { symbol, supportedSymbols, period, options } = shared;
+  const mode = useModeValues(DEFAULTS, readSaved);
+  const { values, on } = mode;
+  const { allocation, total, method, cadence, months, firstPick, rebalance, taxSale } = values;
   // 고치기 전에는 줄 하나(보던 종목 · 첫 금액)
-  const [edited, setEdited] = useState<PortfolioRow[] | null>(null);
-  const rows = edited ?? [newRow(symbol, FIRST_AMOUNT, '100')];
-  const [allocation, setAllocation] = useState<PortfolioAllocation>('AMOUNT');
-  const [total, setTotal] = useState(FIRST_AMOUNT);
-  const [method, setMethod] = useState<PortfolioMethod>('LUMP_SUM');
-  const [cadence, setCadence] = useState<DcaCadence>('MONTHLY');
-  const [months, setMonths] = useState(DEFAULTS.months);
-  const [firstPick, setFirstPick] = useState<FirstPick>(NO_PICK);
-  const [rebalance, setRebalance] = useState<PortfolioRebalance>('NONE');
-  const [taxSale, setTaxSale] = useState<PortfolioTaxSale>('NONE');
+  const rows = values.rows.length ? values.rows : [newRow(symbol, FIRST_AMOUNT, '100')];
 
   // 적립식 줄이 있으면 주기 · 첫 매수일 칸, 모든 줄이 적립식이면 금액 · 총액이 회당
   const dca = hasDcaRow(rows, method);
@@ -100,11 +78,11 @@ export const usePortfolioMode = (shared: SharedModeProps): ModeController => {
       <PortfolioForm
         assets={{
           rows,
-          onRowsChange: setEdited,
+          onRowsChange: on('rows'),
           allocation,
-          onAllocationChange: setAllocation,
+          onAllocationChange: on('allocation'),
           total,
-          onTotalChange: setTotal,
+          onTotalChange: on('total'),
           perRound: perRoundOnly,
           method,
           supportedSymbols,
@@ -113,9 +91,9 @@ export const usePortfolioMode = (shared: SharedModeProps): ModeController => {
         }}
         period={periodField}
         method={method}
-        onMethodChange={setMethod}
+        onMethodChange={on('method')}
         cadence={
-          dca ? { cadence, onCadenceChange: setCadence, months, onMonthsChange: setMonths, message: cadenceMessage } : undefined
+          dca ? { cadence, onCadenceChange: on('cadence'), months, onMonthsChange: on('months'), message: cadenceMessage } : undefined
         }
         first={
           dca
@@ -124,14 +102,14 @@ export const usePortfolioMode = (shared: SharedModeProps): ModeController => {
                 picked: !!firstPick.date,
                 min: period.start,
                 max: end,
-                onPick: (date) => setFirstPick({ date, start: period.start }),
-                onFollow: () => setFirstPick(NO_PICK),
+                onPick: (date) => on('firstPick')({ date, start: period.start }),
+                onFollow: () => on('firstPick')(NO_PICK),
                 message: firstMessage,
               }
             : undefined
         }
         rebalance={rebalance}
-        onRebalanceChange={setRebalance}
+        onRebalanceChange={on('rebalance')}
       />
     ),
     summary: {
@@ -153,26 +131,13 @@ export const usePortfolioMode = (shared: SharedModeProps): ModeController => {
       countErrors([periodMessage, totalMessage, ...rowMessages.flatMap(portfolioRowMessageList), cadenceMessage, firstMessage]) +
       (isWeightSumBad(rows, allocation, rowMessages) ? 1 : 0),
     // 판매 방식과 정한 순서의 먼저 팔 종목부터 목록(빈 종목은 줄 번호)
-    taxSale: portfolioTaxSale(taxSale, setTaxSale, {
+    taxSale: portfolioTaxSale(taxSale, on('taxSale'), {
       names: saleOrder(rows).map((index) => rowSymbol(rows[index]) || `${index + 1}번 종목`),
-      onMove: (position, step) => setEdited(moveSaleOrder(rows, position, step)),
+      onMove: (position, step) => on('rows')(moveSaleOrder(rows, position, step)),
     }),
     harvest: true,
-    // 고친 줄만 저장(고치기 전 줄은 되살린 뒤에도 보던 종목을 따라감)
-    saved: { rows: edited ?? [], allocation, total, method, cadence, months, firstPick, rebalance, taxSale },
-    load: (saved) => {
-      const next = pickValues(DEFAULTS, saved);
-      const restored = savedRows(next.rows);
-      setEdited(restored.length ? restored : null);
-      setAllocation(oneOf(next.allocation, ALLOCATIONS, 'AMOUNT'));
-      setTotal(next.total);
-      setMethod(oneOf(next.method, METHODS, 'LUMP_SUM'));
-      setCadence(oneOf(next.cadence, CADENCES, 'MONTHLY'));
-      setMonths(next.months);
-      setFirstPick(next.firstPick);
-      setRebalance(oneOf(next.rebalance, REBALANCES, 'NONE'));
-      setTaxSale(oneOf(next.taxSale, PORTFOLIO_TAX_SALES, 'NONE'));
-    },
+    saved: values,
+    load: mode.load,
     prepare: (ctx) => {
       const built = buildPortfolioRequest(
         {

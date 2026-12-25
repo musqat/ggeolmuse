@@ -1,4 +1,4 @@
-import { COMPARISON_STRATEGIES, strategyByType } from '../../comparison/catalog';
+import { COMPARISON_STRATEGIES, MAX_COMPARISON_STRATEGIES, strategyByType } from '../../comparison/catalog';
 import type { ComparisonStrategyType, StrategyParams } from '../../comparison/types';
 import { percent, scheduleOf, text, type Fields, type Saved } from '../../shared/requestFields';
 import { oneOf, pickValues } from '../../settings/snapshot';
@@ -33,7 +33,7 @@ const chipName = (type: ComparisonStrategyType, name: string) =>
   type === 'MA_CROSS' ? name.replace(/^이동평균(?=$| \d+$)/, strategyByType(type).name) : name;
 
 // 저장한 칩 가운데 모양이 맞는 것(값은 글자 칸만)
-export const savedChips = (items: unknown[]): StrategyChip[] =>
+const savedChips = (items: unknown[]): StrategyChip[] =>
   items.flatMap((item) => {
     const chip = pickValues({ id: '', type: '', name: '' }, item);
     const type = oneOf(chip.type, TYPES, 'SIMPLE');
@@ -43,6 +43,13 @@ export const savedChips = (items: unknown[]): StrategyChip[] =>
     const params = Object.fromEntries(entries.filter((entry): entry is [string, string] => typeof entry[1] === 'string'));
     return [{ id: chip.id, type, name: chipName(type, chip.name), params }];
   });
+
+// 저장한 칩 목록이 없으면 기본 칩
+export const readSaved = (saved: unknown): StrategyComparisonSettings => {
+  const next = pickValues(DEFAULTS, saved);
+  const chips = next.chips === DEFAULTS.chips ? next.chips : savedChips(next.chips).slice(0, MAX_COMPARISON_STRATEGIES);
+  return { ...next, chips, openId: chips.some((chip) => chip.id === next.openId) ? next.openId : '' };
+};
 
 // 전략 비교 칩 하나의 칸(요청 칸 이름 → 칩 칸)
 const chipParams = (type: ComparisonStrategyType, strategy: Fields): StrategyParams => {

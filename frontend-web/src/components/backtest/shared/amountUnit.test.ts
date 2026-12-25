@@ -1,9 +1,9 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { createElement, type ReactNode } from 'react'
-import { act, renderHook, waitFor } from '@testing-library/react'
+import { renderHook, waitFor } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { stockApi } from '../../../services/api'
-import { estimateRoundCost, fetchStartQuote, parseShares, useAmountUnit, useRoundCost } from './amountUnit'
+import { estimateRoundCost, fetchStartQuote, parseShares, useRoundCost } from './amountUnit'
 import { PLAIN_OPTIONS } from '../testOptions'
 
 vi.mock('../../../services/api', () => ({
@@ -18,20 +18,6 @@ const candle = (symbol: string, date: string, closePrice: number) => ({ symbol, 
 beforeEach(() => {
   getOHLCData.mockReset()
   getExchangeRatesBulk.mockReset()
-})
-
-describe('useAmountUnit', () => {
-  it('금액 단위 · 주식 수 1 에서 시작하고 고른 단위 · 주식 수를 남긴다', () => {
-    const { result } = renderHook(() => useAmountUnit())
-    expect(result.current).toMatchObject({ unit: 'AMOUNT', shares: '1' })
-
-    act(() => {
-      result.current.setUnit('SHARES')
-      result.current.setShares('3')
-    })
-
-    expect(result.current).toMatchObject({ unit: 'SHARES', shares: '3' })
-  })
 })
 
 describe('parseShares', () => {
