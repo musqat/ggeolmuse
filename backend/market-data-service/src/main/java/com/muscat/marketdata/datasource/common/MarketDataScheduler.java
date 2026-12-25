@@ -23,9 +23,6 @@ import org.springframework.stereotype.Component;
 @RequiredArgsConstructor
 public class MarketDataScheduler {
 
-  // 시총 작업 성공으로 보는 갱신 비율(SEC 다섯 분기로 약 0.45, Nasdaq 때 약 0.52)
-  static final double MIN_MARKET_CAP_COVERAGE = 0.3;
-
   private final AssetRepository assetRepository;
   private final FxRateRepository fxRateRepository;
   private final AssetEventPort assetEventPort;
@@ -95,9 +92,6 @@ public class MarketDataScheduler {
 
     List<Asset> assets = assetRepository.findByActiveTrueAndAssetTypeNot(Asset.INDEX_TYPE);
     int updated = marketCapUpdater.updateAll(assets);
-    if (updated > 0 && updated >= assets.size() * MIN_MARKET_CAP_COVERAGE) {
-      taskRuns.succeeded(TaskRuns.MARKET_CAP);
-    }
 
     log.info("=== [스케줄러] 시가총액 업데이트 완료: {}개 ===", updated);
   }

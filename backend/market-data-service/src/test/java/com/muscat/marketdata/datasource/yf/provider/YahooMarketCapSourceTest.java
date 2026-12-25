@@ -15,6 +15,7 @@ import com.muscat.marketdata.datasource.sec.SecSharesClient;
 import com.muscat.marketdata.datasource.sec.SecSharesClient.IssuerShares;
 import com.muscat.marketdata.domain.entity.Asset;
 import com.muscat.marketdata.domain.repository.AssetRepository;
+import com.muscat.marketdata.domain.service.support.TaskRuns;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.math.BigDecimal;
 import java.time.Clock;
@@ -37,7 +38,8 @@ class YahooMarketCapSourceTest {
   private final SecSharesClient sec = mock(SecSharesClient.class);
   private final AssetRepository assetRepository = mock(AssetRepository.class);
   private final YahooMarketCapSource source = new YahooMarketCapSource(sec, CLOCK);
-  private final MarketCapUpdater service = new MarketCapUpdater(source, assetRepository, new SimpleMeterRegistry());
+  private final MarketCapUpdater service = new MarketCapUpdater(source, assetRepository, mock(TaskRuns.class),
+    new SimpleMeterRegistry());
 
   // 티커 하나만 있는 발행사
   private static IssuerShares own(String symbol, long count) {

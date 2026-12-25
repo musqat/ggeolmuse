@@ -4,6 +4,7 @@ import com.muscat.marketdata.datasource.common.MarketDataProvider.MarketCapSourc
 import com.muscat.marketdata.datasource.common.MarketDataProvider.MarketCaps;
 import com.muscat.marketdata.domain.entity.Asset;
 import com.muscat.marketdata.domain.repository.AssetRepository;
+import com.muscat.marketdata.domain.service.support.TaskRuns;
 import io.micrometer.core.instrument.Gauge;
 import io.micrometer.core.instrument.MeterRegistry;
 import java.util.ArrayList;
@@ -18,22 +19,28 @@ import org.springframework.stereotype.Component;
 @Component
 public class MarketCapUpdater {
 
-  // 저장된 값보다 이만큼 넘게 오른 값은 받은 쪽 오류로 보고 건너뜀(내리는 값은 바로잡기라 저장)
+  // 전체 갱신에서 저장된 값보다 이만큼 넘게 오른 값은 받은 쪽 오류로 보고 건너뜀(내리는 값은 바로잡기라 저장)
   static final long MAX_JUMP = 10;
+  // 전체 갱신의 성공으로 보는 비율(SEC 다섯 분기로 약 0.45, Nasdaq 때 약 0.52)
+  static final double MIN_COVERAGE = 0.3;
 
   private final MarketCapSource marketCapSource;
   private final AssetRepository assetRepository;
+  private final TaskRuns taskRuns;
   // 마지막 전체 갱신에서 넘긴 종목 가운데 바꾼 비율
   private volatile double coverage;
 
-  public MarketCapUpdater(MarketCapSource marketCapSource, AssetRepository assetRepository, MeterRegistry registry) {
+  public MarketCapUpdater(MarketCapSource marketCapSource, AssetRepository assetRepository, TaskRuns taskRuns,
+                          MeterRegistry registry) {
     this.marketCapSource = marketCapSource;
     this.assetRepository = assetRepository;
+    this.taskRuns = taskRuns;
     Gauge.builder("marketdata.market.cap.coverage", this, updater -> updater.coverage)
       .description("마지막 시가총액 전체 갱신에서 바꾼 종목 비율(0 ~ 1)")
       .register(registry);
   }
 
+  // 바꾼 비율이 MIN_COVERAGE 이상이면 시가총액 작업의 성공 시각을 남김
   public int updateAll(List<Asset> assets) {
     log.info("[시총] 전체 업데이트 시작: {}개 종목", assets.size());
     MarketCaps fetched = marketCapSource.fetchMarketCaps(assets);
@@ -69,10 +76,13 @@ public class MarketCapUpdater {
         jumped.subList(0, Math.min(20, jumped.size())));
     }
     log.info("[시총] 전체 업데이트 완료: {}/{}개, 보통주가 아니라 비움 {}개", changed, assets.size(), cleared);
+    if (coverage >= MIN_COVERAGE) {
+      taskRuns.succeeded(TaskRuns.MARKET_CAP);
+    }
     return changed;
   }
 
-  // 저장된 종목이 없거나 공급원에 값이 없거나 저장된 값보다 크게 오르면 false
+  // 관리자가 고른 한 종목이라 크게 오른 값도 저장(저장된 종목이 없거나 공급원에 값이 없으면 false)
   public boolean updateOne(String symbol) {
     String upper = symbol.toUpperCase();
     Optional<Asset> asset = assetRepository.findById(upper);
@@ -88,11 +98,6 @@ public class MarketCapUpdater {
     Long marketCap = fetched.found().get(upper);
     if (marketCap == null || marketCap <= 0) {
       log.warn("[시총] 시가총액 없음: symbol={}", upper);
-      return false;
-    }
-    if (jumpsTooHigh(asset.get(), marketCap)) {
-      log.warn("[시총] 저장된 값 {} 의 {}배 넘게 올라 건너뜀: symbol={}, marketCap={}", asset.get().getMarketCap(), MAX_JUMP,
-        upper, marketCap);
       return false;
     }
 

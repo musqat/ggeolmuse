@@ -4,7 +4,7 @@
       interval: 1m
       rules:
         - alert: CandleCollectionMissing
-          # 평일 10시(KST)인데 오늘 7시 30분 캔들 수집의 완료가 없음(종목 절반 이상이 실패한 수집은 완료가 아님, 다시 뜬 파드는 DB 의 완료 시각을 냄)
+          # 평일 10시(KST)인데 오늘 7시 30분 캔들 수집의 완료가 없음(종목 절반 이상이 실패했거나 활성 종목의 20% 가 안 되는 수집은 완료가 아님, 다시 뜬 파드는 DB 의 완료 시각을 냄)
           expr: |
             max(marketdata_task_last_success_seconds{job="market-data-service", task="candles"})
               < floor((vector(time()) + 32400) / 86400) * 86400 - 5400
