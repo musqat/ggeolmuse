@@ -96,7 +96,7 @@ class SecSharesClientTest {
   }
 
   @Test
-  @DisplayName("값이 없는 분기 프레임(404)은 건너뛰고 받은 분기만 쓴다")
+  @DisplayName("값이 없는 분기 프레임(404)은 건너뛰고, 주식 수가 없는 회사의 티커는 0 으로 돌려준다")
   void missingFrame() {
     server.expect(requestTo(TICKERS)).andRespond(withSuccess(TICKERS_JSON, MediaType.APPLICATION_JSON));
     server.expect(requestTo(FRAME + "CY2026Q4I.json")).andRespond(withResourceNotFound());
@@ -107,7 +107,10 @@ class SecSharesClientTest {
     }
 
     assertThat(client.sharesByTicker(TODAY)).containsOnly(
-      Map.entry("AAPL", new IssuerShares(320193, "AAPL", 14_900_000_000L)));
+      Map.entry("AAPL", new IssuerShares(320193, "AAPL", 14_900_000_000L)),
+      Map.entry("GOOGL", new IssuerShares(1652044, "GOOG", 0)),
+      Map.entry("GOOG", new IssuerShares(1652044, "GOOG", 0)),
+      Map.entry("NOFACT", new IssuerShares(9, "NOFACT", 0)));
     server.verify();
   }
 

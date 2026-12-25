@@ -32,7 +32,7 @@ public class YahooMarketCapSource implements MarketCapSource {
   private final SecSharesClient secSharesClient;
   private final Clock clock;
 
-  // 주식 수 · 종가가 둘 다 있는 보통주만(발행사 주식 수가 있어도 보통주가 아니면 시가총액 없음)
+  // 주식 수 · 종가가 둘 다 있는 보통주만(보통주가 아니면 주식 수와 상관없이 시가총액 없음)
   @Override
   public MarketCaps fetchMarketCaps(List<Asset> assets) {
     Map<String, IssuerShares> shares;
@@ -56,7 +56,7 @@ public class YahooMarketCapSource implements MarketCapSource {
         continue;
       }
       BigDecimal close = asset.getLatestClose();
-      if (close != null) {
+      if (close != null && issuer.count() > 0) {
         found.put(symbol, close.multiply(BigDecimal.valueOf(issuer.count()))
           .divide(DepositaryRatios.of(symbol), 0, RoundingMode.HALF_UP).longValue());
       }
