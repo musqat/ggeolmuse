@@ -104,7 +104,13 @@ public final class TradeLedger {
   public StrategyTransaction buyWithDeposit(Holding holding, LocalDate planned, LocalDate date,
                                             BigDecimal marketPrice, BigDecimal krw, String trigger,
                                             @Nullable TradeReason reason) {
-    RoundPurchase purchase = RoundPurchase.byAmount(krw, marketPrice, fxOn(date), costs);
+    return buyRound(holding, planned, date, RoundPurchase.byAmount(krw, marketPrice, fxOn(date), costs), trigger,
+      reason);
+  }
+
+  // 받은 날짜 환율로 정한 회차 매수(체결가 · 주식 수 · 수수료 · 넣는 원화)를 그대로 산 거래
+  public StrategyTransaction buyRound(Holding holding, LocalDate planned, LocalDate date, RoundPurchase purchase,
+                                      String trigger, @Nullable TradeReason reason) {
     return buy(holding, StrategyTransaction.buy(order(holding, planned, date, purchase.price(), defaultFxDate(date),
       trigger, reason), purchase.shares(), purchase.feeUsd(), purchase.amountKrw(), null));
   }
