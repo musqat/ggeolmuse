@@ -40,6 +40,21 @@ jobs:
           BASE: ${{ github.event.pull_request.base.sha }}
         run: go run ./cmd/ci-changes -event "$EVENT" -base "$BASE" >> "$GITHUB_OUTPUT"
 
+      # PR 이 검사하는 코드(master 와 합친 것)의 해시를 이름에 둔 표식, 머지 뒤 release-check 가 찾음
+      - name: 검사하는 코드 해시
+        id: tree
+        if: github.event_name == 'pull_request'
+        run: |
+          git rev-parse 'HEAD^{tree}' > "$RUNNER_TEMP/tree"
+          echo "tree=$(cat "$RUNNER_TEMP/tree")" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        if: github.event_name == 'pull_request'
+        with:
+          name: tested-${{ steps.tree.outputs.tree }}
+          path: ${{ runner.temp }}/tree
+          retention-days: 14
+          overwrite: true
+
   build-bom:
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -987,7 +1002,7 @@ jobs:
           echo "$NEEDS" | jq -r 'to_entries[] | "\(.key): \(.value.result)"'
           exit 1
 
-  # 머지한 PR 번호와 빌드할 서비스 칸에 체크가 있는지(PR 없는 커밋 · 체크 없는 머지는 릴리스를 부르지 않음)
+  # 머지한 PR 번호 · 빌드할 서비스 칸에 체크가 있는지 · PR 에서 통과한 코드인지(PR 없는 커밋 · 체크 없는 머지는 릴리스를 부르지 않음)
   release-check:
     if: github.event_name == 'push'
     runs-on: ubuntu-latest
@@ -995,8 +1010,10 @@ jobs:
     permissions:
       contents: read
       pull-requests: read
+      actions: read
     outputs:
       release: ${{ steps.check.outputs.release }}
+      tested: ${{ steps.tested.outputs.tested }}
       pr: ${{ steps.pr.outputs.number }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -1013,15 +1030,49 @@ jobs:
             --jq "[.[] | select(.merged_at != null and .merge_commit_sha == \"$GITHUB_SHA\")][0] // {}" > "$RUNNER_TEMP/pr.json"
           jq -r '.body // ""' "$RUNNER_TEMP/pr.json" > "$RUNNER_TEMP/pr-body.md"
           echo "number=$(jq -r '.number // ""' "$RUNNER_TEMP/pr.json")" >> "$GITHUB_OUTPUT"
+          echo "head=$(jq -r '.head.sha // ""' "$RUNNER_TEMP/pr.json")" >> "$GITHUB_OUTPUT"
       - id: check
         working-directory: tools
         shell: bash
         run: go run ./cmd/release-plan -checked "$RUNNER_TEMP/pr-body.md" | tee -a "$GITHUB_OUTPUT"
+      # 머지한 코드의 해시와 같은 표식을 같은 PR 커밋이 남겼고 그 실행의 ci-result · E2E 가 성공했는지(못 물으면 false)
+      - name: PR 에서 통과한 코드인지
+        id: tested
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HEAD_SHA: ${{ steps.pr.outputs.head }}
+        run: |
+          tested=false
+          tree=$(git rev-parse 'HEAD^{tree}')
+          if [ -n "$HEAD_SHA" ]; then
+            run=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=tested-$tree&per_page=100" \
+              --jq "[.artifacts[] | select(.workflow_run.head_sha == \"$HEAD_SHA\")][0].workflow_run.id // \"\"") || run=""
+            if [ -n "$run" ]; then
+              passed=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run/jobs?per_page=100" \
+                --jq '[.jobs[] | select((.name == "ci-result" or .name == "E2E") and .conclusion == "success")] | length') || passed=0
+              if [ "$passed" = 2 ]; then tested=true; fi
+            fi
+          fi
+          echo "tested=$tested" >> "$GITHUB_OUTPUT"
 
-  # master push 의 검사 · E2E 가 둘 다 성공하고 체크한 서비스가 있으면 릴리스(release.yml)
+  # PR 에서 통과한 코드 그대로면 master 검사를 기다리지 않고 릴리스(검사는 옆에서 끝까지 돌아 캐시를 저장)
+  release-tested:
+    needs: release-check
+    if: needs.release-check.outputs.release == 'true' && needs.release-check.outputs.tested == 'true'
+    # GitHub Release 를 만드는 잡이 contents: write
+    permissions:
+      contents: write
+      pull-requests: read
+      actions: read
+    uses: ./.github/workflows/release.yml
+    with:
+      pr: ${{ needs.release-check.outputs.pr }}
+    secrets: inherit
+
+  # 그사이 master 가 바뀌어 PR 의 코드와 다르면 master push 의 검사 · E2E 가 둘 다 성공한 뒤 릴리스
   release:
     needs: [ci-result, e2e, release-check]
-    if: ${{ !cancelled() && github.event_name == 'push' && needs.ci-result.result == 'success' && needs.e2e.result == 'success' && needs.release-check.outputs.release == 'true' }}
+    if: ${{ !cancelled() && github.event_name == 'push' && needs.ci-result.result == 'success' && needs.e2e.result == 'success' && needs.release-check.outputs.release == 'true' && needs.release-check.outputs.tested != 'true' }}
     # GitHub Release 를 만드는 잡이 contents: write
     permissions:
       contents: write
