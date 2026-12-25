@@ -93,6 +93,18 @@ class YahooMarketCapSourceTest {
   }
 
   @Test
+  @DisplayName("회사 주식 수가 없으면 보통주는 그대로 두고 회사채 · 우선주만 시가총액이 없는 종목으로")
+  void skipsIssuerWithoutCount() {
+    IssuerShares comcast = new IssuerShares(1166691, "CMCSA", 0);
+    given(sec.sharesByTicker(TODAY)).willReturn(Map.of("CMCSA", comcast, "CCZ", comcast));
+
+    MarketCaps caps = source.fetchMarketCaps(List.of(named("CMCSA", "Comcast Corp - Class A"), named("CCZ", "Comcast Corp")));
+
+    assertThat(caps.found()).isEmpty();
+    assertThat(caps.none()).containsOnly("CCZ");
+  }
+
+  @Test
   @DisplayName("SEC 호출이 실패하면 빈 결과라 아무것도 바꾸지 않는다")
   void secFailure() {
     given(sec.sharesByTicker(any())).willThrow(new IllegalStateException("down"));

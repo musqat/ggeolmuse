@@ -40,7 +40,7 @@ public class SecSharesClient {
   public record SharesFact(long cik, LocalDate end, long val) {
   }
 
-  // 티커의 발행사와 그 발행사의 대표 티커 · 보통주 수
+  // 티커의 발행사와 그 발행사의 대표 티커 · 보통주 수(공시에 회사 전체 주식 수가 없으면 0)
   public record IssuerShares(long cik, String primary, long count) {
   }
 
@@ -99,11 +99,8 @@ public class SecSharesClient {
 
     Map<String, IssuerShares> byTicker = new HashMap<>();
     tickers.forEach((cik, symbols) -> {
-      Long value = shares.get(cik);
-      if (value != null) {
-        IssuerShares issuer = new IssuerShares(cik, CommonStockRule.primary(symbols), value);
-        symbols.forEach(symbol -> byTicker.put(symbol, issuer));
-      }
+      IssuerShares issuer = new IssuerShares(cik, CommonStockRule.primary(symbols), shares.getOrDefault(cik, 0L));
+      symbols.forEach(symbol -> byTicker.put(symbol, issuer));
     });
     log.info("[SEC] 주식 수 수집: 회사 {}개, 티커 {}개", shares.size(), byTicker.size());
     return byTicker;
