@@ -264,6 +264,24 @@ describe('BacktestHistoryPanel', () => {
       expect(rows[1]).toHaveTextContent('+12.50%')
     })
 
+    it('다른 쪽으로 넘겨도 앞쪽에서 고른 기록과 비교하고, 닫으면 다시 고를 수 있다', async () => {
+      const panel = (historyData: typeof data, historyPage: number) => (
+        <BacktestHistoryPanel historyData={historyData} historyLoading={false} isAuthenticated historyPage={historyPage}
+          setHistoryPage={vi.fn()} historyTotalPages={2} />
+      )
+      const { rerender } = render(panel(data.slice(0, 2), 0))
+      const boxes = screen.getAllByRole('checkbox')
+      await userEvent.click(boxes[0])
+      await userEvent.click(boxes[1])
+
+      rerender(panel(data.slice(2), 1))
+
+      expect(screen.getByRole('region', { name: '두 기록 비교' })).toHaveTextContent('총 수익률+40.00%+12.50%')
+      expect(screen.getByRole('checkbox')).toBeDisabled()
+      await userEvent.click(screen.getByRole('button', { name: /닫기/ }))
+      expect(screen.getByRole('checkbox')).toBeEnabled()
+    })
+
     it('두 기록을 고르면 결과와 다른 설정 칸을 나란히 보이고, 셋째는 고를 수 없다', async () => {
       renderPanel({ historyData: data, historyTotalPages: 1 })
       const boxes = screen.getAllByRole('checkbox')

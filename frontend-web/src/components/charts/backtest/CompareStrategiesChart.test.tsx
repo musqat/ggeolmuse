@@ -59,6 +59,7 @@ describe('CompareStrategiesChart', () => {
     expect(getExchangeRatesBulk).not.toHaveBeenCalled()
     const [price] = readCharts()
     expect(price.lines).toEqual(['stockPrice:주가'])
+    expect(price.yDomains).toEqual([[88, 112]])
     expect(price.dots).toEqual([
       { x: '2026-03-02', y: 100, fill: '#3b82f6' },
       { x: '2026-03-02', y: 100, fill: '#ef4444' },
