@@ -63,6 +63,13 @@ public final class BacktestRequestValidator {
     }
   }
 
+  /** 매수일이 오늘 뒤인지 검사 */
+  public static void requirePurchased(LocalDate purchaseDate, LocalDate today) {
+    if (purchaseDate.isAfter(today)) {
+      throw new BacktestException(BacktestResponse.PURCHASE_DATE_IN_FUTURE);
+    }
+  }
+
   /** 회당 금액 · 주식 수 가운데 하나만, 회당 금액 0 초과 · 주식 수 1 ~ 상한 검사 */
   public static void requirePerPurchase(BigDecimal amountPerPurchase, Integer sharesPerPurchase) {
     if ((amountPerPurchase == null) == (sharesPerPurchase == null)) {

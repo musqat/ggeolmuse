@@ -111,7 +111,9 @@ public class TradingSimulationServiceImpl implements TradingSimulationService {
     if (request.getSaleDate() != null) {
       BacktestRequestValidator.requireDateRange(request.getPurchaseDate(), request.getSaleDate());
     }
-    RunOptions options = RunOptions.of(request, LocalDate.now(clock));
+    LocalDate today = LocalDate.now(clock);
+    BacktestRequestValidator.requirePurchased(request.getPurchaseDate(), today);
+    RunOptions options = RunOptions.of(request, today);
     LocalDate valuationDate = options.valuationDate();
 
     Map<LocalDate, OHLCPriceDto> priceMap = loadPriceMap(request.getSymbol(),
