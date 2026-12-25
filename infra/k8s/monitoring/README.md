@@ -14,6 +14,7 @@ Prometheus · Grafana · AlertManager · Loki · Alloy · Tempo, 자바 서비�
 - 테스트 — [`alert-rules-test/`](alert-rules-test/)(promtool, 규칙과 같은 그룹마다 한 파일), 대응 문서 · 대시보드 링크 · 울리는 테스트가 빠지면 CI 실패
 - 로그 규칙 — [`loki-values.yaml`](loki-values.yaml), 서비스 ERROR 급증 · 화면 오류 급증을 Loki 가 직접 보고 AlertManager 로
 - 받는 곳 — Slack(AlertmanagerConfig), critical 은 문자도
+- 억제 — 원인 알림(노드 · 브로커 · 서비스 정지, 빠른 소진)이 울리는 동안 그 여파인 알림은 안 보냄, 규칙은 `alertmanagerconfig.yaml`
 - 끈 차트 내장 알림 — 노드 정지 · 아침 기동 때 늘 울리는 것, 대신 30분 기준 노드 · 파드 준비 알림
 
 <details>

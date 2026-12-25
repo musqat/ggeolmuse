@@ -616,10 +616,10 @@ jobs:
             grep -q "key: $key\$" rendered-amc.yaml || { echo "::error::Alertmanager 웹훅 $key 없음"; exit 1; }
           done
 
-      # 묶음에 적힌 판의 Loki · Alloy 를 렌더해 설정 · 로그 규칙을 그 이미지로 검사하고 규칙마다 대응 문서가 있는지(tools/cmd/log-stack-check)
+      # 묶음에 적힌 판의 Loki · Alloy · Prometheus 를 렌더하고, Loki · Alloy 의 설정 · 로그 규칙을 그 이미지로 검사하고 규칙마다 대응 문서가 있는지(tools/cmd/log-stack-check)
       - name: 로그 수집 · 로그 규칙 검사
         run: |
-          for app in loki alloy; do
+          for app in loki alloy prometheus; do
             read -r repo chart version < <(awk -v r="    $app:" '
               $0 == r { on = 1; next }
               on && $1 == "repoURL:" { repo = $2 }
@@ -630,6 +630,14 @@ jobs:
           done
           cd tools
           go run ./cmd/log-stack-check ../loki-render.yaml ../alloy-render.yaml ../infra/k8s/monitoring/RUNBOOK.md
+
+      # 억제 규칙이 가리키는 알림이 앱 규칙 · 차트 내장 규칙 · 로그 규칙 가운데 있는지(위 두 단계의 렌더, tools/cmd/inhibit-check)
+      - name: 알림 억제 규칙 검사
+        run: |
+          helm template ggeolmuse infra/k8s/charts/ggeolmuse -f infra/k8s/charts/ggeolmuse/values-prod.yaml \
+            --show-only templates/monitoring/alertmanagerconfig.yaml > alertmanagerconfig.yaml
+          cd tools
+          go run ./cmd/inhibit-check ../alertmanagerconfig.yaml ../alert-rules.yaml ../prometheus-render.yaml ../loki-render.yaml
 
       # 아침 기동 확인 스크립트를 가짜 curl 로(Prometheus 연결 실패 뒤 대기 · 연결 안 됨 · 지표 없음 문구)
       - name: 아침 기동 확인 스크립트 테스트
