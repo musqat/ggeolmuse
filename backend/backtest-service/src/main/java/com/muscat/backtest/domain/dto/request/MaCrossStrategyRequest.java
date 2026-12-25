@@ -2,12 +2,14 @@ package com.muscat.backtest.domain.dto.request;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.muscat.backtest.common.constants.BacktestConstants.MovingAverage;
+import com.muscat.backtest.common.constants.BacktestConstants.RequestLimit;
 import com.muscat.backtest.common.enums.type.ExecutionTiming;
 import com.muscat.backtest.common.enums.type.PeriodEnd;
 import com.muscat.backtest.common.enums.type.StrategyType;
 import com.muscat.backtest.common.enums.type.TaxSale;
 import com.muscat.commonlib.constants.CommonConstants;
 import io.swagger.v3.oas.annotations.media.Schema;
+import jakarta.validation.constraints.DecimalMax;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
@@ -50,6 +52,7 @@ public class MaCrossStrategyRequest extends RequestOptions implements SignalStra
   @Schema(description = "원금: 첫 골든 크로스에 전부 넣는 돈 (KRW, 첫 골든 크로스 뒤 매수는 판 돈 전부)", example = "10000000.00", requiredMode = Schema.RequiredMode.REQUIRED)
   @NotNull(message = "투자금액은 필수입니다")
   @Positive(message = "투자금액은 0보다 커야 합니다")
+  @DecimalMax(value = RequestLimit.AMOUNT_LIMIT, inclusive = false, message = "투자금액은 1조원 미만이어야 합니다")
   private BigDecimal investmentAmount;
 
   @Schema(description = "짧은 이동평균 기간 (거래일 2 ~ 250, 긴 기간보다 작게, 비우면 20)", example = "20")

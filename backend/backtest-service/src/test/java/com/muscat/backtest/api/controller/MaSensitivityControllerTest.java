@@ -20,13 +20,16 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
+import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.ContextConfiguration;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 
 @WebMvcTest(MaSensitivityController.class)
 @ContextConfiguration(classes = {MaSensitivityController.class, GlobalExceptionHandler.class, SecurityConfig.class,
@@ -35,6 +38,8 @@ import org.springframework.test.web.servlet.ResultActions;
 @DisplayName("MaSensitivityController 요청 · 응답")
 class MaSensitivityControllerTest {
 
+  private static final String PATH = "/api/analysis/strategy/ma-cross/sensitivity";
+  private static final String TOKEN = "good-token";
   private static final String STRATEGY = "\"strategy\":{\"symbol\":\"AAPL\",\"startDate\":\"2024-01-01\","
     + "\"endDate\":\"2024-06-30\",\"investmentAmount\":10000000}";
 
@@ -48,8 +53,18 @@ class MaSensitivityControllerTest {
   private JwtDecoder jwtDecoder;
 
   private ResultActions post(String body) throws Exception {
-    return mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
-      .post("/api/analysis/strategy/ma-cross/sensitivity").contentType(MediaType.APPLICATION_JSON).content(body));
+    given(jwtDecoder.decode(TOKEN)).willReturn(Jwt.withTokenValue(TOKEN).header("alg", "none").subject("user-1").build());
+    return mockMvc.perform(MockMvcRequestBuilders.post(PATH).header(HttpHeaders.AUTHORIZATION, "Bearer " + TOKEN)
+      .contentType(MediaType.APPLICATION_JSON).content(body));
+  }
+
+  @Test
+  @DisplayName("토큰이 없으면 401 이고 실행하지 않는다")
+  void withoutToken() throws Exception {
+    mockMvc.perform(MockMvcRequestBuilders.post(PATH).contentType(MediaType.APPLICATION_JSON)
+      .content("{" + STRATEGY + ",\"shortWindows\":[10],\"longWindows\":[50]}")).andExpect(status().isUnauthorized());
+
+    verify(maSensitivityService, never()).run(any());
   }
 
   @Test

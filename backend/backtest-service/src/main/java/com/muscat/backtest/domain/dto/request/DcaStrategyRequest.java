@@ -9,6 +9,7 @@ import com.muscat.backtest.common.enums.type.StrategyType;
 import com.muscat.commonlib.constants.CommonConstants;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.AssertTrue;
+import jakarta.validation.constraints.DecimalMax;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
@@ -54,6 +55,7 @@ public class DcaStrategyRequest extends RequestOptions implements StrategyReques
   @Schema(description = "회당 투자 금액 (주식 수와 둘 중 하나, monthlyAmount 로 보내도 받음)", example = "100000.00")
   @JsonAlias("monthlyAmount")
   @Positive(message = "회당 금액은 0보다 커야 합니다")
+  @DecimalMax(value = RequestLimit.AMOUNT_LIMIT, inclusive = false, message = "회당 금액은 1조원 미만이어야 합니다")
   private BigDecimal amountPerPurchase;
 
   @Schema(description = "회당 주식 수 (정수 1 ~ 1,000,000, 회당 금액과 둘 중 하나, 매수일 종가 × 주식 수 + 수수료를 매수일 환율로 원화)", example = "1")
@@ -81,6 +83,7 @@ public class DcaStrategyRequest extends RequestOptions implements StrategyReques
 
   @Schema(description = "예산 (넘는 회차부터 사지 않고 예산 부족 구간으로 남김, null이면 무제한)", example = "1000000.00")
   @Positive(message = "예산은 0보다 커야 합니다")
+  @DecimalMax(value = RequestLimit.AMOUNT_LIMIT, inclusive = false, message = "예산은 1조원 미만이어야 합니다")
   private BigDecimal totalInvestmentLimit;
 
   // 이력 저장 JSON 에는 넣지 않음

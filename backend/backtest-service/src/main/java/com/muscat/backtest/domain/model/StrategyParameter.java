@@ -4,6 +4,7 @@ import com.fasterxml.jackson.annotation.JsonAlias;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.muscat.backtest.common.constants.BacktestConstants.Band;
 import com.muscat.backtest.common.constants.BacktestConstants.MovingAverage;
+import com.muscat.backtest.common.constants.BacktestConstants.RequestLimit;
 import com.muscat.backtest.common.enums.type.DcaFrequency;
 import com.muscat.backtest.common.enums.type.PriceDirection;
 import com.muscat.backtest.common.enums.type.StrategyType;
@@ -30,6 +31,7 @@ public class StrategyParameter {
   // 적립식 · 조건부용
   @JsonAlias("monthlyAmount")
   @Positive(message = "회당 금액은 0보다 커야 합니다")
+  @DecimalMax(value = RequestLimit.AMOUNT_LIMIT, inclusive = false, message = "회당 금액은 1조원 미만이어야 합니다")
   private BigDecimal amountPerPurchase;
 
   // 적립식 투자 전략용

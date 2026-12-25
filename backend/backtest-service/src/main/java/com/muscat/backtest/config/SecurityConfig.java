@@ -48,7 +48,8 @@ public class SecurityConfig {
       .authorizeHttpRequests(auth -> auth
         .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
         .requestMatchers(ServiceSecurity.SWAGGER_PATHS).permitAll()
-        // 백테스트(시뮬레이션 · 분석)는 비로그인 허용(gateway · 프론트와 같음), 히스토리 /api/backtest/** 는 인증
+        // 백테스트(시뮬레이션 · 분석)는 비로그인 허용, 민감도 격자 · 히스토리 /api/backtest/** 는 인증(gateway 와 같음)
+        .requestMatchers(HttpMethod.POST, "/api/analysis/strategy/ma-cross/sensitivity").authenticated()
         .requestMatchers(HttpMethod.POST, "/api/trading-simulation/**").permitAll()
         .requestMatchers(HttpMethod.POST, "/api/analysis/**").permitAll()
         .requestMatchers("/api/**").authenticated()

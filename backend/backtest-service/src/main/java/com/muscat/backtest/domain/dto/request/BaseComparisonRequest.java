@@ -2,6 +2,7 @@ package com.muscat.backtest.domain.dto.request;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.muscat.backtest.common.constants.BacktestConstants.Money;
+import com.muscat.backtest.common.constants.BacktestConstants.RequestLimit;
 import com.muscat.backtest.common.enums.type.ComparisonType;
 import com.muscat.backtest.common.enums.type.PeriodEnd;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -29,6 +30,7 @@ public abstract class BaseComparisonRequest implements HistorySource {
   @Schema(description = "투자 금액 (종목 비교는 종목마다, 전략 비교는 전략마다 원금: 단순 투자금 · 적립식 · 조건부 예산 · 이동평균 교차 · 밴드 원금)", example = "1000000.00", requiredMode = Schema.RequiredMode.REQUIRED)
   @NotNull(message = "투자금액은 필수입니다")
   @Positive(message = "투자금액은 0보다 커야 합니다")
+  @DecimalMax(value = RequestLimit.AMOUNT_LIMIT, inclusive = false, message = "투자금액은 1조원 미만이어야 합니다")
   private BigDecimal investmentAmount;
 
   @Schema(description = "토큰의 subject 로 채움", accessMode = Schema.AccessMode.READ_ONLY)

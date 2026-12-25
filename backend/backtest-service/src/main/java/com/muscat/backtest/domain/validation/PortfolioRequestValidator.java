@@ -1,6 +1,7 @@
 package com.muscat.backtest.domain.validation;
 
 import com.muscat.backtest.common.constants.BacktestConstants.Portfolio;
+import com.muscat.backtest.common.constants.BacktestConstants.RequestLimit;
 import com.muscat.backtest.common.enums.response.BacktestResponse;
 import com.muscat.backtest.common.enums.type.PortfolioAllocation;
 import com.muscat.backtest.common.enums.type.PortfolioStrategyType;
@@ -23,6 +24,7 @@ import java.util.Set;
  */
 public final class PortfolioRequestValidator {
 
+  private static final BigDecimal AMOUNT_LIMIT = new BigDecimal(RequestLimit.AMOUNT_LIMIT);
 
   private PortfolioRequestValidator() {}
 
@@ -87,12 +89,12 @@ public final class PortfolioRequestValidator {
     }
   }
 
-  /** 금액 방식은 줄마다 원 단위 금액 0 초과 · 비율 비움, 비율 방식은 원 단위 총액 0 초과 · 줄마다 비율 0 초과 · 줄 금액 1원 이상 · 합 100(±0.01) */
+  /** 금액 방식은 줄마다 원 단위 금액 0 초과 1조원 미만 · 비율 비움, 비율 방식은 원 단위 총액 0 초과 1조원 미만 · 줄마다 비율 0 초과 · 줄 금액 1원 이상 · 합 100(±0.01) */
   private static void requireAmounts(PortfolioRequest request) {
     List<PortfolioAsset> assets = request.getAssets();
     boolean valid = PortfolioAllocation.orAmount(request.getAllocation()) == PortfolioAllocation.AMOUNT
-      ? assets.stream().allMatch(asset -> positiveWon(asset.amount()) && asset.weightPercent() == null)
-      : positiveWon(request.getTotalAmount())
+      ? assets.stream().allMatch(asset -> validWon(asset.amount()) && asset.weightPercent() == null)
+      : validWon(request.getTotalAmount())
       && assets.stream().allMatch(asset -> Decimals.isPositive(asset.weightPercent()) && Decimals.isPositive(request.amountOf(asset)))
       && assets.stream().map(PortfolioAsset::weightPercent).reduce(BigDecimal.ZERO, BigDecimal::add)
       .subtract(Decimals.HUNDRED).abs().compareTo(Portfolio.WEIGHT_TOLERANCE) <= 0;
@@ -118,7 +120,7 @@ public final class PortfolioRequestValidator {
 
 
   // 0 초과 · 원 미만 자리 없음
-  private static boolean positiveWon(BigDecimal value) {
-    return Decimals.isPositive(value) && value.stripTrailingZeros().scale() <= 0;
+  private static boolean validWon(BigDecimal value) {
+    return Decimals.isPositive(value) && value.compareTo(AMOUNT_LIMIT) < 0 && value.stripTrailingZeros().scale() <= 0;
   }
 }

@@ -12,6 +12,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.muscat.backtest.common.exception.GlobalExceptionHandler;
 import com.muscat.backtest.common.metrics.BacktestMetrics;
+import com.muscat.backtest.config.BoundedNumberDeserializer;
 import com.muscat.backtest.config.SecurityConfig;
 import com.muscat.backtest.domain.dto.request.SimulationRequest;
 import com.muscat.backtest.domain.dto.response.SimulationResponse;
@@ -20,6 +21,7 @@ import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -39,7 +41,7 @@ import org.springframework.test.web.servlet.MockMvc;
 
 @WebMvcTest(TradingSimulationController.class)
 @ContextConfiguration(classes = {TradingSimulationController.class, GlobalExceptionHandler.class, SecurityConfig.class,
-  BacktestMetrics.class, SimpleMeterRegistry.class})
+  BoundedNumberDeserializer.class, BacktestMetrics.class, SimpleMeterRegistry.class})
 @ActiveProfiles("test")
 @DisplayName("TradingSimulationController 요청 · 응답")
 class TradingSimulationControllerTest {
@@ -116,6 +118,34 @@ class TradingSimulationControllerTest {
       .andExpect(status().isBadRequest());
 
     verify(tradingSimulationService, never()).runSimulation(any());
+  }
+
+  @ParameterizedTest(name = "{0}")
+  @ValueSource(strings = {"1e100000", "\"1e100000\"", "1e-100000", "10000000000000000", "0.123456789012345678901234567890123456789012345678901"})
+  @DisplayName("요청의 숫자가 정수 16자리 · 소수 50자리를 넘으면 400 이고 서비스까지 가지 않는다")
+  void simulation_HugeNumberRejected(String number) throws Exception {
+    for (String field : List.of("investmentAmount", "purchaseFxRate", "tradingFeeRate")) {
+      mockMvc.perform(post(BASE + "/simulation").contentType(MediaType.APPLICATION_JSON)
+          .content("{\"symbol\":\"AAPL\",\"purchaseDate\":\"2023-01-02\",\"" + field + "\":" + number + "}"))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.title").value("Malformed Request Body"));
+    }
+
+    verify(tradingSimulationService, never()).runSimulation(any());
+  }
+
+  @ParameterizedTest(name = "{0}")
+  @ValueSource(strings = {"999999999999", "1e11", "\"1000000\"", "1000000.5"})
+  @DisplayName("1조원 미만의 투자금은 표기와 상관없이 그대로 넘긴다")
+  void simulation_LargestNumber(String number) throws Exception {
+    given(tradingSimulationService.runSimulation(any())).willReturn(SimulationResponse.builder().symbol("AAPL").build());
+
+    mockMvc.perform(post(BASE + "/simulation").contentType(MediaType.APPLICATION_JSON)
+        .content("{\"symbol\":\"AAPL\",\"purchaseDate\":\"2023-01-02\",\"investmentAmount\":" + number + "}"))
+      .andExpect(status().isOk());
+
+    verify(tradingSimulationService).runSimulation(argThat((SimulationRequest r) ->
+      r.getInvestmentAmount().equals(new BigDecimal(number.replace("\"", "")))));
   }
 
   @Test

@@ -167,6 +167,16 @@ class PortfolioRequestValidatorTest {
     }
 
     @Test
+    @DisplayName("줄 금액 · 총액은 1조원 미만까지 받고 1조원부터 INVALID_PORTFOLIO_AMOUNT")
+    void amountsBelowOneTrillion() {
+      assertThatCode(() -> PortfolioRequestValidator.validate(request(amount("SPY", "999999999999")).build(), TODAY))
+        .doesNotThrowAnyException();
+      assertCode(request(amount("SPY", "1000000000000")).build(), BacktestResponse.INVALID_PORTFOLIO_AMOUNT);
+      assertCode(weighted(weight("SPY", "100")).totalAmount(number("1000000000000")).build(),
+        BacktestResponse.INVALID_PORTFOLIO_AMOUNT);
+    }
+
+    @Test
     @DisplayName("줄 금액 · 총액의 소수 자리가 0 뿐이면 통과한다")
     void wholeWonWithZeroDecimals() {
       assertThatCode(() -> PortfolioRequestValidator.validate(request(amount("SPY", "1000000.00")).build(), TODAY))

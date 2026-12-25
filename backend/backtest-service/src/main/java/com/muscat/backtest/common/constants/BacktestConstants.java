@@ -120,6 +120,9 @@ public final class BacktestConstants {
     /** 가장 이른 시작일 */
     public static final LocalDate MIN_START_DATE = LocalDate.of(1900, 1, 1);
 
+    /** 투자금 · 회당 금액 · 예산은 이 금액 미만 (KRW, 1조원) */
+    public static final String AMOUNT_LIMIT = "1000000000000";
+
     /** 단순 · 회당 주식 수 상한 */
     public static final int MAX_SHARES = 1_000_000;
 

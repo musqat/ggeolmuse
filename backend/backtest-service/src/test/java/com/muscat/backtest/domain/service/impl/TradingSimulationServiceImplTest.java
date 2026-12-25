@@ -12,6 +12,7 @@ import static org.mockito.BDDMockito.verify;
 import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verifyNoInteractions;
 
 import com.muscat.backtest.common.enums.response.BacktestResponse;
 import com.muscat.backtest.common.enums.type.BacktestType;
@@ -48,6 +49,8 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.NullSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -714,6 +717,22 @@ class TradingSimulationServiceImplTest {
         .extracting("code")
         .isEqualTo(BacktestResponse.STRATEGY_DATE_RANGE_INVALID);
       verify(marketDataPort, never()).getOHLCPrice(any(), any());
+    }
+
+    @ParameterizedTest(name = "매도일 {0}일 뒤")
+    @NullSource
+    @ValueSource(ints = {2})
+    @DisplayName("매수일이 오늘 뒤면 매도일이 있든 없든 시세를 부르기 전에 막는다")
+    void purchaseDateInFuture_Throws(Integer saleDays) {
+      LocalDate today = LocalDate.now();
+      SimulationRequest request = SimulationRequest.builder().symbol(TEST_SYMBOL).purchaseDate(today.plusDays(1))
+        .saleDate(saleDays == null ? null : today.plusDays(saleDays)).investmentAmount(new BigDecimal("1000000")).build();
+
+      assertThatThrownBy(() -> service.runSimulation(request, false))
+        .isInstanceOf(BacktestException.class)
+        .extracting("code")
+        .isEqualTo(BacktestResponse.PURCHASE_DATE_IN_FUTURE);
+      verifyNoInteractions(marketDataPort);
     }
 
     @Test

@@ -30,7 +30,9 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
+import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.ContextConfiguration;
@@ -124,7 +126,11 @@ class RunLimitConfigTest {
   void sensitivityPermitsCappedAtTotal() throws Exception {
     given(maSensitivityService.run(any())).willReturn(new MaSensitivityResponse(List.of(10), List.of(50), List.of(), null));
 
-    mockMvc.perform(post("/api/analysis/strategy/ma-cross/sensitivity").contentType(MediaType.APPLICATION_JSON)
+    given(jwtDecoder.decode("good-token")).willReturn(Jwt.withTokenValue("good-token").header("alg", "none")
+      .subject("user-1").build());
+
+    mockMvc.perform(post("/api/analysis/strategy/ma-cross/sensitivity")
+        .header(HttpHeaders.AUTHORIZATION, "Bearer good-token").contentType(MediaType.APPLICATION_JSON)
         .content("{\"strategy\":{\"symbol\":\"AAPL\",\"startDate\":\"2024-01-01\",\"endDate\":\"2024-06-30\","
           + "\"investmentAmount\":10000000},\"shortWindows\":[10],\"longWindows\":[50]}"))
       .andExpect(status().isOk());
