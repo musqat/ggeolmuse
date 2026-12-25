@@ -1,22 +1,17 @@
 package com.muscat.backtest.domain.engine;
 
-import com.muscat.backtest.common.constants.BacktestConstants;
 import com.muscat.backtest.domain.calculation.BacktestCalculations;
 import com.muscat.backtest.domain.dto.market.DividendHistoryDto;
 import com.muscat.backtest.domain.model.SimulationContext;
 import com.muscat.backtest.domain.model.StrategyTransaction;
 import com.muscat.commonlib.util.Decimals;
 import java.math.BigDecimal;
-import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
-import java.util.function.Function;
-import lombok.extern.slf4j.Slf4j;
 
-// 단일 매수 배당: 배당락일 순서로 배당락일 주식 수만큼 받아 재투자하거나 현금으로 쌓음(배당마다 먼저 배당락일 전 연말 정리)
-@Slf4j
+// 단일 매수 배당: 배당락일 순서로 배당락일 주식 수만큼 받아 재투자하거나 현금으로 쌓음(배당마다 먼저 앞 연말 정리)
 final class SimulationDividends {
 
   // 배당을 받은 뒤 주식 수 · 현금(USD) · 받은 세전 배당 합 · 재투자한 세후 배당 합 · 재투자 날짜
@@ -25,69 +20,31 @@ final class SimulationDividends {
 
   private SimulationDividends() {}
 
-  // 세후 배당(세금은 두 자리 반올림)을 배당락일 종가(closeOn)로 재투자
-  static Result reinvest(SimulationContext context, HoldingTrail trail, BigDecimal shares, BigDecimal cash,
-                         Function<LocalDate, BigDecimal> closeOn) {
-    BigDecimal dividendsReinvested = BigDecimal.ZERO;
-    BigDecimal grossDividends = BigDecimal.ZERO;
-    List<LocalDate> reinvestDates = new ArrayList<>();
-    if (context.dividendHistory() == null
-      || context.dividendHistory().getDividends() == null
-      || context.dividendHistory().getDividends().isEmpty()) {
-      return new Result(shares, cash, grossDividends, dividendsReinvested, reinvestDates);
-    }
-
-    log.info("배당금 재투자 실행 시작: {} 개의 배당 내역", context.dividendHistory().getDividends().size());
-
-    LocalDate purchaseDate = context.purchaseData().date();
-
-    // 배당락일이 매수 뒤 · 평가일까지인 배당을 배당락일 순서로
-    var dividends = context.dividendHistory().getDividends().stream()
-      .filter(d -> d.getExDate() != null)
-      .filter(d -> BacktestCalculations.receivesDividend(purchaseDate, d.getExDate())
-        && !d.getExDate().isAfter(context.valuationDate()))
-      .sorted(Comparator.comparing(DividendHistoryDto.DividendPayment::getExDate))
-      .toList();
-
+  // 세후 배당으로 지급일이나 그 뒤 첫 거래일 종가에 더 삼(원가는 세후 배당 × 산 날 환율)
+  static Result reinvest(SimulationContext context, HoldingTrail trail, TradeFx fx, LocalDate until, BigDecimal shares,
+                         BigDecimal cash) {
     BigDecimal taxRate = context.options().dividendTaxRate();
     BigDecimal held = shares;
-    for (var dividend : dividends) {
-      held = trail.harvestBefore(dividend.getExDate(), held, cash);
-      // 배당락일 보유 주식 수 × 주당 배당(세전)
-      BigDecimal dividendAmount = dividend.getAmount().multiply(held)
-        .setScale(BacktestConstants.Money.SCALE, BacktestConstants.Money.ROUNDING_MODE);
-      if (!Decimals.isPositive(dividendAmount)) {
+    BigDecimal reinvested = BigDecimal.ZERO;
+    BigDecimal gross = BigDecimal.ZERO;
+    List<LocalDate> reinvestDates = new ArrayList<>();
+    for (DividendReinvestor.Plan plan : DividendReinvestor.plan(context.dividendHistory(), context.priceMap().values(), until)) {
+      held = trail.harvestBefore(plan.tradedOn(), held, cash);
+      BigDecimal entitled = trail.sharesBefore(plan.exDate());
+      BigDecimal afterTax = plan.afterTax(entitled, taxRate);
+      if (!Decimals.isPositive(afterTax)) {
         continue;
       }
-      grossDividends = grossDividends.add(dividendAmount);
-
-      BigDecimal afterTaxDividend = BacktestCalculations.afterDividendTax(dividendAmount, taxRate, true);
-      if (Decimals.isPositive(taxRate)) {
-        log.info("배당 원천징수: {} - 배당금 ${} → 세후 ${} (세율 {}%)",
-          dividend.getExDate(), dividendAmount, afterTaxDividend,
-          taxRate.multiply(BacktestConstants.Money.PERCENTAGE_MULTIPLIER));
-      }
-
-      BigDecimal dividendDayPrice = closeOn.apply(dividend.getExDate());
-
-      // 세후 배당으로 더 산 주식 수
-      BigDecimal additionalShares = afterTaxDividend.divide(dividendDayPrice, 8, RoundingMode.HALF_UP);
-
-      held = held.add(additionalShares);
-      dividendsReinvested = dividendsReinvested.add(afterTaxDividend);
-      reinvestDates.add(dividend.getExDate());
-      trail.step(dividend.getExDate(), held, cash);
-      // 재투자 주식의 원가는 세후 배당 × 배당락일 환율
-      trail.taxTrade(StrategyTransaction.reinvestment(new StrategyTransaction.Order(null, null, dividend.getExDate(),
-          dividend.getExDate(), dividendDayPrice, trail.fxOn(dividend.getExDate()), null, null), additionalShares,
-        afterTaxDividend));
-
-      log.info("배당 재투자: {} - ${} ({}주 보유) -> {}주 추가 매수 @${}",
-        dividend.getExDate(), afterTaxDividend, held, additionalShares, dividendDayPrice);
+      BigDecimal bought = plan.shares(afterTax);
+      held = held.add(bought);
+      gross = gross.add(plan.gross(entitled));
+      reinvested = reinvested.add(afterTax);
+      reinvestDates.add(plan.tradedOn());
+      trail.step(plan.tradedOn(), held, cash);
+      trail.taxTrade(StrategyTransaction.reinvestment(new StrategyTransaction.Order(null, null, plan.planned(),
+        plan.tradedOn(), plan.price(), fx.on(plan.tradedOn()), null, null), bought, afterTax));
     }
-
-    log.info("배당금 재투자 완료: 총 ${} 재투자, 최종 보유 {}주", dividendsReinvested, held);
-    return new Result(held, cash, grossDividends, dividendsReinvested, reinvestDates);
+    return new Result(held, cash, gross, reinvested, reinvestDates);
   }
 
   // 세후 배당(반올림 없음)을 현금으로 쌓고 배당락일마다 보유 단계를 남김

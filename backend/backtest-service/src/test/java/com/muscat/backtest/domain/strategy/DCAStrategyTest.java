@@ -418,10 +418,6 @@ class DCAStrategyTest {
           new DividendDto(symbol, LocalDate.of(2024, 3, 15), null, null,
             new BigDecimal("1.00"), "USD", "test")));
 
-      // 배당락일부터 재투자일 뒤 거래일까지 시세(재투자의 추가 매수 가격)
-      given(marketDataClient.getOHLCPriceRange(eq(symbol), eq("2024-02-15"), eq("2024-03-19")))
-        .willReturn(ohlcPrices);
-
       // Mock ResponseMapper
       StrategyResponse expectedResponse = StrategyResponse.builder()
         .strategyType(StrategyType.DCA)
@@ -459,7 +455,6 @@ class DCAStrategyTest {
       given(marketDataClient.getOHLCPriceRange(eq(symbol), eq("2024-01-01"), eq("2024-02-29"))).willReturn(List.of(
         createOHLC(LocalDate.of(2024, 1, 15), new BigDecimal("100.00")), feb15,
         createOHLC(LocalDate.of(2024, 2, 20), new BigDecimal("110.00"))));
-      given(marketDataClient.getOHLCPriceRange(eq(symbol), eq("2024-02-15"), eq("2024-02-19"))).willReturn(List.of(feb15));
       given(marketDataClient.getBulkFxRates(any())).willReturn(java.util.Map.of(
         "2024-01-15", new BigDecimal("1300"), "2024-02-15", new BigDecimal("1300"), "2024-02-20", new BigDecimal("1300")));
       given(marketDataClient.getFxRate(anyString())).willReturn(new FxRateDto(LocalDate.of(2024, 2, 29), new BigDecimal("1300")));
@@ -492,8 +487,6 @@ class DCAStrategyTest {
         createOHLC(LocalDate.of(2024, 2, 15), new BigDecimal("100.00")),
         createOHLC(LocalDate.of(2024, 2, 20), new BigDecimal("110.00")));
       given(marketDataClient.getOHLCPriceRange(eq(symbol), eq("2024-01-01"), eq("2024-02-29"))).willReturn(candles);
-      given(marketDataClient.getOHLCPriceRange(eq(symbol), eq("2024-02-08"), eq("2024-02-21")))
-        .willReturn(candles.subList(1, 3));
       given(marketDataClient.getBulkFxRates(any())).willReturn(java.util.Map.of(
         "2024-01-15", new BigDecimal("1300"), "2024-02-15", new BigDecimal("1300"), "2024-02-20", new BigDecimal("1320")));
       given(marketDataClient.getFxRate(anyString())).willReturn(new FxRateDto(LocalDate.of(2024, 2, 29), new BigDecimal("1300")));

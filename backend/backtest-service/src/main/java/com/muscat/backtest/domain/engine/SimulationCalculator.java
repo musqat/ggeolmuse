@@ -33,9 +33,9 @@ public final class SimulationCalculator {
 
   private SimulationCalculator() {}
 
-  // 일별 환율 fx · 받은 날짜별 환율 dailyFx 와 배당락일 종가 closeOn(휴장일이면 직전 거래일)으로 낸 손익
+  // 일별 환율 fx · 받은 날짜별 환율 dailyFx 로 낸 손익
   public static SimulationCalculationResult calculate(SimulationContext context, Function<LocalDate, BigDecimal> fx,
-                                                      FxRates dailyFx, Function<LocalDate, BigDecimal> closeOn) {
+                                                      FxRates dailyFx) {
     SimulationRequest request = context.request();
     RunOptions options = context.options();
     TradeCosts costs = options.costs();
@@ -63,9 +63,11 @@ public final class SimulationCalculator {
     BigDecimal fxReturn = currentFxRate.subtract(purchaseFxRate);
     BigDecimal fxReturnPercent = Amounts.calculateReturnRate(purchaseFxRate, currentFxRate);
 
-    boolean reinvested = options.reinvestDividends();
+    // 더 살 일봉이 하나도 없으면 재투자를 켰어도 현금으로 받음
+    boolean reinvested = options.reinvestDividends() && !context.priceMap().isEmpty();
     SimulationDividends.Result dividends = reinvested
-      ? SimulationDividends.reinvest(context, trail, purchase.shares(), remainingCash, closeOn)
+      ? SimulationDividends.reinvest(context, trail,
+      new TradeFx(options.purchaseFxRate(), dailyFx, currentFxRate), dividendsUntil(context), purchase.shares(), remainingCash)
       : SimulationDividends.keepAsCash(context, trail, purchase.shares(), remainingCash);
     BigDecimal shares = trail.harvestBefore(context.valuationDate().plusDays(1), dividends.shares(),
       dividends.cash());
@@ -143,6 +145,13 @@ public final class SimulationCalculator {
     BigDecimal totalCost = BacktestCalculations.calculateTotalCost(bought.shares(), bought.price(), bought.fee());
     return new Purchase(bought.price(), investmentKrw, usdAmount, bought.shares(), bought.fee(),
       BacktestCalculations.calculateRemainingCash(usdAmount, totalCost));
+  }
+
+  // 배당을 받는 마지막 날(기간 끝에 팔면 판 날, 아니면 평가일)
+  public static LocalDate dividendsUntil(SimulationContext context) {
+    return context.options().sellAtEnd()
+      ? PeriodEndSale.saleDate(context.priceMap(), context.valuationDate())
+      : context.valuationDate();
   }
 
   // 연말 정리를 켜면 매수일 뒤 연말 정리 날, 아니면 null

@@ -1,6 +1,7 @@
 package com.muscat.backtest.domain.engine;
 
 import com.muscat.backtest.common.util.PriceLookup;
+import com.muscat.backtest.domain.calculation.BacktestCalculations;
 import com.muscat.backtest.domain.calculation.StrategyCalculator;
 import com.muscat.backtest.domain.calculation.TradeCosts;
 import com.muscat.backtest.domain.model.HoldingStep;
@@ -43,9 +44,12 @@ final class HoldingTrail {
     return taxTransactions;
   }
 
-  // 받은 날짜 환율
-  BigDecimal fxOn(LocalDate date) {
-    return fx.apply(date);
+  // 받은 배당락일 전에 산 주식 수
+  BigDecimal sharesBefore(LocalDate exDate) {
+    return taxTransactions.stream()
+      .filter(tx -> BacktestCalculations.receivesDividend(tx.tradedOn(), exDate))
+      .map(StrategyTransaction::getShares)
+      .reduce(BigDecimal.ZERO, BigDecimal::add);
   }
 
   // 받은 날짜부터 주식 수 · 현금(USD)

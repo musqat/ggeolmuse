@@ -755,7 +755,7 @@ class TradingSimulationServiceImplTest {
     }
 
     @Test
-    @DisplayName("배당일 주가 · 최적 타이밍도 같은 기간 일봉을 써서 기간 시세 조회는 한 번이다")
+    @DisplayName("재투자 날 주가 · 최적 타이밍도 같은 기간 일봉을 써서 기간 시세 조회는 한 번이다")
     void dividendAndOptimalTiming_ReuseRange() {
       given(marketDataPort.getOHLCPriceRange(eq(TEST_SYMBOL), anyString(), anyString()))
         .willReturn(List.of(
@@ -771,7 +771,7 @@ class TradingSimulationServiceImplTest {
 
       SimulationResponse response = service.runSimulation(request(saleDate, true), false);
 
-      assertThat(response.getDividendReinvestDates()).containsExactly(LocalDate.of(2024, 5, 10));
+      assertThat(response.getDividendReinvestDates()).containsExactly(saleDate);
       assertThat(response.getOptimalBuyDate()).isEqualTo(purchaseDate);
       assertThat(response.getOptimalSellDate()).isEqualTo(saleDate);
       verify(marketDataPort, times(1)).getOHLCPriceRange(eq(TEST_SYMBOL), anyString(), anyString());
@@ -978,7 +978,7 @@ class TradingSimulationServiceImplTest {
     }
 
     @Test
-    @DisplayName("재투자를 켜면 총 배당금은 배당마다 배당락일 주식 수로 받은 합이다")
+    @DisplayName("재투자를 켜면 총 배당금은 배당마다 배당락일 전에 산 주식 수로 받은 합이다")
     void totalDividendsUseSharesAtEachExDate() {
       LocalDate firstExDate = LocalDate.of(2024, 3, 8);
       stubPurchaseAndSale();
@@ -986,8 +986,10 @@ class TradingSimulationServiceImplTest {
         new DividendDto(TEST_SYMBOL, firstExDate, firstExDate.plusDays(5), null, new BigDecimal("1.00"), "USD", "test"),
         new DividendDto(TEST_SYMBOL, exDate, exDate.plusDays(5), null, new BigDecimal("1.00"), "USD", "test")));
       given(marketDataPort.getOHLCPriceRange(eq(TEST_SYMBOL), anyString(), anyString())).willReturn(List.of(
-        createOHLCPrice(TEST_SYMBOL, firstExDate, new BigDecimal("100.00"), true),
-        createOHLCPrice(TEST_SYMBOL, exDate, new BigDecimal("100.00"), true)));
+        createOHLCPrice(TEST_SYMBOL, firstExDate, new BigDecimal("80.00"), true),
+        createOHLCPrice(TEST_SYMBOL, firstExDate.plusDays(5), new BigDecimal("100.00"), true),
+        createOHLCPrice(TEST_SYMBOL, exDate, new BigDecimal("80.00"), true),
+        createOHLCPrice(TEST_SYMBOL, exDate.plusDays(5), new BigDecimal("100.00"), true)));
 
       SimulationResponse response = service.runSimulation(request(true, "0"), false);
 
@@ -1013,19 +1015,17 @@ class TradingSimulationServiceImplTest {
     }
 
     @Test
-    @DisplayName("배당일 시세가 일괄 조회에 없으면 배당일 시세를 따로 조회해 산다")
-    void fetchesMissingDividendDayPrice() {
+    @DisplayName("기간 일봉이 하나도 없으면 재투자를 켰어도 배당을 현금으로 총자산에 더한다")
+    void keepsCashWithoutCandles() {
       stubPurchaseAndSale();
       stubDividend("1.00");
       given(marketDataPort.getOHLCPriceRange(eq(TEST_SYMBOL), anyString(), anyString())).willReturn(List.of());
-      given(marketDataPort.getOHLCPrice(TEST_SYMBOL, "2024-05-10"))
-        .willReturn(createOHLCPrice(TEST_SYMBOL, exDate, new BigDecimal("125.00"), true));
 
       SimulationResponse response = service.runSimulation(request(true, "0"), false);
 
-      // 10달러 / 125 = 0.08주
-      assertThat(response.getShares()).isEqualByComparingTo("10.08");
-      assertThat(response.getDividendReinvestDates()).containsExactly(exDate);
+      assertThat(response.getShares()).isEqualByComparingTo("10");
+      assertThat(response.getDividendReinvestDates()).isEmpty();
+      assertThat(response.getTotalAssetKrw()).isEqualByComparingTo("1963000");
     }
 
     @Test
@@ -1122,7 +1122,8 @@ class TradingSimulationServiceImplTest {
       given(marketDataPort.getDividendHistory(TEST_SYMBOL, "2024-01-15", "2024-06-14"))
         .willReturn(List.of(new DividendDto(TEST_SYMBOL, exDate, exDate.plusDays(5), null, new BigDecimal("1.00"),
           "USD", "test")));
-      stubRange(candle(purchaseDate, "100.00"), candle(exDate, "100.00"), candle(saleDate, "150.00"));
+      stubRange(candle(purchaseDate, "100.00"), candle(exDate, "100.00"), candle(exDate.plusDays(5), "100.00"),
+        candle(saleDate, "150.00"));
     }
 
     private BigDecimal valueUsdOn(SimulationResponse response, LocalDate date) {
@@ -1347,7 +1348,7 @@ class TradingSimulationServiceImplTest {
     }
 
     @Test
-    @DisplayName("재투자를 켜고 기간 끝에 팔면 재투자로 늘어난 주식까지 팔고 그 주식의 원가는 배당락일 환율로 센다")
+    @DisplayName("재투자를 켜고 기간 끝에 팔면 재투자로 늘어난 주식까지 팔고 그 주식의 원가는 재투자 날 환율로 센다")
     void reinvestThenSellAtEnd() {
       stubDividend();
 
@@ -1384,15 +1385,16 @@ class TradingSimulationServiceImplTest {
     }
 
     @Test
-    @DisplayName("배당을 다시 사면 배당락일부터 늘어난 주식 수로 센다")
-    void reinvestedSharesFromExDate() {
+    @DisplayName("배당을 다시 사면 지급일부터 늘어난 주식 수로 센다")
+    void reinvestedSharesFromPayDate() {
       stubDividend();
 
       SimulationResponse response = service.runSimulation(request(true, "0"), false);
 
-      // 10주에 1달러 → 0.1주, 배당락일 10.1주 × 100달러
+      // 10주에 1달러 → 0.1주, 배당락일은 아직 10주 × 100달러, 지급일은 10.1주 × 100달러
       assertThat(valueUsdOn(response, purchaseDate)).isEqualByComparingTo("1000");
-      assertThat(valueUsdOn(response, exDate)).isEqualByComparingTo("1010");
+      assertThat(valueUsdOn(response, exDate)).isEqualByComparingTo("1000");
+      assertThat(valueUsdOn(response, exDate.plusDays(5))).isEqualByComparingTo("1010");
     }
 
     @Test
@@ -1711,12 +1713,12 @@ class TradingSimulationServiceImplTest {
     }
 
     @Test
-    @DisplayName("재투자면 배당락일 전에 산 날은 그 배당을 배당락일 주가로 더 사고, 뒤에 산 날은 그대로다")
+    @DisplayName("재투자면 배당락일 전에 산 날은 그 배당을 지급일 뒤 첫 거래일 주가로 더 사고, 뒤에 산 날은 그대로다")
     void reinvestOtherDays() {
       SimulationResponse response = run("0", true, "0");
 
-      // 3월 15일 12.5주 + 배당 12.5달러 ÷ 110 = 0.11363636주 → 12.61363636주 × 150
-      assertThat(response.getPurchaseDayReturns().get(1).returnPercentUsd()).isEqualByComparingTo("89.20");
+      // 3월 15일 12.5주 + 배당 12.5달러 ÷ 120 = 0.10416667주 → 12.60416667주 × 150
+      assertThat(response.getPurchaseDayReturns().get(1).returnPercentUsd()).isEqualByComparingTo("89.06");
       assertThat(response.getPurchaseDayReturns().get(3).returnPercentUsd()).isEqualByComparingTo("25.00");
     }
 

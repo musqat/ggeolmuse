@@ -88,15 +88,17 @@ public final class StrategyFinalizer {
     // 투자금으로 사들인 달러 합(평균 환율 = 투자금 합 ÷ 이 값)
     BigDecimal totalUsdBought = BacktestCalculations.totalUsdBought(transactions);
 
+    TradeFx tradeFx = new TradeFx(manualPurchaseFxRate, dailyFx, currentFxRate.rate());
     NavigableSet<LocalDate> harvestDates = YearEndHarvest.dates(options, priceMap);
     Consumer<LocalDate> harvestBefore = reinvestDate -> {
       while (!harvestDates.isEmpty() && harvestDates.first().isBefore(reinvestDate)) {
-        harvest(transactions, harvestDates.pollFirst(), priceMap, manualPurchaseFxRate, dailyFx, costs);
+        harvest(transactions, harvestDates.pollFirst(), priceMap, tradeFx, costs);
       }
     };
-    BigDecimal dividendsReinvested = DividendReinvestor.reinvest(
-      marketData, dividendHistory, transactions, symbol,
-      firstPurchaseDate, options.reinvestDividends(), dividendTaxRate, manualPurchaseFxRate, currentFxRate.rate(), dividendsUntil, harvestBefore);
+    BigDecimal dividendsReinvested = options.reinvestDividends()
+      ? DividendReinvestor.reinvest(transactions,
+      DividendReinvestor.plan(dividendHistory, priceMap.values(), dividendsUntil), dividendTaxRate, tradeFx, harvestBefore)
+      : BigDecimal.ZERO;
     if (options.yearEndHarvest()) {
       harvestBefore.accept(valuationDate.plusDays(1));
       transactions.sort(Comparator.comparing(StrategyTransaction::tradedOn));
@@ -131,7 +133,7 @@ public final class StrategyFinalizer {
 
   // 받은 날짜까지 거래로 연말 정리한 판 거래 · 다시 산 거래를 더함(받은 날짜에 주식이 없거나 팔 것이 없으면 그대로)
   private static void harvest(List<StrategyTransaction> transactions, LocalDate date,
-                              Map<LocalDate, OHLCPriceDto> priceMap, @Nullable BigDecimal manualFxRate, FxRates dailyFx, TradeCosts costs) {
+                              Map<LocalDate, OHLCPriceDto> priceMap, TradeFx fx, TradeCosts costs) {
     List<StrategyTransaction> held = transactions.stream()
       .filter(tx -> !tx.tradedOn().isAfter(date))
       .sorted(Comparator.comparing(StrategyTransaction::tradedOn))
@@ -141,8 +143,7 @@ public final class StrategyFinalizer {
       return;
     }
     YearEndHarvest.Trade trade = YearEndHarvest.single(date, held, PriceLookup.effectiveClose(Objects.requireNonNull(priceMap.get(date))),
-      shares, StrategyCalculator.holdingCost(held), costs,
-      manualFxRate != null ? manualFxRate : Objects.requireNonNull(dailyFx.get(date)), manualFxRate == null && dailyFx.isDefault(date));
+      shares, StrategyCalculator.holdingCost(held), costs, fx.on(date), fx.defaultDate(date) != null);
     if (trade != null) {
       transactions.add(trade.sale());
       transactions.add(trade.rebuy());

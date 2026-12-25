@@ -2,6 +2,7 @@ package com.muscat.backtest.domain.engine;
 
 import static com.muscat.backtest.Candles.candle;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.within;
 import static org.mockito.Mockito.mock;
 
 import com.muscat.backtest.common.enums.type.PeriodEnd;
@@ -126,7 +127,7 @@ class SameTradeAcrossPathsTest {
   }
 
   // 경로 이름마다 결과
-  private static Map<String, Outcome> outcomes(List<DividendDto> dividends, PeriodEnd periodEnd,
+  private static Map<String, Outcome> outcomes(List<DividendDto> dividends, PeriodEnd periodEnd, boolean reinvest,
                                                @Nullable String purchaseFx, @Nullable String currentFx) {
     MarketDataPort market = new RisingMarket(dividends);
     ResponseMapper mapper = new ResponseMapper();
@@ -134,23 +135,23 @@ class SameTradeAcrossPathsTest {
     SimulationResponse simple = new TradingSimulationServiceImpl(market, mapper, mock(BacktestHistoryRecorder.class), CLOCK)
       .runSimulation(SimulationRequest.builder().symbol(SYMBOL).purchaseDate(BUY).saleDate(VALUATION)
         .investmentAmount(AMOUNT).tradingFeeRate(feeRate).dividendTaxRate(BigDecimal.ZERO).capitalGainsTax(true)
-        .periodEnd(periodEnd)
+        .periodEnd(periodEnd).reinvestDividends(reinvest)
         .purchaseFxRate(number(purchaseFx)).currentFxRate(number(currentFx)).build(), false);
     StrategyResponse dca = new DCAStrategy(market, mapper, CLOCK).execute(DcaStrategyRequest.builder().symbol(SYMBOL)
       .startDate(BUY).endDate(VALUATION).amountPerPurchase(AMOUNT).totalInvestmentLimit(AMOUNT)
       .tradingFeeRate(feeRate).dividendTaxRate(BigDecimal.ZERO).capitalGainsTax(true)
-      .periodEnd(periodEnd)
+      .periodEnd(periodEnd).reinvestDividends(reinvest)
       .purchaseFxRate(number(purchaseFx)).currentFxRate(number(currentFx)).build());
     StrategyResponse conditional = new ConditionalPurchaseStrategy(market, mapper, CLOCK).execute(
       ConditionalStrategyRequest.builder().symbol(SYMBOL).startDate(BUY.minusDays(1)).endDate(VALUATION).amountPerPurchase(AMOUNT)
         .maxPurchases(1).dropPercentage(new BigDecimal("0.05"))
         .tradingFeeRate(feeRate).dividendTaxRate(BigDecimal.ZERO).capitalGainsTax(true)
-        .periodEnd(periodEnd)
+        .periodEnd(periodEnd).reinvestDividends(reinvest)
         .purchaseFxRate(number(purchaseFx)).currentFxRate(number(currentFx)).build());
     PortfolioRequest portfolioRequest = PortfolioRequest.builder().startDate(BUY).endDate(VALUATION)
       .assets(List.of(new PortfolioAsset(SYMBOL, AMOUNT, null, null, null, null, null)))
       .tradingFeeRate(feeRate).dividendTaxRate(BigDecimal.ZERO).capitalGainsTax(true)
-      .periodEnd(periodEnd)
+      .periodEnd(periodEnd).reinvestDividends(reinvest)
       .purchaseFxRate(number(purchaseFx)).currentFxRate(number(currentFx)).build();
     PortfolioResponse portfolio = PortfolioCalculator.of(portfolioRequest,
       new PortfolioEngine(market, CLOCK).run(portfolioRequest));
@@ -184,20 +185,35 @@ class SameTradeAcrossPathsTest {
   @Test
   @DisplayName("끝까지 보유하면 현금 배당까지 더한 총 자산이 같음")
   void held() {
-    assertAll(outcomes(paidTwice(), PeriodEnd.HOLD, null, null), "23343383", "0", "0");
+    assertAll(outcomes(paidTwice(), PeriodEnd.HOLD, false, null, null), "23343383", "0", "0");
   }
 
   @Test
   @DisplayName("기간 끝에 팔면 실현 이익을 판 날의 결제일 환율로 셈")
   void soldAtEnd() {
-    assertAll(outcomes(List.of(), PeriodEnd.SELL_AT_END, null, null), "23027632", "9980476", "1645704");
+    assertAll(outcomes(List.of(), PeriodEnd.SELL_AT_END, false, null, null), "23027632", "9980476", "1645704");
   }
 
   @Test
   @DisplayName("수동 환율이 있으면 기간 끝 매도의 실현 이익을 평가일 환율로 셈")
   void soldAtEndWithManualFx() {
-    assertAll(outcomes(List.of(), PeriodEnd.SELL_AT_END, "1300", "1400"), "22005928", "9005928", "1431304");
-    assertAll(outcomes(List.of(), PeriodEnd.SELL_AT_END, "1300", null), "23027632", "10027632", "1656079");
-    assertAll(outcomes(List.of(), PeriodEnd.SELL_AT_END, null, "1400"), "22005928", "9005928", "1431304");
+    assertAll(outcomes(List.of(), PeriodEnd.SELL_AT_END, false, "1300", "1400"), "22005928", "9005928", "1431304");
+    assertAll(outcomes(List.of(), PeriodEnd.SELL_AT_END, false, "1300", null), "23027632", "10027632", "1656079");
+    assertAll(outcomes(List.of(), PeriodEnd.SELL_AT_END, false, null, "1400"), "22005928", "9005928", "1431304");
+  }
+
+  @Test
+  @DisplayName("배당을 재투자하면 네 경로가 지급일이나 그 뒤 첫 거래일에 더 사 총 자산이 같음")
+  void reinvested() {
+    // 적립식 · 조건부는 주식 평가액을 달러 두 자리로 반올림해 몇 원 차이
+    assertThat(outcomes(paidTwice(), PeriodEnd.HOLD, true, null, null)).hasSize(4).values()
+      .allSatisfy(outcome -> assertThat(outcome.totalAssetKrw()).isCloseTo(new BigDecimal("23405625"),
+        within(BigDecimal.TEN)));
+  }
+
+  @Test
+  @DisplayName("배당을 재투자하고 기간 끝에 팔면 실현 이익 · 양도세까지 같음")
+  void reinvestedThenSold() {
+    assertAll(outcomes(paidTwice(), PeriodEnd.SELL_AT_END, true, null, null), "23382214", "10055277", "1662160");
   }
 }

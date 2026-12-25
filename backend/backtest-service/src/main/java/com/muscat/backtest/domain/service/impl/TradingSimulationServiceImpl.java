@@ -6,7 +6,6 @@ import com.muscat.backtest.common.util.FxPath;
 import com.muscat.backtest.common.util.FxRates;
 import com.muscat.backtest.common.util.PriceLookup;
 import com.muscat.backtest.common.util.Settlement;
-import com.muscat.backtest.domain.calculation.BacktestCalculations;
 import com.muscat.backtest.domain.calculation.CapitalGainsTaxCalculator;
 import com.muscat.backtest.domain.dto.market.DividendDto;
 import com.muscat.backtest.domain.dto.market.DividendHistoryDto;
@@ -14,6 +13,7 @@ import com.muscat.backtest.domain.dto.market.FxRateDto;
 import com.muscat.backtest.domain.dto.request.SimulationRequest;
 import com.muscat.backtest.domain.dto.response.PurchaseDayReturn;
 import com.muscat.backtest.domain.dto.response.SimulationResponse;
+import com.muscat.backtest.domain.engine.DividendReinvestor;
 import com.muscat.backtest.domain.engine.PeriodEndSale;
 import com.muscat.backtest.domain.engine.PurchaseDayReturns;
 import com.muscat.backtest.domain.engine.SimulationCalculator;
@@ -32,13 +32,11 @@ import com.muscat.backtest.domain.service.support.BacktestHistoryRecorder;
 import com.muscat.backtest.domain.service.support.HistoryResult;
 import com.muscat.backtest.domain.validation.BacktestRequestValidator;
 import com.muscat.commonlib.dto.OHLCPriceDto;
-import com.muscat.commonlib.util.Decimals;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Comparator;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
@@ -93,7 +91,7 @@ public class TradingSimulationServiceImpl implements TradingSimulationService {
     Map<String, BigDecimal> fxRates = bulkFxRates(candles, context.options());
     Function<LocalDate, BigDecimal> fx = fxPath(context, fxRates);
     SimulationCalculationResult calculation = SimulationCalculator.calculate(context, fx,
-      FxRates.ofBulk(fxRates), closeOn(context));
+      FxRates.ofBulk(fxRates));
     return buildSimulationResponse(context, calculation, candles, fxRates, fx);
   }
 
@@ -201,11 +199,19 @@ public class TradingSimulationServiceImpl implements TradingSimulationService {
       return PurchaseDayReturns.of(candles, purchaseFx(context, calculation, fxRates),
         new PurchaseDayReturns.Inputs(request.getInvestmentAmount(), request.getSharesPerPurchase(),
           options.costs(), options.reinvestDividends(), options.dividendTaxRate(), context.dividendHistory(),
-          exDatePrices(context), calculation.currentPriceUsd(), calculation.currentFxRate(), context.valuationDate()));
+          reinvestments(context), calculation.currentPriceUsd(), calculation.currentFxRate(), context.valuationDate()));
     } catch (RuntimeException e) {
       log.warn("매수일별 수익률 계산 실패: {}", e.getMessage());
       return List.of();
     }
+  }
+
+  // 재투자를 켜면 배당마다 더 사는 날(끄면 빈 목록)
+  private static List<DividendReinvestor.Plan> reinvestments(SimulationContext context) {
+    return context.options().reinvestDividends()
+      ? DividendReinvestor.plan(context.dividendHistory(), context.priceMap().values(),
+      SimulationCalculator.dividendsUntil(context))
+      : List.of();
   }
 
   // 매수일별 산 날 환율: 실제로 산 날은 결과의 매수 환율, 매수 환율을 넣었으면 넣은 환율, 아니면 산 날 시장 환율
@@ -215,25 +221,6 @@ public class TradingSimulationServiceImpl implements TradingSimulationService {
     BigDecimal manual = context.options().purchaseFxRate();
     Function<LocalDate, BigDecimal> market = FxPath.marketFromBulk(fxRates, marketDataPort.defaultFxRate());
     return date -> date.equals(tradeDate) ? calculation.purchaseFxRate() : manual != null ? manual : market.apply(date);
-  }
-
-  // 재투자면 받는 배당(금액이 있는 것)의 배당락일 주가(결과 계산과 같은 조회, 재투자가 아니면 비움)
-  private Map<LocalDate, BigDecimal> exDatePrices(SimulationContext context) {
-    Map<LocalDate, BigDecimal> prices = new HashMap<>();
-    if (!context.options().reinvestDividends() || context.dividendHistory() == null
-      || context.dividendHistory().getDividends() == null) {
-      return prices;
-    }
-    LocalDate tradeDate = context.purchaseData().date();
-    for (DividendHistoryDto.DividendPayment dividend : context.dividendHistory().getDividends()) {
-      LocalDate exDate = dividend.getExDate();
-      if (exDate != null && dividend.getAmount() != null && Decimals.isPositive(dividend.getAmount())
-        && BacktestCalculations.receivesDividend(tradeDate, exDate)
-        && !exDate.isAfter(context.valuationDate())) {
-        prices.computeIfAbsent(exDate, closeOn(context));
-      }
-    }
-    return prices;
   }
 
   // 매수일 ~ 평가일 일봉(날짜순)
@@ -333,11 +320,6 @@ public class TradingSimulationServiceImpl implements TradingSimulationService {
     OHLCPriceDto next = PriceLookup.nextAvailable(
       marketDataPort::getOHLCPrice, symbol, purchaseDate, valuationDate, 7);
     return next != null ? next : getHistoricalPriceWithRetry(symbol, purchaseDate);
-  }
-
-  // 받은 날짜 종가(휴장일이면 직전 거래일, 기간 일봉에 없을 때만 날짜별 조회)
-  private Function<LocalDate, BigDecimal> closeOn(SimulationContext context) {
-    return date -> PriceLookup.effectiveClose(getHistoricalPrice(context.request().getSymbol(), date, context.priceMap()));
   }
 
   // 받은 날짜 시세(휴장일이면 직전 거래일), 기간 일봉에 없을 때만 날짜별 조회
