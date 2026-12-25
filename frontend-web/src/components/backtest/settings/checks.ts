@@ -38,6 +38,9 @@ export const signalIssue = (choice: SignalChoice, other: string, supportedSymbol
   return other.trim() ? symbolIssue(other, supportedSymbols) : error('신호 종목 비어 있음');
 };
 
+// 투자금 · 회당 금액 · 예산은 이 금액 미만(원)
+const AMOUNT_LIMIT = 1_000_000_000_000;
+
 interface AmountCheck {
   byShares: boolean;
   amount: string;
@@ -52,7 +55,8 @@ export const amountIssue = ({ byShares, amount, shares, label }: AmountCheck): F
     return error(Number(shares) > MAX_SHARES ? `한 번에 ${formatNumber(MAX_SHARES)}주까지 계산 · 더 크면 금액으로` : '1 이상 정수');
   }
   if (!amount.trim()) return error(`${label} 비어 있음`);
-  return parseFloat(amount) > 0 ? null : error('0 보다 크게');
+  if (!(parseFloat(amount) > 0)) return error('0 보다 크게');
+  return parseFloat(amount) < AMOUNT_LIMIT ? null : error('1조원 미만으로');
 };
 
 // 단순 매수 금액의 아래 끝(원)
@@ -80,6 +84,7 @@ export const budgetIssue = ({ budget, perRound, byShares }: BudgetCheck): FieldM
   if (!budget.trim()) return null;
   const value = parseFloat(budget);
   if (!(value > 0)) return error('0 보다 크게');
+  if (value >= AMOUNT_LIMIT) return error('1조원 미만으로');
   if (perRound && value < perRound) {
     return byShares ? warning(`한 번 살 돈(≈ ${formatReadableWon(perRound)})보다 적음`) : error('한 번 살 돈보다 적음');
   }
@@ -265,9 +270,11 @@ export const portfolioRowIssues = (
         ? error(`${n} 금액 비어 있음`)
         : !(amount > 0)
           ? error(`${n} 금액 0 보다 크게`)
-          : Number.isInteger(amount)
-            ? null
-            : error(`${n} 금액 원 단위로`);
+          : amount >= AMOUNT_LIMIT
+            ? error(`${n} 금액 1조원 미만으로`)
+            : Number.isInteger(amount)
+              ? null
+              : error(`${n} 금액 원 단위로`);
       return { symbol, value, ...others };
     }
     const weight = rowWeight(row);

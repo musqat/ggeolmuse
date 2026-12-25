@@ -25,6 +25,7 @@ import {
   windowIssues,
   wonIssue,
 } from './checks'
+import { newRow } from '../shared/portfolioRows'
 
 const error = (text: string) => ({ kind: 'error', text })
 const warning = (text: string) => ({ kind: 'warning', text })
@@ -57,6 +58,15 @@ describe('설정 칸 검사', () => {
     expect(amountIssue({ byShares: true, amount: '', shares: '1000001', label: '금액' })).toEqual(
       error('한 번에 1,000,000주까지 계산 · 더 크면 금액으로')
     )
+  })
+
+  it('금액 · 예산 · 포트폴리오 줄 금액은 1조원 미만까지', () => {
+    const limit = '1000000000000'
+    expect(amountIssue({ byShares: false, amount: '999999999999', shares: '', label: '금액' })).toBeNull()
+    expect(amountIssue({ byShares: false, amount: limit, shares: '', label: '금액' })).toEqual(error('1조원 미만으로'))
+    expect(budgetIssue({ budget: '999999999999', perRound: undefined, byShares: false })).toBeNull()
+    expect(budgetIssue({ budget: limit, perRound: undefined, byShares: false })).toEqual(error('1조원 미만으로'))
+    expect(portfolioRowIssues([newRow('SPY', limit)], 'AMOUNT', [], '')[0].value).toEqual(error('1번 줄 금액 1조원 미만으로'))
   })
 
   it('단순 매수 금액은 10만원부터, 주식 수 단위는 금액을 보지 않는다', () => {

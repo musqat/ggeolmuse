@@ -6,6 +6,7 @@ import com.muscat.backtest.common.enums.type.PeriodEnd;
 import com.muscat.commonlib.constants.CommonConstants;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.AssertTrue;
+import jakarta.validation.constraints.DecimalMax;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
@@ -44,6 +45,7 @@ public class SimulationRequest extends RequestOptions {
 
   @Schema(description = "투자 금액 (주식 수와 둘 중 하나)", example = "1000000.00")
   @Positive(message = "투자 금액은 0보다 커야 합니다")
+  @DecimalMax(value = RequestLimit.AMOUNT_LIMIT, inclusive = false, message = "투자 금액은 1조원 미만이어야 합니다")
   private BigDecimal investmentAmount;
 
   @Schema(description = "살 주식 수 (정수 1 ~ 1,000,000, 투자 금액과 둘 중 하나, 산 날(휴장이면 다음 거래일) 종가 × 주식 수 + 수수료를 같은 날 환율로 원화)", example = "3")
