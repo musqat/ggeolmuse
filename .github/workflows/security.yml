@@ -35,8 +35,9 @@ jobs:
           docker run --rm -v "$PWD:/repo" -w /repo zricethezav/gitleaks:v8.30.1@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f \
             git --redact --no-banner --exit-code 1 "${range[@]}" .
 
-  # 결과는 Security 탭(알림만, 실패로 막지 않음)
+  # master push · 주 1회(PR 은 건너뜀), 결과는 Security 탭(알림만, 실패로 막지 않음)
   codeql:
+    if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:

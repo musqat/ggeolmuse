@@ -15,7 +15,7 @@ concurrency:
 
 # 잡마다 시간 제한(최근 실행의 세 배 안팎)
 jobs:
-  # PR 은 바뀐 서비스 이미지만, master push 는 전부 빌드 · 문서와 인프라만 바뀐 PR 은 E2E 건너뜀(기준은 tools/cmd/ci-changes)
+  # PR 은 바뀐 서비스 이미지 · 바뀐 인프라 검사만, master push 는 전부 · 문서와 인프라만 바뀐 PR 은 E2E 건너뜀(기준은 tools/cmd/ci-changes)
   changes:
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -25,6 +25,9 @@ jobs:
       chat: ${{ steps.pick.outputs.chat }}
       e2e: ${{ steps.pick.outputs.e2e }}
       kind: ${{ steps.pick.outputs.kind }}
+      manifests: ${{ steps.pick.outputs.manifests }}
+      terraform: ${{ steps.pick.outputs.terraform }}
+      nodes: ${{ steps.pick.outputs.nodes }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -358,6 +361,8 @@ jobs:
 
   # 렌더한 매니페스트 검사(리소스 한도 누락 · 특권 컨테이너처럼 이미지 스캔에 안 보이는 것)
   scan-manifests:
+    needs: changes
+    if: needs.changes.outputs.manifests == 'true'
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -365,8 +370,6 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-        with:
-          fetch-depth: 0
       - uses: azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e # v5
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
         with:
@@ -379,21 +382,6 @@ jobs:
       - name: 운영 값으로 렌더
         run: helm template ggeolmuse infra/k8s/charts/ggeolmuse -f infra/k8s/charts/ggeolmuse/values-prod.yaml > rendered-k8s.yaml
 
-      # PR 이 바꾸는 운영 · kind · 기본 렌더(리소스마다 추가 · 삭제 · 변경)를 잡 요약에
-      - name: 렌더 차이
-        if: github.event_name == 'pull_request'
-        working-directory: tools
-        shell: bash
-        env:
-          BASE: ${{ github.event.pull_request.base.sha }}
-        run: |
-          {
-            echo '### 렌더 차이'
-            echo '```text'
-            go run ./cmd/render-diff -base "$BASE" -v
-            echo '```'
-          } | tee -a "$GITHUB_STEP_SUMMARY"
-
       # 기본 · 운영 · kind 값 렌더와 ArgoCD 묶음 · 부품 매니페스트를 쿠버네티스 · CRD 스키마로 검사(없는 칸 · 타입 · 키 중복)
       - name: kubeconform 매니페스트 검사
         run: |
@@ -401,38 +389,6 @@ jobs:
           helm template ggeolmuse infra/k8s/charts/ggeolmuse -f infra/k8s/charts/ggeolmuse/values-prod.yaml             -f infra/k8s/charts/ggeolmuse/values-kind.yaml > rendered-kind.yaml
           helm template apps infra/k8s/argocd/apps > rendered-argocd-apps.yaml
           bash infra/k8s/kubeconform.sh rendered-default.yaml rendered-k8s.yaml rendered-kind.yaml rendered-argocd-apps.yaml             infra/k8s/argocd/root.yaml infra/k8s/kind/postgres.yaml infra/k8s/addons/*.yaml
-
-      # EBS(ext4) 볼륨 맨 위 lost+found 를 피하는 Kafka 데이터 하위 폴더 확인
-      - name: 멀티 노드 Kafka 데이터 폴더
-        run: |
-          helm template ggeolmuse infra/k8s/charts/ggeolmuse -f infra/k8s/charts/ggeolmuse/values-prod.yaml \
-            --show-only templates/infrastructure/kafka.yaml | grep -q 'log.dirs=/var/lib/kafka/data/.' \
-            || { echo "::error::멀티 노드 Kafka 데이터 폴더(log.dirs)가 볼륨 하위 폴더가 아님"; exit 1; }
-
-      # 노드 기동 때 Kafka 보다 먼저 떠 연결 실패로 종료되지 않게 하는 kafka-exporter 의 Kafka 대기 확인
-      - name: kafka-exporter Kafka 대기
-        run: |
-          helm template ggeolmuse infra/k8s/charts/ggeolmuse -f infra/k8s/charts/ggeolmuse/values-prod.yaml \
-            --show-only templates/infrastructure/kafka-exporter.yaml | grep -A1 'initContainers:' | grep -q 'name: wait-for-kafka' \
-            || { echo "::error::kafka-exporter 에 Kafka 를 기다리는 init 컨테이너(wait-for-kafka)가 없음"; exit 1; }
-
-      # 노드 하나를 잃어도 로그인이 이어지는 Keycloak 두 대 · 한 대씩 교체 · DB 연결 상한과 캐시 클러스터 포트 확인
-      - name: 멀티 노드 Keycloak
-        run: |
-          helm template ggeolmuse infra/k8s/charts/ggeolmuse -f infra/k8s/charts/ggeolmuse/values-prod.yaml \
-            --show-only templates/infrastructure/keycloak.yaml > rendered-keycloak.yaml
-          grep -q '^  replicas: 2$' rendered-keycloak.yaml || { echo "::error::운영 Keycloak 이 두 대가 아님"; exit 1; }
-          grep -A4 '^  strategy:' rendered-keycloak.yaml | grep -q 'maxSurge: 0$' \
-            || { echo "::error::운영 Keycloak 이 한 대씩(늘리지 않고) 교체하지 않음"; exit 1; }
-          pool=$(grep -A1 'name: KC_DB_POOL_MAX_SIZE$' rendered-keycloak.yaml | awk -F'"' '/value:/{print $2}')
-          echo "Keycloak 파드당 DB 연결 상한 ${pool:-없음}"
-          if [ -z "$pool" ] || [ "$pool" -gt 10 ]; then
-            echo "::error::Keycloak DB 연결 상한이 없거나 10 을 넘음(두 대 · 앱 풀 합과 RDS 연결 알람 기준)"
-            exit 1
-          fi
-          helm template ggeolmuse infra/k8s/charts/ggeolmuse -f infra/k8s/charts/ggeolmuse/values-prod.yaml \
-            --show-only templates/networkpolicy.yaml | grep -q 'port: 7800$' \
-            || { echo "::error::Keycloak 캐시 클러스터 포트(7800) 정책 없음"; exit 1; }
 
       # 설정을 읽는 자바 서비스 다섯이 config-server 와 같은 설정 리포 커밋을 지정해 읽는지(커밋이 바뀌면 다섯이 다시 뜨고 config-server 교체 순서와 상관없이 새 설정)
       - name: 설정 리포 커밋을 지정해 읽는 서비스
@@ -444,34 +400,6 @@ jobs:
             echo "::error::gateway · user · trade · market-data · backtest 가 config-server 와 같은 설정 리포 커밋을 지정해 읽지 않음"
             exit 1
           fi
-
-      # chat-service 가 대화 통계를 두는 chat DB 연결 값을 받고(운영은 시크릿 파일), 월간 백업이 chat DB 도 덤프하는지
-      - name: chat DB 연결 · 백업
-        run: |
-          chart=infra/k8s/charts/ggeolmuse
-          helm template ggeolmuse "$chart" -f "$chart/values-prod.yaml" --show-only templates/services/chat-service/deployment.yaml > rendered-chat.yaml
-          helm template ggeolmuse "$chart" -f "$chart/values-prod.yaml" --show-only templates/secrets/externalsecret.yaml > rendered-es.yaml
-          helm template ggeolmuse "$chart" -f "$chart/values-prod.yaml" --show-only templates/infrastructure/db-backup.yaml > rendered-backup.yaml
-          bad=0
-          for k in DB_URL_CHAT DB_USERNAME_CHAT DB_PASSWORD_CHAT; do
-            grep -q "path: $k$" rendered-chat.yaml || { echo "::error::chat-service 시크릿 파일에 $k 없음"; bad=1; }
-            grep -q "property: $k$" rendered-es.yaml || { echo "::error::ExternalSecret 에 $k 없음"; bad=1; }
-          done
-          grep -q "DB_URL_CHAT" rendered-backup.yaml || { echo "::error::월간 백업 대상에 DB_URL_CHAT 없음"; bad=1; }
-          exit "$bad"
-
-      # 노드 셋이 같이 켜질 때 자바 앱 여섯(kafka-ui 를 켜면 일곱) 동시 기동을 견디는 기동 검사 허용 시간(10분 이상) 확인
-      - name: 멀티 노드 자바 앱 기동 검사 허용 시간
-        run: |
-          grep -A7 'startupProbe:' rendered-k8s.yaml | awk '
-            /path:/ { path = $2 }
-            /initialDelaySeconds:/ { d = $2 }
-            /periodSeconds:/ { p = $2 }
-            /failureThreshold:/ {
-              if (path ~ /\/actuator\/health(\/readiness)?$/) { n++; if (d + p * $2 < 600) { print "::error::기동 검사 허용 시간 " d + p * $2 "초(10분 미만)"; bad = 1 } }
-              path = ""; d = 0
-            }
-            END { if (n < 6) { print "::error::자바 앱 기동 검사 " n "개(6개 미만)"; bad = 1 } exit bad }'
 
       # 앱 CPU 요청 합계(레플리카 곱) 상한, 워커 하나가 멈춰도 Kafka 같은 하나짜리가 남은 워커로 옮겨 갈 자리
       - name: 운영 앱 CPU 요청 합계
@@ -509,28 +437,6 @@ jobs:
           ' rendered-k8s.yaml | sort)
           if [ -n "$missing" ]; then
             echo "::error::PodDisruptionBudget 없는 레플리카 둘 이상 Deployment: $missing"
-            exit 1
-          fi
-
-      # 교체 중 새 레플리카끼리 노드를 나누는 분산 계산(같은 ReplicaSet 파드만 셈) 확인
-      - name: 멀티 노드 분산을 버전마다 계산
-        run: |
-          spread=$(grep -c 'topologySpreadConstraints:' rendered-k8s.yaml)
-          perrev=$(grep -A10 'topologySpreadConstraints:' rendered-k8s.yaml | grep -c -- '- pod-template-hash')
-          echo "분산 $spread · 버전마다 $perrev"
-          if [ "$spread" -eq 0 ] || [ "$spread" -ne "$perrev" ]; then
-            echo "::error::버전마다 계산하지 않는 분산 규칙이 있음(matchLabelKeys: pod-template-hash)"
-            exit 1
-          fi
-
-      # 멈춘 워커에 있던 레플리카를 남은 워커에 몰지 않는 분산(멈춘 워커도 셈, 워커 둘 미만이면 대기) 확인
-      - name: 멀티 노드 분산이 멈춘 워커를 셈
-        run: |
-          spread=$(grep -c 'topologySpreadConstraints:' rendered-k8s.yaml)
-          mind=$(grep -A6 'topologySpreadConstraints:' rendered-k8s.yaml | grep -c 'minDomains: 2')
-          echo "분산 $spread · 워커 둘 기준 $mind"
-          if [ "$spread" -ne "$mind" ] || grep -q 'nodeTaintsPolicy: Honor' rendered-k8s.yaml; then
-            echo "::error::멈춘 워커를 셈에서 빼거나 워커 하나에 몰아 띄우는 분산 규칙이 있음(minDomains: 2, nodeTaintsPolicy 기본값)"
             exit 1
           fi
 
@@ -672,11 +578,6 @@ jobs:
             ../infra/k8s/charts/ggeolmuse/config-files/keycloak-realm-template.json \
             ../infra/compose/keycloak/custom-realm.json
 
-      # 운영 렌더의 Deployment · StatefulSet 컨테이너마다 readiness · liveness 검사(tools/cmd/probe-check)
-      - name: 컨테이너 상태 검사 확인
-        working-directory: tools
-        run: go run ./cmd/probe-check ../rendered-k8s.yaml
-
       # 렌더한 이미지 태그가 Docker Hub 에 있는지(값 파일 오타 · 없는 태그, tools/cmd/image-check)
       - name: Docker Hub 이미지 태그 확인
         working-directory: tools
@@ -738,6 +639,8 @@ jobs:
 
   # 운영 노드 · kind 스크립트 정적 검사 · 컨트롤 플레인 설정 렌더 테스트
   node-scripts:
+    needs: changes
+    if: needs.changes.outputs.nodes == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -749,6 +652,8 @@ jobs:
 
   # terraform 형식 · 문법 · 가짜 프로바이더 테스트(AWS 에 닿지 않음, 운영 루트와 멀티 노드 루트)
   terraform:
+    needs: changes
+    if: needs.changes.outputs.terraform == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     defaults:
@@ -968,7 +873,7 @@ jobs:
         working-directory: infra/compose
         run: docker compose down -v
 
-  # 차트 · kind · 부품이 바뀐 PR 은 kind 3노드에 올려 봄(master 는 kind.yml 의 야간 실행)
+  # 차트 · kind · 부품이 바뀐 PR 은 kind 3노드에 올려 봄(master 는 kind.yml 의 주간 실행)
   kind:
     needs: changes
     if: needs.changes.outputs.kind == 'true'

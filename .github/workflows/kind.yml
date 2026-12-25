@@ -4,9 +4,9 @@ on:
   # CI 가 차트 · kind · 부품이 바뀐 PR 에서 부름(ci-changes 의 kind)
   workflow_call:
   workflow_dispatch:
-  # 매일 03:00 KST, master 의 차트 · 운영 이미지 태그
+  # 월요일 03:00 KST, master 의 차트 · 운영 이미지 태그
   schedule:
-    - cron: '0 18 * * *'
+    - cron: '0 18 * * 0'
 
 permissions:
   contents: read

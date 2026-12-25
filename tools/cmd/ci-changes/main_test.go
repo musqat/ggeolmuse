@@ -26,10 +26,12 @@ func TestPick(t *testing.T) {
 		{"BOM · messaging · 상위 pom: 자바 전부", false, []string{"backend/ggeolmuse-bom/pom.xml", "backend/messaging/x", "backend/pom.xml"},
 			changes{javaServices, false, false, false, true}},
 		{"user-service pom: user-service", false, []string{"backend/user-service/pom.xml"}, changes{[]string{"user-service"}, false, false, false, true}},
-		{"CI 설정: 전부", false, []string{".github/workflows/ci.yml"}, changes{javaServices, true, true, true, true}},
+		{"CI 설정: config-server · E2E", false, []string{".github/workflows/ci.yml"}, changes{[]string{"config-server"}, false, false, false, true}},
 		{"공용 액션: 전부", false, []string{".github/actions/trivy-image-scan/action.yml"}, changes{javaServices, true, true, true, true}},
 		{"메이븐 설정: 전부", false, []string{".mvn/ci-settings.xml"}, changes{javaServices, true, true, true, true}},
-		{"ci-changes 명령: 전부", false, []string{"tools/cmd/ci-changes/main.go"}, changes{javaServices, true, true, true, true}},
+		{"ci-changes 명령: config-server · E2E", false, []string{"tools/cmd/ci-changes/main.go"}, changes{[]string{"config-server"}, false, false, false, true}},
+		{"CI 설정과 프론트가 같이: config-server · 프론트 · E2E", false, []string{".github/workflows/ci.yml", "frontend-web/src/App.tsx"},
+			changes{[]string{"config-server"}, true, false, false, true}},
 		{"릴리스 워크플로: 없음", false, []string{".github/workflows/release.yml"}, changes{[]string{}, false, false, false, false}},
 		{"lombok 설정: 자바 전부", false, []string{"backend/lombok.config"}, changes{javaServices, false, false, false, true}},
 		{"내부 API 계약 파일: 자바 전부 · 채팅", false, []string{"backend/contracts/market-internal/price.json"}, changes{javaServices, false, true, false, true}},
@@ -136,7 +138,7 @@ func TestChangedFiles(t *testing.T) {
 	}
 }
 
-// kind 3노드 올려 보기는 PR 에서 차트 · kind · 부품 · 그 워크플로가 바뀔 때만(push 는 야간 실행이 맡음)
+// kind 3노드 올려 보기는 PR 에서 차트 · kind · 부품 · 그 워크플로가 바뀔 때만(push 는 주간 실행이 맡음)
 func TestKindCheck(t *testing.T) {
 	cases := []struct {
 		name  string
@@ -158,6 +160,35 @@ func TestKindCheck(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			if got := kindCheck(c.push, c.files); got != c.want {
 				t.Fatalf("kind %t, 기대 %t", got, c.want)
+			}
+		})
+	}
+}
+
+// 매니페스트 · terraform · 노드 스크립트 검사는 PR 에서 그 파일이나 CI 설정이 바뀔 때만, push 는 전부
+func TestInfraChecks(t *testing.T) {
+	cases := []struct {
+		name  string
+		push  bool
+		files []string
+		want  infra
+	}{
+		{"push: 전부", true, nil, infra{true, true, true}},
+		{"서비스 · 프론트 · 문서: 없음", false, []string{"backend/user-service/A.java", "frontend-web/src/App.tsx", "README.md"}, infra{}},
+		{"CI 설정: 전부", false, []string{".github/workflows/ci.yml"}, infra{true, true, true}},
+		{"차트: 매니페스트", false, []string{"infra/k8s/charts/ggeolmuse/values-prod.yaml"}, infra{manifests: true}},
+		{"알림 규칙 테스트: 매니페스트", false, []string{"infra/k8s/monitoring/alert-rules-test/trade.yaml"}, infra{manifests: true}},
+		{"compose realm: 매니페스트", false, []string{"infra/compose/keycloak/custom-realm.json"}, infra{manifests: true}},
+		{"검사 명령: 매니페스트", false, []string{"tools/cmd/netpol-check/main.go"}, infra{manifests: true}},
+		{"Trivy 설치 액션: 매니페스트", false, []string{".github/actions/install-trivy/action.yml"}, infra{manifests: true}},
+		{"terraform: terraform", false, []string{"infra/terraform/cluster/main.tf"}, infra{terraform: true}},
+		{"노드 스크립트 · 버전: 매니페스트 · 노드 스크립트", false, []string{"infra/k8s/bootstrap/common.sh", "infra/k8s/versions.env"},
+			infra{manifests: true, nodes: true}},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			if got := infraChecks(c.push, c.files); got != c.want {
+				t.Fatalf("고른 것 %+v, 기대 %+v", got, c.want)
 			}
 		})
 	}

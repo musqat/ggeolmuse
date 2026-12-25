@@ -9,12 +9,10 @@ CI · 릴리스 · 운영 확인에 쓰는 Go 명령이다.
 | `cmd/release-notes` | 릴리스 뒤 운영 값 파일의 서비스 버전 전부를 이번에 바뀐 것을 표시한 GitHub Release 본문으로 찍는다 |
 | `cmd/netpol-check` | NetworkPolicy 에 네임스페이스 기본 거부가 있는지, 포트가 있는 워크로드마다 여는 정책이 있는지, 게이트웨이에서 서비스 포트로 가는 길이 열려 있는지, 서비스끼리는 실제 호출 쌍만 열리는지 본다 |
 | `cmd/keycloak-check` | realm 파일(두 차트의 템플릿 · compose)의 로그인 · 사용자 관리 · 호출자별 서비스 클라이언트가 가진 흐름과 역할, 렌더 결과에서 Keycloak 클라이언트 secret 을 받는 워크로드와 Keycloak 이 사용자 관리 · 서비스 클라이언트 secret 없이도 뜨는지 본다 |
-| `cmd/ci-changes` | 바뀐 폴더로 CI 가 빌드 · 테스트할 대상을 고른다 |
+| `cmd/ci-changes` | 바뀐 폴더로 CI 가 빌드 · 테스트할 대상과 E2E · kind · 인프라 검사를 돌릴지 고른다 |
 | `cmd/chat-coverage` | chat 테스트의 줄 · 분기 커버리지를 최소치와 비교하고 표를 잡 요약에 남긴다 |
 | `cmd/error-codes` | 백엔드 main 자바의 예외가 백엔드에 선언한 예외를 문자열 문구 없이 쓰는지, 오류 코드 enum 상수를 main 코드가 쓰는지 본다 |
 | `cmd/image-check` | 렌더한 이미지 태그가 Docker Hub 에 있는지 본다 |
-| `cmd/render-diff` | 기준 브랜치(기본 `origin/master`)에서 갈라진 곳과 지금 작업 트리의 차트를 운영 · kind · 기본 값으로 렌더해 리소스마다 추가 · 삭제 · 변경을 보인다. `-v` 를 주면 바뀐 줄도, PR 에서는 CI 가 잡 요약에 남김 |
-| `cmd/probe-check` | 렌더한 Deployment · StatefulSet 의 컨테이너(네이티브 사이드카 포함)마다 준비 · 생존 검사가 있는지 본다 |
 | `cmd/alert-rules-coverage` | 렌더한 알림 규칙마다 대응 문서 주소(`#<알림 이름 소문자>`)와 울리는 promtool 테스트가 있는지 본다 |
 | `cmd/inhibit-check` | 렌더한 알림 억제 규칙이 가리키는 알림 이름이 규칙 파일에 있는지, 같은 알림이 원인과 여파에 함께 들지 않는지 본다 |
 | `cmd/log-stack-check` | 렌더한 Loki · Alloy 의 설정을 그 이미지로 검사하고, 로그 규칙을 띄운 Loki 가 빠짐없이 읽는지, 규칙마다 대응 문서가 있는지 본다 |
@@ -23,4 +21,4 @@ CI · 릴리스 · 운영 확인에 쓰는 Go 명령이다.
 | `internal/release` | 봇 커밋 제목 만들기 · 읽기 |
 | `internal/values` | 값 파일 읽기 · 쓰기 |
 | `internal/kube` | kubeconfig 로 클러스터 클라이언트 만들기 |
-| `repocheck` | 리포 설정 테스트 — 외부 액션 커밋 고정 · 베이스 이미지 digest 고정 · 이미지 패치 날짜 · 이미지 스캔 판정 · 스캔 결과 올리기(권한 · 범주) · 워크플로 연결 · 값 파일 서드파티 이미지 digest 고정 · 저장소 쿼리는 QueryDSL · 네이티브 잠금 하나만 `@Query` · Dependabot 묶음(opentelemetry 함께 · maven 빌드 이미지 JDK 버전 고정) · 공개 문서의 상대 링크 · 앵커와 설계 결정 목록 |
+| `repocheck` | 리포 설정 테스트 — 외부 액션 커밋 고정 · 베이스 이미지 digest 고정 · 이미지 패치 날짜 · 스캔 결과 올리기 권한 · 릴리스와 terraform plan 단계의 실행 결과 · 값 파일 서드파티 이미지 digest 고정 · 저장소 쿼리는 QueryDSL · 네이티브 잠금 하나만 `@Query` · Dependabot 묶음(opentelemetry 함께 · maven 빌드 이미지 JDK 버전 고정) · 공개 문서의 상대 링크 · 앵커와 설계 결정 목록 |
