@@ -14,6 +14,8 @@ import com.muscat.marketdata.datasource.common.MarketDataProvider.CandleSource;
 import com.muscat.marketdata.datasource.common.MarketDataProvider.DividendSource;
 import com.muscat.marketdata.domain.entity.Asset;
 import com.muscat.marketdata.domain.entity.Candle;
+import com.muscat.marketdata.domain.model.CandleSave;
+import com.muscat.marketdata.domain.model.CandleSave.Outcome;
 import com.muscat.marketdata.domain.port.AssetEventPort;
 import com.muscat.marketdata.domain.repository.AssetRepository;
 import com.muscat.marketdata.domain.repository.CandleRepository;
@@ -24,6 +26,7 @@ import com.muscat.marketdata.infra.kafka.DividendEventProducer;
 import com.muscat.marketdata.infra.kafka.SplitEventProducer;
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
@@ -67,6 +70,8 @@ class SourceCandleUpdateServiceTest {
   @InjectMocks
   private SourceCandleUpdateService service;
 
+  // 배당 저장소가 기간 조회로 돌려줄 배당
+  private final List<com.muscat.marketdata.domain.entity.Dividend> storedDividends = new ArrayList<>();
   private final Asset asset = Asset.builder().symbol(SYMBOL).name("Apple Inc.").build();
 
   @BeforeEach
@@ -74,6 +79,7 @@ class SourceCandleUpdateServiceTest {
     ReflectionTestUtils.setField(service, "self", service);
     ReflectionTestUtils.setField(service, "clock", java.time.Clock.systemDefaultZone());
     given(assetRepository.findById(SYMBOL)).willReturn(Optional.of(asset));
+    given(dividendRepository.findBySymbolsAndDateRange(any(), any(), any())).willReturn(storedDividends);
   }
 
   private static Candle candle(LocalDate date, String close) {
@@ -101,7 +107,7 @@ class SourceCandleUpdateServiceTest {
     stub(FROM, List.of(storedD1, candle(D2, "404")), List.of(candle(D1, "100"), candle(D2, "101")));
     given(candleRepository.existsBySymbolAndDateBefore(SYMBOL, FROM)).willReturn(true);
 
-    service.saveCandles(SYMBOL, FROM, TO);
+    assertThat(service.saveCandles(SYMBOL, FROM, TO)).isEqualTo(CandleSave.notSaved(Outcome.RESYNC_REQUESTED));
 
     verify(assetEventPort).publishAssetCreated(asset, true, FULL_FROM, TO, true);
     verify(collectionStats).recordSplitResync();
@@ -147,7 +153,7 @@ class SourceCandleUpdateServiceTest {
   }
 
   @Test
-  @DisplayName("겹치는 날짜가 없으면 비교 없이 새 데이터를 넣는다")
+  @DisplayName("겹치는 날짜도 기간 앞 데이터도 없으면 비교 없이 새 데이터를 넣는다")
   void 겹치는_날짜_없으면_넣기() {
     stub(FROM, List.of(), List.of(candle(D1, "100")));
 
@@ -155,6 +161,29 @@ class SourceCandleUpdateServiceTest {
 
     verify(candleRepository).insertIgnoringExisting(any());
     verify(collectionStats, never()).recordSplitResync();
+  }
+
+  @Test
+  @DisplayName("겹치는 날짜 없이 기간 앞 데이터만 있으면(빈 구간) 저장 없이 배당까지 전 기간 재수집을 요청한다")
+  void 빈_구간이면_재수집() {
+    stub(FROM, List.of(), List.of(candle(D1, "100")));
+    given(candleRepository.existsBySymbolAndDateBefore(SYMBOL, FROM)).willReturn(true);
+
+    assertThat(service.saveCandles(SYMBOL, FROM, TO)).isEqualTo(CandleSave.notSaved(Outcome.RESYNC_REQUESTED));
+
+    verify(assetEventPort).publishAssetCreated(asset, true, FULL_FROM, TO, true);
+    verify(candleRepository, never()).insertIgnoringExisting(any());
+  }
+
+  @Test
+  @DisplayName("빈 구간을 전 기간으로 받은 뒤에는 겹치는 날짜가 있어 다시 요청하지 않는다")
+  void 빈_구간_재수집은_한_번() {
+    stub(FROM, List.of(candle(D1, "100")), List.of(candle(D1, "100"), candle(D2, "101")));
+    given(candleRepository.existsBySymbolAndDateBefore(SYMBOL, FROM)).willReturn(true);
+
+    assertThat(service.saveCandles(SYMBOL, FROM, TO)).isEqualTo(CandleSave.saved(2));
+
+    verify(assetEventPort, never()).publishAssetCreated(any(), anyBoolean(), any(), any(), anyBoolean());
   }
 
   @Test
@@ -332,7 +361,7 @@ class SourceCandleUpdateServiceTest {
       stub(FULL_FROM, List.of(), List.of(split(D2, "101", "4")));
       given(candleRepository.insertIgnoringExisting(any())).willThrow(new DataAccessResourceFailureException("db down"));
 
-      assertThat(service.saveCandles(SYMBOL, FULL_FROM, TO)).isZero();
+      assertThat(service.saveCandles(SYMBOL, FULL_FROM, TO)).isEqualTo(CandleSave.notSaved(Outcome.STORE_FAILED));
 
       verify(collectionStats).recordSymbolFailed();
       verify(splitEventProducer, never()).publishSplitDetected(any(), any(), any());
@@ -357,9 +386,8 @@ class SourceCandleUpdateServiceTest {
     }
 
     private void givenStoredDividend(LocalDate exDate, String amount) {
-      given(dividendRepository.findBySymbolAndExDate(SYMBOL, exDate)).willReturn(Optional.of(
-        com.muscat.marketdata.domain.entity.Dividend.builder().symbol(SYMBOL).exDate(exDate)
-          .amount(new BigDecimal(amount)).currency("USD").build()));
+      storedDividends.add(com.muscat.marketdata.domain.entity.Dividend.builder().symbol(SYMBOL).exDate(exDate)
+        .amount(new BigDecimal(amount)).currency("USD").build());
     }
 
     @Test
@@ -373,9 +401,8 @@ class SourceCandleUpdateServiceTest {
         dividend(splitOnly, "0.06"), dividend(corrected, "0.07"), dividend(announced, "0.25")));
       givenStoredDividend(splitOnly, "0.24000000");
       givenStoredDividend(corrected, "0.24000000");
-      given(dividendRepository.findBySymbolAndExDate(SYMBOL, announced)).willReturn(Optional.empty());
 
-      assertThat(service.saveCandles(SYMBOL, FULL_FROM, TO)).isEqualTo(2);
+      assertThat(service.saveCandles(SYMBOL, FULL_FROM, TO)).isEqualTo(CandleSave.saved(2));
 
       @SuppressWarnings("unchecked")
       ArgumentCaptor<List<com.muscat.marketdata.domain.entity.Dividend>> saved = ArgumentCaptor.forClass(List.class);
@@ -409,12 +436,12 @@ class SourceCandleUpdateServiceTest {
     }
 
     @Test
-    @DisplayName("새 분할과 같이 받는 배당이 실패하면 0 과 실패 집계, 분할 이벤트 없음")
+    @DisplayName("새 분할과 같이 받는 배당이 실패하면 공급원 실패와 실패 집계, 분할 이벤트 없음")
     void 배당_받기가_실패하면_분할_이벤트_없음() {
       stub(FULL_FROM, List.of(), List.of(split(D2, "101", "4")));
       given(dividendSource.fetchDividends(SYMBOL, FULL_FROM, TO)).willThrow(new ResourceAccessException("yahoo down"));
 
-      assertThat(service.saveCandles(SYMBOL, FULL_FROM, TO)).isZero();
+      assertThat(service.saveCandles(SYMBOL, FULL_FROM, TO)).isEqualTo(CandleSave.notSaved(Outcome.SOURCE_FAILED));
 
       verify(collectionStats).recordSymbolFailed();
       verify(splitEventProducer, never()).publishSplitDetected(any(), any(), any());
@@ -461,12 +488,12 @@ class SourceCandleUpdateServiceTest {
     }
 
     @Test
-    @DisplayName("캔들 받기가 실패하면 0 을 돌려주고 실패로 센다")
+    @DisplayName("캔들 받기가 실패하면 공급원 실패로 돌려주고 실패로 센다")
     void candleFailure() {
       given(candleRepository.findBySymbolAndDateBetweenOrderByDateAsc(SYMBOL, FROM, TO)).willReturn(List.of());
       given(candleSource.fetchDailyAdjusted(SYMBOL, FROM, TO)).willThrow(new ResourceAccessException("yahoo down"));
 
-      assertThat(service.saveCandles(SYMBOL, FROM, TO)).isZero();
+      assertThat(service.saveCandles(SYMBOL, FROM, TO)).isEqualTo(CandleSave.notSaved(Outcome.SOURCE_FAILED));
       verify(collectionStats).recordSymbolFailed();
     }
 
@@ -480,9 +507,8 @@ class SourceCandleUpdateServiceTest {
     }
 
     private void givenStored(LocalDate exDate, String amount) {
-      given(dividendRepository.findBySymbolAndExDate(SYMBOL, exDate)).willReturn(Optional.of(
-        com.muscat.marketdata.domain.entity.Dividend.builder().symbol(SYMBOL).exDate(exDate)
-          .amount(new BigDecimal(amount)).currency("USD").build()));
+      storedDividends.add(com.muscat.marketdata.domain.entity.Dividend.builder().symbol(SYMBOL).exDate(exDate)
+        .amount(new BigDecimal(amount)).currency("USD").build());
     }
 
     @Test
@@ -493,7 +519,6 @@ class SourceCandleUpdateServiceTest {
         .willReturn(List.of(dividend(D1), dividend(D2), dividend(d3)));
       givenStored(D1, "0.24000000");
       givenStored(D2, "0.96");
-      given(dividendRepository.findBySymbolAndExDate(SYMBOL, d3)).willReturn(Optional.empty());
 
       assertThat(service.saveDividends(SYMBOL, FROM, TO)).isEqualTo(2);
 
@@ -537,7 +562,6 @@ class SourceCandleUpdateServiceTest {
     @DisplayName("배당 저장 중 DB 장애면 0 이고 DB · Kafka 밖의 오류는 그대로 던진다")
     void dividendStoreFailures() {
       given(dividendSource.fetchDividends(SYMBOL, FROM, TO)).willReturn(List.of(dividend(D1)));
-      given(dividendRepository.findBySymbolAndExDate(SYMBOL, D1)).willReturn(Optional.empty());
       given(dividendRepository.saveAll(any()))
         .willThrow(new DataAccessResourceFailureException("db down"))
         .willThrow(new IllegalStateException("bug"));
@@ -555,6 +579,17 @@ class SourceCandleUpdateServiceTest {
       given(dividendSource.fetchDividends(SYMBOL, FROM, TO)).willReturn(List.of(dividend(D2)));
 
       assertThat(service.saveBoth(SYMBOL, FROM, TO)).isEqualTo(3);
+    }
+
+    @Test
+    @DisplayName("캔들 · 배당을 같이 받다가 전 기간 재수집을 요청하면 배당은 받지 않는다")
+    void resyncSkipsDividends() {
+      stub(FROM, List.of(candle(D1, "400")), List.of(candle(D1, "100")));
+      given(candleRepository.existsBySymbolAndDateBefore(SYMBOL, FROM)).willReturn(true);
+
+      assertThat(service.saveBoth(SYMBOL, FROM, TO)).isZero();
+
+      verify(dividendSource, never()).fetchDividends(any(), any(), any());
     }
 
     @Test

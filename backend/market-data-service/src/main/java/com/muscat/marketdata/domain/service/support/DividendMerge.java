@@ -7,9 +7,13 @@ import com.muscat.marketdata.domain.mapper.MarketDataMapper;
 import com.muscat.marketdata.domain.repository.DividendRepository;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
-import java.util.Optional;
+import java.util.Map;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 // 받은 배당을 저장된 배당과 맞춤(없던 배당과 분할 뒤 주당 금액이 바뀐 배당만 반환)
 public final class DividendMerge {
@@ -47,16 +51,27 @@ public final class DividendMerge {
     return changes(repository, fetched).stream().map(Change::row).toList();
   }
 
+  // 한 종목의 받은 배당 기간으로 저장된 배당을 한 번에 읽어 비교
   public static List<Change> changes(DividendRepository repository, List<DividendDto> fetched) {
+    List<Dividend> freshRows = MarketDataMapper.toDividends(fetched);
+    if (freshRows.isEmpty()) {
+      return List.of();
+    }
+    List<LocalDate> exDates = freshRows.stream().map(Dividend::getExDate).toList();
+    Map<LocalDate, Dividend> storedByExDate = repository.findBySymbolsAndDateRange(
+        List.of(freshRows.getFirst().getSymbol()), Collections.min(exDates), Collections.max(exDates))
+      .stream()
+      .collect(Collectors.toMap(Dividend::getExDate, Function.identity()));
+
     List<Change> changes = new ArrayList<>();
-    for (Dividend fresh : MarketDataMapper.toDividends(fetched)) {
-      Optional<Dividend> stored = repository.findBySymbolAndExDate(fresh.getSymbol(), fresh.getExDate());
-      if (stored.isEmpty()) {
+    for (Dividend fresh : freshRows) {
+      Dividend stored = storedByExDate.get(fresh.getExDate());
+      if (stored == null) {
         changes.add(new Change(fresh, null));
-      } else if (differs(stored.get().getAmount(), fresh.getAmount())) {
-        BigDecimal before = stored.get().getAmount();
-        stored.get().correctAmount(fresh.getAmount());
-        changes.add(new Change(stored.get(), before));
+      } else if (differs(stored.getAmount(), fresh.getAmount())) {
+        BigDecimal before = stored.getAmount();
+        stored.correctAmount(fresh.getAmount());
+        changes.add(new Change(stored, before));
       }
     }
     return changes;

@@ -16,6 +16,7 @@ import com.muscat.marketdata.config.ClockConfig;
 import com.muscat.marketdata.config.security.SecurityConfig;
 import com.muscat.marketdata.datasource.common.CandleBatchService;
 import com.muscat.marketdata.domain.dto.BatchResult;
+import com.muscat.marketdata.domain.model.CandleSave;
 import com.muscat.marketdata.domain.service.CandleService;
 import com.muscat.marketdata.domain.service.CandleUpdateService;
 import java.time.Clock;
@@ -76,7 +77,7 @@ class DataCollectionControllerTest {
       LocalDate from = LocalDate.of(2024, 1, 1);
       LocalDate to = LocalDate.of(2024, 3, 31);
       given(updateService.saveBoth("aapl", today.minusDays(90), today)).willReturn(12);
-      given(updateService.saveCandles("aapl", from, to)).willReturn(7);
+      given(updateService.saveCandles("aapl", from, to)).willReturn(CandleSave.saved(7));
 
       ResponseEntity<Map<String, Object>> both = controller.collectSingleSymbol("aapl", null, null, true);
       ResponseEntity<Map<String, Object>> candles = controller.collectSingleSymbol("aapl", from, to, false);

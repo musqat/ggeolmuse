@@ -10,6 +10,8 @@ import com.muscat.marketdata.common.enums.response.MarketDataResponse;
 import com.muscat.marketdata.common.exception.MarketDataException;
 import com.muscat.marketdata.domain.dto.DividendDto;
 import com.muscat.marketdata.domain.entity.Candle;
+import com.muscat.marketdata.domain.model.CandleSave;
+import com.muscat.marketdata.domain.model.CandleSave.Outcome;
 import com.muscat.marketdata.domain.port.AssetEventPort;
 import com.muscat.marketdata.domain.repository.CandleRepository;
 import com.muscat.marketdata.domain.repository.DividendRepository;
@@ -80,12 +82,12 @@ class SourceCandleUpdateServiceStoreTest {
   }
 
   @Test
-  @DisplayName("캔들 저장이 실패해도 예외를 밖으로 내지 않고 0 을 돌려준다")
+  @DisplayName("캔들 저장이 실패해도 예외를 밖으로 내지 않고 저장 실패로 돌려준다")
   void candleFailureStaysInside() {
     given(candleSource.fetchDailyAdjusted(eq("WHLR"), any(), any()))
       .willReturn(List.of(candle(LocalDate.of(2012, 12, 27), TOO_LARGE)));
 
-    assertThat(service.saveCandles("WHLR", FROM, TO)).isZero();
+    assertThat(service.saveCandles("WHLR", FROM, TO)).isEqualTo(CandleSave.notSaved(Outcome.STORE_FAILED));
     assertThat(candleRepository.findAll()).isEmpty();
   }
 
@@ -137,7 +139,7 @@ class SourceCandleUpdateServiceStoreTest {
       return List.of(dividend(LocalDate.of(2026, 10, 1), new BigDecimal("0.5")));
     });
 
-    assertThat(service.saveCandles("WHLR", FROM, TO)).isEqualTo(2);
+    assertThat(service.saveCandles("WHLR", FROM, TO)).isEqualTo(CandleSave.saved(2));
 
     assertThat(inTransaction).containsExactly(false, false);
     assertThat(dividendRepository.findAll()).singleElement()
@@ -156,7 +158,7 @@ class SourceCandleUpdateServiceStoreTest {
       .willReturn(List.of(dividend(LocalDate.of(2026, 10, 1), new BigDecimal("0.5"))));
     willThrow(new MarketDataException(MarketDataResponse.EVENT_PUBLISH_FAILED)).given(dividendEventProducer).publishBatch(any());
 
-    assertThat(service.saveCandles("WHLR", FROM, TO)).isZero();
+    assertThat(service.saveCandles("WHLR", FROM, TO)).isEqualTo(CandleSave.notSaved(Outcome.STORE_FAILED));
 
     assertThat(candleRepository.findAll()).isEmpty();
     assertThat(dividendRepository.findAll()).isEmpty();

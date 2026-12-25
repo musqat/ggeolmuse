@@ -4,6 +4,7 @@ import com.muscat.marketdata.common.enums.InactiveReason;
 import com.muscat.marketdata.config.MarketDataProperties;
 import com.muscat.marketdata.domain.entity.Asset;
 import com.muscat.marketdata.domain.entity.Candle;
+import com.muscat.marketdata.domain.model.CandleSave;
 import com.muscat.marketdata.domain.repository.AssetRepository;
 import com.muscat.marketdata.domain.repository.CandleRepository;
 import com.muscat.marketdata.domain.service.CandleService;
@@ -43,13 +44,14 @@ public class DataCollectionServiceImpl implements DataCollectionService {
     try {
       // 이 종목의 캔들이 처음 들어오는 수집인지
       boolean firstCollection = candleRepository.findFirstBySymbolOrderByDateDesc(event.getSymbol()).isEmpty();
-      candleCount = candleUpdateService.saveCandles(
+      CandleSave candles = candleUpdateService.saveCandles(
         event.getSymbol(),
         event.getFromDate(),
         event.getToDate()
       );
-      // 지수는 배당 없이 캔들만
-      if (event.isIncludeDividends() && !Asset.INDEX_TYPE.equals(event.getAssetType())) {
+      candleCount = candles.count();
+      // 지수는 배당 없이 캔들만, 캔들을 저장하지 않은 날은 배당도 건너뜀(분할 기준 배당이 분할보다 먼저 저장되지 않게)
+      if (candles.isSaved() && event.isIncludeDividends() && !Asset.INDEX_TYPE.equals(event.getAssetType())) {
         dividendCount = candleUpdateService.saveDividends(
           event.getSymbol(),
           event.getFromDate(),
@@ -64,7 +66,7 @@ public class DataCollectionServiceImpl implements DataCollectionService {
     } catch (Exception e) {
       log.error("수집 실패: symbol={}, error={}", event.getSymbol(), e.getMessage(), e);
 
-      // 예상 밖 실패는 재시도 · .DLT 로(외부 호출 · DB · Kafka 장애는 saveCandles · saveDividends 가 0 으로 돌림)
+      // 예상 밖 실패는 재시도 · .DLT 로(외부 호출 · DB · Kafka 장애는 saveCandles · saveDividends 가 결과로 돌림)
       throw e;
     }
   }

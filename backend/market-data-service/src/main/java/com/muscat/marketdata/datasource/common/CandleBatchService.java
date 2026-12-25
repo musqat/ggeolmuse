@@ -63,7 +63,7 @@ public class CandleBatchService {
         int savedRecords = tryWithRetry(() ->
           includeDividends
             ? candleUpdateService.saveBoth(symbol, fromDate, toDate)
-            : candleUpdateService.saveCandles(symbol, fromDate, toDate));
+            : candleUpdateService.saveCandles(symbol, fromDate, toDate).count());
 
         totalSavedRecords += savedRecords;
         successCount++;
