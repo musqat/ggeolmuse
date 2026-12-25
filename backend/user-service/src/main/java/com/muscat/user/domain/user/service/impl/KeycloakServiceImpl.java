@@ -10,7 +10,9 @@ import com.muscat.user.domain.user.dto.response.TokenResponseDto;
 import com.muscat.user.domain.user.service.KeycloakService;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
+import java.time.Clock;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.Base64;
 import java.util.List;
 import java.util.Map;
@@ -43,6 +45,7 @@ public class KeycloakServiceImpl implements KeycloakService {
   private final AppProperties appProperties;
   private final KeycloakAdminClientProperties adminClientProperties;
   private final RestClient restClient;
+  private final Clock clock;
   private static final ObjectMapper JSON = new ObjectMapper();
   // 비활성 계정 로그인의 Keycloak 오류 설명
   private static final String ACCOUNT_DISABLED = "Account disabled";
@@ -58,17 +61,19 @@ public class KeycloakServiceImpl implements KeycloakService {
 
   @Autowired
   public KeycloakServiceImpl(KeycloakProperties keycloakProperties, AppProperties appProperties,
-                             KeycloakAdminClientProperties adminClientProperties) {
+                             KeycloakAdminClientProperties adminClientProperties, Clock clock) {
     this(keycloakProperties, appProperties, adminClientProperties,
-      RestClient.builder().requestFactory(ClientHttpRequestFactoryBuilder.detect().build(TIMEOUTS)));
+      RestClient.builder().requestFactory(ClientHttpRequestFactoryBuilder.detect().build(TIMEOUTS)), clock);
   }
 
   KeycloakServiceImpl(KeycloakProperties keycloakProperties, AppProperties appProperties,
-                      KeycloakAdminClientProperties adminClientProperties, RestClient.Builder restClientBuilder) {
+                      KeycloakAdminClientProperties adminClientProperties, RestClient.Builder restClientBuilder,
+                      Clock clock) {
     this.keycloakProperties = keycloakProperties;
     this.appProperties = appProperties;
     this.adminClientProperties = adminClientProperties;
     this.restClient = restClientBuilder.build();
+    this.clock = clock;
   }
 
   @Override
@@ -156,6 +161,7 @@ public class KeycloakServiceImpl implements KeycloakService {
       ))
     );
 
+    Instant requestedAt = clock.instant();
     ResponseEntity<Void> response;
     try {
       response = adminRequest(HttpMethod.POST, userUrl, adminToken)
@@ -166,9 +172,12 @@ public class KeycloakServiceImpl implements KeycloakService {
     } catch (HttpClientErrorException.Conflict e) {
       log.warn("Keycloak 사용자 생성 거절 - 이미 있는 사용자: {}", email);
       throw new KeycloakException(KeycloakResponse.USER_ALREADY_EXISTS);
+    } catch (HttpClientErrorException e) {
+      log.error("Keycloak 사용자 생성 거절 - HTTP {}: {}", e.getStatusCode().value(), email);
+      throw new KeycloakException(KeycloakResponse.USER_CREATE_FAILED);
     } catch (RestClientException e) {
       log.error("Keycloak 사용자 생성 호출 오류: {} | {}", email, e.getMessage());
-      deleteHalfCreatedQuietly(email);
+      deleteHalfCreatedQuietly(email, requestedAt);
       throw new KeycloakException(KeycloakResponse.USER_CREATE_FAILED);
     }
 
@@ -286,13 +295,18 @@ public class KeycloakServiceImpl implements KeycloakService {
     }
   }
 
-  // 생성 응답을 못 받았을 때 Keycloak 에 생겼을 수 있는 계정 지우기(못 찾거나 못 지우면 로그만)
-  private void deleteHalfCreatedQuietly(String email) {
+  // 생성 응답을 못 받았을 때 그 요청 뒤에 생긴 Keycloak 계정 지우기(못 찾거나 못 지우면 로그만)
+  private void deleteHalfCreatedQuietly(String email, Instant requestedAt) {
     try {
-      String keycloakId = findUserIdByUsername(email);
-      if (keycloakId != null) {
-        deleteUser(keycloakId);
+      Map<String, Object> user = findUserByUsername(email);
+      if (user == null) {
+        return;
+      }
+      if (user.get("createdTimestamp") instanceof Number created && created.longValue() >= requestedAt.toEpochMilli()) {
+        deleteUser((String) user.get("id"));
         log.warn("응답 없이 만들어진 Keycloak 사용자를 지움: {}", email);
+      } else {
+        log.warn("가입 요청 전부터 있던 Keycloak 사용자라 지우지 않음: {}", email);
       }
     } catch (KeycloakException e) {
       log.error("응답 없이 만들어졌을 수 있는 Keycloak 사용자를 못 지움: {}", email, e);
@@ -301,6 +315,12 @@ public class KeycloakServiceImpl implements KeycloakService {
 
   @Override
   public String findUserIdByUsername(String username) {
+    Map<String, Object> user = findUserByUsername(username);
+    return user == null ? null : (String) user.get("id");
+  }
+
+  // 사용자 이름이 정확히 같은 Keycloak 사용자의 표현(없으면 null)
+  private Map<String, Object> findUserByUsername(String username) {
     try {
       String adminToken = getAdminToken();
       URI uri = UriComponentsBuilder.fromUriString(getAdminRealmUrl() + "/users")
@@ -312,7 +332,7 @@ public class KeycloakServiceImpl implements KeycloakService {
         .headers(headers -> headers.setBearerAuth(adminToken))
         .retrieve()
         .body(JSON_ARRAY);
-      return users == null || users.isEmpty() ? null : (String) users.getFirst().get("id");
+      return users == null || users.isEmpty() ? null : users.getFirst();
 
     } catch (Exception e) {
       log.error("Keycloak 사용자 이름 조회 실패: {} | Error: {}", username, e.getMessage(), e);

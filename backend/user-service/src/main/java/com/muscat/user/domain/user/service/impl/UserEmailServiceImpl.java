@@ -67,7 +67,7 @@ public class UserEmailServiceImpl implements UserEmailService {
 
     // 다시 읽은 사용자에 이메일 인증만 표시(Keycloak 호출 중 바뀐 활성 상태 등 유지)
     User verifiedUser = Objects.requireNonNull(transactionTemplate.execute(status -> {
-      User current = findUser(user.getId());
+      User current = findUserWithLock(user.getId());
       current.verifyEmail();
       emailTokenRepository.delete(emailToken);
       return userRepository.save(current);
@@ -191,7 +191,7 @@ public class UserEmailServiceImpl implements UserEmailService {
     markKeycloakEmailVerified(user);
 
     User verifiedUser = Objects.requireNonNull(transactionTemplate.execute(status -> {
-      User current = findUser(userId);
+      User current = findUserWithLock(userId);
       current.verifyEmail();
       // 이메일 인증 토큰 삭제 (있다면)
       emailTokenRepository.deleteByUser(current);
@@ -233,6 +233,12 @@ public class UserEmailServiceImpl implements UserEmailService {
     } catch (KeycloakException e) {
       log.error("비밀번호 변경 뒤 세션 종료 실패: keycloakId={}", keycloakId, e);
     }
+  }
+
+  // 미인증 정리와 겹치지 않게 행을 잠근 사용자
+  private User findUserWithLock(Long userId) {
+    return userRepository.findByIdWithLock(userId)
+      .orElseThrow(() -> new UserException(UserResponse.USER_NOT_FOUND));
   }
 
   private User findUser(Long userId) {

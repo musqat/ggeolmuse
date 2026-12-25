@@ -72,8 +72,11 @@ public class UserAdminServiceImpl implements UserAdminService {
   }
 
   @Override
-  public User updateUserEnabled(Long userId, boolean enabled) {
+  public User updateUserEnabled(Long userId, boolean enabled, String actorKeycloakId) {
     User user = findById(userId);
+    if (!enabled && user.getKeycloakId().equals(actorKeycloakId)) {
+      throw new UserException(UserResponse.CANNOT_DISABLE_OWN_ACCOUNT);
+    }
 
     log.info("사용자 활성화 상태 변경: userId={}, oldEnabled={}, newEnabled={}",
       userId, user.isEnabled(), enabled);

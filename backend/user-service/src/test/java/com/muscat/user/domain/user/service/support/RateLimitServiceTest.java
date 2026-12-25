@@ -50,6 +50,14 @@ class RateLimitServiceTest {
     }
 
     @Test
+    @DisplayName("대소문자 · 앞뒤 공백만 다른 이메일은 같은 키로 센다")
+    void sameKeyIgnoringCaseAndSpaces() {
+      given(values.setIfAbsent(eq(KEY), anyString(), eq(Duration.ofMinutes(1)))).willReturn(true);
+
+      assertThat(rateLimitService.tryAcquire(RateLimitService.Mail.VERIFICATION, " A@B.com ")).isTrue();
+    }
+
+    @Test
     @DisplayName("키가 살아 있으면 막는다. 다른 파드가 둔 키여도 같다")
     void keyAlive_Denied() {
       given(values.setIfAbsent(eq(KEY), anyString(), eq(Duration.ofMinutes(1)))).willReturn(false);

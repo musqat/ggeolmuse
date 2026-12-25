@@ -4,6 +4,7 @@ import com.muscat.user.domain.user.entity.QUser;
 import com.muscat.user.domain.user.entity.User;
 import com.muscat.user.domain.user.repository.UserRepositoryCustom;
 import com.querydsl.jpa.impl.JPAQueryFactory;
+import jakarta.persistence.LockModeType;
 import java.time.LocalDateTime;
 import java.util.Optional;
 import lombok.RequiredArgsConstructor;
@@ -23,6 +24,16 @@ public class UserRepositoryCustomImpl implements UserRepositoryCustom {
       .selectFrom(user)
       .leftJoin(user.accounts).fetchJoin()
       .where(user.keycloakId.eq(keycloakId))
+      .fetchOne();
+    return Optional.ofNullable(result);
+  }
+
+  @Override
+  public Optional<User> findByIdWithLock(Long id) {
+    User result = queryFactory
+      .selectFrom(user)
+      .where(user.id.eq(id))
+      .setLockMode(LockModeType.PESSIMISTIC_WRITE)
       .fetchOne();
     return Optional.ofNullable(result);
   }

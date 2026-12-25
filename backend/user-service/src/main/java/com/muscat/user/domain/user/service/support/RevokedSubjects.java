@@ -8,7 +8,7 @@ import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Service;
 
 /**
- * 탈퇴 · 정지한 사용자의 남은 access token 을 게이트웨이가 거부하도록 Redis 에 남기는 거부 목록(토큰 수명 동안).
+ * 탈퇴 · 정지한 사용자의 남은 access token 을 게이트웨이가 거부하도록 Redis 에 남기는 거부 목록(토큰 수명 15분 + 게이트웨이의 시계 허용 1분보다 길게).
  */
 @Slf4j
 @Service
@@ -21,7 +21,7 @@ public class RevokedSubjects {
   private final Duration ttl;
 
   public RevokedSubjects(StringRedisTemplate redisTemplate,
-                         @Value("${ggeolmuse.security.revoked-token-ttl:15m}") Duration ttl) {
+                         @Value("${ggeolmuse.security.revoked-token-ttl:17m}") Duration ttl) {
     this.redisTemplate = redisTemplate;
     this.ttl = ttl;
   }

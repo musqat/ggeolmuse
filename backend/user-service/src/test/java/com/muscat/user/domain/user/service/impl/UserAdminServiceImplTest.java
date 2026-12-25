@@ -218,7 +218,7 @@ class UserAdminServiceImplTest {
       given(userRepository.save(testUser)).willReturn(testUser);
 
       // when
-      User result = userAdminService.updateUserEnabled(userId, newStatus);
+      User result = userAdminService.updateUserEnabled(userId, newStatus, "kc-admin");
 
       // then
       assertThat(result.isEnabled()).isFalse();
@@ -228,12 +228,24 @@ class UserAdminServiceImplTest {
     }
 
     @Test
+    @DisplayName("관리자는 자기 계정을 정지할 수 없다")
+    void updateUserEnabled_Self_Rejected() {
+      given(userRepository.findById(1L)).willReturn(Optional.of(testUser));
+
+      assertThatThrownBy(() -> userAdminService.updateUserEnabled(1L, false, keycloakId))
+        .isInstanceOf(UserException.class)
+        .hasMessage(UserResponse.CANNOT_DISABLE_OWN_ACCOUNT.getMessage());
+      verifyNoInteractions(keycloakService, revokedSubjects);
+      verify(userRepository, never()).save(any());
+    }
+
+    @Test
     @DisplayName("다시 활성화하면 남은 토큰 거부 목록에서 지운다")
     void updateUserEnabled_Enable_Restores() {
       given(userRepository.findById(1L)).willReturn(Optional.of(testUser));
       given(userRepository.save(testUser)).willReturn(testUser);
 
-      userAdminService.updateUserEnabled(1L, true);
+      userAdminService.updateUserEnabled(1L, true, "kc-admin");
 
       verify(revokedSubjects).restore(keycloakId);
       verify(revokedSubjects, never()).revoke(any());
@@ -245,7 +257,7 @@ class UserAdminServiceImplTest {
       given(userRepository.findById(1L)).willReturn(Optional.of(testUser));
       doThrow(new KeycloakException(KeycloakResponse.API_ERROR)).when(keycloakService).setEnabled(keycloakId, false);
 
-      assertThatThrownBy(() -> userAdminService.updateUserEnabled(1L, false))
+      assertThatThrownBy(() -> userAdminService.updateUserEnabled(1L, false, "kc-admin"))
         .isInstanceOf(UserException.class)
         .hasMessage(UserResponse.INTERNAL_SERVER_ERROR.getMessage());
 
