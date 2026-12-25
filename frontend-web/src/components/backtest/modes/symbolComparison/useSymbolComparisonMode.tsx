@@ -5,13 +5,13 @@ import { SymbolComparisonResult } from '../../results/SymbolComparisonResult';
 import { type ModeController, type SharedModeProps, withSource } from '../types';
 import { commonFields } from '../commonFields';
 import { buildSymbolComparisonRequest } from './request';
+import { DEFAULTS } from './values';
 import { amountIssue, countErrors, symbolIssue, symbolsIssue } from '../../settings/checks';
 import { pickValues } from '../../settings/snapshot';
 import { formatReadableWon } from '../../../../utils/format';
 
 const LABEL = '종목마다 금액';
 const MAX_SYMBOLS = 10;
-export const DEFAULTS = { symbols: ['AAPL', 'MSFT'], investment: '1000000' };
 
 // 저장한 종목 목록(글자만, 겹치지 않게, 10개까지)
 const savedSymbols = (symbols: unknown[]) =>
@@ -36,7 +36,6 @@ export const useSymbolComparisonMode = (shared: SharedModeProps): ModeController
 
   return {
     id: 'compare-symbols',
-    label: '종목 비교',
     description: '같은 방식으로 여러 종목의 결과 비교',
     showsChartLink: false,
     form: (

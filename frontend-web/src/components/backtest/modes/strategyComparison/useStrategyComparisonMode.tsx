@@ -2,26 +2,20 @@ import { useRef, useState } from 'react';
 import { backtestApi } from '@services/api';
 import { StrategyComparisonForm } from '../../forms/StrategyComparisonForm';
 import { StrategyComparisonResult } from '../../results/StrategyComparisonResult';
-import { COMPARISON_STRATEGIES, MAX_COMPARISON_STRATEGIES, strategyByType } from '../../comparison/catalog';
+import { MAX_COMPARISON_STRATEGIES, strategyByType } from '../../comparison/catalog';
 import type { ComparisonStrategyType } from '../../comparison/types';
 import { type ModeController, type SharedModeProps, withSource } from '../types';
 import { commonFields } from '../commonFields';
 import { buildStrategyComparisonRequest, type StrategyChip } from './request';
+import { DEFAULTS, newChip, savedChips } from './values';
 import { hasSellRates } from '../../shared/sellRates';
 import { amountIssue, countErrors, type FieldMessage } from '../../settings/checks';
-import { oneOf, pickValues } from '../../settings/snapshot';
+import { pickValues } from '../../settings/snapshot';
 import type { SummaryLine } from '../../settings/SettingsSummary';
 import { formatReadableWon } from '../../../../utils/format';
 import { comparisonRoundIssue } from '../../shared/roundLimit';
 
 const LABEL = '전략마다 원금';
-
-const newChip = (id: string, type: ComparisonStrategyType, name = strategyByType(type).name): StrategyChip => ({
-  id,
-  type,
-  name,
-  params: { ...strategyByType(type).defaultParams },
-});
 
 // 같은 종류가 있으면 가장 큰 번호 다음(지웠다 더해도 이름 안 겹침)
 const nextName = (chips: StrategyChip[], type: ComparisonStrategyType) => {
@@ -32,33 +26,13 @@ const nextName = (chips: StrategyChip[], type: ComparisonStrategyType) => {
   return numbers.length ? `${base} ${Math.max(...numbers) + 1}` : base;
 };
 
-const defaultChips = () => [newChip('s1', 'SIMPLE'), newChip('s2', 'DCA')];
-export const DEFAULTS = { investment: '1000000', chips: [] as unknown[], openId: 's2' };
-const TYPES = COMPARISON_STRATEGIES.map((def) => def.type);
-
-// 이동평균 교차 칩의 옛 이름(이동평균 · 이동평균 N)은 지금 이름으로
-const chipName = (type: ComparisonStrategyType, name: string) =>
-  type === 'MA_CROSS' ? name.replace(/^이동평균(?=$| \d+$)/, strategyByType(type).name) : name;
-
-// 저장한 칩 가운데 모양이 맞는 것(값은 글자 칸만)
-const savedChips = (items: unknown[]): StrategyChip[] =>
-  items.flatMap((item) => {
-    const chip = pickValues({ id: '', type: '', name: '' }, item);
-    const type = oneOf(chip.type, TYPES, 'SIMPLE');
-    if (!chip.id || !chip.name || type !== chip.type) return [];
-    const raw = (item as { params?: unknown }).params;
-    const entries = typeof raw === 'object' && raw !== null ? Object.entries(raw) : [];
-    const params = Object.fromEntries(entries.filter((entry): entry is [string, string] => typeof entry[1] === 'string'));
-    return [{ id: chip.id, type, name: chipName(type, chip.name), params }];
-  });
-
 // 칩 id(s1, s2 …)의 다음 번호
 const nextNumber = (chips: StrategyChip[]) => Math.max(0, ...chips.map((chip) => Number(chip.id.slice(1)) || 0)) + 1;
 
 export const useStrategyComparisonMode = (shared: SharedModeProps): ModeController => {
   const { symbol, period, options } = shared;
   const [investment, setInvestment] = useState(DEFAULTS.investment);
-  const [chips, setChips] = useState<StrategyChip[]>(defaultChips);
+  const [chips, setChips] = useState<StrategyChip[]>(DEFAULTS.chips);
   const [openId, setOpenId] = useState<string | null>(DEFAULTS.openId);
   const nextId = useRef(3);
   const { end, symbolField, periodField, symbolMessage, periodMessage } = commonFields(shared);
@@ -130,7 +104,6 @@ export const useStrategyComparisonMode = (shared: SharedModeProps): ModeControll
 
   return {
     id: 'compare-strategies',
-    label: '전략 비교',
     description: '한 종목에 여러 방식의 결과 비교',
     showsChartLink: false,
     form: (
@@ -170,7 +143,7 @@ export const useStrategyComparisonMode = (shared: SharedModeProps): ModeControll
     load: (saved) => {
       const next = pickValues(DEFAULTS, saved);
       // 저장한 칩 목록이 없으면 기본 칩
-      const restored = next.chips === DEFAULTS.chips ? defaultChips() : savedChips(next.chips).slice(0, MAX_COMPARISON_STRATEGIES);
+      const restored = next.chips === DEFAULTS.chips ? DEFAULTS.chips : savedChips(next.chips).slice(0, MAX_COMPARISON_STRATEGIES);
       setInvestment(next.investment);
       setChips(restored);
       setOpenId(restored.some((chip) => chip.id === next.openId) ? next.openId : null);

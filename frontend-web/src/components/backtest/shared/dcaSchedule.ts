@@ -55,6 +55,9 @@ export interface FirstPick {
   start: string;
 }
 
+// 첫 매수일이 시작일을 따라감
+export const NO_PICK: FirstPick = { date: '', start: '' };
+
 // 그 달의 며칠(없으면 그 달 말일)
 const dayIn = (year: number, month: number, day: number) =>
   new Date(year, month, Math.min(day, new Date(year, month + 1, 0).getDate()));

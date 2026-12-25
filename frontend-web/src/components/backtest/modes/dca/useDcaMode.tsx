@@ -6,12 +6,14 @@ import type { ModeController, SharedModeProps } from '../types';
 import { commonFields } from '../commonFields';
 import { strategyRun } from '../strategyRun';
 import { buildDcaRequest } from './request';
+import { DEFAULTS } from './values';
 import {
   cadenceText,
   countRounds,
   dayOfMonth,
   parseMonths,
   resolveFirstPurchase,
+  NO_PICK,
   type DcaCadence,
   type FirstPick,
 } from '../../shared/dcaSchedule';
@@ -22,17 +24,7 @@ import { dcaHow } from '../../settings/summary';
 import { oneOf, pickValues } from '../../settings/snapshot';
 
 const LABEL = '회당 금액';
-const NO_PICK: FirstPick = { date: '', start: '' };
 const CADENCES: readonly DcaCadence[] = ['DAILY', 'WEEKLY', 'MONTHLY', 'MONTHS'];
-export const DEFAULTS = {
-  amount: '100000',
-  unit: 'AMOUNT',
-  shares: '1',
-  budget: '',
-  cadence: 'MONTHLY',
-  months: '3',
-  firstPick: NO_PICK,
-};
 
 export const useDcaMode = (shared: SharedModeProps): ModeController => {
   const { symbol, period, options } = shared;
@@ -69,7 +61,6 @@ export const useDcaMode = (shared: SharedModeProps): ModeController => {
 
   return {
     id: 'dca',
-    label: '적립식',
     description: '정한 주기마다 같은 금액으로 매수',
     showsChartLink: true,
     form: (

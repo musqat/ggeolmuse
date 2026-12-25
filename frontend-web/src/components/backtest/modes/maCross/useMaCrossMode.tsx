@@ -6,7 +6,7 @@ import type { ModeController, SharedModeProps } from '../types';
 import { commonFields } from '../commonFields';
 import { sellRulesOf, strategyRun } from '../strategyRun';
 import { buildMaCrossRequest } from './request';
-import { MA_WINDOWS } from '../../shared/maWindows';
+import { DEFAULTS } from './values';
 import { amountIssue, countErrors, windowIssues } from '../../settings/checks';
 import { maCrossAbout, maCrossHow } from '../../settings/summary';
 import { pickValues } from '../../settings/snapshot';
@@ -17,7 +17,6 @@ import { usePartialTakeProfit } from '../usePartialTakeProfit';
 import { useExecutionTiming } from '../useExecutionTiming';
 
 const LABEL = '원금';
-export const DEFAULTS = { amount: '1000000', short: MA_WINDOWS.short, long: MA_WINDOWS.long };
 
 export const useMaCrossMode = (shared: SharedModeProps): ModeController => {
   const { symbol, supportedSymbols, period, options, isAuthenticated } = shared;
@@ -35,7 +34,6 @@ export const useMaCrossMode = (shared: SharedModeProps): ModeController => {
 
   return {
     id: 'ma-cross',
-    label: '이동평균 교차',
     description: maCrossAbout(shortWindow, longWindow),
     showsChartLink: true,
     form: (

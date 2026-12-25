@@ -11,12 +11,14 @@ import { commonFields } from '../commonFields';
 import { PortfolioForm } from './PortfolioForm';
 import { PortfolioResult } from '../../results/portfolio/PortfolioResult';
 import { buildPortfolioRequest } from './request';
+import { DEFAULTS } from './values';
 import {
   cadenceText,
   countRounds,
   dayOfMonth,
   parseMonths,
   resolveFirstPurchase,
+  NO_PICK,
   type DcaCadence,
   type FirstPick,
 } from '../../shared/dcaSchedule';
@@ -50,22 +52,10 @@ import { portfolioHow } from '../../settings/summary';
 import { oneOf, pickValues } from '../../settings/snapshot';
 import { PORTFOLIO_TAX_SALES, portfolioTaxSale } from '../../shared/taxSale';
 
-const NO_PICK: FirstPick = { date: '', start: '' };
 const ALLOCATIONS: readonly PortfolioAllocation[] = ['AMOUNT', 'WEIGHT'];
 const METHODS: readonly PortfolioMethod[] = ['LUMP_SUM', 'DCA'];
 const CADENCES: readonly DcaCadence[] = ['DAILY', 'WEEKLY', 'MONTHLY', 'MONTHS'];
 const REBALANCES: readonly PortfolioRebalance[] = ['NONE', 'YEARLY', 'QUARTERLY', 'MONTHLY'];
-export const DEFAULTS = {
-  rows: [] as unknown[],
-  allocation: 'AMOUNT',
-  total: FIRST_AMOUNT,
-  method: 'LUMP_SUM',
-  cadence: 'MONTHLY',
-  months: '3',
-  firstPick: NO_PICK,
-  rebalance: 'NONE',
-  taxSale: 'NONE',
-};
 
 export const usePortfolioMode = (shared: SharedModeProps): ModeController => {
   const { symbol, supportedSymbols, period, options } = shared;
@@ -104,7 +94,6 @@ export const usePortfolioMode = (shared: SharedModeProps): ModeController => {
 
   return {
     id: 'portfolio',
-    label: '포트폴리오',
     description: '여러 종목을 비중대로 한 계좌에 담아 운용',
     showsChartLink: false,
     form: (

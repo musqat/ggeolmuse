@@ -74,7 +74,7 @@ describe('BacktestHistoryPanel', () => {
     expect(screen.getByText('(2023-01-01 ~ 2026-10-23)')).toBeInTheDocument()
   })
 
-  it('조건부 기록은 옛 칸(투자 모드 · 총 예산)이든 새 칸(회당 금액 · 예산 · 최대 횟수)이든 조건부 매수로 보인다', () => {
+  it('조건부 기록은 옛 칸(투자 모드 · 총 예산)이든 새 칸(회당 금액 · 예산 · 최대 횟수)이든 조건부로 보인다', () => {
     const record = (backtestId: string, params: object) => ({
       backtestId,
       userId: 'u',
@@ -87,7 +87,7 @@ describe('BacktestHistoryPanel', () => {
     const current = record('2', { amountPerPurchase: 100000, maxPurchases: 5, dropPercentage: 0.05 })
     renderPanel({ historyData: [old, current], historyTotalPages: 1 })
 
-    expect(screen.getAllByText('조건부 매수')).toHaveLength(2)
+    expect(screen.getAllByText('조건부')).toHaveLength(2)
   })
 
   it('적립식 기록은 옛 칸(월 투자금 · 투자일)이든 새 칸(회당 금액 · 주기 · 첫 매수일)이든 적립식으로 보인다', () => {
@@ -105,7 +105,7 @@ describe('BacktestHistoryPanel', () => {
     renderPanel({ historyData: [old, weekly, monthly], historyTotalPages: 1 })
 
     expect(screen.getAllByText('적립식')).toHaveLength(3)
-    expect(screen.queryByText('조건부 매수')).toBeNull()
+    expect(screen.queryByText('조건부')).toBeNull()
   })
 
   it('이동평균 교차 기록은 짧은 · 긴 기간 칸으로 이동평균 교차로 보인다', () => {

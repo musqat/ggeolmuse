@@ -2,7 +2,7 @@ import { useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { saveLocalBacktestHistory } from '@utils/localBacktestHistory';
 import { getApiErrorMessage } from '@utils/apiError';
-import { HISTORY_MODE_OF } from '../history/historyMode';
+import { MODES } from './catalog';
 import type { BacktestResult } from '../shared/backtestDisplay';
 import type { PreparedRun, RunInputs, RunSource } from './types';
 
@@ -25,7 +25,7 @@ export const useBacktestRunner = (isAuthenticated: boolean) => {
       if (isAuthenticated) {
         void queryClient.invalidateQueries({ queryKey: ['backtest', 'history'] });
       } else {
-        saveLocalBacktestHistory(prepared.historyType, prepared.params, prepared.fxMode, HISTORY_MODE_OF[prepared.mode]);
+        saveLocalBacktestHistory(prepared.historyType, prepared.params, prepared.fxMode, MODES[prepared.mode].historyMode);
       }
       if (id === latest.current) setOutcome({ result: next, inputs });
     } catch (err: unknown) {

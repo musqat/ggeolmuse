@@ -1,6 +1,8 @@
 import type { StrategyComparisonRequest } from '@services/api';
 import { strategyByType } from '../../comparison/catalog';
 import type { ComparisonStrategyType, StrategyParams } from '../../comparison/types';
+import type { BuildResult, RunContext } from '../types';
+import { toOptionFields, type BacktestOptions } from '../../shared/backtestOptions';
 
 // 전략 비교 칩 하나(같은 종류도 여럿, name 은 화면 이름)
 export interface StrategyChip {
@@ -12,8 +14,6 @@ export interface StrategyChip {
 
 // 요청 이름: 그 종류의 첫 칩은 종류, 번호가 있는 칩은 화면 이름
 export const requestName = (chip: StrategyChip) => (chip.name === strategyByType(chip.type).name ? chip.type : chip.name);
-import type { BuildResult, RunContext } from '../types';
-import { toOptionFields, type BacktestOptions } from '../../shared/backtestOptions';
 
 export interface StrategyComparisonValues extends BacktestOptions {
   symbol: string;

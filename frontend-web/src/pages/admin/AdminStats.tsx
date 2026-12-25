@@ -8,7 +8,7 @@ import {
   type TradeStats,
 } from '@services/adminApi';
 import StatsRankCard, { type RankRow } from '@components/admin/StatsRankCard';
-import { MODE_LABELS } from '@components/chat/recommendSettings';
+import { historyModeLabel } from '@components/backtest/modes/catalog';
 import { formatNumber } from '../../utils/format';
 
 const PERIODS = [7, 30, 90] as const;
@@ -18,7 +18,6 @@ type Tab = (typeof TABS)[number];
 // 서비스마다 받은 값 · 못 받음 · 받는 중
 type Loaded<T> = { data: T } | { failed: true } | null;
 
-const modeLabel = (mode: string) => (MODE_LABELS as Record<string, string>)[mode] ?? mode;
 const plain = (rows: { key: string; count: number }[]): RankRow[] => rows.map((r) => ({ ...r, label: r.key }));
 
 function settle<T>(promise: Promise<T>, set: (value: Loaded<T>) => void, alive: () => boolean) {
@@ -116,13 +115,13 @@ export default function AdminStats() {
                   <StatsRankCard title="많이 돌린 종목" rows={plain(d.symbols)} />
                   <StatsRankCard
                     title="많이 돌린 종류"
-                    rows={d.modes.map((r) => ({ ...r, label: modeLabel(r.key) }))}
+                    rows={d.modes.map((r) => ({ ...r, label: historyModeLabel(r.key) }))}
                   />
                   <StatsRankCard
                     title="종류별 많이 돌린 종목"
                     rows={d.modeSymbols.map((r) => ({
                       key: `${r.mode}:${r.symbol}`,
-                      label: `${modeLabel(r.mode)} · ${r.symbol}`,
+                      label: `${historyModeLabel(r.mode)} · ${r.symbol}`,
                       count: r.count,
                     }))}
                   />

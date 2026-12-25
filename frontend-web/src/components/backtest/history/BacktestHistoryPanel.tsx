@@ -7,8 +7,8 @@ import { formatSavedDate } from '../shared/backtestDisplay';
 import { percentOrDash } from '../results/resultValues';
 import { HistoryCompare } from './HistoryCompare';
 import { type HistorySort, historyKey, sortHistory } from './historyRows';
-import { HISTORY_MODE_LABEL } from './historyMode';
-import { settingsFromRequest } from './requestSettings';
+import { historyLabel } from './historyLabel';
+import { settingsFromRequest } from '../modes/settingsFromRequest';
 import type { SettingsSnapshot } from '../settings/snapshot';
 
 interface BacktestHistoryPanelProps {
@@ -147,52 +147,7 @@ export const BacktestHistoryPanel: React.FC<BacktestHistoryPanelProps> = ({
                   // 포트폴리오 종목 줄(종목 · 금액 객체 목록)
                   const assets: unknown = (params as Record<string, unknown>).assets;
 
-                  // 기록의 모드, 모드가 없는 옛 기록은 파라미터로 상세 백테스트 유형 결정
-                  let backtestTypeLabel: string = history.backtestType;
-
-                  if (history.backtestMode && HISTORY_MODE_LABEL[history.backtestMode]) {
-                    backtestTypeLabel = HISTORY_MODE_LABEL[history.backtestMode];
-                  } else if (history.backtestType === "STRATEGY_SIMULATION") {
-                    // 전략별 파라미터를 확인하여 유형 결정
-                    if (Array.isArray(assets)) {
-                      backtestTypeLabel = "포트폴리오";
-                    } else if (params.bandWindow !== undefined) {
-                      backtestTypeLabel = "이동평균 밴드";
-                    } else if (params.shortWindow !== undefined || params.longWindow !== undefined) {
-                      backtestTypeLabel = "이동평균 교차";
-                    } else if (
-                      params.frequency !== undefined ||
-                      params.monthlyAmount !== undefined ||
-                      params.purchaseDay !== undefined
-                    ) {
-                      backtestTypeLabel = "적립식";
-                    } else if (
-                      params.dropPercentage !== undefined ||
-                      params.totalInvestment !== undefined
-                    ) {
-                      backtestTypeLabel = "조건부 매수";
-                    } else {
-                      backtestTypeLabel = "단순";
-                    }
-                  } else if (history.backtestType === "COMPARISON") {
-                    // 종목 비교 · 전략 비교 · 단순(매수일만 있는 시뮬레이션) 구분
-                    if (params.symbols && Array.isArray(params.symbols)) {
-                      backtestTypeLabel = "종목 비교";
-                    } else if (
-                      params.strategies &&
-                      Array.isArray(params.strategies)
-                    ) {
-                      backtestTypeLabel = "전략 비교";
-                    } else if (params.purchaseDate) {
-                      backtestTypeLabel = "단순";
-                    } else {
-                      backtestTypeLabel = "비교 분석";
-                    }
-                  } else if (
-                    history.backtestType === "INVESTMENT_ANALYSIS"
-                  ) {
-                    backtestTypeLabel = "투자 분석";
-                  }
+                  let backtestTypeLabel = historyLabel(history, params);
                   // 모드가 남은 기록만 화면 설정으로 되돌림
                   const settings = onLoadSettings && history.backtestMode
                     ? settingsFromRequest(history.backtestMode, history.requestParams)

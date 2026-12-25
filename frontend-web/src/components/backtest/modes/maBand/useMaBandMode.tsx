@@ -6,7 +6,7 @@ import type { ModeController, SharedModeProps } from '../types';
 import { commonFields } from '../commonFields';
 import { sellRulesOf, strategyRun } from '../strategyRun';
 import { buildMaBandRequest } from './request';
-import { MA_BAND } from '../../shared/maBand';
+import { DEFAULTS } from './values';
 import { amountIssue, bandIssues, countErrors } from '../../settings/checks';
 import { maBandAbout, maBandHow } from '../../settings/summary';
 import { pickValues } from '../../settings/snapshot';
@@ -17,7 +17,6 @@ import { usePartialTakeProfit } from '../usePartialTakeProfit';
 import { useExecutionTiming } from '../useExecutionTiming';
 
 const LABEL = '원금';
-export const DEFAULTS = { amount: '1000000', window: MA_BAND.window, upper: MA_BAND.upper, lower: MA_BAND.lower };
 
 export const useMaBandMode = (shared: SharedModeProps): ModeController => {
   const { symbol, supportedSymbols, period, options } = shared;
@@ -36,7 +35,6 @@ export const useMaBandMode = (shared: SharedModeProps): ModeController => {
 
   return {
     id: 'ma-band',
-    label: '이동평균 밴드',
     description: maBandAbout(bandWindow, upper, lower),
     showsChartLink: true,
     form: (

@@ -243,7 +243,6 @@ const Backtest: React.FC = () => {
       {/* 설정 */}
       <div ref={settingsRef} className="bg-surface rounded-xl shadow-sm border border-line/50 p-4 sm:p-6 mb-6">
         <ModePicker
-          modes={modes}
           value={mode}
           onChange={handleModeChange}
           description={current.description}

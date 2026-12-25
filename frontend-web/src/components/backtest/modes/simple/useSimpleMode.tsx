@@ -5,13 +5,13 @@ import { SimpleResult } from '../../results/SimpleResult';
 import { type ModeController, type SharedModeProps, withSource } from '../types';
 import { commonFields } from '../commonFields';
 import { buildSimpleRequest } from './request';
+import { DEFAULTS } from './values';
 import { AMOUNT_UNITS, useAmountUnit, useRoundCost } from '../../shared/amountUnit';
 import { amountIssue, countErrors } from '../../settings/checks';
 import { simpleHow } from '../../settings/summary';
 import { oneOf, pickValues } from '../../settings/snapshot';
 
 const LABEL = '금액';
-export const DEFAULTS = { amount: '300000', unit: 'AMOUNT', shares: '1' };
 
 export const useSimpleMode = (shared: SharedModeProps): ModeController => {
   const { symbol, period, options } = shared;
@@ -31,7 +31,6 @@ export const useSimpleMode = (shared: SharedModeProps): ModeController => {
 
   return {
     id: 'simple',
-    label: '단순',
     description: '시작일에 한 번에 사서 끝까지 보유',
     showsChartLink: true,
     form: (

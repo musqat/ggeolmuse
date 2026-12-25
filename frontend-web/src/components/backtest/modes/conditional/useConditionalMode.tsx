@@ -6,6 +6,7 @@ import type { ModeController, SharedModeProps } from '../types';
 import { commonFields } from '../commonFields';
 import { sellRulesOf, strategyRun } from '../strategyRun';
 import { buildConditionalRequest } from './request';
+import { DEFAULTS } from './values';
 import { AMOUNT_UNITS, useAmountUnit, useRoundCost } from '../../shared/amountUnit';
 import { hasSellRates } from '../../shared/sellRates';
 import { useTrailingStop } from '../useTrailingStop';
@@ -19,17 +20,6 @@ import { oneOf, pickValues } from '../../settings/snapshot';
 import { singleTaxSale } from '../../shared/taxSale';
 
 const LABEL = '회당 금액';
-export const DEFAULTS = {
-  amount: '100000',
-  unit: 'AMOUNT',
-  shares: '1',
-  budget: '1000000',
-  maxPurchases: '',
-  direction: 'DROP',
-  percent: '5',
-  takeProfit: '',
-  stopLoss: '',
-};
 
 export const useConditionalMode = (shared: SharedModeProps): ModeController => {
   const { symbol, period, options } = shared;
@@ -78,7 +68,6 @@ export const useConditionalMode = (shared: SharedModeProps): ModeController => {
 
   return {
     id: 'conditional',
-    label: '조건부',
     description: '전날보다 정한 % 내리거나 오른 날 매수',
     showsChartLink: true,
     form: (
