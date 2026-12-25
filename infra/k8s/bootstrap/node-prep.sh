@@ -4,7 +4,6 @@ set -euo pipefail
 
 here="$(cd "$(dirname "$0")" && pwd)"
 set -a; . "$here/../versions.env"; set +a
-minor="${KUBERNETES_VERSION%.*}"
 
 cat > /etc/modules-load.d/k8s.conf <<CONF
 overlay
@@ -30,15 +29,7 @@ sed -i 's/SystemdCgroup = false/SystemdCgroup = true/' /etc/containerd/config.to
 grep -q 'SystemdCgroup = true' /etc/containerd/config.toml || { echo "containerd 에 SystemdCgroup 줄 없음" >&2; exit 1; }
 systemctl enable --now containerd
 
-cat > /etc/yum.repos.d/kubernetes.repo <<CONF
-[kubernetes]
-name=Kubernetes
-baseurl=https://pkgs.k8s.io/core:/stable:/v${minor}/rpm/
-enabled=1
-gpgcheck=1
-gpgkey=https://pkgs.k8s.io/core:/stable:/v${minor}/rpm/repodata/repomd.xml.key
-exclude=kubelet kubeadm kubectl cri-tools kubernetes-cni
-CONF
+bash "$here/kube-repo.sh"
 dnf install -y "kubelet-${KUBERNETES_VERSION}" "kubeadm-${KUBERNETES_VERSION}" "kubectl-${KUBERNETES_VERSION}" \
   --disableexcludes=kubernetes
 systemctl enable kubelet

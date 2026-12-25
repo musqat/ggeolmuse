@@ -44,4 +44,52 @@ check "Calico 오퍼레이터는 매니페스트 적용 뒤 컨트롤 플레인 
   'awk "/tigera-operator.yaml/{o=NR} /patch deployment tigera-operator/{p=NR} END{exit !(o && p > o)}" "$here/addons.sh" &&
    grep -q "\"nodeSelector\":{\"node-role.kubernetes.io/control-plane\":\"\"}" "$here/addons.sh"'
 
+# 클러스터 다시 만들기 · 올리기 · 인증서(가짜 kubectl 등으로, 사본에서)
+work="$(mktemp -d)"
+trap 'rm -rf "$work"' EXIT
+mkdir -p "$work/k8s/bootstrap" "$work/bin" "$work/etc"
+cp "$here"/*.sh "$work/k8s/bootstrap/"
+echo 'KUBERNETES_VERSION=1.36.2' > "$work/k8s/versions.env"
+fake() { printf '#!/usr/bin/env bash\n%s\n' "$2" > "$1"; chmod +x "$1"; }
+fake "$work/k8s/bootstrap/control-plane.sh" 'echo init >> "$WORK/calls"'
+fake "$work/k8s/bootstrap/addons.sh" 'echo "addons $1" >> "$WORK/calls"'
+fake "$work/bin/kubeadm" 'echo "kubeadm $*" >> "$WORK/calls"'
+fake "$work/bin/dnf" 'echo "dnf $*" >> "$WORK/calls"'
+fake "$work/bin/systemctl" 'echo "systemctl $*" >> "$WORK/calls"'
+fake "$work/bin/kubelet" 'echo "Kubernetes v$KUBELET"'
+# 노드는 두 번째 물음에, 앱은 세 번째 물음에 다 갖춰짐
+fake "$work/bin/kubectl" 'case "$*" in
+  *"get nodes --no-headers"*) echo n >> "$WORK/n"; echo cp; echo a; [ "$(wc -l < "$WORK/n")" -lt 2 ] || echo b ;;
+  *"get applications"*) echo a >> "$WORK/a"; case "$(wc -l < "$WORK/a")" in
+    1) echo "loki Synced Healthy" ;;
+    2) echo "loki Synced Healthy"; echo "ggeolmuse Synced Progressing" ;;
+    *) echo "loki Synced Healthy"; echo "ggeolmuse Synced Healthy" ;; esac ;;
+  *version*) printf "clientVersion:\n  gitVersion: v9.9.9\nserverVersion:\n  gitVersion: v%s\n" "$SERVER" ;;
+esac'
+fake "$work/k8s/bootstrap/kube-repo.sh" 'echo repo >> "$WORK/calls"'
+fake "$work/k8s/bootstrap/certs.sh" 'echo "certs $1" >> "$WORK/calls"'
+run() { : > "$work/calls"; env WORK="$work" PATH="$work/bin:$PATH" "$@" > "$work/out" 2>&1; }
+calls() { paste -sd'|' "$work/calls"; }
+
+run ADMIN_CONF="$work/etc/admin.conf" REBUILD_LOG="$work/log" POLL_SECONDS=0 bash "$work/k8s/bootstrap/rebuild.sh" 2
+check "다시 만들기는 init → 워커 둘 → 부품 → 앱 순서로 끝나고 단계마다 시간을 남김" \
+  '[ "$(calls)" = "init|addons aws" ] && [ "$(wc -l < "$work/n")" = 2 ] && [ "$(wc -l < "$work/a")" = 3 ] && [ "$(wc -l < "$work/log")" = 4 ]'
+touch "$work/etc/admin.conf"
+run ADMIN_CONF="$work/etc/admin.conf" REBUILD_LOG="$work/log" POLL_SECONDS=0 bash "$work/k8s/bootstrap/rebuild.sh" 2
+check "이미 init 된 컨트롤 플레인은 다시 init 하지 않고 join 명령만" \
+  '[ "$(calls)" = "kubeadm token create --ttl 1h --print-join-command|addons aws" ]'
+
+up="$work/k8s/bootstrap/upgrade.sh"
+run KUBELET=1.35.8 SERVER=1.35.8 bash "$up" control-plane
+check "컨트롤 플레인 올리기는 kubeadm → apply → kubelet 순서" \
+  '[ "$(calls)" = "repo|dnf install -y kubeadm-1.36.2 --disableexcludes=kubernetes|kubeadm upgrade apply v1.36.2 --yes|certs kubeconfig|dnf install -y kubelet-1.36.2 kubectl-1.36.2 --disableexcludes=kubernetes|systemctl daemon-reload|systemctl restart kubelet" ]'
+run KUBELET=1.35.8 SERVER=1.36.2 bash "$up" worker
+check "워커 올리기는 upgrade node 로" 'grep -q "^kubeadm upgrade node$" "$work/calls" && ! grep -q apply "$work/calls"'
+refuse() { if run "${@:2}"; then echo "FAIL  $1"; fail=1; else check "$1" '[ ! -s "$work/calls" ]'; fi; }
+refuse "컨트롤 플레인보다 워커를 먼저 올리지 않음" KUBELET=1.35.8 SERVER=1.35.8 bash "$up" worker
+refuse "마이너를 건너뛰지 않음" KUBELET=1.34.1 SERVER=1.34.1 bash "$up" control-plane
+refuse "낮은 버전으로 내리지 않음" KUBELET=1.36.3 SERVER=1.36.3 bash "$up" control-plane
+run KUBELET=1.36.2 SERVER=1.36.2 bash "$up" worker
+check "이미 그 버전이면 아무것도 하지 않음" '[ ! -s "$work/calls" ]'
+
 exit "$fail"

@@ -16,7 +16,7 @@ EC2 세 대의 kubeadm 클러스터
 | 파일 | 하는 일 |
 |---|---|
 | `versions.env` | 쿠버네티스 · 부품 버전 |
-| `bootstrap/` | 노드 준비 · 컨트롤 플레인 · 부품 설치 |
+| `bootstrap/` | 노드 준비 · 컨트롤 플레인 · 부품 설치 · 다시 만들기 · 올리기 · 인증서, [작업 순서](bootstrap/RUNBOOK.md) |
 | `addons/` | Calico · GatewayClass · 저장 클래스 값 |
 | `kind/` | 로컬 · CI 3노드 올리기 · 확인 · 지우기 |
 | `kubeconform.sh` | 렌더한 매니페스트 스키마 검사 |

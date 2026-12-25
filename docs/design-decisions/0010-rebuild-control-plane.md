@@ -50,6 +50,7 @@ etcd 에만 있고 잃으면 안 되는 것이 없다. 반대로 백업을 두�
 
 ## 코드
 
+- 다시 만드는 순서: [RUNBOOK.md](../../infra/k8s/bootstrap/RUNBOOK.md) · [rebuild.sh](../../infra/k8s/bootstrap/rebuild.sh)
 - 클러스터 부품: [addons.sh](../../infra/k8s/bootstrap/addons.sh) · [versions.env](../../infra/k8s/versions.env)
 - 컨트롤 플레인 설정: [kubeadm-config.yaml](../../infra/k8s/bootstrap/kubeadm-config.yaml) · [control-plane.sh](../../infra/k8s/bootstrap/control-plane.sh)
 - ArgoCD 루트 앱: [root.yaml](../../infra/k8s/argocd/root.yaml)
