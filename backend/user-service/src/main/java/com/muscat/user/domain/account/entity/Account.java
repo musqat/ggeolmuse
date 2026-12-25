@@ -42,6 +42,9 @@ public class Account {
   // 가입 때 만드는 기본 계좌 이름
   public static final String DEFAULT_ACCOUNT_NAME = "기본 계좌";
 
+  // 원화 잔액 상한(내역의 거래 후 잔액 칸이 정수 13자리)
+  private static final BigDecimal MAX_BALANCE_KRW = new BigDecimal("9999999999999");
+
   // 두 환전 누계의 비율과 평균 환율이 어긋났다고 보는 차이(1%)
   private static final BigDecimal TOTALS_TOLERANCE = new BigDecimal("0.01");
 
@@ -141,7 +144,7 @@ public class Account {
   // KRW 입금
   public BalanceChange depositKrw(BigDecimal amount) {
     Amounts.validatePositiveAmount(amount);
-    this.balanceKrw = this.balanceKrw.add(amount);
+    this.balanceKrw = krwBalanceAfter(amount);
     return BalanceChange.krw(amount);
   }
 
@@ -211,9 +214,10 @@ public class Account {
 
   // 남은 달러 잔액 비율만큼 두 환전 누계 축소, 달러 잔액이 0 이면 평균 환율도 0
   private BalanceChange exchangeUsdToKrw(BigDecimal usd, BigDecimal krw) {
+    BigDecimal newBalanceKrw = krwBalanceAfter(krw);
     BigDecimal usdBefore = this.balanceUsd;
     this.balanceUsd = this.balanceUsd.subtract(usd);
-    this.balanceKrw = this.balanceKrw.add(krw);
+    this.balanceKrw = newBalanceKrw;
 
     BigDecimal remaining = this.balanceUsd.divide(usdBefore, 10, Amounts.ROUND_MODE);
     this.totalExchangedKrw = Amounts.roundKrw(this.totalExchangedKrw.multiply(remaining));
@@ -222,6 +226,15 @@ public class Account {
       this.avgExchangeRate = BigDecimal.ZERO;
     }
     return new BalanceChange(krw, usd.negate());
+  }
+
+  // 원화가 들어온 뒤의 잔액(상한을 넘으면 거절)
+  private BigDecimal krwBalanceAfter(BigDecimal incoming) {
+    BigDecimal balance = this.balanceKrw.add(incoming);
+    if (balance.compareTo(MAX_BALANCE_KRW) > 0) {
+      throw new AccountException(AccountResponse.KRW_BALANCE_LIMIT_EXCEEDED);
+    }
+    return balance;
   }
 
   // 원화 / 달러 환율(소수 6자리)

@@ -36,6 +36,16 @@ class MoneyAmountValidationTest {
   }
 
   @ParameterizedTest
+  @CsvSource({"999999999999, 1350, true", "1000000000000, 1350, false", "1e300000000, 1350, false",
+    "100000, 1350.123456, true", "100000, 1e300000000, false", "100000, 1350.12345678901, false"})
+  @DisplayName("환전 금액은 1조 미만, 환율은 정수 6자리 · 소수 10자리까지만 받는다")
+  void exchangeRejectsHugeNumbers(String amount, String rate, boolean valid) {
+    ExchangeRequestDto request = new ExchangeRequestDto("KRW", "USD", new BigDecimal(amount), new BigDecimal(rate));
+
+    assertThat(validator.validate(request).isEmpty()).isEqualTo(valid);
+  }
+
+  @ParameterizedTest
   @ValueSource(strings = {"1000.5", "1000000000000"})
   @DisplayName("원 아래 자리나 1조 원 이상 입금은 막는다")
   void depositRejectsFractionAndHuge(String amount) {
