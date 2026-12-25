@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { authApi } from '../../services/api';
 import { getServerMessage } from '../../utils/apiError';
-import { PASSWORD_HINT, PASSWORD_RULE, PASSWORD_RULE_MESSAGE } from '../../utils/password';
+import { isValidPassword, PASSWORD_HINT, PASSWORD_RULE_MESSAGE } from '../../utils/password';
 import { notify } from '../common/notify';
 import { DialogActions } from '../common/DialogActions';
 import { DialogField } from '../common/DialogField';
@@ -24,7 +24,7 @@ export const PasswordDialog: React.FC<{ onClose: () => void }> = ({ onClose }) =
       return;
     }
 
-    if (!PASSWORD_RULE.test(newPassword)) {
+    if (!isValidPassword(newPassword)) {
       notify.error(PASSWORD_RULE_MESSAGE);
       return;
     }

@@ -12,18 +12,18 @@ import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
 import java.lang.annotation.Target;
 
-// 새 비밀번호 규칙(8 ~ 100자, 영문 · 숫자 · 특수문자 하나 이상)
+// 새 비밀번호 규칙(8 ~ 72자, 영문 · 숫자 · 특수문자 하나 이상)
 @NotBlank
-@Size(min = 8, max = 100)
+@Size(min = 8)
 @Pattern(regexp = "^(?=.*[A-Za-z])(?=.*\\d)(?=.*[^A-Za-z0-9]).+$")
 @ReportAsSingleViolation
-@Constraint(validatedBy = {})
+@Constraint(validatedBy = PasswordBytesValidator.class)
 @Target({ElementType.FIELD, ElementType.PARAMETER})
 @Retention(RetentionPolicy.RUNTIME)
 @Documented
 public @interface ValidPassword {
 
-  String message() default "비밀번호는 8 ~ 100자이고 영문, 숫자, 특수문자를 각각 하나 이상 포함해야 합니다";
+  String message() default "비밀번호는 8 ~ 72자(한글은 한 글자를 3자로 셈)이고 영문, 숫자, 특수문자를 각각 하나 이상 포함해야 합니다";
 
   Class<?>[] groups() default {};
 

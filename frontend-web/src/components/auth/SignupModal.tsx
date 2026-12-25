@@ -3,7 +3,7 @@ import { ChevronDown, ChevronUp } from 'lucide-react';
 import { useAuth } from '../../hooks/useAuth';
 import { getApiErrorMessage, getApiErrorStatus, getServerMessage } from '../../utils/apiError';
 import { NICKNAME_HINT, NICKNAME_RULE, NICKNAME_RULE_MESSAGE } from '../../utils/nickname';
-import { PASSWORD_HINT, PASSWORD_RULE, PASSWORD_RULE_MESSAGE } from '../../utils/password';
+import { isValidPassword, PASSWORD_HINT, PASSWORD_RULE_MESSAGE } from '../../utils/password';
 import { Modal } from '../common/Modal';
 import {
   AuthTextField,
@@ -58,7 +58,7 @@ const SignupModal: React.FC<SignupModalProps> = ({ isOpen, onClose, onSwitchToLo
       setError('비밀번호가 일치하지 않습니다.');
       return false;
     }
-    if (!PASSWORD_RULE.test(formData.password)) {
+    if (!isValidPassword(formData.password)) {
       setError(PASSWORD_RULE_MESSAGE);
       return false;
     }

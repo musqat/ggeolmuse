@@ -3,7 +3,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth';
 import { useAuthModal } from '../hooks/useAuthModal';
 import { getApiErrorMessage } from '../utils/apiError';
-import { PASSWORD_HINT, PASSWORD_RULE, PASSWORD_RULE_MESSAGE } from '../utils/password';
+import { isValidPassword, PASSWORD_HINT, PASSWORD_RULE_MESSAGE } from '../utils/password';
 
 const INPUT_CLASS =
   'w-full px-3 py-3 text-sm bg-surface text-tx-1 border border-line-strong rounded-md focus:outline-none focus:ring-2 focus:ring-brand focus:border-transparent';
@@ -48,7 +48,7 @@ const PasswordReset: React.FC = () => {
       return;
     }
 
-    if (!PASSWORD_RULE.test(newPassword)) {
+    if (!isValidPassword(newPassword)) {
       setError(PASSWORD_RULE_MESSAGE);
       return;
     }
