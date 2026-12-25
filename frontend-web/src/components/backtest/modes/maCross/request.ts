@@ -5,7 +5,6 @@ import { taxSaleFields, toOptionFields, yearEndFields, type BacktestOptions } fr
 import { parseWindows } from '../../shared/maWindows';
 import { toTrailingStop } from '../../shared/trailingStop';
 import { toPartialTakeProfits, type TakeProfitStep } from '../../shared/partialTakeProfit';
-import { executionTimingFields } from '../../shared/executionTiming';
 
 export interface MaCrossValues extends BacktestOptions {
   startDate: string;
@@ -20,11 +19,10 @@ export interface MaCrossValues extends BacktestOptions {
   trailingSell?: string;
   // 부분 익절 단계(비우면 끔)
   partialTakeProfits?: TakeProfitStep[];
-  // 비우면 다음 거래일 시가
-  executionTiming?: ExecutionTiming;
+  executionTiming: ExecutionTiming;
 }
 
-// 이동평균 교차 요청(맞지 않는 칸이 있으면 null), 금액은 원금 · 두 기간은 늘 채움 · 신호 종목 · 다음 거래일 시가 · 트레일링 스탑 · 부분 익절은 고른 때만 · 배당 재투자는 늘 끔
+// 이동평균 교차 요청(맞지 않는 칸이 있으면 null), 금액은 원금 · 두 기간 · 체결 시점은 늘 채움 · 신호 종목 · 트레일링 스탑 · 부분 익절은 고른 때만 · 배당 재투자는 늘 끔
 export const buildMaCrossRequest = (
   values: MaCrossValues,
   symbol: string,
@@ -44,7 +42,7 @@ export const buildMaCrossRequest = (
     investmentAmount: principal,
     ...windows,
     ...(values.signalSymbol && { signalSymbol: values.signalSymbol }),
-    ...executionTimingFields(values.executionTiming),
+    executionTiming: values.executionTiming,
     ...trailing,
     ...partial,
     ...toOptionFields(values),

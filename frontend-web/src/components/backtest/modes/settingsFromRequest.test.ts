@@ -106,8 +106,8 @@ describe('settingsFromRequest', () => {
   it('이동평균 밴드: 평균 기간 · 위 · 아래 비율 · 직접 적은 신호 종목, 체결 시점이 없으면 신호 난 날 종가로 되돌린다', () => {
     const json = requestOf(buildMaBandRequest({
       ...DEFAULT_OPTIONS, startDate: START, endDate: END, investment: '1000000', bandWindow: '100', upperPercent: '3.5',
-      lowerPercent: '2', signalSymbol: 'QQQ',
-    }, 'AAPL', ctx))
+      lowerPercent: '2', signalSymbol: 'QQQ', executionTiming: 'NEXT_DAY_OPEN',
+    }, 'AAPL', ctx)).replace(',"executionTiming":"NEXT_DAY_OPEN"', '')
 
     expect(settingsFromRequest('MA_BAND', json)?.modes['ma-band']).toMatchObject({
       amount: '1000000', window: '100', upper: '3.5', lower: '2', signal: 'other', signalOther: 'QQQ', executionTiming: 'SAME_DAY_CLOSE',
@@ -135,6 +135,15 @@ describe('settingsFromRequest', () => {
       { symbol: 'AAPL', weight: '60', takeProfit: '30', strategy: '' },
       { symbol: 'MSFT', weight: '40', strategy: 'MA_CROSS', shortWindow: '5', longWindow: '20' },
     ])
+  })
+
+  it('포트폴리오: 체결 시점이 없는 이동평균 줄은 신호 난 날 종가로, 전략 없는 줄은 비워 되돌린다', () => {
+    const json = JSON.stringify({
+      assets: [{ symbol: 'AAPL', strategy: { type: 'MA_CROSS', shortWindow: 5, longWindow: 20 } }, { symbol: 'MSFT' }, { symbol: 'SPY', strategy: { type: 'DCA' } }],
+    })
+
+    const portfolio = settingsFromRequest('PORTFOLIO', json)?.modes.portfolio as { rows: { executionTiming?: string }[] }
+    expect(portfolio.rows.map((row) => row.executionTiming)).toEqual(['SAME_DAY_CLOSE', undefined, undefined])
   })
 
   it('종목 비교: 종목 목록과 금액을 되돌린다', () => {

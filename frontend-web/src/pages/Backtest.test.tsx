@@ -930,7 +930,9 @@ describe('Backtest 페이지 칸 오류 · 요약', () => {
   it('조건부: 부분 익절 단계를 더해 적으면 요약에 적고 배당 재투자를 막으며 단계 비율로 요청한다', async () => {
     renderPage()
     await selectMode('조건부')
+    expect(screen.queryByText(/다음 거래일 시가에 팝니다/)).toBeNull()
     await addStep()
+    expect(screen.getByText('고점 대비 하락 매도 · 부분 익절은 다음 거래일 시가에 팝니다.')).toBeInTheDocument()
     await userEvent.type(stepGainInput(1), '20')
     await userEvent.type(stepSellInput(1), '25')
     await addStep()

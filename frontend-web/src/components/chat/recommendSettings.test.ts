@@ -28,6 +28,10 @@ describe('settingsFromRecommendation', () => {
     expect(settings?.modes['ma-cross']).not.toHaveProperty('partialTakeProfits')
   })
 
+  it.each([['MA_CROSS', 'ma-cross'], ['MA_BAND', 'ma-band']])('%s 추천은 체결 시점을 화면 기본값(다음 거래일 시가)으로 채운다', (mode, key) => {
+    expect(settingsFromRecommendation(rec({ mode, symbols: ['TSLA'] }))?.modes[key as 'ma-cross']).toMatchObject({ executionTiming: 'NEXT_DAY_OPEN' })
+  })
+
   it('포트폴리오는 종목을 같은 비중으로 나누고 총액을 채운다', () => {
     const settings = settingsFromRecommendation(rec({ mode: 'PORTFOLIO', symbols: ['AAPL', 'MSFT', 'NVDA'], amount: 9000000 }))
     const portfolio = settings?.modes.portfolio as { rows: { symbol: string; weight: string }[]; allocation: string; total: string }

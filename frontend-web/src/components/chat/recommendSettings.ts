@@ -12,6 +12,7 @@ import { DEFAULTS as MA_BAND } from '../backtest/modes/maBand/values';
 import { DEFAULTS as PORTFOLIO } from '../backtest/modes/portfolio/values';
 import { DEFAULTS as SYMBOL_COMPARISON } from '../backtest/modes/symbolComparison/values';
 import { DEFAULTS as STRATEGY_COMPARISON } from '../backtest/modes/strategyComparison/values';
+import { SIGNAL_RULE_DEFAULTS } from '../backtest/shared/ruleValues';
 import { isRecord } from '../../utils/isRecord';
 
 // AI 백테스트 추천 → 백테스트 화면 설정(기록 불러오기와 같은 변환, 말하지 않은 값은 화면 기본값)
@@ -45,7 +46,14 @@ const requestOf = (mode: BacktestHistoryMode, rec: RecommendResponse) => {
   }
   if (mode === 'SYMBOL_COMPARISON') return { ...base, symbols: rec.symbols, investmentAmount: amount };
   const direction = mode === 'CONDITIONAL_PURCHASE' ? rec.direction ?? undefined : undefined;
-  return { ...base, symbol: rec.symbols[0], [AMOUNT_KEYS[mode] ?? 'investmentAmount']: amount, ...rec.options, direction };
+  return {
+    ...base,
+    symbol: rec.symbols[0],
+    [AMOUNT_KEYS[mode] ?? 'investmentAmount']: amount,
+    ...rec.options,
+    direction,
+    executionTiming: SIGNAL_RULE_DEFAULTS.executionTiming,
+  };
 };
 
 // 빈 글 · 빈 목록 칸을 빼서 화면 기본값이 남게(목록 안은 그대로)

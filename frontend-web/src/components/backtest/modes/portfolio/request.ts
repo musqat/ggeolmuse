@@ -14,7 +14,6 @@ import { dayOfMonth, parseMonths, resolveFirstPurchase, scheduleFields, type Dca
 import { toSellRates } from '../../shared/sellRates';
 import { parseWindows } from '../../shared/maWindows';
 import { parseBand } from '../../shared/maBand';
-import { executionTimingFields } from '../../shared/executionTiming';
 import {
   MAX_ROWS,
   hasDcaRow,
@@ -65,12 +64,12 @@ const sizesOf = (values: PortfolioValues): PortfolioAssetSize[] | null => {
   return weights.map((weightPercent) => ({ weightPercent }));
 };
 
-// 고른 줄 전략(방식대로면 싣지 않음, 이동평균은 두 기간 · 밴드는 평균 기간과 위 · 아래 비율, 둘 다 다음 거래일 시가면 체결 시점)
+// 고른 줄 전략(방식대로면 싣지 않음, 이동평균은 두 기간 · 밴드는 평균 기간과 위 · 아래 비율, 둘 다 체결 시점)
 const strategyOf = (row: PortfolioRow): { strategy?: PortfolioAssetStrategy } | null => {
-  const timing = executionTimingFields(row.executionTiming);
+  const { executionTiming } = row;
   if (row.strategy === 'MA_CROSS') {
     const windows = parseWindows(row.shortWindow, row.longWindow);
-    return windows ? { strategy: { type: 'MA_CROSS', ...windows, ...timing } } : null;
+    return windows ? { strategy: { type: 'MA_CROSS', ...windows, executionTiming } } : null;
   }
   if (row.strategy === 'MA_BAND') {
     const band = parseBand(row.bandWindow, row.upper, row.lower);
@@ -81,7 +80,7 @@ const strategyOf = (row: PortfolioRow): { strategy?: PortfolioAssetStrategy } | 
             bandWindow: band.window,
             upperRate: band.upperRate,
             lowerRate: band.lowerRate,
-            ...timing,
+            executionTiming,
           },
         }
       : null;

@@ -152,7 +152,7 @@ describe('buildPortfolioRequest', () => {
     ])
   })
 
-  it('이동평균 · 밴드 줄은 다음 거래일 시가를 고르면 줄 전략에 executionTiming 을 싣고, 다른 줄은 싣지 않는다', () => {
+  it('이동평균 · 밴드 줄은 고른 체결 시점을 줄 전략에 싣고, 다른 줄은 싣지 않는다', () => {
     const rows = [
       withStrategy(row('QQQ', '3000000'), { strategy: 'MA_CROSS', executionTiming: 'NEXT_DAY_OPEN' }),
       withStrategy(row('IAU', '2000000'), { strategy: 'MA_BAND', executionTiming: 'SAME_DAY_CLOSE' }),
@@ -162,7 +162,7 @@ describe('buildPortfolioRequest', () => {
     const built = buildPortfolioRequest({ ...values, rows }, ctx)
     expect(built?.assets.map((asset) => asset.strategy)).toStrictEqual([
       { type: 'MA_CROSS', shortWindow: 20, longWindow: 60, executionTiming: 'NEXT_DAY_OPEN' },
-      { type: 'MA_BAND', bandWindow: 200, upperRate: 0.025, lowerRate: 0.025 },
+      { type: 'MA_BAND', bandWindow: 200, upperRate: 0.025, lowerRate: 0.025, executionTiming: 'SAME_DAY_CLOSE' },
       { type: 'LUMP_SUM' },
     ])
   })

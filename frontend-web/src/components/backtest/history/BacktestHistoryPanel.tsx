@@ -53,16 +53,14 @@ export const BacktestHistoryPanel: React.FC<BacktestHistoryPanelProps> = ({
   onLoadSettings,
 }) => {
   const [sort, setSort] = useState<HistorySort>('recent');
-  // 비교로 고른 기록 번호(둘까지, 먼저 고른 것이 왼쪽)
-  const [picked, setPicked] = useState<string[]>([]);
+  // 비교로 고른 기록(둘까지, 먼저 고른 것이 왼쪽, 쪽을 넘겨도 남음)
+  const [picked, setPicked] = useState<BacktestHistoryDto[]>([]);
   const rowsToShow = sortHistory(historyData, sort);
-  const pickedRows = picked
-    .map((key) => historyData.find((history) => historyKey(history) === key))
-    .filter((history): history is BacktestHistoryDto => history !== undefined);
-  const togglePick = (key: string) =>
-    setPicked((current) =>
-      current.includes(key) ? current.filter((k) => k !== key) : current.length < 2 ? [...current, key] : current,
-    );
+  const isPicked = (history: BacktestHistoryDto) => picked.some((other) => historyKey(other) === historyKey(history));
+  const togglePick = (history: BacktestHistoryDto) =>
+    setPicked(isPicked(history)
+      ? picked.filter((other) => historyKey(other) !== historyKey(history))
+      : [...picked, history]);
 
   return (
     <div className="bg-surface rounded-xl shadow-sm border border-line/50 p-6 mb-6">
@@ -98,8 +96,8 @@ export const BacktestHistoryPanel: React.FC<BacktestHistoryPanelProps> = ({
             </label>
             <span className="text-xs text-tx-2">두 기록을 고르면 나란히 비교</span>
           </div>
-          {pickedRows.length === 2 && (
-            <HistoryCompare left={pickedRows[0]} right={pickedRows[1]} onClose={() => setPicked([])} />
+          {picked.length === 2 && (
+            <HistoryCompare left={picked[0]} right={picked[1]} onClose={() => setPicked([])} />
           )}
           <div className="overflow-x-auto">
             <table className="w-full">
@@ -156,7 +154,7 @@ export const BacktestHistoryPanel: React.FC<BacktestHistoryPanelProps> = ({
                     backtestTypeLabel === "이동평균 교차" || backtestTypeLabel === "이동평균 밴드");
 
                   const key = historyKey(history);
-                  const isPicked = picked.includes(key);
+                  const checked = isPicked(history);
                   return (
                     <tr
                       key={key}
@@ -165,9 +163,9 @@ export const BacktestHistoryPanel: React.FC<BacktestHistoryPanelProps> = ({
                       <td className="px-2 py-3">
                         <input
                           type="checkbox"
-                          checked={isPicked}
-                          disabled={!isPicked && picked.length >= 2}
-                          onChange={() => togglePick(key)}
+                          checked={checked}
+                          disabled={!checked && picked.length >= 2}
+                          onChange={() => togglePick(history)}
                           aria-label={`${formatSavedDate(history.createdAt)} 기록 비교`}
                         />
                       </td>

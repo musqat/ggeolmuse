@@ -1,4 +1,5 @@
 import React, { useMemo } from 'react';
+import { priceDomain } from './shared/priceDomain';
 import { useQuery } from '@tanstack/react-query';
 import { Line, YAxis, Tooltip, ReferenceDot } from 'recharts';
 import type { ComparisonDetail } from '../../../services/api';
@@ -63,6 +64,8 @@ export const CompareStrategiesChart: React.FC<StockPriceWithStrategyChartProps> 
     [prices],
   );
 
+  const priceRange = useMemo(() => priceDomain(chartData.map((d) => d.stockPrice)), [chartData]);
+
   // 고른 기간 안의 매수일(휴장일이면 다음 거래일)
   const purchasePoints = useMemo(
     () =>
@@ -88,7 +91,7 @@ export const CompareStrategiesChart: React.FC<StockPriceWithStrategyChartProps> 
   return (
     <ChartCard title={`${symbol} 주가(달러)`} period={period} plain>
       <ChartPanel data={chartData} xAxis={dateAxis(chartData.map((d) => d.date))}>
-        <YAxis {...AXIS_PROPS} tickFormatter={formatUsdTick} />
+        <YAxis domain={priceRange} {...AXIS_PROPS} tickFormatter={formatUsdTick} />
         <Tooltip
           {...TOOLTIP_PROPS}
           formatter={(value: number | string) => [formatUsd(Number(value)), '주가']}

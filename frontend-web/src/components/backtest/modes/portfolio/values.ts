@@ -67,7 +67,8 @@ const rowOf = (asset: Fields, index: number): Saved<PortfolioRow> => {
     bandWindow: text(strategy.bandWindow),
     upper: percent(strategy.upperRate),
     lower: percent(strategy.lowerRate),
-    executionTiming: typeof strategy.executionTiming === 'string' ? strategy.executionTiming : 'SAME_DAY_CLOSE',
+    // 체결 시점이 없는 옛 이동평균 · 밴드 기록은 신호 난 날 종가
+    executionTiming: strategy.executionTiming ?? (type === 'MA_CROSS' || type === 'MA_BAND' ? 'SAME_DAY_CLOSE' : undefined),
     taxSaleOrder: num(asset.taxSaleOrder) ?? index + 1,
   };
 };
