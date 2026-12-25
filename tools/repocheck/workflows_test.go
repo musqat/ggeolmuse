@@ -13,8 +13,9 @@ import (
 )
 
 var (
-	cacheSave = regexp.MustCompile(`- name: [^\n]*\n(?:\s+id: [^\n]*\n)?\s+if: ([^\n]*)\n\s+uses: actions/cache/save@`)
-	cacheTo   = regexp.MustCompile(`cache-to: ([^\n]*)`)
+	cacheSave  = regexp.MustCompile(`- name: [^\n]*\n(?:\s+id: [^\n]*\n)?\s+if: ([^\n]*)\n\s+uses: actions/cache/save@`)
+	cacheTo    = regexp.MustCompile(`cache-to: ([^\n]*)`)
+	cacheWrite = regexp.MustCompile(`cache-write: ([^\n]*)`)
 )
 
 // 워크플로 파일 내용
@@ -116,13 +117,19 @@ func TestPRRunsOnlyReadCaches(t *testing.T) {
 			t.Errorf("push 가 아니어도 캐시를 저장함: %s", s[1])
 		}
 	}
-	tos := cacheTo.FindAllStringSubmatch(ci, -1)
+	// 빌드 캐시는 cache-write 를 준 잡만 저장하고 그 값은 push 일 때만 true
+	tos := cacheTo.FindAllStringSubmatch(readRepoFile(t, appImageAction), -1)
 	if len(tos) == 0 {
 		t.Error("빌드 캐시 저장(cache-to) 없음")
 	}
 	for _, to := range tos {
-		if !strings.Contains(to[1], "github.event_name == 'push'") {
-			t.Errorf("push 가 아니어도 빌드 캐시를 저장함: %s", to[1])
+		if !strings.Contains(to[1], "inputs.cache-write == 'true'") {
+			t.Errorf("cache-write 없이 빌드 캐시를 저장함: %s", to[1])
+		}
+	}
+	for _, m := range cacheWrite.FindAllStringSubmatch(ci, -1) {
+		if m[1] != "${{ github.event_name == 'push' }}" {
+			t.Errorf("push 가 아니어도 빌드 캐시를 저장함: %s", m[1])
 		}
 	}
 }

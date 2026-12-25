@@ -1,0 +1,64 @@
+name: Rollout check
+description: 받아 둔 커밋의 운영 값 파일대로 배포됐는지 ArgoCD 와 공개 주소로 확인한다(토큰이 없으면 실패, 결과는 잡 요약에)
+
+inputs:
+  title:
+    description: 잡 요약 제목
+    required: false
+    default: 롤아웃 확인
+  only:
+    description: 확인할 서비스(쉼표로 여럿, 비면 전부)
+    required: false
+    default: ''
+  revision:
+    description: ArgoCD 가 반영했는지 볼 커밋(비면 이미지 태그로 확인)
+    required: false
+    default: ''
+  wait:
+    description: 기다릴 시간
+    required: false
+    default: 20m
+  argocd-token:
+    description: 읽기 전용 ArgoCD 토큰
+    required: true
+  cf-access-client-id:
+    description: ArgoCD 앞 Cloudflare Access 서비스 토큰 ID
+    required: true
+  cf-access-client-secret:
+    description: ArgoCD 앞 Cloudflare Access 서비스 토큰 값
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
+      with:
+        go-version-file: tools/go.mod
+        cache: false
+    - name: 롤아웃 · 스모크 확인
+      shell: bash
+      working-directory: tools
+      env:
+        TITLE: ${{ inputs.title }}
+        ONLY: ${{ inputs.only }}
+        REVISION: ${{ inputs.revision }}
+        WAIT: ${{ inputs.wait }}
+        ARGOCD_TOKEN: ${{ inputs.argocd-token }}
+        CF_ACCESS_CLIENT_ID: ${{ inputs.cf-access-client-id }}
+        CF_ACCESS_CLIENT_SECRET: ${{ inputs.cf-access-client-secret }}
+      run: |
+        if [ -z "$ARGOCD_TOKEN" ]; then
+          echo "::error::환경 release 에 ARGOCD_TOKEN 없음(환경 release 에 읽기 전용 ArgoCD 토큰을 넣고 이 작업을 다시 돌림)"
+          exit 1
+        fi
+        args=(-values ../infra/k8s/charts/ggeolmuse/values-prod.yaml -argocd https://argocd.ggeolmuse.com -site https://ggeolmuse.com -wait "$WAIT")
+        if [ -n "$ONLY" ]; then args+=(-only "$ONLY"); fi
+        if [ -n "$REVISION" ]; then args+=(-revision "$REVISION"); fi
+        {
+          echo "### $TITLE"
+          echo '```'
+        } >> "$GITHUB_STEP_SUMMARY"
+        code=0
+        go run ./cmd/rollout-check "${args[@]}" | tee -a "$GITHUB_STEP_SUMMARY" || code=$?
+        echo '```' >> "$GITHUB_STEP_SUMMARY"
+        exit "$code"

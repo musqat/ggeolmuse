@@ -10,10 +10,12 @@ var (
 	stageHead   = regexp.MustCompile(`(?m)^FROM\s`)
 	fullUpgrade = regexp.MustCompile(`(?m)^RUN (?:apk upgrade|apt-get update \\\n\s+&& apt-get upgrade -y)`)
 	buildStep   = regexp.MustCompile(`(?m)^ +(?:- )?uses: docker/build-push-action@`)
-	stepHead    = regexp.MustCompile(`(?m)^ {6}- `)
 )
 
-const patchDateArg = "PATCH_DATE=${{ steps.patch-date.outputs.date }}"
+const (
+	appImageAction = ".github/actions/app-image/action.yml"
+	patchDateArg   = "PATCH_DATE=${{ steps.build.outputs.date }}"
+)
 
 // Dockerfile 의 마지막 스테이지(런타임)
 func runtimeStage(dockerfile string) string {
@@ -40,26 +42,19 @@ func TestRuntimeStagesUpgradeAllPackagesAfterPatchDate(t *testing.T) {
 
 func TestImageBuildsPassPatchDate(t *testing.T) {
 	for file, jobs := range map[string][]string{
-		"ci.yml":      {"build-services", "build-frontend", "scan-images"},
+		"ci.yml":      {"build-services", "build-frontend", "build-chat"},
 		"release.yml": {"build"},
 	} {
 		wf := workflow(t, file)
-		for _, name := range jobs {
-			body := job(t, wf, name)
-			steps := buildStep.FindAllStringIndex(body, -1)
-			if len(steps) == 0 {
-				t.Errorf("%s %s: 이미지 빌드 단계 없음", file, name)
-			}
-			mustContain(t, file+" "+name, body, "id: patch-date\n")
-			for _, at := range steps {
-				step := body[at[0]:]
-				if next := stepHead.FindStringIndex(step[1:]); next != nil {
-					step = step[:next[0]+1]
-				}
-				if !strings.Contains(step, patchDateArg) {
-					t.Errorf("%s %s: 이미지 빌드가 %q 를 넘기지 않음", file, name, patchDateArg)
-				}
-			}
+		if buildStep.MatchString(wf) {
+			t.Errorf("%s: app-image 액션 밖에서 이미지를 빌드함", file)
 		}
+		for _, name := range jobs {
+			mustContain(t, file+" "+name, job(t, wf, name), "uses: ./.github/actions/app-image\n")
+		}
+	}
+	action := readRepoFile(t, appImageAction)
+	if builds, args := len(buildStep.FindAllString(action, -1)), strings.Count(action, patchDateArg); builds == 0 || builds != args {
+		t.Errorf("app-image: 이미지 빌드 %d · 패치 날짜를 넘긴 빌드 %d", builds, args)
 	}
 }

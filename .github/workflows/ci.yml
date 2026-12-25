@@ -58,7 +58,8 @@ jobs:
           retention-days: 14
           overwrite: true
 
-  build-bom:
+  # 공용 모듈 테스트(서비스 잡은 기다리지 않고 저마다 설치)
+  build-shared:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     needs: changes
@@ -76,47 +77,13 @@ jobs:
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
           path: ~/.m2
-          key: ${{ runner.os }}-m2-bom-${{ hashFiles('**/pom.xml') }}
-          restore-keys: ${{ runner.os }}-m2-bom-
-      - name: Build & Install ggeolmuse-bom · ggeolmuse-common
+          key: ${{ runner.os }}-m2-shared-${{ hashFiles('**/pom.xml') }}
+          restore-keys: ${{ runner.os }}-m2-shared-
+      - name: ggeolmuse-bom · ggeolmuse-common · messaging 테스트
         run: |
-          cd backend/ggeolmuse-bom
-          mvn -s "$GITHUB_WORKSPACE/.mvn/ci-settings.xml" clean install
-          cd ../ggeolmuse-common
-          mvn -s "$GITHUB_WORKSPACE/.mvn/ci-settings.xml" clean install
-      - name: Maven 캐시 저장
-        if: github.event_name == 'push' && steps.m2-cache.outputs.cache-hit != 'true'
-        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
-        with:
-          path: ~/.m2
-          key: ${{ steps.m2-cache.outputs.cache-primary-key }}
-
-  build-messaging:
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    needs: [changes, build-bom]
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
-        with:
-          distribution: temurin
-          java-version: 21
-      # PR 은 캐시 읽기만(저장은 master push, 잡 끝)
-      - name: Cache Maven dependencies
-        id: m2-cache
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
-        with:
-          path: ~/.m2
-          key: ${{ runner.os }}-m2-messaging-${{ hashFiles('**/pom.xml') }}
-          restore-keys: ${{ runner.os }}-m2-messaging-
-      - name: Build & Install ggeolmuse-bom (for dependencies)
-        run: |
-          cd backend/ggeolmuse-bom
-          mvn -s "$GITHUB_WORKSPACE/.mvn/ci-settings.xml" install -DskipTests
-      - name: Build & Install messaging
-        run: |
-          cd backend/messaging
-          mvn -s "$GITHUB_WORKSPACE/.mvn/ci-settings.xml" clean install
+          for m in ggeolmuse-bom ggeolmuse-common messaging; do
+            (cd "backend/$m" && mvn -s "$GITHUB_WORKSPACE/.mvn/ci-settings.xml" clean install)
+          done
       - name: Maven 캐시 저장
         if: github.event_name == 'push' && steps.m2-cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
@@ -130,7 +97,8 @@ jobs:
       contents: read
       security-events: write
     timeout-minutes: 25
-    needs: [changes, build-bom, build-messaging]
+    needs: changes
+    if: needs.changes.outputs.services != '[]'
     strategy:
       fail-fast: false
       matrix:
@@ -149,18 +117,11 @@ jobs:
           path: ~/.m2
           key: ${{ runner.os }}-m2-${{ matrix.service }}-${{ hashFiles('**/pom.xml') }}
           restore-keys: ${{ runner.os }}-m2-${{ matrix.service }}-
-      - name: Build & Install ggeolmuse-bom (for dependencies)
+      - name: 공용 모듈 설치
         run: |
-          cd backend/ggeolmuse-bom
-          mvn -s "$GITHUB_WORKSPACE/.mvn/ci-settings.xml" install -DskipTests
-      - name: Build & Install ggeolmuse-common (for dependencies)
-        run: |
-          cd backend/ggeolmuse-common
-          mvn -s "$GITHUB_WORKSPACE/.mvn/ci-settings.xml" install -DskipTests
-      - name: Build & Install messaging (for dependencies)
-        run: |
-          cd backend/messaging
-          mvn -s "$GITHUB_WORKSPACE/.mvn/ci-settings.xml" install -DskipTests
+          for m in ggeolmuse-bom ggeolmuse-common messaging; do
+            (cd "backend/$m" && mvn -s "$GITHUB_WORKSPACE/.mvn/ci-settings.xml" install -DskipTests)
+          done
       # 익명 받기 횟수 제한(429) 회피용 읽기 전용 토큰(Testcontainers 의 Postgres · Kafka 이미지 포함)
       - name: Docker Hub 로그인
         uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4
@@ -172,47 +133,13 @@ jobs:
           cd backend/${{ matrix.service }}
           # verify: 단위(*Test) surefire · 통합(*IT) failsafe · 커버리지 검사(user · trade · market-data · backtest, 줄 90 · 분기 80)
           mvn -s "$GITHUB_WORKSPACE/.mvn/ci-settings.xml" clean verify
-      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4
-
-      # 이미지 OS 패치 레이어를 날마다 새로 만드는 빌드 날짜(KST)
-      - name: 패치 날짜
-        id: patch-date
-        run: echo "date=$(TZ=Asia/Seoul date +%F)" >> "$GITHUB_OUTPUT"
-
-      # Docker 레이어를 Actions 캐시로 재사용(러너가 매번 새 머신)
-      - name: Build Docker Image for ${{ matrix.service }}
-        id: image
-        # 받기가 한 번 실패해도(Maven Central · Docker Hub) 아래 단계가 같은 빌드를 한 번 더
-        continue-on-error: true
-        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7
+      # 캐시 쓰기는 master push 만, 고친 버전이 나온 CRITICAL 이면 실패(설치 · DB 받기 실패는 경고만)
+      - name: 이미지 빌드 · 스캔
+        uses: ./.github/actions/app-image
         with:
-          context: .
-          file: backend/${{ matrix.service }}/Dockerfile
-          tags: ${{ matrix.service }}:ci-${{ github.sha }}
-          load: true
-          build-args: PATCH_DATE=${{ steps.patch-date.outputs.date }}
-          cache-from: type=gha,scope=${{ matrix.service }}
-          # 캐시 쓰기는 master push 만
-          cache-to: ${{ github.event_name == 'push' && format('type=gha,mode=max,scope={0}', matrix.service) || '' }}
-
-      - name: Build Docker Image for ${{ matrix.service }} (다시)
-        if: steps.image.outcome == 'failure'
-        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7
-        with:
-          context: .
-          file: backend/${{ matrix.service }}/Dockerfile
-          tags: ${{ matrix.service }}:ci-${{ github.sha }}
-          load: true
-          build-args: PATCH_DATE=${{ steps.patch-date.outputs.date }}
-          cache-from: type=gha,scope=${{ matrix.service }}
-          cache-to: ${{ github.event_name == 'push' && format('type=gha,mode=max,scope={0}', matrix.service) || '' }}
-
-      # 고친 버전이 나온 CRITICAL 이면 실패(설치 · DB 받기 실패는 경고만)
-      - name: Trivy 이미지 스캔
-        uses: ./.github/actions/trivy-image-scan
-        with:
+          service: ${{ matrix.service }}
           image: ${{ matrix.service }}:ci-${{ github.sha }}
-          name: ${{ matrix.service }}
+          cache-write: ${{ github.event_name == 'push' }}
       - name: Maven 캐시 저장
         if: github.event_name == 'push' && steps.m2-cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
@@ -220,7 +147,6 @@ jobs:
           path: ~/.m2
           key: ${{ steps.m2-cache.outputs.cache-primary-key }}
 
-  # 프론트엔드는 BOM · messaging 과 무관해 Java 잡과 병렬
   build-frontend:
     runs-on: ubuntu-latest
     permissions:
@@ -256,34 +182,21 @@ jobs:
         with:
           username: ${{ secrets.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
-      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4
-      # 이미지 OS 패치 레이어를 날마다 새로 만드는 빌드 날짜(KST)
-      - name: 패치 날짜
-        id: patch-date
-        run: echo "date=$(TZ=Asia/Seoul date +%F)" >> "$GITHUB_OUTPUT"
-      - name: Build Docker Image for frontend-web
-        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7
+      # 캐시 쓰기는 master push 만, 고친 버전이 나온 CRITICAL 이면 실패(설치 · DB 받기 실패는 경고만)
+      - name: 이미지 빌드 · 스캔
+        uses: ./.github/actions/app-image
         with:
-          context: frontend-web
-          file: frontend-web/Dockerfile
-          tags: frontend-web:ci-${{ github.sha }}
-          load: true
-          build-args: PATCH_DATE=${{ steps.patch-date.outputs.date }}
-          cache-from: type=gha,scope=frontend-web
-          # 캐시 쓰기는 master push 만
-          cache-to: ${{ github.event_name == 'push' && 'type=gha,mode=max,scope=frontend-web' || '' }}
-
-      # 고친 버전이 나온 CRITICAL 이면 실패(설치 · DB 받기 실패는 경고만)
-      - name: Trivy 이미지 스캔
-        uses: ./.github/actions/trivy-image-scan
-        with:
+          service: frontend-web
           image: frontend-web:ci-${{ github.sha }}
-          name: frontend-web
+          cache-write: ${{ github.event_name == 'push' }}
 
-  # chat-service 테스트 · 커버리지
-  test-chat:
+  # chat-service 테스트 · 커버리지 · 이미지
+  build-chat:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    permissions:
+      contents: read
+      security-events: write
+    timeout-minutes: 15
     needs: changes
     if: needs.changes.outputs.chat == 'true'
     defaults:
@@ -317,49 +230,20 @@ jobs:
       - name: Coverage
         working-directory: tools
         run: go run ./cmd/chat-coverage "$GITHUB_WORKSPACE/backend/chat-service/coverage.json" 90 80
-
-  # chat-service 이미지 빌드 · 검사(파이썬이라 build-services 메이븐 잡 밖)
-  scan-images:
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      security-events: write
-    timeout-minutes: 10
-    needs: [changes, test-chat]
-    if: needs.changes.outputs.chat == 'true'
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       # 익명 받기 횟수 제한(429) 회피용 읽기 전용 토큰
       - name: Docker Hub 로그인
         uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4
         with:
           username: ${{ secrets.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
-      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4
-      # 이미지 OS 패치 레이어를 날마다 새로 만드는 빌드 날짜(KST)
-      - name: 패치 날짜
-        id: patch-date
-        run: echo "date=$(TZ=Asia/Seoul date +%F)" >> "$GITHUB_OUTPUT"
-      - name: Build Docker Image for chat-service
-        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7
+      # 캐시 쓰기는 master push 만, 고친 버전이 나온 CRITICAL 이면 실패(설치 · DB 받기 실패는 경고만)
+      - name: 이미지 빌드 · 스캔
+        uses: ./.github/actions/app-image
         with:
-          context: backend/chat-service
-          file: backend/chat-service/Dockerfile
-          tags: chat-service:ci-${{ github.sha }}
-          load: true
-          build-args: PATCH_DATE=${{ steps.patch-date.outputs.date }}
-          cache-from: type=gha,scope=chat-service
-          # 캐시 쓰기는 master push 만
-          cache-to: ${{ github.event_name == 'push' && 'type=gha,mode=max,scope=chat-service' || '' }}
-
-      # 고친 버전이 나온 CRITICAL 이면 실패(설치 · DB 받기 실패는 경고만)
-      - name: Trivy 이미지 스캔
-        uses: ./.github/actions/trivy-image-scan
-        with:
+          service: chat-service
           image: chat-service:ci-${{ github.sha }}
-          name: chat-service
+          cache-write: ${{ github.event_name == 'push' }}
 
-  # 렌더한 매니페스트 검사(리소스 한도 누락 · 특권 컨테이너처럼 이미지 스캔에 안 보이는 것)
   scan-manifests:
     needs: changes
     if: needs.changes.outputs.manifests == 'true'
@@ -886,12 +770,10 @@ jobs:
     timeout-minutes: 5
     needs:
       - changes
-      - build-bom
-      - build-messaging
+      - build-shared
       - build-services
       - build-frontend
-      - test-chat
-      - scan-images
+      - build-chat
       - scan-manifests
       - tools
       - node-scripts

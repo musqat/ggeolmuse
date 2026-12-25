@@ -13,6 +13,7 @@ import (
 func TestScanUploadsNeedSecurityEventsWrite(t *testing.T) {
 	mustContain(t, "trivy-image-scan", readRepoFile(t, ".github/actions/trivy-image-scan/action.yml"),
 		"  upload:\n", "if: always() && inputs.upload == 'true'")
+	mustContain(t, "app-image", readRepoFile(t, appImageAction), "        upload: ${{ inputs.upload }}\n")
 	scans := 0
 	for _, path := range repoFiles(t, ".github/workflows", func(name string) bool { return strings.HasSuffix(name, ".yml") }) {
 		var wf struct {
@@ -34,7 +35,7 @@ func TestScanUploadsNeedSecurityEventsWrite(t *testing.T) {
 				perms = wf.Permissions
 			}
 			for _, step := range j.Steps {
-				if step.Uses != "./.github/actions/trivy-image-scan" {
+				if step.Uses != "./.github/actions/trivy-image-scan" && step.Uses != "./.github/actions/app-image" {
 					continue
 				}
 				scans++
