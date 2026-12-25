@@ -13,10 +13,10 @@ import static org.mockito.Mockito.verifyNoInteractions;
 
 import com.muscat.marketdata.domain.entity.AdminJobRun;
 import com.muscat.marketdata.domain.entity.Asset;
+import com.muscat.marketdata.domain.model.CandleRefreshResult;
 import com.muscat.marketdata.domain.port.AssetEventPort;
 import com.muscat.marketdata.domain.repository.AdminJobRunRepository;
 import com.muscat.marketdata.domain.repository.AssetRepository;
-import com.muscat.marketdata.domain.service.CandleRefreshService;
 import com.muscat.marketdata.domain.service.support.CandleRefreshAllPublisher;
 import java.time.Clock;
 import java.time.LocalDate;
@@ -60,7 +60,7 @@ class CandleRefreshServiceImplTest {
     given(assetRepository.findById("DEAD")).willReturn(Optional.of(asset("DEAD", false)));
     given(assetRepository.findById("GONE")).willReturn(Optional.empty());
 
-    CandleRefreshService.RefreshResult result = service.refresh(List.of(" aapl ", "DEAD", "gone"), LocalDate.of(2020, 1, 1));
+    CandleRefreshResult result = service.refresh(List.of(" aapl ", "DEAD", "gone"), LocalDate.of(2020, 1, 1));
 
     assertThat(result.requested()).isEqualTo(3);
     assertThat(result.published()).isEqualTo(1);
@@ -74,7 +74,7 @@ class CandleRefreshServiceImplTest {
   @Test
   @DisplayName("시작일이 없으면 1970-01-01 부터, 종목이 없으면 아무것도 발행하지 않는다")
   void refresh_Defaults() {
-    CandleRefreshService.RefreshResult result = service.refresh(null, null);
+    CandleRefreshResult result = service.refresh(null, null);
 
     assertThat(result.requested()).isZero();
     assertThat(result.from()).isEqualTo(LocalDate.of(1970, 1, 1));

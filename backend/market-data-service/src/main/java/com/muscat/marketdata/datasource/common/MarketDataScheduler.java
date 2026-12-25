@@ -103,9 +103,11 @@ public class MarketDataScheduler {
   }
 
   /**
-   * 환율 업데이트 - 매일 오전 11:10 KST (평일)
+   * 환율 업데이트 - 평일 11:10 · 15:00 KST(고시가 늦어 전 영업일 값으로 채운 날을 오후에 고침)
    */
   @Scheduled(cron = "${yahoo.scheduler.fx.cron:0 10 11 * * MON-FRI}",
+    zone = "${yahoo.scheduler.zone:Asia/Seoul}")
+  @Scheduled(cron = "${yahoo.scheduler.fx.afternoon-cron:0 0 15 * * MON-FRI}",
     zone = "${yahoo.scheduler.zone:Asia/Seoul}")
   @SchedulerLock(name = "yahooUpdateFxRates", lockAtMostFor = "10m", lockAtLeastFor = "1m")
   public void updateFxRates() {

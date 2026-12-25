@@ -12,6 +12,7 @@ import static org.mockito.Mockito.verify;
 import com.muscat.marketdata.config.MarketDataProperties;
 import com.muscat.marketdata.domain.dto.BatchResult;
 import com.muscat.marketdata.domain.entity.Asset;
+import com.muscat.marketdata.domain.model.CandleSave;
 import com.muscat.marketdata.domain.repository.AssetRepository;
 import com.muscat.marketdata.domain.service.CandleService;
 import com.muscat.marketdata.domain.service.CandleUpdateService;
@@ -58,7 +59,7 @@ class CandleBatchServiceTest {
   @DisplayName("배당을 넣으면 캔들과 배당을 같이, 빼면 캔들만 받고 저장 건수를 더한다")
   void collectsAll() {
     given(updateService.saveBoth(anyString(), any(), any())).willReturn(10);
-    given(updateService.saveCandles(anyString(), any(), any())).willReturn(7);
+    given(updateService.saveCandles(anyString(), any(), any())).willReturn(CandleSave.saved(7));
 
     BatchResult both = service.collectAll(FROM, TO, true);
     BatchResult candlesOnly = service.collectAll(FROM, TO, false);
@@ -71,7 +72,7 @@ class CandleBatchServiceTest {
   @DisplayName("두 번 실패해도 세 번째에 받으면 성공이고, 세 번 다 실패하면 실패로 세고 다음 종목으로 간다")
   void retriesThenCountsFailure() {
     given(updateService.saveCandles("AAPL", FROM, TO))
-      .willThrow(new IllegalStateException("429")).willThrow(new IllegalStateException("429")).willReturn(5);
+      .willThrow(new IllegalStateException("429")).willThrow(new IllegalStateException("429")).willReturn(CandleSave.saved(5));
     given(updateService.saveCandles("MSFT", FROM, TO)).willThrow(new IllegalStateException("down"));
 
     BatchResult result = service.collectAll(FROM, TO, false);
@@ -86,7 +87,7 @@ class CandleBatchServiceTest {
   @DisplayName("재시도 횟수를 0 으로 두어도 종목마다 한 번은 받는다")
   void zeroRetriesStillTriesOnce() {
     ReflectionTestUtils.setField(service, "maxRetryAttempts", 0);
-    given(updateService.saveCandles(anyString(), any(), any())).willReturn(7);
+    given(updateService.saveCandles(anyString(), any(), any())).willReturn(CandleSave.saved(7));
 
     BatchResult result = service.collectAll(FROM, TO, false);
 
@@ -97,7 +98,8 @@ class CandleBatchServiceTest {
   @Test
   @DisplayName("저장한 기록이 있으면 끝에 캔들 캐시를 한 번 비우고, 없으면 그대로 둔다")
   void evictsCandleCachesOnceWhenSaved() {
-    given(updateService.saveCandles(anyString(), any(), any())).willReturn(7).willReturn(7).willReturn(0).willReturn(0);
+    given(updateService.saveCandles(anyString(), any(), any()))
+      .willReturn(CandleSave.saved(7), CandleSave.saved(7), CandleSave.saved(0));
 
     service.collectAll(FROM, TO, false);
     service.collectAll(FROM, TO, false);

@@ -7,16 +7,13 @@ import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.reset;
 
-import com.muscat.marketdata.datasource.common.MarketDataProvider.CandleSource;
 import com.muscat.marketdata.domain.entity.Asset;
-import com.muscat.marketdata.domain.entity.Candle;
+import com.muscat.marketdata.domain.model.CandleSave;
 import com.muscat.marketdata.domain.port.AssetEventPort;
 import com.muscat.marketdata.domain.repository.AssetRepository;
-import com.muscat.marketdata.domain.repository.CandleRepository;
 import com.muscat.marketdata.domain.service.AssetService;
-import java.math.BigDecimal;
+import com.muscat.marketdata.domain.service.CandleUpdateService;
 import java.time.Clock;
-import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
@@ -54,13 +51,13 @@ class AssetServiceCacheTest {
     }
 
     @Bean
-    CandleSource candleSource() {
-      return mock(CandleSource.class);
+    CandleUpdateService candleUpdateService() {
+      return mock(CandleUpdateService.class);
     }
 
     @Bean
-    AssetService assetService(AssetRepository assetRepository) {
-      return new AssetServiceImpl(assetRepository, mock(CandleRepository.class), mock(AssetEventPort.class), new TransactionTemplate(mock(PlatformTransactionManager.class)), Clock.systemDefaultZone());
+    AssetService assetService(AssetRepository assetRepository, CandleUpdateService candleUpdateService) {
+      return new AssetServiceImpl(assetRepository, candleUpdateService, mock(AssetEventPort.class), new TransactionTemplate(mock(PlatformTransactionManager.class)), Clock.systemDefaultZone());
     }
   }
 
@@ -71,14 +68,14 @@ class AssetServiceCacheTest {
   private AssetRepository assetRepository;
 
   @Autowired
-  private CandleSource candleSource;
+  private CandleUpdateService candleUpdateService;
 
   @Autowired
   private CacheManager cacheManager;
 
   @BeforeEach
   void fillCache() {
-    reset(assetRepository, candleSource);
+    reset(assetRepository, candleUpdateService);
     cacheManager.getCache("dividendYieldOrder").put(KEY, List.of(SYMBOL));
     given(assetRepository.findById(SYMBOL)).willReturn(Optional.of(Asset.builder().symbol(SYMBOL).active(true).build()));
   }
@@ -126,8 +123,8 @@ class AssetServiceCacheTest {
   @Test
   @DisplayName("한 종목 가격을 다시 받으면 비운다")
   void updatePriceEvicts() {
-    given(candleSource.fetchDailyAdjusted(eq(SYMBOL), any(), any())).willReturn(List.of(
-      Candle.builder().symbol(SYMBOL).date(LocalDate.of(2026, 1, 9)).close(new BigDecimal("10")).build()));
+    given(assetRepository.existsById(SYMBOL)).willReturn(true);
+    given(candleUpdateService.saveCandles(eq(SYMBOL), any(), any())).willReturn(CandleSave.saved(1));
 
     assetService.updateAssetPrice(SYMBOL);
 

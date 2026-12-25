@@ -28,6 +28,7 @@ import java.util.stream.IntStream;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.test.util.ReflectionTestUtils;
 
 // 초기 수집(캔들 있는 종목이 95% 미만) 중에는 캔들 · 시총 갱신 건너뜀(환율은 항상)
@@ -151,6 +152,15 @@ class MarketDataSchedulerTest {
     scheduler.updateFxRates();
 
     verify(fxRateRepository).save(rate);
+  }
+
+  @Test
+  @DisplayName("환율은 평일 11:10 에 받고 고시가 늦은 날에 대비해 15:00 에 한 번 더 받는다")
+  void fxRunsTwiceADay() throws NoSuchMethodException {
+    Scheduled[] runs = MarketDataScheduler.class.getMethod("updateFxRates").getAnnotationsByType(Scheduled.class);
+
+    assertThat(runs).extracting(Scheduled::cron).containsExactly(
+      "${yahoo.scheduler.fx.cron:0 10 11 * * MON-FRI}", "${yahoo.scheduler.fx.afternoon-cron:0 0 15 * * MON-FRI}");
   }
 
   @Test

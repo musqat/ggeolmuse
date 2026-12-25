@@ -9,14 +9,16 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 
+import com.muscat.marketdata.common.enums.FxCollectMode;
 import com.muscat.marketdata.config.MarketDataProperties;
 import com.muscat.marketdata.datasource.common.FxDataCollector;
 import com.muscat.marketdata.domain.entity.AdminJobRun;
 import com.muscat.marketdata.domain.entity.FxRate;
+import com.muscat.marketdata.domain.model.FxCollectProgress;
+import com.muscat.marketdata.domain.model.FxCollectStatus;
 import com.muscat.marketdata.domain.repository.AdminJobRunRepository;
 import com.muscat.marketdata.domain.repository.FxRateRepository;
 import com.muscat.marketdata.domain.service.FxCollectionService;
-import com.muscat.marketdata.domain.service.FxCollectionService.Mode;
 import com.muscat.marketdata.domain.service.support.AdminJobState;
 import com.muscat.marketdata.domain.service.support.AdminJobStates;
 import java.math.BigDecimal;
@@ -97,13 +99,13 @@ class FxCollectionServiceImplTest {
     given(collector.missingWeekdays(START, today())).willReturn(missing);
     given(collector.collectSingleDate(any(), eq(true))).willAnswer(i -> rate(i.getArgument(0)));
 
-    service.start(Mode.MISSING);
+    service.start(FxCollectMode.MISSING);
 
     ArgumentCaptor<FxRate> saved = ArgumentCaptor.forClass(FxRate.class);
     verify(fxRateRepository, times(2)).save(saved.capture());
     assertThat(saved.getAllValues()).extracting(FxRate::getDate).containsExactlyElementsOf(missing.reversed());
-    FxCollectionService.Progress last = service.lastProgress();
-    assertThat(last.getMode()).isEqualTo(Mode.MISSING);
+    FxCollectProgress last = service.lastProgress();
+    assertThat(last.getMode()).isEqualTo(FxCollectMode.MISSING);
     assertThat(last.getTotal()).isEqualTo(2);
     assertThat(last.getFilled()).isEqualTo(2);
     assertThat(last.getFailed()).isZero();
@@ -122,7 +124,7 @@ class FxCollectionServiceImplTest {
     List<LocalDate> expected = FxDataCollector.weekdays(start, today());
     given(collector.collectSingleDate(any(), eq(true))).willAnswer(i -> rate(i.getArgument(0)));
 
-    service.start(Mode.ALL);
+    service.start(FxCollectMode.ALL);
 
     verify(fxRateRepository, times(expected.size())).save(any());
     verify(collector, never()).missingWeekdays(any(), any());
@@ -136,9 +138,9 @@ class FxCollectionServiceImplTest {
     given(collector.missingWeekdays(START, today())).willReturn(missing);
     given(collector.collectSingleDate(any(), anyBoolean())).willThrow(new IllegalStateException("환율 폴백 기간 초과"));
 
-    service.start(Mode.MISSING);
+    service.start(FxCollectMode.MISSING);
 
-    FxCollectionService.Progress last = service.lastProgress();
+    FxCollectProgress last = service.lastProgress();
     assertThat(last.getProcessed()).isEqualTo(10);
     assertThat(last.getFailed()).isEqualTo(10);
     assertThat(last.getLastDate()).isEqualTo(missing.get(5));
@@ -155,9 +157,9 @@ class FxCollectionServiceImplTest {
     given(collector.collectSingleDate(eq(missing.get(9)), eq(true))).willReturn(rate(missing.get(9)));
     given(collector.collectSingleDate(eq(missing.get(19)), eq(true))).willReturn(rate(missing.get(19)));
 
-    service.start(Mode.MISSING);
+    service.start(FxCollectMode.MISSING);
 
-    FxCollectionService.Progress last = service.lastProgress();
+    FxCollectProgress last = service.lastProgress();
     assertThat(last.getProcessed()).isEqualTo(20);
     assertThat(last.getFilled()).isEqualTo(2);
     assertThat(last.getFailed()).isEqualTo(18);
@@ -169,11 +171,11 @@ class FxCollectionServiceImplTest {
   void startOnlyOnce() {
     given(collector.missingWeekdays(START, today())).willReturn(List.of());
 
-    assertThat(service.start(Mode.MISSING)).isTrue();
+    assertThat(service.start(FxCollectMode.MISSING)).isTrue();
     assertThat(service.isRunning()).isFalse();
 
     AdminJobStates.pod(db).tryStart(FxCollectionServiceImpl.JOB_NAME);
-    assertThat(service.start(Mode.ALL)).isFalse();
+    assertThat(service.start(FxCollectMode.ALL)).isFalse();
   }
 
   @Test
@@ -183,14 +185,14 @@ class FxCollectionServiceImplTest {
     AdminJobState otherPod = AdminJobStates.pod(db);
     otherPod.tryStart(FxCollectionServiceImpl.JOB_NAME);
     otherPod.save(FxCollectionServiceImpl.JOB_NAME,
-      FxCollectionService.Progress.builder().mode(Mode.ALL).total(30).processed(12).build());
+      FxCollectProgress.builder().mode(FxCollectMode.ALL).total(30).processed(12).build());
 
-    FxCollectionService.Status status = service.status();
+    FxCollectStatus status = service.status();
 
     assertThat(status.running()).isTrue();
     assertThat(status.progress().getProcessed()).isEqualTo(12);
-    assertThat(status.progress().getMode()).isEqualTo(Mode.ALL);
-    assertThat(service.start(Mode.MISSING)).isFalse();
+    assertThat(status.progress().getMode()).isEqualTo(FxCollectMode.ALL);
+    assertThat(service.start(FxCollectMode.MISSING)).isFalse();
   }
 
   @Test
@@ -199,7 +201,7 @@ class FxCollectionServiceImplTest {
     List<LocalDate> missing = weekdays(12);
     given(collector.missingWeekdays(START, today())).willReturn(missing);
 
-    FxCollectionService.Status status = service.status();
+    FxCollectStatus status = service.status();
 
     assertThat(status.missingCount()).isEqualTo(12);
     assertThat(status.missingDates()).hasSize(10);
@@ -214,7 +216,7 @@ class FxCollectionServiceImplTest {
     LocalDateTime at = LocalDateTime.of(2026, 10, 25, 3, 0);
     given(adminJobRunRepository.findById("fx-collect")).willReturn(Optional.of(new AdminJobRun("fx-collect", at, 7)));
 
-    FxCollectionService.Progress last = service.status().progress();
+    FxCollectProgress last = service.status().progress();
 
     assertThat(last.getFinishedAt()).isEqualTo(at);
     assertThat(last.getFilled()).isEqualTo(7);
@@ -226,7 +228,7 @@ class FxCollectionServiceImplTest {
   void failureRecorded() {
     given(collector.missingWeekdays(START, today())).willThrow(new IllegalStateException("db down"));
 
-    service.start(Mode.MISSING);
+    service.start(FxCollectMode.MISSING);
 
     assertThat(service.isRunning()).isFalse();
     assertThat(service.lastProgress().getStoppedReason()).isEqualTo("db down");

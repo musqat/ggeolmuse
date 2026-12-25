@@ -10,10 +10,12 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 
+import com.muscat.marketdata.common.enums.CandleSaveOutcome;
 import com.muscat.marketdata.common.enums.InactiveReason;
 import com.muscat.marketdata.config.MarketDataProperties;
 import com.muscat.marketdata.domain.entity.Asset;
 import com.muscat.marketdata.domain.entity.Candle;
+import com.muscat.marketdata.domain.model.CandleSave;
 import com.muscat.marketdata.domain.repository.AssetRepository;
 import com.muscat.marketdata.domain.repository.CandleRepository;
 import com.muscat.marketdata.domain.service.CandleService;
@@ -25,6 +27,8 @@ import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.mockito.InOrder;
 import org.springframework.data.domain.PageRequest;
 
@@ -51,6 +55,8 @@ class DataCollectionServiceImplTest {
   @Test
   @DisplayName("배당을 넣으면 캔들 · 배당을, 빼면 캔들만 받는다")
   void collects() {
+    given(updateService.saveCandles("AAPL", FROM, TO)).willReturn(CandleSave.saved(2));
+
     service.collect(event(true));
     service.collect(event(false));
 
@@ -58,11 +64,23 @@ class DataCollectionServiceImplTest {
     verify(updateService).saveDividends("AAPL", FROM, TO);
   }
 
+  @ParameterizedTest
+  @EnumSource(value = CandleSaveOutcome.class, names = "SAVED", mode = EnumSource.Mode.EXCLUDE)
+  @DisplayName("전 기간 재수집을 요청했거나 캔들을 저장하지 못했으면 배당을 받지 않는다")
+  void dividendsSkippedWithoutCandles(CandleSaveOutcome outcome) {
+    given(updateService.saveCandles("AAPL", FROM, TO)).willReturn(CandleSave.notSaved(outcome));
+
+    service.collect(event(true));
+
+    verify(updateService, never()).saveDividends(any(), any(), any());
+  }
+
   @Test
   @DisplayName("지수는 배당을 넣어도 캔들만 받는다")
   void indexSkipsDividends() {
     AssetCreatedEvent index = AssetCreatedEvent.builder().symbol("^GSPC").assetType(Asset.INDEX_TYPE)
       .fromDate(FROM).toDate(TO).collectData(true).includeDividends(true).build();
+    given(updateService.saveCandles("^GSPC", FROM, TO)).willReturn(CandleSave.saved(2));
 
     service.collect(index);
 
@@ -91,7 +109,7 @@ class DataCollectionServiceImplTest {
   void thinEtfDeactivated() {
     Asset etf = asset("ETF");
     given(candleRepository.findFirstBySymbolOrderByDateDesc("AAPL")).willReturn(Optional.empty());
-    given(updateService.saveCandles("AAPL", FROM, TO)).willReturn(2);
+    given(updateService.saveCandles("AAPL", FROM, TO)).willReturn(CandleSave.saved(2));
     given(assetRepository.findById("AAPL")).willReturn(Optional.of(etf));
     given(candleRepository.findBySymbolOrderByDateDesc("AAPL", PageRequest.of(0, 20))).willReturn(candles(100L));
 
@@ -109,7 +127,7 @@ class DataCollectionServiceImplTest {
   void activeEtfAndStockKept() {
     Asset etf = asset("ETF");
     Asset stock = asset("EQUITY");
-    given(updateService.saveCandles("AAPL", FROM, TO)).willReturn(2);
+    given(updateService.saveCandles("AAPL", FROM, TO)).willReturn(CandleSave.saved(2));
     given(assetRepository.findById("AAPL")).willReturn(Optional.of(etf)).willReturn(Optional.of(stock));
     given(candleRepository.findBySymbolOrderByDateDesc("AAPL", PageRequest.of(0, 20))).willReturn(candles(50_000L)).willReturn(candles(100L));
 
@@ -127,7 +145,7 @@ class DataCollectionServiceImplTest {
     Asset etf = asset("ETF");
     given(candleRepository.findFirstBySymbolOrderByDateDesc("AAPL"))
       .willReturn(Optional.of(Candle.builder().symbol("AAPL").volume(100L).build()));
-    given(updateService.saveCandles("AAPL", FROM, TO)).willReturn(2);
+    given(updateService.saveCandles("AAPL", FROM, TO)).willReturn(CandleSave.saved(2));
     given(assetRepository.findById("AAPL")).willReturn(Optional.of(etf));
     given(candleRepository.findBySymbolOrderByDateDesc("AAPL", PageRequest.of(0, 20))).willReturn(candles(100L));
 
@@ -141,7 +159,7 @@ class DataCollectionServiceImplTest {
   @DisplayName("거래량이 빈 봉은 평균에서 뺀다")
   void emptyVolumesSkipped() {
     Asset etf = asset("ETF");
-    given(updateService.saveCandles("AAPL", FROM, TO)).willReturn(3);
+    given(updateService.saveCandles("AAPL", FROM, TO)).willReturn(CandleSave.saved(3));
     given(assetRepository.findById("AAPL")).willReturn(Optional.of(etf));
     given(candleRepository.findBySymbolOrderByDateDesc("AAPL", PageRequest.of(0, 20))).willReturn(List.of(
       Candle.builder().symbol("AAPL").volume(15_000L).build(),
@@ -157,7 +175,7 @@ class DataCollectionServiceImplTest {
   @Test
   @DisplayName("캔들 · 배당을 저장해도 캔들 캐시 전체를 비우지 않는다(바뀐 날짜는 저장한 쪽이 비움)")
   void keepsCandleCachesWhenSaved() {
-    given(updateService.saveCandles("AAPL", FROM, TO)).willReturn(2);
+    given(updateService.saveCandles("AAPL", FROM, TO)).willReturn(CandleSave.saved(2));
     given(updateService.saveDividends("AAPL", FROM, TO)).willReturn(3);
     given(assetRepository.findById("AAPL")).willReturn(Optional.of(asset("EQUITY")));
 

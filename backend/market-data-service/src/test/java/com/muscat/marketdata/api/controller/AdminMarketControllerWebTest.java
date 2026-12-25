@@ -24,7 +24,9 @@ import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
 import com.muscat.commonlib.filter.AdminAuditFilter;
+import com.muscat.marketdata.common.enums.FxCollectMode;
 import com.muscat.marketdata.common.enums.InactiveReason;
+import com.muscat.marketdata.common.enums.SymbolScanKind;
 import com.muscat.marketdata.common.enums.response.MarketDataResponse;
 import com.muscat.marketdata.common.exception.GlobalExceptionHandler;
 import com.muscat.marketdata.common.exception.MarketDataException;
@@ -35,12 +37,15 @@ import com.muscat.marketdata.domain.dto.AssetSummaryDto;
 import com.muscat.marketdata.domain.dto.admin.AssetListStatus;
 import com.muscat.marketdata.domain.entity.AdminJobRun;
 import com.muscat.marketdata.domain.entity.Asset;
+import com.muscat.marketdata.domain.model.CandleRefreshResult;
+import com.muscat.marketdata.domain.model.FxCollectProgress;
+import com.muscat.marketdata.domain.model.FxCollectStatus;
+import com.muscat.marketdata.domain.model.SymbolScanResult;
 import com.muscat.marketdata.domain.service.AssetPriceBatchUpdater;
 import com.muscat.marketdata.domain.service.AssetService;
 import com.muscat.marketdata.domain.service.CandleRefreshService;
 import com.muscat.marketdata.domain.service.FxCollectionService;
 import com.muscat.marketdata.domain.service.SymbolScanService;
-import com.muscat.marketdata.domain.service.SymbolScanService.Kind;
 import com.muscat.marketdata.infra.client.UserServiceClient;
 import com.muscat.marketdata.infra.client.dto.AdminRoleDto;
 import java.math.BigDecimal;
@@ -477,8 +482,8 @@ class AdminMarketControllerWebTest {
     @Test
     @DisplayName("분할 탐색 결과가 없으면 진행 여부만, 있으면 결과를 준다")
     void unadjusted() throws Exception {
-      given(scanService.isRunning(Kind.SPLITS)).willReturn(true);
-      given(scanService.getLast(Kind.SPLITS)).willReturn(null, SymbolScanService.Result.builder().from(LocalDate.of(2020, 1, 1))
+      given(scanService.isRunning(SymbolScanKind.SPLITS)).willReturn(true);
+      given(scanService.getLast(SymbolScanKind.SPLITS)).willReturn(null, SymbolScanResult.builder().from(LocalDate.of(2020, 1, 1))
         .count(2).symbols(List.of("NVDA", "AVGO")).finishedAt(Instant.parse("2026-10-01T00:00:00Z")).tookMillis(1500).build());
 
       asAdmin(get(BASE + "/candles/unadjusted")).andExpect(status().isOk())
@@ -493,8 +498,8 @@ class AdminMarketControllerWebTest {
     @Test
     @DisplayName("빈 구간 탐색 결과가 없으면 진행 여부만, 있으면 결과를 준다")
     void gaps() throws Exception {
-      given(scanService.isRunning(Kind.GAPS)).willReturn(false);
-      given(scanService.getLast(Kind.GAPS)).willReturn(null, SymbolScanService.Result.builder().from(LocalDate.of(2024, 12, 22))
+      given(scanService.isRunning(SymbolScanKind.GAPS)).willReturn(false);
+      given(scanService.getLast(SymbolScanKind.GAPS)).willReturn(null, SymbolScanResult.builder().from(LocalDate.of(2024, 12, 22))
         .count(1).symbols(List.of("BXP")).finishedAt(Instant.parse("2026-12-22T00:00:00Z")).tookMillis(800).build());
 
       asAdmin(get(BASE + "/candles/gaps")).andExpect(status().isOk())
@@ -512,8 +517,8 @@ class AdminMarketControllerWebTest {
       asAdmin(post(BASE + "/candles/gaps/scan")).andExpect(status().isAccepted());
       asAdmin(post(BASE + "/candles/gaps/scan").param("from", "2020-01-01")).andExpect(status().isAccepted());
 
-      verify(scanService).start(Kind.GAPS, null);
-      verify(scanService).start(Kind.GAPS, LocalDate.of(2020, 1, 1));
+      verify(scanService).start(SymbolScanKind.GAPS, null);
+      verify(scanService).start(SymbolScanKind.GAPS, LocalDate.of(2020, 1, 1));
     }
 
     @Test
@@ -522,7 +527,7 @@ class AdminMarketControllerWebTest {
       asAdmin(post(BASE + "/candles/unadjusted/scan")).andExpect(status().isAccepted())
         .andExpect(jsonPath("$.from").value("1970-01-01"));
 
-      verify(scanService).start(Kind.SPLITS, LocalDate.of(1970, 1, 1));
+      verify(scanService).start(SymbolScanKind.SPLITS, LocalDate.of(1970, 1, 1));
     }
 
     @Test
@@ -530,7 +535,7 @@ class AdminMarketControllerWebTest {
     void refresh() throws Exception {
       LocalDate today = LocalDate.now(ZoneId.of("America/New_York"));
       given(candleRefreshService.refresh(List.of(" aapl ", "DEAD", "gone"), LocalDate.of(2020, 1, 1)))
-        .willReturn(new CandleRefreshService.RefreshResult(3, 1, List.of("GONE"), LocalDate.of(2020, 1, 1), today));
+        .willReturn(new CandleRefreshResult(3, 1, List.of("GONE"), LocalDate.of(2020, 1, 1), today));
 
       asAdminJson(post(BASE + "/candles/refresh"), "{\"symbols\":[\" aapl \",\"DEAD\",\"gone\"],\"from\":\"2020-01-01\"}")
         .andExpect(status().isOk())
@@ -547,7 +552,7 @@ class AdminMarketControllerWebTest {
     @DisplayName("재수집 본문이 비면 종목 · 시작일 없이 넘기고 서비스가 준 기본값을 돌려준다")
     void refreshDefaults() throws Exception {
       given(candleRefreshService.refresh(null, null))
-        .willReturn(new CandleRefreshService.RefreshResult(0, 0, List.of(), LocalDate.of(1970, 1, 1), LocalDate.of(2026, 10, 20)));
+        .willReturn(new CandleRefreshResult(0, 0, List.of(), LocalDate.of(1970, 1, 1), LocalDate.of(2026, 10, 20)));
       asAdminJson(post(BASE + "/candles/refresh"), "{}")
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.requested").value(0))
@@ -588,9 +593,9 @@ class AdminMarketControllerWebTest {
   @DisplayName("환율 수집")
   class FxCollectTests {
 
-    private FxCollectionService.Status fxStatus() {
-      return new FxCollectionService.Status(3, List.of(LocalDate.of(2026, 6, 25)), true,
-        FxCollectionService.Progress.builder().mode(FxCollectionService.Mode.MISSING)
+    private FxCollectStatus fxStatus() {
+      return new FxCollectStatus(3, List.of(LocalDate.of(2026, 6, 25)), true,
+        FxCollectProgress.builder().mode(FxCollectMode.MISSING)
           .startedAt(LocalDateTime.of(2026, 10, 25, 3, 0)).total(3).processed(1).filled(1).build());
     }
 
@@ -618,8 +623,8 @@ class AdminMarketControllerWebTest {
         .andExpect(jsonPath("$.running").value(true));
       asAdmin(post(BASE + "/fx/collect").param("mode", "all")).andExpect(status().isAccepted());
 
-      verify(fxCollectionService).start(FxCollectionService.Mode.MISSING);
-      verify(fxCollectionService).start(FxCollectionService.Mode.ALL);
+      verify(fxCollectionService).start(FxCollectMode.MISSING);
+      verify(fxCollectionService).start(FxCollectMode.ALL);
     }
 
     @Test
@@ -633,7 +638,7 @@ class AdminMarketControllerWebTest {
       asAdmin(post(BASE + "/fx/collect").param("mode", "everything")).andExpect(status().isBadRequest())
         .andExpect(jsonPath("$.errorCode").value("INVALID_FX_COLLECT_MODE"));
 
-      verify(fxCollectionService).start(FxCollectionService.Mode.MISSING);
+      verify(fxCollectionService).start(FxCollectMode.MISSING);
     }
 
     @Test

@@ -1,9 +1,9 @@
 package com.muscat.marketdata.domain.service.impl;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.BDDMockito.never;
 import static org.mockito.BDDMockito.times;
@@ -11,19 +11,18 @@ import static org.mockito.BDDMockito.verify;
 import static org.mockito.Mockito.mock;
 import static org.springframework.test.util.ReflectionTestUtils.setField;
 
+import com.muscat.marketdata.common.enums.CandleSaveOutcome;
 import com.muscat.marketdata.common.enums.InactiveReason;
 import com.muscat.marketdata.common.exception.MarketDataException;
 import com.muscat.marketdata.datasource.common.MarketCapUpdater;
 import com.muscat.marketdata.datasource.common.MarketDataProvider.AssetInfoSource;
-import com.muscat.marketdata.datasource.common.MarketDataProvider.CandleSource;
-import com.muscat.marketdata.datasource.common.SymbolNotFoundException;
 import com.muscat.marketdata.domain.dto.AssetSummaryDto;
 import com.muscat.marketdata.domain.dto.admin.AssetListStatus;
 import com.muscat.marketdata.domain.entity.Asset;
-import com.muscat.marketdata.domain.entity.Candle;
+import com.muscat.marketdata.domain.model.CandleSave;
 import com.muscat.marketdata.domain.port.AssetEventPort;
 import com.muscat.marketdata.domain.repository.AssetRepository;
-import com.muscat.marketdata.domain.repository.CandleRepository;
+import com.muscat.marketdata.domain.service.CandleUpdateService;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -34,6 +33,9 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.data.domain.Page;
@@ -43,7 +45,6 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
-import org.springframework.web.client.ResourceAccessException;
 
 @ExtendWith(MockitoExtension.class)
 @DisplayName("AssetService  테스트")
@@ -53,16 +54,13 @@ class AssetServiceImplTest {
   private AssetRepository assetRepository;
 
   @Mock
-  private CandleRepository candleRepository;
+  private CandleUpdateService candleUpdateService;
 
   @Mock
   private AssetInfoSource assetInfoSource;
 
   @Mock
   private MarketCapUpdater marketCapUpdater;
-
-  @Mock
-  private CandleSource candleSource;
 
   @Mock
   private AssetEventPort assetEventPort;
@@ -87,10 +85,9 @@ class AssetServiceImplTest {
       .assetType(TEST_ASSET_TYPE)
       .build();
 
-    assetService = new AssetServiceImpl(assetRepository, candleRepository, assetEventPort, new TransactionTemplate(mock(PlatformTransactionManager.class)), Clock.systemDefaultZone());
+    assetService = new AssetServiceImpl(assetRepository, candleUpdateService, assetEventPort, new TransactionTemplate(mock(PlatformTransactionManager.class)), Clock.systemDefaultZone());
     setField(assetService, "assetInfoSource", assetInfoSource);
     setField(assetService, "marketCapUpdater", marketCapUpdater);
-    setField(assetService, "candleSource", candleSource);
   }
 
   @Nested
@@ -134,7 +131,7 @@ class AssetServiceImplTest {
     void previewSymbol_SymbolSourceNull_ReturnsEmpty() {
       // given
       AssetServiceImpl serviceWithNullSource = new AssetServiceImpl(
-        assetRepository, candleRepository, assetEventPort, new TransactionTemplate(mock(PlatformTransactionManager.class)), Clock.systemDefaultZone());
+        assetRepository, candleUpdateService, assetEventPort, new TransactionTemplate(mock(PlatformTransactionManager.class)), Clock.systemDefaultZone());
 
       // when
       Optional<Asset> result = serviceWithNullSource.previewSymbol(TEST_SYMBOL);
@@ -262,6 +259,28 @@ class AssetServiceImplTest {
     }
 
     @Test
+    @DisplayName("수집을 켜고 기간을 비우면 오늘까지 365일을 발행하고, 한쪽만 비우면 그쪽만 채운다")
+    void createAsset_EmptyRange_FillsDefault() {
+      LocalDate today = LocalDate.now();
+      LocalDate from = LocalDate.of(2024, 1, 1);
+      LocalDate to = LocalDate.of(2024, 12, 31);
+      given(assetRepository.findById(TEST_SYMBOL)).willReturn(Optional.empty());
+      given(assetRepository.save(any(Asset.class))).willReturn(testAsset);
+
+      createWithRange(null, null);
+      createWithRange(from, null);
+      createWithRange(null, to);
+
+      verify(assetEventPort).publishAssetCreated(testAsset, true, today.minusDays(365), today, true);
+      verify(assetEventPort).publishAssetCreated(testAsset, true, from, today, true);
+      verify(assetEventPort).publishAssetCreated(testAsset, true, to.minusDays(365), to, true);
+    }
+
+    private void createWithRange(LocalDate from, LocalDate to) {
+      assetService.createAsset(TEST_SYMBOL, TEST_NAME, TEST_COUNTRY, TEST_CURRENCY, TEST_ASSET_TYPE, true, from, to, true);
+    }
+
+    @Test
     @DisplayName("정보가 부족하면 SymbolSource에서 조회하여 추가한다")
     void createAsset_WithPartialInfo_FetchesFromSource() {
       // given
@@ -335,7 +354,7 @@ class AssetServiceImplTest {
     void createAsset_SymbolSourceNullAndMissingInfo_ThrowsException() {
       // given
       AssetServiceImpl serviceWithNullSource = new AssetServiceImpl(
-        assetRepository, candleRepository, assetEventPort, new TransactionTemplate(mock(PlatformTransactionManager.class)), Clock.systemDefaultZone());
+        assetRepository, candleUpdateService, assetEventPort, new TransactionTemplate(mock(PlatformTransactionManager.class)), Clock.systemDefaultZone());
 
       given(assetRepository.findById(TEST_SYMBOL)).willReturn(Optional.empty());
 
@@ -448,59 +467,6 @@ class AssetServiceImplTest {
       // then
       assertThat(result).isPresent();
       verify(assetRepository).findById("AAPL");
-    }
-  }
-
-  @Nested
-  @DisplayName("전체 종목 조회 테스트")
-  class GetAllAssetsTests {
-
-    @Test
-    @DisplayName("전체 종목 목록을 조회한다")
-    void getAllAssets_ReturnsAllAssets() {
-      // given
-      List<Asset> allAssets = List.of(
-        testAsset,
-        Asset.builder()
-          .symbol("GOOGL")
-          .name("Alphabet Inc.")
-          .country("US")
-          .currency("USD")
-          .assetType("Stock")
-          .build(),
-        Asset.builder()
-          .symbol("MSFT")
-          .name("Microsoft Corp.")
-          .country("US")
-          .currency("USD")
-          .assetType("Stock")
-          .build()
-      );
-
-      given(assetRepository.findAll()).willReturn(allAssets);
-
-      // when
-      List<Asset> results = assetService.getAllAssets();
-
-      // then
-      assertThat(results).hasSize(3);
-      assertThat(results).containsExactlyElementsOf(allAssets);
-
-      verify(assetRepository).findAll();
-    }
-
-    @Test
-    @DisplayName("종목이 없으면 빈 리스트를 반환한다")
-    void getAllAssets_NoAssets_ReturnsEmpty() {
-      // given
-      given(assetRepository.findAll()).willReturn(new ArrayList<>());
-
-      // when
-      List<Asset> results = assetService.getAllAssets();
-
-      // then
-      assertThat(results).isEmpty();
-      verify(assetRepository).findAll();
     }
   }
 
@@ -631,158 +597,43 @@ class AssetServiceImplTest {
   @DisplayName("종목 가격 업데이트 테스트")
   class UpdateAssetPriceTests {
 
-    @Test
-    @DisplayName("존재하는 종목의 가격을 업데이트한다")
-    void updateAssetPrice_ExistingAsset_Success() {
-      // given
-      given(assetRepository.findById(TEST_SYMBOL)).willReturn(Optional.of(testAsset));
+    private void givenResult(CandleSave result) {
+      LocalDate today = LocalDate.now();
+      given(assetRepository.existsById(TEST_SYMBOL)).willReturn(true);
+      given(candleUpdateService.saveCandles(TEST_SYMBOL, today.minusDays(365), today)).willReturn(result);
+    }
 
-      Candle candle =
-        Candle.builder()
-          .symbol(TEST_SYMBOL)
-          .date(LocalDate.now())
-          .close(java.math.BigDecimal.valueOf(150.0))
-          .build();
+    @ParameterizedTest
+    @EnumSource(value = CandleSaveOutcome.class, names = {"SAVED", "RESYNC_REQUESTED"})
+    @DisplayName("최근 365일 일봉을 수집과 같은 경로로 저장하고, 전 기간 재수집을 요청한 것도 성공이다")
+    void updateAssetPrice_SavedOrResync_Success(CandleSaveOutcome outcome) {
+      givenResult(new CandleSave(outcome, 0));
 
-      given(candleSource.fetchDailyAdjusted(eq(TEST_SYMBOL), any(LocalDate.class),
-        any(LocalDate.class)))
-        .willReturn(List.of(candle));
-      given(candleRepository.insertIgnoringExisting(List.of(candle))).willReturn(1);
-
-      // when
-      assetService.updateAssetPrice(TEST_SYMBOL);
-
-      // then
-      verify(assetRepository, times(2)).findById(TEST_SYMBOL);
-      verify(candleSource).fetchDailyAdjusted(eq(TEST_SYMBOL), any(LocalDate.class),
-        any(LocalDate.class));
-      verify(candleRepository).insertIgnoringExisting(List.of(candle));
+      assertThatCode(() -> assetService.updateAssetPrice("aapl")).doesNotThrowAnyException();
     }
 
     @Test
-    @DisplayName("존재하지 않는 종목이면 예외를 발생시킨다")
+    @DisplayName("존재하지 않는 종목이면 종목 없음(404) 예외가 나고 일봉을 받지 않는다")
     void updateAssetPrice_NotExists_ThrowsException() {
-      // given
-      given(assetRepository.findById(TEST_SYMBOL)).willReturn(Optional.empty());
+      given(assetRepository.existsById(TEST_SYMBOL)).willReturn(false);
 
-      // when & then
       assertThatThrownBy(() -> assetService.updateAssetPrice(TEST_SYMBOL))
         .isInstanceOf(MarketDataException.class)
         .hasFieldOrPropertyWithValue("errorCode", "SYMBOL_NOT_FOUND")
         .hasMessage("종목을 찾을 수 없습니다");
 
-      verify(assetRepository).findById(TEST_SYMBOL);
+      verify(candleUpdateService, never()).saveCandles(any(), any(), any());
     }
 
-    @Test
-    @DisplayName("받은 봉이 없으면 가격 데이터 없음(404) 예외가 나고 봉을 저장하지 않는다")
-    void updateAssetPrice_NoCandles_ThrowsPriceDataNotFound() {
-      // given
-      given(assetRepository.findById(TEST_SYMBOL)).willReturn(Optional.of(testAsset));
-      given(candleSource.fetchDailyAdjusted(eq(TEST_SYMBOL), any(LocalDate.class),
-        any(LocalDate.class)))
-        .willReturn(List.of());
-
-      // when & then
-      assertThatThrownBy(() -> assetService.updateAssetPrice(TEST_SYMBOL))
-        .isInstanceOf(MarketDataException.class)
-        .hasFieldOrPropertyWithValue("errorCode", "PRICE_DATA_NOT_FOUND")
-        .hasMessage("가격 데이터를 찾을 수 없습니다");
-
-      verify(candleRepository, never()).insertIgnoringExisting(any());
-    }
-
-    @Test
-    @DisplayName("공급원에 종목이 없으면(야후 404) 가격 데이터 없음(404) 예외가 난다")
-    void updateAssetPrice_SymbolNotFound_ThrowsPriceDataNotFound() {
-      given(assetRepository.findById(TEST_SYMBOL)).willReturn(Optional.of(testAsset));
-      given(candleSource.fetchDailyAdjusted(eq(TEST_SYMBOL), any(LocalDate.class), any(LocalDate.class)))
-        .willThrow(new SymbolNotFoundException(TEST_SYMBOL));
+    @ParameterizedTest
+    @CsvSource({"EMPTY, PRICE_DATA_NOT_FOUND", "SOURCE_FAILED, DATA_SOURCE_FAILED", "STORE_FAILED, PRICE_SAVE_FAILED"})
+    @DisplayName("일봉이 없으면 가격 데이터 없음, 공급원에 닿지 못하면 공급원 실패, 저장하지 못하면 저장 실패 예외가 난다")
+    void updateAssetPrice_NotSaved_ThrowsByOutcome(CandleSaveOutcome outcome, String errorCode) {
+      givenResult(CandleSave.notSaved(outcome));
 
       assertThatThrownBy(() -> assetService.updateAssetPrice(TEST_SYMBOL))
         .isInstanceOf(MarketDataException.class)
-        .hasFieldOrPropertyWithValue("errorCode", "PRICE_DATA_NOT_FOUND");
-
-      verify(candleRepository, never()).insertIgnoringExisting(any());
-    }
-
-    @Test
-    @DisplayName("공급원에 닿지 못하면 가격 데이터 없음이 아닌 공급원 실패(502) 예외가 나고 봉을 저장하지 않는다")
-    void updateAssetPrice_SourceUnavailable_ThrowsSourceFailed() {
-      // given
-      given(assetRepository.findById(TEST_SYMBOL)).willReturn(Optional.of(testAsset));
-      given(candleSource.fetchDailyAdjusted(eq(TEST_SYMBOL), any(LocalDate.class),
-        any(LocalDate.class)))
-        .willThrow(new ResourceAccessException("yahoo down"));
-
-      // when & then
-      assertThatThrownBy(() -> assetService.updateAssetPrice(TEST_SYMBOL))
-        .isInstanceOf(MarketDataException.class)
-        .hasFieldOrPropertyWithValue("errorCode", "DATA_SOURCE_FAILED");
-
-      verify(candleRepository, never()).insertIgnoringExisting(any());
-    }
-
-    @Test
-    @DisplayName("비활성 종목도 받은 최신 봉으로 최신 종가와 날짜를 바꾼다")
-    void updateAssetPrice_InactiveAsset_UpdatesLatest() {
-      // given
-      testAsset.deactivate(InactiveReason.NAME_RULE);
-      given(assetRepository.findById(TEST_SYMBOL)).willReturn(Optional.of(testAsset));
-
-      Candle latest =
-        Candle.builder()
-          .symbol(TEST_SYMBOL)
-          .date(LocalDate.of(2026, 9, 14))
-          .close(java.math.BigDecimal.valueOf(41.5))
-          .build();
-      Candle older =
-        Candle.builder()
-          .symbol(TEST_SYMBOL)
-          .date(LocalDate.of(2026, 9, 11))
-          .close(java.math.BigDecimal.valueOf(40.0))
-          .build();
-
-      given(candleSource.fetchDailyAdjusted(eq(TEST_SYMBOL), any(LocalDate.class),
-        any(LocalDate.class)))
-        .willReturn(List.of(latest, older));
-      given(candleRepository.insertIgnoringExisting(any())).willReturn(2);
-
-      // when
-      assetService.updateAssetPrice(TEST_SYMBOL);
-
-      // then
-      assertThat(testAsset.getLatestDate()).isEqualTo(LocalDate.of(2026, 9, 14));
-      assertThat(testAsset.getLatestClose()).isEqualByComparingTo("41.5");
-      verify(assetRepository).save(testAsset);
-    }
-
-    @Test
-    @DisplayName("받은 최신 봉이 저장된 최신 날짜보다 오래되면 최신 값을 덮어쓰지 않는다")
-    void updateAssetPrice_OlderCandle_KeepsLatest() {
-      // given
-      testAsset.updateLatestClose(java.math.BigDecimal.valueOf(41.5), LocalDate.of(2026, 9, 14));
-      given(assetRepository.findById(TEST_SYMBOL)).willReturn(Optional.of(testAsset));
-
-      Candle older =
-        Candle.builder()
-          .symbol(TEST_SYMBOL)
-          .date(LocalDate.of(2026, 9, 11))
-          .close(java.math.BigDecimal.valueOf(40.0))
-          .build();
-
-      given(candleSource.fetchDailyAdjusted(eq(TEST_SYMBOL), any(LocalDate.class),
-        any(LocalDate.class)))
-        .willReturn(List.of(older));
-      given(candleRepository.insertIgnoringExisting(any())).willReturn(0);
-
-      // when
-      assetService.updateAssetPrice(TEST_SYMBOL);
-
-      // then
-      assertThat(testAsset.getLatestDate()).isEqualTo(LocalDate.of(2026, 9, 14));
-      assertThat(testAsset.getLatestClose()).isEqualByComparingTo("41.5");
-      verify(assetRepository, never()).save(any());
+        .hasFieldOrPropertyWithValue("errorCode", errorCode);
     }
   }
 
@@ -950,15 +801,11 @@ class AssetServiceImplTest {
     }
 
     @Test
-    @DisplayName("일봉 · 시총 소스가 없으면 갱신을 막는다")
-    void sourcesMissing() {
-      given(assetRepository.findById(TEST_SYMBOL)).willReturn(Optional.of(testAsset));
+    @DisplayName("시총 소스가 없으면 갱신을 막는다")
+    void marketCapSourceMissing() {
       given(assetRepository.existsById(TEST_SYMBOL)).willReturn(true);
-      setField(assetService, "candleSource", null);
       setField(assetService, "marketCapUpdater", null);
 
-      assertThatThrownBy(() -> assetService.updateAssetPrice("aapl")).isInstanceOf(MarketDataException.class)
-        .hasFieldOrPropertyWithValue("errorCode", "DATA_SOURCE_UNAVAILABLE");
       assertThatThrownBy(() -> assetService.updateAssetMarketCap("aapl")).isInstanceOf(MarketDataException.class)
         .hasFieldOrPropertyWithValue("errorCode", "DATA_SOURCE_UNAVAILABLE");
       assertThatThrownBy(() -> assetService.updateAllMarketCaps()).isInstanceOf(MarketDataException.class)

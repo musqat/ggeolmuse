@@ -1,5 +1,7 @@
 package com.muscat.marketdata.domain.service.impl;
 
+import com.muscat.marketdata.common.enums.SymbolScanKind;
+import com.muscat.marketdata.domain.model.SymbolScanResult;
 import com.muscat.marketdata.domain.repository.CandleRepository;
 import com.muscat.marketdata.domain.service.SymbolScanService;
 import com.muscat.marketdata.domain.service.support.AdminJobState;
@@ -27,26 +29,26 @@ public class SymbolScanServiceImpl implements SymbolScanService {
   private final Clock clock;
 
   @Override
-  public boolean isRunning(Kind kind) {
+  public boolean isRunning(SymbolScanKind kind) {
     return jobState.isRunning(jobName(kind));
   }
 
   @Override
-  public Result getLast(Kind kind) {
-    return jobState.detail(jobName(kind), Result.class).orElse(null);
+  public SymbolScanResult getLast(SymbolScanKind kind) {
+    return jobState.detail(jobName(kind), SymbolScanResult.class).orElse(null);
   }
 
   @Override
-  public boolean start(Kind kind, LocalDate from) {
-    LocalDate start = from == null && kind == Kind.GAPS ? LocalDate.now(clock).minusYears(DEFAULT_GAP_YEARS) : from;
+  public boolean start(SymbolScanKind kind, LocalDate from) {
+    LocalDate start = from == null && kind == SymbolScanKind.GAPS ? LocalDate.now(clock).minusYears(DEFAULT_GAP_YEARS) : from;
     return jobs.start(jobName(kind), () -> scan(kind, start));
   }
 
   // 실패하면 빈 목록과 오류 문구
-  private Result scan(Kind kind, LocalDate from) {
+  private SymbolScanResult scan(SymbolScanKind kind, LocalDate from) {
     long begin = System.currentTimeMillis();
     log.info("[종목탐색] 시작: 종류={}, from={}", kind, from);
-    Result.ResultBuilder result = Result.builder().from(from);
+    SymbolScanResult.SymbolScanResultBuilder result = SymbolScanResult.builder().from(from);
     try {
       List<String> symbols = find(kind, from);
       result.count(symbols.size()).symbols(symbols);
@@ -58,7 +60,7 @@ public class SymbolScanServiceImpl implements SymbolScanService {
     return result.finishedAt(clock.instant()).tookMillis(System.currentTimeMillis() - begin).build();
   }
 
-  private List<String> find(Kind kind, LocalDate from) {
+  private List<String> find(SymbolScanKind kind, LocalDate from) {
     return switch (kind) {
       case SPLITS -> candleRepository.findSymbolsWithSplits(from);
       case GAPS -> candleRepository.findSymbolsWithGaps(from, MIN_GAP_DAYS);
@@ -66,7 +68,7 @@ public class SymbolScanServiceImpl implements SymbolScanService {
   }
 
   // 상태 테이블의 행 이름
-  static String jobName(Kind kind) {
+  static String jobName(SymbolScanKind kind) {
     return switch (kind) {
       case SPLITS -> "unadjusted-scan";
       case GAPS -> "candle-gap-scan";

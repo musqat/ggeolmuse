@@ -1,6 +1,7 @@
 package com.muscat.marketdata.domain.dto.admin;
 
-import com.muscat.marketdata.domain.service.FxCollectionService;
+import com.muscat.marketdata.domain.model.FxCollectProgress;
+import com.muscat.marketdata.domain.model.FxCollectStatus;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
@@ -31,12 +32,12 @@ public class FxCollectResponse {
   private LocalDate lastDate;
   private String stoppedReason;
 
-  public static FxCollectResponse of(FxCollectionService.Status status) {
+  public static FxCollectResponse of(FxCollectStatus status) {
     FxCollectResponseBuilder builder = FxCollectResponse.builder()
       .missingCount(status.missingCount())
       .missingDates(status.missingDates())
       .running(status.running());
-    FxCollectionService.Progress progress = status.progress();
+    FxCollectProgress progress = status.progress();
     if (progress != null) {
       builder.mode(progress.getMode() != null ? progress.getMode().name() : null)
         .startedAt(progress.getStartedAt())

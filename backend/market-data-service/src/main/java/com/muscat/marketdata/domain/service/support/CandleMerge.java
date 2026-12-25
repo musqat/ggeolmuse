@@ -56,6 +56,11 @@ public final class CandleMerge {
       .orElse(false);
   }
 
+  // 같은 날짜의 봉이 하나라도 저장돼 있는지
+  public static boolean overlaps(Map<String, Candle> existing, List<Candle> fetched) {
+    return fetched.stream().anyMatch(fresh -> existing.containsKey(key(fresh)));
+  }
+
   public static boolean hasSplit(List<Candle> candles) {
     return candles.stream().anyMatch(CandleMerge::isSplit);
   }

@@ -34,6 +34,7 @@ public class CreateAssetRequest {
   private String assetType;
 
   private boolean collectData = false;
+  // 비우면 끝은 오늘, 시작은 끝에서 365일 전
   private LocalDate fromDate;
   private LocalDate toDate;
   private boolean includeDividends = false;

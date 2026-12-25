@@ -88,7 +88,7 @@ public class DataCollectionController {
 
     int savedRecords = includeDividends
       ? candleUpdateService.saveBoth(symbol, startDate, endDate)
-      : candleUpdateService.saveCandles(symbol, startDate, endDate);
+      : candleUpdateService.saveCandles(symbol, startDate, endDate).count();
     if (savedRecords > 0) {
       candleService.evictCandleCaches();
     }

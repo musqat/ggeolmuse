@@ -31,6 +31,8 @@ import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
@@ -268,5 +270,16 @@ class InternalMarketControllerTest {
       .andExpect(status().isBadRequest());
 
     verify(fxRateService, never()).findByDates(any());
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {
+    "/ohlc/AAPL?date=-9999999-01-01", "/ohlc/AAPL/range?startDate=-9999999-01-01&endDate=2024-03-31",
+    "/fx/-9999999-01-01", "/dividend/AAPL?startDate=-9999999-01-01"})
+  @DisplayName("1 ~ 9999년 밖의 날짜는 400 이고 서비스까지 가지 않는다")
+  void dateOutOfRange(String path) throws Exception {
+    service.perform(get(BASE + path)).andExpect(status().isBadRequest());
+
+    verifyNoInteractions(candleService, dividendService, fxRateService);
   }
 }

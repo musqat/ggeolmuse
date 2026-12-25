@@ -39,6 +39,7 @@ public enum MarketDataResponse implements ErrorCode {
   FIXED_QUOTES_UNREADABLE("고정 시세 파일을 읽지 못했습니다", HttpStatus.INTERNAL_SERVER_ERROR),
   ADMIN_JOB_STATE_UNREADABLE("관리자 작업 상태를 읽지 못했습니다", HttpStatus.INTERNAL_SERVER_ERROR),
   ADMIN_JOB_STATE_UNWRITABLE("관리자 작업 상태를 쓰지 못했습니다", HttpStatus.INTERNAL_SERVER_ERROR),
+  PRICE_SAVE_FAILED("가격 데이터를 저장하지 못했습니다", HttpStatus.INTERNAL_SERVER_ERROR),
   EVENT_PUBLISH_FAILED("이벤트 발행에 실패했습니다", HttpStatus.INTERNAL_SERVER_ERROR);
 
   private final String message;

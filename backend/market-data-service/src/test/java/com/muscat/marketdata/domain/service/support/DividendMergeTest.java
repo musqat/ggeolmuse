@@ -1,8 +1,12 @@
 package com.muscat.marketdata.domain.service.support;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 
 import com.muscat.marketdata.domain.dto.DividendDto;
 import com.muscat.marketdata.domain.entity.Dividend;
@@ -10,7 +14,6 @@ import com.muscat.marketdata.domain.repository.DividendRepository;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
-import java.util.Optional;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -27,15 +30,13 @@ class DividendMergeTest {
   }
 
   private void givenStored(String amount) {
-    given(repository.findBySymbolAndExDate(SYMBOL, EX_DATE)).willReturn(Optional.of(
+    given(repository.findBySymbolsAndDateRange(eq(List.of(SYMBOL)), any(), any())).willReturn(List.of(
       Dividend.builder().id(7L).symbol(SYMBOL).exDate(EX_DATE).amount(new BigDecimal(amount)).currency("USD").build()));
   }
 
   @Test
   @DisplayName("없던 배당은 새 행으로 돌려준다")
   void newDividend_Returned() {
-    given(repository.findBySymbolAndExDate(SYMBOL, EX_DATE)).willReturn(Optional.empty());
-
     List<Dividend> rows = DividendMerge.changedRows(repository, List.of(fetched("0.004")));
 
     assertThat(rows).singleElement().satisfies(row -> {
@@ -74,11 +75,10 @@ class DividendMergeTest {
   }
 
   @Test
-  @DisplayName("바뀐 행마다 바꾸기 전 주당 금액(없던 배당은 빈 값)")
+  @DisplayName("바뀐 행마다 바꾸기 전 주당 금액(없던 배당은 빈 값), 저장된 배당은 받은 기간으로 한 번만 조회")
   void changes_KeepPreviousAmount() {
     LocalDate newExDate = EX_DATE.plusMonths(3);
     givenStored("0.04000000");
-    given(repository.findBySymbolAndExDate(SYMBOL, newExDate)).willReturn(Optional.empty());
 
     List<DividendMerge.Change> changes = DividendMerge.changes(repository, List.of(fetched("0.004"),
       DividendDto.builder().symbol(SYMBOL).exDate(newExDate).amount(new BigDecimal("0.01")).currency("USD").build()));
@@ -87,5 +87,14 @@ class DividendMergeTest {
       .containsExactly(org.assertj.core.groups.Tuple.tuple(EX_DATE, new BigDecimal("0.04000000")),
         org.assertj.core.groups.Tuple.tuple(newExDate, null));
     assertThat(changes.getFirst().row().getAmount()).isEqualByComparingTo("0.004");
+    verify(repository).findBySymbolsAndDateRange(List.of(SYMBOL), EX_DATE, newExDate);
+  }
+
+  @Test
+  @DisplayName("받은 배당이 없으면 저장된 배당을 읽지 않는다")
+  void nothingFetched_NoQuery() {
+    assertThat(DividendMerge.changes(repository, List.of())).isEmpty();
+
+    verifyNoInteractions(repository);
   }
 }

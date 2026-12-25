@@ -2,6 +2,7 @@ package com.muscat.marketdata.api.controller;
 
 import com.muscat.commonlib.constants.CommonConstants;
 import com.muscat.commonlib.dto.FxRateRangeDto;
+import com.muscat.marketdata.common.validation.StorableDate;
 import com.muscat.marketdata.domain.dto.DividendDto;
 import com.muscat.marketdata.domain.dto.FxRateDto;
 import com.muscat.marketdata.domain.dto.OHLCPriceDto;
@@ -50,7 +51,7 @@ public class InternalMarketController {
   @GetMapping("/ohlc/{symbol}")
   public ResponseEntity<OHLCPriceDto> getOHLCPrice(
     @PathVariable @NotBlank @Pattern(regexp = CommonConstants.SYMBOL_PATTERN) String symbol,
-    @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date) {
+    @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) @StorableDate LocalDate date) {
 
     log.debug("내부 OHLC 조회 요청: symbol={}, date={}", symbol, date);
 
@@ -62,8 +63,8 @@ public class InternalMarketController {
   @GetMapping("/ohlc/{symbol}/range")
   public ResponseEntity<List<OHLCPriceDto>> getOHLCPriceRange(
     @PathVariable @NotBlank @Pattern(regexp = CommonConstants.SYMBOL_PATTERN) String symbol,
-    @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate startDate,
-    @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate endDate) {
+    @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) @StorableDate LocalDate startDate,
+    @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) @StorableDate LocalDate endDate) {
 
     log.debug("내부 OHLC 범위 조회 요청: symbol={}, startDate={}, endDate={}", symbol, startDate, endDate);
 
@@ -76,7 +77,7 @@ public class InternalMarketController {
   @GetMapping("/splits/{symbol}")
   public ResponseEntity<List<SplitDto>> getSplits(
     @PathVariable @NotBlank @Pattern(regexp = CommonConstants.SYMBOL_PATTERN) String symbol,
-    @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate startDate) {
+    @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) @StorableDate LocalDate startDate) {
     log.debug("내부 분할 조회 요청: symbol={}, startDate={}", symbol, startDate);
 
     return ResponseEntity.ok(candleService.getSplits(symbol, startDate));
@@ -102,7 +103,7 @@ public class InternalMarketController {
 
   @GetMapping("/fx/{date}")
   public ResponseEntity<FxRateDto> getFxRate(
-    @PathVariable @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date) {
+    @PathVariable @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) @StorableDate LocalDate date) {
     log.debug("내부 환율 조회 요청: date={}", date);
 
     var fxRate = fxRateService.findByDate(date);
@@ -137,7 +138,7 @@ public class InternalMarketController {
 
   @PostMapping("/fx/bulk")
   public ResponseEntity<Map<String, BigDecimal>> getBulkFxRates(
-    @RequestBody @Size(max = FxRateService.MAX_BULK_DATES) List<@NotNull LocalDate> dates) {
+    @RequestBody @Size(max = FxRateService.MAX_BULK_DATES) List<@NotNull @StorableDate LocalDate> dates) {
     log.debug("내부 Bulk 환율 조회 요청: dates size={}", dates.size());
 
     // 날짜 문자열 -> 환율
@@ -152,8 +153,8 @@ public class InternalMarketController {
   @GetMapping("/dividend/{symbol}")
   public ResponseEntity<List<DividendDto>> getDividendHistory(
     @PathVariable @NotBlank @Pattern(regexp = CommonConstants.SYMBOL_PATTERN) String symbol,
-    @RequestParam(required = false) LocalDate startDate,
-    @RequestParam(required = false) LocalDate endDate) {
+    @RequestParam(required = false) @StorableDate LocalDate startDate,
+    @RequestParam(required = false) @StorableDate LocalDate endDate) {
     log.debug("내부 배당 이력 조회 요청: symbol={}, startDate={}, endDate={}", symbol, startDate, endDate);
 
     List<DividendDto> dividends = dividendService.getDividendHistory(symbol, startDate, endDate);

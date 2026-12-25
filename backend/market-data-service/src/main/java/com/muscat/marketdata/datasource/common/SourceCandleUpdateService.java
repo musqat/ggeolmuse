@@ -1,11 +1,13 @@
 package com.muscat.marketdata.datasource.common;
 
+import com.muscat.marketdata.common.enums.CandleSaveOutcome;
 import com.muscat.marketdata.common.exception.MarketDataException;
 import com.muscat.marketdata.datasource.common.MarketDataProvider.CandleSource;
 import com.muscat.marketdata.datasource.common.MarketDataProvider.DividendSource;
 import com.muscat.marketdata.domain.dto.DividendDto;
 import com.muscat.marketdata.domain.entity.Candle;
 import com.muscat.marketdata.domain.entity.Dividend;
+import com.muscat.marketdata.domain.model.CandleSave;
 import com.muscat.marketdata.domain.port.AssetEventPort;
 import com.muscat.marketdata.domain.repository.AssetRepository;
 import com.muscat.marketdata.domain.repository.CandleRepository;
@@ -65,7 +67,7 @@ public class SourceCandleUpdateService implements com.muscat.marketdata.domain.s
   private SourceCandleUpdateService self;
 
   // 봉(분할이 있으면 분할 기준 배당까지)을 트랜잭션 밖에서 받은 뒤 종목 하나의 저장 트랜잭션으로 넘김
-  public int saveCandles(String symbol, LocalDate from, LocalDate to) {
+  public CandleSave saveCandles(String symbol, LocalDate from, LocalDate to) {
     List<Candle> candles;
     List<DividendDto> dividends;
     try {
@@ -74,7 +76,7 @@ public class SourceCandleUpdateService implements com.muscat.marketdata.domain.s
         collectionStats.recordSymbolEmpty();
         log.debug("[캔들저장] 데이터 없음: symbol={}", symbol);
         delistIfStale(symbol);
-        return 0;
+        return CandleSave.notSaved(CandleSaveOutcome.EMPTY);
       }
       // 받은 봉에 처음 보는 분할이 있을 때만 분할 기준 배당도 받음
       boolean newSplit = CandleMerge.hasSplit(candles)
@@ -83,11 +85,11 @@ public class SourceCandleUpdateService implements com.muscat.marketdata.domain.s
     } catch (SymbolNotFoundException e) {
       collectionStats.recordSymbolEmpty();
       delistIfStale(symbol);
-      return 0;
+      return CandleSave.notSaved(CandleSaveOutcome.EMPTY);
     } catch (RestClientException | DataAccessException e) {
       collectionStats.recordSymbolFailed();
       log.warn("[캔들저장] 실패: symbol={}, error={}", symbol, e.getMessage());
-      return 0;
+      return CandleSave.notSaved(e instanceof RestClientException ? CandleSaveOutcome.SOURCE_FAILED : CandleSaveOutcome.STORE_FAILED);
     }
     return self.storeCandles(symbol, from, to, candles, dividends);
   }
@@ -107,14 +109,16 @@ public class SourceCandleUpdateService implements com.muscat.marketdata.domain.s
 
   // 받은 봉 · 분할 기준 배당을 종목 하나의 트랜잭션으로 저장(실패하면 그 종목만 롤백)
   @Transactional(propagation = Propagation.REQUIRES_NEW)
-  public int storeCandles(String symbol, LocalDate from, LocalDate to, List<Candle> candles,
-                          List<DividendDto> dividends) {
+  public CandleSave storeCandles(String symbol, LocalDate from, LocalDate to, List<Candle> candles,
+                                 List<DividendDto> dividends) {
     try {
       Map<String, Candle> existing = loadExisting(symbol, from, to);
       List<Candle> newSplits = CandleMerge.newSplits(existing, candles);
-      if ((CandleMerge.scaleChanged(existing, candles) || !newSplits.isEmpty()) && isPartialWindow(symbol, from)) {
+      boolean rescaled = CandleMerge.scaleChanged(existing, candles) || !newSplits.isEmpty();
+      // 겹치는 봉이 없으면(긴 빈 구간) 그 사이 분할을 알 수 없어 분할과 같이 봄
+      if ((rescaled || !CandleMerge.overlaps(existing, candles)) && isPartialWindow(symbol, from)) {
         resyncFullHistory(symbol, to);
-        return 0;
+        return CandleSave.notSaved(CandleSaveOutcome.RESYNC_REQUESTED);
       }
 
       CandleMerge.Result merged = CandleMerge.merge(existing, candles);
@@ -153,12 +157,12 @@ public class SourceCandleUpdateService implements com.muscat.marketdata.domain.s
       collectionStats.recordSymbol(inserted, merged.updatedDates().size());
       log.debug("[캔들저장] 완료: symbol={}, 받음={}, 신규={}, 갱신={}",
         symbol, candles.size(), inserted, merged.updatedDates().size());
-      return candles.size();
+      return CandleSave.saved(candles.size());
     } catch (DataAccessException | KafkaException | MarketDataException e) {
       rollbackThisSymbol();
       collectionStats.recordSymbolFailed();
       log.warn("[캔들저장] 실패: symbol={}, error={}", symbol, e.getMessage());
-      return 0;
+      return CandleSave.notSaved(CandleSaveOutcome.STORE_FAILED);
     }
   }
 
@@ -205,8 +209,9 @@ public class SourceCandleUpdateService implements com.muscat.marketdata.domain.s
   }
 
   public int saveBoth(String symbol, LocalDate from, LocalDate to) {
-    int c = self.saveCandles(symbol, from, to);
-    int d = self.saveDividends(symbol, from, to);
+    CandleSave candles = self.saveCandles(symbol, from, to);
+    int c = candles.count();
+    int d = candles.isSaved() ? self.saveDividends(symbol, from, to) : 0;
     log.debug("[YF-데이터저장] {} 캔들={}, 배당={}", symbol, c, d);
     return c + d;
   }
@@ -257,7 +262,7 @@ public class SourceCandleUpdateService implements com.muscat.marketdata.domain.s
     assetRepository.findById(symbol).ifPresent(asset ->
       assetEventPort.publishAssetCreated(asset, true, FULL_HISTORY_FROM, to, true));
     collectionStats.recordSplitResync();
-    log.info("[캔들저장] 분할이 보여 배당까지 전 기간을 다시 받는다: symbol={}", symbol);
+    log.info("[캔들저장] 분할이나 긴 빈 구간이 보여 배당까지 전 기간을 다시 받는다: symbol={}", symbol);
   }
 
   // 트랜잭션 안이면 커밋 뒤에, 밖이면 바로(커밋 전에 비우면 옛 값이 다시 캐시됨)

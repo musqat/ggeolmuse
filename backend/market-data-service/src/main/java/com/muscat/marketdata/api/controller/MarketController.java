@@ -4,6 +4,7 @@ import com.muscat.commonlib.constants.CommonConstants;
 import com.muscat.marketdata.common.enums.StockSort;
 import com.muscat.marketdata.common.enums.response.MarketDataResponse;
 import com.muscat.marketdata.common.exception.MarketDataException;
+import com.muscat.marketdata.common.validation.StorableDate;
 import com.muscat.marketdata.domain.dto.OHLCPriceDto;
 import com.muscat.marketdata.domain.dto.StockPriceDto;
 import com.muscat.marketdata.domain.dto.SymbolDto;
@@ -91,7 +92,7 @@ public class MarketController {
     @Parameter(description = "종목 코드 (예: AAPL, MSFT)", example = "AAPL", required = true)
     @PathVariable @NotBlank @Pattern(regexp = CommonConstants.SYMBOL_PATTERN) String symbol,
     @Parameter(description = "조회할 날짜", example = "2024-01-15", required = true)
-    @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date) {
+    @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) @StorableDate LocalDate date) {
 
     log.debug("OHLC 조회 요청: symbol={}, date={}", symbol, date);
 
@@ -123,9 +124,9 @@ public class MarketController {
     @Parameter(description = "종목 코드 (예: AAPL, MSFT)", example = "AAPL", required = true)
     @PathVariable @NotBlank @Pattern(regexp = CommonConstants.SYMBOL_PATTERN) String symbol,
     @Parameter(description = "시작 날짜", example = "2024-01-01", required = true)
-    @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate startDate,
+    @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) @StorableDate LocalDate startDate,
     @Parameter(description = "종료 날짜", example = "2024-12-31", required = true)
-    @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate endDate) {
+    @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) @StorableDate LocalDate endDate) {
     log.debug("기간 OHLC 조회 요청: symbol={}, startDate={}, endDate={}", symbol, startDate, endDate);
     checkRange(startDate, endDate);
 
@@ -324,7 +325,7 @@ public class MarketController {
   public ResponseEntity<Map<String, BigDecimal>> getBulkFxRates(
     @Parameter(description = "조회할 날짜 리스트 (YYYY-MM-DD, 최대 30000개)", required = true)
     @RequestBody @Size(max = FxRateService.MAX_BULK_DATES)
-    List<@NotNull LocalDate> dates) {
+    List<@NotNull @StorableDate LocalDate> dates) {
 
     log.debug("Bulk 환율 조회 요청: dates size={}", dates.size());
 
