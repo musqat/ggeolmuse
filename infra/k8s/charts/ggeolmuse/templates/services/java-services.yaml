@@ -1,0 +1,46 @@
+{{- /* 자바 서비스마다 Service(앱 · 관리 포트)와 지표를 긁는 ServiceMonitor 하나 */ -}}
+{{- $apps := .Values.services }}
+{{- range $svc := list .Values.configServer .Values.gatewayServer $apps.userService $apps.tradeService $apps.marketDataService $apps.backtestService }}
+{{- if $svc.enabled }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $svc.name }}
+  labels:
+    app: {{ $svc.name }}
+    {{- include "ggeolmuse.labels" $ | nindent 4 }}
+spec:
+  type: {{ $svc.service.type }}
+  ports:
+  - name: http
+    port: {{ $svc.service.port }}
+    targetPort: {{ $svc.service.port }}
+    protocol: TCP
+  - name: management
+    port: {{ $.Values.global.management.port }}
+    targetPort: {{ $.Values.global.management.port }}
+    protocol: TCP
+  selector:
+    app: {{ $svc.name }}
+{{- if $.Values.monitoring.serviceMonitor.enabled }}
+---
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: {{ $svc.name }}
+  namespace: {{ $.Release.Namespace }}
+  labels:
+    {{- include "ggeolmuse.labels" $ | nindent 4 }}
+    release: prometheus
+spec:
+  selector:
+    matchLabels:
+      app: {{ $svc.name }}
+  endpoints:
+    - port: management
+      path: /actuator/prometheus
+      interval: 30s
+{{- end }}
+{{- end }}
+{{- end }}

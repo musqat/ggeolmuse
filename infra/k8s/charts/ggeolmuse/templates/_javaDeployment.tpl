@@ -48,7 +48,7 @@ spec:
         - |
           echo "Waiting for Config Server to be ready..."
           # 시도마다 3초 제한, 응답 없는 연결을 TCP 시간 제한(약 2분)까지 기다리지 않음
-          until timeout 3 wget -q --spider http://config-server:9090/actuator/health 2>/dev/null; do
+          until timeout 3 wget -q --spider http://config-server:{{ .Values.global.management.port }}/actuator/health 2>/dev/null; do
             echo "Config Server is not ready yet. Retrying in 5 seconds..."
             sleep 5
           done
