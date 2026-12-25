@@ -157,7 +157,7 @@ ggeolmuse/
 │   ├── k8s/
 │   │   ├── charts/ggeolmuse/ 앱 Helm 차트
 │   │   ├── argocd/           ArgoCD Application
-│   │   ├── monitoring/       Prometheus · Loki · Tempo 값, 알림 대응
+│   │   ├── monitoring/       Prometheus · Loki · Alloy · Tempo 값, 알림 대응
 │   │   ├── bootstrap/        kubeadm 노드 준비 · 부품 설치
 │   │   └── kind/             로컬 3노드
 │   ├── terraform/

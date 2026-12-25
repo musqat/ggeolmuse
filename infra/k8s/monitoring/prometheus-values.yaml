@@ -117,12 +117,12 @@ grafana:
           uid: Loki
           type: loki
           access: proxy
-          url: http://loki.monitoring.svc.cluster.local:3100
+          url: http://loki-logs.monitoring.svc.cluster.local:3100
           isDefault: false
           jsonData:
             derivedFields:
               - name: TraceID
-                matcherRegex: '"trace_id":"(\w+)"'
+                matcherRegex: '"trace_id": ?"(\w+)"'
                 datasourceUid: Tempo
                 url: '$${__value.raw}'
 

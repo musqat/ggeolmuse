@@ -1,8 +1,8 @@
 # Monitoring Stack
 
-Prometheus · Grafana · AlertManager · Loki · Tempo, 자바 서비스는 OpenTelemetry Java Agent
+Prometheus · Grafana · AlertManager · Loki · Alloy · Tempo, 자바 서비스는 OpenTelemetry Java Agent
 
-- 배포 — ArgoCD 의 `prometheus` · `loki` · `tempo` Application([`argocd/apps`](../argocd/apps/values.yaml)), 값은 이 폴더의 `*-values.yaml`
+- 배포 — ArgoCD 의 `prometheus` · `loki` · `alloy` · `tempo` Application([`argocd/apps`](../argocd/apps/values.yaml)), 값은 이 폴더의 `*-values.yaml`
 - 운영 주소 — Grafana 하나(Cloudflare Access 뒤), Prometheus · AlertManager 는 클러스터 안
 - 대응 문서 — [RUNBOOK.md](RUNBOOK.md)
 
@@ -12,7 +12,9 @@ Prometheus · Grafana · AlertManager · Loki · Tempo, 자바 서비스는 Open
 
 - 규칙 — `charts/ggeolmuse/templates/monitoring/rules/`(그룹마다 한 파일, `prometheusrule.yaml` 이 모음), 알림마다 대응 문서 · 대시보드 링크
 - 테스트 — [`alert-rules-test/`](alert-rules-test/)(promtool, 규칙과 같은 그룹마다 한 파일), 대응 문서 · 대시보드 링크 · 울리는 테스트가 빠지면 CI 실패
+- 로그 규칙 — [`loki-values.yaml`](loki-values.yaml), 서비스 ERROR 급증 · 화면 오류 급증을 Loki 가 직접 보고 AlertManager 로
 - 받는 곳 — Slack(AlertmanagerConfig), critical 은 문자도
+- 억제 — 원인 알림(노드 · 브로커 · 서비스 정지, 빠른 소진)이 울리는 동안 그 여파인 알림은 안 보냄, 규칙은 `alertmanagerconfig.yaml`
 - 끈 차트 내장 알림 — 노드 정지 · 아침 기동 때 늘 울리는 것, 대신 30분 기준 노드 · 파드 준비 알림
 
 <details>
@@ -26,6 +28,7 @@ Prometheus · Grafana · AlertManager · Loki · Tempo, 자바 서비스는 Open
 | resource-usage | HighCpuUsage · HighMemoryUsage · CriticalMemoryUsage |
 | backtest · chat | BacktestSlow · ChatLlmFailing · ChatLlmQuotaExhausted |
 | slo | 가용성 · 지연 소진율(빠름 · 느림) |
+| logs(Loki) | ServiceErrorLogs · BrowserErrorLogs |
 | config-server | ConfigServerDown · ConfigServerHighLatency · ConfigServerUnauthorized |
 | resilience | CircuitBreakerOpen · CircuitBreakerMissing · InternalCallRejected |
 | trade-settlement | KafkaDeadLetter · KafkaConsumerLag · KafkaCollectionLag · TradeEventsUnpublished · TradeBuysPending · TradeCancelNeedsReview |
@@ -42,7 +45,7 @@ Prometheus · Grafana · AlertManager · Loki · Tempo, 자바 서비스는 Open
 
 ## 로그 · 트레이스
 
-- 로그 — promtail → Loki(7일), 브라우저 오류는 frontend-web nginx 가 `client_error` JSON 한 줄로
+- 로그 — Alloy(노드마다) → Loki(7일), 브라우저 오류는 frontend-web nginx 가 `client_error` JSON 한 줄로
 - 트레이스 — OpenTelemetry Agent → Tempo(1일), 운영 샘플링 0.25, `/actuator` 제외
 - 연결 — Grafana 에서 로그의 `trace_id` ↔ 트레이스
 

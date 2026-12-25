@@ -42,6 +42,54 @@ spec:
           - name: severity
             value: critical
         repeatInterval: 1h
+  # 원인 알림이 울리는 동안 그 여파인 알림은 보내지 않음
+  inhibitRules:
+    # 노드가 내려가 다시 뜰 자리가 없는 파드
+    - sourceMatch:
+        - name: alertname
+          value: KubeNodeNotReady
+      targetMatch:
+        - name: alertname
+          matchType: "=~"
+          value: KubePodNotReady|KubeStatefulSetReplicasMismatch|KubeDeploymentRolloutStuck|KubeContainerWaiting
+    # 브로커가 없어 밀리는 이벤트
+    - sourceMatch:
+        - name: alertname
+          value: KafkaBrokerDown
+      targetMatch:
+        - name: alertname
+          matchType: "=~"
+          value: KafkaConsumerLag|KafkaCollectionLag|TradeEventsUnpublished|TradeBuysPending
+    # 받치는 서비스가 없어 늘어나는 오류
+    - sourceMatch:
+        - name: alertname
+          matchType: "=~"
+          value: ServiceDown|RedisDown|KafkaBrokerDown
+      targetMatch:
+        - name: alertname
+          matchType: "=~"
+          value: ServiceErrorLogs|CircuitBreakerOpen
+    # 빠른 소진이 울리면 느린 소진은 같은 내용
+    - sourceMatch:
+        - name: alertname
+          value: AvailabilityBurnFast
+      targetMatch:
+        - name: alertname
+          value: AvailabilityBurnSlow
+    - sourceMatch:
+        - name: alertname
+          value: LatencyBurnFast
+      targetMatch:
+        - name: alertname
+          value: LatencyBurnSlow
+    # 한 인스턴스의 힙 95% 와 그보다 낮은 단계
+    - sourceMatch:
+        - name: alertname
+          value: CriticalMemoryUsage
+      targetMatch:
+        - name: alertname
+          value: HighMemoryUsage
+      equal: [job, instance]
   receivers:
     - name: "null"
     {{- if .Values.monitoring.heartbeat.enabled }}

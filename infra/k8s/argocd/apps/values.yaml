@@ -31,11 +31,17 @@ monitoring:
       valueFiles:
         - infra/k8s/monitoring/prometheus-values.yaml
     loki:
-      repoURL: https://grafana.github.io/helm-charts
-      chart: loki-stack
-      version: 2.10.2
+      repoURL: https://grafana-community.github.io/helm-charts
+      chart: loki
+      version: 22.6.0
       valueFiles:
         - infra/k8s/monitoring/loki-values.yaml
+    alloy:
+      repoURL: https://grafana.github.io/helm-charts
+      chart: alloy
+      version: 1.17.0
+      valueFiles:
+        - infra/k8s/monitoring/alloy-values.yaml
     tempo:
       repoURL: https://grafana.github.io/helm-charts
       chart: tempo
