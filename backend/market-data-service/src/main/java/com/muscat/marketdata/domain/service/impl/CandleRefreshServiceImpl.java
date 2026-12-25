@@ -1,5 +1,7 @@
 package com.muscat.marketdata.domain.service.impl;
 
+import com.muscat.marketdata.common.enums.response.MarketDataResponse;
+import com.muscat.marketdata.common.exception.MarketDataException;
 import com.muscat.marketdata.domain.entity.AdminJobRun;
 import com.muscat.marketdata.domain.entity.Asset;
 import com.muscat.marketdata.domain.model.CandleRefreshResult;
@@ -9,6 +11,7 @@ import com.muscat.marketdata.domain.repository.AssetRepository;
 import com.muscat.marketdata.domain.service.CandleRefreshService;
 import com.muscat.marketdata.domain.service.support.CandleRefreshAllPublisher;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
@@ -26,6 +29,8 @@ import org.springframework.stereotype.Service;
 public class CandleRefreshServiceImpl implements CandleRefreshService {
 
   static final String REFRESH_ALL_JOB = "candle-refresh-all";
+  // 전체 재수집을 다시 받아 주는 간격(수집에 몇 시간 걸림)
+  private static final Duration REFRESH_ALL_INTERVAL = Duration.ofHours(6);
   private static final LocalDate FULL_FROM = LocalDate.of(1970, 1, 1);
   private static final ZoneId KST = ZoneId.of("Asia/Seoul");
   private static final ZoneId NEW_YORK = ZoneId.of("America/New_York");
@@ -70,10 +75,15 @@ public class CandleRefreshServiceImpl implements CandleRefreshService {
   // 활성 종목 전체를 1970-01-01 부터(실행 기록을 먼저 남기고 발행은 뒤에서, 1만 건 넘게 발행하면 게이트웨이 30초를 넘김)
   @Override
   public AdminJobRun refreshAll() {
-    List<Asset> assets = assetRepository.findByActiveTrue();
-    AdminJobRun run = adminJobRunRepository.save(new AdminJobRun(REFRESH_ALL_JOB, LocalDateTime.now(clock.withZone(KST)), assets.size()));
+    LocalDateTime now = LocalDateTime.now(clock.withZone(KST));
+    if (lastRefreshAll().filter(last -> last.getLastRunAt().plus(REFRESH_ALL_INTERVAL).isAfter(now)).isPresent()) {
+      throw new MarketDataException(MarketDataResponse.CANDLE_REFRESH_TOO_SOON);
+    }
 
-    refreshAllPublisher.publish(assets, FULL_FROM, LocalDate.now(clock.withZone(NEW_YORK)));
+    List<Asset> assets = assetRepository.findByActiveTrue();
+    AdminJobRun run = adminJobRunRepository.save(new AdminJobRun(REFRESH_ALL_JOB, now, assets.size()));
+
+    refreshAllPublisher.publish(REFRESH_ALL_JOB, assets, FULL_FROM, LocalDate.now(clock.withZone(NEW_YORK)));
     log.info("전체 캔들 재수집 요청: 대상 {}개, from={}", assets.size(), FULL_FROM);
     return run;
   }

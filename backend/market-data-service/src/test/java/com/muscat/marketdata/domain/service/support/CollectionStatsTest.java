@@ -1,6 +1,7 @@
 package com.muscat.marketdata.domain.service.support;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 
@@ -8,6 +9,7 @@ import ch.qos.logback.classic.Level;
 import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
+import com.muscat.marketdata.domain.repository.AssetRepository;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.util.List;
 import org.junit.jupiter.api.AfterEach;
@@ -25,6 +27,8 @@ class CollectionStatsTest {
 
   @Mock
   private TaskRuns taskRuns;
+  @Mock
+  private AssetRepository assetRepository;
   private CollectionStats stats;
   private SimpleMeterRegistry registry;
   private Logger logger;
@@ -33,7 +37,7 @@ class CollectionStatsTest {
   @BeforeEach
   void setUp() {
     registry = new SimpleMeterRegistry();
-    stats = new CollectionStats(registry, taskRuns);
+    stats = new CollectionStats(registry, taskRuns, assetRepository);
     logger = (Logger) LoggerFactory.getLogger(CollectionStats.class);
     appender = new ListAppender<>();
     appender.start();
@@ -117,6 +121,24 @@ class CollectionStatsTest {
     verify(taskRuns, never()).succeeded(TaskRuns.CANDLES);
     assertThat(appender.list.getLast().getLevel()).isEqualTo(Level.WARN);
     assertThat(messages().getLast()).isEqualTo("수집이 끝났지만 종목 2 가운데 실패 1 이라 완료로 보지 않음");
+  }
+
+  @Test
+  @DisplayName("활성 종목의 20% 에 못 미치는 묶음이 끝나면 캔들 작업의 성공으로 남기지 않는다")
+  void report_smallBatch_notSuccess() {
+    given(assetRepository.countByActiveTrue()).willReturn(10L);
+    stats.recordSymbol(1, 0);
+    stats.report();
+    stats.report();
+
+    verify(taskRuns, never()).succeeded(TaskRuns.CANDLES);
+
+    stats.recordSymbol(1, 0);
+    stats.recordSymbol(1, 0);
+    stats.report();
+    stats.report();
+
+    verify(taskRuns).succeeded(TaskRuns.CANDLES);
   }
 
   @Test

@@ -23,8 +23,8 @@ import org.springframework.stereotype.Component;
 @RequiredArgsConstructor
 public class MarketDataScheduler {
 
-  // 시총 작업 성공으로 보는 갱신 비율(SEC 다섯 분기로 약 0.45, Nasdaq 때 약 0.52)
-  static final double MIN_MARKET_CAP_COVERAGE = 0.3;
+  // 캔들 이벤트 발행을 멈추는 연속 실패 수(브로커가 없으면 한 번에 5초)
+  private static final int MAX_CONSECUTIVE_FAILURES = 3;
 
   private final AssetRepository assetRepository;
   private final FxRateRepository fxRateRepository;
@@ -67,12 +67,19 @@ public class MarketDataScheduler {
     LocalDate from = today.minusDays(candleLookbackDays);
 
     int published = 0;
+    int consecutiveFailures = 0;
     for (Asset asset : assets) {
       try {
         assetEventPort.publishAssetCreated(asset, true, from, today, true);
         published++;
+        consecutiveFailures = 0;
       } catch (Exception e) {
+        consecutiveFailures++;
         log.warn("[스케줄러] 캔들 이벤트 발행 실패: symbol={}", asset.getSymbol(), e);
+        if (consecutiveFailures >= MAX_CONSECUTIVE_FAILURES) {
+          log.error("[스케줄러] 캔들 이벤트 발행이 연달아 {}번 실패해 멈춤", MAX_CONSECUTIVE_FAILURES);
+          break;
+        }
       }
     }
 
@@ -95,9 +102,6 @@ public class MarketDataScheduler {
 
     List<Asset> assets = assetRepository.findByActiveTrueAndAssetTypeNot(Asset.INDEX_TYPE);
     int updated = marketCapUpdater.updateAll(assets);
-    if (updated > 0 && updated >= assets.size() * MIN_MARKET_CAP_COVERAGE) {
-      taskRuns.succeeded(TaskRuns.MARKET_CAP);
-    }
 
     log.info("=== [스케줄러] 시가총액 업데이트 완료: {}개 ===", updated);
   }

@@ -49,27 +49,31 @@ public final class EventPublishing {
     });
   }
 
-  // 트랜잭션 안이면 커밋 뒤에 보냄(커밋이 끝난 뒤라 전송 실패는 로그만)
-  public static <E extends BaseEvent> void sendAfterCommit(
+  // 트랜잭션 안이면 커밋 뒤에 보냄(전송 실패는 로그만, 트랜잭션 밖에서 바로 실패하면 false)
+  public static <E extends BaseEvent> boolean sendAfterCommit(
     KafkaTemplate<String, E> template, String topic, String key, E event) {
-    Runnable sending = () -> {
-      try {
-        send(template, topic, key, event);
-      } catch (Exception e) {
-        log.error("{} 발행 실패: topic={}, key={}, eventId={}, error={}", event.getEventType(), topic, key,
-          event.getEventId(), e.getMessage(), e);
+    if (!TransactionSynchronizationManager.isSynchronizationActive()) {
+      return trySend(template, topic, key, event);
+    }
+    TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+      @Override
+      public void afterCommit() {
+        trySend(template, topic, key, event);
       }
-    };
+    });
+    return true;
+  }
 
-    if (TransactionSynchronizationManager.isSynchronizationActive()) {
-      TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
-        @Override
-        public void afterCommit() {
-          sending.run();
-        }
-      });
-    } else {
-      sending.run();
+  // 바로 실패하면(브로커를 못 찾음 등) 로그를 남기고 false
+  private static <E extends BaseEvent> boolean trySend(
+    KafkaTemplate<String, E> template, String topic, String key, E event) {
+    try {
+      send(template, topic, key, event);
+      return true;
+    } catch (Exception e) {
+      log.error("{} 발행 실패: topic={}, key={}, eventId={}, error={}", event.getEventType(), topic, key,
+        event.getEventId(), e.getMessage(), e);
+      return false;
     }
   }
 

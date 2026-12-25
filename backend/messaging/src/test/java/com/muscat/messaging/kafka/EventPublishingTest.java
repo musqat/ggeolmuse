@@ -94,7 +94,7 @@ class EventPublishingTest {
   void sendAfterCommit_NoTransaction_SendsNow() {
     given(template.send(anyString(), anyString(), any())).willReturn(sent());
 
-    EventPublishing.sendAfterCommit(template, TOPIC, "7", event);
+    assertThat(EventPublishing.sendAfterCommit(template, TOPIC, "7", event)).isTrue();
 
     verify(template).send(TOPIC, "7", event);
   }
@@ -135,6 +135,14 @@ class EventPublishingTest {
 
     assertThatCode(() -> TransactionSynchronizationManager.getSynchronizations()
       .forEach(TransactionSynchronization::afterCommit)).doesNotThrowAnyException();
+  }
+
+  @Test
+  @DisplayName("트랜잭션 밖에서 전송이 바로 실패하면 예외 대신 false 를 돌려준다")
+  void sendAfterCommit_NoTransactionSendThrows_ReturnsFalse() {
+    given(template.send(anyString(), anyString(), any())).willThrow(new IllegalStateException("metadata timeout"));
+
+    assertThat(EventPublishing.sendAfterCommit(template, TOPIC, "7", event)).isFalse();
   }
 
   @Test

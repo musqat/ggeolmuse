@@ -164,6 +164,15 @@ class MarketDataMigrationIT {
   }
 
   @Test
+  @DisplayName("마이그레이션 뒤 봉의 배당 금액 인덱스는 없다")
+  void candleDividendIndexDropped() {
+    Integer count = jdbcTemplate.queryForObject(
+      "SELECT count(*) FROM pg_indexes WHERE indexname = 'idx_candle_dividend_lookup'", Integer.class);
+
+    assertThat(count).isZero();
+  }
+
+  @Test
   @DisplayName("마이그레이션 뒤 조회에 안 쓰는 종목 · 환율 · 배당 인덱스 여덟은 없고, 쓰는 넷은 남는다")
   void unusedIndexesDropped() {
     List<String> names = jdbcTemplate.queryForList(

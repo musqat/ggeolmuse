@@ -4,6 +4,7 @@ import static com.muscat.marketdata.infra.kafka.KafkaSends.failed;
 import static com.muscat.marketdata.infra.kafka.KafkaSends.sent;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
@@ -12,6 +13,8 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 
+import com.muscat.marketdata.common.enums.response.MarketDataResponse;
+import com.muscat.marketdata.common.exception.MarketDataException;
 import com.muscat.marketdata.domain.entity.Asset;
 import com.muscat.messaging.event.AssetCreatedEvent;
 import io.opentelemetry.api.trace.Span;
@@ -132,6 +135,16 @@ class AssetEventProducerTest {
     } finally {
       TransactionSynchronizationManager.clearSynchronization();
     }
+  }
+
+  @Test
+  @DisplayName("트랜잭션 밖에서 전송이 바로 실패하면 발행 실패 예외를 낸다")
+  void sendThrowsOutsideTransaction_Throws() {
+    given(template.send(anyString(), anyString(), any())).willThrow(new IllegalStateException("metadata timeout"));
+
+    assertThatThrownBy(() -> producer.publishAssetCreated(asset, true, null, null, false))
+      .isInstanceOf(MarketDataException.class)
+      .hasMessage(MarketDataResponse.EVENT_PUBLISH_FAILED.getMessage());
   }
 
   @Test

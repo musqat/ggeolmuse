@@ -50,7 +50,7 @@ public class KafkaProducerConfig {
 
   @Bean
   public ProducerFactory<String, TradeRejectedEvent> tradeRejectedEventProducerFactory() {
-    return KafkaFactories.producerFactory(fastFailProps(), meterRegistry);
+    return KafkaFactories.producerFactory(KafkaFactories.producerProps(kafkaConnection), meterRegistry);
   }
 
   @Bean
@@ -60,7 +60,7 @@ public class KafkaProducerConfig {
 
   @Bean
   public ProducerFactory<String, TradeSettledEvent> tradeSettledEventProducerFactory() {
-    return KafkaFactories.producerFactory(fastFailProps(), meterRegistry);
+    return KafkaFactories.producerFactory(KafkaFactories.producerProps(kafkaConnection), meterRegistry);
   }
 
   @Bean
@@ -70,7 +70,7 @@ public class KafkaProducerConfig {
 
   @Bean
   public ProducerFactory<String, UserDeletedEvent> userDeletedEventProducerFactory() {
-    return KafkaFactories.producerFactory(fastFailProps(), meterRegistry);
+    return KafkaFactories.producerFactory(KafkaFactories.producerProps(kafkaConnection), meterRegistry);
   }
 
   @Bean
@@ -78,17 +78,10 @@ public class KafkaProducerConfig {
     return new KafkaTemplate<>(userDeletedEventProducerFactory());
   }
 
-  // 큰 본문(메일 · 계좌 삭제)은 압축, 브로커를 못 찾으면 5초 안에 실패
+  // 큰 본문(메일 · 계좌 삭제)은 압축
   private Map<String, Object> gzipProps() {
-    Map<String, Object> props = fastFailProps();
-    props.put(ProducerConfig.COMPRESSION_TYPE_CONFIG, "gzip");
-    return props;
-  }
-
-  // 브로커를 못 찾으면 5초 안에 실패 (기본 60초)
-  private Map<String, Object> fastFailProps() {
     Map<String, Object> props = KafkaFactories.producerProps(kafkaConnection);
-    props.put(ProducerConfig.MAX_BLOCK_MS_CONFIG, 5000);
+    props.put(ProducerConfig.COMPRESSION_TYPE_CONFIG, "gzip");
     return props;
   }
 }

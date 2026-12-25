@@ -14,11 +14,13 @@ import com.muscat.marketdata.datasource.common.MarketDataProvider.MarketCapSourc
 import com.muscat.marketdata.datasource.common.MarketDataProvider.MarketCaps;
 import com.muscat.marketdata.domain.entity.Asset;
 import com.muscat.marketdata.domain.repository.AssetRepository;
+import com.muscat.marketdata.domain.service.support.TaskRuns;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.stream.IntStream;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -28,7 +30,8 @@ class MarketCapUpdaterTest {
   private final MarketCapSource marketCapSource = mock(MarketCapSource.class);
   private final AssetRepository assetRepository = mock(AssetRepository.class);
   private final SimpleMeterRegistry registry = new SimpleMeterRegistry();
-  private final MarketCapUpdater updater = new MarketCapUpdater(marketCapSource, assetRepository, registry);
+  private final TaskRuns taskRuns = mock(TaskRuns.class);
+  private final MarketCapUpdater updater = new MarketCapUpdater(marketCapSource, assetRepository, taskRuns, registry);
 
   private static Asset asset(String symbol) {
     return Asset.builder().symbol(symbol).name(symbol).build();
@@ -113,6 +116,33 @@ class MarketCapUpdaterTest {
     verify(assetRepository).clearMarketCap("DGP");
     verify(assetRepository, never()).clearMarketCap("VXX");
     verify(assetRepository).updateMarketCap(anyString(), anyLong());
+  }
+
+  @Test
+  @DisplayName("전체 갱신은 넘긴 종목의 30% 이상을 바꿔야 시가총액 작업의 성공으로 남긴다")
+  void successNeedsCoverage() {
+    List<Asset> assets = IntStream.range(0, 10).mapToObj(i -> asset("S" + i)).toList();
+    given(marketCapSource.fetchMarketCaps(assets))
+      .willReturn(MarketCaps.of(Map.of("S0", 1L, "S1", 1L)), MarketCaps.of(Map.of("S0", 1L, "S1", 1L, "S2", 1L)));
+    given(assetRepository.updateMarketCap(anyString(), anyLong())).willReturn(1);
+
+    updater.updateAll(assets);
+    verify(taskRuns, never()).succeeded(anyString());
+
+    updater.updateAll(assets);
+    verify(taskRuns).succeeded(TaskRuns.MARKET_CAP);
+  }
+
+  @Test
+  @DisplayName("한 종목 갱신은 저장된 값의 10배 넘게 오른 값도 저장하고 전체 작업의 성공은 남기지 않는다")
+  void updateOneSavesJump() {
+    Asset baba = asset("BABA", 100L);
+    given(assetRepository.findById("BABA")).willReturn(Optional.of(baba));
+    given(marketCapSource.fetchMarketCaps(List.of(baba))).willReturn(MarketCaps.of(Map.of("BABA", 1_001L)));
+
+    assertThat(updater.updateOne("baba")).isTrue();
+    verify(assetRepository).updateMarketCap("BABA", 1_001L);
+    verify(taskRuns, never()).succeeded(anyString());
   }
 
   @Test

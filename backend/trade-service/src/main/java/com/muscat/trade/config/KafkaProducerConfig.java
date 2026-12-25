@@ -31,7 +31,6 @@ public class KafkaProducerConfig {
    */
   private Map<String, Object> getCommonProducerConfig() {
     Map<String, Object> configProps = KafkaFactories.producerProps(kafkaConnection);
-    configProps.put(ProducerConfig.MAX_BLOCK_MS_CONFIG, 5000); // 브로커를 못 찾으면 5초 안에 실패 (기본 60초)
     configProps.put(ProducerConfig.COMPRESSION_TYPE_CONFIG, "gzip");
     configProps.put(ProducerConfig.LINGER_MS_CONFIG, 10);
     configProps.put(ProducerConfig.BATCH_SIZE_CONFIG, 16384);

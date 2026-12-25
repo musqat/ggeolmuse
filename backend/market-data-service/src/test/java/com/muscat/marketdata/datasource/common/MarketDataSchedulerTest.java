@@ -8,6 +8,7 @@ import static org.mockito.BDDMockito.given;
 import static org.mockito.BDDMockito.willThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 
 import com.muscat.marketdata.datasource.common.MarketDataProvider.CandleSource;
@@ -88,6 +89,19 @@ class MarketDataSchedulerTest {
   }
 
   @Test
+  @DisplayName("발행이 세 번 연달아 실패하면 캔들 갱신을 멈춘다")
+  void stopsWhenPublishKeepsFailing() {
+    collected(100, 95);
+    given(assetRepository.findByActiveTrue())
+      .willReturn(IntStream.range(0, 10).mapToObj(i -> Asset.builder().symbol("S" + i).build()).toList());
+    willThrow(new IllegalStateException("broker down")).given(producer).publishAssetCreated(any(), anyBoolean(), any(), any(), anyBoolean());
+
+    scheduler.updateCandles();
+
+    verify(producer, times(3)).publishAssetCreated(any(), anyBoolean(), any(), any(), anyBoolean());
+  }
+
+  @Test
   @DisplayName("지수 표기를 모르는 공급원이면 캔들 갱신에서 지수를 뺀다")
   void candlesSkipIndexWhenSourceCannot() {
     collected(100, 95);
@@ -111,7 +125,7 @@ class MarketDataSchedulerTest {
     scheduler.updateMarketCaps();
     scheduler.updateMarketCaps();
 
-    verify(marketCapService, org.mockito.Mockito.times(2)).updateAll(List.of());
+    verify(marketCapService, times(2)).updateAll(List.of());
   }
 
   @Test
@@ -125,20 +139,6 @@ class MarketDataSchedulerTest {
 
     verify(marketCapService).updateAll(stocks);
     verify(assetRepository, never()).findByActiveTrue();
-  }
-
-  @Test
-  @DisplayName("넘긴 종목의 30% 이상을 갱신해야 시총 작업의 마지막 성공 시각을 남긴다")
-  void marketCapSuccessNeedsCoverage() {
-    collected(100, 95);
-    List<Asset> stocks = IntStream.range(0, 10).mapToObj(i -> Asset.builder().symbol("S" + i).build()).toList();
-    given(assetRepository.findByActiveTrueAndAssetTypeNot(Asset.INDEX_TYPE)).willReturn(stocks);
-    given(marketCapService.updateAll(any())).willReturn(2, 3);
-
-    scheduler.updateMarketCaps();
-    assertThat(lastSuccess(TaskRuns.MARKET_CAP)).isZero();
-    scheduler.updateMarketCaps();
-    assertThat(lastSuccess(TaskRuns.MARKET_CAP)).isPositive();
   }
 
   @Test

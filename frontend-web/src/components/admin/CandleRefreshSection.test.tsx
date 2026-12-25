@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { act, render, screen } from '@testing-library/react'
+import { AxiosError, type AxiosResponse } from 'axios'
 import userEvent from '@testing-library/user-event'
 import { marketAdminApi } from '@services/adminApi'
 import { notify } from '@/components/common/notify'
@@ -145,5 +146,17 @@ describe('CandleRefreshSection', () => {
 
     expect(await screen.findByText(/^14,795개 발행을 시작했습니다/)).toBeInTheDocument()
     expect(screen.getByText('마지막 전체 다시 받기 2026-10-24 02:00 · 14,795개 발행')).toBeInTheDocument()
+  })
+
+  it('전체 다시 받기를 서버가 거절하면 그 까닭을 보인다', async () => {
+    const user = userEvent.setup()
+    vi.mocked(marketAdminApi.refreshAllCandles).mockRejectedValue(new AxiosError('fail', 'ERR', undefined, undefined, {
+      status: 409, data: { detail: '전체 다시 받기를 한 지 얼마 되지 않았습니다' }, statusText: '', headers: {}, config: {},
+    } as AxiosResponse))
+    render(<CandleRefreshSection />)
+
+    await user.click(screen.getByRole('button', { name: '전체 다시 받기' }))
+
+    expect(await screen.findByText('전체 다시 받기를 한 지 얼마 되지 않았습니다')).toBeInTheDocument()
   })
 })

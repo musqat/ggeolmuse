@@ -17,6 +17,7 @@ public enum MarketDataResponse implements ErrorCode {
   ASSET_ALREADY_EXISTS("이미 등록된 종목입니다", HttpStatus.CONFLICT),
   INVALID_FX_COLLECT_MODE("모드는 missing 또는 all 입니다", HttpStatus.BAD_REQUEST),
   ADMIN_JOB_BUSY("이미 다른 전체 갱신이 진행 중입니다. 끝난 뒤 다시 시도해 주세요", HttpStatus.CONFLICT),
+  CANDLE_REFRESH_TOO_SOON("전체 다시 받기를 한 지 얼마 되지 않았습니다. 수집이 끝난 뒤 다시 시도해 주세요", HttpStatus.CONFLICT),
   FX_COLLECT_IN_PROGRESS("이미 환율 수집이 진행 중입니다. 끝난 뒤 다시 시도해 주세요", HttpStatus.CONFLICT),
 
   // 리소스 없음

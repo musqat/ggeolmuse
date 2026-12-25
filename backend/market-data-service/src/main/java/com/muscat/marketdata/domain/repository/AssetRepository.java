@@ -13,5 +13,7 @@ public interface AssetRepository extends JpaRepository<Asset, String>, AssetRepo
 
   List<Asset> findByActiveTrueAndAssetTypeNot(String assetType);
 
+  long countByActiveTrue();
+
   long countByAssetTypeNot(String assetType);
 }

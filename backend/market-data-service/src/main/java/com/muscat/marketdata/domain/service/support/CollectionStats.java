@@ -1,5 +1,6 @@
 package com.muscat.marketdata.domain.service.support;
 
+import com.muscat.marketdata.domain.repository.AssetRepository;
 import io.micrometer.core.instrument.Counter;
 import io.micrometer.core.instrument.MeterRegistry;
 import java.time.Duration;
@@ -14,6 +15,8 @@ import org.springframework.stereotype.Component;
 public class CollectionStats {
 
   private static final long REPORT_INTERVAL_MILLIS = 60_000;
+  // 전 종목 수집으로 보는 활성 종목 대비 비율(두 파드가 나눠 받은 몫이 치우쳐도 넘는 값)
+  private static final double MIN_ACTIVE_RATIO = 0.2;
 
   private final AtomicLong symbolsOk = new AtomicLong();
   private final AtomicLong symbolsEmpty = new AtomicLong();
@@ -31,6 +34,7 @@ public class CollectionStats {
   private final AtomicLong startedAt = new AtomicLong();
 
   private final TaskRuns taskRuns;
+  private final AssetRepository assetRepository;
 
   private final Counter okCounter;
   private final Counter emptyCounter;
@@ -43,8 +47,9 @@ public class CollectionStats {
   private final Counter httpErrorCounter;
   private final Counter unreachableCounter;
 
-  public CollectionStats(MeterRegistry registry, TaskRuns taskRuns) {
+  public CollectionStats(MeterRegistry registry, TaskRuns taskRuns, AssetRepository assetRepository) {
     this.taskRuns = taskRuns;
+    this.assetRepository = assetRepository;
     okCounter = registry.counter("marketdata.collection.symbols", "result", "ok");
     emptyCounter = registry.counter("marketdata.collection.symbols", "result", "empty");
     failedCounter = registry.counter("marketdata.collection.symbols", "result", "failed");
@@ -126,10 +131,10 @@ public class CollectionStats {
 
     log.info("{}", summary("완료", symbols));
     long failed = symbolsFailed.get();
-    // 종목 절반 이상이 실패한 수집은 캔들 작업의 성공으로 남기지 않음
+    // 종목 절반 이상이 실패했거나 몇 종목만 받은 수집은 캔들 작업의 성공으로 남기지 않음
     if (failed * 2 >= symbols) {
       log.warn("수집이 끝났지만 종목 {} 가운데 실패 {} 이라 완료로 보지 않음", symbols, failed);
-    } else {
+    } else if (symbols >= assetRepository.countByActiveTrue() * MIN_ACTIVE_RATIO) {
       taskRuns.succeeded(TaskRuns.CANDLES);
     }
     reset();
