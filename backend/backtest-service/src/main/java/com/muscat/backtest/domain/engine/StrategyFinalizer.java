@@ -103,7 +103,7 @@ public final class StrategyFinalizer {
     }
 
     if (options.sellAtEnd()) {
-      sellAtEnd(transactions, priceMap, valuationDate, currentPrice, currentFxRate.rate(), costs);
+      sellAtEnd(transactions, priceMap, currentPrice, options, dailyFx, currentFxRate.rate());
     }
 
     // 배당 재투자 · 기간 끝 매도 후 총 보유 주식수
@@ -149,14 +149,14 @@ public final class StrategyFinalizer {
     }
   }
 
-  // 남은 주식 전량의 기간 끝 매도를 거래에 더함(환율은 평가일 환율, 실현 손익은 보유분 원가 대비, 남은 주식이 없으면 그대로)
+  // 남은 주식 전량의 기간 끝 매도를 거래에 더함(실현 손익은 보유분 원가 대비, 남은 주식이 없으면 그대로)
   private static void sellAtEnd(List<StrategyTransaction> transactions, Map<LocalDate, OHLCPriceDto> priceMap,
-                                LocalDate valuationDate, StockPriceDto currentPrice, BigDecimal fxRate, TradeCosts costs) {
+                                StockPriceDto currentPrice, RunOptions options, FxRates dailyFx, BigDecimal valuationFx) {
     BigDecimal shares = transactions.stream()
       .map(StrategyTransaction::getShares)
       .reduce(BigDecimal.ZERO, BigDecimal::add);
     StrategyTransaction sale = PeriodEndSale.of(shares, StrategyCalculator.holdingCost(transactions), priceMap,
-      valuationDate, currentPrice.currentPrice(), costs, fxRate);
+      currentPrice.currentPrice(), options, dailyFx, valuationFx);
     if (sale != null) {
       transactions.add(sale);
     }

@@ -3,6 +3,7 @@ package com.muscat.backtest.domain.engine;
 import com.muscat.backtest.common.constants.BacktestConstants;
 import com.muscat.backtest.common.enums.response.BacktestResponse;
 import com.muscat.backtest.common.exception.BacktestException;
+import com.muscat.backtest.common.util.FxRates;
 import com.muscat.backtest.common.util.PriceLookup;
 import com.muscat.backtest.domain.calculation.BacktestCalculations;
 import com.muscat.backtest.domain.calculation.RoundPurchase;
@@ -32,9 +33,9 @@ public final class SimulationCalculator {
 
   private SimulationCalculator() {}
 
-  // 일별 환율 fx 와 배당락일 종가 closeOn(휴장일이면 직전 거래일)으로 낸 손익
+  // 일별 환율 fx · 받은 날짜별 환율 dailyFx 와 배당락일 종가 closeOn(휴장일이면 직전 거래일)으로 낸 손익
   public static SimulationCalculationResult calculate(SimulationContext context, Function<LocalDate, BigDecimal> fx,
-                                                      Function<LocalDate, BigDecimal> closeOn) {
+                                                      FxRates dailyFx, Function<LocalDate, BigDecimal> closeOn) {
     SimulationRequest request = context.request();
     RunOptions options = context.options();
     TradeCosts costs = options.costs();
@@ -83,10 +84,10 @@ public final class SimulationCalculator {
       BacktestCalculations.afterDividendTax(totalDividends, options.dividendTaxRate(), false), currentFxRate)
       : BigDecimal.ZERO;
 
-    // 기간 끝에 팔면 주식 0 · 판 돈은 남은 현금으로(환율은 평가일 환율)
+    // 기간 끝에 팔면 주식 0 · 판 돈은 남은 현금으로
     StrategyTransaction endSale = options.sellAtEnd()
       ? PeriodEndSale.of(shares, StrategyCalculator.holdingCost(trail.taxTransactions()), context.priceMap(),
-      context.valuationDate(), currentPriceUsd, costs, currentFxRate)
+      currentPriceUsd, options, dailyFx, currentFxRate)
       : null;
     BigDecimal heldShares = shares;
     if (endSale != null) {

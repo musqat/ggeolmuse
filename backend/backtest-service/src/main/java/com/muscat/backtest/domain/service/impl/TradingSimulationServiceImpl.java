@@ -3,7 +3,9 @@ package com.muscat.backtest.domain.service.impl;
 import com.muscat.backtest.common.enums.type.BacktestType;
 import com.muscat.backtest.common.logging.BacktestLogger;
 import com.muscat.backtest.common.util.FxPath;
+import com.muscat.backtest.common.util.FxRates;
 import com.muscat.backtest.common.util.PriceLookup;
+import com.muscat.backtest.common.util.Settlement;
 import com.muscat.backtest.domain.calculation.BacktestCalculations;
 import com.muscat.backtest.domain.calculation.CapitalGainsTaxCalculator;
 import com.muscat.backtest.domain.dto.market.DividendDto;
@@ -34,6 +36,7 @@ import com.muscat.commonlib.util.Decimals;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
@@ -41,6 +44,7 @@ import java.util.Map;
 import java.util.function.Function;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Service;
 
 
@@ -86,9 +90,10 @@ public class TradingSimulationServiceImpl implements TradingSimulationService {
     // 매수일 ~ 평가일 일봉과 일봉 날짜마다 환율
     List<OHLCPriceDto> candles = candlesBetween(context.priceMap(), context.purchaseData().date(),
       context.valuationDate());
-    Map<String, BigDecimal> fxRates = bulkFxRates(candles);
+    Map<String, BigDecimal> fxRates = bulkFxRates(candles, context.options());
     Function<LocalDate, BigDecimal> fx = fxPath(context, fxRates);
-    SimulationCalculationResult calculation = SimulationCalculator.calculate(context, fx, closeOn(context));
+    SimulationCalculationResult calculation = SimulationCalculator.calculate(context, fx,
+      FxRates.ofBulk(fxRates), closeOn(context));
     return buildSimulationResponse(context, calculation, candles, fxRates, fx);
   }
 
@@ -240,14 +245,18 @@ public class TradingSimulationServiceImpl implements TradingSimulationService {
       .toList();
   }
 
-  // 일봉 날짜마다 환율(조회가 실패하면 null)
-  private Map<String, BigDecimal> bulkFxRates(List<OHLCPriceDto> candles) {
+  // 일봉 날짜 · 기간 끝 매도의 결제일마다 환율(조회가 실패하면 null)
+  private @Nullable Map<String, BigDecimal> bulkFxRates(List<OHLCPriceDto> candles, RunOptions options) {
     if (candles.isEmpty()) {
       return Map.of();
     }
+    List<String> dates = new ArrayList<>(candles.stream().map(candle -> candle.date().toString()).toList());
+    LocalDate settled = Settlement.date(candles.getLast().date());
+    if (options.sellAtEnd() && !settled.isAfter(options.valuationDate())) {
+      dates.add(settled.toString());
+    }
     try {
-      return marketDataPort.getBulkFxRates(
-        candles.stream().map(candle -> candle.date().toString()).toList());
+      return marketDataPort.getBulkFxRates(dates);
     } catch (Exception e) {
       log.warn("기간 환율 조회 실패: {}", e.getMessage());
       return null;

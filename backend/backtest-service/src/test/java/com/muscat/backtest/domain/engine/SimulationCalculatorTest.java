@@ -3,6 +3,7 @@ package com.muscat.backtest.domain.engine;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.muscat.backtest.common.enums.type.PeriodEnd;
+import com.muscat.backtest.common.util.FxRates;
 import com.muscat.backtest.domain.dto.market.DividendHistoryDto;
 import com.muscat.backtest.domain.dto.market.FxRateDto;
 import com.muscat.backtest.domain.dto.request.SimulationRequest;
@@ -43,7 +44,7 @@ class SimulationCalculatorTest {
   @DisplayName("투자 금액이면 산 날 환율로 바꾼 달러에서 수수료를 빼고 사고 평가일 주가 · 환율로 총자산 · 수익을 냄")
   void amountPurchase() {
     SimulationCalculationResult result = SimulationCalculator.calculate(
-      context(SimulationRequest.builder().investmentAmount(new BigDecimal("1300000"))), FX, NO_CLOSE);
+      context(SimulationRequest.builder().investmentAmount(new BigDecimal("1300000"))), FX, FxRates.EMPTY, NO_CLOSE);
 
     assertThat(result.investmentKrw()).isEqualByComparingTo("1300000");
     assertThat(result.shares()).isEqualByComparingTo("9.99");
@@ -64,7 +65,7 @@ class SimulationCalculatorTest {
   @DisplayName("주식 수면 원금은 주식 수 × 종가 + 수수료를 산 날 환율로 바꾼 값이고 남은 현금은 0")
   void sharesPurchase() {
     SimulationCalculationResult result = SimulationCalculator.calculate(
-      context(SimulationRequest.builder().sharesPerPurchase(3)), FX, NO_CLOSE);
+      context(SimulationRequest.builder().sharesPerPurchase(3)), FX, FxRates.EMPTY, NO_CLOSE);
 
     assertThat(result.investmentKrw()).isEqualByComparingTo("390390");
     assertThat(result.shares()).isEqualByComparingTo("3");
@@ -78,7 +79,7 @@ class SimulationCalculatorTest {
   @DisplayName("슬리피지가 있으면 비싸진 체결가로 사고 기간 끝에는 싸진 체결가로 팔며 매수가 · 주가 차이는 체결가 기준")
   void slippage() {
     SimulationCalculationResult result = SimulationCalculator.calculate(context(SimulationRequest.builder()
-      .sharesPerPurchase(3).slippageRate(new BigDecimal("0.01")).periodEnd(PeriodEnd.SELL_AT_END)), FX, NO_CLOSE);
+      .sharesPerPurchase(3).slippageRate(new BigDecimal("0.01")).periodEnd(PeriodEnd.SELL_AT_END)), FX, FxRates.EMPTY, NO_CLOSE);
 
     // 101 × 3주 + 수수료 0.30달러, 마지막 일봉 100 의 매도 체결가 99 × 3주 - 0.30달러
     assertThat(result.purchasePriceUsd()).isEqualByComparingTo("101");

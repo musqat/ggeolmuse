@@ -149,15 +149,29 @@ public final class TradeLedger {
     return sell(holding, planned, date, marketPrice, holding.shares, trigger, reason);
   }
 
+  // 기간 끝 환율로 보유 전량을 판 거래
+  public StrategyTransaction sellAtEnd(Holding holding, LocalDate date, BigDecimal marketPrice, PeriodEndSale.Fx fx,
+                                       @Nullable TradeReason reason) {
+    StrategyTransaction.Order order = new StrategyTransaction.Order(holding.symbol, reason, date, date, marketPrice,
+      fx.rate(), null, TransactionTrigger.PERIOD_END_SALE);
+    return sell(holding, order, holding.shares, fx.settlementRate());
+  }
+
   // 받은 날짜 · 시장가의 매도 체결가로 정한 주식을 팔아 매도 수수료를 뺀 판 돈을 현금에 넣고 판 몫 원가 대비 실현 손익을 남긴 거래
   public StrategyTransaction sell(Holding holding, LocalDate planned, LocalDate date, BigDecimal marketPrice,
                                   BigDecimal shares, String trigger, @Nullable TradeReason reason) {
+    return sell(holding, order(holding, planned, date, marketPrice, saleDefaultFxDate(date), trigger, reason), shares,
+      settlementFxOn(date));
+  }
+
+  // 시장가를 적은 주문의 매도 체결가로 정한 주식을 판 거래
+  private StrategyTransaction sell(Holding holding, StrategyTransaction.Order market, BigDecimal shares,
+                                   @Nullable BigDecimal settlementFx) {
     BigDecimal soldCost = BacktestCalculations.soldCost(holding.cost, shares, holding.shares);
-    TradeCosts.Sale sold = costs.sell(shares, marketPrice);
+    TradeCosts.Sale sold = costs.sell(shares, market.price());
     BigDecimal proceeds = sold.proceeds();
-    StrategyTransaction sale = StrategyTransaction.sell(order(holding, planned, date, sold.price(),
-      saleDefaultFxDate(date), trigger, reason), shares, sold.fee(), proceeds, proceeds.subtract(soldCost))
-      .withSettlementFxRate(settlementFxOn(date));
+    StrategyTransaction sale = StrategyTransaction.sell(market.withPrice(sold.price()), shares, sold.fee(), proceeds,
+      proceeds.subtract(soldCost)).withSettlementFxRate(settlementFx);
     transactions.add(sale);
     cash = cash.add(proceeds);
     holding.shares = holding.shares.subtract(shares);

@@ -55,6 +55,7 @@ final class PortfolioRun {
   private final List<Line> lines;
   private final List<Line> targets;
   private final FxRates fxRates;
+  private final FxRateDto currentFx;
   private final LocalDate valuationDate;
   private final CapitalGainsTaxPayer taxPayer;
   private final PortfolioRebalance rebalance;
@@ -69,13 +70,14 @@ final class PortfolioRun {
   private int rebalancedPeriod = Integer.MIN_VALUE;
 
   PortfolioRun(PortfolioRequest request, RunOptions options, List<Line> lines, FxRates fxRates,
-               Set<LocalDate> harvestDates) {
+               FxRateDto currentFx, Set<LocalDate> harvestDates) {
     this.request = request;
     this.options = options;
     this.costs = options.costs();
     this.lines = lines;
     this.targets = lines.stream().filter(line -> line.signal == null).toList();
     this.fxRates = fxRates;
+    this.currentFx = currentFx;
     this.valuationDate = options.valuationDate();
     this.taxPayer = new CapitalGainsTaxPayer(options.capitalGainsTax());
     this.rebalance = PortfolioRebalance.orNone(request.getRebalance());
@@ -313,7 +315,8 @@ final class PortfolioRun {
   // 줄의 마지막 거래일 종가에 남은 주식 전량을 팔고 판 돈을 현금에 넣음(남은 주식이 없으면 그대로)
   private void sellAtEnd(Line line, LocalDate date) {
     if (line.holding.held()) {
-      sellAll(line, date, date, line.close(), TradeReason.PERIOD_END_SALE, TransactionTrigger.PERIOD_END_SALE);
+      sold(line, ledger.sellAtEnd(line.holding, date, line.close(),
+        PeriodEndSale.Fx.on(date, options, fxRates, currentFx.rate()), TradeReason.PERIOD_END_SALE));
     }
   }
 
@@ -368,9 +371,13 @@ final class PortfolioRun {
   // 줄의 주식 전량을 받은 가격에 팔고(계획일은 신호 난 날) 신호 줄이면 판 돈을 줄 몫으로 셈
   private void sellAll(Line line, LocalDate planned, LocalDate date, BigDecimal price, TradeReason reason,
                        String trigger) {
-    BigDecimal proceeds = ledger.sellAll(line.holding, planned, date, price, trigger, reason).getProceeds();
+    sold(line, ledger.sellAll(line.holding, planned, date, price, trigger, reason));
+  }
+
+  // 모의 계좌에 남긴 매도의 판 돈을 신호 줄 몫에 더함
+  private static void sold(Line line, StrategyTransaction sale) {
     if (line.signal != null) {
-      line.share = Objects.requireNonNull(line.share).add(proceeds);
+      line.share = Objects.requireNonNull(line.share).add(sale.getProceeds());
     }
   }
 
@@ -426,7 +433,7 @@ final class PortfolioRun {
   }
 
   // 평가일 환율로 줄마다 평가 · 현금 · 총 자산을 내고 날마다 가치(당일 환율)와 시간가중 지표를 냄
-  Result finish(LocalDate startDate, FxRateDto currentFx) {
+  Result finish(LocalDate startDate) {
     BigDecimal rate = currentFx.rate();
     List<Position> positions = lines.stream()
       .map(line -> new Position(line.symbol, line.type, line.executionTiming(), line.plannedKrw, line.holding.shares(),

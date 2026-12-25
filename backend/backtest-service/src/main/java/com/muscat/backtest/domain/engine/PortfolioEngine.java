@@ -81,11 +81,11 @@ public class PortfolioEngine {
     Set<LocalDate> harvestDates = options.yearEndHarvest()
       ? YearEndHarvest.dates(dates, request.getStartDate(), valuationDate)
       : Set.of();
-    PortfolioRun run = new PortfolioRun(request, options, lines, fxRates, harvestDates);
+    PortfolioRun run = new PortfolioRun(request, options, lines, fxRates, currentFx, harvestDates);
     dates.forEach(run::day);
     // 마지막 일봉 뒤 평가일까지 배당락일이 온 배당은 현금으로
     run.receiveDividends(valuationDate, false, Map.of(), Set.of());
-    Result result = run.finish(dates.first(), currentFx);
+    Result result = run.finish(dates.first());
     log.info("포트폴리오 실행 완료: 거래 {}건, 넣은 돈 {}원, 총 자산 {}원", result.transactions().size(),
       result.totalInvestedKrw(), result.totalAssetKrw());
     return result;

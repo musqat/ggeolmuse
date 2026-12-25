@@ -1355,10 +1355,10 @@ class TradingSimulationServiceImplTest {
         .purchaseDate(purchaseDate).saleDate(saleDate).investmentAmount(new BigDecimal("1300000"))
         .reinvestDividends(true).periodEnd(PeriodEnd.SELL_AT_END).capitalGainsTax(true).build(), false);
 
-      // 10주 + 배당 10달러로 0.1주, 10.1주 × 150달러 × 1300원 - (130만원 + 10달러 × 1350원)
+      // 10주 + 배당 10달러로 0.1주, 10.1주 × 150달러 × 판 날 1350원 - (130만원 + 10달러 × 1350원)
       assertThat(response.getRemainingCash()).isEqualByComparingTo("1515.00");
       assertThat(response.getCapitalGainsTax().years()).singleElement()
-        .satisfies(year -> assertThat(year.realizedGainKrw()).isEqualByComparingTo("656000"));
+        .satisfies(year -> assertThat(year.realizedGainKrw()).isEqualByComparingTo("731750"));
     }
 
     @Test

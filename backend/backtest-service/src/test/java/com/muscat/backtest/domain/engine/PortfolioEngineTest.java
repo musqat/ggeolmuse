@@ -1073,7 +1073,7 @@ class PortfolioEngineTest {
     }
 
     @Test
-    @DisplayName("리밸런싱 매도 · 기간 끝 매도 날이 기본 환율 날이면 양도세를 켰을 때만 그 매도를 기본 환율 날로 남긴다")
+    @DisplayName("리밸런싱 매도 날이 기본 환율 날이면 양도세를 켰을 때만 그 매도를 기본 환율 날로 남기고, 기간 끝 매도는 평가일 환율로 바꿔 남기지 않는다")
     void saleDefaultFxOnlyWithTax() {
       LocalDate april3 = LocalDate.of(2024, 4, 3);
       prices("AAA", candle("AAA", START, "10"), candle("AAA", APR1, "20"), candle("AAA", APR2, "20"));
@@ -1095,9 +1095,10 @@ class PortfolioEngineTest {
       assertThat(off.defaultFxDates()).containsExactly(APR1);
       assertThat(on.transactions()).extracting(tx -> tuple(tx.getReason(), tx.getDefaultFxDate())).containsExactly(
         tuple(TradeReason.BUY, null), tuple(TradeReason.BUY, null), tuple(TradeReason.REBALANCE_SELL, APR1),
-        tuple(TradeReason.REBALANCE_BUY, APR1), tuple(TradeReason.PERIOD_END_SALE, APR2),
-        tuple(TradeReason.PERIOD_END_SALE, APR2));
-      assertThat(on.defaultFxDates()).containsExactly(APR1, APR2);
+        tuple(TradeReason.REBALANCE_BUY, APR1), tuple(TradeReason.PERIOD_END_SALE, null),
+        tuple(TradeReason.PERIOD_END_SALE, null));
+      assertThat(on.transactions().getLast().getFxRate()).isEqualByComparingTo("1500");
+      assertThat(on.defaultFxDates()).containsExactly(APR1);
     }
 
     @Test

@@ -4,6 +4,7 @@ import static com.muscat.backtest.Candles.candle;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 
+import com.muscat.backtest.common.enums.type.PeriodEnd;
 import com.muscat.backtest.domain.calculation.PortfolioCalculator;
 import com.muscat.backtest.domain.dto.market.DividendDto;
 import com.muscat.backtest.domain.dto.market.FxRateDto;
@@ -12,6 +13,7 @@ import com.muscat.backtest.domain.dto.request.DcaStrategyRequest;
 import com.muscat.backtest.domain.dto.request.PortfolioAsset;
 import com.muscat.backtest.domain.dto.request.PortfolioRequest;
 import com.muscat.backtest.domain.dto.request.SimulationRequest;
+import com.muscat.backtest.domain.dto.response.CapitalGainsTax;
 import com.muscat.backtest.domain.dto.response.PortfolioResponse;
 import com.muscat.backtest.domain.dto.response.SimulationResponse;
 import com.muscat.backtest.domain.dto.response.StrategyResponse;
@@ -24,6 +26,7 @@ import com.muscat.backtest.domain.strategy.DCAStrategy;
 import com.muscat.commonlib.dto.OHLCPriceDto;
 import com.muscat.commonlib.dto.StockPriceDto;
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.Clock;
 import java.time.DayOfWeek;
 import java.time.LocalDate;
@@ -48,6 +51,19 @@ class SameTradeAcrossPathsTest {
   private static final BigDecimal AMOUNT = new BigDecimal("13000000");
   private static final Clock CLOCK = Clock.fixed(LocalDate.of(2025, 1, 6).atStartOfDay().toInstant(ZoneOffset.UTC),
     ZoneOffset.UTC);
+
+  // 총 자산 · 연도별 실현 이익 합 · 양도세(원 단위)
+  private record Outcome(BigDecimal totalAssetKrw, BigDecimal gainKrw, BigDecimal taxKrw) {
+    static Outcome of(BigDecimal totalAssetKrw, @Nullable CapitalGainsTax tax) {
+      BigDecimal gain = tax == null ? BigDecimal.ZERO : tax.years().stream().map(CapitalGainsTax.Year::realizedGainKrw)
+        .reduce(BigDecimal.ZERO, BigDecimal::add);
+      return new Outcome(won(totalAssetKrw), won(gain), won(tax == null ? BigDecimal.ZERO : tax.totalTaxKrw()));
+    }
+
+    private static BigDecimal won(BigDecimal krw) {
+      return krw.setScale(0, RoundingMode.HALF_UP);
+    }
+  }
 
   // 전날 110달러 · 산 날 100달러에서 평일마다 0.5달러씩 오르고 환율은 산 날 1300원에서 날마다 1원씩 오르는 시세
   private static final class RisingMarket implements MarketDataPort {
@@ -109,32 +125,50 @@ class SameTradeAcrossPathsTest {
     }
   }
 
-  // 경로 이름마다 총 자산(원)
-  private static Map<String, BigDecimal> totalAssets(List<DividendDto> dividends) {
+  // 경로 이름마다 결과
+  private static Map<String, Outcome> outcomes(List<DividendDto> dividends, PeriodEnd periodEnd,
+                                               @Nullable String purchaseFx, @Nullable String currentFx) {
     MarketDataPort market = new RisingMarket(dividends);
     ResponseMapper mapper = new ResponseMapper();
     BigDecimal feeRate = new BigDecimal("0.001");
     SimulationResponse simple = new TradingSimulationServiceImpl(market, mapper, mock(BacktestHistoryRecorder.class), CLOCK)
       .runSimulation(SimulationRequest.builder().symbol(SYMBOL).purchaseDate(BUY).saleDate(VALUATION)
-        .investmentAmount(AMOUNT).tradingFeeRate(feeRate).dividendTaxRate(BigDecimal.ZERO).build(), false);
+        .investmentAmount(AMOUNT).tradingFeeRate(feeRate).dividendTaxRate(BigDecimal.ZERO).capitalGainsTax(true)
+        .periodEnd(periodEnd)
+        .purchaseFxRate(number(purchaseFx)).currentFxRate(number(currentFx)).build(), false);
     StrategyResponse dca = new DCAStrategy(market, mapper, CLOCK).execute(DcaStrategyRequest.builder().symbol(SYMBOL)
       .startDate(BUY).endDate(VALUATION).amountPerPurchase(AMOUNT).totalInvestmentLimit(AMOUNT)
-      .tradingFeeRate(feeRate).dividendTaxRate(BigDecimal.ZERO).build());
+      .tradingFeeRate(feeRate).dividendTaxRate(BigDecimal.ZERO).capitalGainsTax(true)
+      .periodEnd(periodEnd)
+      .purchaseFxRate(number(purchaseFx)).currentFxRate(number(currentFx)).build());
     StrategyResponse conditional = new ConditionalPurchaseStrategy(market, mapper, CLOCK).execute(
       ConditionalStrategyRequest.builder().symbol(SYMBOL).startDate(BUY.minusDays(1)).endDate(VALUATION).amountPerPurchase(AMOUNT)
         .maxPurchases(1).dropPercentage(new BigDecimal("0.05"))
-        .tradingFeeRate(feeRate).dividendTaxRate(BigDecimal.ZERO).build());
+        .tradingFeeRate(feeRate).dividendTaxRate(BigDecimal.ZERO).capitalGainsTax(true)
+        .periodEnd(periodEnd)
+        .purchaseFxRate(number(purchaseFx)).currentFxRate(number(currentFx)).build());
     PortfolioRequest portfolioRequest = PortfolioRequest.builder().startDate(BUY).endDate(VALUATION)
       .assets(List.of(new PortfolioAsset(SYMBOL, AMOUNT, null, null, null, null, null)))
-      .tradingFeeRate(feeRate).dividendTaxRate(BigDecimal.ZERO).build();
+      .tradingFeeRate(feeRate).dividendTaxRate(BigDecimal.ZERO).capitalGainsTax(true)
+      .periodEnd(periodEnd)
+      .purchaseFxRate(number(purchaseFx)).currentFxRate(number(currentFx)).build();
     PortfolioResponse portfolio = PortfolioCalculator.of(portfolioRequest,
       new PortfolioEngine(market, CLOCK).run(portfolioRequest));
-    Map<String, BigDecimal> totals = new TreeMap<>();
-    totals.put("단순", simple.getTotalAssetKrw());
-    totals.put("적립식", dca.getTotalAssetKrw());
-    totals.put("조건부", conditional.getTotalAssetKrw());
-    totals.put("포트폴리오", portfolio.totalAssetKrw());
-    return totals;
+    Map<String, Outcome> outcomes = new TreeMap<>();
+    outcomes.put("단순", Outcome.of(simple.getTotalAssetKrw(), simple.getCapitalGainsTax()));
+    outcomes.put("적립식", Outcome.of(dca.getTotalAssetKrw(), dca.getCapitalGainsTax()));
+    outcomes.put("조건부", Outcome.of(conditional.getTotalAssetKrw(), conditional.getCapitalGainsTax()));
+    outcomes.put("포트폴리오", Outcome.of(portfolio.totalAssetKrw(), portfolio.capitalGainsTax()));
+    return outcomes;
+  }
+
+  private static @Nullable BigDecimal number(@Nullable String value) {
+    return value == null ? null : new BigDecimal(value);
+  }
+
+  private static void assertAll(Map<String, Outcome> outcomes, String totalAssetKrw, String gainKrw, String taxKrw) {
+    assertThat(outcomes).hasSize(4).values().as(outcomes.toString()).containsOnly(
+      new Outcome(new BigDecimal(totalAssetKrw), new BigDecimal(gainKrw), new BigDecimal(taxKrw)));
   }
 
   // 1주당 1달러 · 배당락일 2024-02-09 와 2024-05-10, 지급일은 토요일 2024-02-17 과 2024-05-16
@@ -150,10 +184,20 @@ class SameTradeAcrossPathsTest {
   @Test
   @DisplayName("끝까지 보유하면 현금 배당까지 더한 총 자산이 같음")
   void held() {
-    Map<String, BigDecimal> totals = totalAssets(paidTwice());
+    assertAll(outcomes(paidTwice(), PeriodEnd.HOLD, null, null), "23343383", "0", "0");
+  }
 
-    assertThat(totals).hasSize(4);
-    assertThat(totals.values()).as(totals.toString())
-      .allSatisfy(total -> assertThat(total).isEqualByComparingTo("23343383"));
+  @Test
+  @DisplayName("기간 끝에 팔면 실현 이익을 판 날의 결제일 환율로 셈")
+  void soldAtEnd() {
+    assertAll(outcomes(List.of(), PeriodEnd.SELL_AT_END, null, null), "23027632", "9980476", "1645704");
+  }
+
+  @Test
+  @DisplayName("수동 환율이 있으면 기간 끝 매도의 실현 이익을 평가일 환율로 셈")
+  void soldAtEndWithManualFx() {
+    assertAll(outcomes(List.of(), PeriodEnd.SELL_AT_END, "1300", "1400"), "22005928", "9005928", "1431304");
+    assertAll(outcomes(List.of(), PeriodEnd.SELL_AT_END, "1300", null), "23027632", "10027632", "1656079");
+    assertAll(outcomes(List.of(), PeriodEnd.SELL_AT_END, null, "1400"), "22005928", "9005928", "1431304");
   }
 }
