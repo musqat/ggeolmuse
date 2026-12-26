@@ -2,8 +2,8 @@ import { apiClient } from './client';
 
 // 보유 종목 정보
 export type HoldingResponse = {
-  holdingId: string;
-  accountId: string;
+  id: number;
+  accountId: number;
   symbol: string;
   totalQuantity: number;              // 총 보유 수량
   avgPurchasePrice: number;           // 평균 매수 단가

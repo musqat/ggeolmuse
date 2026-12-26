@@ -16,7 +16,7 @@ let resendVerificationEmail: ReturnType<typeof vi.fn>
 
 function renderModal(onLogin = vi.fn().mockResolvedValue(undefined)) {
   const onClose = vi.fn()
-  render(<LoginModal isOpen onClose={onClose} onSwitchToSignup={vi.fn()} onLogin={onLogin} />)
+  render(<LoginModal onClose={onClose} onSwitchToSignup={vi.fn()} onLogin={onLogin} />)
   return { onClose, onLogin }
 }
 

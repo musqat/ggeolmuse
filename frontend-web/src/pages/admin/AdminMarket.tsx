@@ -84,7 +84,7 @@ export default function AdminMarket() {
           </div>
           {market.searchActive && (
             <p className="mt-2 text-sm text-tx-2">
-              "{market.searchKeyword}" 검색 결과 {market.searchResults.length}개
+              "{market.searched}" 검색 결과 {market.searchResults.length}개
               {market.searchResults.length === 0 && ' — 보유 종목에 없습니다. 신규 종목 추가를 이용하세요.'}
             </p>
           )}

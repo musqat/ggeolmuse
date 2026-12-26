@@ -14,7 +14,7 @@ function renderModal(onSignup = vi.fn().mockResolvedValue(undefined)) {
   const onClose = vi.fn()
   const onSignupSuccess = vi.fn()
   render(
-    <SignupModal isOpen onClose={onClose} onSwitchToLogin={vi.fn()} onSignup={onSignup} onSignupSuccess={onSignupSuccess} />
+    <SignupModal onClose={onClose} onSwitchToLogin={vi.fn()} onSignup={onSignup} onSignupSuccess={onSignupSuccess} />
   )
   return { onClose, onSignup, onSignupSuccess }
 }

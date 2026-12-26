@@ -6,6 +6,7 @@ import type { OHLCData } from '../types/ohlc';
 import { getTodayString, parseLocalDate, subtractDays } from '../utils/dateUtils';
 import { formatPercent, formatUsd, NO_VALUE } from '../utils/format';
 import { LoadError } from '../components/common/LoadError';
+import { closeOf } from '../components/charts/backtest/shared/prices';
 import { staleTimes } from '@services/queryKeys';
 
 const Home: React.FC = () => {
@@ -58,7 +59,7 @@ const Home: React.FC = () => {
   const sparkPath = useMemo(() => {
     if (!ohlcRaw || ohlcRaw.length < 2) return null;
     const recent = ohlcRaw.slice(-25);
-    const closes = recent.map(d => d.adjustedClose || d.closePrice);
+    const closes = recent.map(closeOf);
     const min = Math.min(...closes);
     const max = Math.max(...closes);
     const range = max - min || 1;
@@ -78,8 +79,8 @@ const Home: React.FC = () => {
     if (!ohlcRaw || ohlcRaw.length < 2) return null;
     const last = ohlcRaw[ohlcRaw.length - 1];
     const prev = ohlcRaw[ohlcRaw.length - 2];
-    const lastClose = last.adjustedClose || last.closePrice;
-    const prevClose = prev.adjustedClose || prev.closePrice;
+    const lastClose = closeOf(last);
+    const prevClose = closeOf(prev);
     if (!prevClose) return null;
     return ((lastClose - prevClose) / prevClose) * 100;
   }, [ohlcRaw]);

@@ -35,6 +35,7 @@ const BacktestHistory: React.FC = () => {
         </Link>
       </div>
       <BacktestHistoryPanel
+        key={user?.email ?? "local"}
         historyData={historyData}
         historyLoading={historyLoading}
         isAuthenticated={isAuthenticated}

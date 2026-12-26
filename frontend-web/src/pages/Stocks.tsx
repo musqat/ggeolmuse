@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { Link, useNavigate } from 'react-router-dom';
 import { stockApi, type StockSort } from '../services/api';
 import { formatMarketCap, formatPercent, formatUsd } from '../utils/format';
@@ -36,10 +36,11 @@ const Stocks: React.FC = () => {
 
   const PAGE_SIZE = 50;
 
-  // 종목 목록(페이지 · 필터)
+  // 종목 목록(페이지 · 필터 · 정렬이 바뀌면 받는 동안 앞 목록을 그대로 보임)
   const {
     data: stocksResponse,
     isLoading: loading,
+    isPlaceholderData: refreshing,
     error: queryError
   } = useQuery({
     queryKey: ['stocks', 'list', currentPage, assetFilter, sort],
@@ -53,6 +54,7 @@ const Stocks: React.FC = () => {
       return response.data;
     },
     staleTime: staleTimes.recent,
+    placeholderData: keepPreviousData,
   });
 
   // 응답 데이터 파싱
@@ -190,7 +192,7 @@ const Stocks: React.FC = () => {
         </div>
 
         <div className="overflow-x-auto">
-          <table className={ROW_CARD_TABLE}>
+          <table aria-busy={refreshing} className={`${ROW_CARD_TABLE} transition-opacity ${refreshing ? 'opacity-50' : ''}`}>
             <thead className={ROW_CARD_HEAD}>
               <tr className="border-b border-line">
                 <th className="text-left py-3 px-4 text-sm font-semibold text-tx-1">이름</th>

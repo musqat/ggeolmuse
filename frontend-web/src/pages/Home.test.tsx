@@ -62,6 +62,18 @@ describe('Home', () => {
     expect(screen.getByText('▼ 0.50%')).toBeInTheDocument()
   })
 
+  it('배당락일에도 시총 1위 등락은 수정 종가가 아니라 종가로 센다', async () => {
+    vi.mocked(stockApi.getOHLCData).mockResolvedValue({
+      data: [
+        { date: '2026-10-08', closePrice: 100, adjustedClose: 98 },
+        { date: '2026-10-09', closePrice: 99, adjustedClose: 99 },
+      ],
+    } as never)
+    renderHome()
+
+    expect(await screen.findByText('▼ 1.00%')).toBeInTheDocument()
+  })
+
   it('오른 등락은 수익 색, 내린 등락은 손실 색이다', async () => {
     renderHome()
 

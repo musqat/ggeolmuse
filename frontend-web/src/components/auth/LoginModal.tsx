@@ -15,13 +15,12 @@ import {
 } from './AuthModalParts';
 
 interface LoginModalProps {
-  isOpen: boolean;
   onClose: () => void;
   onSwitchToSignup: () => void;
   onLogin: (email: string, password: string) =>Promise<void>;
 }
 
-const LoginModal: React.FC<LoginModalProps> = ({ isOpen, onClose, onSwitchToSignup, onLogin }) => {
+const LoginModal: React.FC<LoginModalProps> = ({ onClose, onSwitchToSignup, onLogin }) => {
   const { forgotPassword, resendVerificationEmail } = useAuth();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -90,7 +89,7 @@ const LoginModal: React.FC<LoginModalProps> = ({ isOpen, onClose, onSwitchToSign
   };
 
   return (
-    <Modal isOpen={isOpen} onClose={onClose} title={showForgotPassword ? '비밀번호 찾기' : '로그인'}>
+    <Modal isOpen onClose={onClose} title={showForgotPassword ? '비밀번호 찾기' : '로그인'}>
       {showForgotPassword ? (
         // 비밀번호 찾기 모드
         forgotPasswordSuccess ? (

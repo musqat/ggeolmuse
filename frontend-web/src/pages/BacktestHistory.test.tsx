@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter } from 'react-router-dom'
 import BacktestHistory from './BacktestHistory'
@@ -22,14 +23,22 @@ vi.mock('../utils/localBacktestHistory', () => ({
 
 function renderPage() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-  render(
+  const page = () => (
     <QueryClientProvider client={client}>
       <MemoryRouter>
         <BacktestHistory />
       </MemoryRouter>
     </QueryClientProvider>
   )
+  const { rerender } = render(page())
+  return () => rerender(page())
 }
+
+const record = (backtestId: string) => ({
+  backtestId, userId: 'local' as const, backtestType: 'STRATEGY_SIMULATION' as const, fxRateMode: 'auto' as const,
+  requestParams: JSON.stringify({ symbol: 'AAPL', startDate: '2023-01-01', endDate: '2026-10-23' }),
+  createdAt: '2026-10-23T09:00:00',
+})
 
 beforeEach(() => {
   vi.clearAllMocks()
@@ -56,5 +65,21 @@ describe('지난 백테스트 기록 페이지', () => {
     expect(getLocalBacktestHistory).toHaveBeenCalled()
     expect(backtestApi.getHistory).not.toHaveBeenCalled()
     expect(screen.getByText(/이 기기에 저장됩니다/)).toBeInTheDocument()
+  })
+
+  it('로그아웃하면 고른 기록과 비교를 비운다', async () => {
+    const user = userEvent.setup()
+    vi.mocked(backtestApi.getHistory).mockResolvedValue({ data: { content: [record('1'), record('2')], totalPages: 1 } } as never)
+    vi.mocked(getLocalBacktestHistory).mockReturnValue([record('3')])
+    const rerender = renderPage()
+    for (const box of await screen.findAllByRole('checkbox')) await user.click(box)
+    expect(screen.getByText('두 기록 비교')).toBeInTheDocument()
+
+    auth.isAuthenticated = false
+    auth.user = null
+    rerender()
+
+    expect(screen.queryByText('두 기록 비교')).not.toBeInTheDocument()
+    expect(screen.getByRole('checkbox')).toBeEnabled()
   })
 })

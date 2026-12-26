@@ -44,7 +44,7 @@ export const HoldingsTable: React.FC<{ holdings: HoldingResponse[] }> = ({ holdi
         <tbody className={`${ROW_CARD_BODY} bg-surface p-3 sm:p-0 sm:divide-y sm:divide-line`}>
           {holdings.length > 0 ? (
             holdings.map((holding) => (
-              <tr key={holding.holdingId} className={`${ROW_CARD_ROW} hover:bg-surface/50`}>
+              <tr key={holding.id} className={`${ROW_CARD_ROW} hover:bg-surface/50`}>
                 <td className={TITLE}>
                   <div className="text-sm font-medium text-tx-1">{holding.symbol}</div>
                   {holding.splitRatio != null && (

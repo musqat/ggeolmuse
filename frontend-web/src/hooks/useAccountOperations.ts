@@ -56,10 +56,10 @@ export const useAccountOperations = (
     networkMode: 'always',
     mutationFn: ({ call }: AccountChange) => call(),
     onSuccess: async (_data, { successMessage }) => {
-      // 계좌별 잔액 · 주문 가능 수량 · 통계(환전 기록) 캐시(계좌 목록은 onSuccess 가 다시 불러옴)
+      // 계좌별 잔액 · 주문 가능 수량과 거래 내역 · 통계(환전 기록) 캐시(계좌 목록은 onSuccess 가 다시 불러옴)
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ['account', 'balance'] }),
-        queryClient.invalidateQueries({ queryKey: ['trade', 'capacity'] }),
+        queryClient.invalidateQueries({ queryKey: ['trade'] }),
         queryClient.invalidateQueries({ queryKey: ['portfolio'] }),
       ]);
 

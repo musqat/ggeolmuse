@@ -55,9 +55,9 @@ describe('AdminMarket', () => {
     expect(screen.getByRole('list', { name: '전체 목록' })).toHaveTextContent('AAPLMSFT')
   })
 
-  it('검색 중이면 검색 결과와 그 수를 보이고, 없으면 추가 안내를 보인다', () => {
+  it('검색 중이면 칸에 새로 쓴 글자가 아니라 검색한 말의 결과와 그 수를 보이고, 없으면 추가 안내를 보인다', () => {
     vi.mocked(useAdminMarket).mockReturnValue(
-      market({ searchActive: true, searchKeyword: 'zzz', searchResults: [] })
+      market({ searchActive: true, searched: 'zzz', searchKeyword: 'app', searchResults: [] })
     )
     render(<AdminMarket />)
 
