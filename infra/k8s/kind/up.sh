@@ -18,6 +18,17 @@ if ! kind get clusters | grep -qx "$cluster"; then
 fi
 kubectl config use-context "kind-$cluster"
 
+# 이미지 하나 받기(실패하면 20초씩 더 쉬고 다시, 최대 5번)
+pull_image() {
+  local n
+  for n in 1 2 3 4 5; do
+    docker pull -q --platform "$platform" "$1" >/dev/null && return 0
+    [ "$n" = 5 ] && return 1
+    echo "이미지 받기 실패 ${n}번째: $1, $((n * 20))초 뒤 다시" >&2
+    sleep "$((n * 20))"
+  done
+}
+
 v="$root/infra/k8s/charts/ggeolmuse"
 # KIND_PRELOAD=1 이면 차트 이미지를 호스트 docker(로그인한 계정)로 받아 노드에 넣음(노드가 익명으로 받는 횟수 제한 회피, CI)
 # digest 로 고정한 이미지는 넣으면 containerd 이름이 어긋나 컨테이너가 안 떠서 노드가 pull secret 으로 직접 받음
@@ -26,7 +37,7 @@ if [ "${KIND_PRELOAD:-}" = 1 ]; then
     | sed -nE 's/^[[:space:]]+(- )?image:[[:space:]]*"?([^"[:space:]]+)"?.*/\2/p' | grep -v '@' | sort -u)
   platform="linux/$(docker version -f '{{.Server.Arch}}')"
   for image in "${images[@]}"; do
-    docker pull -q --platform "$platform" "$image" >/dev/null
+    pull_image "$image"
   done
   # 한 플랫폼만 묶음(여러 플랫폼 목록을 그대로 넘기면 containerd 저장소의 docker 에서 빠진 층으로 실패)
   archive="$(mktemp)"

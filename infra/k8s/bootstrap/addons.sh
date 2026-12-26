@@ -33,8 +33,13 @@ helm repo update
 
 echo "Calico ${CALICO_VERSION}"
 calico="https://raw.githubusercontent.com/projectcalico/calico/${CALICO_VERSION}/manifests"
-kubectl apply --server-side --force-conflicts -f "$calico/operator-crds.yaml"
-kubectl apply --server-side --force-conflicts -f "$calico/tigera-operator.yaml"
+# 파일로 받은 뒤 적용(429 · 5xx 면 다시, 최대 5번)
+manifests="$(mktemp -d)"
+trap 'rm -rf "$manifests"' EXIT
+for name in operator-crds tigera-operator; do
+  curl -fsSL --retry 5 -o "$manifests/$name.yaml" "$calico/$name.yaml"
+  kubectl apply --server-side --force-conflicts -f "$manifests/$name.yaml"
+done
 # 오퍼레이터는 컨트롤 플레인에만(모든 테인트를 견뎌 꺼지는 워커에도 다시 배치됨)
 kubectl -n tigera-operator patch deployment tigera-operator --type=strategic \
   -p '{"spec":{"template":{"spec":{"nodeSelector":{"node-role.kubernetes.io/control-plane":""}}}}}'
