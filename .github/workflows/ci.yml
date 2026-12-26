@@ -822,12 +822,13 @@ jobs:
         working-directory: tools
         shell: bash
         run: go run ./cmd/release-plan -checked "$RUNNER_TEMP/pr-body.md" | tee -a "$GITHUB_OUTPUT"
-      # 머지한 코드의 해시와 같은 표식을 같은 PR 커밋이 남겼고 그 실행의 ci-result · E2E 가 성공했는지(못 물으면 false)
+      # 머지한 코드의 해시와 같은 표식을 같은 PR 커밋이 남겼고 그 실행의 ci-result · E2E · 릴리스할 서비스의 빌드가 모두 성공했는지(못 물으면 false)
       - name: PR 에서 통과한 코드인지
         id: tested
         env:
           GH_TOKEN: ${{ github.token }}
           HEAD_SHA: ${{ steps.pr.outputs.head }}
+          JOBS: ${{ steps.check.outputs.jobs }}
         run: |
           tested=false
           tree=$(git rev-parse 'HEAD^{tree}')
@@ -835,9 +836,9 @@ jobs:
             run=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=tested-$tree&per_page=100" \
               --jq "[.artifacts[] | select(.workflow_run.head_sha == \"$HEAD_SHA\")][0].workflow_run.id // \"\"") || run=""
             if [ -n "$run" ]; then
-              passed=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run/jobs?per_page=100" \
-                --jq '[.jobs[] | select((.name == "ci-result" or .name == "E2E") and .conclusion == "success")] | length') || passed=0
-              if [ "$passed" = 2 ]; then tested=true; fi
+              missing=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run/jobs?per_page=100" \
+                --jq "[\"ci-result\", \"E2E\"] + $JOBS - [.jobs[] | select(.conclusion == \"success\") | .name] | length") || missing=""
+              if [ "$missing" = 0 ]; then tested=true; fi
             fi
           fi
           echo "tested=$tested" >> "$GITHUB_OUTPUT"

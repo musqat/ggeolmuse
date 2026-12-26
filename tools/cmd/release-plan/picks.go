@@ -190,3 +190,23 @@ func wantsRelease(body string) bool {
 	picks, _, err := parsePicks(body)
 	return err != nil || len(picks) > 0
 }
+
+// buildJobs 는 체크한 서비스를 빌드 · 테스트하는 CI 잡 이름(서비스 순서대로)
+func buildJobs(body string) []string {
+	picks, _, _ := parsePicks(body)
+	jobs := []string{}
+	for _, svc := range services {
+		if _, ok := picks[svc]; !ok {
+			continue
+		}
+		switch svc {
+		case "frontend-web":
+			jobs = append(jobs, "build-frontend")
+		case "chat-service":
+			jobs = append(jobs, "build-chat")
+		default:
+			jobs = append(jobs, "build-services ("+svc+")")
+		}
+	}
+	return jobs
+}

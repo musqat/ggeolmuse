@@ -212,6 +212,21 @@ func TestWantsRelease(t *testing.T) {
 	}
 }
 
+// 릴리스할 서비스마다 PR 에서 그 서비스를 테스트한 CI 잡 이름
+func TestBuildJobs(t *testing.T) {
+	for body, want := range map[string][]string{
+		"## 빌드할 서비스\n- [x] user-service 3.5.6\n- [x] chat-service\n- [x] frontend-web\n- [ ] trade-service\n": {"build-services (user-service)", "build-chat", "build-frontend"},
+		"## 요약\n - 고친다\n": {},
+	} {
+		if got := buildJobs(body); !slices.Equal(got, want) {
+			t.Errorf("%q: 잡 %v, 기대 %v", body, got, want)
+		}
+	}
+	if got := buildJobs("## 빌드할 서비스\n- [x] 전체 다시 빌드 3.1.0\n"); len(got) != len(services) {
+		t.Errorf("전체 다시 빌드의 잡 %v", got)
+	}
+}
+
 // 빌드할 서비스 칸의 "전체 다시 빌드 <버전>" 은 여덟 서비스 모두를 그 버전으로 강제 빌드
 func TestParsePicksAll(t *testing.T) {
 	picks, found, force, err := parsePicksForce("## 빌드할 서비스\n- [x] 전체 다시 빌드 3.1.0\n")

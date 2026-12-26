@@ -31,7 +31,7 @@ func main() {
 	body := flag.String("body", "", "머지한 PR 본문 파일")
 	tags := flag.String("tags", "", "서비스별 태그(JSON 객체)")
 	list := flag.String("picks", "", "수동 실행 때 배포할 서비스와 버전(쉼표로 구분)")
-	checked := flag.String("checked", "", "머지한 PR 본문 파일(체크한 서비스가 있으면 release=true 만 출력)")
+	checked := flag.String("checked", "", "머지한 PR 본문 파일(체크한 서비스가 있는지 release, 그 서비스를 테스트하는 CI 잡 jobs 만 출력)")
 	force := flag.Bool("force", false, "고른 서비스를 바뀌지 않아도 다시 빌드(-picks · -only 와만)")
 	flag.Parse()
 	if *force && (*checked != "" || *body != "" || *head == "") {
@@ -42,7 +42,11 @@ func main() {
 		if err != nil {
 			fail(fmt.Errorf("PR 본문 파일 못 읽음: %w", err))
 		}
-		fmt.Printf("release=%t\n", wantsRelease(string(raw)))
+		jobs, err := json.Marshal(buildJobs(string(raw)))
+		if err != nil {
+			fail(err)
+		}
+		fmt.Printf("release=%t\njobs=%s\n", wantsRelease(string(raw)), jobs)
 		return
 	}
 	// 비어 있는 -picks 도 수동 실행으로 처리(목록 검사에서 실패)
