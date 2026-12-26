@@ -65,6 +65,7 @@ public final class PortfolioCalculator {
         : null)
       .defaultFxDates(result.defaultFxDates())
       .dividendUnavailableSymbols(result.dividendUnavailableSymbols())
+      .earlierPrices(result.earlierPrices())
       .build();
   }
 

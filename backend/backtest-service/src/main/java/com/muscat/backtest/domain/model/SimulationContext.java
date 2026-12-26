@@ -15,6 +15,7 @@ public record SimulationContext(
   OHLCPriceDto purchaseData,
   FxRateDto purchaseFxRate,
   BigDecimal valuationPrice,    // 평가일 주가 (USD)
+  LocalDate priceDate,          // 평가일 주가의 날짜
   FxRateDto currentFxRate,
   DividendHistoryDto dividendHistory,
   Map<LocalDate, OHLCPriceDto> priceMap  // 매수일 5일 전 ~ 평가일 일봉

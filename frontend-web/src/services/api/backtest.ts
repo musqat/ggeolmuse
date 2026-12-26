@@ -131,6 +131,12 @@ export type PurchaseDayReturn = {
   returnPercentUsd: number | null;
 };
 
+// 종료일 전 종가로 계산한 종목과 그 종가의 날짜
+export interface EarlierPrice {
+  symbol: string;
+  date: string;
+}
+
 // 단순 시뮬레이션 응답(숫자 · 날짜 칸은 null 일 수 있음, 날짜는 YYYY-MM-DD)
 export type SimulationResponse = {
   symbol: string;
@@ -165,6 +171,7 @@ export type SimulationResponse = {
   dividendReinvestDates?: string[] | null;
   defaultFxDates?: string[];                // 환율 기록이 없어 기본 환율로 계산한 날
   dividendUnavailableSymbols?: string[];    // 배당 기록을 받지 못해 배당 없이 계산한 종목
+  earlierPrices?: EarlierPrice[];           // 종료일에 일봉이 없어 그 전 종가로 계산한 종목
   metricsKrw?: PerformanceMetrics | null;   // 원화 기준 지표
   metricsUsd?: PerformanceMetrics | null;   // 달러 기준 지표
   dailyValues?: DailyValue[];               // 매수일 ~ 평가일(마지막 날은 총자산)
@@ -430,6 +437,7 @@ export type StrategyResponse = {
   dividendYield?: number | null;
   defaultFxDates?: string[];                // 환율 기록이 없어 기본 환율로 계산한 날
   dividendUnavailableSymbols?: string[];    // 배당 기록을 받지 못해 배당 없이 계산한 종목
+  earlierPrices?: EarlierPrice[];           // 종료일에 일봉이 없어 그 전 종가로 계산한 종목
   metricsKrw?: PerformanceMetrics | null;   // 원화 기준 지표(입금을 뺀 시간가중)
   metricsUsd?: PerformanceMetrics | null;   // 달러 기준 지표
   dailyValues?: DailyValue[];               // 첫 매수일 ~ 평가일(이동평균 교차 · 밴드는 시작일부터, 마지막 날은 총자산)
@@ -568,6 +576,7 @@ export type PortfolioBacktestResponse = {
   capitalGainsTax?: CapitalGainsTax | null; // 포트폴리오 전체, 끄면 null
   defaultFxDates?: string[];
   dividendUnavailableSymbols?: string[];    // 배당 기록을 받지 못해 배당 없이 계산한 종목
+  earlierPrices?: EarlierPrice[];           // 종료일에 일봉이 없어 그 전 종가로 계산한 종목
 };
 
 // 비교 항목의 원래 응답(SimulationResponse 또는 StrategyResponse 라 두 쪽 칸 모두 선택)

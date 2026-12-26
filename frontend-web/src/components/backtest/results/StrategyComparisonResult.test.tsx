@@ -84,6 +84,15 @@ describe('StrategyComparisonResult', () => {
     expect(screen.getByRole('note')).toHaveTextContent(/^배당 기록을 받지 못해 배당 없이 계산한 종목: AAPL$/)
   })
 
+  it('종료일 전 종가로 계산한 종목을 모아 결과 맨 위에 한 번 알림', () => {
+    renderResult({
+      ...result,
+      items: result.items.map((item) => ({ ...item, additionalData: { ...item.additionalData, earlierPrices: [{ symbol: 'AAPL', date: '2024-06-28' }] } })),
+    })
+
+    expect(screen.getByRole('note')).toHaveTextContent(/그 전 종가로 계산한 종목: AAPL\(2024-06-28\)$/)
+  })
+
   it('배당 기록을 다 받았으면 알림 없음', () => {
     renderResult()
 

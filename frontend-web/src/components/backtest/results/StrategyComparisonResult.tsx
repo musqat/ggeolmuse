@@ -13,8 +13,9 @@ import { purchaseCount, sellCount } from './resultValues';
 import { simpleDeposits, strategyDeposits } from './assetSeries';
 import { CompareTable, type CompareColumn } from './compare/CompareTable';
 import { ReturnLinesChart } from './compare/ReturnLinesChart';
-import { bestKeys, byTotalReturn, dividendUnavailableOf, metricsOf, returnPoints, taxOf, type CompareRow } from './compare/compareRows';
+import { bestKeys, byTotalReturn, dividendUnavailableOf, earlierPricesOf, metricsOf, returnPoints, taxOf, type CompareRow } from './compare/compareRows';
 import { DividendUnavailableNotice } from './DividendUnavailableNotice';
+import { EarlierPriceNotice } from './EarlierPriceNotice';
 import { DrawdownCell } from './compare/DrawdownCell';
 import { AfterTaxCell, TaxDetail } from './compare/AfterTax';
 
@@ -164,6 +165,7 @@ export const StrategyComparisonResult: React.FC<StrategyComparisonResultProps> =
   return (
     <div className="space-y-6">
       <DividendUnavailableNotice symbols={dividendUnavailableOf(result.items)} />
+      <EarlierPriceNotice prices={earlierPricesOf(result.items)} />
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-sm text-tx-1">
           {symbol && <>{symbol} · </>}전략마다 원금 {formatKrw(result.investmentAmount)} · 전략 {rows.length}개

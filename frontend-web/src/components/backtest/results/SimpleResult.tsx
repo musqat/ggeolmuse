@@ -11,6 +11,7 @@ import { cashKrw } from '../shared/backtestDisplay';
 import { HolidayNotice } from './HolidayNotice';
 import { DefaultFxNotice } from './DefaultFxNotice';
 import { DividendUnavailableNotice } from './DividendUnavailableNotice';
+import { EarlierPriceNotice } from './EarlierPriceNotice';
 import type { MetricCurrency } from './CurrencyToggle';
 import { ResultFold } from './ResultFold';
 import { RiskDetail } from './RiskDetail';
@@ -72,6 +73,7 @@ export const SimpleResult: React.FC<SimpleResultProps> = ({ result, symbol, purc
       <HolidayNotice label="매수일" chosen={purchaseDate} traded={result.purchaseDate} />
       <DefaultFxNotice dates={result.defaultFxDates} />
       <DividendUnavailableNotice symbols={result.dividendUnavailableSymbols} />
+      <EarlierPriceNotice prices={result.earlierPrices} />
       <ResultOverview
         result={result}
         investedLabel="초기 투자금"

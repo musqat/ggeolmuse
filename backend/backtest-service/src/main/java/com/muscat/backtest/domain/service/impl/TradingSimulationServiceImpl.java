@@ -12,6 +12,7 @@ import com.muscat.backtest.domain.dto.market.DividendHistoryDto;
 import com.muscat.backtest.domain.dto.market.FxRateDto;
 import com.muscat.backtest.domain.dto.request.SimulationRequest;
 import com.muscat.backtest.domain.dto.response.CapitalGainsTax;
+import com.muscat.backtest.domain.dto.response.EarlierPrice;
 import com.muscat.backtest.domain.dto.response.PurchaseDayReturn;
 import com.muscat.backtest.domain.dto.response.SimulationResponse;
 import com.muscat.backtest.domain.engine.HoldingEvents;
@@ -33,6 +34,7 @@ import com.muscat.backtest.domain.service.support.HistoryResult;
 import com.muscat.backtest.domain.service.support.RunMarketData;
 import com.muscat.backtest.domain.validation.BacktestRequestValidator;
 import com.muscat.commonlib.dto.OHLCPriceDto;
+import com.muscat.commonlib.dto.StockPriceDto;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.LocalDate;
@@ -151,8 +153,8 @@ public class TradingSimulationServiceImpl implements TradingSimulationService {
       purchaseFxRate = BacktestDataLookups.getHistoricalFxRate(marketDataPort, tradeDate);
     }
 
-    BigDecimal valuationPrice = BacktestDataLookups.getPriceAt(marketDataPort, request.getSymbol(), priceMap,
-      valuationDate, today).currentPrice();
+    StockPriceDto valuationPrice = BacktestDataLookups.getPriceAt(marketDataPort, request.getSymbol(), priceMap,
+      valuationDate, today);
 
     FxRateDto currentFxRate = options.currentFxRate() != null
       ? new FxRateDto(valuationDate, options.currentFxRate())
@@ -164,8 +166,8 @@ public class TradingSimulationServiceImpl implements TradingSimulationService {
       request.getSymbol(), tradeDate.toString(), dividendsUntil.toString());
     DividendHistoryDto dividendHistory = DividendHistoryDto.of(request.getSymbol(), dividendList);
 
-    return new SimulationContext(request, options, purchaseData, purchaseFxRate, valuationPrice,
-      currentFxRate, dividendHistory, priceMap);
+    return new SimulationContext(request, options, purchaseData, purchaseFxRate,
+      valuationPrice.currentPrice(), valuationPrice.date(), currentFxRate, dividendHistory, priceMap);
   }
 
   // 최적 타이밍 · 일별 가치 · 지표를 더한 응답
@@ -183,6 +185,7 @@ public class TradingSimulationServiceImpl implements TradingSimulationService {
     response.setDividendUnavailableSymbols(context.dividendHistory().isUnavailable()
       ? List.of(context.request().getSymbol())
       : List.of());
+    response.setEarlierPrices(EarlierPrice.of(context.request().getSymbol(), context.priceDate(), context.options()));
 
     response.setCapitalGainsTax(context.options().capitalGainsTax() ? capitalGainsTax(calculation) : null);
     response.setTransactions(calculation.transactions());

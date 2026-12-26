@@ -7,6 +7,7 @@ import { AssetChart } from '../AssetChart';
 import { CurrencyToggle, type MetricCurrency } from '../CurrencyToggle';
 import { DefaultFxNotice } from '../DefaultFxNotice';
 import { DividendUnavailableNotice } from '../DividendUnavailableNotice';
+import { EarlierPriceNotice } from '../EarlierPriceNotice';
 import { strategyDeposits } from '../assetSeries';
 import { emptyCagrReason, percentOrDash, pickMetrics } from '../resultValues';
 import { ResultFold } from '../ResultFold';
@@ -33,6 +34,7 @@ export const PortfolioResult: React.FC<PortfolioResultProps> = ({ result }) => {
     <div className="space-y-6">
       <DefaultFxNotice dates={result.defaultFxDates} />
       <DividendUnavailableNotice symbols={result.dividendUnavailableSymbols} />
+      <EarlierPriceNotice prices={result.earlierPrices} />
       <div className="space-y-4">
         {hasMetrics && (
           <div className="flex items-center justify-end gap-2">

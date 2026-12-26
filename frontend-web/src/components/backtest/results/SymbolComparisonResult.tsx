@@ -14,8 +14,9 @@ import { RiskDetail } from './RiskDetail';
 import { simpleDeposits } from './assetSeries';
 import { CompareTable, type CompareColumn } from './compare/CompareTable';
 import { ReturnLinesChart } from './compare/ReturnLinesChart';
-import { bestKeys, byTotalReturn, dividendUnavailableOf, metricsOf, returnPoints, taxOf, type CompareRow } from './compare/compareRows';
+import { bestKeys, byTotalReturn, dividendUnavailableOf, earlierPricesOf, metricsOf, returnPoints, taxOf, type CompareRow } from './compare/compareRows';
 import { DividendUnavailableNotice } from './DividendUnavailableNotice';
+import { EarlierPriceNotice } from './EarlierPriceNotice';
 import { DrawdownCell } from './compare/DrawdownCell';
 import { AfterTaxCell, TaxDetail } from './compare/AfterTax';
 
@@ -147,6 +148,7 @@ export const SymbolComparisonResult: React.FC<SymbolComparisonResultProps> = ({
   return (
     <div className="space-y-6">
       <DividendUnavailableNotice symbols={dividendUnavailableOf(result.items)} />
+      <EarlierPriceNotice prices={earlierPricesOf(result.items)} />
       <HolidayNotice label="시작일" chosen={comparePurchaseDate} traded={firstDetail?.purchaseDate} />
 
       <div className="flex flex-wrap items-center justify-between gap-3">

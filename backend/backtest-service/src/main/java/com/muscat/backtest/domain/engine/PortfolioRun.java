@@ -15,6 +15,7 @@ import com.muscat.backtest.domain.calculation.TradeCosts;
 import com.muscat.backtest.domain.dto.market.FxRateDto;
 import com.muscat.backtest.domain.dto.request.PortfolioRequest;
 import com.muscat.backtest.domain.dto.response.DailyValue;
+import com.muscat.backtest.domain.dto.response.EarlierPrice;
 import com.muscat.backtest.domain.engine.PortfolioEngine.Dividend;
 import com.muscat.backtest.domain.engine.PortfolioEngine.Position;
 import com.muscat.backtest.domain.engine.PortfolioEngine.Result;
@@ -458,7 +459,9 @@ final class PortfolioRun {
     return new Result(startDate, valuationDate, List.copyOf(transactions), List.copyOf(dividends), positions,
       invested, ledger.cash(), cashKrw, stockValueKrw, totalAssetKrw, rate, performance(totalAssetKrw, rate),
       taxPayer.payments(), defaultFxDates,
-      lines.stream().filter(line -> line.dividendsUnavailable).map(line -> line.symbol).distinct().toList());
+      lines.stream().filter(line -> line.dividendsUnavailable).map(line -> line.symbol).distinct().toList(),
+      lines.stream().flatMap(line -> EarlierPrice.of(line.symbol, line.candles.lastKey(), options).stream()).distinct()
+        .toList());
   }
 
   // 산 날부터 일별 가치 · 지표(산 것이 없으면 일별 가치 없음 · 지표 null), 신호 줄만 있으면 첫 매수 전 거래일도 첫 매수일에 넣은 돈을 현금으로 두고 수익 0% 로 셈

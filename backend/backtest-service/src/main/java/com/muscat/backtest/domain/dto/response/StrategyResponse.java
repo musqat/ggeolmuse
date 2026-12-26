@@ -102,6 +102,9 @@ public class StrategyResponse {
   @Schema(description = "배당 이력을 못 받아 배당 없이 계산한 종목", example = "[]")
   @Builder.Default
   private List<String> dividendUnavailableSymbols = List.of();
+  @Schema(description = "종료일에 일봉이 없어 그 전 종가로 계산한 종목과 그 날짜", example = "[]")
+  @Builder.Default
+  private List<EarlierPrice> earlierPrices = List.of();
 
   // ===== 수익 · 위험 지표 =====
   @Schema(description = "원화 기준 수익 · 위험 지표(입금을 뺀 시간가중 수익률)")

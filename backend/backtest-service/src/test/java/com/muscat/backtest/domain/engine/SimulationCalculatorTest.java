@@ -30,7 +30,7 @@ class SimulationCalculatorTest {
     OHLCPriceDto bought = new OHLCPriceDto("AAPL", BUY, price, price, price, price, price, 1L, "USD", true);
     SimulationRequest built = request.symbol("AAPL").purchaseDate(BUY).saleDate(VALUATION)
       .tradingFeeRate(new BigDecimal("0.001")).build();
-    return new SimulationContext(built, RunOptions.of(built, VALUATION), bought, new FxRateDto(BUY, new BigDecimal("1300")), new BigDecimal("120"),
+    return new SimulationContext(built, RunOptions.of(built, VALUATION), bought, new FxRateDto(BUY, new BigDecimal("1300")), new BigDecimal("120"), VALUATION,
       new FxRateDto(VALUATION, new BigDecimal("1400")), DividendHistoryDto.of("AAPL", List.of()),
       Map.of(BUY, bought));
   }

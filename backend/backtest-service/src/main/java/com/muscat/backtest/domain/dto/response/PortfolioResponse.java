@@ -67,7 +67,9 @@ public record PortfolioResponse(
   @Schema(description = "환율이 없어 기본 환율로 계산한 날 (산 날 · 배당 재투자일 · 평가일, 양도세를 켜면 판 날 · 낸 날)", example = "[]")
   List<LocalDate> defaultFxDates,
   @Schema(description = "배당 이력을 못 받아 배당 없이 계산한 종목 (요청 순서)", example = "[]")
-  List<String> dividendUnavailableSymbols
+  List<String> dividendUnavailableSymbols,
+  @Schema(description = "종료일에 일봉이 없어 그 전 종가로 계산한 종목과 그 날짜 (요청 순서)", example = "[]")
+  List<EarlierPrice> earlierPrices
 ) {
 
   // 종목 줄 하나의 원금 · 산 돈 · 지금 가치 · 판 돈 · 배당 · 이익 · 기여 · 비중

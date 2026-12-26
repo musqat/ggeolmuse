@@ -14,6 +14,7 @@ import com.muscat.backtest.domain.dto.market.FxRateDto;
 import com.muscat.backtest.domain.dto.request.PortfolioAsset;
 import com.muscat.backtest.domain.dto.request.PortfolioRequest;
 import com.muscat.backtest.domain.dto.request.PortfolioStrategy;
+import com.muscat.backtest.domain.dto.response.EarlierPrice;
 import com.muscat.backtest.domain.model.RunOptions;
 import com.muscat.backtest.domain.model.StrategyTransaction;
 import com.muscat.backtest.domain.port.MarketDataPort;
@@ -61,7 +62,7 @@ public class PortfolioEngine {
                        BigDecimal cashUsd, BigDecimal cashKrw, BigDecimal stockValueKrw, BigDecimal totalAssetKrw,
                        BigDecimal currentFxRate, StrategyPerformance.Result performance,
                        CapitalGainsTaxCalculator.Payments taxPayments, List<LocalDate> defaultFxDates,
-                       List<String> dividendUnavailableSymbols) {}
+                       List<String> dividendUnavailableSymbols, List<EarlierPrice> earlierPrices) {}
 
   // 줄마다 일봉 · 회차 · 배당을 받아 줄들의 쓸 수 있는 일봉 날짜를 합친 날마다 돌리고 평가일 환율로 평가
   public Result run(PortfolioRequest request) {
