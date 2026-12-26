@@ -107,12 +107,6 @@ public class AccountServiceImpl implements AccountService {
     return accountRepository.findByUserIdWithUser(userId);
   }
 
-  @Override
-  @Transactional(readOnly = true)
-  public List<Account> findAccountsByUserId(Long userId) {
-    return accountRepository.findByUserIdWithUser(userId);
-  }
-
   // 계좌 삭제(삭제 기록은 트랜잭션 안에서 남기고 이벤트는 커넥션을 돌려준 뒤 보냄)
   @Override
   public void deleteAccount(Long accountId, Long userId) {

@@ -31,6 +31,16 @@ public class MailConfig {
   @Value("${spring.mail.properties.mail.smtp.starttls.enable:true}")
   private boolean starttlsEnable;
 
+  // 연결 · 읽기 · 쓰기 제한 시간(ms)
+  @Value("${spring.mail.properties.mail.smtp.connectiontimeout:5000}")
+  private int connectionTimeout;
+
+  @Value("${spring.mail.properties.mail.smtp.timeout:5000}")
+  private int readTimeout;
+
+  @Value("${spring.mail.properties.mail.smtp.writetimeout:5000}")
+  private int writeTimeout;
+
   @Bean
   public JavaMailSender javaMailSender() {
     JavaMailSenderImpl mailSender = new JavaMailSenderImpl();
@@ -50,6 +60,9 @@ public class MailConfig {
     props.put("mail.smtp.auth", smtpAuth);
     props.put("mail.smtp.starttls.enable", starttlsEnable);
     props.put("mail.smtp.starttls.required", starttlsEnable);
+    props.put("mail.smtp.connectiontimeout", connectionTimeout);
+    props.put("mail.smtp.timeout", readTimeout);
+    props.put("mail.smtp.writetimeout", writeTimeout);
     props.put("mail.debug", "false");
 
     log.info("JavaMailSender 빈 생성 완료 - host: {}, port: {}, username: {}",

@@ -10,6 +10,8 @@ import static org.mockito.Mockito.verify;
 import com.muscat.commonlib.dto.FxRateDto;
 import com.muscat.commonlib.exception.BusinessException;
 import com.muscat.commonlib.idempotency.IdempotencyKey;
+import com.muscat.messaging.event.TradeCompletedEvent;
+import com.muscat.messaging.event.TradeCompletedEvent.TradeType;
 import com.muscat.user.common.enums.response.AccountResponse;
 import com.muscat.user.common.enums.type.TransactionType;
 import com.muscat.user.common.exception.AccountException;
@@ -112,6 +114,14 @@ class AccountServiceIntegrationTest {
     accountHistoryRepository.deleteAll();
     accountRepository.deleteAll();
     userRepository.deleteAll();
+  }
+
+  private TradeCompletedEvent trade(Account account, TradeType type, String total) {
+    return TradeCompletedEvent.builder()
+      .userId(testUser.getKeycloakId()).tradeId(1L).accountId(account.getId()).symbol("AAPL")
+      .tradeType(type).quantity(BigDecimal.ONE)
+      .price(new BigDecimal(total)).totalAmount(new BigDecimal(total)).currency("USD").fee(BigDecimal.ZERO)
+      .build();
   }
 
   // 종류 · 통화가 같은 마지막 거래 내역
@@ -268,8 +278,7 @@ class AccountServiceIntegrationTest {
     void exchangeBuyExchange_AverageRateIsWeightedByExchangedUsd() {
       accountBalanceService.exchange(testAccount.getId(), testUserId, ExchangeDirection.KRW_TO_USD,
         new BigDecimal("130000"), new BigDecimal("1300"), null);
-      accountLedgerService.updateUsdBalance(testAccount.getId(), testUserId, new BigDecimal("-90.00"),
-        TransactionType.TRADE_BUY, "주식 매수: AAPL");
+      accountLedgerService.processTradeEvent(trade(testAccount, TradeType.BUY, "90.00"));
       accountBalanceService.exchange(testAccount.getId(), testUserId, ExchangeDirection.KRW_TO_USD,
         new BigDecimal("140000"), new BigDecimal("1400"), null);
 
@@ -284,8 +293,7 @@ class AccountServiceIntegrationTest {
     void exchangeAfterSpendingAlmostAllUsd_AverageRateIsWeightedByExchangedUsd() {
       accountBalanceService.exchange(testAccount.getId(), testUserId, ExchangeDirection.KRW_TO_USD,
         new BigDecimal("650000"), TEST_EXCHANGE_RATE, null);
-      accountLedgerService.updateUsdBalance(testAccount.getId(), testUserId, new BigDecimal("-499.99"),
-        TransactionType.TRADE_BUY, "주식 매수: AAPL");
+      accountLedgerService.processTradeEvent(trade(testAccount, TradeType.BUY, "499.99"));
       accountBalanceService.exchange(testAccount.getId(), testUserId, ExchangeDirection.KRW_TO_USD,
         new BigDecimal("1400"), new BigDecimal("1400"), null);
 
@@ -369,8 +377,8 @@ class AccountServiceIntegrationTest {
   }
 
   @Nested
-  @DisplayName("USD 잔액 업데이트 통합 테스트")
-  class UpdateUsdBalanceIntegrationTests {
+  @DisplayName("체결 정산 통합 테스트")
+  class TradeSettlementLedgerTests {
 
     private Account testAccount;
 
@@ -387,20 +395,18 @@ class AccountServiceIntegrationTest {
     }
 
     @Test
-    @DisplayName("USD 잔액 증가 업데이트가 DB에 반영된다")
-    void updateUsdBalance_Increase_ReflectedInDb() {
+    @DisplayName("매도 체결은 USD 잔액을 늘리고 이력을 남긴다")
+    void sell_IncreasesUsdBalance() {
       // given
       Account beforeUpdate = accountRepository.findById(testAccount.getId()).orElseThrow();
       BigDecimal originalBalance = beforeUpdate.getBalanceUsd();
-      BigDecimal increaseAmount = new BigDecimal("50.00");
 
       // when
-      accountLedgerService.updateUsdBalance(
-        testAccount.getId(), testUserId, increaseAmount, TransactionType.TRADE_SELL, "주식 매도: AAPL");
+      accountLedgerService.processTradeEvent(trade(testAccount, TradeType.SELL, "50.00"));
 
       // then
       Account afterUpdate = accountRepository.findById(testAccount.getId()).orElseThrow();
-      BigDecimal expectedBalance = originalBalance.add(increaseAmount);
+      BigDecimal expectedBalance = originalBalance.add(new BigDecimal("50.00"));
       assertThat(afterUpdate.getBalanceUsd()).isEqualByComparingTo(expectedBalance);
 
       // 거래내역 확인
@@ -410,20 +416,18 @@ class AccountServiceIntegrationTest {
     }
 
     @Test
-    @DisplayName("USD 잔액 감소 업데이트가 DB에 반영된다")
-    void updateUsdBalance_Decrease_ReflectedInDb() {
+    @DisplayName("매수 체결은 USD 잔액을 줄인다")
+    void buy_DecreasesUsdBalance() {
       // given
       Account beforeUpdate = accountRepository.findById(testAccount.getId()).orElseThrow();
       BigDecimal originalBalance = beforeUpdate.getBalanceUsd();
-      BigDecimal decreaseAmount = new BigDecimal("-30.00");
 
       // when
-      accountLedgerService.updateUsdBalance(
-        testAccount.getId(), testUserId, decreaseAmount, TransactionType.TRADE_BUY, "주식 매수: TSLA");
+      accountLedgerService.processTradeEvent(trade(testAccount, TradeType.BUY, "30.00"));
 
       // then
       Account afterUpdate = accountRepository.findById(testAccount.getId()).orElseThrow();
-      BigDecimal expectedBalance = originalBalance.add(decreaseAmount);
+      BigDecimal expectedBalance = originalBalance.subtract(new BigDecimal("30.00"));
       assertThat(afterUpdate.getBalanceUsd()).isEqualByComparingTo(expectedBalance);
     }
   }
@@ -515,9 +519,8 @@ class AccountServiceIntegrationTest {
       Account afterExchange = accountRepository.findById(account.getId()).orElseThrow();
       assertThat(afterExchange.getBalanceUsd()).isGreaterThan(BigDecimal.ZERO);
 
-      // 4. USD 잔액 업데이트 (주식 거래 시뮬레이션)
-      accountLedgerService.updateUsdBalance(
-        account.getId(), testUserId, new BigDecimal("-50.00"), TransactionType.TRADE_BUY, "주식 매수: AAPL");
+      // 4. 매수 체결 정산
+      accountLedgerService.processTradeEvent(trade(account, TradeType.BUY, "50.00"));
       Account afterTrade = accountRepository.findById(account.getId()).orElseThrow();
 
       // 5. 최종 잔액 조회

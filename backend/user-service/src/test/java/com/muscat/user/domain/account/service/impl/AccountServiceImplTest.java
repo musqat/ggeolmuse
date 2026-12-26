@@ -361,43 +361,6 @@ class AccountServiceImplTest {
   }
 
   @Nested
-  @DisplayName("사용자 ID로 계좌 조회 테스트")
-  class FindAccountsByUserIdTests {
-
-    @Test
-    @DisplayName("사용자 ID로 계좌 목록 조회 성공")
-    void findAccountsByUserId_Success() {
-      // given
-      List<Account> accounts = Arrays.asList(testAccount);
-      given(accountRepository.findByUserIdWithUser(userId))
-        .willReturn(accounts);
-
-      // when
-      List<Account> result = accountService.findAccountsByUserId(userId);
-
-      // then
-      assertThat(result).hasSize(1);
-      assertThat(result.getFirst()).isEqualTo(testAccount);
-      verify(accountRepository).findByUserIdWithUser(userId);
-    }
-
-    @Test
-    @DisplayName("계좌가 없는 사용자 조회 시 빈 리스트 반환")
-    void findAccountsByUserId_NoAccounts_ReturnsEmptyList() {
-      // given
-      given(accountRepository.findByUserIdWithUser(userId))
-        .willReturn(new ArrayList<>());
-
-      // when
-      List<Account> result = accountService.findAccountsByUserId(userId);
-
-      // then
-      assertThat(result).isEmpty();
-      verify(accountRepository).findByUserIdWithUser(userId);
-    }
-  }
-
-  @Nested
   @DisplayName("실패 · 경계 경로")
   class FailureAndBoundaryTests {
 

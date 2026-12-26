@@ -2,10 +2,8 @@ package com.muscat.user.domain.account.service.impl;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.lenient;
-import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -35,7 +33,6 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
-import org.springframework.test.util.ReflectionTestUtils;
 
 @ExtendWith(MockitoExtension.class)
 @MockitoSettings(strictness = Strictness.LENIENT)
@@ -62,7 +59,6 @@ class AccountLedgerServiceImplTest {
   private Long userId;
   private Long accountId;
   private User testUser;
-  private Account testAccount;
 
   @BeforeEach
   void setUp() {
@@ -75,142 +71,11 @@ class AccountLedgerServiceImplTest {
       .email("test@example.com")
       .nickname("testuser")
       .build();
-
-    testAccount = Account.builder()
-      .id(accountId)
-      .user(testUser)
-      .accountNumber("ACC1234567890")
-      .accountName("테스트계좌")
-      .balanceKrw(new BigDecimal("1000000"))
-      .balanceUsd(BigDecimal.ZERO)
-      .avgExchangeRate(BigDecimal.ZERO)
-      .totalExchangedKrw(BigDecimal.ZERO)
-      .commissionRate(new BigDecimal("0.001"))
-      .build();
-
-  }
-
-  @Nested
-  @DisplayName("USD 잔액 업데이트 테스트")
-  class UpdateUsdBalanceTests {
-
-    @Test
-    @DisplayName("USD 잔액이 증가한다 (매도)")
-    void updateUsdBalance_Increase_Success() {
-      // given
-      BigDecimal sellAmount = new BigDecimal("500.00");
-      ReflectionTestUtils.setField(testAccount, "balanceUsd", new BigDecimal("1000.00"));
-
-      given(accountRepository.findByIdWithLock(accountId))
-        .willReturn(Optional.of(testAccount));
-      given(accountRepository.save(testAccount)).willReturn(testAccount);
-
-      // when
-      accountLedgerService.updateUsdBalance(accountId, userId, sellAmount, TransactionType.TRADE_SELL, "주식 매도");
-
-      // then
-      assertThat(testAccount.getBalanceUsd())
-        .isEqualByComparingTo(new BigDecimal("1500.00"));
-      verify(accountHistoryRepository).save(any(AccountHistory.class));
-    }
-
-    @Test
-    @DisplayName("USD 잔액이 감소한다 (매수)")
-    void updateUsdBalance_Decrease_Success() {
-      // given
-      BigDecimal buyAmount = new BigDecimal("-500.00");
-      ReflectionTestUtils.setField(testAccount, "balanceUsd", new BigDecimal("1000.00"));
-
-      given(accountRepository.findByIdWithLock(accountId))
-        .willReturn(Optional.of(testAccount));
-      given(accountRepository.save(testAccount)).willReturn(testAccount);
-
-      // when
-      accountLedgerService.updateUsdBalance(accountId, userId, buyAmount, TransactionType.TRADE_BUY, "주식 매수");
-
-      // then
-      assertThat(testAccount.getBalanceUsd())
-        .isEqualByComparingTo(new BigDecimal("500.00"));
-      verify(accountHistoryRepository).save(any(AccountHistory.class));
-    }
-
-    @Test
-    @DisplayName("이력 종류는 넘긴 종류를 따르고 설명 문구는 보지 않는다")
-    void updateUsdBalance_UsesGivenType() {
-      ReflectionTestUtils.setField(testAccount, "balanceUsd", new BigDecimal("1000.00"));
-      given(accountRepository.findByIdWithLock(accountId)).willReturn(Optional.of(testAccount));
-      given(accountRepository.save(testAccount)).willReturn(testAccount);
-
-      accountLedgerService.updateUsdBalance(accountId, userId, new BigDecimal("12.34"), TransactionType.DIVIDEND,
-        "AAPL 입금");
-      accountLedgerService.updateUsdBalance(accountId, userId, new BigDecimal("500.00"), TransactionType.TRADE_SELL,
-        "배당금 받은 종목 매도");
-      accountLedgerService.updateUsdBalance(accountId, userId, new BigDecimal("-100.00"), TransactionType.TRADE_BUY,
-        "주식 매수: AAPL 1주 @ $100 (거래ID: 2)");
-
-      ArgumentCaptor<AccountHistory> saved = ArgumentCaptor.forClass(AccountHistory.class);
-      verify(accountHistoryRepository, times(3)).save(saved.capture());
-      assertThat(saved.getAllValues()).extracting(AccountHistory::getTransactionType)
-        .containsExactly(TransactionType.DIVIDEND, TransactionType.TRADE_SELL, TransactionType.TRADE_BUY);
-    }
-
-    @Test
-    @DisplayName("잔액 부족 시 예외가 발생한다")
-    void updateUsdBalance_InsufficientBalance_ThrowsException() {
-      // given
-      BigDecimal excessiveAmount = new BigDecimal("-2000.00");
-      ReflectionTestUtils.setField(testAccount, "balanceUsd", new BigDecimal("1000.00"));
-
-      given(accountRepository.findByIdWithLock(accountId))
-        .willReturn(Optional.of(testAccount));
-
-      // when & then
-      assertThatThrownBy(() ->
-        accountLedgerService.updateUsdBalance(accountId, userId, excessiveAmount, TransactionType.TRADE_BUY, "주식 매수")
-      ).isInstanceOf(AccountException.class)
-        .hasMessage(AccountResponse.INSUFFICIENT_USD_BALANCE.getMessage());
-
-      verify(accountRepository, never()).save(any(Account.class));
-    }
-
-    @Test
-    @DisplayName("금액이 0이면 예외가 발생한다")
-    void updateUsdBalance_ZeroAmount_ThrowsException() {
-      // given
-      given(accountRepository.findByIdWithLock(accountId))
-        .willReturn(Optional.of(testAccount));
-
-      // when & then
-      assertThatThrownBy(() ->
-        accountLedgerService.updateUsdBalance(accountId, userId, BigDecimal.ZERO, TransactionType.TRADE_BUY, "테스트")
-      ).isInstanceOf(AccountException.class)
-        .hasMessage(AccountResponse.INVALID_DEPOSIT_AMOUNT.getMessage());
-    }
-
-    @Test
-    @DisplayName("다른 사용자의 계좌는 업데이트할 수 없다")
-    void updateUsdBalance_WrongUser_ThrowsException() {
-      // given
-      Long otherUserId = 999L;
-      User otherUser = User.builder().id(otherUserId).build();
-      ReflectionTestUtils.setField(testAccount, "user", otherUser);
-
-      given(accountRepository.findByIdWithLock(accountId))
-        .willReturn(Optional.of(testAccount));
-
-      // when & then
-      assertThatThrownBy(() ->
-        accountLedgerService.updateUsdBalance(accountId, userId, new BigDecimal("100"), TransactionType.TRADE_SELL, "테스트")
-      ).isInstanceOf(AccountException.class)
-        .hasMessage(AccountResponse.ACCOUNT_ACCESS_DENIED.getMessage());
-    }
   }
 
   @Nested
   @DisplayName("거래 완료 이벤트 처리 테스트")
   class ProcessTradeEventTests {
-
-    // processTradeEvent 는 예외 경우만(정상 흐름은 updateUsdBalance 를 거쳐 통합 테스트 몫)
 
     @BeforeEach
     void subResolvesToTestUser() {
@@ -327,7 +192,32 @@ class AccountLedgerServiceImplTest {
     }
 
     @Test
-    @DisplayName("매수 · 매도 체결은 매수 · 매도 이력으로 남긴다")
+    @DisplayName("달러 잔액보다 큰 매수는 거절하고 잔액 · 이력을 그대로 둔다")
+    void processTradeEvent_InsufficientBalance_Rejected() {
+      Account account = usdAccount(20L, testUser, "1000.00");
+      given(accountRepository.findByIdWithLock(20L)).willReturn(Optional.of(account));
+
+      assertThatThrownBy(() -> accountLedgerService.processTradeEvent(buyEvent(20L, "2000.00")))
+        .isInstanceOf(AccountException.class)
+        .hasMessage(AccountResponse.INSUFFICIENT_USD_BALANCE.getMessage());
+      assertThat(account.getBalanceUsd()).isEqualByComparingTo("1000.00");
+      verifyNoInteractions(accountHistoryRepository);
+    }
+
+    @Test
+    @DisplayName("체결 금액이 0 이면 거절한다")
+    void processTradeEvent_ZeroAmount_Rejected() {
+      Account account = usdAccount(20L, testUser, "1000.00");
+      given(accountRepository.findByIdWithLock(20L)).willReturn(Optional.of(account));
+
+      assertThatThrownBy(() -> accountLedgerService.processTradeEvent(buyEvent(20L, "0.00")))
+        .isInstanceOf(AccountException.class)
+        .hasMessage(AccountResponse.INVALID_DEPOSIT_AMOUNT.getMessage());
+      verifyNoInteractions(accountHistoryRepository);
+    }
+
+    @Test
+    @DisplayName("매수는 잔액에서 빼고 매도는 더하며, 매수 · 매도 이력으로 남긴다")
     void processTradeEvent_RecordsBuyAndSellType() {
       // given
       Account account = usdAccount(20L, testUser, "1000.00");
@@ -342,25 +232,7 @@ class AccountLedgerServiceImplTest {
       verify(accountHistoryRepository, times(2)).save(saved.capture());
       assertThat(saved.getAllValues()).extracting(AccountHistory::getTransactionType)
         .containsExactly(TransactionType.TRADE_BUY, TransactionType.TRADE_SELL);
-    }
-  }
-
-  @Nested
-  @DisplayName("실패 · 경계 경로")
-  class FailureAndBoundaryTests {
-
-    @Test
-    @DisplayName("매매 · 배당이 아닌 종류로는 USD 잔액을 바꾸지 않는다")
-    void updateUsdBalance_OtherType_Rejected() {
-      ReflectionTestUtils.setField(testAccount, "balanceUsd", new BigDecimal("100"));
-
-      assertThatThrownBy(() -> accountLedgerService.updateUsdBalance(accountId, userId, new BigDecimal("10"),
-        TransactionType.DEPOSIT, "입금"))
-        .isInstanceOf(AccountException.class)
-        .hasMessage(AccountResponse.INVALID_TRANSACTION_TYPE.getMessage());
-
-      assertThat(testAccount.getBalanceUsd()).isEqualByComparingTo("100");
-      verifyNoInteractions(accountHistoryRepository);
+      assertThat(account.getBalanceUsd()).isEqualByComparingTo("959.98");
     }
   }
 

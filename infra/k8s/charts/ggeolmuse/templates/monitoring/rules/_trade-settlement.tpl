@@ -108,6 +108,18 @@
             description: 'trade-service 최근 10분 {{ `{{ $value | printf "%.0f" }}` }}건 · 로그의 종목과 이유 확인'
             {{- include "ggeolmuse.alertLinks" (list $ "TradeSplitBackfillFailed" "ggeolmuse-business") | nindent 12 }}
 
+        - alert: DeletionOverdue
+          # 1시간 넘게 끝나지 않은 탈퇴 정리 · 계좌 삭제 이벤트(1분마다 다시 해도 안 풀림)
+          expr: max by (target) (user_deletions_overdue{job="user-service"}) > 0
+          for: 10m
+          labels:
+            severity: warning
+            category: messaging
+          annotations:
+            summary: "끝나지 않은 삭제: {{ `{{ $labels.target }}` }}"
+            description: '1시간 넘게 남은 삭제 {{ `{{ $value | printf "%.0f" }}` }}건 · 10분 지속 · user-service 의 "다음 정리에서 다시" · "다음 다시 보내기에서" 로그와 Keycloak · 카프카 상태 확인'
+            {{- include "ggeolmuse.alertLinks" (list $ "DeletionOverdue" "ggeolmuse-business") | nindent 12 }}
+
         - alert: AccountLedgerMismatch
           # 하루 한 번 대조에서 잔액과 원장 합이 다른 계좌(다음 대조까지 값 유지)
           expr: max(account_ledger_mismatch_accounts{job="user-service"}) > 0

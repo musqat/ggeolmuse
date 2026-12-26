@@ -22,11 +22,9 @@ import com.muscat.user.domain.user.entity.User;
 import com.muscat.user.domain.user.repository.UserRepository;
 import com.muscat.user.domain.user.service.KeycloakService;
 import com.muscat.user.domain.user.service.support.RevokedSubjects;
-import java.sql.SQLException;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
-import org.hibernate.exception.ConstraintViolationException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
@@ -36,7 +34,6 @@ import org.mockito.InOrder;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
@@ -307,77 +304,5 @@ class UserAdminServiceImplTest {
       assertThat(result).isEqualTo(5L);
       verify(userRepository).countByRole(UserRole.ADMIN);
     }
-
-    @Test
-    @DisplayName("관리자가 사용자 닉네임을 변경한다")
-    void adminUpdateNickname_Success() {
-      // given
-      Long userId = 1L;
-      String newNickname = "AdminChanged";
-
-      given(userRepository.findById(userId)).willReturn(Optional.of(testUser));
-      given(userRepository.save(testUser)).willReturn(testUser);
-
-      // when
-      User result = userAdminService.adminUpdateNickname(userId, newNickname);
-
-      // then
-      assertThat(result.getNickname()).isEqualTo(newNickname);
-      verify(userRepository).save(testUser);
-    }
-
-    @Test
-    @DisplayName("관리자도 다른 사용자가 쓰는 닉네임으로는 바꾸지 못한다")
-    void adminUpdateNickname_TakenByOther_Rejected() {
-      given(userRepository.findById(1L)).willReturn(Optional.of(testUser));
-      given(userRepository.existsByNickname("Taken")).willReturn(true);
-
-      assertThatThrownBy(() -> userAdminService.adminUpdateNickname(1L, "Taken"))
-        .isInstanceOf(UserException.class)
-        .hasMessage(UserResponse.NICKNAME_ALREADY_EXISTS.getMessage());
-      verify(userRepository, never()).save(any(User.class));
-    }
-
-    @Test
-    @DisplayName("관리자가 지금 닉네임 그대로 저장하면 중복으로 보지 않는다")
-    void adminUpdateNickname_SameNickname_Saves() {
-      given(userRepository.findById(1L)).willReturn(Optional.of(testUser));
-      given(userRepository.save(testUser)).willReturn(testUser);
-
-      userAdminService.adminUpdateNickname(1L, testNickname);
-
-      verify(userRepository, never()).existsByNickname(anyString());
-      verify(userRepository).save(testUser);
-    }
-
-    @Test
-    @DisplayName("닉네임 확인을 지나 동시에 저장돼 유일 제약에 걸려도 닉네임 중복으로 답한다")
-    void adminUpdateNickname_NicknameRace_Duplicate() {
-      given(userRepository.findById(1L)).willReturn(Optional.of(testUser));
-      given(userRepository.existsByNickname("NewNick")).willReturn(false);
-      given(userRepository.save(testUser)).willReturn(testUser);
-      willThrow(uniqueViolation("uk_users_nickname")).given(userRepository).flush();
-
-      assertThatThrownBy(() -> userAdminService.adminUpdateNickname(1L, "NewNick"))
-        .isInstanceOf(UserException.class)
-        .hasMessage(UserResponse.NICKNAME_ALREADY_EXISTS.getMessage());
-    }
-
-    @Test
-    @DisplayName("닉네임이 아닌 유일 제약 위반은 그 예외가 그대로 난다")
-    void adminUpdateNickname_OtherViolation_Propagates() {
-      given(userRepository.findById(1L)).willReturn(Optional.of(testUser));
-      given(userRepository.save(testUser)).willReturn(testUser);
-      DataIntegrityViolationException failure = uniqueViolation("uk_users_email");
-      willThrow(failure).given(userRepository).flush();
-
-      assertThatThrownBy(() -> userAdminService.adminUpdateNickname(1L, "NewNick")).isSameAs(failure);
-    }
-  }
-
-  // 그 이름의 유일 제약 위반
-  private static DataIntegrityViolationException uniqueViolation(String constraint) {
-    return new DataIntegrityViolationException("dup",
-      new ConstraintViolationException("dup", new SQLException("dup", "23505"), constraint));
   }
 }

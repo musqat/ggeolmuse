@@ -20,9 +20,6 @@ public interface UserAdminService {
   // 사용자 활성화/비활성화(자기 계정은 정지 못 함)
   User updateUserEnabled(Long userId, boolean enabled, String actorKeycloakId);
 
-  // Admin: 강제 닉네임 변경
-  User adminUpdateNickname(Long userId, String nickname);
-
   // 통계
   long countTotalUsers();
 

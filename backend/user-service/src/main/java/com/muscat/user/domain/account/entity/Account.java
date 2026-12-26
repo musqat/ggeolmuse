@@ -45,6 +45,9 @@ public class Account {
   // 원화 잔액 상한(내역의 거래 후 잔액 칸이 정수 13자리)
   private static final BigDecimal MAX_BALANCE_KRW = new BigDecimal("9999999999999");
 
+  // 달러 잔액 상한(잔액 칸이 정수 13자리 · 소수 2자리)
+  private static final BigDecimal MAX_BALANCE_USD = new BigDecimal("9999999999999.99");
+
   // 두 환전 누계의 비율과 평균 환율이 어긋났다고 보는 차이(1%)
   private static final BigDecimal TOTALS_TOLERANCE = new BigDecimal("0.01");
 
@@ -148,9 +151,9 @@ public class Account {
     return BalanceChange.krw(amount);
   }
 
-  // USD 잔액 조정(거래 서비스 전용: 양수 · 음수 모두 가능, 빼서 마이너스가 될 때만 거절)
+  // USD 잔액 조정(거래 서비스 전용: 양수 · 음수 모두 가능, 빼서 마이너스가 되거나 더해서 상한을 넘으면 거절)
   public BalanceChange adjustUsdBalance(BigDecimal amount) {
-    BigDecimal newBalance = this.balanceUsd.add(amount);
+    BigDecimal newBalance = usdBalanceAfter(amount);
 
     if (amount.signum() < 0 && newBalance.compareTo(BigDecimal.ZERO) < 0) {
       throw new AccountException(
@@ -183,13 +186,14 @@ public class Account {
 
   // 새 평균이 정상 환율 범위 밖이면 이번 환전 금액으로 두 누계 다시 시작
   private BalanceChange exchangeKrwToUsd(BigDecimal krw, BigDecimal usd) {
+    BigDecimal newBalanceUsd = usdBalanceAfter(usd);
     alignExchangeTotals();
     BigDecimal totalKrw = this.totalExchangedKrw.add(krw);
     BigDecimal totalUsd = this.totalExchangedUsd.add(usd);
     boolean restart = !Amounts.isExchangeRateInRange(ratio(totalKrw, totalUsd));
 
     this.balanceKrw = this.balanceKrw.subtract(krw);
-    this.balanceUsd = this.balanceUsd.add(usd);
+    this.balanceUsd = newBalanceUsd;
     this.totalExchangedKrw = restart ? krw : totalKrw;
     this.totalExchangedUsd = restart ? usd : totalUsd;
     this.avgExchangeRate = ratio(this.totalExchangedKrw, this.totalExchangedUsd);
@@ -233,6 +237,15 @@ public class Account {
     BigDecimal balance = this.balanceKrw.add(incoming);
     if (balance.compareTo(MAX_BALANCE_KRW) > 0) {
       throw new AccountException(AccountResponse.KRW_BALANCE_LIMIT_EXCEEDED);
+    }
+    return balance;
+  }
+
+  // 달러가 들어오거나 나간 뒤의 잔액(상한을 넘으면 거절)
+  private BigDecimal usdBalanceAfter(BigDecimal change) {
+    BigDecimal balance = this.balanceUsd.add(change);
+    if (balance.compareTo(MAX_BALANCE_USD) > 0) {
+      throw new AccountException(AccountResponse.USD_BALANCE_LIMIT_EXCEEDED);
     }
     return balance;
   }

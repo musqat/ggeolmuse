@@ -171,7 +171,7 @@ class AdminUserControllerTest {
   @DisplayName("상세는 사용자와 계좌 잔액을 같이 돌려준다")
   void getUser_WithAccounts() throws Exception {
     given(userAdminService.findById(USER_ID)).willReturn(user());
-    given(accountService.findAccountsByUserId(USER_ID)).willReturn(List.of(Account.builder().id(3L).accountName("연습")
+    given(accountService.getUserAccounts(USER_ID)).willReturn(List.of(Account.builder().id(3L).accountName("연습")
       .balanceKrw(new BigDecimal("50000")).balanceUsd(new BigDecimal("12.50")).build()));
 
     mockMvc.perform(get(BASE + "/" + USER_ID).with(admin()))
@@ -186,7 +186,7 @@ class AdminUserControllerTest {
   void updates_ReturnUpdatedUser() throws Exception {
     given(userAdminService.updateUserRole(USER_ID, UserRole.ADMIN, "kc-admin")).willReturn(user());
     given(userAdminService.updateUserEnabled(USER_ID, false, "kc-admin")).willReturn(user());
-    given(userAdminService.adminUpdateNickname(USER_ID, "새이름")).willReturn(user());
+    given(userService.adminUpdateNickname(USER_ID, "새이름")).willReturn(user());
     given(userEmailService.adminVerifyEmail(USER_ID)).willReturn(user());
 
     expectSummary(mockMvc.perform(json(patch(BASE + "/" + USER_ID + "/role"), """
@@ -202,7 +202,7 @@ class AdminUserControllerTest {
 
     verify(userAdminService).updateUserRole(USER_ID, UserRole.ADMIN, "kc-admin");
     verify(userAdminService).updateUserEnabled(USER_ID, false, "kc-admin");
-    verify(userAdminService).adminUpdateNickname(USER_ID, "새이름");
+    verify(userService).adminUpdateNickname(USER_ID, "새이름");
     verify(userEmailService).adminVerifyEmail(USER_ID);
   }
 
@@ -240,7 +240,7 @@ class AdminUserControllerTest {
       .andExpect(status().isBadRequest());
     mockMvc.perform(json(patch(BASE + "/" + USER_ID + "/nickname"), "{}")).andExpect(status().isBadRequest());
 
-    verify(userAdminService, never()).adminUpdateNickname(anyLong(), any());
+    verify(userService, never()).adminUpdateNickname(anyLong(), any());
   }
 
   @Test

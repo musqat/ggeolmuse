@@ -20,7 +20,7 @@ public class ResetPasswordRequestDto {
   @NotBlank(message = "토큰은 필수입니다")
   private String token;
 
-  @Schema(description = "새 비밀번호", example = "newPassword123!", requiredMode = Schema.RequiredMode.REQUIRED, minLength = 8, maxLength = 100)
+  @Schema(description = "새 비밀번호", example = "newPassword123!", requiredMode = Schema.RequiredMode.REQUIRED, minLength = 8, maxLength = 72)
   @ValidPassword
   private String newPassword;
 }

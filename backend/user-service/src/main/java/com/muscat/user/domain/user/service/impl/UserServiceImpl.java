@@ -7,7 +7,6 @@ import com.muscat.user.common.exception.UniqueViolations;
 import com.muscat.user.common.exception.UserException;
 import com.muscat.user.common.validation.NicknameRule;
 import com.muscat.user.domain.account.entity.Account;
-import com.muscat.user.domain.account.port.AccountEventPort;
 import com.muscat.user.domain.account.repository.AccountRepository;
 import com.muscat.user.domain.account.service.AccountService;
 import com.muscat.user.domain.user.dto.request.UpdateProfileRequestDto;
@@ -48,7 +47,6 @@ public class UserServiceImpl implements UserService {
   private final KeycloakService keycloakService;
   private final RevokedSubjects revokedSubjects;
   private final PasswordEncoder passwordEncoder;
-  private final AccountEventPort accountEventPort;
   private final TransactionTemplate transactionTemplate;
   private final UserDeletionCleaner userDeletionCleaner;
   private final UserEmailService userEmailService;
@@ -263,15 +261,33 @@ public class UserServiceImpl implements UserService {
       });
 
     if (request.getNickname() != null) {
-      if (userRepository.existsByNickname(request.getNickname()) &&
-        !request.getNickname().equals(user.getNickname())) {
-        log.warn("프로필 수정 실패 - 닉네임 중복: {}", request.getNickname());
-        throw new UserException(UserResponse.NICKNAME_ALREADY_EXISTS);
-      }
-      user.changeNickname(request.getNickname());
+      changeNickname(user, request.getNickname());
     }
+    log.debug("프로필 수정 완료: keycloakId={}", keycloakId);
 
-    User updatedUser = userRepository.save(user);
+    return user;
+  }
+
+  @Override
+  @Transactional
+  public User adminUpdateNickname(Long userId, String nickname) {
+    User user = findUser(userId);
+
+    log.info("Admin이 사용자 닉네임 강제 변경: userId={}, oldNickname={}, newNickname={}",
+      userId, user.getNickname(), nickname);
+
+    changeNickname(user, nickname);
+    return user;
+  }
+
+  // 다른 사용자가 쓰는 닉네임이면 거절
+  private void changeNickname(User user, String nickname) {
+    if (!nickname.equals(user.getNickname()) && userRepository.existsByNickname(nickname)) {
+      log.warn("닉네임 변경 실패 - 닉네임 중복: {}", nickname);
+      throw new UserException(UserResponse.NICKNAME_ALREADY_EXISTS);
+    }
+    user.changeNickname(nickname);
+    userRepository.save(user);
     // 확인과 저장 사이에 같은 닉네임이 먼저 들어오면 유일 제약이 막음
     try {
       userRepository.flush();
@@ -281,9 +297,6 @@ public class UserServiceImpl implements UserService {
       }
       throw e;
     }
-    log.debug("프로필 수정 완료: keycloakId={}", keycloakId);
-
-    return updatedUser;
   }
 
   @Override
@@ -356,14 +369,13 @@ public class UserServiceImpl implements UserService {
     return true;
   }
 
-  // 탈퇴 · 강제 탈퇴의 DB 삭제와 탈퇴 기록(잔액은 가상 머니라 안 봄, 계좌마다 삭제 이벤트, 계좌 내역은 ON DELETE CASCADE)
+  // 탈퇴 · 강제 탈퇴의 DB 삭제와 탈퇴 기록(잔액은 가상 머니라 안 봄, 계좌 내역은 ON DELETE CASCADE)
   private void removeLocalUser(User user) {
     emailTokenRepository.deleteByUser(user);
     passwordResetTokenRepository.deleteByUser(user);
 
     // 계좌는 행 잠금 뒤 다시 읽은 지금 버전으로 지움
     List<Account> accounts = accountRepository.findByUserIdWithLock(user.getId());
-    accounts.forEach(account -> accountEventPort.publishAccountDeleted(account, "회원 탈퇴"));
     accountRepository.deleteAll(accounts);
     log.debug("사용자 계좌 삭제: userId={}, 계좌수={}", user.getId(), accounts.size());
 

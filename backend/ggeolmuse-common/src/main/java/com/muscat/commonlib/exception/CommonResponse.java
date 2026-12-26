@@ -29,7 +29,6 @@ public enum CommonResponse implements ErrorCode {
   EXCESSIVE_AMOUNT("1회 최대 환전 금액을 넘었습니다", HttpStatus.BAD_REQUEST),
   INSUFFICIENT_BALANCE("잔액이 부족합니다", HttpStatus.BAD_REQUEST),
   INVALID_EXCHANGE_RATE("환율은 0보다 커야 합니다", HttpStatus.BAD_REQUEST),
-  EXCHANGE_RATE_OUT_OF_RANGE("환율이 정상 범위 밖입니다", HttpStatus.BAD_REQUEST),
   INVALID_BASE_VALUE("기준값은 null이거나 0이 될 수 없습니다", HttpStatus.BAD_REQUEST),
 
   // 서비스 간 호출 토큰

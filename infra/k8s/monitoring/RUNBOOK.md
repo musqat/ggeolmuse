@@ -254,6 +254,15 @@ trade-service 로그에서 `symbol` 은 `지난 분할 백필 실패` 줄, `reco
 market-data 와 카프카가 살아 있으면 `POST /api/admin/trade/splits/backfill` 로 다시 돌린다. 이미 맞춘 체결은 다시 바뀌지
 않는다.
 
+### DeletionOverdue
+
+지운 지 1시간 넘었는데 뒷정리가 끝나지 않은 기록이 10분 넘게 남는다(`user_deletions_overdue{target}`). user-service 가 1분마다
+다시 하므로 원인이 풀리면 0 으로 내려간다. 남은 동안 `user` 는 Keycloak 계정이나 trade · backtest 의 기록이, `account` 는 trade 의
+그 계좌 거래 · 보유가 지워지지 않은 상태다.
+
+- `user` — `user_deletions` 에서 비어 있는 칸이 남은 단계다. `keycloak_deleted_at` 이면 `Keycloak 계정 삭제 실패` 로그의 오류를 보고, 401 · 403 이면 관리 클라이언트의 시크릿과 `manage-users` 역할을 확인한다. `event_published_at` 이면 `사용자 삭제 발행 실패` 로그와 KafkaBrokerDown 을 본다
+- `account` — `계좌 삭제 발행 실패` 로그와 KafkaBrokerDown 을 본다
+
 ### AccountLedgerMismatch
 
 하루 한 번 대조에서 잔액이 원장 시작 잔액 + 계좌 내역 변화 합과 다른 계좌가 있다. 내역 없이 잔액을 바꾼 경로가

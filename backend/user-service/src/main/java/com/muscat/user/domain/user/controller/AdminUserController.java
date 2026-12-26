@@ -89,7 +89,7 @@ public class AdminUserController {
     log.info("사용자 상세 조회: userId={}", userId);
 
     User user = userAdminService.findById(userId);
-    List<Account> accounts = accountService.findAccountsByUserId(userId);
+    List<Account> accounts = accountService.getUserAccounts(userId);
 
     UserDetail detail = UserDetail.builder()
       .userId(user.getId())
@@ -180,7 +180,7 @@ public class AdminUserController {
 
     log.info("Admin이 사용자 닉네임 강제 변경: userId={}, newNickname={}", userId, request.getNickname());
 
-    User updatedUser = userAdminService.adminUpdateNickname(userId, request.getNickname());
+    User updatedUser = userService.adminUpdateNickname(userId, request.getNickname());
 
     return ResponseEntity.ok(UserSummary.from(updatedUser));
   }

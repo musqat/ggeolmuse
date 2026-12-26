@@ -35,30 +35,17 @@ class EmailEventProducerTest {
   }
 
   @Test
-  @DisplayName("받는 주소를 키로 보내고, 짧은 형태는 보내는 주소 · 템플릿 · 사용자를 비운다")
-  void shortForm() {
-    given(template.send(anyString(), anyString(), any())).willReturn(sent(TOPIC));
-
-    producer.publishEmailSend("user@example.com", "인증 메일", "<p>본문</p>", "VERIFICATION");
-
-    EmailSendEvent event = sentEvent();
-    assertThat(event.getEventType()).isEqualTo("EMAIL_SEND");
-    assertThat(event.getSubject()).isEqualTo("인증 메일");
-    assertThat(event.getEmailType()).isEqualTo("VERIFICATION");
-    assertThat(event.getFrom()).isNull();
-    assertThat(event.getTemplateVariables()).isNull();
-    assertThat(event.getUserId()).isNull();
-  }
-
-  @Test
-  @DisplayName("긴 형태는 보내는 주소 · 템플릿 변수 · 사용자를 그대로 싣는다")
-  void longForm() {
+  @DisplayName("받는 주소를 키로 보내고 보내는 주소 · 템플릿 변수 · 사용자를 그대로 싣는다")
+  void sendsAllFields() {
     given(template.send(anyString(), anyString(), any())).willReturn(sent(TOPIC));
 
     producer.publishEmailSend("user@example.com", "no-reply@example.com", "재설정", "본문", "PASSWORD_RESET",
       Map.of("link", "https://example.com/reset"), "7");
 
     EmailSendEvent event = sentEvent();
+    assertThat(event.getEventType()).isEqualTo("EMAIL_SEND");
+    assertThat(event.getSubject()).isEqualTo("재설정");
+    assertThat(event.getEmailType()).isEqualTo("PASSWORD_RESET");
     assertThat(event.getFrom()).isEqualTo("no-reply@example.com");
     assertThat(event.getTemplateVariables()).containsEntry("link", "https://example.com/reset");
     assertThat(event.getUserId()).isEqualTo("7");
@@ -69,7 +56,7 @@ class EmailEventProducerTest {
   void sendFails_DoesNotThrow() {
     given(template.send(anyString(), anyString(), any())).willReturn(failed());
 
-    assertThatCode(() -> producer.publishEmailSend("user@example.com", "s", "c", "VERIFICATION"))
+    assertThatCode(() -> producer.publishEmailSend("user@example.com", "no-reply@example.com", "s", "c", "VERIFICATION", null, null))
       .doesNotThrowAnyException();
   }
 }

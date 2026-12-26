@@ -81,9 +81,6 @@ class UserServiceImplTest {
   private PasswordEncoder passwordEncoder;
 
   @Mock
-  private com.muscat.user.domain.account.port.AccountEventPort accountEventPort;
-
-  @Mock
   private UserDeletionCleaner userDeletionCleaner;
 
   @Mock
@@ -247,7 +244,7 @@ class UserServiceImplTest {
       given(userRepository.existsByEmailIgnoreCase(testEmail)).willReturn(false);
       given(keycloakService.createUser(testEmail, testPassword)).willReturn(keycloakId);
       given(passwordEncoder.encode(testPassword)).willReturn("encoded");
-      given(userRepository.save(any(User.class))).willThrow(nicknameViolation());
+      given(userRepository.save(any(User.class))).willThrow(uniqueViolation("uk_users_nickname"));
 
       assertThatThrownBy(() -> userService.registerUser(testEmail, testPassword, testNickname))
         .isInstanceOf(UserException.class)
@@ -533,8 +530,8 @@ class UserServiceImplTest {
     }
 
     @Test
-    @DisplayName("잔액이 있어도 삭제되고, 계좌마다 삭제 이벤트를 보낸다")
-    void deleteAccount_WithBalance_DeletesAndPublishesPerAccount() {
+    @DisplayName("잔액이 있어도 계좌를 모두 지운다")
+    void deleteAccount_WithBalance_DeletesAllAccounts() {
       Account first = Account.builder().id(1L).user(testUser).balanceKrw(new BigDecimal("1000000")).balanceUsd(BigDecimal.ZERO).build();
       Account second = Account.builder().id(2L).user(testUser).balanceKrw(BigDecimal.ZERO).balanceUsd(new BigDecimal("12.5")).build();
       given(userRepository.findByKeycloakIdWithAccounts(keycloakId)).willReturn(Optional.of(testUser));
@@ -543,8 +540,6 @@ class UserServiceImplTest {
 
       userService.deleteAccount(keycloakId, testPassword, null);
 
-      verify(accountEventPort).publishAccountDeleted(first, "회원 탈퇴");
-      verify(accountEventPort).publishAccountDeleted(second, "회원 탈퇴");
       verify(accountRepository).deleteAll(Arrays.asList(first, second));
       verify(passwordResetTokenRepository).deleteByUser(testUser);
       verify(userRepository).delete(testUser);
@@ -637,7 +632,7 @@ class UserServiceImplTest {
       given(userRepository.findByKeycloakId(keycloakId)).willReturn(Optional.of(testUser));
       given(userRepository.existsByNickname("NewNick")).willReturn(false);
       given(userRepository.save(any(User.class))).willAnswer(invocation -> invocation.getArgument(0));
-      org.mockito.BDDMockito.willThrow(nicknameViolation()).given(userRepository).flush();
+      org.mockito.BDDMockito.willThrow(uniqueViolation("uk_users_nickname")).given(userRepository).flush();
 
       assertThatThrownBy(() -> userService.updateProfile(keycloakId, request))
         .isInstanceOf(UserException.class)
@@ -672,7 +667,6 @@ class UserServiceImplTest {
       request.setNickname(testNickname); // Same as current
 
       given(userRepository.findByKeycloakId(keycloakId)).willReturn(Optional.of(testUser));
-      given(userRepository.existsByNickname(testNickname)).willReturn(true);
       given(userRepository.save(testUser)).willReturn(testUser);
 
       // when
@@ -680,6 +674,7 @@ class UserServiceImplTest {
 
       // then
       assertThat(result.getNickname()).isEqualTo(testNickname);
+      verify(userRepository, never()).existsByNickname(anyString());
       verify(userRepository).save(testUser);
     }
 
@@ -691,7 +686,6 @@ class UserServiceImplTest {
       request.setNickname(null);
 
       given(userRepository.findByKeycloakId(keycloakId)).willReturn(Optional.of(testUser));
-      given(userRepository.save(testUser)).willReturn(testUser);
 
       // when
       User result = userService.updateProfile(keycloakId, request);
@@ -699,7 +693,7 @@ class UserServiceImplTest {
       // then
       assertThat(result.getNickname()).isEqualTo(testNickname);
       verify(userRepository, never()).existsByNickname(anyString());
-      verify(userRepository).save(testUser);
+      verify(userRepository, never()).save(any(User.class));
     }
   }
 
@@ -731,6 +725,72 @@ class UserServiceImplTest {
     }
 
     @Test
+    @DisplayName("관리자가 사용자 닉네임을 변경한다")
+    void adminUpdateNickname_Success() {
+      // given
+      Long userId = 1L;
+      String newNickname = "AdminChanged";
+
+      given(userRepository.findById(userId)).willReturn(Optional.of(testUser));
+      given(userRepository.save(testUser)).willReturn(testUser);
+
+      // when
+      User result = userService.adminUpdateNickname(userId, newNickname);
+
+      // then
+      assertThat(result.getNickname()).isEqualTo(newNickname);
+      verify(userRepository).save(testUser);
+    }
+
+    @Test
+    @DisplayName("관리자도 다른 사용자가 쓰는 닉네임으로는 바꾸지 못한다")
+    void adminUpdateNickname_TakenByOther_Rejected() {
+      given(userRepository.findById(1L)).willReturn(Optional.of(testUser));
+      given(userRepository.existsByNickname("Taken")).willReturn(true);
+
+      assertThatThrownBy(() -> userService.adminUpdateNickname(1L, "Taken"))
+        .isInstanceOf(UserException.class)
+        .hasMessage(UserResponse.NICKNAME_ALREADY_EXISTS.getMessage());
+      verify(userRepository, never()).save(any(User.class));
+    }
+
+    @Test
+    @DisplayName("관리자가 지금 닉네임 그대로 저장하면 중복으로 보지 않는다")
+    void adminUpdateNickname_SameNickname_Saves() {
+      given(userRepository.findById(1L)).willReturn(Optional.of(testUser));
+      given(userRepository.save(testUser)).willReturn(testUser);
+
+      userService.adminUpdateNickname(1L, testNickname);
+
+      verify(userRepository, never()).existsByNickname(anyString());
+      verify(userRepository).save(testUser);
+    }
+
+    @Test
+    @DisplayName("닉네임 확인을 지나 동시에 저장돼 유일 제약에 걸려도 닉네임 중복으로 답한다")
+    void adminUpdateNickname_NicknameRace_Duplicate() {
+      given(userRepository.findById(1L)).willReturn(Optional.of(testUser));
+      given(userRepository.existsByNickname("NewNick")).willReturn(false);
+      given(userRepository.save(testUser)).willReturn(testUser);
+      willThrow(uniqueViolation("uk_users_nickname")).given(userRepository).flush();
+
+      assertThatThrownBy(() -> userService.adminUpdateNickname(1L, "NewNick"))
+        .isInstanceOf(UserException.class)
+        .hasMessage(UserResponse.NICKNAME_ALREADY_EXISTS.getMessage());
+    }
+
+    @Test
+    @DisplayName("닉네임이 아닌 유일 제약 위반은 그 예외가 그대로 난다")
+    void adminUpdateNickname_OtherViolation_Propagates() {
+      given(userRepository.findById(1L)).willReturn(Optional.of(testUser));
+      given(userRepository.save(testUser)).willReturn(testUser);
+      DataIntegrityViolationException failure = uniqueViolation("uk_users_email");
+      willThrow(failure).given(userRepository).flush();
+
+      assertThatThrownBy(() -> userService.adminUpdateNickname(1L, "NewNick")).isSameAs(failure);
+    }
+
+    @Test
     @DisplayName("관리자가 사용자를 강제 탈퇴시킨다")
     void adminDeleteUser_Success() {
       // given
@@ -751,7 +811,7 @@ class UserServiceImplTest {
       verify(emailTokenRepository).deleteByUser(testUser);
       verify(passwordResetTokenRepository).deleteByUser(testUser);
       verify(accountRepository).findByUserIdWithLock(userId);
-      verify(accountEventPort).publishAccountDeleted(account, "회원 탈퇴");
+      verify(accountRepository).deleteAll(List.of(account));
       verify(userDeletionCleaner).record(keycloakId);
       verify(userDeletionCleaner).cleanUp(keycloakId);
       verify(keycloakService, never()).deleteUser(any());
@@ -1053,9 +1113,9 @@ class UserServiceImplTest {
     }
   }
 
-  // 닉네임 유일 제약 위반
-  private static org.springframework.dao.DataIntegrityViolationException nicknameViolation() {
+  // 그 이름의 유일 제약 위반
+  private static org.springframework.dao.DataIntegrityViolationException uniqueViolation(String constraint) {
     return new org.springframework.dao.DataIntegrityViolationException("dup",
-      new org.hibernate.exception.ConstraintViolationException("dup", new java.sql.SQLException("dup", "23505"), "uk_users_nickname"));
+      new org.hibernate.exception.ConstraintViolationException("dup", new java.sql.SQLException("dup", "23505"), constraint));
   }
 }

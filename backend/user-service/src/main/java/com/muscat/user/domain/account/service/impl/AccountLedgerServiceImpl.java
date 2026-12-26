@@ -122,16 +122,6 @@ public class AccountLedgerServiceImpl implements AccountLedgerService {
       account.getId(), event.getSymbol(), exDate, target, delta);
   }
 
-  // Trade 서비스 전용: USD 잔고 직접 업데이트
-  @Override
-  @Transactional
-  public void updateUsdBalance(Long accountId, Long userId, BigDecimal usdAmount,
-                               TransactionType type, String description) {
-    requireUsdBalanceType(type);
-    Account account = validateAccountAccess(accountId, userId);
-    record(account, account.adjustUsdBalance(validateUsdAmount(usdAmount)), type, description, null);
-  }
-
   @Override
   @Transactional(readOnly = true)
   public Page<DividendSettlement> getDividendSettlements(int page, int size) {
@@ -175,12 +165,5 @@ public class AccountLedgerServiceImpl implements AccountLedgerService {
       throw new AccountException(AccountResponse.INVALID_DEPOSIT_AMOUNT);
     }
     return Amounts.roundUsd(usdAmount);
-  }
-
-  // 매매 · 배당 종류만 USD 잔액을 바꿈
-  private static void requireUsdBalanceType(TransactionType type) {
-    if (type == TransactionType.DEPOSIT || type == TransactionType.EXCHANGE) {
-      throw new AccountException(AccountResponse.INVALID_TRANSACTION_TYPE);
-    }
   }
 }

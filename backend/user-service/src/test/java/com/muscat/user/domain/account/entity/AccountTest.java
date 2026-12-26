@@ -243,6 +243,27 @@ class AccountTest {
     assertThat(account.getBalanceKrw()).isEqualByComparingTo("9999999999999");
   }
 
+  @Test
+  @DisplayName("매도 정산 · 환전 뒤 달러 잔액이 10조 달러에 닿으면 거절하고 두 잔액과 평균 환율은 그대로다")
+  void rejectsUsdBalanceOverLimit() {
+    Account account = exchanged("9999999999990.00", "1300000", "1000.00", "1300");
+    BigDecimal krwBefore = account.getBalanceKrw();
+
+    assertThatThrownBy(() -> account.adjustUsdBalance(new BigDecimal("10.00")))
+      .isInstanceOf(AccountException.class)
+      .hasMessage(AccountResponse.USD_BALANCE_LIMIT_EXCEEDED.getMessage());
+    assertThatThrownBy(() -> account.exchange(ExchangeDirection.KRW_TO_USD, new BigDecimal("13000"), RATE))
+      .isInstanceOf(AccountException.class)
+      .hasMessage(AccountResponse.USD_BALANCE_LIMIT_EXCEEDED.getMessage());
+
+    assertThat(account.getBalanceKrw()).isEqualByComparingTo(krwBefore);
+    assertThat(account.getBalanceUsd()).isEqualByComparingTo("9999999999990");
+    assertThat(account.getTotalExchangedKrw()).isEqualByComparingTo("1300000");
+    assertThat(account.getAvgExchangeRate()).isEqualByComparingTo("1300");
+    account.adjustUsdBalance(new BigDecimal("9.99"));
+    assertThat(account.getBalanceUsd()).isEqualByComparingTo("9999999999999.99");
+  }
+
   @ParameterizedTest(name = "{0} {1} → {2}")
   @CsvSource({
     // 최소 금액 → 잔액 → 최대 금액 순서
