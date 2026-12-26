@@ -188,11 +188,13 @@ public class TradingServiceImpl implements TradingService {
     return amounts;
   }
 
-  // 지금 보유에 더해도 보유량 칸에 들어가는 매수인지(넘으면 HOLDING_QUANTITY_EXCEEDED)
+  // 보유와 정산을 기다리는 매수에 더해도 보유량 칸에 들어가는 매수인지(넘으면 HOLDING_QUANTITY_EXCEEDED)
   private void requireHoldingRoom(OrderCommand order) {
     BigDecimal held = holdingsRepository.findByUserIdAndAccountIdAndSymbol(order.userId(), order.accountId(),
       order.symbol()).map(Holdings::getTotalQuantity).orElse(BigDecimal.ZERO);
-    if (held.add(order.quantity()).compareTo(Holdings.MAX_QUANTITY) > 0) {
+    BigDecimal pending = tradeRepository.sumPendingBuyQuantity(order.userId(), order.accountId(), order.symbol())
+      .orElse(BigDecimal.ZERO);
+    if (held.add(pending).add(order.quantity()).compareTo(Holdings.MAX_QUANTITY) > 0) {
       throw new TradeException(TradeResponse.HOLDING_QUANTITY_EXCEEDED);
     }
   }

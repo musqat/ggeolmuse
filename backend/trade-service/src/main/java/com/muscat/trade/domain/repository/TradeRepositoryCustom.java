@@ -32,6 +32,9 @@ public interface TradeRepositoryCustom {
   // 체결 이벤트 발행 시각 저장(바꾼 행 수)
   long markEventPublished(Long id, LocalDateTime publishedAt);
 
+  // 정산을 기다리는 매수 수량의 합(없으면 빈 값)
+  Optional<BigDecimal> sumPendingBuyQuantity(String userId, Long accountId, String symbol);
+
   // 매도일에 팔 수 있는 수량(뒤 날짜 누적 보유도 음수가 안 되는 만큼)
   BigDecimal calculateSellableQuantity(
     String userId,

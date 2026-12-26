@@ -33,12 +33,16 @@ public class TradingCapacityServiceImpl implements TradingCapacityService {
 
   @Override
   public TradingCapacityResponseDto calculateBuyingCapacity(String userId, TradingCapacityRequestDto request) {
-    AccountBalanceDto balance = tradeAccountSupport.getAccountBalance(Long.valueOf(request.getAccountId()), userId);
+    Long accountId = Long.valueOf(request.getAccountId());
+    AccountBalanceDto balance = tradeAccountSupport.getAccountBalance(accountId, userId);
     TradeQuote quote = marketDataService.quoteOn(request.getSymbol(), request.getTradeDate());
     BigDecimal currentPrice = marketDataService.tradePrice(quote, priceType(request), request.getManualPrice());
 
     OrderPricing pricing = pricing(TradeType.BUY, request, currentPrice, balance);
-    BigDecimal maxShares = pricing.maxAffordable(balance.getBalanceUsd());
+    BigDecimal pending = tradeRepository.sumPendingBuyQuantity(userId, accountId, request.getSymbol())
+      .orElse(BigDecimal.ZERO);
+    BigDecimal maxShares = pricing.maxAffordable(balance.getBalanceUsd(),
+      heldQuantity(userId, accountId, request.getSymbol()).add(pending));
 
     log.info("매수 가능 수량 계산 완료: userId={}, symbol={}, 잔액={}, 주가={}, 체결가={}, 최대주수={}",
       userId, request.getSymbol(), balance.getBalanceUsd(), currentPrice, pricing.executionPrice(), maxShares);
@@ -50,9 +54,7 @@ public class TradingCapacityServiceImpl implements TradingCapacityService {
   public TradingCapacityResponseDto calculateSellingCapacity(String userId, TradingCapacityRequestDto request) {
     Long accountId = Long.valueOf(request.getAccountId());
     AccountBalanceDto balance = tradeAccountSupport.getAccountBalance(accountId, userId);
-    BigDecimal currentHoldings = holdingsRepository
-      .findByUserIdAndAccountIdAndSymbol(userId, accountId, request.getSymbol())
-      .map(Holdings::getTotalQuantity).orElse(BigDecimal.ZERO);
+    BigDecimal currentHoldings = heldQuantity(userId, accountId, request.getSymbol());
 
     TradeQuote quote = marketDataService.quoteOn(request.getSymbol(), request.getTradeDate());
     BigDecimal maxSellableShares = tradeRepository.calculateSellableQuantity(userId, accountId, request.getSymbol(),
@@ -64,6 +66,11 @@ public class TradingCapacityServiceImpl implements TradingCapacityService {
       userId, request.getSymbol(), currentHoldings, maxSellableShares, currentPrice, pricing.executionPrice());
     return TradingCapacityResponseDto.forSell(request.getSymbol(), quote.tradeDate(), currentPrice,
       currentHoldings, maxSellableShares, pricing.amounts(maxSellableShares).total());
+  }
+
+  private BigDecimal heldQuantity(String userId, Long accountId, String symbol) {
+    return holdingsRepository.findByUserIdAndAccountIdAndSymbol(userId, accountId, symbol)
+      .map(Holdings::getTotalQuantity).orElse(BigDecimal.ZERO);
   }
 
   private OrderPricing pricing(TradeType tradeType, TradingCapacityRequestDto request, BigDecimal marketPrice,

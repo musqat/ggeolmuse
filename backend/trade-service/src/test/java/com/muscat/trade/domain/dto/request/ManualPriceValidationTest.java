@@ -6,6 +6,7 @@ import com.muscat.trade.common.enums.type.PriceType;
 import jakarta.validation.ConstraintViolation;
 import jakarta.validation.Validation;
 import jakarta.validation.Validator;
+import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Digits;
 import java.math.BigDecimal;
 import java.util.Set;
@@ -85,5 +86,26 @@ class ManualPriceValidationTest {
     assertThat(digitsViolations(validator.validate(capacity(PriceType.MANUAL, "1234567890123.123456")))).isZero();
     assertThat(digitsViolations(validator.validate(capacity(PriceType.MANUAL, "150.1234567")))).isEqualTo(1);
     assertThat(digitsViolations(validator.validate(capacity(PriceType.MANUAL, "12345678901234")))).isEqualTo(1);
+  }
+
+  @Test
+  @DisplayName("직접입력 가격은 체결가 칸의 가장 작은 값(0.000001)부터 통과하고 0 이하는 막는다")
+  void smallestManualPrice() {
+    for (String price : new String[]{"0.0349", "0.000001"}) {
+      assertThat(minViolations(validator.validate(trade(PriceType.MANUAL, price)))).isZero();
+      assertThat(minViolations(validator.validate(capacity(PriceType.MANUAL, price)))).isZero();
+    }
+    for (String price : new String[]{"0", "-0.01"}) {
+      assertThat(minViolations(validator.validate(trade(PriceType.MANUAL, price)))).isEqualTo(1);
+      assertThat(minViolations(validator.validate(capacity(PriceType.MANUAL, price)))).isEqualTo(1);
+    }
+  }
+
+  // 직접입력 가격의 최솟값 위반만 셈
+  private static long minViolations(Set<? extends ConstraintViolation<?>> violations) {
+    return violations.stream()
+      .filter(v -> v.getPropertyPath().toString().equals("manualPrice"))
+      .filter(v -> v.getConstraintDescriptor().getAnnotation() instanceof DecimalMin)
+      .count();
   }
 }

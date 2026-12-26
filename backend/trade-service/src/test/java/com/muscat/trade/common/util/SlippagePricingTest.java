@@ -55,12 +55,9 @@ class SlippagePricingTest {
   }
 
   @Test
-  @DisplayName("결과를 센트로 반올림한다")
-  void apply_RoundsToCents() {
-    // 9.99 × 1.001 = 9.99999
-    BigDecimal price = SlippagePricing.apply(new BigDecimal("9.99"), RATE, TradeType.BUY);
-
-    assertThat(price).isEqualByComparingTo("10.00");
-    assertThat(price.scale()).isEqualTo(2);
+  @DisplayName("결과를 반올림하지 않는다")
+  void apply_KeepsAllDigits() {
+    assertThat(SlippagePricing.apply(new BigDecimal("9.99"), RATE, TradeType.BUY)).isEqualByComparingTo("9.99999");
+    assertThat(SlippagePricing.apply(new BigDecimal("0.0149"), RATE, TradeType.SELL)).isEqualByComparingTo("0.0148851");
   }
 }

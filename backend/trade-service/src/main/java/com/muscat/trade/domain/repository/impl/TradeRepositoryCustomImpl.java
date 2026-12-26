@@ -98,6 +98,21 @@ public class TradeRepositoryCustomImpl implements TradeRepositoryCustom {
       .execute();
   }
 
+  @Override
+  public Optional<BigDecimal> sumPendingBuyQuantity(String userId, Long accountId, String symbol) {
+    return Optional.ofNullable(queryFactory
+      .select(trade.quantity.sumBigDecimal())
+      .from(trade)
+      .where(
+        trade.userId.eq(userId),
+        trade.accountId.eq(accountId),
+        trade.symbol.eq(symbol),
+        trade.tradeType.eq(TradeType.BUY),
+        trade.status.eq(TradeStatus.PENDING)
+      )
+      .fetchOne());
+  }
+
   // 매도일까지 누적 보유와 매도일 뒤 체결마다의 누적 보유(거래일 → 체결 시각 순) 가운데 최솟값(팔아도 뒤 보유가 음수가 아닌 양)
   @Override
   public BigDecimal calculateSellableQuantity(

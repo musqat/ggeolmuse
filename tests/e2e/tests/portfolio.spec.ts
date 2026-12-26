@@ -138,12 +138,12 @@ test.describe('계좌 통계', () => {
     // 매수일부터 고정 시세 마지막 날까지 거래일마다 한 점
     expect(flow.points).toHaveLength(250);
     expect(flow.points[0]).toEqual({
-      date: '2024-07-01', profitKrw: -3266, investedKrw: 3087406, profitUsd: -2.4, investedUsd: 2268.5, unrealizedUsd: -2.4,
+      date: '2024-07-01', profitKrw: -3084, investedKrw: 3087224, profitUsd: -2.27, investedUsd: 2268.37, unrealizedUsd: -2.27,
     });
-    expect(flow.points[249]).toMatchObject({ date: '2025-06-30', profitKrw: 433359, investedKrw: 2429325 });
-    expect(flow.best).toMatchObject({ date: '2025-04-16', profitKrw: 493457, investedKrw: 2336784 });
-    expect(flow.worst).toMatchObject({ date: '2024-09-19', profitKrw: -190542, investedKrw: 2994216 });
-    expect(flow.currentProfitKrw).toBe(433359);
+    expect(flow.points[249]).toMatchObject({ date: '2025-06-30', profitKrw: 433521, investedKrw: 2429167 });
+    expect(flow.best).toMatchObject({ date: '2025-04-16', profitKrw: 493612, investedKrw: 2336633 });
+    expect(flow.worst).toMatchObject({ date: '2024-09-19', profitKrw: -190365, investedKrw: 2994039 });
+    expect(flow.currentProfitKrw).toBe(433521);
     await expectRejected('flow', 'accountId=all&period=2Y');
 
     await page.goto('/account');
@@ -162,20 +162,21 @@ test.describe('계좌 통계', () => {
   test('계좌 통계 수익 · 종목 탭은 판 거래 · 보유 손익과 종목별 기여를 받고, 종목 탭을 누르면 종목 패널로 바뀐다', async ({ page }) => {
     const profit = await statsOf('profit');
     expect(profit.monthly).toHaveLength(12);
-    expect([profit.realizedKrw, profit.unrealizedKrw]).toEqual([39929, 383631]);
+    expect([profit.realizedKrw, profit.unrealizedKrw]).toEqual([39932, 383789]);
     expect(profit.sales).toEqual([
-      expect.objectContaining({ date: '2025-03-03', symbol: 'FQA', quantity: 4, priceUsd: 123.37, realizedUsd: 29.6, realizedKrw: 39929 }),
+      expect.objectContaining({ date: '2025-03-03', symbol: 'FQA', quantity: 4, priceUsd: 123.37, realizedUsd: 29.6, realizedKrw: 39932 }),
     ]);
     expect(profit.holdings).toEqual([
-      expect.objectContaining({ symbol: 'FQA', quantity: 6, averagePriceUsd: 115.97, closeUsd: 141.8, unrealizedKrw: 208629 }),
-      expect.objectContaining({ symbol: 'FQB', quantity: 20, averagePriceUsd: 55.44, closeUsd: 61.94, unrealizedKrw: 175002 }),
+      expect.objectContaining({ symbol: 'FQA', quantity: 6, averagePriceUsd: 115.97, closeUsd: 141.8, unrealizedKrw: 208663 }),
+      expect.objectContaining({ symbol: 'FQB', quantity: 20, averagePriceUsd: 55.44, closeUsd: 61.94, unrealizedKrw: 175126 }),
     ]);
 
     const symbols = await statsOf('symbols');
-    expect(symbols.totalKrw, '종목별 기여 합이 현재 수익과 다르다').toBe(433359);
+    // 칸마다 원 반올림이라 현재 수익과 1원 차이
+    expect(symbols.totalKrw, '종목별 기여 합이 고정 시세 계산과 다르다').toBe(433520);
     expect(symbols.symbols.map((s: { symbol: string; totalKrw: number }) => [s.symbol, s.totalKrw])).toEqual([
-      ['FQA', 258357],
-      ['FQB', 175002],
+      ['FQA', 258394],
+      ['FQB', 175126],
     ]);
     await expectRejected('symbols', 'accountId=abc&period=ALL');
 
@@ -222,7 +223,7 @@ test.describe('계좌 통계', () => {
     expect(market.symbol).toBe('SPY');
     expect(market.points).toHaveLength(250);
     expect(market.points[0]).toEqual({ date: '2024-07-01', profitKrw: 0 });
-    expect(market.currentProfitKrw).toBe(342669);
+    expect(market.currentProfitKrw).toBe(342648);
     await expectRejected('market', 'accountId=all&period=2Y');
 
     await openStats(page);

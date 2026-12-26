@@ -157,6 +157,22 @@ class TradeRepositoryTest {
   }
 
   @Test
+  @DisplayName("정산을 기다리는 매수 수량의 합은 그 자리의 대기 매수만 더하고 없으면 빈 값")
+  void sumPendingBuyQuantity() {
+    LocalDate day = LocalDate.of(2024, 9, 16);
+    saveDated("AAPL", "2", TradeStatus.PENDING, day);
+    saveDated("AAPL", "1.5", TradeStatus.PENDING, day);
+    saveDated("AAPL", "7", TradeStatus.COMPLETED, day);
+    saveDated("AAPL", "8", TradeStatus.CANCELLED, day);
+    saveDated("MSFT", "4", TradeStatus.COMPLETED, day);
+
+    assertThat(tradeRepository.sumPendingBuyQuantity("user-1", 20L, "AAPL"))
+      .hasValueSatisfying(sum -> assertThat(sum).isEqualByComparingTo("3.5"));
+    assertThat(tradeRepository.sumPendingBuyQuantity("user-1", 20L, "MSFT")).isEmpty();
+    assertThat(tradeRepository.sumPendingBuyQuantity("user-1", 21L, "AAPL")).isEmpty();
+  }
+
+  @Test
   @DisplayName("배당용 조회는 그 종목을 배당락일 전에 체결한 사용자 · 계좌 쌍을 한 번씩 계좌 순으로 준다")
   void findPositionsTradedBefore_ForDividend() {
     LocalDate exDate = LocalDate.of(2024, 9, 16);
