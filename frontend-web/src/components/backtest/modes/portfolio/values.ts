@@ -62,11 +62,12 @@ const rowOf = (asset: Fields, index: number): Saved<PortfolioRow> => {
     takeProfit: percent(asset.takeProfitRate),
     stopLoss: percent(asset.stopLossRate),
     strategy: type,
-    shortWindow: text(strategy.shortWindow),
-    longWindow: text(strategy.longWindow),
-    bandWindow: text(strategy.bandWindow),
-    upper: percent(strategy.upperRate),
-    lower: percent(strategy.lowerRate),
+    // 이동평균 · 밴드 값이 없으면 화면 기본값
+    shortWindow: text(strategy.shortWindow) || undefined,
+    longWindow: text(strategy.longWindow) || undefined,
+    bandWindow: text(strategy.bandWindow) || undefined,
+    upper: percent(strategy.upperRate) || undefined,
+    lower: percent(strategy.lowerRate) || undefined,
     // 체결 시점이 없는 옛 이동평균 · 밴드 기록은 신호 난 날 종가
     executionTiming: strategy.executionTiming ?? (type === 'MA_CROSS' || type === 'MA_BAND' ? 'SAME_DAY_CLOSE' : undefined),
     taxSaleOrder: num(asset.taxSaleOrder) ?? index + 1,

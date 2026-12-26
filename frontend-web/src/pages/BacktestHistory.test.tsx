@@ -57,6 +57,19 @@ describe('지난 백테스트 기록 페이지', () => {
     expect(await screen.findByText('백테스트를 실행하면 여기에 기록됩니다.')).toBeInTheDocument()
   })
 
+  it('기록을 못 받으면 기록 없음 대신 실패와 다시 시도를 보이고, 누르면 다시 받는다', async () => {
+    vi.mocked(backtestApi.getHistory).mockRejectedValueOnce(new Error('down'))
+    renderPage()
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('백테스트 기록을 불러오지 못했습니다')
+    expect(screen.queryByText('백테스트를 실행하면 여기에 기록됩니다.')).toBeNull()
+
+    await userEvent.click(screen.getByRole('button', { name: '다시 시도' }))
+
+    expect(await screen.findByText('백테스트를 실행하면 여기에 기록됩니다.')).toBeInTheDocument()
+    expect(screen.queryByRole('alert')).toBeNull()
+  })
+
   it('로그인하지 않았으면 서버에 묻지 않고 이 기기의 기록을 보인다', () => {
     auth.isAuthenticated = false
     auth.user = null

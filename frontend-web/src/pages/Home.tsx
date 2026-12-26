@@ -186,11 +186,13 @@ const Home: React.FC = () => {
                 { symbol: 'AMZN', name: 'Amazon', currentPrice: 0 },
               ]).map((s) => {
                 const cp = prices?.[s.symbol]?.changePercent ?? null;
-                const up = cp === null ? true : cp >= 0;
+                const up = cp !== null && cp >= 0;
+                // 등락률을 못 받았으면 색 없이
+                const tone = cp === null ? { dot: 'bg-tx-3', text: 'text-tx-3' } : up ? { dot: 'bg-gain', text: 'text-gain' } : { dot: 'bg-loss', text: 'text-loss' };
                 return (
                   <Link key={s.symbol} to={`/charts/${s.symbol}`} className="flex items-center justify-between px-3 py-2.5 bg-surface/50 rounded-[9px] border border-line/50 hover:border-brand/30 transition-colors">
                     <div className="flex items-center gap-2.5">
-                      <span className={`w-2 h-2 rounded-full ${up ? 'bg-gain' : 'bg-loss'}`} />
+                      <span className={`w-2 h-2 rounded-full ${tone.dot}`} />
                       <div>
                         <div className="text-[13px] font-bold text-tx-1 leading-tight">{s.symbol}</div>
                         <div className="text-[11px] text-tx-3 leading-tight">{s.name}</div>
@@ -200,8 +202,8 @@ const Home: React.FC = () => {
                       <div className="text-[13px] font-semibold text-tx-1">
                         {s.currentPrice > 0 ? formatUsd(s.currentPrice) : NO_VALUE}
                       </div>
-                      <div className={`text-[11.5px] font-semibold ${up ? 'text-gain' : 'text-loss'}`}>
-                        {cp !== null ? `${up ? '▲' : '▼'} ${formatPercent(Math.abs(cp))}` : `${up ? '▲' : '▼'} 변동`}
+                      <div className={`text-[11.5px] font-semibold ${tone.text}`}>
+                        {cp !== null ? `${up ? '▲' : '▼'} ${formatPercent(Math.abs(cp))}` : NO_VALUE}
                       </div>
                     </div>
                   </Link>

@@ -293,10 +293,14 @@ export const portfolioRowIssues = (
 export const isWeightSumBad = (rows: PortfolioRow[], allocation: PortfolioAllocation, messages: PortfolioRowMessages[]) =>
   allocation === 'WEIGHT' && messages.every((message) => !message.value) && !isWeightSumOk(rows);
 
+// 최대 횟수 상한
+const MAX_PURCHASES = 1_000_000;
+
 export const maxIssue = (max: string): FieldMessage | null => {
   if (!max.trim()) return null;
   const value = Number(max);
-  return Number.isInteger(value) && value >= 1 ? null : error('1 이상 정수');
+  if (!Number.isInteger(value) || value < 1) return error('1 이상 정수');
+  return value > MAX_PURCHASES ? error(`${formatNumber(MAX_PURCHASES)} 이하`) : null;
 };
 
 // 이동평균 기간 칸 오류(칸마다 2 ~ 250 정수, 짧은 기간이 긴 기간 이상이면 짧은 칸)

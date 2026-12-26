@@ -42,7 +42,7 @@ const AccountStats: React.FC = () => {
   // 탭마다 자세히 펼치기 열림
   const [openFolds, setOpenFolds] = useState<Partial<Record<StatsTab, boolean>>>({});
   const tabButtons = useRef<(HTMLButtonElement | null)[]>([]);
-  const { accounts, totalAssets, assetsOf, loading } = useAccountData(isAuthenticated);
+  const { accounts, totalAssets, stocksUnavailable, assetsOf, loading } = useAccountData(isAuthenticated);
 
   const flow = useQuery({
     queryKey: ['portfolio', 'stats', 'flow', accountId, period],
@@ -123,6 +123,7 @@ const AccountStats: React.FC = () => {
             period={period}
             flow={data}
             assets={assets}
+            stocksUnavailable={stocksUnavailable}
             scope={scope}
             accountNames={accountNames}
           />

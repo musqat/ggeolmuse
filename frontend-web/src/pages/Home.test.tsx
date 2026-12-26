@@ -62,6 +62,14 @@ describe('Home', () => {
     expect(screen.getByText('▼ 0.50%')).toBeInTheDocument()
   })
 
+  it('등락률을 못 받은 종목은 오른 표시 대신 대시를 보인다', async () => {
+    renderHome()
+
+    const google = await screen.findByRole('link', { name: /GOOGL/ })
+    expect(google).toHaveTextContent(/-$/)
+    expect(google.querySelector('.text-gain, .bg-gain')).toBeNull()
+  })
+
   it('배당락일에도 시총 1위 등락은 수정 종가가 아니라 종가로 센다', async () => {
     vi.mocked(stockApi.getOHLCData).mockResolvedValue({
       data: [
@@ -108,7 +116,8 @@ describe('Home', () => {
     for (const symbol of ['AAPL', 'MSFT', 'GOOGL', 'AMZN']) {
       expect(screen.getByText(symbol)).toBeInTheDocument()
     }
-    expect(screen.getAllByText('-')).toHaveLength(5)
+    // 큰 칸 하나 + 목록 넷의 값 · 등락
+    expect(screen.getAllByText('-')).toHaveLength(9)
   })
 
   it('시세를 못 받으면 자리 표시와 함께 실패와 다시 시도를 보이고 다시 시도하면 다시 받는다', async () => {

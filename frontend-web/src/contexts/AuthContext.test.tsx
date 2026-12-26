@@ -305,7 +305,11 @@ describe('AuthProvider 다른 탭', () => {
     localStorage.setItem('accessToken', next)
     act(() => storageEvent(next, tokenOf('kc-1')))
 
+    // 새 내 정보가 올 때까지 로그아웃 상태라 고른 계좌 · AI 대화를 비움
+    expect(result.current.isAuthenticated).toBe(false)
+    expect(result.current.user).toBeNull()
     await waitFor(() => expect(result.current.user).toEqual(other))
+    expect(result.current.isAuthenticated).toBe(true)
     expect(client.getQueryData(['accounts'])).toBeUndefined()
   })
 })

@@ -39,11 +39,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       const before = subOf(event.oldValue);
       if (before !== undefined && before === subOf(event.newValue)) return;
       clearUserData();
-      if (event.newValue === null) {
-        setIsAuthenticated(false);
-        setUser(null);
-        return;
-      }
+      // 다른 계정이어도 새 내 정보가 올 때까지 로그아웃 상태(고른 계좌 · AI 대화를 비움)
+      setIsAuthenticated(false);
+      setUser(null);
+      if (event.newValue === null) return;
       authApi.getCurrentUser()
         .then((response) => {
           setUser(response.data);

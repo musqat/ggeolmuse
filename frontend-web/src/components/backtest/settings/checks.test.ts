@@ -310,11 +310,13 @@ describe('설정 칸 검사', () => {
     })
   })
 
-  it('최대 횟수: 비면 제한 없음, 적으면 1 이상 정수', () => {
+  it('최대 횟수: 비면 제한 없음, 적으면 1 이상 1,000,000 이하 정수', () => {
     expect(maxIssue('')).toBeNull()
     expect(maxIssue('3')).toBeNull()
     expect(maxIssue('0')).toEqual(error('1 이상 정수'))
     expect(maxIssue('2.5')).toEqual(error('1 이상 정수'))
+    expect(maxIssue('1000000')).toBeNull()
+    expect(maxIssue('1000001')).toEqual(error('1,000,000 이하'))
   })
 
   it('이동평균 기간: 칸마다 2 ~ 250 정수, 짧은 기간이 긴 기간 이상이면 짧은 칸 오류', () => {

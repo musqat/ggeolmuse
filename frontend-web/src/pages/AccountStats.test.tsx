@@ -196,6 +196,13 @@ describe('AccountStats', () => {
     await waitFor(() => expect(portfolioApi.getProfitFlow).toHaveBeenLastCalledWith(3, 'ALL'))
   })
 
+  it('보유 평가액을 못 받으면 오늘 총자산이 현금만이라고 적는다', async () => {
+    vi.mocked(portfolioApi.getPortfolioSummary).mockRejectedValue(new Error('down'))
+    renderPage()
+
+    await waitFor(() => expect(stat('오늘 총자산')).toHaveTextContent('현금만(보유 평가액을 못 받음)'))
+  })
+
   it('그 날짜에 들고 있던 종목이 없으면(원금 0) % 와 원금 없이 날짜만 보인다', async () => {
     vi.mocked(portfolioApi.getProfitFlow).mockResolvedValue({
       data: { ...FLOW, worst: { date: '2026-07-03', profitKrw: -50_000, investedKrw: 0 } },

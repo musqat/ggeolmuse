@@ -3,7 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { BarChart3, Play, ExternalLink, History, RotateCcw } from "lucide-react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../hooks/useAuth";
-import { stockApi } from "../services/api";
+import { supportedSymbolsQuery } from "../hooks/stockQueries";
 import type { BacktestMode } from "@components/backtest/shared/backtestDisplay";
 import { useBacktestOptions } from "@components/backtest/shared/backtestOptions";
 import { useBacktestRunner } from "@components/backtest/modes/useBacktestRunner";
@@ -64,6 +64,8 @@ const useErrorAnnouncement = (count: number) => {
   return text;
 };
 
+const NO_SYMBOLS: string[] = [];
+
 const Backtest: React.FC = () => {
   const { isAuthenticated } = useAuth();
   const settingsRef = useRef<HTMLDivElement>(null);
@@ -75,16 +77,8 @@ const Backtest: React.FC = () => {
   const options = useBacktestOptions();
   const [detailOpen, setDetailOpen] = useState(false);
 
-  const { data: supportedSymbols = ["AAPL", "MSFT", "GOOGL", "TSLA", "NVDA"] } =
-    useQuery({
-      queryKey: ["stock", "symbols"],
-      queryFn: async () => {
-        const response = await stockApi.getAllSymbols();
-        const assets = Array.isArray(response.data) ? response.data : [];
-        return assets.map((asset) => String(asset.symbol).toUpperCase());
-      },
-      staleTime: 10 * 60 * 1000,
-    });
+  // 목록을 못 받으면 빈 목록(종목이 목록에 있는지 보지 않음)
+  const { data: supportedSymbols = NO_SYMBOLS } = useQuery(supportedSymbolsQuery);
 
   const runner = useBacktestRunner(isAuthenticated);
   const { isRunning, result, inputs, error } = runner;
@@ -125,8 +119,12 @@ const Backtest: React.FC = () => {
       modes: Object.fromEntries(modes.map((m) => [m.id, m.saved])),
     });
 
-  // 모드 · 종목 · 기간 · 세부 설정 · 모드마다 값을 한 번에(모드가 바뀌면 결과를 지움)
+  // 넘겨받은 설정의 출처(다음 실행 한 번만 요청에 실음)
+  const pendingSource = useRef<RunSource | undefined>(undefined);
+
+  // 모드 · 종목 · 기간 · 세부 설정 · 모드마다 값을 한 번에(모드가 바뀌면 결과를 지우고, 앞 설정의 출처를 비움)
   const apply = (settings: SettingsSnapshot) => {
+    pendingSource.current = undefined;
     const nextMode = oneOf(settings.mode, MODE_IDS, "simple");
     if (nextMode !== mode) runner.reset();
     setMode(nextMode);
@@ -176,8 +174,6 @@ const Backtest: React.FC = () => {
   // 기록 화면 · AI 추천 · 포트폴리오 · 차트에서 넘긴 설정은 한 번만 채우고 주소의 상태를 비움(새로고침해도 다시 채우지 않음, 열린 화면에도 채움)
   const location = useLocation();
   const navigate = useNavigate();
-  // 넘겨받은 설정의 출처(다음 실행 한 번만 요청에 실음)
-  const pendingSource = useRef<RunSource | undefined>(undefined);
   useEffect(() => {
     const state = location.state as { settings?: unknown; from?: string } | null;
     const incoming = parseSnapshot(JSON.stringify(state?.settings ?? null));

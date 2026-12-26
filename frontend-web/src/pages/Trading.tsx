@@ -95,7 +95,7 @@ const Trading: React.FC = () => {
 거래일 ${tradeDate}
 기준가 ${formatUsdPrice(currentPrice)}
 ` +
-        `예상 금액 ${formatUsd(totalAmount)}(슬리피지 · 수수료 별도)`,
+        `예상 금액 ${formatUsd(totalAmount)}(${priceType === 'limit' ? '' : '슬리피지 · '}수수료 별도)`,
       { title: '주문 확인', confirmText: side },
     );
     if (!confirmed) return;

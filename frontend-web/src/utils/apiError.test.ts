@@ -29,6 +29,17 @@ describe('getApiErrorMessage', () => {
     expect(getApiErrorMessage(err, '기본값')).toBe('매수일이 매도일보다 뒤입니다')
   })
 
+  it('칸 검증에 걸리면 detail 대신 한글로 온 첫 칸의 문구를 쓴다', () => {
+    const err = axiosErrorWith(400, { detail: '입력값 검증에 실패했습니다', validationErrors: { amount: '최소 입금액은 1,000원입니다' } })
+
+    expect(getApiErrorMessage(err, '기본값')).toBe('최소 입금액은 1,000원입니다')
+    expect(getServerMessage(err)).toBe('최소 입금액은 1,000원입니다')
+    for (const validationErrors of [{}, { symbol: 'too long' }]) {
+      expect(getApiErrorMessage(axiosErrorWith(400, { detail: '입력값 검증에 실패했습니다', validationErrors }), '기본값'))
+        .toBe('입력값 검증에 실패했습니다')
+    }
+  })
+
   it('서버 문구가 없으면 axios 의 영어 문구 대신 기본값을 쓴다', () => {
     expect(getApiErrorMessage(axiosErrorWith(400, { message: '이름은 비워둘 수 없습니다' }), '기본값')).toBe('기본값')
     expect(getApiErrorMessage(axiosErrorWith(500, {}, 'Request failed with status code 500'), '기본값')).toBe('기본값')

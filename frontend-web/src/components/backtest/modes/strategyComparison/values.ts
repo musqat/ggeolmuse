@@ -51,11 +51,11 @@ export const readSaved = (saved: unknown): StrategyComparisonSettings => {
   return { ...next, chips, openId: chips.some((chip) => chip.id === next.openId) ? next.openId : '' };
 };
 
-// 전략 비교 칩 하나의 칸(요청 칸 이름 → 칩 칸)
-const chipParams = (type: ComparisonStrategyType, strategy: Fields): StrategyParams => {
+// 전략 비교 칩 하나의 칸(요청 칸 이름 → 칩 칸, 시작일은 비교 요청의 것)
+const chipParams = (type: ComparisonStrategyType, strategy: Fields, startDate: unknown): StrategyParams => {
   switch (type) {
     case 'DCA': {
-      const schedule = scheduleOf(strategy);
+      const schedule = scheduleOf({ ...strategy, startDate });
       return {
         amountPerPurchase: text(strategy.amountPerPurchase),
         cadence: schedule.cadence,
@@ -87,19 +87,19 @@ const chipParams = (type: ComparisonStrategyType, strategy: Fields): StrategyPar
 };
 
 // 전략 비교 칩(요청 이름이 종류 그대로면 화면 이름, 칸이 빈 것은 빼서 기본값을 씀)
-const chipsOf = (strategies: unknown) =>
+const chipsOf = (strategies: unknown, startDate: unknown) =>
   (Array.isArray(strategies) ? strategies : [])
     .filter(isRecord)
     .filter((strategy) => TYPES.includes(strategy.strategyType as ComparisonStrategyType))
     .map((strategy, index) => {
       const type = strategy.strategyType as ComparisonStrategyType;
       const name = text(strategy.name);
-      const params = Object.fromEntries(Object.entries(chipParams(type, strategy)).filter(([, value]) => value !== ''));
+      const params = Object.fromEntries(Object.entries(chipParams(type, strategy, startDate)).filter(([, value]) => value !== ''));
       return { id: `c${index + 1}`, type, name: !name || name === type ? strategyByType(type).name : name, params };
     });
 
 export const fromRequest = (req: Fields): Saved<StrategyComparisonSettings> => ({
   investment: text(req.investmentAmount),
-  chips: chipsOf(req.strategies),
+  chips: chipsOf(req.strategies, req.startDate),
   openId: '',
 });

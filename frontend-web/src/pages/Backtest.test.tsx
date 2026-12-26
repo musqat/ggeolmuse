@@ -2004,6 +2004,25 @@ describe('Backtest 페이지 직전 설정 · 설정 초기화', () => {
   })
 })
 
+describe('Backtest 페이지 종목 목록', () => {
+  it('종목 목록을 못 받으면 목록에 있는지 보지 않고 요청한다', async () => {
+    vi.mocked(stockApi.getAllSymbols).mockRejectedValue(new Error('down'))
+    const settings = settingsFromRequest('SIMPLE', JSON.stringify({ symbol: 'KO', purchaseDate: '2024-01-02', investmentAmount: 300000 }))
+    render(
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        <MemoryRouter initialEntries={[{ pathname: '/backtest', state: { settings } }]}>
+          <Backtest />
+        </MemoryRouter>
+      </QueryClientProvider>
+    )
+
+    await vi.waitFor(() => expect(stockApi.getAllSymbols).toHaveBeenCalled())
+    await runBacktest()
+
+    expect(vi.mocked(backtestApi.runSimulation).mock.calls[0]?.[0]).toMatchObject({ symbol: 'KO' })
+  })
+})
+
 describe('Backtest 페이지 기록 설정 불러오기', () => {
   it('기록에서 넘긴 설정으로 모드 · 값을 채우고, 실행하면 기록과 같은 요청을 보낸다', async () => {
     const request = {
@@ -2080,5 +2099,25 @@ describe('Backtest 페이지 AI 추천 설정', () => {
     const calls = vi.mocked(backtestApi.runDcaStrategy).mock.calls
     expect(calls[0][0]).toMatchObject({ source: 'recommend' })
     expect(calls[1][0]).not.toHaveProperty('source')
+  })
+
+  it.each(['되돌리기', '설정 초기화'])('추천 설정을 %s 로 바꾼 뒤 실행하면 출처를 싣지 않는다', async (button) => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    render(
+      <QueryClientProvider client={client}>
+        <MemoryRouter initialEntries={['/backtest']}>
+          <Backtest />
+          <RecommendButton />
+          <Notifications />
+        </MemoryRouter>
+      </QueryClientProvider>
+    )
+
+    await userEvent.click(screen.getByRole('button', { name: '추천 설정 넘기기' }))
+    await screen.findByText('AI 추천 설정을 불러옴')
+    await userEvent.click(screen.getByRole('button', { name: button }))
+    await runBacktest()
+
+    expect(vi.mocked(backtestApi.runSimulation).mock.calls[0][0]).not.toHaveProperty('source')
   })
 })

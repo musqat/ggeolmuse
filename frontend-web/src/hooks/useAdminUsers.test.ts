@@ -5,6 +5,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { userAdminApi } from '@services/adminApi'
 import { useAdminUsers } from './useAdminUsers'
 import { notify } from '@/components/common/notify'
+import { AxiosError, type AxiosResponse } from 'axios'
 
 vi.mock('@services/adminApi', () => ({
   userAdminApi: {
@@ -151,6 +152,15 @@ describe('useAdminUsers 바꾸기', () => {
 
     expect(result.current.error).toBe(errorText)
     expect(alertSpy).not.toHaveBeenCalled()
+  })
+
+  it.each(cases)('%s: 서버가 거절하면 서버 문구를 둔다', async (_name, call, method) => {
+    mockOf(method).mockRejectedValue(new AxiosError('fail', 'ERR', undefined, undefined, { status: 409, data: { detail: '서버 사유' } } as AxiosResponse))
+    const { result } = await renderLoaded()
+
+    await act(async () => { await call(result.current) })
+
+    expect(result.current.error).toBe('서버 사유')
   })
 
   it('닉네임 · 비밀번호 변경은 끝나면 true, 실패하면 false 와 작업 오류 문구', async () => {
