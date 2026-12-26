@@ -32,6 +32,7 @@ func main() {
 	site := flag.String("site", "", "스모크 요청 · 운영 시간 확인용 공개 주소")
 	wait := flag.Duration("wait", 20*time.Minute, "ArgoCD 반영 대기 시간")
 	revision := flag.String("revision", "", "ArgoCD 가 반영해야 할 커밋(40자리, 비우면 태그만 대조)")
+	requireOpen := flag.Bool("require-open", false, "운영 시간 밖이면 건너뛰지 않고 실패")
 	flag.Parse()
 	var want map[string]string
 	if *valuesPath != "" {
@@ -52,7 +53,7 @@ func main() {
 			accessID: os.Getenv("CF_ACCESS_CLIENT_ID"), accessSecret: os.Getenv("CF_ACCESS_CLIENT_SECRET"),
 			site: strings.TrimSuffix(*site, "/"), wait: *wait, interval: 15 * time.Second,
 			client: &http.Client{Timeout: 20 * time.Second}, latest: masterTags(*valuesPath), revision: *revision,
-			contains: gitContains}
+			contains: gitContains, requireOpen: *requireOpen}
 		ctx, cancel := context.WithTimeout(context.Background(), *wait+time.Minute)
 		code := runPublic(ctx, p, want, os.Stdout)
 		cancel()
@@ -97,7 +98,7 @@ func masterTags(path string) func(context.Context) map[string]string {
 		rel = "./" + rel
 	}
 	return func(ctx context.Context) map[string]string {
-		if exec.CommandContext(ctx, "git", "fetch", "-q", "--depth=1", "origin", "master").Run() != nil {
+		if exec.CommandContext(ctx, "git", "fetch", "-q", "origin", "master").Run() != nil {
 			return nil
 		}
 		text, err := exec.CommandContext(ctx, "git", "show", "FETCH_HEAD:"+rel).Output()

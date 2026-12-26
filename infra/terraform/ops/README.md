@@ -17,8 +17,8 @@ k8s 클러스터(노드 · 보안 그룹 · 노드 역할)는 상태를 따로 �
 
 ## 읽기 전용 plan
 
-- 언제 — `infra/terraform/ops/` 를 바꾸는 PR, 주 1회 master
-- 결과 — 바뀌는 주소만 잡 요약에(값 · 상태 잠금 없음), 주간 plan 에 차이가 있으면 실패
+- 언제 — `infra/terraform/ops/` 를 바꾸는 PR, master 는 주 1회 · 직접 실행(Actions 의 terraform plan)
+- 결과 — 바뀌는 주소만 잡 요약에(값 · 상태 잠금 없음), master 의 plan 에 차이가 있으면 실패
 - 역할 — GitHub OIDC, 읽기 전용(`ci-plan-role.tf`)
 - 변수 — 저장소 시크릿 `TERRAFORM_TFVARS`(변수를 더하면 같이 갱신)
 - 테스트 — 문법 검사 · 가짜 AWS 프로바이더 테스트(`tests/*.tftest.hcl`)

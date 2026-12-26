@@ -1,5 +1,6 @@
 name: 아침 롤아웃 다시 확인
-# 평일 아침 기동 뒤 master 값 파일의 서비스 태그가 모두 배포됐는지와 공개 스모크를 다시 확인(밤 · 주말 릴리스는 운영 시간 밖이라 건너뜀, 실패는 메일로)
+# 평일 아침 기동 뒤 master 값 파일의 서비스 태그가 모두 배포됐는지와 공개 스모크를 다시 확인(밤 · 주말 릴리스는 운영 시간 밖이라 건너뜀),
+# 늦게 시작해 운영 시간 밖이면 확인하지 못한 것으로 실패(실패는 메일로)
 on:
   schedule:
     # 07:40 KST(EC2 07:00 기동 · 07:20 아침 확인 뒤)
@@ -25,6 +26,7 @@ jobs:
         with:
           title: 아침 롤아웃 다시 확인
           wait: 10m
+          require-open: 'true'
           argocd-token: ${{ secrets.ARGOCD_TOKEN }}
           cf-access-client-id: ${{ secrets.CF_ACCESS_CLIENT_ID }}
           cf-access-client-secret: ${{ secrets.CF_ACCESS_CLIENT_SECRET }}

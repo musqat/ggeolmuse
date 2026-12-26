@@ -73,10 +73,12 @@ type public struct {
 	client       *http.Client
 	// 지금 master 값 파일의 서비스별 태그(못 읽으면 nil, 비우면 안 봄)
 	latest func(context.Context) map[string]string
-	// ArgoCD 가 반영해야 할 커밋(비우면 안 봄, 태그가 그대로인 설정 내기용)
+	// ArgoCD 가 반영해야 할 커밋(비우면 안 봄, 태그만으로 반영을 가릴 수 없는 설정 내기 · 되돌리기용)
 	revision string
 	// got 커밋이 want 커밋을 품는지(뒤 릴리스 커밋이 덮은 경우, 비우면 같은 커밋만)
 	contains func(got, want string) bool
+	// 운영 시간 밖이면 건너뛰지 않고 실패
+	requireOpen bool
 }
 
 // fatalError 는 다시 물어도 같은 ArgoCD 응답(Access 로그인으로 이동 · JSON 아님)
@@ -100,7 +102,7 @@ type appStatus struct {
 	} `json:"status"`
 }
 
-// runPublic 은 기대 태그 반영 · 정상 상태를 기다린 뒤 스모크 요청 한 번(종료 코드 0 통과 · 건너뜀, 1 실패)
+// runPublic 은 기대 태그 반영 · 정상 상태를 기다린 뒤 스모크 요청 한 번(종료 코드 0 통과 · 운영 시간 밖 건너뜀, 1 실패)
 func runPublic(ctx context.Context, p public, want map[string]string, w io.Writer) int {
 	if len(want) == 0 {
 		fmt.Fprintln(w, "FAIL  대조할 태그 없음(-argocd 는 -values 와 같이)")
@@ -109,6 +111,10 @@ func runPublic(ctx context.Context, p public, want map[string]string, w io.Write
 	deadline := time.Now().Add(p.wait)
 	for {
 		if p.offHours(ctx) {
+			if p.requireOpen {
+				fmt.Fprintf(w, "FAIL  %s 운영 시간 밖 · 롤아웃 · 스모크를 확인하지 못함\n", p.site)
+				return 1
+			}
 			fmt.Fprintf(w, "SKIP  %s 운영 시간 밖 · 롤아웃 · 스모크 확인 건너뜀\n", p.site)
 			fmt.Fprintln(w, "::warning::운영 시간 밖이라 롤아웃 · 스모크를 확인하지 않음 · 다음 날 아침 기동 뒤 확인")
 			return 0

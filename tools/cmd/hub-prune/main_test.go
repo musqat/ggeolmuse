@@ -33,6 +33,20 @@ func TestPickNothingWhenFew(t *testing.T) {
 	}
 }
 
+// 사용자 이름이나 토큰이 비면 정리를 건너뛰지 않고 오류
+func TestCredentialsNeedUserAndToken(t *testing.T) {
+	for _, c := range []struct {
+		user, token string
+		ok          bool
+	}{{"u", "p", true}, {"u", "", false}, {"", "p", false}} {
+		t.Setenv("DOCKERHUB_USERNAME", c.user)
+		t.Setenv("DOCKERHUB_PRUNE_TOKEN", c.token)
+		if _, _, err := credentials(); (err == nil) != c.ok {
+			t.Errorf("사용자 %q · 토큰 %q: 오류 %v", c.user, c.token, err)
+		}
+	}
+}
+
 // 접근 토큰을 받아 쪽마다 태그를 모으고, 고른 태그만 지우며, dry-run 이면 지우지 않음
 func TestPruneDeletesPickedTagsOnly(t *testing.T) {
 	var deleted []string

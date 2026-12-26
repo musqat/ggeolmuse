@@ -4,6 +4,7 @@ package main
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"flag"
 	"fmt"
 	"net/http"
@@ -32,10 +33,9 @@ func main() {
 	keep := flag.Int("keep", 10, "서비스마다 남길 최근 태그 수")
 	dryRun := flag.Bool("dry-run", false, "지울 태그만 적고 지우지 않음")
 	flag.Parse()
-	user, token := os.Getenv("DOCKERHUB_USERNAME"), os.Getenv("DOCKERHUB_PRUNE_TOKEN")
-	if user == "" || token == "" {
-		fmt.Println("::warning::DOCKERHUB_USERNAME · DOCKERHUB_PRUNE_TOKEN 없음, 태그 정리 건너뜀")
-		return
+	user, token, err := credentials()
+	if err != nil {
+		fail(err)
 	}
 	text, err := os.ReadFile(*valuesFile)
 	if err != nil {
@@ -61,6 +61,15 @@ func main() {
 		}
 		fmt.Printf("%s 운영 %s · 지움 %d %v\n", svc, prod[svc].Tag, len(removed), removed)
 	}
+}
+
+// credentials 는 환경 변수의 Hub 사용자 이름과 지우기 권한 토큰(하나라도 비면 오류)
+func credentials() (user, token string, err error) {
+	user, token = os.Getenv("DOCKERHUB_USERNAME"), os.Getenv("DOCKERHUB_PRUNE_TOKEN")
+	if user == "" || token == "" {
+		return "", "", errors.New("DOCKERHUB_USERNAME · DOCKERHUB_PRUNE_TOKEN 없음")
+	}
+	return user, token, nil
 }
 
 func fail(err error) {

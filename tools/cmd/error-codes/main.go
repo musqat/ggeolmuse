@@ -5,6 +5,7 @@ package main
 
 import (
 	"fmt"
+	"io"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -36,19 +37,30 @@ func main() {
 		fmt.Fprintln(os.Stderr, "사용: error-codes <backend 경로>")
 		os.Exit(2)
 	}
-	sources, err := javaSources(os.Args[1])
+	os.Exit(run(os.Args[1], os.Stdout))
+}
+
+// root 를 검사하고 종료 코드(0 통과 · 1 걸린 곳 있음 · 오류 코드 enum 0개 · 2 읽기 실패)
+func run(root string, w io.Writer) int {
+	sources, err := javaSources(root)
 	if err != nil {
-		fmt.Fprintln(os.Stderr, err)
-		os.Exit(2)
+		fmt.Fprintln(w, err)
+		return 2
 	}
 	found := append(exceptionConstructions(sources), unusedConstants(sources)...)
 	for _, f := range found {
-		fmt.Printf("::error file=%s,line=%d::%s\n", filepath.ToSlash(filepath.Join(os.Args[1], f.path)), f.line, f.message)
+		fmt.Fprintf(w, "::error file=%s,line=%d::%s\n", filepath.ToSlash(filepath.Join(root, f.path)), f.line, f.message)
 	}
 	if len(found) > 0 {
-		os.Exit(1)
+		return 1
 	}
-	fmt.Printf("오류 코드 enum %d개 · 예외 생성식 모두 규칙대로\n", len(enumFiles(sources)))
+	enums := len(enumFiles(sources))
+	if enums == 0 {
+		fmt.Fprintf(w, "::error::%s 에 오류 코드 enum 0개(backend 경로 확인)\n", root)
+		return 1
+	}
+	fmt.Fprintf(w, "오류 코드 enum %d개 · 예외 생성식 모두 규칙대로\n", enums)
+	return 0
 }
 
 // root 아래 자바 파일(target 제외)
