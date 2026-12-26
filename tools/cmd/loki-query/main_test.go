@@ -39,7 +39,7 @@ func TestSelector(t *testing.T) {
 		want string
 	}{
 		{"앱만", options{app: "trade-service"}, `{app="trade-service"}`},
-		{"수준", options{app: "trade-service", level: "error"}, "{app=\"trade-service\"} |= \"\\\"level\\\":\\\"ERROR\\\"\""},
+		{"수준", options{app: "trade-service", level: "error"}, "{app=\"trade-service\"} |~ \"\\\"level\\\": ?\\\"ERROR\\\"\""},
 		{"정규식", options{app: "user-service", grep: `DLT|"401"`}, "{app=\"user-service\"} |~ \"DLT|\\\"401\\\"\""},
 	}
 	for _, c := range cases {
@@ -67,7 +67,7 @@ func TestLinesPrintsTimeLevelMessageOldestFirst(t *testing.T) {
 	if out.String() != want {
 		t.Errorf("출력\n%s기대\n%s", out.String(), want)
 	}
-	if got := seen.URL.Path; got != "/api/v1/namespaces/monitoring/services/http:loki:3100/proxy/loki/api/v1/query_range" {
+	if got := seen.URL.Path; got != "/api/v1/namespaces/monitoring/services/http:loki-logs:3100/proxy/loki/api/v1/query_range" {
 		t.Errorf("경로 %s", got)
 	}
 	if q := seen.URL.Query(); q.Get("limit") != "5" || q.Get("start") != "1797926400000000000" || q.Get("end") != "1797930000000000000" {

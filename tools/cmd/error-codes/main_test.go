@@ -1,6 +1,9 @@
 package main
 
 import (
+	"bytes"
+	"os"
+	"path/filepath"
 	"slices"
 	"testing"
 )
@@ -133,5 +136,29 @@ func TestLineNumber(t *testing.T) {
 	found := exceptionConstructions(sources)
 	if len(found) != 1 || found[0].line != 3 {
 		t.Fatalf("줄 번호 = %+v, 기대 3", found)
+	}
+}
+
+// 오류 코드 enum 이 하나도 없는 경로는 통과가 아니라 실패
+func TestRunNeedsErrorCodeEnum(t *testing.T) {
+	root := t.TempDir()
+	var out bytes.Buffer
+	if code := run(root, &out); code != 1 {
+		t.Errorf("빈 폴더 종료 코드 %d, 기대 1\n%s", code, out.String())
+	}
+	for name, text := range sourcesWith(map[string]string{
+		"Service": "throw new TradeException(INVALID_QUANTITY, MARKET_CLOSED, TRADE_NOT_FOUND, TradeResponse.class);",
+	}) {
+		path := filepath.Join(root, filepath.FromSlash(name))
+		if err := os.MkdirAll(filepath.Dir(path), 0o750); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte(text), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	out.Reset()
+	if code := run(root, &out); code != 0 {
+		t.Errorf("enum 1개 종료 코드 %d, 기대 0\n%s", code, out.String())
 	}
 }

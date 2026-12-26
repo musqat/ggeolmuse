@@ -134,8 +134,8 @@ func TestPRRunsOnlyReadCaches(t *testing.T) {
 	}
 }
 
-// 시크릿이 없으면 PR(포크 포함)은 건너뛰고, 주 1회 drift 실행은 감시가 꺼지지 않게 실패
-func TestTerraformPlanFailsScheduledRunWithoutSecrets(t *testing.T) {
+// 시크릿이 없으면 PR(포크 포함)은 건너뛰고, 주 1회 · 직접 실행은 drift 감시가 꺼지지 않게 실패
+func TestTerraformPlanFailsDriftRunWithoutSecrets(t *testing.T) {
 	script := stepRun(t, workflow(t, "terraform-plan.yml"), "plan", "시크릿 확인")
 	for _, c := range []struct {
 		event, role string
@@ -144,6 +144,7 @@ func TestTerraformPlanFailsScheduledRunWithoutSecrets(t *testing.T) {
 	}{
 		{"pull_request", "", true, false},
 		{"schedule", "", false, false},
+		{"workflow_dispatch", "", false, false},
 		{"schedule", "arn:aws:iam::000000000000:role/plan", true, true},
 	} {
 		output := filepath.Join(t.TempDir(), "output")

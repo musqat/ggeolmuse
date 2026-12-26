@@ -44,7 +44,7 @@ AWS RDS PostgreSQL(Single-AZ) · Secrets Manager · S3(월간 덤프)
 - 되돌리기 — Actions 의 되돌리기 워크플로(서비스 · 이전 태그)
   - 설정과 함께 돌아가려면 설정 리포 커밋을 40자리로 같이 넣는다(`git log --format=%H`, 짧은 SHA 는 첫 단계에서 거절)
   - 설정만 되돌리려면 설정 리포에서 그 커밋을 revert 해 main 에 올린 뒤 설정 내기를 돌린다(main 의 새 커밋이 들어감)
-- 운영 terraform — PR 마다 · 주 1회 읽기 전용 plan, 차이가 있으면 실패
+- 운영 terraform — 바꾸는 PR 과 master(주 1회 · 직접 실행)에 읽기 전용 plan, master 의 plan 에 차이가 있으면 실패
 
 <br>
 

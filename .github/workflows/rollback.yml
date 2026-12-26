@@ -115,10 +115,14 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           ref: ${{ needs.rollback.outputs.commit }}
+          # ArgoCD 가 뒤 커밋을 반영했을 때 이 커밋을 품는지 이력으로 봄
+          fetch-depth: 0
+      # 돌아갈 태그가 끝난 옛 파드의 이미지로 목록에 남아 있을 수 있어 ArgoCD 가 되돌린 커밋을 반영했는지도 봄
       - name: 롤아웃 · 스모크 확인
         uses: ./.github/actions/rollout-check
         with:
           only: ${{ inputs.service }}
+          revision: ${{ needs.rollback.outputs.commit }}
           argocd-token: ${{ secrets.ARGOCD_TOKEN }}
           cf-access-client-id: ${{ secrets.CF_ACCESS_CLIENT_ID }}
           cf-access-client-secret: ${{ secrets.CF_ACCESS_CLIENT_SECRET }}

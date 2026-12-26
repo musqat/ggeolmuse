@@ -3,6 +3,9 @@ package main
 import (
 	"context"
 	"errors"
+	"os"
+	"os/exec"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -201,5 +204,48 @@ func TestExpectedTags(t *testing.T) {
 	}
 	if _, err := expectedTags("global: {}\n"); err == nil {
 		t.Fatal("서비스 태그가 없는 값 파일은 오류")
+	}
+}
+
+// 이력을 다 받은 클론에서 master 태그를 읽은 뒤에도 뒤 커밋이 기대 커밋을 품는지 가림
+func TestGitContainsAfterMasterTags(t *testing.T) {
+	if _, err := exec.LookPath("git"); err != nil {
+		t.Skip("git 없음")
+	}
+	origin, clone := t.TempDir(), filepath.Join(t.TempDir(), "clone")
+	git := func(args ...string) string {
+		t.Helper()
+		args = append([]string{"-c", "user.name=t", "-c", "user.email=t@example.com", "-c", "commit.gpgsign=false"}, args...)
+		out, err := exec.Command("git", args...).CombinedOutput()
+		if err != nil {
+			t.Fatalf("git %v: %v\n%s", args, err, out)
+		}
+		return strings.TrimSpace(string(out))
+	}
+	commit := func(tag string) string {
+		t.Helper()
+		if err := os.WriteFile(filepath.Join(origin, "values.yaml"), []byte("frontend:\n  image:\n    tag: \""+tag+"\"\n"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		git("-C", origin, "add", ".")
+		git("-C", origin, "commit", "-q", "-m", tag)
+		return git("-C", origin, "rev-parse", "HEAD")
+	}
+	git("init", "-q", "-b", "master", origin)
+	commit("3.4.4")
+	rollback := commit("3.4.3")
+	git("clone", "-q", "file://"+filepath.ToSlash(origin), clone)
+	commit("3.4.5")
+	later := commit("3.4.6")
+	t.Chdir(clone)
+
+	if got := masterTags("values.yaml")(t.Context()); got["frontend-web"] != "3.4.6" {
+		t.Fatalf("master 태그 %v, 기대 3.4.6", got)
+	}
+	if !gitContains(later, rollback) {
+		t.Error("뒤 커밋이 기대 커밋을 품는데 아니라고 함")
+	}
+	if gitContains(rollback, later) {
+		t.Error("앞 커밋이 뒤 커밋을 품는다고 함")
 	}
 }

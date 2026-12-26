@@ -23,7 +23,7 @@ jobs:
       - name: kind 받기
         run: |
           . infra/k8s/versions.env
-          curl -fsSLo kind "https://kind.sigs.k8s.io/dl/${KIND_VERSION}/kind-linux-amd64"
+          curl -fsSL --retry 5 -o kind "https://kind.sigs.k8s.io/dl/${KIND_VERSION}/kind-linux-amd64"
           echo "${KIND_SHA256_LINUX_AMD64}  kind" | sha256sum -c -
           sudo install -m 0755 kind /usr/local/bin/kind
 

@@ -266,6 +266,23 @@ func TestRunPublicSkipsOffHours(t *testing.T) {
 		"::warning::운영 시간 밖이라 롤아웃 · 스모크를 확인하지 않음 · 다음 날 아침 기동 뒤 확인")
 }
 
+// 운영 시간 안이어야 하는 실행은 운영 시간 밖이면 건너뛰지 않고 실패
+func TestRunPublicFailsOffHoursWhenOpenRequired(t *testing.T) {
+	var calls atomic.Int32
+	argo := argocd(t, &calls, app("Synced", "Healthy", "muscathan/backtest-service:1.8.11"))
+	pub := site(t, http.StatusServiceUnavailable, "<h1>지금은 운영 시간이 아닙니다</h1>", http.StatusServiceUnavailable, "")
+	p := public{argocd: argo.URL, app: "ggeolmuse", token: "token", site: pub.URL, wait: time.Hour,
+		interval: 5 * time.Millisecond, client: http.DefaultClient, requireOpen: true}
+	var out strings.Builder
+
+	code := runPublic(context.Background(), p, map[string]string{"backtest-service": "1.8.11"}, &out)
+
+	if code != 1 || calls.Load() != 0 {
+		t.Fatalf("종료 코드 %d · 조회 %d번, 기대 1 · 0번\n%s", code, calls.Load(), out.String())
+	}
+	expectLines(t, out.String(), "FAIL  "+pub.URL+" 운영 시간 밖 · 롤아웃 · 스모크를 확인하지 못함")
+}
+
 func TestRunPublicOutageInHoursIsNotSkipped(t *testing.T) {
 	var calls atomic.Int32
 	argo := argocd(t, &calls, `{}`)

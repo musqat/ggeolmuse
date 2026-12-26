@@ -1,6 +1,6 @@
 name: terraform plan
-# 운영 terraform 을 바꾸는 PR 과 주 1회 master 에 실제 상태 대상 읽기 전용 plan(역할은 infra/terraform/ops/ci-plan-role.tf),
-# 주 1회 plan 에서 바뀐 것(drift)이 있으면 실패
+# 운영 terraform 을 바꾸는 PR 과 master(주 1회 · 직접 실행)에 실제 상태 대상 읽기 전용 plan(역할은 infra/terraform/ops/ci-plan-role.tf),
+# master 의 plan 에서 바뀐 것(drift)이 있으면 실패
 on:
   pull_request:
     paths:
@@ -9,6 +9,7 @@ on:
   schedule:
     # 월요일 08:00(KST)
     - cron: '0 23 * * 0'
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -29,14 +30,14 @@ jobs:
       ROLE_ARN: ${{ secrets.TERRAFORM_PLAN_ROLE_ARN }}
       TFVARS: ${{ secrets.TERRAFORM_TFVARS }}
     steps:
-      # 역할 · 변수 시크릿이 없으면 PR(포크 포함)은 나머지 단계를 건너뛰고 주 1회 실행은 실패
+      # 역할 · 변수 시크릿이 없으면 PR(포크 포함)은 나머지 단계를 건너뛰고 주 1회 · 직접 실행은 실패
       - name: 시크릿 확인
         id: secrets
         working-directory: .
         run: |
           if [ -n "$ROLE_ARN" ] && [ -n "$TFVARS" ]; then
             echo "ready=true" >> "$GITHUB_OUTPUT"
-          elif [ "$GITHUB_EVENT_NAME" = schedule ]; then
+          elif [ "$GITHUB_EVENT_NAME" != pull_request ]; then
             echo "::error::TERRAFORM_PLAN_ROLE_ARN · TERRAFORM_TFVARS 시크릿이 없어 drift 를 못 봄"
             exit 1
           else
@@ -94,9 +95,9 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
           rm -f plan.json tfplan terraform.tfvars
 
-      # 주 1회 plan 에서 코드와 실제 상태가 다르면(drift) 실패로 알림
+      # master 의 plan 에서 코드와 실제 상태가 다르면(drift) 실패로 알림
       - name: drift
-        if: github.event_name == 'schedule' && steps.plan.outputs.changes == 'true'
+        if: github.event_name != 'pull_request' && steps.plan.outputs.changes == 'true'
         run: |
           echo "::error::운영 terraform 과 실제 상태가 다름(잡 요약의 바뀐 주소를 확인)"
           exit 1
