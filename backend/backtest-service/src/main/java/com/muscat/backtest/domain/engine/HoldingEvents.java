@@ -58,9 +58,10 @@ public final class HoldingEvents {
   Result apply(List<StrategyTransaction> transactions, boolean dividendAsCost) {
     List<StrategyTransaction> harvests = new ArrayList<>();
     NavigableSet<LocalDate> due = new TreeSet<>(harvestDates);
+    HeldLedger ledger = new HeldLedger(transactions);
     Consumer<LocalDate> harvestBefore = before -> {
       while (!due.isEmpty() && due.first().isBefore(before)) {
-        harvests.addAll(harvest(transactions, due.pollFirst()));
+        harvests.addAll(harvest(transactions, ledger, due.pollFirst()));
       }
     };
     BigDecimal reinvested = DividendReinvestor.reinvest(transactions, reinvestments, options.dividendTaxRate(), fx,
@@ -79,18 +80,14 @@ public final class HoldingEvents {
   }
 
   // 받은 날짜까지 거래로 연말 정리해 목록에 더한 판 거래 · 다시 산 거래(받은 날짜에 주식이 없거나 팔 것이 없으면 빈 목록)
-  private List<StrategyTransaction> harvest(List<StrategyTransaction> transactions, LocalDate date) {
-    List<StrategyTransaction> held = transactions.stream()
-      .filter(tx -> !tx.tradedOn().isAfter(date))
-      .sorted(Comparator.comparing(StrategyTransaction::tradedOn))
-      .toList();
-    BigDecimal shares = shares(held);
-    if (!Decimals.isPositive(shares)) {
+  private List<StrategyTransaction> harvest(List<StrategyTransaction> transactions, HeldLedger ledger, LocalDate date) {
+    ledger.advance(date);
+    if (!Decimals.isPositive(ledger.shares())) {
       return List.of();
     }
     TradeCosts costs = options.costs();
-    YearEndHarvest.Trade trade = YearEndHarvest.single(date, held,
-      PriceLookup.effectiveClose(Objects.requireNonNull(priceMap.get(date))), shares, StrategyCalculator.holdingCost(held),
+    YearEndHarvest.Trade trade = YearEndHarvest.single(date, ledger.books(),
+      PriceLookup.effectiveClose(Objects.requireNonNull(priceMap.get(date))), ledger.shares(), ledger.costUsd(),
       costs, fx.on(date), fx.defaultDate(date) != null);
     if (trade == null) {
       return List.of();

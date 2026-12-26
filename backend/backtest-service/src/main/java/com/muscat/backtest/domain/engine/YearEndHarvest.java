@@ -100,9 +100,13 @@ public final class YearEndHarvest {
   // 공제 채우기는 평가 이익 큰 종목부터, 손실 상계는 평가 손실 큰 종목부터, 판 수는 소수 여덟째에서 내림 · 보유 상한, 남은 목표가 1달러 × 환율 아래면 팔지 않음
   public static List<Sale> plan(LocalDate date, List<StrategyTransaction> transactions, Map<String, BigDecimal> prices,
                                 TradeCosts costs, BigDecimal fxRate) {
-    CapitalGainsTaxCalculator.Books books = CapitalGainsTaxCalculator.books(transactions);
-    BigDecimal realized = CapitalGainsTaxCalculator.realizedByYear(books.gains())
-      .getOrDefault(date.getYear(), BigDecimal.ZERO);
+    return plan(date, CapitalGainsTaxCalculator.books(transactions), prices, costs, fxRate);
+  }
+
+  // 받은 날짜까지의 실현 이익 · 남은 보유로 팔 주식 수
+  private static List<Sale> plan(LocalDate date, CapitalGainsTaxCalculator.Books books, Map<String, BigDecimal> prices,
+                                 TradeCosts costs, BigDecimal fxRate) {
+    BigDecimal realized = books.realizedIn(date.getYear());
     BigDecimal room = CapitalGains.ANNUAL_DEDUCTION_KRW.subtract(costs.feeRounding().multiply(fxRate)).subtract(realized);
     if (room.abs().compareTo(fxRate) < 0) {
       return List.of();
@@ -154,7 +158,15 @@ public final class YearEndHarvest {
   // 종목 하나를 받은 가격에 연말 정리한 거래(기본 환율 날이면 받은 날짜를 남김, 팔 것이 없으면 null)
   public static @Nullable Trade single(LocalDate date, List<StrategyTransaction> transactions, BigDecimal price,
                              BigDecimal heldShares, BigDecimal heldCostUsd, TradeCosts costs, BigDecimal fxRate, boolean defaultFx) {
-    List<Sale> sales = plan(date, transactions, Map.of("", price), costs, fxRate);
+    return single(date, CapitalGainsTaxCalculator.books(transactions), price, heldShares, heldCostUsd, costs, fxRate,
+      defaultFx);
+  }
+
+  // 받은 날짜까지의 실현 이익 · 남은 보유로 종목 하나를 연말 정리한 거래(팔 것이 없으면 null)
+  static @Nullable Trade single(LocalDate date, CapitalGainsTaxCalculator.Books books, BigDecimal price,
+                                BigDecimal heldShares, BigDecimal heldCostUsd, TradeCosts costs, BigDecimal fxRate,
+                                boolean defaultFx) {
+    List<Sale> sales = plan(date, books, Map.of("", price), costs, fxRate);
     if (sales.isEmpty()) {
       return null;
     }

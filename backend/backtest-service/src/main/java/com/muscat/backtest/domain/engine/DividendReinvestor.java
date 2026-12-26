@@ -4,6 +4,7 @@ import com.muscat.backtest.common.constants.BacktestConstants.Money;
 import com.muscat.backtest.common.constants.BacktestConstants.TransactionTrigger;
 import com.muscat.backtest.common.util.PriceLookup;
 import com.muscat.backtest.domain.calculation.BacktestCalculations;
+import com.muscat.backtest.domain.calculation.HeldShares;
 import com.muscat.backtest.domain.dto.market.DividendHistoryDto;
 import com.muscat.backtest.domain.dto.market.DividendHistoryDto.DividendPayment;
 import com.muscat.backtest.domain.model.StrategyTransaction;
@@ -80,13 +81,10 @@ public final class DividendReinvestor {
   public static BigDecimal reinvest(List<StrategyTransaction> transactions, List<Plan> plans, BigDecimal taxRate,
                                     TradeFx fx, boolean asCost, Consumer<LocalDate> beforeBuy) {
     BigDecimal reinvested = BigDecimal.ZERO;
+    HeldShares held = new HeldShares(transactions);
     for (Plan plan : plans) {
       beforeBuy.accept(plan.tradedOn());
-      BigDecimal held = transactions.stream()
-        .filter(tx -> BacktestCalculations.receivesDividend(tx.tradedOn(), plan.exDate()))
-        .map(StrategyTransaction::getShares)
-        .reduce(BigDecimal.ZERO, BigDecimal::add);
-      BigDecimal afterTax = plan.afterTax(held, taxRate);
+      BigDecimal afterTax = plan.afterTax(held.before(plan.exDate()), taxRate);
       if (!Decimals.isPositive(afterTax)) {
         continue;
       }
