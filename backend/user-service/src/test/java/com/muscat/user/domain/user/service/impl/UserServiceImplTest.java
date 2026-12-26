@@ -81,9 +81,6 @@ class UserServiceImplTest {
   private PasswordEncoder passwordEncoder;
 
   @Mock
-  private com.muscat.user.domain.account.port.AccountEventPort accountEventPort;
-
-  @Mock
   private UserDeletionCleaner userDeletionCleaner;
 
   @Mock
@@ -533,8 +530,8 @@ class UserServiceImplTest {
     }
 
     @Test
-    @DisplayName("잔액이 있어도 삭제되고, 계좌마다 삭제 이벤트를 보낸다")
-    void deleteAccount_WithBalance_DeletesAndPublishesPerAccount() {
+    @DisplayName("잔액이 있어도 계좌를 모두 지운다")
+    void deleteAccount_WithBalance_DeletesAllAccounts() {
       Account first = Account.builder().id(1L).user(testUser).balanceKrw(new BigDecimal("1000000")).balanceUsd(BigDecimal.ZERO).build();
       Account second = Account.builder().id(2L).user(testUser).balanceKrw(BigDecimal.ZERO).balanceUsd(new BigDecimal("12.5")).build();
       given(userRepository.findByKeycloakIdWithAccounts(keycloakId)).willReturn(Optional.of(testUser));
@@ -543,8 +540,6 @@ class UserServiceImplTest {
 
       userService.deleteAccount(keycloakId, testPassword, null);
 
-      verify(accountEventPort).publishAccountDeleted(first, "회원 탈퇴");
-      verify(accountEventPort).publishAccountDeleted(second, "회원 탈퇴");
       verify(accountRepository).deleteAll(Arrays.asList(first, second));
       verify(passwordResetTokenRepository).deleteByUser(testUser);
       verify(userRepository).delete(testUser);
@@ -751,7 +746,7 @@ class UserServiceImplTest {
       verify(emailTokenRepository).deleteByUser(testUser);
       verify(passwordResetTokenRepository).deleteByUser(testUser);
       verify(accountRepository).findByUserIdWithLock(userId);
-      verify(accountEventPort).publishAccountDeleted(account, "회원 탈퇴");
+      verify(accountRepository).deleteAll(List.of(account));
       verify(userDeletionCleaner).record(keycloakId);
       verify(userDeletionCleaner).cleanUp(keycloakId);
       verify(keycloakService, never()).deleteUser(any());

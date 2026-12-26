@@ -7,7 +7,6 @@ import com.muscat.user.common.exception.UniqueViolations;
 import com.muscat.user.common.exception.UserException;
 import com.muscat.user.common.validation.NicknameRule;
 import com.muscat.user.domain.account.entity.Account;
-import com.muscat.user.domain.account.port.AccountEventPort;
 import com.muscat.user.domain.account.repository.AccountRepository;
 import com.muscat.user.domain.account.service.AccountService;
 import com.muscat.user.domain.user.dto.request.UpdateProfileRequestDto;
@@ -48,7 +47,6 @@ public class UserServiceImpl implements UserService {
   private final KeycloakService keycloakService;
   private final RevokedSubjects revokedSubjects;
   private final PasswordEncoder passwordEncoder;
-  private final AccountEventPort accountEventPort;
   private final TransactionTemplate transactionTemplate;
   private final UserDeletionCleaner userDeletionCleaner;
   private final UserEmailService userEmailService;
@@ -356,14 +354,13 @@ public class UserServiceImpl implements UserService {
     return true;
   }
 
-  // 탈퇴 · 강제 탈퇴의 DB 삭제와 탈퇴 기록(잔액은 가상 머니라 안 봄, 계좌마다 삭제 이벤트, 계좌 내역은 ON DELETE CASCADE)
+  // 탈퇴 · 강제 탈퇴의 DB 삭제와 탈퇴 기록(잔액은 가상 머니라 안 봄, 계좌 내역은 ON DELETE CASCADE)
   private void removeLocalUser(User user) {
     emailTokenRepository.deleteByUser(user);
     passwordResetTokenRepository.deleteByUser(user);
 
     // 계좌는 행 잠금 뒤 다시 읽은 지금 버전으로 지움
     List<Account> accounts = accountRepository.findByUserIdWithLock(user.getId());
-    accounts.forEach(account -> accountEventPort.publishAccountDeleted(account, "회원 탈퇴"));
     accountRepository.deleteAll(accounts);
     log.debug("사용자 계좌 삭제: userId={}, 계좌수={}", user.getId(), accounts.size());
 
