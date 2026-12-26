@@ -70,6 +70,7 @@ public class TradingSimulationServiceImpl implements TradingSimulationService {
   @Override
   public SimulationResponse runSimulation(SimulationRequest request, boolean recordHistory) {
     BacktestLogger.setBacktestContext(request.getUserId(), "SIMULATION", request.getSymbol());
+    long startTime = System.currentTimeMillis();
     log.info("백테스팅 시뮬레이션 시작: {}", request);
 
     try {
@@ -81,6 +82,8 @@ public class TradingSimulationServiceImpl implements TradingSimulationService {
         recordSimulationHistory(request, response);
       }
 
+      log.info("백테스팅 시뮬레이션 완료: 수익률={}%, 실행시간={}ms", response.getTotalReturnPercent(),
+        System.currentTimeMillis() - startTime);
       return response;
     } finally {
       BacktestLogger.clearContext();

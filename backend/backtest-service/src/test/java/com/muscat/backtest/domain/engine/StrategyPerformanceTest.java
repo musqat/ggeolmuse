@@ -55,7 +55,7 @@ class StrategyPerformanceTest {
 
     StrategyPerformance.Result result = StrategyPerformance.of(txs,
       prices(candle(D1, "100"), candle(D2, "110"), candle(D3, "100")), FIXED_FX, NO_DIVIDENDS, false, null,
-      D1, D4, totalKrw("2400"), FX);
+      D1, D4, totalKrw("2400"), FX, null);
 
     assertThat(result.dailyValues()).extracting(DailyValue::valueUsd)
       .usingElementComparator(BigDecimal::compareTo)
@@ -100,7 +100,7 @@ class StrategyPerformanceTest {
   void noWaitingCashStartsAtFirstTrade() {
     StrategyPerformance.Result result = StrategyPerformance.of(List.of(buy(D3, "100", "10")),
       prices(candle(D1, "90"), candle(D2, "95"), candle(D3, "100")), FIXED_FX, NO_DIVIDENDS, false, null,
-      D1, D4, totalKrw("1000"), FX);
+      D1, D4, totalKrw("1000"), FX, null);
 
     assertThat(result.dailyValues()).extracting(DailyValue::date).containsExactly(D3, D4);
   }
@@ -113,7 +113,7 @@ class StrategyPerformanceTest {
 
     StrategyPerformance.Result result = StrategyPerformance.of(List.of(buy(D1, "100", "10")),
       prices(candle(D1, "100"), candle(D2, "110")), FIXED_FX, dividends, false, new BigDecimal("0.15"),
-      D1, D3, totalKrw("1108.50"), FX);
+      D1, D3, totalKrw("1108.50"), FX, null);
 
     // 10주 × 110 + 배당 10달러의 세후 8.5달러
     assertThat(result.dailyValues().get(1).valueUsd()).isEqualByComparingTo("1108.50");
@@ -128,7 +128,7 @@ class StrategyPerformanceTest {
 
     StrategyPerformance.Result result = StrategyPerformance.of(List.of(buy(D1, "100", "10"), reinvest),
       prices(candle(D1, "100"), candle(D2, "100")), FIXED_FX, NO_DIVIDENDS, true, null,
-      D1, D3, totalKrw("1010"), FX);
+      D1, D3, totalKrw("1010"), FX, null);
 
     // 10.1주 × 100, 입금이 없으니 하루 +1%
     assertThat(result.dailyValues().get(1).valueUsd()).isEqualByComparingTo("1010");
@@ -143,7 +143,7 @@ class StrategyPerformanceTest {
 
     StrategyPerformance.Result result = StrategyPerformance.of(txs,
       prices(candle(D1, "100"), candle(D2, "100"), candle(D4, "100")), FIXED_FX, NO_DIVIDENDS, false, null,
-      D1, D5, totalKrw("2000"), FX);
+      D1, D5, totalKrw("2000"), FX, null);
 
     assertThat(result.dailyValues()).extracting(DailyValue::date).containsExactly(D1, D2, D4, D5);
     assertThat(result.metricsUsd().volatility()).isEqualByComparingTo("0.00");
@@ -153,7 +153,7 @@ class StrategyPerformanceTest {
   @DisplayName("일봉이 없으면 평가일 한 점만 싣는다")
   void noCandles() {
     StrategyPerformance.Result result = StrategyPerformance.of(List.of(buy(D1, "100", "10")), Map.of(),
-      FIXED_FX, NO_DIVIDENDS, false, null, D1, D2, totalKrw("1100"), FX);
+      FIXED_FX, NO_DIVIDENDS, false, null, D1, D2, totalKrw("1100"), FX, null);
 
     assertThat(result.dailyValues()).extracting(DailyValue::date).containsExactly(D2);
     // 중간 경로를 모르면 지표를 내지 않음
@@ -167,7 +167,7 @@ class StrategyPerformanceTest {
     Function<LocalDate, BigDecimal> fx = date -> date.equals(D2) ? new BigDecimal("1170") : FX;
 
     StrategyPerformance.Result result = StrategyPerformance.of(List.of(buy(D1, "100", "10")),
-      prices(candle(D1, "100"), candle(D2, "100")), fx, NO_DIVIDENDS, false, null, D1, D3, totalKrw("1000"), FX);
+      prices(candle(D1, "100"), candle(D2, "100")), fx, NO_DIVIDENDS, false, null, D1, D3, totalKrw("1000"), FX, null);
 
     assertThat(result.metricsUsd().mdd()).isEqualByComparingTo("0.00");
     assertThat(result.metricsKrw().mdd()).isEqualByComparingTo("-10.00");
@@ -186,7 +186,7 @@ class StrategyPerformanceTest {
 
     StrategyPerformance.Result result = StrategyPerformance.of(List.of(defaulted),
       prices(candle(D1, "100"), candle(D2, "100")), date -> pathFx, NO_DIVIDENDS, false, null,
-      D1, later, new BigDecimal("1200000"), pathFx);
+      D1, later, new BigDecimal("1200000"), pathFx, null);
 
     // 366일에 1,200,000 / 1,350,000
     assertThat(result.metricsKrw().cagr()).isEqualByComparingTo("-11.09");
@@ -200,7 +200,7 @@ class StrategyPerformanceTest {
 
     StrategyPerformance.Result result = StrategyPerformance.of(txs,
       prices(candle(D1, "100"), candle(D2, "100")), FIXED_FX, NO_DIVIDENDS, false, null,
-      D1, D3, new BigDecimal("10000"), FX);
+      D1, D3, new BigDecimal("10000"), FX, null);
 
     assertThat(result.dailyValues().get(1).valueUsd()).isEqualByComparingTo("7.69");
     assertThat(result.metricsUsd().mdd()).isEqualByComparingTo("0.00");
@@ -212,7 +212,7 @@ class StrategyPerformanceTest {
   void tinyDeposit() {
     StrategyPerformance.Result result = StrategyPerformance.of(List.of(small(D1, "5", "0.00003846")),
       prices(candle(D1, "100"), candle(D2, "100")), FIXED_FX, NO_DIVIDENDS, false, null,
-      D1, D3, new BigDecimal("5"), FX);
+      D1, D3, new BigDecimal("5"), FX, null);
 
     assertThat(result.dailyValues().getFirst().valueKrw()).isEqualByComparingTo("0");
     assertThat(result.metricsUsd().mdd()).isEqualByComparingTo("0.00");
@@ -234,7 +234,7 @@ class StrategyPerformanceTest {
 
     StrategyPerformance.Result result = StrategyPerformance.of(txs,
       prices(candle(D1, "100"), candle(D2, "110"), candle(D3, "90")), FIXED_FX, NO_DIVIDENDS, false, null,
-      D1, D4, totalKrw("1100"), FX);
+      D1, D4, totalKrw("1100"), FX, null);
 
     // 판 뒤에는 주가가 내려도 현금 1100
     assertThat(result.dailyValues()).extracting(DailyValue::valueUsd)
@@ -250,7 +250,7 @@ class StrategyPerformanceTest {
 
     StrategyPerformance.Result result = StrategyPerformance.of(txs,
       prices(candle(D1, "100"), candle(D2, "100")), FIXED_FX, NO_DIVIDENDS, false, null,
-      D1, D3, totalKrw("990"), FX);
+      D1, D3, totalKrw("990"), FX, null);
 
     assertThat(result.dailyValues().get(1).valueUsd()).isEqualByComparingTo("990");
     assertThat(result.metricsUsd().mdd()).isEqualByComparingTo("-1.00");
@@ -266,7 +266,7 @@ class StrategyPerformanceTest {
 
     StrategyPerformance.Result result = StrategyPerformance.of(txs,
       prices(candle(D1, "100"), candle(D2, "100"), candle(D3, "100"), candle(D4, "110")), FIXED_FX, NO_DIVIDENDS,
-      false, null, D1, D5, totalKrw("1100"), FX);
+      false, null, D1, D5, totalKrw("1100"), FX, null);
 
     assertThat(result.dailyValues()).extracting(DailyValue::valueUsd)
       .usingElementComparator(BigDecimal::compareTo)
@@ -284,7 +284,7 @@ class StrategyPerformanceTest {
 
     StrategyPerformance.Result result = StrategyPerformance.of(txs,
       prices(candle(D1, "100"), candle(D2, "100"), candle(D3, "100")), FIXED_FX, dividends, false, null,
-      D1, D4, totalKrw("1000"), FX);
+      D1, D4, totalKrw("1000"), FX, null);
 
     assertThat(result.dailyValues().get(2).valueUsd()).isEqualByComparingTo("1000");
   }
@@ -322,7 +322,7 @@ class StrategyPerformanceTest {
     DividendHistoryDto history = DividendHistoryDto.of("AAPL", dividends);
 
     StrategyPerformance.Result result = StrategyPerformance.of(txs, priceMap, FIXED_FX, history, false,
-      new BigDecimal("0.15"), start, valuation, totalKrw("1000"), FX);
+      new BigDecimal("0.15"), start, valuation, totalKrw("1000"), FX, null);
 
     List<DailyValue> days = result.dailyValues().subList(0, result.dailyValues().size() - 1);
     assertThat(days).hasSize(600);

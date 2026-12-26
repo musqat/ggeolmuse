@@ -579,24 +579,12 @@ export type ComparisonItem = {
   code: string;                         // 종목 코드
   totalInvested?: number;               // 총 투자액
   currentValueKrw?: number;             // 현재 가치 (KRW)
-  totalInvestment?: number;             // 총 투자액 (레거시)
-  finalValue?: number;                  // 최종 가치 (레거시)
   totalReturnPercent: number;           // 총 수익률
   totalReturnKrw?: number;              // 총 수익 (KRW)
 
-  // 종목 비교에서만 채워지는 칸
-  purchaseDate?: string;
-  currentDate?: string;
-  purchasePrice?: number;               // 단순 매수
-  averagePrice?: number;                // 적립식·조건부 평균 단가
-  currentPrice?: number;
-  shares?: number;
+  averagePrice?: number;                // 평균 단가
   totalShares?: number;
-  investmentAmount?: number;
-  purchaseFxRate?: number;
-  currentFxRate?: number;
   fxReturnPercent?: number;             // 환차익 비중
-  daysHeld?: number;
 
   // 최적 타이밍을 요청했을 때만
   optimalBuyDate?: string;

@@ -4,7 +4,6 @@ import com.muscat.backtest.common.enums.response.BacktestResponse;
 import com.muscat.backtest.common.enums.type.DcaFrequency;
 import com.muscat.backtest.common.enums.type.ExecutionTiming;
 import com.muscat.backtest.common.enums.type.PeriodEnd;
-import com.muscat.backtest.common.enums.type.PortfolioMethod;
 import com.muscat.backtest.common.enums.type.PortfolioStrategyType;
 import com.muscat.backtest.common.exception.BacktestException;
 import com.muscat.backtest.common.util.FxRates;
@@ -33,14 +32,12 @@ import java.util.NavigableSet;
 import java.util.Set;
 import java.util.TreeMap;
 import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
 import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Component;
 
 // 포트폴리오 엔진: 여러 종목을 현금 하나(USD)로 날마다 신호 줄 시가 매도 → 양도세 납부(모자라면 판매 방식대로 매도) → 배당 → 신호 줄 시가 매수 → 익절 · 손절 → 이동평균 · 밴드 줄 신호 매매 → 회차 매수 → 리밸런싱 → 연말 정리 → 기간 끝 매도 → 평가 순서로 돌림
 @Component
 @RequiredArgsConstructor
-@Slf4j
 public class PortfolioEngine {
 
   private final MarketDataPort marketData;
@@ -70,9 +67,6 @@ public class PortfolioEngine {
   public Result run(PortfolioRequest request) {
     RunOptions options = RunOptions.of(request, LocalDate.now(clock));
     LocalDate valuationDate = options.valuationDate();
-    log.info("포트폴리오 실행 시작: {}개 종목 · {} · {} ~ {}", request.getAssets().size(),
-      PortfolioMethod.orLumpSum(request.getMethod()), request.getStartDate(), valuationDate);
-
     List<PortfolioRun.Line> lines = request.getAssets().stream().map(asset -> line(request, asset, valuationDate)).toList();
     NavigableSet<LocalDate> dates = PortfolioRun.dates(lines);
     FxRates fxRates = options.purchaseFxRate() == null
@@ -88,10 +82,7 @@ public class PortfolioEngine {
     PortfolioRun run = new PortfolioRun(request, options, lines, fxRates, currentFx, harvestDates);
     dates.forEach(run::day);
     run.receiveRest();
-    Result result = run.finish(dates.first());
-    log.info("포트폴리오 실행 완료: 거래 {}건, 넣은 돈 {}원, 총 자산 {}원", result.transactions().size(),
-      result.totalInvestedKrw(), result.totalAssetKrw());
-    return result;
+    return run.finish(dates.first());
   }
 
   // 줄의 전략 · 기간 안 쓸 수 있는 일봉 · 매수 회차 · 배당락일 순서 배당 · 익절 · 손절 · 신호(일봉이 없으면 DATA_NOT_FOUND)

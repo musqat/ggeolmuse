@@ -104,6 +104,8 @@ public class BacktestAnalysisServiceImpl implements BacktestAnalysisService {
   @Override
   public PortfolioResponse runPortfolio(PortfolioRequest request) {
     long startTime = System.currentTimeMillis();
+    log.info("포트폴리오 백테스팅 시작: {}개 종목 · {} ~ {}", request.getAssets().size(), request.getStartDate(),
+      request.getEndDate());
     PortfolioRequestValidator.validate(request, LocalDate.now(clock));
     // 이동평균 · 밴드 줄의 빈 체결 시점을 정한 값으로(실행 뒤 저장하는 이력에도 그 값)
     request.setAssets(request.getAssets().stream().map(PortfolioAsset::withResolvedTiming).toList());
@@ -169,7 +171,7 @@ public class BacktestAnalysisServiceImpl implements BacktestAnalysisService {
   // 여러 종목의 동일 기간 투자 성과를 비교 분석(같은 종목은 한 번만)
   @Override
   public ComparisonResponse compareSymbols(SymbolComparisonRequest request) {
-    log.info("종목 비교 분석: symbols={}", request.getSymbols());
+    log.info("종목 비교 분석 시작: symbols={}", request.getSymbols());
     request.getSymbols().forEach(BacktestRequestValidator::requireTradable);
     TradingSimulationService simulations = tradingSimulationService.withMarket(new RunMarketData(marketDataPort));
 
@@ -189,7 +191,7 @@ public class BacktestAnalysisServiceImpl implements BacktestAnalysisService {
   // 동일 종목의 투자 전략별 성과 비교 분석
   @Override
   public ComparisonResponse compareStrategies(StrategyComparisonRequest request) {
-    log.info("전략 비교 분석: {} - {}개 전략", request.getSymbol(),
+    log.info("전략 비교 분석 시작: {} - {}개 전략", request.getSymbol(),
       request.getStrategies() != null ? request.getStrategies().size() : 0);
     BacktestRequestValidator.requireTradable(request.getSymbol());
     BacktestRequestValidator.requireDateRange(request.getStartDate(), request.getEndDate());
@@ -258,6 +260,7 @@ public class BacktestAnalysisServiceImpl implements BacktestAnalysisService {
     ComparisonCalculationResult calculation = ComparisonCalculator.calculate(items);
     ComparisonResponse response = responseMapper.toComparisonResponse(request, items, calculation);
     recordComparisonHistory(request, calculation.getBestPerformer());
+    log.info("비교 분석 완료: 성공 {}개", items.size());
     return response;
   }
 

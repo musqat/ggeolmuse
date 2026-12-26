@@ -104,7 +104,7 @@ public class DCAStrategy implements InvestmentStrategy, StrategyRule<DcaStrategy
   public StrategyPurchases trade(DcaStrategyRequest request, RunOptions options, CapitalGainsTaxPayer taxPayer) {
     DcaFrequency frequency = DcaFrequency.orMonthly(request.getFrequency());
     LocalDate actualEndDate = options.valuationDate();
-    log.info("DCA 전략 실행 시작: {} - {} 회당 {}", request.getSymbol(), frequency, request.perPurchase());
+    log.debug("DCA 전략 실행 시작: {} - {} 회당 {}", request.getSymbol(), frequency, request.perPurchase());
 
     Integer sharesPerPurchase = request.getSharesPerPurchase();
 
@@ -112,7 +112,6 @@ public class DCAStrategy implements InvestmentStrategy, StrategyRule<DcaStrategy
     PurchaseRounds budget = new PurchaseRounds(null, request.getTotalInvestmentLimit());
 
     //  BULK API 사용: 전체 기간의 가격 데이터를 한 번에 조회
-    log.info("DCA 전략 - Bulk 데이터 조회 시작: {} ~ {}", request.getStartDate(), actualEndDate);
     Map<LocalDate, OHLCPriceDto> priceMap = BacktestDataLookups.buildPriceMap(
       marketData, request.getSymbol(), request.getStartDate(), actualEndDate);
     if (priceMap.values().stream().noneMatch(PriceLookup::isUsable)) {
@@ -123,7 +122,7 @@ public class DCAStrategy implements InvestmentStrategy, StrategyRule<DcaStrategy
     int purchaseDay = request.getPurchaseDay() != null ? request.getPurchaseDay() : first.getDayOfMonth();
     int interval = request.getInvestmentInterval() != null ? request.getInvestmentInterval() : 1;
     List<DcaSchedule.Round> rounds = DcaSchedule.rounds(priceMap, frequency, first, actualEndDate, purchaseDay, interval);
-    log.info("적립식 회차 {}개: {} · 첫 매수일 {} · 투자일 {} · {}개월마다", rounds.size(), frequency, first, purchaseDay,
+    log.debug("적립식 회차 {}개: {} · 첫 매수일 {} · 투자일 {} · {}개월마다", rounds.size(), frequency, first, purchaseDay,
       interval);
 
     //  BULK API 사용: 기간의 날마다 환율을 한 번에 조회
@@ -133,7 +132,6 @@ public class DCAStrategy implements InvestmentStrategy, StrategyRule<DcaStrategy
       LocalDate firstTrade = rounds.stream().map(DcaSchedule.Round::trade).filter(Objects::nonNull)
         .map(OHLCPriceDto::date).min(LocalDate::compareTo).orElse(actualEndDate);
       fxRateMap = BacktestDataLookups.buildDailyFxRateMap(marketData, firstTrade, actualEndDate);
-      log.info("환율 데이터 조회 완료: {}개", fxRateMap.size());
     }
 
     List<SkippedRound> skippedRounds = new ArrayList<>();
@@ -180,7 +178,7 @@ public class DCAStrategy implements InvestmentStrategy, StrategyRule<DcaStrategy
       }
     }
 
-    log.info("적립식 못 산 회차 {}, 예산 부족 {}회", skippedRounds.size(), budget.shortRounds());
+    log.debug("적립식 못 산 회차 {}, 예산 부족 {}회", skippedRounds.size(), budget.shortRounds());
     return new StrategyPurchases(new ArrayList<>(ledger.transactions()), skippedRounds, priceMap, fxRateMap, budget.span(), null);
   }
 

@@ -43,7 +43,7 @@ final class StrategyRunner {
       StrategyFinalizer.Result finalized = StrategyFinalizer.run(marketData, request.getSymbol(),
         rule.harvestsWhileTrading(request) ? options.withoutHarvest() : options, rule.waitingKrw(request),
         trades.transactions(), trades.priceMap(), trades.dailyFx());
-      log.info("{} 전략 실행 완료: {} - 거래 {}건, 수익률 {}%", rule.label(), request.getSymbol(),
+      log.debug("{} 전략 실행 완료: {} - 거래 {}건, 수익률 {}%", rule.label(), request.getSymbol(),
         finalized.transactions().size(), finalized.calculation().getTotalReturnPercent());
 
       StrategyResponse response = finalized.fill(responseMapper.toStrategyResponse(request, finalized.transactions(),

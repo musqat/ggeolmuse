@@ -13,7 +13,7 @@ export const CompareSymbolsChartMemoized: React.FC<{
     () =>
       items.map((item, index) => ({
         symbol: item.code,
-        purchaseDate: item.additionalData?.purchaseDate || item.purchaseDate || comparePurchaseDate,
+        purchaseDate: item.additionalData?.purchaseDate || comparePurchaseDate,
         color: CHART_COLORS[index % CHART_COLORS.length],
         optimalBuyDate: item.optimalBuyDate,
         optimalSellDate: item.optimalSellDate,

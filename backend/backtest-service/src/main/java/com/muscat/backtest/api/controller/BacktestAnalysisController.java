@@ -1,6 +1,5 @@
 package com.muscat.backtest.api.controller;
 
-import com.muscat.backtest.common.enums.type.PriceDirection;
 import com.muscat.backtest.common.metrics.BacktestMetrics;
 import com.muscat.backtest.common.util.TokenOwner;
 import com.muscat.backtest.domain.dto.request.ConditionalStrategyRequest;
@@ -24,7 +23,6 @@ import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -37,7 +35,6 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 @RequestMapping("/api/analysis")
 @RequiredArgsConstructor
-@Slf4j
 @Tag(name = "백테스트 분석", description = "투자 전략 백테스팅 및 성과 분석 API")
 public class BacktestAnalysisController {
 
@@ -87,13 +84,7 @@ public class BacktestAnalysisController {
     @Parameter(hidden = true) @AuthenticationPrincipal Jwt jwt) {
     request.setUserId(TokenOwner.sub(jwt));
 
-    log.info("DCA 전략 백테스팅 요청: {} - 회당 {}",
-      request.getSymbol(), request.perPurchase());
-
     StrategyResponse result = backtestMetrics.record("dca", () -> backtestAnalysisService.runDcaStrategy(request));
-
-    log.info("DCA 전략 완료: {} - 수익률 {}%",
-      request.getSymbol(), result.getTotalReturnPercent());
 
     return ResponseEntity.ok(result);
   }
@@ -127,14 +118,7 @@ public class BacktestAnalysisController {
     @Parameter(hidden = true) @AuthenticationPrincipal Jwt jwt) {
     request.setUserId(TokenOwner.sub(jwt));
 
-    log.info("조건부 매수 전략 백테스팅 요청: {} - 전 거래일 종가 대비 {}% {} 시 매수",
-      request.getSymbol(), request.getDropPercentage().movePointRight(2),
-      PriceDirection.orDrop(request.getDirection()).label());
-
     StrategyResponse result = backtestMetrics.record("conditional", () -> backtestAnalysisService.runConditionalStrategy(request));
-
-    log.info("조건부 매수 전략 완료: {} - 수익률 {}%",
-      request.getSymbol(), result.getTotalReturnPercent());
 
     return ResponseEntity.ok(result);
   }
@@ -168,13 +152,7 @@ public class BacktestAnalysisController {
     @Parameter(hidden = true) @AuthenticationPrincipal Jwt jwt) {
     request.setUserId(TokenOwner.sub(jwt));
 
-    log.info("이동평균 교차 전략 백테스팅 요청: {} - {}일 · {}일 선",
-      request.getSymbol(), request.shortWindowOrDefault(), request.longWindowOrDefault());
-
     StrategyResponse result = backtestMetrics.record("ma_cross", () -> backtestAnalysisService.runMaCrossStrategy(request));
-
-    log.info("이동평균 교차 전략 완료: {} - 수익률 {}%",
-      request.getSymbol(), result.getTotalReturnPercent());
 
     return ResponseEntity.ok(result);
   }
@@ -208,13 +186,7 @@ public class BacktestAnalysisController {
     @Parameter(hidden = true) @AuthenticationPrincipal Jwt jwt) {
     request.setUserId(TokenOwner.sub(jwt));
 
-    log.info("이동평균 밴드 전략 백테스팅 요청: {} - {}일 평균 +{} · -{}",
-      request.getSymbol(), request.bandWindowOrDefault(), request.upperRateOrDefault(), request.lowerRateOrDefault());
-
     StrategyResponse result = backtestMetrics.record("ma_band", () -> backtestAnalysisService.runMaBandStrategy(request));
-
-    log.info("이동평균 밴드 전략 완료: {} - 수익률 {}%",
-      request.getSymbol(), result.getTotalReturnPercent());
 
     return ResponseEntity.ok(result);
   }
@@ -256,11 +228,7 @@ public class BacktestAnalysisController {
     @Parameter(hidden = true) @AuthenticationPrincipal Jwt jwt) {
     request.setUserId(TokenOwner.sub(jwt));
 
-    log.info("포트폴리오 백테스팅 요청: {} ~ {}", request.getStartDate(), request.getEndDate());
-
     PortfolioResponse result = backtestMetrics.record("portfolio", () -> backtestAnalysisService.runPortfolio(request));
-
-    log.info("포트폴리오 완료: 수익률 {}%", result.totalReturnPercent());
 
     return ResponseEntity.ok(result);
   }
@@ -294,12 +262,7 @@ public class BacktestAnalysisController {
     @Parameter(hidden = true) @AuthenticationPrincipal Jwt jwt) {
     request.setUserId(TokenOwner.sub(jwt));
 
-    log.info("종목 비교 분석 요청: {}", request.getSymbols());
-
     ComparisonResponse result = backtestMetrics.record("compare_symbols", () -> backtestAnalysisService.compareSymbols(request));
-
-    log.info("종목 비교 분석 완료: {}개 종목, 최고 수익률 {}%",
-      result.getItems().size(), result.getBestPerformer().getTotalReturnPercent());
 
     return ResponseEntity.ok(result);
   }
@@ -333,15 +296,7 @@ public class BacktestAnalysisController {
     @Parameter(hidden = true) @AuthenticationPrincipal Jwt jwt) {
     request.setUserId(TokenOwner.sub(jwt));
 
-    log.info("전략 비교 분석 요청: {} - {}개 전략",
-      request.getSymbol(),
-      request.getStrategies() != null ? request.getStrategies().size() : 0);
-
     ComparisonResponse result = backtestMetrics.record("compare_strategies", () -> backtestAnalysisService.compareStrategies(request));
-
-    log.info("전략 비교 분석 완료: {}개 전략, 최고 수익률 {}%",
-      result.getItems().size(),
-      result.getBestPerformer() != null ? result.getBestPerformer().getTotalReturnPercent() : "-");
 
     return ResponseEntity.ok(result);
   }

@@ -102,7 +102,7 @@ public final class RoundLimit {
       return;
     }
     LocalDate first = request.getFirstPurchaseDate() != null ? request.getFirstPurchaseDate() : request.getStartDate();
-    long rounds = dcaRounds(orMonthly(request.getFrequency()), orOne(request.getInvestmentInterval()), first,
+    long rounds = dcaRounds(DcaFrequency.orMonthly(request.getFrequency()), orOne(request.getInvestmentInterval()), first,
       request.getEndDate(), request.getPurchaseDay(), today);
     if (times(rounds, weekdays(first, request.getEndDate(), today)) > RequestLimit.MAX_ROUND_LOAD) {
       throw new BacktestException(BacktestResponse.TOO_MANY_ROUNDS);
@@ -129,7 +129,7 @@ public final class RoundLimit {
   private static long dcaLoad(DcaStrategyRequest request, LocalDate today) {
     LocalDate first = request.getFirstPurchaseDate() != null ? request.getFirstPurchaseDate() : request.getStartDate();
     long rounds = Math.min(
-      dcaRounds(orMonthly(request.getFrequency()), orOne(request.getInvestmentInterval()), first, request.getEndDate(),
+      dcaRounds(DcaFrequency.orMonthly(request.getFrequency()), orOne(request.getInvestmentInterval()), first, request.getEndDate(),
         request.getPurchaseDay(), today),
       affordable(request.getAmountPerPurchase(), request.getTotalInvestmentLimit()));
     return times(rounds, weekdays(first, request.getEndDate(), today));
@@ -177,10 +177,6 @@ public final class RoundLimit {
       : day.getDayOfWeek() == DayOfWeek.SUNDAY ? day.plusDays(1) : day;
   }
 
-
-  private static DcaFrequency orMonthly(DcaFrequency frequency) {
-    return frequency != null ? frequency : DcaFrequency.MONTHLY;
-  }
 
   private static int orOne(Integer interval) {
     return interval != null ? interval : 1;

@@ -34,22 +34,6 @@ public final class StrategyPerformance {
 
   private StrategyPerformance() {}
 
-  // 첫 매수 전 기다린 날이 없는 전략(첫 거래일부터)
-  public static Result of(
-    List<StrategyTransaction> transactions,
-    Map<LocalDate, OHLCPriceDto> priceMap,
-    Function<LocalDate, BigDecimal> fxOn,
-    DividendHistoryDto dividendHistory,
-    boolean reinvested,
-    BigDecimal dividendTaxRate,
-    LocalDate requestStart,
-    LocalDate valuationDate,
-    BigDecimal totalAssetKrw,
-    BigDecimal currentFxRate) {
-    return of(transactions, priceMap, fxOn, dividendHistory, reinvested, dividendTaxRate, requestStart, valuationDate,
-      totalAssetKrw, currentFxRate, null);
-  }
-
   // waitingKrw 가 있으면 요청 시작일부터 첫 거래 전날까지 그 투자금을 현금으로 두고 수익 0% 로 셈
   public static Result of(
     List<StrategyTransaction> transactions,
