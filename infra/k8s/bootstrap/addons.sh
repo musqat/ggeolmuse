@@ -38,8 +38,9 @@ manifests="$(mktemp -d)"
 trap 'rm -rf "$manifests"' EXIT
 for name in operator-crds tigera-operator; do
   curl -fsSL --retry 5 -o "$manifests/$name.yaml" "$calico/$name.yaml"
-  kubectl apply --server-side --force-conflicts -f "$manifests/$name.yaml"
 done
+kubectl apply --server-side --force-conflicts -f "$manifests/operator-crds.yaml"
+kubectl apply --server-side --force-conflicts -f "$manifests/tigera-operator.yaml"
 # 오퍼레이터는 컨트롤 플레인에만(모든 테인트를 견뎌 꺼지는 워커에도 다시 배치됨)
 kubectl -n tigera-operator patch deployment tigera-operator --type=strategic \
   -p '{"spec":{"template":{"spec":{"nodeSelector":{"node-role.kubernetes.io/control-plane":""}}}}}'
