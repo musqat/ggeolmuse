@@ -50,15 +50,6 @@ spec:
           initialDelaySeconds: 10
           periodSeconds: 20
           failureThreshold: 3
-        env:
-        - name: VITE_API_URL
-          value: {{ .Values.frontend.env.apiUrl | quote }}
-        - name: VITE_KEYCLOAK_URL
-          value: {{ .Values.frontend.env.keycloakUrl | quote }}
-        - name: VITE_KEYCLOAK_REALM
-          value: {{ .Values.frontend.env.keycloakRealm | quote }}
-        - name: VITE_KEYCLOAK_CLIENT_ID
-          value: {{ .Values.frontend.env.keycloakClientId | quote }}
         {{- with include "ggeolmuse.preStop" . }}
         {{- . | nindent 8 }}
         {{- end }}
