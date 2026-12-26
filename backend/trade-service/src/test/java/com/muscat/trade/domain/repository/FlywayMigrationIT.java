@@ -9,7 +9,9 @@ import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -51,8 +53,28 @@ class FlywayMigrationIT {
         lengths.put(columns.getString("table_name"), columns.getInt("character_maximum_length"));
       }
       assertThat(lengths).containsOnly(
-        java.util.Map.entry("dividend_payouts", 16), java.util.Map.entry("holdings", 16),
-        java.util.Map.entry("stock_splits", 16), java.util.Map.entry("trades", 16));
+        Map.entry("dividend_payouts", 16), Map.entry("holdings", 16),
+        Map.entry("stock_splits", 16), Map.entry("trades", 16));
+    }
+  }
+
+  @Test
+  @DisplayName("체결가와 평균 매수가 칸은 정수 13자리 · 소수 6자리")
+  void migrate_PriceColumnsKeepSixDecimals() throws Exception {
+    migrate();
+
+    try (Connection connection = connect();
+         PreparedStatement statement = connection.prepareStatement(
+           "SELECT table_name || '.' || column_name, numeric_precision || ',' || numeric_scale "
+             + "FROM information_schema.columns WHERE table_schema = 'public' "
+             + "AND (table_name, column_name) IN (('trades', 'price'), ('holdings', 'avg_purchase_price'))");
+         ResultSet columns = statement.executeQuery()) {
+      Map<String, String> found = new HashMap<>();
+      while (columns.next()) {
+        found.put(columns.getString(1), columns.getString(2));
+      }
+      assertThat(found).containsOnly(Map.entry("trades.price", "19,6"),
+        Map.entry("holdings.avg_purchase_price", "19,6"));
     }
   }
 
@@ -71,13 +93,13 @@ class FlywayMigrationIT {
         }
       }
       assertThat(checks).containsOnly(
-        java.util.Map.entry("ck_holdings_total_quantity_non_negative", true),
-        java.util.Map.entry("ck_trades_fee_non_negative", true),
-        java.util.Map.entry("ck_trades_price_non_negative", true),
-        java.util.Map.entry("ck_trades_price_type", true),
-        java.util.Map.entry("ck_trades_quantity_positive", true),
-        java.util.Map.entry("ck_trades_status", true),
-        java.util.Map.entry("ck_trades_trade_type", true));
+        Map.entry("ck_holdings_total_quantity_non_negative", true),
+        Map.entry("ck_trades_fee_non_negative", true),
+        Map.entry("ck_trades_price_non_negative", true),
+        Map.entry("ck_trades_price_type", true),
+        Map.entry("ck_trades_quantity_positive", true),
+        Map.entry("ck_trades_status", true),
+        Map.entry("ck_trades_trade_type", true));
 
       try (PreparedStatement insert = connection.prepareStatement(
         "INSERT INTO holdings (user_id, account_id, symbol, total_quantity, created_at, last_updated_at) "

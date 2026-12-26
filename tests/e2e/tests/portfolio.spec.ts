@@ -164,11 +164,11 @@ test.describe('계좌 통계', () => {
     expect(profit.monthly).toHaveLength(12);
     expect([profit.realizedKrw, profit.unrealizedKrw]).toEqual([39932, 383789]);
     expect(profit.sales).toEqual([
-      expect.objectContaining({ date: '2025-03-03', symbol: 'FQA', quantity: 4, priceUsd: 123.37, realizedUsd: 29.6, realizedKrw: 39932 }),
+      expect.objectContaining({ date: '2025-03-03', symbol: 'FQA', quantity: 4, priceUsd: 123.36651, realizedUsd: 29.6, realizedKrw: 39932 }),
     ]);
     expect(profit.holdings).toEqual([
-      expect.objectContaining({ symbol: 'FQA', quantity: 6, averagePriceUsd: 115.97, closeUsd: 141.8, unrealizedKrw: 208663 }),
-      expect.objectContaining({ symbol: 'FQB', quantity: 20, averagePriceUsd: 55.44, closeUsd: 61.94, unrealizedKrw: 175126 }),
+      expect.objectContaining({ symbol: 'FQA', quantity: 6, averagePriceUsd: 115.96585, closeUsd: 141.8, unrealizedKrw: 208663 }),
+      expect.objectContaining({ symbol: 'FQB', quantity: 20, averagePriceUsd: 55.43538, closeUsd: 61.94, unrealizedKrw: 175126 }),
     ]);
 
     const symbols = await statsOf('symbols');

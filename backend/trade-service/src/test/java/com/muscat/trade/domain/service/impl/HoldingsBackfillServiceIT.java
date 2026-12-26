@@ -120,4 +120,18 @@ class HoldingsBackfillServiceIT {
     assertThat(holdingsOf(21L).getAvgPurchasePrice()).isEqualByComparingTo("10.00");
     assertThat(holdingsBackfillService.rebuildAll()).isZero();
   }
+
+  @Test
+  @DisplayName("센트로 저장된 1달러 아래 평균 단가를 소수 6자리로 바꾸고 다시 쌓으면 그대로")
+  void rebuildAll_SubDollarAveragePrice() {
+    completed(20L, TradeType.BUY, "100", "0.034935", PAST, LocalDateTime.of(2025, 6, 2, 10, 0));
+    completed(20L, TradeType.BUY, "100", "0.073200", TODAY, LocalDateTime.of(2025, 6, 30, 10, 0));
+    holdings(20L, "200", "0.05");
+
+    assertThat(holdingsBackfillService.rebuildAll()).isEqualTo(1);
+
+    assertThat(holdingsOf(20L).getAvgPurchasePrice()).isEqualByComparingTo("0.054068");
+    assertThat(holdingsOf(20L).getTotalInvestedAmount()).isEqualByComparingTo("10.81");
+    assertThat(holdingsBackfillService.rebuildAll()).isZero();
+  }
 }

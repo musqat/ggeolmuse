@@ -84,14 +84,16 @@ class HoldingsRebuilderTest {
   }
 
   @Test
-  @DisplayName("센트보다 긴 체결가로 쌓은 평균 단가는 평균 단가 칸 자리(2)로 맞춰 기존 보유와 비교")
-  void rebuild_ComparesAvgPriceAtColumnScale() {
+  @DisplayName("평균 단가는 소수 6자리까지 기존 보유와 비교해 센트로 저장된 평균 단가를 바꿈")
+  void rebuild_ComparesAvgPriceToSixDecimals() {
     Holdings stored = Holdings.builder().userId("user-1").accountId(20L).symbol("AAPL")
-      .totalQuantity(new BigDecimal("3")).avgPurchasePrice(new BigDecimal("124.81"))
-      .totalInvestedAmount(new BigDecimal("374.42")).build();
+      .totalQuantity(new BigDecimal("3")).avgPurchasePrice(new BigDecimal("0.050000"))
+      .totalInvestedAmount(new BigDecimal("0.16")).build();
     givenHoldings(stored);
-    givenTrades(trade(1, TradeType.BUY, "3", "124.807503"));
+    givenTrades(trade(1, TradeType.BUY, "3", "0.054321"));
 
+    assertThat(rebuilder.rebuild("user-1", 20L, "AAPL", false)).isTrue();
+    assertThat(stored.getAvgPurchasePrice()).isEqualByComparingTo("0.054321");
     assertThat(rebuilder.rebuild("user-1", 20L, "AAPL", false)).isFalse();
   }
 

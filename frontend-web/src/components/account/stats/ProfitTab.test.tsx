@@ -142,6 +142,20 @@ describe('ProfitTab', () => {
     expect(screen.getByRole('button', { name: /자세히 펼치기/ })).toHaveAttribute('aria-expanded', 'true')
   })
 
+  it('1달러 아래 판 가격 · 평균 단가 · 종가는 소수 여섯째 자리까지 보인다', async () => {
+    const detail = {
+      ...DETAIL,
+      sales: [{ ...DETAIL.sales[0], priceUsd: 0.034935 }],
+      holdings: [{ ...DETAIL.holdings[0], averagePriceUsd: 0.034767, closeUsd: 0.0351 }],
+    }
+    vi.mocked(portfolioApi.getProfitDetail).mockResolvedValue({ data: detail } as never)
+    renderTab()
+
+    await userEvent.click(await screen.findByRole('button', { name: /자세히 펼치기/ }))
+    expect(rows('판 거래')[1][4]).toBe('$0.034935')
+    expect(rows('들고 있는 종목')[1].slice(2, 4)).toEqual(['$0.034767', '$0.03512024-11-08'])
+  })
+
   it('판 거래 · 들고 있는 종목이 없으면 표마다 안내 한 줄을 보인다', async () => {
     const user = userEvent.setup()
     vi.mocked(portfolioApi.getProfitDetail).mockResolvedValue({

@@ -262,6 +262,26 @@ class PortfolioStatsCalculatorTest {
     }
 
     @Test
+    @DisplayName("1달러 아래 판 가격 · 평균 단가 · 종가는 소수 6자리, 손익은 센트")
+    void profitDetail_SubDollarPrices() {
+      LocalDate date = LocalDate.of(2024, 9, 10);
+      Trade sold = trade(9L, TradeType.SELL, "PNY", "100", "0.034935", "0.00", date, TradeStatus.COMPLETED);
+
+      ProfitDetailResponse response = PortfolioStatsCalculator.profitDetail(List.of(), null,
+        List.of(new SellResult(sold, new BigDecimal("0.4935"), new BigDecimal("3"))),
+        List.of(totals("PNY", "300", "10.43", "0", "0", "0")),
+        Map.of("PNY", closes(date, "0.03512345")),
+        Map.of(date, new BigDecimal("1300"), TODAY, new BigDecimal("1300")), TODAY);
+
+      assertThat(response.sales().getFirst().priceUsd()).isEqualByComparingTo("0.034935");
+      assertThat(response.sales().getFirst().realizedUsd()).isEqualByComparingTo("0.49");
+      Holding holding = response.holdings().getFirst();
+      assertThat(holding.averagePriceUsd()).isEqualByComparingTo("0.034767");
+      assertThat(holding.closeUsd()).isEqualByComparingTo("0.035123");
+      assertThat(holding.unrealizedUsd()).isEqualByComparingTo("0.11");
+    }
+
+    @Test
     @DisplayName("들고 있는 종목은 기간 끝 이하 가장 늦은 종가와 기간 끝 환율로 평가해 평가 손익 원화 큰 것부터, 종가가 없으면 −투자금액이다")
     void profitDetail_HoldingsByUnrealized() {
       LocalDate closeDate = LocalDate.of(2024, 11, 8);

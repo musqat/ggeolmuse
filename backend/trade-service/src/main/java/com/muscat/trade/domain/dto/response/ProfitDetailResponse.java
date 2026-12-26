@@ -52,7 +52,7 @@ public record ProfitDetailResponse(
     @Schema(description = "판 수량", example = "2.000000")
     BigDecimal quantity,
 
-    @Schema(description = "체결가(USD)", example = "220.15")
+    @Schema(description = "체결가(USD)", example = "220.150000")
     BigDecimal priceUsd,
 
     @Schema(description = "판 수량 × 체결가 − 줄어든 투자금액(USD)", example = "35.20")
@@ -77,10 +77,10 @@ public record ProfitDetailResponse(
     @Schema(description = "들고 있는 수량", example = "3.000000")
     BigDecimal quantity,
 
-    @Schema(description = "투자금액 ÷ 수량(USD)", example = "180.00")
+    @Schema(description = "투자금액 ÷ 수량(USD)", example = "180.000000")
     BigDecimal averagePriceUsd,
 
-    @Schema(description = "기간 끝 이하 가장 늦은 종가(USD, 못 받으면 null)", example = "225.40")
+    @Schema(description = "기간 끝 이하 가장 늦은 종가(USD, 못 받으면 null)", example = "225.400000")
     BigDecimal closeUsd,
 
     @Schema(description = "종가 날짜(못 받으면 null)", example = "2024-11-08")

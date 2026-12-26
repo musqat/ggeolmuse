@@ -85,6 +85,9 @@ export const formatKrw = (value: MaybeNumber) => withSymbol('₩', value, { maxi
 export const formatUsd = (value: MaybeNumber, maximumFractionDigits = 2) =>
   withSymbol('$', value, { minimumFractionDigits: Math.min(2, maximumFractionDigits), maximumFractionDigits });
 
+// 주식 한 주 가격(1달러 아래는 소수 여섯째 자리까지 $0.034935, 나머지는 $1,234.50)
+export const formatUsdPrice = (value: MaybeNumber) => formatUsd(value, hasValue(value) && Math.abs(value) < 1 ? 6 : 2);
+
 // 주식 수량(거래 원장과 같은 소수 여섯째 자리까지, 끝의 0 없음)
 export const formatQuantity = (value: MaybeNumber) =>
   hasValue(value) ? formatNumber(value, { maximumFractionDigits: 6 }) : NO_VALUE;

@@ -1,7 +1,7 @@
 import React from 'react';
 import { ArrowUpCircle, ArrowDownCircle } from 'lucide-react';
 import type { HoldingResponse } from '../../services/api';
-import { formatPercent, formatShares, formatSigned, formatUsd } from '../../utils/format';
+import { formatPercent, formatShares, formatSigned, formatUsd, formatUsdPrice } from '../../utils/format';
 import { splitLabel } from '../../utils/split';
 import { gainLossTone } from '../../utils/gainLoss';
 import {
@@ -57,10 +57,10 @@ export const HoldingsTable: React.FC<{ holdings: HoldingResponse[] }> = ({ holdi
                   {formatShares(holding.totalQuantity)}
                 </td>
                 <td className={CELL} data-label="평균단가">
-                  {formatUsd(holding.avgPurchasePrice)}
+                  {formatUsdPrice(holding.avgPurchasePrice)}
                 </td>
                 <td className={CELL} data-label="현재가">
-                  {holding.currentPrice ? formatUsd(holding.currentPrice) : '-'}
+                  {holding.currentPrice ? formatUsdPrice(holding.currentPrice) : '-'}
                 </td>
                 <td className={CELL} data-label="평가금액">
                   {holding.currentValue ? formatUsd(holding.currentValue) : '-'}

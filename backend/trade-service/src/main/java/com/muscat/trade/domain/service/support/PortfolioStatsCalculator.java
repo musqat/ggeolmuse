@@ -186,7 +186,7 @@ public final class PortfolioStatsCalculator {
   private static Sale sale(SellResult sell, @Nullable BigDecimal fxRate) {
     Trade trade = sell.trade();
     return new Sale(trade.getId(), trade.getAccountId(), trade.getTradeDate(), trade.getSymbol(),
-      quantity(trade.getQuantity()), Amounts.roundUsd(trade.getPrice()), Amounts.roundUsd(sell.realizedUsd()), rate(fxRate),
+      quantity(trade.getQuantity()), price(trade.getPrice()), Amounts.roundUsd(sell.realizedUsd()), rate(fxRate),
       Amounts.usdToKrwOrZero(sell.realizedUsd(), fxRate), Amounts.percent(sell.realizedUsd(), sell.costUsd()));
   }
 
@@ -194,8 +194,8 @@ public final class PortfolioStatsCalculator {
                                  @Nullable BigDecimal fxRate) {
     BigDecimal unrealized = totals.unrealizedUsd(close == null ? null : close.getValue());
     return new Holding(totals.symbol(), quantity(totals.quantity()),
-      totals.investedUsd().divide(totals.quantity(), 2, RoundingMode.HALF_UP),
-      close == null ? null : Amounts.roundUsd(close.getValue()), close == null ? null : close.getKey(),
+      totals.investedUsd().divide(totals.quantity(), TradeScales.AVG_PRICE, RoundingMode.HALF_UP),
+      close == null ? null : price(close.getValue()), close == null ? null : close.getKey(),
       Amounts.roundUsd(unrealized), Amounts.usdToKrwOrZero(unrealized, fxRate), Amounts.percent(unrealized, totals.investedUsd()));
   }
 
@@ -583,6 +583,10 @@ public final class PortfolioStatsCalculator {
 
   private static BigDecimal quantity(BigDecimal quantity) {
     return quantity.setScale(TradeScales.QUANTITY, RoundingMode.HALF_UP);
+  }
+
+  private static BigDecimal price(BigDecimal price) {
+    return price.setScale(TradeScales.PRICE, RoundingMode.HALF_UP);
   }
 
 

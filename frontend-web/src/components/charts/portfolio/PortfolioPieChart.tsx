@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { formatShares, formatUsd } from "../../../utils/format";
+import { formatShares, formatUsd, formatUsdPrice } from "../../../utils/format";
 
 export interface PieChartData {
   symbol: string;
@@ -186,7 +186,7 @@ const PortfolioPieChart: React.FC<PortfolioPieChartProps> = ({ data }) => {
                     )}
                     {slices[hoveredIndex].currentPrice && (
                       <div>
-                        가격: {formatUsd(slices[hoveredIndex].currentPrice)}
+                        가격: {formatUsdPrice(slices[hoveredIndex].currentPrice)}
                       </div>
                     )}
                     <div>비중: {slices[hoveredIndex].percentage}%</div>

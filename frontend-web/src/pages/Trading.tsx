@@ -1,6 +1,6 @@
 import React, { useId, useRef, useState } from 'react';
 import { notify } from '@/components/common/notify';
-import { formatUsd } from '@/utils/format';
+import { formatUsd, formatUsdPrice } from '@/utils/format';
 import { NumberInput } from '@/components/common/NumberInput';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
@@ -93,7 +93,7 @@ const Trading: React.FC = () => {
     const confirmed = await notify.confirm(
       `${selectedStock} ${Number(quantity)}주 ${side}
 거래일 ${tradeDate}
-기준가 ${formatUsd(currentPrice)}
+기준가 ${formatUsdPrice(currentPrice)}
 ` +
         `예상 금액 ${formatUsd(totalAmount)}(슬리피지 · 수수료 별도)`,
       { title: '주문 확인', confirmText: side },

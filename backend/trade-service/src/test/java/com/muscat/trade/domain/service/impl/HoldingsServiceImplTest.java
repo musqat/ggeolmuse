@@ -176,7 +176,7 @@ class HoldingsServiceImplTest {
     }
 
     @Test
-    @DisplayName("미실현 손익 · 수익률은 센트로 반올림한 평균 단가가 아니라 총 투자금액 기준")
+    @DisplayName("미실현 손익 · 수익률은 평균 단가가 아니라 총 투자금액 기준")
     void getPortfolio_PnLFromInvestedAmount() {
       Holdings split = Holdings.builder().userId(TEST_USER_ID).accountId(TEST_ACCOUNT_ID).symbol(TEST_SYMBOL)
         .totalQuantity(new BigDecimal("300")).avgPurchasePrice(new BigDecimal("33.33"))
@@ -386,7 +386,7 @@ class HoldingsServiceImplTest {
     }
 
     @Test
-    @DisplayName("종목별 평가손익 · 수익률도 센트로 반올림한 평균 단가가 아니라 총 투자금액 기준")
+    @DisplayName("종목별 평가손익 · 수익률도 평균 단가가 아니라 총 투자금액 기준")
     void getPortfolioSummary_SymbolPnLFromInvestedAmount() {
       Holdings split = Holdings.builder().userId(TEST_USER_ID).accountId(TEST_ACCOUNT_ID).symbol(TEST_SYMBOL)
         .totalQuantity(new BigDecimal("300")).avgPurchasePrice(new BigDecimal("33.33"))

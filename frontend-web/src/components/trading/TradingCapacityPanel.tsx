@@ -4,7 +4,7 @@ import { TrendingUp, TrendingDown, DollarSign, Package } from "lucide-react";
 import { tradeApi } from "../../services/api";
 import { toBackendPriceType, type PriceType } from "@/utils/priceUtils";
 import { Spinner } from "../common/Spinner";
-import { formatShares, formatUsd } from "@/utils/format";
+import { formatShares, formatUsd, formatUsdPrice } from "@/utils/format";
 import { queryKeys } from "@/services/queryKeys";
 import { staleTimes } from '@services/queryKeys';
 
@@ -121,7 +121,7 @@ const TradingCapacityPanel: React.FC<TradingCapacityPanelProps> = ({
         </div>
 
         <div className="mt-3 p-2 bg-gain/10 rounded text-xs text-gain">
-          {`${isLimit ? "지정가" : "기준가"} ${formatUsd(currentPrice)} · ${
+          {`${isLimit ? "지정가" : "기준가"} ${formatUsdPrice(currentPrice)} · ${
             isLimit ? "수수료" : "슬리피지·수수료"
           } 포함 최대 ${formatShares(capacity.maxShares ?? 0)} 매수 가능`}
         </div>

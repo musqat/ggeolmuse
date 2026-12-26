@@ -48,7 +48,7 @@ public class Holdings {
   @Builder.Default
   private BigDecimal totalQuantity = BigDecimal.ZERO; // 현재 보유량
 
-  @Column(nullable = false, precision = 15, scale = TradeScales.AVG_PRICE)
+  @Column(nullable = false, precision = 19, scale = TradeScales.AVG_PRICE)
   @Builder.Default
   private BigDecimal avgPurchasePrice = BigDecimal.ZERO; // 평균 매수가 (USD)
 
@@ -69,27 +69,20 @@ public class Holdings {
   @Version
   private Long version;
 
-  // 매수: 평균 매수가 재계산 (가중 평균)
+  // 매수: 평균 매수가는 투자금액 ÷ 수량
   public void addPurchase(BigDecimal quantity, BigDecimal price) {
-    BigDecimal currentTotalValue = this.totalQuantity.multiply(this.avgPurchasePrice);
-    BigDecimal newTotalValue = currentTotalValue.add(quantity.multiply(price));
-    BigDecimal newTotalQuantity = this.totalQuantity.add(quantity);
-    BigDecimal newAvgPrice = newTotalValue.divide(newTotalQuantity, TradeScales.AVG_PRICE,
-      RoundingMode.HALF_UP);
-
-    this.totalQuantity = newTotalQuantity;
-    this.avgPurchasePrice = newAvgPrice;
+    this.totalQuantity = this.totalQuantity.add(quantity);
     this.totalInvestedAmount = this.totalInvestedAmount.add(quantity.multiply(price));
+    this.avgPurchasePrice = this.totalInvestedAmount.divide(this.totalQuantity, TradeScales.AVG_PRICE,
+      RoundingMode.HALF_UP);
   }
 
-  // 매도: 수량 감소 (평균 매수가는 유지)
+  // 매도: 투자금액은 남은 수량 비율만큼(평균 매수가는 유지)
   public void sellShares(BigDecimal quantity) {
-    BigDecimal sellRatio = quantity.divide(this.totalQuantity, TradeScales.SELL_RATIO,
-      RoundingMode.HALF_UP);
-    BigDecimal soldAmount = this.totalInvestedAmount.multiply(sellRatio);
-
-    this.totalQuantity = this.totalQuantity.subtract(quantity);
-    this.totalInvestedAmount = this.totalInvestedAmount.subtract(soldAmount);
+    BigDecimal remaining = this.totalQuantity.subtract(quantity);
+    this.totalInvestedAmount = this.totalInvestedAmount.multiply(remaining)
+      .divide(this.totalQuantity, TradeScales.INVESTED, RoundingMode.HALF_UP);
+    this.totalQuantity = remaining;
   }
 
   // 다시 쌓은 값으로 수량 · 평균 매수가 · 투자금액 교체

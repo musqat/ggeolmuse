@@ -8,11 +8,11 @@ public final class TradeScales {
   // 체결가(슬리피지를 반영한 가격 · 직접 입력 가격 · 분할로 나눈 가격)
   public static final int PRICE = 6;
   // 평균 매수가
-  public static final int AVG_PRICE = 2;
+  public static final int AVG_PRICE = 6;
   // 주식 분할 비율
   public static final int SPLIT_RATIO = 8;
-  // 보유에서 판 비율
-  public static final int SELL_RATIO = 6;
+  // 매도 뒤 남은 투자금액(수량 × 체결가 자리, 저장은 센트)
+  public static final int INVESTED = QUANTITY + PRICE;
   // 주당 배당
   public static final int DIVIDEND_PER_SHARE = 6;
 
