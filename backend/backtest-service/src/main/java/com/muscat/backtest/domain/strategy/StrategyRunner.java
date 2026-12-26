@@ -53,8 +53,8 @@ final class StrategyRunner {
       response.setCapitalGainsTax(options.capitalGainsTax() ? finalized.capitalGainsTax(taxPayer.payments()) : null);
       if (rule.showsTradeStats()) {
         response.setTradeStats(TradeStatsCalculator.of(finalized.transactions(), options.start(), options.valuationDate()));
-        response.setBenchmark(BenchmarkCalculator.of(trades.priceMap(), finalized.transactions(), options.start(),
-          options.valuationDate(), finalized.performance().metricsUsd()));
+        response.setBenchmark(BenchmarkCalculator.of(trades.priceMap(), finalized.transactions(), options,
+          finalized.dividendHistory(), finalized.performance().metricsUsd()));
       }
       return response;
     } finally {

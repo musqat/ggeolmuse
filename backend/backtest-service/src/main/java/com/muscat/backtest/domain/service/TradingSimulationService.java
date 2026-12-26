@@ -12,8 +12,6 @@ public interface TradingSimulationService {
 
   SimulationResponse runSimulation(SimulationRequest request);
 
-  // 비교 · 분석처럼 여러 번 돌릴 때 recordHistory=false 로 이력을 남기지 않음
-  default SimulationResponse runSimulation(SimulationRequest request, boolean recordHistory) {
-    return runSimulation(request);
-  }
+  // 비교 · 분석처럼 여러 번 돌릴 때 recordHistory=false 로 이력 · 매수일별 수익률을 뺌
+  SimulationResponse runSimulation(SimulationRequest request, boolean recordHistory);
 }

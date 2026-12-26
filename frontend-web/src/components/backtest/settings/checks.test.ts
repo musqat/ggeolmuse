@@ -355,10 +355,13 @@ describe('설정 칸 검사', () => {
     expect(slippageIssue('1.01')).toEqual(error('1 이하'))
   })
 
-  it('직접 입력 환율: 비면 시장 환율, 적으면 0 보다 크게', () => {
+  it('직접 입력 환율: 비면 시장 환율, 적으면 1 ~ 100,000', () => {
     expect(fxRateIssue('')).toBeNull()
     expect(fxRateIssue('1350')).toBeNull()
-    expect(fxRateIssue('0')).toEqual(error('0 보다 크게'))
+    expect(fxRateIssue('1')).toBeNull()
+    expect(fxRateIssue('100000')).toBeNull()
+    expect(fxRateIssue('0.9')).toEqual(error('1 ~ 100,000 사이'))
+    expect(fxRateIssue('100001')).toEqual(error('1 ~ 100,000 사이'))
   })
 
   it('2014년 전부터면 기본 환율 안내, 매수 환율을 직접 적었으면 안내 없음', () => {

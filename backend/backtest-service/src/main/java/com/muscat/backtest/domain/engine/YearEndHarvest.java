@@ -100,14 +100,15 @@ public final class YearEndHarvest {
   // 공제 채우기는 평가 이익 큰 종목부터, 손실 상계는 평가 손실 큰 종목부터, 판 수는 소수 여덟째에서 내림 · 보유 상한, 남은 목표가 1달러 × 환율 아래면 팔지 않음
   public static List<Sale> plan(LocalDate date, List<StrategyTransaction> transactions, Map<String, BigDecimal> prices,
                                 TradeCosts costs, BigDecimal fxRate) {
-    BigDecimal realized = CapitalGainsTaxCalculator.realizedByYear(CapitalGainsTaxCalculator.realizedGains(transactions))
+    CapitalGainsTaxCalculator.Books books = CapitalGainsTaxCalculator.books(transactions);
+    BigDecimal realized = CapitalGainsTaxCalculator.realizedByYear(books.gains())
       .getOrDefault(date.getYear(), BigDecimal.ZERO);
     BigDecimal room = CapitalGains.ANNUAL_DEDUCTION_KRW.subtract(costs.feeRounding().multiply(fxRate)).subtract(realized);
     if (room.abs().compareTo(fxRate) < 0) {
       return List.of();
     }
     boolean gain = room.signum() > 0;
-    List<Holding> candidates = holdings(transactions, prices, costs, fxRate).stream()
+    List<Holding> candidates = holdings(books.holdings(), prices, costs, fxRate).stream()
       .filter(holding -> holding.gainKrw().signum() == room.signum())
       .sorted(Comparator.comparing(Holding::gainKrw, gain ? Comparator.reverseOrder() : Comparator.naturalOrder()))
       .toList();
@@ -130,9 +131,9 @@ public final class YearEndHarvest {
   }
 
   // 받은 가격이 있고 주식이 있는 종목마다 보유 · 원화 원가와 슬리피지 · 수수료를 뺀 판 돈 × 환율 - 원가
-  private static List<Holding> holdings(List<StrategyTransaction> transactions, Map<String, BigDecimal> prices,
+  private static List<Holding> holdings(Map<String, CapitalGainsTaxCalculator.HoldingKrw> held,
+                                        Map<String, BigDecimal> prices,
                                         TradeCosts costs, BigDecimal fxRate) {
-    Map<String, CapitalGainsTaxCalculator.HoldingKrw> held = CapitalGainsTaxCalculator.holdingsKrw(transactions);
     List<Holding> holdings = new ArrayList<>();
     prices.forEach((symbol, price) -> {
       CapitalGainsTaxCalculator.HoldingKrw holding = held.get(symbol);

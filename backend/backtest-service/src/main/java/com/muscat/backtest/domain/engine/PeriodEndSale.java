@@ -33,26 +33,35 @@ public final class PeriodEndSale {
     }
   }
 
+  /** 판 날 · 시장가 · 환율 */
+  record Quote(LocalDate date, BigDecimal price, Fx fx) {
+
+    // 평가일까지 마지막 일봉 종가(일봉이 없으면 평가일 시세)
+    static Quote of(Map<LocalDate, OHLCPriceDto> priceMap, BigDecimal valuationPrice, RunOptions options, FxRates dailyFx,
+                    BigDecimal valuationFx) {
+      OHLCPriceDto last = PriceLookup.lastUsable(priceMap, options.valuationDate());
+      LocalDate date = last != null ? last.date() : options.valuationDate();
+      return new Quote(date, last != null ? PriceLookup.effectiveClose(last) : valuationPrice,
+        Fx.on(date, options, dailyFx, valuationFx));
+    }
+
+    // 매도 체결가에 판 거래와 보유 원가(USD) 대비 실현 손익, 남은 주식이 없으면 null
+    @Nullable StrategyTransaction sell(BigDecimal shares, BigDecimal costUsd, TradeCosts costs) {
+      if (!Decimals.isPositive(shares)) {
+        return null;
+      }
+      TradeCosts.Sale sold = costs.sell(shares, price);
+      return StrategyTransaction.sell(new StrategyTransaction.Order(null, null, date, date, sold.price(), fx.rate(), null,
+        TransactionTrigger.PERIOD_END_SALE), shares, sold.fee(), sold.proceeds(), sold.proceeds().subtract(costUsd))
+        .withSettlementFxRate(fx.settlementRate());
+    }
+  }
+
   private PeriodEndSale() {}
 
   // 판 날(평가일까지 마지막 일봉 날짜, 일봉이 없으면 평가일)
   public static LocalDate saleDate(Map<LocalDate, OHLCPriceDto> priceMap, LocalDate valuationDate) {
     OHLCPriceDto last = PriceLookup.lastUsable(priceMap, valuationDate);
     return last != null ? last.date() : valuationDate;
-  }
-
-  // 평가일까지 마지막 일봉 종가(일봉이 없으면 평가일 시세)의 매도 체결가에 판 거래와 보유 원가(USD) 대비 실현 손익, 남은 주식이 없으면 null
-  public static @Nullable StrategyTransaction of(BigDecimal shares, BigDecimal costUsd, Map<LocalDate, OHLCPriceDto> priceMap,
-                                       BigDecimal valuationPrice, RunOptions options, FxRates dailyFx, BigDecimal valuationFx) {
-    if (!Decimals.isPositive(shares)) {
-      return null;
-    }
-    OHLCPriceDto last = PriceLookup.lastUsable(priceMap, options.valuationDate());
-    LocalDate date = last != null ? last.date() : options.valuationDate();
-    Fx fx = Fx.on(date, options, dailyFx, valuationFx);
-    TradeCosts.Sale sold = options.costs().sell(shares, last != null ? PriceLookup.effectiveClose(last) : valuationPrice);
-    return StrategyTransaction.sell(new StrategyTransaction.Order(null, null, date, date, sold.price(), fx.rate(), null,
-      TransactionTrigger.PERIOD_END_SALE), shares, sold.fee(), sold.proceeds(), sold.proceeds().subtract(costUsd))
-      .withSettlementFxRate(fx.settlementRate());
   }
 }

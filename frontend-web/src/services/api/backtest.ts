@@ -100,7 +100,7 @@ export type RollingReturn = {
   positivePercent: number;              // 수익이 난 창 비율
 };
 
-// 그냥 들고 있었다면(첫 거래일 종가에 사서 평가일까지, 달러 · 배당 · 수수료 제외)
+// 그냥 들고 있었다면(첫 거래일 종가에 사서 평가일까지, 달러, 세후 배당 포함 · 수수료 제외)
 export type Benchmark = {
   totalReturnPercent: number;
   cagr: number | null;                  // 1년 미만이면 없음
@@ -432,7 +432,7 @@ export type StrategyResponse = {
   dividendUnavailableSymbols?: string[];    // 배당 기록을 받지 못해 배당 없이 계산한 종목
   metricsKrw?: PerformanceMetrics | null;   // 원화 기준 지표(입금을 뺀 시간가중)
   metricsUsd?: PerformanceMetrics | null;   // 달러 기준 지표
-  dailyValues?: DailyValue[];               // 첫 매수일 ~ 평가일(마지막 날은 총자산)
+  dailyValues?: DailyValue[];               // 첫 매수일 ~ 평가일(이동평균 교차 · 밴드는 시작일부터, 마지막 날은 총자산)
   capitalGainsTax?: CapitalGainsTax | null;
   signalChart?: SignalChartData | null;     // 이동평균 교차 · 밴드만(비교 항목은 없음)
   executionTiming?: ExecutionTiming | null; // 이동평균 교차 · 밴드만(비교 항목은 없음)
@@ -561,7 +561,7 @@ export type PortfolioBacktestResponse = {
   sellCount: number;
   metricsKrw?: PerformanceMetrics | null;   // 산 것이 없으면 null
   metricsUsd?: PerformanceMetrics | null;
-  dailyValues: DailyValue[];                // 첫 매수일 ~ 평가일(마지막 날은 총 자산)
+  dailyValues: DailyValue[];                // 첫 매수일 ~ 평가일(이동평균 · 밴드 줄만 있으면 시작일부터, 마지막 날은 총 자산)
   assets: PortfolioAssetResult[];           // 요청 순서
   transactions: PortfolioTransaction[];     // 거래일 순서
   tradeStats?: TradeStats | null;           // 판 거래가 없으면 null

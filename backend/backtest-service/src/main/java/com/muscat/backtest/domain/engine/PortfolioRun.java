@@ -62,6 +62,7 @@ final class PortfolioRun {
   private final TradeLedger ledger;
   private final List<Dividend> dividends = new ArrayList<>();
   private final List<Day> days = new ArrayList<>();
+  private final List<LocalDate> waitingDates = new ArrayList<>();
   private BigDecimal invested = BigDecimal.ZERO;
   private BigDecimal pendingDepositUsd = BigDecimal.ZERO;
   private boolean bought;
@@ -114,7 +115,9 @@ final class PortfolioRun {
     if (options.sellAtEnd()) {
       lines.stream().filter(line -> date.equals(line.candles.lastKey())).forEach(line -> sellAtEnd(line, date));
     }
-    if (bought && date.isBefore(valuationDate)) {
+    if (!bought) {
+      waitingDates.add(date);
+    } else if (date.isBefore(valuationDate)) {
       BigDecimal rawUsd = lines.stream().map(Line::valueUsd).reduce(ledger.cash(), BigDecimal::add);
       days.add(new Day(date, rawUsd, pendingDepositUsd));
       pendingDepositUsd = BigDecimal.ZERO;
@@ -458,7 +461,7 @@ final class PortfolioRun {
       lines.stream().filter(line -> line.dividendsUnavailable).map(line -> line.symbol).distinct().toList());
   }
 
-  // 산 날부터 일별 가치 · 지표(산 것이 없으면 일별 가치 없음 · 지표 null)
+  // 산 날부터 일별 가치 · 지표(산 것이 없으면 일별 가치 없음 · 지표 null), 신호 줄만 있으면 첫 매수 전 거래일도 첫 매수일에 넣은 돈을 현금으로 두고 수익 0% 로 셈
   private StrategyPerformance.Result performance(BigDecimal totalAssetKrw, BigDecimal rate) {
     if (!bought) {
       return new StrategyPerformance.Result(List.of(), null, null);
@@ -482,7 +485,13 @@ final class PortfolioRun {
       .findFirst()
       .map(StrategyTransaction::getFxRate)
       .orElse(rate);
-    return StrategyPerformance.measure(points, firstFx, request.getStartDate());
+    LocalDate firstTrade = transactions.getFirst().tradedOn();
+    BigDecimal firstDepositKrw = transactions.stream()
+      .filter(tx -> tx.tradedOn().equals(firstTrade))
+      .map(StrategyTransaction::getAmount)
+      .reduce(BigDecimal.ZERO, BigDecimal::add);
+    return StrategyPerformance.measure(points, firstFx, request.getStartDate(),
+      targets.isEmpty() ? StrategyPerformance.waiting(waitingDates, fxPath, firstDepositKrw) : List.of());
   }
 
   // 줄들의 쓸 수 있는 일봉 날짜를 합친 날

@@ -339,8 +339,11 @@ export const feeIssue = (fee: string) => optionPercentIssue(fee, (value) => valu
 export const slippageIssue = (slippage: string) => optionPercentIssue(slippage, (value) => value > 1, '1 이하');
 
 // 비면 매수일 · 끝 날짜 시장 환율
-export const fxRateIssue = (rate: string): FieldMessage | null =>
-  rate.trim() && !(parseFloat(rate) > 0) ? error('0 보다 크게') : null;
+export const fxRateIssue = (rate: string): FieldMessage | null => {
+  if (!rate.trim()) return null;
+  const value = parseFloat(rate);
+  return value >= 1 && value <= 100_000 ? null : error('1 ~ 100,000 사이');
+};
 
 // 세부 설정 칸 오류(직접 입력 환율은 직접 입력일 때만)
 export const detailIssues = (

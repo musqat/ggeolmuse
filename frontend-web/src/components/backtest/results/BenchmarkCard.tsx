@@ -22,7 +22,7 @@ export const BenchmarkCard: React.FC<{ benchmark: Benchmark }> = ({ benchmark })
   <section className="bg-surface rounded-xl shadow-sm border border-line/50 p-4 sm:p-5 space-y-4">
     <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
       <h3 className="text-lg font-semibold text-tx-1">그냥 들고 있었다면</h3>
-      <span className="text-sm text-tx-2">첫 거래일 종가에 사서 평가일까지 · 달러 · 배당 제외</span>
+      <span className="text-sm text-tx-2">첫 거래일 종가에 사서 평가일까지 · 달러 · 세후 배당 포함</span>
     </div>
     <dl className="grid grid-cols-2 sm:grid-cols-4 gap-4">
       <Cell label="보유 수익률" detail={`최대 낙폭 ${percentOrDash(benchmark.mdd)}`}>

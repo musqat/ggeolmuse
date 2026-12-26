@@ -576,6 +576,21 @@ class PortfolioEngineTest {
     }
 
     @Test
+    @DisplayName("신호 줄만 있으면 첫 매수 전 거래일은 첫 매수일에 넣은 돈을 현금으로 센다")
+    void waitsInCashBeforeFirstSignal() {
+      prices("AAA", crossing("AAA"));
+      prices("BBB", candle("BBB", day(-3), "10"), candle("BBB", day(-2), "10"), candle("BBB", day(-1), "10"),
+        candle("BBB", day(0), "10"), candle("BBB", day(1), "10"), candle("BBB", day(2), "12.5"), candle("BBB", day(3), "12.5"));
+
+      PortfolioEngine.Result result = engine.run(request(day(3), planned("AAA", "1300000", null, cross(2, 3)),
+        planned("BBB", "2600000", null, cross(2, 3))).build());
+
+      // AAA 는 3월 5일, BBB 는 3월 6일에 삼, 3월 7일 AAA 80주는 7.5 에 팖
+      assertThat(daily(result)).containsExactly(tuple(day(0), "1000", "1300000"), tuple(day(1), "1000", "1300000"),
+        tuple(day(2), "3000", "3900000"), tuple(day(3), "2600", "3380000"));
+    }
+
+    @Test
     @DisplayName("리밸런싱은 신호 줄과 신호 줄 몫 현금을 빼고 나머지 줄을 나머지 줄끼리의 처음 비중으로 나누며 신호 줄 일봉이 없는 날에도 한다")
     void rebalanceSkipsSignalLine() {
       prices("AAA", crossing("AAA"));

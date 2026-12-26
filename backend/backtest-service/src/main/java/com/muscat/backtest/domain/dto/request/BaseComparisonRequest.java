@@ -42,11 +42,13 @@ public abstract class BaseComparisonRequest implements HistorySource {
   private String source;
 
   @Schema(description = "매수 시 환율 (수동 설정 시, null이면 자동)", example = "1300.00")
-  @Positive(message = "매수 환율은 0보다 커야 합니다")
+  @DecimalMin(value = RequestLimit.MIN_FX_RATE, message = "매수 환율은 1 이상 100000 이하여야 합니다")
+  @DecimalMax(value = RequestLimit.MAX_FX_RATE, message = "매수 환율은 1 이상 100000 이하여야 합니다")
   private BigDecimal purchaseFxRate;  // 매수 시 환율 (수동)
 
   @Schema(description = "현재 환율 (수동 설정 시, null이면 자동)", example = "1350.00")
-  @Positive(message = "현재 환율은 0보다 커야 합니다")
+  @DecimalMin(value = RequestLimit.MIN_FX_RATE, message = "현재 환율은 1 이상 100000 이하여야 합니다")
+  @DecimalMax(value = RequestLimit.MAX_FX_RATE, message = "현재 환율은 1 이상 100000 이하여야 합니다")
   private BigDecimal currentFxRate;  // 현재 환율 (수동)
 
   @Schema(description = "배당금 재투자 여부 (null이면 끔)", example = "false")

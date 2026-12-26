@@ -34,23 +34,22 @@ public final class CapitalGainsTaxCalculator {
     private BigDecimal cost = BigDecimal.ZERO;
   }
 
+  /** 거래일 순서의 실현 이익과 종목마다 남은 보유(종목이 없으면 빈 이름 한 묶음) */
+  public record Books(List<Gain> gains, Map<String, HoldingKrw> holdings) {}
+
   // 판 거래마다 결제일 환율(없으면 판 날 환율)로 바꾼 판 돈(수수료 뺌) - 판 종목 보유분 평균 원가(산 날 환율, 수수료 포함, 종목이 없으면 한 묶음), 거래일 순서
   public static List<Gain> realizedGains(List<StrategyTransaction> transactions) {
-    List<Gain> gains = new ArrayList<>();
-    walk(transactions, gains);
-    return gains;
+    return books(transactions).gains();
   }
 
   // 판 몫의 평균 원가를 덜어 낸 종목마다 남은 주식 수 · 원화 원가(종목이 없으면 빈 이름 한 묶음)
   public static Map<String, HoldingKrw> holdingsKrw(List<StrategyTransaction> transactions) {
-    Map<String, HoldingKrw> holdings = new HashMap<>();
-    walk(transactions, new ArrayList<>())
-      .forEach((symbol, holding) -> holdings.put(symbol, new HoldingKrw(holding.shares, holding.cost)));
-    return holdings;
+    return books(transactions).holdings();
   }
 
   // 양도세 납부를 뺀 거래를 거래일 순서로 보며 판 거래의 실현 이익을 모으고 종목마다 남은 보유를 냄
-  private static Map<String, Holding> walk(List<StrategyTransaction> transactions, List<Gain> gains) {
+  public static Books books(List<StrategyTransaction> transactions) {
+    List<Gain> gains = new ArrayList<>();
     List<StrategyTransaction> ordered = transactions.stream()
       .filter(tx -> !tx.isTaxPayment())
       .sorted(Comparator.comparing(StrategyTransaction::tradedOn))
@@ -73,7 +72,9 @@ public final class CapitalGainsTaxCalculator {
       holding.shares = holding.shares.subtract(sold);
       holding.cost = holding.cost.subtract(soldCost);
     }
-    return holdings;
+    Map<String, HoldingKrw> left = new HashMap<>();
+    holdings.forEach((symbol, holding) -> left.put(symbol, new HoldingKrw(holding.shares, holding.cost)));
+    return new Books(gains, left);
   }
 
   // 산 날 환율 원가(넣은 원화 + 쓴 판 돈 × 산 날 환율, 배당 재투자는 주식 수 × 주가 × 산 날 환율)

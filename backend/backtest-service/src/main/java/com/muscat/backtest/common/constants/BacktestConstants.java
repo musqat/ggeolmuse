@@ -123,6 +123,12 @@ public final class BacktestConstants {
     /** 투자금 · 회당 금액 · 예산은 이 금액 미만 (KRW, 1조원) */
     public static final String AMOUNT_LIMIT = "1000000000000";
 
+    /** 직접 입력 환율 하한 */
+    public static final String MIN_FX_RATE = "1";
+
+    /** 직접 입력 환율 상한 */
+    public static final String MAX_FX_RATE = "100000";
+
     /** 단순 · 회당 주식 수 상한 */
     public static final int MAX_SHARES = 1_000_000;
 

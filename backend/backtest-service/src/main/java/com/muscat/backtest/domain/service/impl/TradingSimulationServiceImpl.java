@@ -14,7 +14,6 @@ import com.muscat.backtest.domain.dto.request.SimulationRequest;
 import com.muscat.backtest.domain.dto.response.CapitalGainsTax;
 import com.muscat.backtest.domain.dto.response.PurchaseDayReturn;
 import com.muscat.backtest.domain.dto.response.SimulationResponse;
-import com.muscat.backtest.domain.engine.DividendReinvestor;
 import com.muscat.backtest.domain.engine.HoldingEvents;
 import com.muscat.backtest.domain.engine.PurchaseDayReturns;
 import com.muscat.backtest.domain.engine.SimulationCalculator;
@@ -75,7 +74,7 @@ public class TradingSimulationServiceImpl implements TradingSimulationService {
 
     try {
       TradingSimulationServiceImpl run = withMarket(new RunMarketData(marketDataPort));
-      SimulationResponse response = run.simulate(request);
+      SimulationResponse response = run.simulate(request, recordHistory);
       run.compareYearEnd(request, response);
 
       if (recordHistory) {
@@ -90,15 +89,19 @@ public class TradingSimulationServiceImpl implements TradingSimulationService {
 
   // ====== 헬퍼 메소드 ======
 
-  // 시세 · 환율을 받아 계산한 시뮬레이션 결과
-  private SimulationResponse simulate(SimulationRequest request) {
+  // 시세 · 환율을 받아 계산한 시뮬레이션 결과(매수일별 수익률은 withPurchaseDays 일 때만)
+  private SimulationResponse simulate(SimulationRequest request, boolean withPurchaseDays) {
     SimulationContext context = prepareSimulationContext(request);
     // 매수일 ~ 평가일 일봉과 일봉 날짜마다 환율
     List<OHLCPriceDto> candles = heldCandles(context);
     Map<String, BigDecimal> fxRates = bulkFxRates(candles, context.options());
     Function<LocalDate, BigDecimal> fx = fxPath(context, fxRates);
     SimulationCalculationResult calculation = SimulationCalculator.calculate(context, FxRates.ofBulk(fxRates));
-    return buildSimulationResponse(context, calculation, candles, fxRates, fx);
+    SimulationResponse response = buildSimulationResponse(context, calculation, candles, fxRates, fx);
+    if (withPurchaseDays) {
+      response.setPurchaseDayReturns(purchaseDayReturns(candles, context, calculation, fxRates));
+    }
+    return response;
   }
 
   // 연말 정리를 켠 2년 이상 결과에 기간 끝에 한 번에 판 양도세와 연말 정리하고 기간 끝에 판 양도세 비교를 더함
@@ -185,7 +188,6 @@ public class TradingSimulationServiceImpl implements TradingSimulationService {
     response.setMetricsKrw(performance.metricsKrw());
     response.setMetricsUsd(performance.metricsUsd());
     response.setDailyValues(performance.dailyValues());
-    response.setPurchaseDayReturns(purchaseDayReturns(candles, context, calculation, fxRates));
     return response;
   }
 
@@ -199,28 +201,15 @@ public class TradingSimulationServiceImpl implements TradingSimulationService {
   // 매수일별 수익률(기간 환율을 못 받았거나 계산이 실패하면 빈 목록, 결과는 그대로)
   private List<PurchaseDayReturn> purchaseDayReturns(List<OHLCPriceDto> candles, SimulationContext context,
                                                      SimulationCalculationResult calculation, Map<String, BigDecimal> fxRates) {
-    SimulationRequest request = context.request();
-    RunOptions options = context.options();
-    if (candles.isEmpty() || (fxRates == null && options.purchaseFxRate() == null)) {
+    if (candles.isEmpty() || (fxRates == null && context.options().purchaseFxRate() == null)) {
       return List.of();
     }
     try {
-      return PurchaseDayReturns.of(candles, purchaseFx(context, calculation, fxRates),
-        new PurchaseDayReturns.Inputs(request.getInvestmentAmount(), request.getSharesPerPurchase(),
-          options.costs(), options.reinvestDividends(), options.dividendTaxRate(), context.dividendHistory(),
-          reinvestments(context), calculation.currentPriceUsd(), calculation.currentFxRate(), context.valuationDate()));
+      return PurchaseDayReturns.of(candles, purchaseFx(context, calculation, fxRates), context, FxRates.ofBulk(fxRates));
     } catch (RuntimeException e) {
       log.warn("매수일별 수익률 계산 실패: {}", e.getMessage());
       return List.of();
     }
-  }
-
-  // 재투자를 켜면 배당마다 더 사는 날(끄면 빈 목록)
-  private static List<DividendReinvestor.Plan> reinvestments(SimulationContext context) {
-    return context.options().reinvestDividends()
-      ? DividendReinvestor.plan(context.dividendHistory(), context.priceMap().values(),
-      HoldingEvents.dividendsUntil(context.options(), context.priceMap()))
-      : List.of();
   }
 
   // 매수일별 산 날 환율: 실제로 산 날은 결과의 매수 환율, 매수 환율을 넣었으면 넣은 환율, 아니면 산 날 시장 환율

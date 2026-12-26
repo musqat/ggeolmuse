@@ -96,19 +96,20 @@ public final class StrategyPerformance {
       .orElse(points.getFirst().fxRate());
     List<DailyValue> waiting = waitingKrw == null
       ? List.of()
-      : waiting(priceMap, fxOn, requestStart, start, waitingKrw);
+      : waiting(priceMap.values().stream()
+        .filter(c -> !c.date().isBefore(requestStart) && c.date().isBefore(start))
+        .filter(PriceLookup::isUsable)
+        .map(OHLCPriceDto::date)
+        .sorted()
+        .toList(), fxOn, waitingKrw);
     return measure(points, firstFx, requestStart, waiting);
   }
 
-  // 요청 시작일부터 첫 거래 전날까지 일봉마다 투자금(원화 그대로 · 달러는 그날 환율로 바꾼 값, 환율이 0 인 날은 뺌)
-  private static List<DailyValue> waiting(Map<LocalDate, OHLCPriceDto> priceMap, Function<LocalDate, BigDecimal> fxOn,
-                                          LocalDate requestStart, LocalDate firstTrade, BigDecimal waitingKrw) {
-    return priceMap.values().stream()
-      .filter(c -> !c.date().isBefore(requestStart) && c.date().isBefore(firstTrade))
-      .filter(PriceLookup::isUsable)
-      .filter(c -> Decimals.isPositive(fxOn.apply(c.date())))
-      .sorted(Comparator.comparing(OHLCPriceDto::date))
-      .map(c -> new DailyValue(c.date(), Amounts.convertKrwToUsd(waitingKrw, fxOn.apply(c.date())), waitingKrw))
+  // 첫 거래 전 거래일마다 투자금(원화 그대로 · 달러는 그날 환율로 바꾼 값, 환율이 0 인 날은 뺌)
+  static List<DailyValue> waiting(List<LocalDate> dates, Function<LocalDate, BigDecimal> fxOn, BigDecimal waitingKrw) {
+    return dates.stream()
+      .filter(date -> Decimals.isPositive(fxOn.apply(date)))
+      .map(date -> new DailyValue(date, Amounts.convertKrwToUsd(waitingKrw, fxOn.apply(date)), waitingKrw))
       .toList();
   }
 

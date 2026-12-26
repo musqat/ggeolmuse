@@ -12,6 +12,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 
+import com.muscat.backtest.CandleMarket;
 import com.muscat.backtest.Candles;
 import com.muscat.backtest.common.enums.response.BacktestResponse;
 import com.muscat.backtest.common.enums.type.ExecutionTiming;
@@ -19,6 +20,7 @@ import com.muscat.backtest.common.enums.type.SkipReason;
 import com.muscat.backtest.common.enums.type.StrategyType;
 import com.muscat.backtest.common.exception.BacktestException;
 import com.muscat.backtest.domain.calculation.StrategyCalculationResult;
+import com.muscat.backtest.domain.dto.market.DividendDto;
 import com.muscat.backtest.domain.dto.market.FxRateDto;
 import com.muscat.backtest.domain.dto.request.MaBandStrategyRequest;
 import com.muscat.backtest.domain.dto.request.MaCrossStrategyRequest;
@@ -35,12 +37,14 @@ import com.muscat.commonlib.dto.OHLCPriceDto;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.LocalDate;
+import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.UnaryOperator;
+import java.util.stream.IntStream;
 import java.util.stream.Stream;
 import org.assertj.core.groups.Tuple;
 import org.junit.jupiter.api.BeforeEach;
@@ -125,6 +129,25 @@ class MaBandStrategyTest {
       rates.put(START.plusDays(offset).toString(), new BigDecimal(overrides.getOrDefault(offset, "1300")));
     }
     given(marketDataClient.getBulkFxRates(any())).willReturn(rates);
+  }
+
+  @Test
+  @DisplayName("비용 없이 첫 거래일 종가에 사서 끝까지 들면 배당이 있어도 보유 대비 초과 연수익이 0 이다")
+  void heldThroughoutHasNoExcess() {
+    List<OHLCPriceDto> candles = IntStream.rangeClosed(-5, 800).mapToObj(offset -> day(offset, String.valueOf(1000 + offset))).toList();
+    List<DividendDto> dividends = Stream.of(100, 300, 500, 700).map(offset -> new DividendDto(SYMBOL, START.plusDays(offset),
+      START.plusDays(offset + 20), null, new BigDecimal("30"), "USD", "test")).toList();
+
+    StrategyResponse response = new MaBandStrategy(new CandleMarket(candles, dividends, day -> new BigDecimal("1300")),
+      new ResponseMapper(), Clock.fixed(START.plusDays(900).atStartOfDay().toInstant(ZoneOffset.UTC), ZoneOffset.UTC))
+      .execute(MaBandStrategyRequest.builder().symbol(SYMBOL).startDate(START).endDate(START.plusDays(800))
+        .investmentAmount(new BigDecimal("1300000000")).bandWindow(3).upperRate(BigDecimal.ZERO).lowerRate(new BigDecimal("0.5"))
+        .executionTiming(ExecutionTiming.SAME_DAY_CLOSE).tradingFeeRate(BigDecimal.ZERO).slippageRate(BigDecimal.ZERO).build());
+
+    assertThat(response.getBenchmark().exposurePercent()).isEqualByComparingTo("100");
+    // 세후 25.5달러 네 번을 받아 주가만의 80% 보다 큼
+    assertThat(response.getBenchmark().totalReturnPercent()).isGreaterThan(new BigDecimal("90"));
+    assertThat(response.getBenchmark().excessCagr()).isEqualByComparingTo("0");
   }
 
   private List<StrategyTransaction> executed() {

@@ -2,12 +2,12 @@ package com.muscat.backtest.domain.dto.request;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.muscat.backtest.common.constants.BacktestConstants.Money;
+import com.muscat.backtest.common.constants.BacktestConstants.RequestLimit;
 import com.muscat.backtest.common.enums.type.PeriodEnd;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.DecimalMax;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Pattern;
-import jakarta.validation.constraints.Positive;
 import java.math.BigDecimal;
 import lombok.Builder;
 import lombok.Data;
@@ -21,11 +21,13 @@ import lombok.experimental.SuperBuilder;
 public abstract class RequestOptions implements HistorySource, RunOptionFields {
 
   @Schema(description = "매수 시 환율 (수동 설정 시, null이면 자동)", example = "1300.00")
-  @Positive(message = "매수 환율은 0보다 커야 합니다")
+  @DecimalMin(value = RequestLimit.MIN_FX_RATE, message = "매수 환율은 1 이상 100000 이하여야 합니다")
+  @DecimalMax(value = RequestLimit.MAX_FX_RATE, message = "매수 환율은 1 이상 100000 이하여야 합니다")
   private BigDecimal purchaseFxRate;
 
   @Schema(description = "현재 환율 (수동 설정 시, null이면 자동)", example = "1350.00")
-  @Positive(message = "현재 환율은 0보다 커야 합니다")
+  @DecimalMin(value = RequestLimit.MIN_FX_RATE, message = "현재 환율은 1 이상 100000 이하여야 합니다")
+  @DecimalMax(value = RequestLimit.MAX_FX_RATE, message = "현재 환율은 1 이상 100000 이하여야 합니다")
   private BigDecimal currentFxRate;
 
   @Schema(description = "배당금 재투자 여부 (이동평균 교차 · 밴드와 매도 규칙을 켠 조건부 매수는 켜면 400, 끄면 배당은 현금으로 셈)", example = "false")

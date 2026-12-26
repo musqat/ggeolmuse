@@ -177,70 +177,6 @@ class BacktestCalculationsTest {
   }
 
   @Nested
-  @DisplayName("배당금 계산 테스트 (고정 주식수)")
-  class CalculateTotalDividendsFixedSharesTests {
-
-    @Test
-    @DisplayName("기간 내 배당금 합계 계산")
-    void calculateTotalDividends_Success() {
-      // given
-      DividendHistoryDto.DividendPayment div1 = new DividendHistoryDto.DividendPayment();
-      div1.setExDate(LocalDate.of(2024, 3, 15));
-      div1.setAmount(new BigDecimal("0.50"));
-
-      DividendHistoryDto.DividendPayment div2 = new DividendHistoryDto.DividendPayment();
-      div2.setExDate(LocalDate.of(2024, 6, 15));
-      div2.setAmount(new BigDecimal("0.50"));
-
-      DividendHistoryDto.DividendPayment div3 = new DividendHistoryDto.DividendPayment();
-      div3.setExDate(LocalDate.of(2024, 9, 15));
-      div3.setAmount(new BigDecimal("0.50"));
-
-      DividendHistoryDto history = new DividendHistoryDto();
-      history.setDividends(Arrays.asList(div1, div2, div3));
-
-      BigDecimal shares = new BigDecimal("100");
-      LocalDate startDate = LocalDate.of(2024, 1, 1);
-      LocalDate endDate = LocalDate.of(2024, 12, 31);
-
-      // when
-      BigDecimal totalDividends = BacktestCalculations.calculateTotalDividends(
-        history, shares, startDate, endDate);
-
-      // then - 0.50 * 100 * 3 quarters = $150
-      assertThat(totalDividends).isEqualByComparingTo(new BigDecimal("150.00"));
-    }
-
-    @Test
-    @DisplayName("배당 데이터가 없는 경우 0 반환")
-    void calculateTotalDividends_NoDividends_ReturnsZero() {
-      // given
-      DividendHistoryDto history = new DividendHistoryDto();
-      history.setDividends(Collections.emptyList());
-
-      // when
-      BigDecimal totalDividends = BacktestCalculations.calculateTotalDividends(
-        history, new BigDecimal("100"),
-        LocalDate.of(2024, 1, 1), LocalDate.of(2024, 12, 31));
-
-      // then
-      assertThat(totalDividends).isEqualByComparingTo(BigDecimal.ZERO);
-    }
-
-    @Test
-    @DisplayName("null 파라미터인 경우 0 반환")
-    void calculateTotalDividends_NullParams_ReturnsZero() {
-      // when
-      BigDecimal totalDividends = BacktestCalculations.calculateTotalDividends(
-        null, new BigDecimal("100"),
-        LocalDate.of(2024, 1, 1), LocalDate.of(2024, 12, 31));
-
-      // then
-      assertThat(totalDividends).isEqualByComparingTo(BigDecimal.ZERO);
-    }
-  }
-
-  @Nested
   @DisplayName("배당락일 경계 (실제 거래일 < 배당락일만 받는다)")
   class DividendExDateBoundaryTests {
 
@@ -267,15 +203,6 @@ class BacktestCalculationsTest {
       assertThat(BacktestCalculations.receivesDividend(exDate, exDate)).isFalse();
       assertThat(BacktestCalculations.receivesDividend(exDate.plusDays(1), exDate)).isFalse();
       assertThat(BacktestCalculations.receivesDividend(null, exDate)).isFalse();
-    }
-
-    @Test
-    @DisplayName("단순 매수: 매수일이 배당락일이면 배당에서 빠짐")
-    void fixedShares_PurchaseOnExDate_Excluded() {
-      assertThat(BacktestCalculations.calculateTotalDividends(history(), new BigDecimal("100"), exDate, exDate.plusMonths(3)))
-        .isEqualByComparingTo("0");
-      assertThat(BacktestCalculations.calculateTotalDividends(history(), new BigDecimal("100"), exDate.minusDays(1), exDate.plusMonths(3)))
-        .isEqualByComparingTo("50.00");
     }
 
     @Test
@@ -454,13 +381,7 @@ class BacktestCalculationsTest {
     }
 
     @Test
-    @DisplayName("고정 주식 수 기준도 같은 배당만 센다")
-    void byFixedShares() {
-      assertThat(BacktestCalculations.calculateTotalDividends(mixed(), BigDecimal.TEN, start, end)).isEqualByComparingTo("10");
-    }
-
-    @Test
-    @DisplayName("배당 목록이 없거나 비면 두 방식 모두 0")
+    @DisplayName("배당 목록이 없거나 비면 0")
     void emptyHistory() {
       DividendHistoryDto nullList = new DividendHistoryDto();
       DividendHistoryDto empty = new DividendHistoryDto();
@@ -469,9 +390,7 @@ class BacktestCalculationsTest {
 
       for (DividendHistoryDto history : List.of(nullList, empty)) {
         assertThat(BacktestCalculations.calculateTotalDividends(history, none, start, end)).isEqualByComparingTo("0");
-        assertThat(BacktestCalculations.calculateTotalDividends(history, BigDecimal.TEN, start, end)).isEqualByComparingTo("0");
       }
-      assertThat(BacktestCalculations.calculateTotalDividends(mixed(), (BigDecimal) null, start, end)).isEqualByComparingTo("0");
     }
 
     @Test

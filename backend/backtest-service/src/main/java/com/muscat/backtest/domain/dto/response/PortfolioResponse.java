@@ -54,7 +54,7 @@ public record PortfolioResponse(
   PerformanceMetrics metricsKrw,
   @Schema(description = "달러 기준 수익 · 위험 지표 (넣은 돈을 뺀 시간가중 수익률, 산 것이 없으면 null)")
   PerformanceMetrics metricsUsd,
-  @Schema(description = "첫 매수일 ~ 평가일 합친 일별 평가 가치 (마지막 날은 총 자산, 산 것이 없으면 빈 목록)")
+  @Schema(description = "첫 매수일 ~ 평가일 합친 일별 평가 가치 (이동평균 교차 · 밴드 줄만 있으면 시작일부터 첫 매수에 넣은 돈을 현금으로 셈, 마지막 날은 총 자산, 산 것이 없으면 빈 목록)")
   List<DailyValue> dailyValues,
   @Schema(description = "종목 줄 (요청 순서)")
   List<Asset> assets,
