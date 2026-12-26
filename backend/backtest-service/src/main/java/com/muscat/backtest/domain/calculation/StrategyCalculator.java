@@ -116,15 +116,19 @@ public class StrategyCalculator {
     BigDecimal shares = BigDecimal.ZERO;
     BigDecimal cost = BigDecimal.ZERO;
     for (StrategyTransaction tx : transactions) {
-      if (tx.isSell()) {
-        if (shares.signum() > 0) {
-          cost = cost.subtract(BacktestCalculations.soldCost(cost, tx.getShares().negate(), shares));
-        }
-      } else {
-        cost = cost.add(tx.costUsd());
-      }
+      cost = costAfter(cost, shares, tx);
       shares = shares.add(tx.getShares());
     }
     return cost;
+  }
+
+  // 거래 하나를 더한 뒤의 보유분 원가(USD, cost · shares 는 거래 전 원가 · 주식 수)
+  public static BigDecimal costAfter(BigDecimal cost, BigDecimal shares, StrategyTransaction tx) {
+    if (!tx.isSell()) {
+      return cost.add(tx.costUsd());
+    }
+    return shares.signum() > 0
+      ? cost.subtract(BacktestCalculations.soldCost(cost, tx.getShares().negate(), shares))
+      : cost;
   }
 }

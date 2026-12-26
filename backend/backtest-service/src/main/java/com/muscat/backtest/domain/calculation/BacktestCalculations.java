@@ -11,6 +11,7 @@ import com.muscat.commonlib.util.Decimals;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDate;
+import java.util.Comparator;
 import java.util.List;
 import java.util.stream.Collectors;
 import org.jspecify.annotations.Nullable;
@@ -103,13 +104,12 @@ public final class BacktestCalculations {
     if (dividendHistory == null || dividendHistory.getDividends() == null) {
       return BigDecimal.ZERO;
     }
+    HeldShares held = new HeldShares(transactions);
     return dividendHistory.getDividends().stream()
       .filter(dividend -> dividend.getExDate() != null && dividend.getAmount() != null)
       .filter(dividend -> !dividend.getExDate().isBefore(startDate) && !dividend.getExDate().isAfter(endDate))
-      .map(dividend -> dividend.getAmount().multiply(transactions.stream()
-        .filter(tx -> receivesDividend(tx.tradedOn(), dividend.getExDate()))
-        .map(StrategyTransaction::getShares)
-        .reduce(BigDecimal.ZERO, BigDecimal::add)))
+      .sorted(Comparator.comparing(DividendHistoryDto.DividendPayment::getExDate))
+      .map(dividend -> dividend.getAmount().multiply(held.before(dividend.getExDate())))
       .reduce(BigDecimal.ZERO, BigDecimal::add)
       .setScale(USD_SCALE, HALF_UP);
   }
