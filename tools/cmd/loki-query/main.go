@@ -61,11 +61,11 @@ func run(ctx context.Context, client kubernetes.Interface, o options, now time.T
 	return lines(ctx, client, o, now, out)
 }
 
-// 앱 · 수준 · 정규식으로 거르는 LogQL
+// 앱 · 수준 · 정규식으로 거르는 LogQL(chat 로그는 콜론 뒤에 빈칸이 있는 JSON)
 func selector(o options) string {
 	query := "{app=" + strconv.Quote(o.app) + "}"
 	if o.level != "" {
-		query += " |= " + strconv.Quote(`"level":"`+strings.ToUpper(o.level)+`"`)
+		query += " |~ " + strconv.Quote(`"level": ?"`+strings.ToUpper(o.level)+`"`)
 	}
 	if o.grep != "" {
 		query += " |~ " + strconv.Quote(o.grep)
@@ -147,7 +147,7 @@ func nanos(t time.Time) string {
 
 // API 서버의 서비스 프록시로 Loki 를 부름
 func get(ctx context.Context, client kubernetes.Interface, api string, params map[string]string, into any) error {
-	raw, err := client.CoreV1().Services("monitoring").ProxyGet("http", "loki", "3100", "/loki/api/v1/"+api, params).DoRaw(ctx)
+	raw, err := client.CoreV1().Services("monitoring").ProxyGet("http", "loki-logs", "3100", "/loki/api/v1/"+api, params).DoRaw(ctx)
 	if err != nil {
 		return fmt.Errorf("Loki 조회 실패: %w %s", err, strings.TrimSpace(string(raw)))
 	}
