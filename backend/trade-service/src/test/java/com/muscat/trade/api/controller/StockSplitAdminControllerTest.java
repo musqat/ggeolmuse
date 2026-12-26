@@ -9,9 +9,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.muscat.trade.config.security.SecurityConfig;
+import com.muscat.trade.domain.dto.SplitBackfillResult;
+import com.muscat.trade.domain.dto.SplitBackfillStatus;
 import com.muscat.trade.domain.service.StockSplitBackfillService;
-import com.muscat.trade.domain.service.StockSplitBackfillService.Result;
-import com.muscat.trade.domain.service.StockSplitBackfillService.Status;
 import java.time.LocalDateTime;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -57,7 +57,7 @@ class StockSplitAdminControllerTest {
   @DisplayName("지난 분할 백필 시작은 202 와 진행 중 상태 · 마지막 결과")
   void backfill_StartsInBackground() throws Exception {
     given(stockSplitBackfillService.start())
-      .willReturn(new Status(true, new Result(5, 1, 2, LocalDateTime.of(2026, 11, 12, 12, 0))));
+      .willReturn(new SplitBackfillStatus(true, new SplitBackfillResult(5, 1, 2, LocalDateTime.of(2026, 11, 12, 12, 0))));
 
     mockMvc.perform(post(BACKFILL).with(admin()))
       .andExpect(status().isAccepted())
@@ -70,7 +70,7 @@ class StockSplitAdminControllerTest {
   @Test
   @DisplayName("지난 분할 백필 상태는 진행 중 여부와 마지막 결과(아직 없으면 빈 값)")
   void backfillStatus_ReturnsRunningAndLast() throws Exception {
-    given(stockSplitBackfillService.status()).willReturn(new Status(false, null));
+    given(stockSplitBackfillService.status()).willReturn(new SplitBackfillStatus(false, null));
 
     mockMvc.perform(get(BACKFILL).with(admin()))
       .andExpect(status().isOk())

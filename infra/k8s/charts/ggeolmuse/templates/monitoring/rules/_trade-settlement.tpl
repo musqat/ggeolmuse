@@ -86,6 +86,28 @@
             description: 'trade-service 최근 10분 {{ `{{ $value | printf "%.0f" }}` }}건 · 로그에서 tradeId 확인 · 잔액 수동 확인'
             {{- include "ggeolmuse.alertLinks" (list $ "TradeCancelNeedsReview" "ggeolmuse-business") | nindent 12 }}
 
+        - alert: TradeSplitNeedsReview
+          # 분할 전후를 못 가리거나 수량이 보유량 칸을 넘어 맞추지 못한 체결(풀릴 때까지 평일 정오마다 다시 셈)
+          expr: sum by (reason) (increase(trade_split_unresolved_total{job="trade-service"}[10m])) > 0
+          labels:
+            severity: warning
+            category: messaging
+          annotations:
+            summary: "분할을 반영하지 못한 체결: {{ `{{ $labels.reason }}` }}"
+            description: 'trade-service 최근 10분 {{ `{{ $value | printf "%.0f" }}` }}건 · 로그에서 tradeId · 체결가 확인'
+            {{- include "ggeolmuse.alertLinks" (list $ "TradeSplitNeedsReview" "ggeolmuse-business") | nindent 12 }}
+
+        - alert: TradeSplitBackfillFailed
+          # 평일 정오 백필에서 실패한 종목 · 배당 몫 재계산 요청
+          expr: sum by (kind) (increase(trade_split_backfill_failures_total{job="trade-service"}[10m])) > 0
+          labels:
+            severity: warning
+            category: messaging
+          annotations:
+            summary: "지난 분할 백필 실패: {{ `{{ $labels.kind }}` }}"
+            description: 'trade-service 최근 10분 {{ `{{ $value | printf "%.0f" }}` }}건 · 로그의 종목과 이유 확인'
+            {{- include "ggeolmuse.alertLinks" (list $ "TradeSplitBackfillFailed" "ggeolmuse-business") | nindent 12 }}
+
         - alert: AccountLedgerMismatch
           # 하루 한 번 대조에서 잔액과 원장 합이 다른 계좌(다음 대조까지 값 유지)
           expr: max(account_ledger_mismatch_accounts{job="user-service"}) > 0

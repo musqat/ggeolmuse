@@ -31,7 +31,7 @@ Prometheus · Grafana · AlertManager · Loki · Alloy · Tempo, 자바 서비�
 | logs(Loki) | ServiceErrorLogs · BrowserErrorLogs |
 | config-server | ConfigServerDown · ConfigServerHighLatency · ConfigServerUnauthorized |
 | resilience | CircuitBreakerOpen · CircuitBreakerMissing · InternalCallRejected |
-| trade-settlement | KafkaDeadLetter · KafkaConsumerLag · KafkaCollectionLag · TradeEventsUnpublished · TradeBuysPending · TradeCancelNeedsReview |
+| trade-settlement | KafkaDeadLetter · KafkaConsumerLag · KafkaCollectionLag · TradeEventsUnpublished · TradeBuysPending · TradeSellsUnsettled · TradeCancelNeedsReview · TradeSplitNeedsReview · TradeSplitBackfillFailed · AccountLedgerMismatch |
 | market-data | CandleCollectionMissing · MarketDataTaskMissing |
 
 - 아침 기동 확인 — 평일 07:20 CronJob `morning-check`, Ready · 공개 시세 · Watchdog 결과 한 줄을 Slack 으로

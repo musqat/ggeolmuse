@@ -13,6 +13,7 @@ import com.muscat.jpatest.TradeJpaTestConfig;
 import com.muscat.trade.common.enums.type.TradeStatus;
 import com.muscat.trade.common.enums.type.TradeType;
 import com.muscat.trade.common.logging.TradeLogger;
+import com.muscat.trade.domain.dto.SplitRatio;
 import com.muscat.trade.domain.entity.Holdings;
 import com.muscat.trade.domain.entity.Trade;
 import com.muscat.trade.domain.port.DividendReconcilePort;
@@ -21,7 +22,6 @@ import com.muscat.trade.domain.repository.HoldingsRepository;
 import com.muscat.trade.domain.repository.StockSplitRepository;
 import com.muscat.trade.domain.repository.TradeRepository;
 import com.muscat.trade.domain.service.StockSplitService;
-import com.muscat.trade.domain.service.StockSplitService.Split;
 import com.muscat.trade.domain.service.support.HoldingsRebuilder;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
@@ -150,7 +150,7 @@ class StockSplitServiceIT {
       close(LocalDate.of(2024, 6, 3), "100.00"), close(LocalDate.of(2024, 6, 4), "100.50"),
       close(LocalDate.of(2024, 6, 5), "101.00")));
 
-    assertThat(stockSplitService.apply(SYMBOL, List.of(new Split(SPLIT_DATE, RATIO))).adjusted()).isEqualTo(2);
+    assertThat(stockSplitService.apply(SYMBOL, List.of(new SplitRatio(SPLIT_DATE, RATIO))).adjusted()).isEqualTo(2);
 
     // 분할 전 보유 8주(분할 전 종가 480) + 분할 뒤 5주의 평가액 그대로
     BigDecimal before = new BigDecimal("8").multiply(CLOSE_NOW.multiply(RATIO))
@@ -173,7 +173,7 @@ class StockSplitServiceIT {
     verify(dividendReconcilePort).request("user-1", 30L, SYMBOL);
     verify(dividendReconcilePort, never()).request("user-1", 31L, SYMBOL);
 
-    assertThat(stockSplitService.apply(SYMBOL, List.of(new Split(SPLIT_DATE, RATIO))).adjusted()).isZero();
+    assertThat(stockSplitService.apply(SYMBOL, List.of(new SplitRatio(SPLIT_DATE, RATIO))).adjusted()).isZero();
     assertThat(holdingsOf(30L).getTotalQuantity()).isEqualByComparingTo("37");
     assertThat(tradeRepository.findById(buy.getId()).orElseThrow().getQuantity()).isEqualByComparingTo("40");
     assertThat(stockSplitRepository.findAll()).singleElement()

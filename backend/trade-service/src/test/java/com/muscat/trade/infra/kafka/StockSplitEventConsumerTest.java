@@ -10,9 +10,9 @@ import static org.mockito.Mockito.verify;
 import com.muscat.messaging.event.StockSplitEvent;
 import com.muscat.trade.common.enums.response.TradeResponse;
 import com.muscat.trade.common.exception.TradeException;
+import com.muscat.trade.domain.dto.SplitApplyResult;
+import com.muscat.trade.domain.dto.SplitRatio;
 import com.muscat.trade.domain.service.StockSplitService;
-import com.muscat.trade.domain.service.StockSplitService.Outcome;
-import com.muscat.trade.domain.service.StockSplitService.Split;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
@@ -46,12 +46,12 @@ class StockSplitEventConsumerTest {
   @Test
   @DisplayName("분할 이벤트의 종목 · 분할일 · 비율로 반영한 뒤 오프셋 커밋")
   void appliesSplitAndAcknowledges() {
-    given(stockSplitService.apply("NVDA", List.of(new Split(SPLIT_DATE, BigDecimal.TEN))))
-      .willReturn(new Outcome(3, 0));
+    given(stockSplitService.apply("NVDA", List.of(new SplitRatio(SPLIT_DATE, BigDecimal.TEN))))
+      .willReturn(new SplitApplyResult(3, 0));
 
     consumer.handle(event(), acknowledgment);
 
-    verify(stockSplitService).apply("NVDA", List.of(new Split(SPLIT_DATE, BigDecimal.TEN)));
+    verify(stockSplitService).apply("NVDA", List.of(new SplitRatio(SPLIT_DATE, BigDecimal.TEN)));
     verify(acknowledgment).acknowledge();
   }
 

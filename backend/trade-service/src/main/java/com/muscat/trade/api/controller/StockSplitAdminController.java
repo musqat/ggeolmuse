@@ -1,7 +1,7 @@
 package com.muscat.trade.api.controller;
 
+import com.muscat.trade.domain.dto.SplitBackfillStatus;
 import com.muscat.trade.domain.service.StockSplitBackfillService;
-import com.muscat.trade.domain.service.StockSplitBackfillService.Status;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
@@ -24,14 +24,14 @@ public class StockSplitAdminController {
     description = "체결이 있는 종목마다 첫 거래일 뒤에 난 분할을 다시 판정해 모든 계좌에 반영하는 작업을 백그라운드로 시작"
       + "(결과는 같은 경로 GET)")
   @PostMapping("/backfill")
-  public ResponseEntity<Status> backfill() {
+  public ResponseEntity<SplitBackfillStatus> backfill() {
     return ResponseEntity.accepted().body(stockSplitBackfillService.start());
   }
 
   @Operation(summary = "지난 분할 백필 상태",
     description = "진행 중 여부와 마지막 결과(맞춘 체결 수 · 실패한 종목 수 · 보내지 못한 배당 몫 재계산 요청 수 · 끝난 시각)")
   @GetMapping("/backfill")
-  public ResponseEntity<Status> backfillStatus() {
+  public ResponseEntity<SplitBackfillStatus> backfillStatus() {
     return ResponseEntity.ok(stockSplitBackfillService.status());
   }
 }
