@@ -375,6 +375,12 @@ describe('PortfolioResult', () => {
     expect(screen.getByText('예상 양도세')).toBeInTheDocument()
   })
 
+  it('종료일 전 종가로 계산했으면 종목과 그 날짜 알림', () => {
+    render(<PortfolioResult result={{ ...result, earlierPrices: [{ symbol: 'AAPL', date: '2024-06-28' }] }} />)
+
+    expect(screen.getByRole('note')).toHaveTextContent('그 전 종가로 계산한 종목: AAPL(2024-06-28)')
+  })
+
   it('배당 기록을 받지 못한 종목이 있으면 맨 위에 알림', () => {
     render(<PortfolioResult result={{ ...result, dividendUnavailableSymbols: ['QQQ'] }} />)
 

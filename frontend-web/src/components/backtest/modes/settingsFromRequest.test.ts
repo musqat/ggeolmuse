@@ -14,7 +14,7 @@ import { DEFAULTS as DCA } from './dca/values'
 import { DEFAULTS as CONDITIONAL } from './conditional/values'
 import { DEFAULTS as MA_CROSS } from './maCross/values'
 import { DEFAULTS as MA_BAND } from './maBand/values'
-import { DEFAULTS as PORTFOLIO } from './portfolio/values'
+import { DEFAULTS as PORTFOLIO, readSaved as readPortfolio } from './portfolio/values'
 import { DEFAULTS as SYMBOL_COMPARISON } from './symbolComparison/values'
 import { DEFAULTS as STRATEGY_COMPARISON } from './strategyComparison/values'
 
@@ -63,6 +63,14 @@ describe('settingsFromRequest', () => {
     const settings = settingsFromRequest('SIMPLE', JSON.stringify({ symbol: 'AAPL', purchaseDate: START, saleDate: END }))
 
     expect(settings?.options).toMatchObject({ tradingFeeRate: '0', slippageRate: '0' })
+  })
+
+  it('양도세 칸이 없는 기록은 양도세를 끈 것으로 되돌린다', () => {
+    const optionsOf = (capitalGainsTax?: boolean) =>
+      settingsFromRequest('SIMPLE', JSON.stringify({ symbol: 'AAPL', purchaseDate: START, capitalGainsTax }))?.options
+
+    expect(optionsOf()).toMatchObject({ capitalGainsTax: false })
+    expect(optionsOf(true)).toMatchObject({ capitalGainsTax: true })
   })
 
   it('적립식: 주식 수 · 예산 · N개월마다 · 고른 첫 매수일을 되돌린다', () => {
@@ -146,6 +154,13 @@ describe('settingsFromRequest', () => {
     expect(portfolio.rows.map((row) => row.executionTiming)).toEqual(['SAME_DAY_CLOSE', undefined, undefined])
   })
 
+  it('포트폴리오: 이동평균 · 밴드 값이 없는 줄은 그 칸을 기본값으로 연다', () => {
+    const json = JSON.stringify({ assets: [{ symbol: 'MSFT', amount: 100000, weightPercent: 100 }] })
+
+    const { rows } = readPortfolio(settingsFromRequest('PORTFOLIO', json)?.modes.portfolio)
+    expect(rows).toMatchObject([{ symbol: 'MSFT', shortWindow: '20', longWindow: '60', bandWindow: '200', upper: '2.5', lower: '2.5' }])
+  })
+
   it('종목 비교: 종목 목록과 금액을 되돌린다', () => {
     const json = requestOf(buildSymbolComparisonRequest(
       { ...DEFAULT_OPTIONS, symbols: ['AAPL', 'MSFT', 'NVDA'], purchaseDate: START, saleDate: END, investment: '2000000' }, ctx))
@@ -171,6 +186,20 @@ describe('settingsFromRequest', () => {
         { type: 'MA_CROSS', name: '이동평균 교차 2', params: { shortWindow: '5', longWindow: '30' } },
       ],
     })
+  })
+
+  it('전략 비교: 시작일에 처음 사는 매주 적립식 칩은 첫 매수일을 고르지 않은 것으로 되돌린다', () => {
+    const chipOf = (firstPurchaseDate: string) => {
+      const json = JSON.stringify({
+        symbol: 'AAPL', startDate: START, endDate: END, investmentAmount: 1000000,
+        strategies: [{ strategyType: 'DCA', name: '적립식', amountPerPurchase: 100000, frequency: 'WEEKLY', firstPurchaseDate }],
+      })
+      const { chips } = settingsFromRequest('STRATEGY_COMPARISON', json)?.modes['compare-strategies'] as { chips: { params: object }[] }
+      return chips[0].params
+    }
+
+    expect(chipOf(START)).not.toHaveProperty('firstPurchaseDate')
+    expect(chipOf('2024-01-10')).toMatchObject({ firstPurchaseDate: '2024-01-10', firstPickedStart: START })
   })
 
   it.each([

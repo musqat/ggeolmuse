@@ -286,6 +286,7 @@ export const useAdminMarket = () => {
     searchKeyword,
     setSearchKeyword,
     searchResults,
+    searched,
     searchActive,
     clearSearch,
     preview,

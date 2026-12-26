@@ -106,13 +106,15 @@ interface ProfitTabProps {
   flow?: ProfitFlowResponse;
   // 오늘 총자산(원화)과 이름 줄 오른쪽 계좌 이름 · 계좌 수
   assets: number;
+  // 보유 평가액을 못 받아 총자산이 현금만인지
+  stocksUnavailable?: boolean;
   scope?: string;
   // 전체 계좌 판 거래의 계좌 이름
   accountNames: Record<number, string>;
 }
 
 // 계좌 통계 수익 탭(총자산 · 수익 카드, 달마다 수익 막대, 판 거래 · 들고 있는 종목 표)
-export const ProfitTab: React.FC<ProfitTabProps> = ({ accountId, period, flow, assets, scope, accountNames }) => {
+export const ProfitTab: React.FC<ProfitTabProps> = ({ accountId, period, flow, assets, stocksUnavailable, scope, accountNames }) => {
   const detail = useQuery({
     queryKey: ['portfolio', 'stats', 'profit', accountId, period],
     queryFn: async () => (await portfolioApi.getProfitDetail(accountId, period)).data,
@@ -175,7 +177,7 @@ export const ProfitTab: React.FC<ProfitTabProps> = ({ accountId, period, flow, a
     <div className="space-y-6">
       <StatsCards
         top={[
-          <ValueStat label="오늘 총자산" aside={scope} value={formatKrw(Math.round(assets))} detail="현금 + 보유 평가액" />,
+          <ValueStat label="오늘 총자산" aside={scope} value={formatKrw(Math.round(assets))} detail={stocksUnavailable ? '현금만(보유 평가액을 못 받음)' : '현금 + 보유 평가액'} />,
           <ProfitStat label="현재 수익" point={last} dateSuffix=" 기준" />,
         ]}
         bottom={[

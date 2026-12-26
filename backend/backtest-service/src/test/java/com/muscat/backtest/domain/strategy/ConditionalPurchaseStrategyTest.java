@@ -116,8 +116,6 @@ class ConditionalPurchaseStrategyTest {
           "2024-01-16", new BigDecimal("1300.00")));
       given(marketDataClient.getFxRate(anyString()))
         .willReturn(new FxRateDto(LocalDate.now(), new BigDecimal("1300.00")));
-      given(marketDataClient.getOHLCPrice(eq("SPLIT-TEST"), anyString()))
-        .willReturn(day2);
       given(responseMapper.toStrategyResponse(any(ConditionalStrategyRequest.class), any(), any(), any(), any()))
         .willReturn(StrategyResponse.builder().strategyType(StrategyType.CONDITIONAL_PURCHASE).build());
 
@@ -166,8 +164,6 @@ class ConditionalPurchaseStrategyTest {
           "2024-01-16", new BigDecimal("1300")));
       given(marketDataClient.getFxRate(anyString()))
         .willReturn(new FxRateDto(LocalDate.now(), new BigDecimal("1300")));
-      given(marketDataClient.getOHLCPrice(eq("FEE-TEST"), anyString()))
-        .willReturn(day1);
       given(marketDataClient.getDividendHistory(eq("FEE-TEST"), anyString(), anyString()))
         .willReturn(java.util.Collections.emptyList());
       given(responseMapper.toStrategyResponse(any(ConditionalStrategyRequest.class), any(), any(), any(), any()))
@@ -400,7 +396,6 @@ class ConditionalPurchaseStrategyTest {
       if (dailyFx) {
         given(marketDataClient.getBulkFxRates(any())).willReturn(Map.of());
       }
-      given(marketDataClient.getOHLCPrice(eq(SYMBOL), anyString())).willReturn(prices.getLast());
       given(marketDataClient.getFxRate(anyString())).willReturn(new FxRateDto(request.getEndDate(), new BigDecimal("1300")));
       // 매수 0회면 배당을 조회하지 않음
       lenient().when(marketDataClient.getDividendHistory(eq(SYMBOL), anyString(), anyString())).thenReturn(List.of());

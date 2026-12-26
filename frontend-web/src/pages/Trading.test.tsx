@@ -112,7 +112,7 @@ describe('Trading 주문', () => {
     expect(message).toContain('AAPL 10주 매수')
     expect(message).toContain('2026-10-09')
     expect(message).toMatch(/기준가 \$/)
-    expect(message).toMatch(/예상 금액 \$/)
+    expect(message).toMatch(/예상 금액 \$.*\(슬리피지 · 수수료 별도\)/)
     expect(tradeApi.buy).not.toHaveBeenCalled()
   })
 
@@ -263,6 +263,9 @@ describe('Trading 주문', () => {
     await userEvent.click(submitButton())
 
     await waitFor(() => expect(tradeApi.buy).toHaveBeenCalledWith(expect.objectContaining({ priceType: 'MANUAL', manualPrice: 104.5 }), expect.any(String)))
+    // 지정가는 슬리피지 없이 그 가격에 체결
+    const [message] = confirmSpy.mock.calls[0] as [string]
+    expect(message).toMatch(/예상 금액 \$.*\(수수료 별도\)/)
   })
 
   it('서버가 거절하면 서버 문구로 실패를 알린다', async () => {

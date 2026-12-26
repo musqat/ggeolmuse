@@ -527,15 +527,10 @@ services:
       args:
         - VITE_API_URL=http://localhost:8070/api
         - CSP_CONNECT_SRC=http://localhost:8070
-        - VITE_KEYCLOAK_URL=http://localhost:8080
-        - VITE_KEYCLOAK_REALM=custom
-        - VITE_KEYCLOAK_CLIENT_ID=ggeolmuse-frontend
     image: ggeolmuse-local/frontend-web:latest
     container_name: ggeolmuse-frontend
     ports:
       - "3000:8080"
-    environment:
-      - NODE_ENV=production
     depends_on:
       gateway-server:
         condition: service_started

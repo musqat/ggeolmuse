@@ -1,4 +1,4 @@
-import type { ComparisonItem, PerformanceMetrics } from '../../../../services/api';
+import type { ComparisonItem, EarlierPrice, PerformanceMetrics } from '../../../../services/api';
 import { hasValue } from '../../../../utils/gainLoss';
 import { assetSeries, type Deposit } from '../assetSeries';
 import type { MetricCurrency } from '../CurrencyToggle';
@@ -28,6 +28,11 @@ export const metricsOf = (row: CompareRow, currency: MetricCurrency) =>
 // 항목마다 배당 기록을 못 받은 종목(겹치면 한 번)
 export const dividendUnavailableOf = (items?: ComparisonItem[] | null): string[] => [
   ...new Set((items ?? []).flatMap((item) => item.additionalData?.dividendUnavailableSymbols ?? [])),
+];
+
+// 항목마다 종료일 전 종가로 계산한 종목(같은 종목은 한 번)
+export const earlierPricesOf = (items?: ComparisonItem[] | null): EarlierPrice[] => [
+  ...new Map((items ?? []).flatMap((item) => item.additionalData?.earlierPrices ?? []).map((price) => [price.symbol, price])).values(),
 ];
 
 // 예상 양도세(요청하지 않았으면 null)

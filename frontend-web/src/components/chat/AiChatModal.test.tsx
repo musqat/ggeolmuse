@@ -114,6 +114,20 @@ describe('AiChatModal', () => {
     expect(await within(log).findByText('분석 요청에 실패했습니다. 잠시 후 다시 시도해주세요.')).toBeInTheDocument()
   })
 
+  it('오류 코드 없는 429(게이트웨이 요청 제한)는 하루 한도가 아니라 잠시 뒤 다시 보내라고 알린다', async () => {
+    startConversation.mockResolvedValue(started('AAPL', 'Apple'))
+    ask
+      .mockRejectedValueOnce(apiError(429, ''))
+      .mockRejectedValueOnce(apiError(429, { errorCode: 'QUOTA_EXCEEDED', detail: '오늘 사용 한도를 초과했습니다.' }))
+    await openAndStart()
+
+    await userEvent.type(await screen.findByPlaceholderText(QUESTION_INPUT), '배당은?{Enter}')
+    expect(await screen.findByText('요청이 많습니다. 잠시 뒤 다시 시도해 주세요.')).toBeInTheDocument()
+
+    await userEvent.type(screen.getByPlaceholderText(QUESTION_INPUT), '또?{Enter}')
+    expect(await screen.findByText('오늘 사용 한도를 초과했습니다.')).toBeInTheDocument()
+  })
+
   describe('백테스트 추천', () => {
     const RECOMMEND_INPUT = '예: 애플을 5년 동안 매달 100만 원씩 샀다면?'
     const ASK_START = '어떤 전략을 돌려 볼까요?'

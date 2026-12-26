@@ -108,8 +108,6 @@ class DCAStrategyTest {
         "2024-01-15", new BigDecimal("1300"), "2024-02-01", new BigDecimal("1300"),
         "2024-02-15", new BigDecimal("1300"), "2024-03-15", new BigDecimal("1300")));
       given(marketDataClient.getFxRate(anyString())).willReturn(new FxRateDto(LocalDate.of(2024, 3, 31), new BigDecimal("1300")));
-      given(marketDataClient.getOHLCPrice(eq(symbol), anyString()))
-        .willReturn(createOHLC(LocalDate.of(2024, 3, 29), new BigDecimal("110.00")));
       given(marketDataClient.getDividendHistory(eq(symbol), anyString(), anyString())).willReturn(java.util.Collections.emptyList());
       given(responseMapper.toStrategyResponse(any(DcaStrategyRequest.class), any(), any(StrategyCalculationResult.class), any(), any()))
         .willReturn(StrategyResponse.builder().strategyType(StrategyType.DCA).build());
@@ -170,9 +168,6 @@ class DCAStrategyTest {
         new BigDecimal("1300.00"));
       given(marketDataClient.getFxRate(anyString())).willReturn(fxRate);
 
-      // 평가일 시세 Mock
-      given(marketDataClient.getOHLCPrice(eq(symbol), anyString()))
-        .willReturn(createOHLC(request.getEndDate(), new BigDecimal("110.00")));
 
       // 배당 데이터 Mock (빈 리스트)
       given(marketDataClient.getDividendHistory(eq(symbol), anyString(), anyString()))
@@ -229,8 +224,6 @@ class DCAStrategyTest {
         "2024-06-03", new BigDecimal("1380")));
       given(marketDataClient.getFxRate(anyString()))
         .willReturn(new FxRateDto(LocalDate.now(), new BigDecimal("1380")));
-      given(marketDataClient.getOHLCPrice(eq(symbol), anyString()))
-        .willReturn(createOHLC(request.getEndDate(), new BigDecimal("125.00")));
       given(marketDataClient.getDividendHistory(eq(symbol), anyString(), anyString()))
         .willReturn(java.util.Collections.emptyList());
 
@@ -267,8 +260,6 @@ class DCAStrategyTest {
       given(marketDataClient.getBulkFxRates(any())).willReturn(java.util.Map.of());
       given(marketDataClient.getFxRate(anyString()))
         .willReturn(new FxRateDto(LocalDate.now(), new BigDecimal("1380")));
-      given(marketDataClient.getOHLCPrice(eq(symbol), anyString()))
-        .willReturn(createOHLC(request.getEndDate(), new BigDecimal("125.00")));
       given(marketDataClient.getDividendHistory(eq(symbol), anyString(), anyString()))
         .willReturn(java.util.Collections.emptyList());
 
@@ -307,8 +298,6 @@ class DCAStrategyTest {
         .willReturn(java.util.Map.of("2024-01-15", new BigDecimal("1300.00")));
       given(marketDataClient.getFxRate(anyString()))
         .willReturn(new FxRateDto(LocalDate.now(), new BigDecimal("1300.00")));
-      given(marketDataClient.getOHLCPrice(eq(symbol), anyString()))
-        .willReturn(createOHLC(request.getEndDate(), new BigDecimal("30.00")));
       given(marketDataClient.getDividendHistory(eq(symbol), anyString(), anyString()))
         .willReturn(java.util.Collections.emptyList());
       given(responseMapper.toStrategyResponse(any(DcaStrategyRequest.class), any(), any(), any(), any()))
@@ -406,9 +395,6 @@ class DCAStrategyTest {
         LocalDate.now(), new BigDecimal("1300.00"));
       given(marketDataClient.getFxRate(anyString())).willReturn(fxRate);
 
-      // 평가일 시세 Mock
-      given(marketDataClient.getOHLCPrice(eq(symbol), anyString()))
-        .willReturn(createOHLC(request.getEndDate(), new BigDecimal("100.00")));
 
       // 배당 2건(재투자로 거래가 3건에서 5건)
       given(marketDataClient.getDividendHistory(eq(symbol), anyString(), anyString()))
@@ -458,8 +444,6 @@ class DCAStrategyTest {
       given(marketDataClient.getBulkFxRates(any())).willReturn(java.util.Map.of(
         "2024-01-15", new BigDecimal("1300"), "2024-02-15", new BigDecimal("1300"), "2024-02-20", new BigDecimal("1300")));
       given(marketDataClient.getFxRate(anyString())).willReturn(new FxRateDto(LocalDate.of(2024, 2, 29), new BigDecimal("1300")));
-      given(marketDataClient.getOHLCPrice(eq(symbol), anyString()))
-        .willReturn(createOHLC(LocalDate.of(2024, 2, 20), new BigDecimal("110.00")));
       given(marketDataClient.getDividendHistory(eq(symbol), anyString(), anyString())).willReturn(List.of(
         new DividendDto(symbol, LocalDate.of(2024, 2, 15), null, null, new BigDecimal("1.00"), "USD", "test")));
 
@@ -490,8 +474,6 @@ class DCAStrategyTest {
       given(marketDataClient.getBulkFxRates(any())).willReturn(java.util.Map.of(
         "2024-01-15", new BigDecimal("1300"), "2024-02-15", new BigDecimal("1300"), "2024-02-20", new BigDecimal("1320")));
       given(marketDataClient.getFxRate(anyString())).willReturn(new FxRateDto(LocalDate.of(2024, 2, 29), new BigDecimal("1300")));
-      given(marketDataClient.getOHLCPrice(eq(symbol), anyString()))
-        .willReturn(createOHLC(LocalDate.of(2024, 2, 20), new BigDecimal("110.00")));
       given(marketDataClient.getDividendHistory(eq(symbol), anyString(), anyString())).willReturn(List.of(
         new DividendDto(symbol, LocalDate.of(2024, 2, 8), LocalDate.of(2024, 2, 17), null, new BigDecimal("1.00"), "USD",
           "test")));
@@ -594,8 +576,6 @@ class DCAStrategyTest {
       given(marketDataClient.getBulkFxRates(any())).willReturn(java.util.Map.of());
       given(marketDataClient.getFxRate(anyString()))
         .willReturn(new FxRateDto(LocalDate.now(), new BigDecimal("1300.00")));
-      given(marketDataClient.getOHLCPrice(eq(symbol), anyString()))
-        .willReturn(createOHLC(request.getEndDate(), new BigDecimal("100.00")));
       lenient().when(marketDataClient.getDividendHistory(eq(symbol), anyString(), anyString()))
         .thenReturn(java.util.Collections.emptyList());
     }
@@ -627,8 +607,6 @@ class DCAStrategyTest {
         "2024-02-15", new BigDecimal("1300")));
       given(marketDataClient.getFxRate(anyString()))
         .willReturn(new FxRateDto(LocalDate.now(), new BigDecimal("1300")));
-      given(marketDataClient.getOHLCPrice(eq(symbol), anyString()))
-        .willReturn(createOHLC(request.getEndDate(), new BigDecimal("100.00")));
       given(marketDataClient.getDividendHistory(eq(symbol), anyString(), anyString()))
         .willReturn(java.util.Collections.emptyList());
       given(responseMapper.toStrategyResponse(any(DcaStrategyRequest.class), any(), any(), any(), any()))
@@ -664,7 +642,6 @@ class DCAStrategyTest {
       given(marketDataClient.getOHLCPriceRange(symbol, request.getStartDate().toString(), request.getEndDate().toString()))
         .willReturn(prices);
       given(marketDataClient.getBulkFxRates(any())).willReturn(fx);
-      given(marketDataClient.getOHLCPrice(eq(symbol), anyString())).willReturn(prices.getLast());
       given(marketDataClient.getFxRate(anyString())).willReturn(new FxRateDto(request.getEndDate(), new BigDecimal("1350")));
       lenient().when(marketDataClient.getDividendHistory(eq(symbol), anyString(), anyString())).thenReturn(List.of());
     }
@@ -830,8 +807,6 @@ class DCAStrategyTest {
     private void stubValuation() {
       given(marketDataClient.getFxRate(anyString()))
         .willReturn(new FxRateDto(LocalDate.now(), new BigDecimal("1300")));
-      given(marketDataClient.getOHLCPrice(eq(symbol), anyString()))
-        .willReturn(createOHLC(LocalDate.of(2024, 3, 29), new BigDecimal("100.00")));
       given(marketDataClient.getDividendHistory(eq(symbol), anyString(), anyString()))
         .willReturn(java.util.Collections.emptyList());
     }
@@ -1106,7 +1081,6 @@ class DCAStrategyTest {
         createOHLC(LocalDate.of(2024, 1, 10), new BigDecimal("100")), createOHLC(LocalDate.of(2024, 2, 12), new BigDecimal("100")),
         createOHLC(LocalDate.of(2024, 3, 11), new BigDecimal("100"))));
       given(marketDataClient.getBulkFxRates(any())).willReturn(java.util.Map.of());
-      given(marketDataClient.getOHLCPrice(eq(symbol), anyString())).willReturn(createOHLC(LocalDate.of(2024, 3, 29), new BigDecimal("100")));
       given(marketDataClient.getFxRate(anyString())).willReturn(new FxRateDto(LocalDate.of(2024, 3, 29), new BigDecimal("1300")));
       given(marketDataClient.getDividendHistory(eq(symbol), anyString(), anyString())).willReturn(List.of());
 
@@ -1123,7 +1097,6 @@ class DCAStrategyTest {
         createOHLC(LocalDate.of(2024, 1, 25), new BigDecimal("100")), createOHLC(LocalDate.of(2024, 2, 15), new BigDecimal("100")),
         createOHLC(LocalDate.of(2024, 3, 15), new BigDecimal("100"))));
       given(marketDataClient.getBulkFxRates(any())).willReturn(java.util.Map.of());
-      given(marketDataClient.getOHLCPrice(eq(symbol), anyString())).willReturn(createOHLC(LocalDate.of(2024, 3, 29), new BigDecimal("100")));
       given(marketDataClient.getFxRate(anyString())).willReturn(new FxRateDto(LocalDate.of(2024, 3, 29), new BigDecimal("1300")));
       given(marketDataClient.getDividendHistory(eq(symbol), anyString(), anyString())).willReturn(List.of());
 
@@ -1158,7 +1131,6 @@ class DCAStrategyTest {
         createOHLC(LocalDate.of(2024, 3, 15), new BigDecimal("100")), createOHLC(LocalDate.of(2024, 4, 15), new BigDecimal("100")),
         createOHLC(LocalDate.of(2024, 5, 15), new BigDecimal("100"))));
       given(marketDataClient.getBulkFxRates(any())).willReturn(java.util.Map.of());
-      given(marketDataClient.getOHLCPrice(eq(symbol), anyString())).willReturn(createOHLC(LocalDate.of(2024, 5, 31), new BigDecimal("100")));
       given(marketDataClient.getFxRate(anyString())).willReturn(new FxRateDto(LocalDate.of(2024, 5, 31), new BigDecimal("1300")));
       given(marketDataClient.getDividendHistory(eq(symbol), anyString(), anyString())).willReturn(List.of());
       given(responseMapper.toStrategyResponse(any(DcaStrategyRequest.class), any(), any(), any(), any()))
@@ -1183,7 +1155,6 @@ class DCAStrategyTest {
         createOHLC(LocalDate.of(2024, 1, 31), new BigDecimal("100")), createOHLC(LocalDate.of(2024, 2, 29), new BigDecimal("100")),
         createOHLC(LocalDate.of(2024, 3, 31), new BigDecimal("100")), createOHLC(LocalDate.of(2024, 4, 30), new BigDecimal("100"))));
       given(marketDataClient.getBulkFxRates(any())).willReturn(java.util.Map.of());
-      given(marketDataClient.getOHLCPrice(eq(symbol), anyString())).willReturn(createOHLC(LocalDate.of(2024, 4, 30), new BigDecimal("100")));
       given(marketDataClient.getFxRate(anyString())).willReturn(new FxRateDto(LocalDate.of(2024, 4, 30), new BigDecimal("1300")));
       given(marketDataClient.getDividendHistory(eq(symbol), anyString(), anyString())).willReturn(List.of());
       given(responseMapper.toStrategyResponse(any(DcaStrategyRequest.class), any(), any(), any(), any()))
@@ -1243,7 +1214,6 @@ class DCAStrategyTest {
     private void stubMarket(LocalDate start, LocalDate end, List<OHLCPriceDto> prices) {
       given(marketDataClient.getOHLCPriceRange(symbol, start.toString(), end.toString())).willReturn(prices);
       given(marketDataClient.getBulkFxRates(any())).willReturn(java.util.Map.of());
-      given(marketDataClient.getOHLCPrice(eq(symbol), anyString())).willReturn(createOHLC(end, new BigDecimal("100")));
       given(marketDataClient.getFxRate(anyString())).willReturn(new FxRateDto(end, new BigDecimal("1300")));
       lenient().when(marketDataClient.getDividendHistory(eq(symbol), anyString(), anyString())).thenReturn(List.of());
     }
@@ -1463,7 +1433,6 @@ class DCAStrategyTest {
         List<String> dates = invocation.getArgument(0);
         return dates.stream().collect(java.util.stream.Collectors.toMap(date -> date, date -> new BigDecimal("1300")));
       });
-      given(marketDataClient.getOHLCPrice(eq(symbol), anyString())).willReturn(prices.getLast());
       lenient().when(marketDataClient.getFxRate(anyString())).thenReturn(new FxRateDto(end, new BigDecimal("1300")));
       given(marketDataClient.getDividendHistory(eq(symbol), anyString(), anyString())).willReturn(dividends);
     }

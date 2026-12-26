@@ -162,10 +162,12 @@ describe('useAdminMarket 검색 · 추가', () => {
     await act(() => result.current.handleSearch())
 
     expect(api.searchAssets).toHaveBeenCalledWith('aap')
+    expect(result.current.searched).toBe('aap')
     expect(result.current.searchActive).toBe(true)
     expect(result.current.searchResults).toEqual([asset('AAPL')])
 
     act(() => result.current.setSearchKeyword('  '))
+    expect(result.current.searched).toBe('aap')
     await act(() => result.current.handleSearch())
 
     expect(result.current.searchActive).toBe(false)

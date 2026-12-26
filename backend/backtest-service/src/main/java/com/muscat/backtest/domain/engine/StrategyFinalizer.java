@@ -9,6 +9,7 @@ import com.muscat.backtest.domain.calculation.StrategyCalculator;
 import com.muscat.backtest.domain.dto.market.DividendHistoryDto;
 import com.muscat.backtest.domain.dto.market.FxRateDto;
 import com.muscat.backtest.domain.dto.response.CapitalGainsTax;
+import com.muscat.backtest.domain.dto.response.EarlierPrice;
 import com.muscat.backtest.domain.dto.response.StrategyResponse;
 import com.muscat.backtest.domain.model.RunOptions;
 import com.muscat.backtest.domain.model.StrategyTransaction;
@@ -29,14 +30,17 @@ import org.jspecify.annotations.Nullable;
 // 전략 공통 마무리: 평가일 시세 · 환율 → 총투자 · 환율 합 → 배당 재투자 · 연말 정리 → 기간 끝 매도 → 계산
 public final class StrategyFinalizer {
 
-  /** 마무리 결과(거래내역 + 계산결과 + 평가일 시세 + 일별 가치 · 지표) */
+  /** 마무리 결과(거래내역 + 계산결과 + 평가일 시세 + 평가일 전 종가 + 기간 배당 + 일별 가치 · 지표) */
   public record Result(List<StrategyTransaction> transactions,
                        StrategyCalculationResult calculation,
                        StockPriceDto currentPrice,
+                       List<EarlierPrice> earlierPrices,
+                       @Nullable DividendHistoryDto dividendHistory,
                        StrategyPerformance.Result performance) {
 
-    // 응답에 일별 평가 가치 · 통화별 지표를 채움
+    // 응답에 평가일 전 종가로 계산한 종목 · 일별 평가 가치 · 통화별 지표를 채움
     public StrategyResponse fill(StrategyResponse response) {
+      response.setEarlierPrices(earlierPrices);
       response.setDailyValues(performance.dailyValues());
       response.setMetricsKrw(performance.metricsKrw());
       response.setMetricsUsd(performance.metricsUsd());
@@ -60,20 +64,22 @@ public final class StrategyFinalizer {
     BigDecimal manualCurrentFxRate = options.currentFxRate();
     BigDecimal dividendTaxRate = options.dividendTaxRate();
 
-    StockPriceDto currentPrice = BacktestDataLookups.getPriceAt(marketData, symbol, valuationDate, options.today());
+    StockPriceDto currentPrice = BacktestDataLookups.getPriceAt(marketData, symbol, priceMap, valuationDate,
+      options.today());
+    List<EarlierPrice> earlierPrices = EarlierPrice.of(symbol, currentPrice.date(), options);
 
     FxRateDto currentFxRate = manualCurrentFxRate != null
       ? new FxRateDto(valuationDate, manualCurrentFxRate)
       : BacktestDataLookups.getFxRateAt(marketData, valuationDate, options.today());
     if (transactions.isEmpty()) {
-      return empty(transactions, currentPrice, currentFxRate);
+      return empty(transactions, currentPrice, earlierPrices, currentFxRate);
     }
 
     LocalDate firstPurchaseDate = transactions.getFirst().getDate();
-    // 기간 끝에 팔면 판 날까지의 배당
+    // 요청 시작일부터, 기간 끝에 팔면 판 날까지의 배당
     LocalDate dividendsUntil = HoldingEvents.dividendsUntil(options, priceMap);
     DividendHistoryDto dividendHistory = BacktestDataLookups.getDividendHistory(
-      marketData, symbol, firstPurchaseDate, dividendsUntil);
+      marketData, symbol, options.start(), dividendsUntil);
 
     BigDecimal totalInvested = transactions.stream()
       .map(StrategyTransaction::getAmount)
@@ -82,8 +88,8 @@ public final class StrategyFinalizer {
     // 투자금으로 사들인 달러 합(평균 환율 = 투자금 합 ÷ 이 값)
     BigDecimal totalUsdBought = BacktestCalculations.totalUsdBought(transactions);
 
-    BigDecimal dividendsReinvested = HoldingEvents.apply(transactions, options, priceMap, dividendHistory,
-      currentPrice.currentPrice(), dailyFx, currentFxRate.rate(), false).reinvested();
+    BigDecimal dividendsReinvested = new HoldingEvents(options, priceMap, dividendHistory, currentPrice.currentPrice(),
+      dailyFx, currentFxRate.rate()).apply(transactions, false).reinvested();
 
     // 배당 재투자 · 기간 끝 매도 후 총 보유 주식수
     BigDecimal totalShares = transactions.stream()
@@ -105,12 +111,12 @@ public final class StrategyFinalizer {
       dividendHistory, Decimals.isPositive(dividendsReinvested), dividendTaxRate, options.start(), valuationDate,
       calculation.getTotalAssetKrw(), currentFxRate.rate(), waitingKrw);
 
-    return new Result(transactions, calculation, currentPrice, performance);
+    return new Result(transactions, calculation, currentPrice, earlierPrices, dividendHistory, performance);
   }
 
   // 매수 0회 결과(투자 · 평가 · 수익 0, 일별 가치 · 지표 없음)
   private static Result empty(List<StrategyTransaction> transactions, StockPriceDto currentPrice,
-                              FxRateDto currentFxRate) {
+                              List<EarlierPrice> earlierPrices, FxRateDto currentFxRate) {
     StrategyCalculationResult calculation = StrategyCalculationResult.builder()
       .totalInvested(BigDecimal.ZERO)
       .totalShares(BigDecimal.ZERO)
@@ -128,7 +134,7 @@ public final class StrategyFinalizer {
       .currentFxRate(currentFxRate.rate())
       .defaultFxValuationDate(currentFxRate.defaulted() ? currentFxRate.date() : null)
       .build();
-    return new Result(transactions, calculation, currentPrice,
+    return new Result(transactions, calculation, currentPrice, earlierPrices, null,
       new StrategyPerformance.Result(List.of(), null, null));
   }
 

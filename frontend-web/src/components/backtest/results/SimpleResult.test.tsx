@@ -157,6 +157,12 @@ describe('SimpleResult', () => {
     expect(empty).toBeEmptyDOMElement()
   })
 
+  it('종료일 전 종가로 계산했으면 종목과 그 날짜 알림', () => {
+    render(<SimpleResult result={{ ...result, earlierPrices: [{ symbol: 'AAPL', date: '2024-06-28' }] }} symbol="AAPL" purchaseDate="2023-01-03" />)
+
+    expect(screen.getByRole('note')).toHaveTextContent('그 전 종가로 계산한 종목: AAPL(2024-06-28)')
+  })
+
   it('배당 기록을 받지 못했으면 배당 없이 계산한 종목 알림', () => {
     render(<SimpleResult result={{ ...result, dividendUnavailableSymbols: ['AAPL'] }} symbol="AAPL" purchaseDate="2023-01-03" />)
 

@@ -6,6 +6,7 @@ import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { accountsApi, portfolioApi } from '../services/api'
 import { useAuth } from '../hooks/useAuth'
 import Portfolio from './Portfolio'
+import { HoldingsTable } from '../components/portfolio/HoldingsTable'
 import { expectRowCards } from '../test/rowCards'
 
 vi.mock('../services/api', () => ({
@@ -14,14 +15,21 @@ vi.mock('../services/api', () => ({
 }))
 vi.mock('../hooks/useAuth', () => ({ useAuth: vi.fn() }))
 vi.mock('../components/charts/portfolio/PortfolioPieChart', () => ({
-  default: ({ data }: { data: { symbol: string; color: string }[] }) => (
-    <p>파이 {data.map((d) => `${d.symbol}:${d.color}`).join(',')}</p>
+  default: ({ data }: { data: { symbol: string; color: string; value: number }[] }) => (
+    <>
+      <p>파이 {data.map((d) => `${d.symbol}:${d.color}`).join(',')}</p>
+      <p>파이 금액 {data.map((d) => `${d.symbol}:${d.value}`).join(',')}</p>
+    </>
   ),
 }))
 
 const HOLDING = {
-  holdingId: 1, symbol: 'AAPL', totalQuantity: 2, currentValue: 200, totalInvestedAmount: 180,
+  id: 1, symbol: 'AAPL', totalQuantity: 2, currentValue: 200, totalInvestedAmount: 180,
   currentPrice: 100, avgPurchasePrice: 90, unrealizedPnL: 20, returnRate: 11.11,
+}
+// 현재가를 못 받은 보유
+const UNPRICED = {
+  id: 2, symbol: 'MSFT', totalQuantity: 5, totalInvestedAmount: 500, avgPurchasePrice: 100, currentPrice: null, currentValue: null,
 }
 const BALANCE = { accountName: '연습', balanceKrw: 135_000, balanceUsd: 100, currentExchangeRate: 1350 }
 
@@ -115,7 +123,7 @@ describe('Portfolio', () => {
 
   it('분할을 반영한 보유는 종목 아래에 몇 주가 몇 주로 바뀌었는지 한 줄', async () => {
     vi.mocked(portfolioApi.getAccountPortfolio).mockResolvedValue({
-      data: [{ ...HOLDING, splitRatio: 4 }, { ...HOLDING, holdingId: 2, symbol: 'MSFT' }],
+      data: [{ ...HOLDING, splitRatio: 4 }, { ...HOLDING, id: 2, symbol: 'MSFT' }],
     } as never)
     renderPage()
 
@@ -197,9 +205,28 @@ describe('Portfolio', () => {
     expect(portfolioApi.getPortfolioSummary).not.toHaveBeenCalled()
   })
 
+  it('현재가 없는 종목은 자산 구성 파이와 자산 배분 목록에서 둘 다 0 이고 금액은 - 로 보인다', async () => {
+    vi.mocked(portfolioApi.getAccountPortfolio).mockResolvedValue({ data: [HOLDING, UNPRICED] } as never)
+    renderPage()
+
+    expect(await screen.findByText('파이 금액 AAPL:200,USD 현금:100,KRW 현금:100,MSFT:0')).toBeInTheDocument()
+    expect(screen.getByText('0.0%').parentElement).toHaveTextContent('0.0%-')
+    expect(screen.getByText('50.0%')).toBeInTheDocument()
+  })
+
+  it('보유 순서가 바뀌면 줄이 종목을 따라 옮겨 간다', () => {
+    const holdings = [HOLDING, UNPRICED] as never[]
+    const { rerender } = render(<HoldingsTable holdings={holdings} />)
+    const msft = screen.getByText('MSFT').closest('tr')
+
+    rerender(<HoldingsTable holdings={[...holdings].reverse()} />)
+
+    expect(screen.getByText('MSFT').closest('tr')).toBe(msft)
+  })
+
   it('현재가 없는 종목은 총 자산 · 평가손익 · 수익률에서 빼고 그 종목을 알린다', async () => {
     vi.mocked(portfolioApi.getAccountPortfolio).mockResolvedValue({
-      data: [HOLDING, { holdingId: 2, symbol: 'MSFT', totalQuantity: 5, totalInvestedAmount: 500, avgPurchasePrice: 100 }],
+      data: [HOLDING, UNPRICED],
     } as never)
     renderPage()
 

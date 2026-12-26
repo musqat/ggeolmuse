@@ -88,7 +88,7 @@ export const toOptionFields = (options: Omit<BacktestOptions, 'taxSale' | 'yearE
   };
 };
 
-// 기록의 요청 칸을 옵션으로(없는 수수료 · 슬리피지는 0, 환율이 하나라도 있으면 직접 입력)
+// 기록의 요청 칸을 옵션으로(없는 수수료 · 슬리피지는 0 · 양도세는 끔, 환율이 하나라도 있으면 직접 입력)
 export const fromOptionFields = (request: Record<string, unknown>): BacktestOptions => {
   const purchase = num(request.purchaseFxRate);
   const current = num(request.currentFxRate);
@@ -98,7 +98,7 @@ export const fromOptionFields = (request: Record<string, unknown>): BacktestOpti
     tradingFeeRate: percent(request.tradingFeeRate) || '0',
     slippageRate: percent(request.slippageRate) || '0',
     dividendTax: num(request.dividendTaxRate) !== 0,
-    capitalGainsTax: request.capitalGainsTax !== false,
+    capitalGainsTax: request.capitalGainsTax === true,
     taxSale: oneOf(request.taxSale, TAX_SALES, 'NONE'),
     yearEndHarvest: request.yearEndHarvest === true,
     fxMode: purchase !== undefined || current !== undefined ? 'manual' : 'auto',

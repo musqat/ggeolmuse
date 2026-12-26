@@ -22,9 +22,6 @@ import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.util.List;
-import java.util.Map;
-import java.util.function.Function;
-import java.util.stream.Collectors;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -184,15 +181,10 @@ class DCASplitRealDataTest {
       .dividendTaxRate(BigDecimal.ZERO)
       .build();
 
-    Map<LocalDate, OHLCPriceDto> byDate = BARS.stream()
-      .collect(Collectors.toMap(OHLCPriceDto::date, Function.identity()));
-
     given(marketDataClient.getOHLCPriceRange(eq(SYMBOL), anyString(), anyString()))
       .willReturn(BARS);
     given(marketDataClient.getDividendHistory(eq(SYMBOL), anyString(), anyString()))
       .willReturn(DIVIDENDS);
-    given(marketDataClient.getOHLCPrice(eq(SYMBOL), anyString()))
-      .willAnswer(inv -> byDate.get(LocalDate.parse(inv.getArgument(1))));
     given(responseMapper.toStrategyResponse(any(DcaStrategyRequest.class), any(), any(), any(), any()))
       .willReturn(StrategyResponse.builder().strategyType(StrategyType.DCA).build());
 

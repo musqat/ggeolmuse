@@ -63,8 +63,11 @@ public final class BacktestRequestValidator {
     }
   }
 
-  /** 매수일이 오늘 뒤인지 검사 */
+  /** 매수일이 가장 이른 시작일보다 앞이거나 오늘 뒤인지 검사 */
   public static void requirePurchased(LocalDate purchaseDate, LocalDate today) {
+    if (purchaseDate.isBefore(RequestLimit.MIN_START_DATE)) {
+      throw new BacktestException(BacktestResponse.STRATEGY_START_DATE_TOO_EARLY);
+    }
     if (purchaseDate.isAfter(today)) {
       throw new BacktestException(BacktestResponse.PURCHASE_DATE_IN_FUTURE);
     }

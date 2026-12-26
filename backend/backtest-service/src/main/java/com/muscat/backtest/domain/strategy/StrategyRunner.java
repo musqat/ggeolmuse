@@ -43,7 +43,7 @@ final class StrategyRunner {
       StrategyFinalizer.Result finalized = StrategyFinalizer.run(marketData, request.getSymbol(),
         rule.harvestsWhileTrading(request) ? options.withoutHarvest() : options, rule.waitingKrw(request),
         trades.transactions(), trades.priceMap(), trades.dailyFx());
-      log.info("{} 전략 실행 완료: {} - 거래 {}건, 수익률 {}%", rule.label(), request.getSymbol(),
+      log.debug("{} 전략 실행 완료: {} - 거래 {}건, 수익률 {}%", rule.label(), request.getSymbol(),
         finalized.transactions().size(), finalized.calculation().getTotalReturnPercent());
 
       StrategyResponse response = finalized.fill(responseMapper.toStrategyResponse(request, finalized.transactions(),
@@ -53,8 +53,8 @@ final class StrategyRunner {
       response.setCapitalGainsTax(options.capitalGainsTax() ? finalized.capitalGainsTax(taxPayer.payments()) : null);
       if (rule.showsTradeStats()) {
         response.setTradeStats(TradeStatsCalculator.of(finalized.transactions(), options.start(), options.valuationDate()));
-        response.setBenchmark(BenchmarkCalculator.of(trades.priceMap(), finalized.transactions(), options.start(),
-          options.valuationDate(), finalized.performance().metricsUsd()));
+        response.setBenchmark(BenchmarkCalculator.of(trades.priceMap(), finalized.transactions(), options,
+          finalized.dividendHistory(), finalized.performance().metricsUsd()));
       }
       return response;
     } finally {

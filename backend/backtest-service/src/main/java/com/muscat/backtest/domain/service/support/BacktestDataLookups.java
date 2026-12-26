@@ -33,7 +33,7 @@ public final class BacktestDataLookups {
    */
   public static OHLCPriceDto getHistoricalPrice(MarketDataPort marketData, String symbol,
                                                 LocalDate date) {
-    log.info("주가 데이터 요청: symbol={}, date={}", symbol, date);
+    log.debug("주가 데이터 요청: symbol={}, date={}", symbol, date);
     return PriceLookup.withFallback(marketData::getOHLCPrice, symbol, date, BacktestConstants.DataLookup.MAX_LOOKBACK_DAYS);
   }
 
@@ -52,15 +52,16 @@ public final class BacktestDataLookups {
 
 
   /**
-   * 평가일 시세(오늘 이후면 현재가, 과거면 그 날 종가)
+   * 평가일 시세(오늘 이후면 현재가, 과거면 받아 둔 일봉의 평가일까지 마지막 종가, 받아 둔 일봉이 없으면 날짜별 조회)
    */
-  public static StockPriceDto getPriceAt(MarketDataPort marketData, String symbol,
+  public static StockPriceDto getPriceAt(MarketDataPort marketData, String symbol, Map<LocalDate, OHLCPriceDto> priceMap,
                                          LocalDate date, LocalDate today) {
     if (!date.isBefore(today)) {
       return getCurrentPrice(marketData, symbol);
     }
 
-    OHLCPriceDto ohlc = getHistoricalPrice(marketData, symbol, date);
+    OHLCPriceDto last = PriceLookup.lastUsable(priceMap, date);
+    OHLCPriceDto ohlc = last != null ? last : getHistoricalPrice(marketData, symbol, date);
     return new StockPriceDto(symbol, null, PriceLookup.effectiveClose(ohlc), null, null, null,
       ohlc.volume(), ohlc.date(), ohlc.date().atStartOfDay(), ohlc.openPrice(), ohlc.highPrice(),
       ohlc.lowPrice(), ohlc.closePrice(), ohlc.adjustedClose(), ohlc.currency(), true, null, null);
@@ -104,14 +105,14 @@ public final class BacktestDataLookups {
    */
   public static DividendHistoryDto getDividendHistory(MarketDataPort marketData,
                                                       String symbol, LocalDate startDate, LocalDate endDate) {
-    log.info("배당 데이터 요청: symbol={}, startDate={}, endDate={}", symbol, startDate, endDate);
+    log.debug("배당 데이터 요청: symbol={}, startDate={}, endDate={}", symbol, startDate, endDate);
 
     var response = marketData.getDividendHistory(symbol, startDate.toString(), endDate.toString());
     DividendHistoryDto history = DividendHistoryDto.of(symbol, response);
     if (history.isUnavailable()) {
       log.warn("배당 이력을 못 받아 배당 없이 계산: {}", symbol);
     }
-    log.info("배당 데이터 변환 완료: symbol={}, dividends={}", symbol, history.getDividends().size());
+    log.debug("배당 데이터 변환 완료: symbol={}, dividends={}", symbol, history.getDividends().size());
     return history;
   }
 
@@ -126,7 +127,7 @@ public final class BacktestDataLookups {
       .collect(Collectors.toMap(
         OHLCPriceDto::date, p -> p, (existing, replacement) -> replacement));
 
-    log.info("가격 데이터 조회 완료: {}개", priceMap.size());
+    log.debug("가격 데이터 조회 완료: {}개", priceMap.size());
     return priceMap;
   }
 
@@ -145,7 +146,7 @@ public final class BacktestDataLookups {
    */
   public static FxRates getBulkFxRates(
     MarketDataPort marketData, List<LocalDate> dates) {
-    log.info("Bulk 환율 데이터 요청: dates count={}", dates.size());
+    log.debug("Bulk 환율 데이터 요청: dates count={}", dates.size());
 
     var response = marketData.getBulkFxRates(dates.stream().map(LocalDate::toString).toList());
 
@@ -164,7 +165,7 @@ public final class BacktestDataLookups {
       }
     }
 
-    log.info("Bulk 환율 조회: {}개 요청, {}개 반환(기본값 {}개)", dates.size(), result.size(), defaulted.size());
+    log.debug("Bulk 환율 조회: {}개 요청, {}개 반환(기본값 {}개)", dates.size(), result.size(), defaulted.size());
     return new FxRates(result, defaulted);
   }
 }

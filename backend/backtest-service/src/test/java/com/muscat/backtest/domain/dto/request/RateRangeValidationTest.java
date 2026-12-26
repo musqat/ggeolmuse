@@ -74,9 +74,9 @@ class RateRangeValidationTest {
   }
 
   @ParameterizedTest
-  @ValueSource(strings = {"0", "-1300"})
-  @DisplayName("수동 매수 · 현재 환율이 0 이하면 일곱 요청 모두 막는다")
-  void rejectsNonPositiveFxRate(String fxRate) {
+  @ValueSource(strings = {"0", "-1300", "0.99", "100000.01"})
+  @DisplayName("수동 매수 · 현재 환율이 1 미만이거나 100000 을 넘으면 일곱 요청 모두 막는다")
+  void rejectsFxRateOutOfRange(String fxRate) {
     for (Object request : requests(fxRate, fxRate, "0", null)) {
       assertThat(violatedFields(request)).as(request.getClass().getSimpleName())
         .contains("purchaseFxRate", "currentFxRate");
@@ -102,10 +102,10 @@ class RateRangeValidationTest {
   }
 
   @Test
-  @DisplayName("수동 환율이 없거나 양수이고 수수료율 · 배당 세율이 없거나 0 이상 1 미만이면 네 칸은 통과")
+  @DisplayName("수동 환율이 없거나 1 이상 100000 이하이고 수수료율 · 배당 세율이 없거나 0 이상 1 미만이면 네 칸은 통과")
   void acceptsInRange() {
     for (List<Object> requests : List.of(requests(null, null, null, null), requests(null, null, "0", "0"),
-      requests("1300", "1350", "0.0025", "0.15"))) {
+      requests("1300", "1350", "0.0025", "0.15"), requests("1", "100000", "0", "0"))) {
       for (Object request : requests) {
         assertThat(violatedFields(request)).as(request.getClass().getSimpleName())
           .doesNotContain("purchaseFxRate", "currentFxRate", "tradingFeeRate", "dividendTaxRate");

@@ -120,7 +120,7 @@ public class ConditionalPurchaseStrategy implements InvestmentStrategy, Strategy
   @Override
   public StrategyPurchases trade(ConditionalStrategyRequest request, RunOptions options, CapitalGainsTaxPayer taxPayer) {
     LocalDate actualEndDate = options.valuationDate();
-    log.info("조건부 매수 전략 실행 시작: {} - 전 거래일 종가 대비 {}% {} 시 회당 {} 매수 (예산 {}, 최대 {}회)",
+    log.debug("조건부 매수 전략 실행 시작: {} - 전 거래일 종가 대비 {}% {} 시 회당 {} 매수 (예산 {}, 최대 {}회)",
       request.getSymbol(), request.getDropPercentage().movePointRight(2),
       PriceDirection.orDrop(request.getDirection()).label(), request.perPurchase(),
       request.getTotalInvestment(), request.getMaxPurchases());
@@ -155,7 +155,7 @@ public class ConditionalPurchaseStrategy implements InvestmentStrategy, Strategy
       currentDate = currentDate.plusDays(1);
     }
 
-    log.info("조건부 매수 전략 완료: {}회 매수, 사지 못한 날 {}, 예산 부족 {}회",
+    log.debug("조건부 매수 전략 완료: {}회 매수, 사지 못한 날 {}, 예산 부족 {}회",
       run.transactions().size(), skippedRounds.size(), run.shortRounds());
     return new StrategyPurchases(new ArrayList<>(run.transactions()), skippedRounds, priceMap, fxRateMap,
       run.span(), null);
@@ -165,7 +165,6 @@ public class ConditionalPurchaseStrategy implements InvestmentStrategy, Strategy
   private java.util.Map<LocalDate, OHLCPriceDto> loadPrices(ConditionalStrategyRequest request,
                                                             LocalDate actualEndDate) {
     // 기간 일봉을 한 번에 조회
-    log.info("조건부 매수 전략 - Bulk 데이터 조회 시작: {} ~ {}", request.getStartDate(), actualEndDate);
     java.util.Map<LocalDate, OHLCPriceDto> priceMap = BacktestDataLookups.buildPriceMap(
       marketData, request.getSymbol(), request.getStartDate(), actualEndDate);
     if (priceMap.values().stream().noneMatch(PriceLookup::isUsable)) {
@@ -181,8 +180,6 @@ public class ConditionalPurchaseStrategy implements InvestmentStrategy, Strategy
       return FxRates.EMPTY;
     }
     LocalDate firstPrice = priceMap.keySet().stream().min(LocalDate::compareTo).orElse(actualEndDate);
-    FxRates fxRateMap = BacktestDataLookups.buildDailyFxRateMap(marketData, firstPrice, actualEndDate);
-    log.info("환율 데이터 조회 완료: {}개", fxRateMap.size());
-    return fxRateMap;
+    return BacktestDataLookups.buildDailyFxRateMap(marketData, firstPrice, actualEndDate);
   }
 }

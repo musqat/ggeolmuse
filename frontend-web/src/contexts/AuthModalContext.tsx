@@ -15,19 +15,22 @@ export const AuthModalProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   return (
     <AuthModalContext.Provider value={value}>
       {children}
-      <LoginModal
-        isOpen={open === 'login'}
-        onClose={() => setOpen(null)}
-        onSwitchToSignup={() => setOpen('signup')}
-        onLogin={async (email, password) => { await login(email, password); }}
-      />
-      <SignupModal
-        isOpen={open === 'signup'}
-        onClose={() => setOpen(null)}
-        onSwitchToLogin={() => setOpen('login')}
-        onSignup={async (email, password, nickname) => { await signup(email, password, nickname); }}
-        onSignupSuccess={setSuccessEmail}
-      />
+      {/* 닫으면 입력한 이메일 · 비밀번호도 사라짐 */}
+      {open === 'login' && (
+        <LoginModal
+          onClose={() => setOpen(null)}
+          onSwitchToSignup={() => setOpen('signup')}
+          onLogin={async (email, password) => { await login(email, password); }}
+        />
+      )}
+      {open === 'signup' && (
+        <SignupModal
+          onClose={() => setOpen(null)}
+          onSwitchToLogin={() => setOpen('login')}
+          onSignup={async (email, password, nickname) => { await signup(email, password, nickname); }}
+          onSignupSuccess={setSuccessEmail}
+        />
+      )}
       <SignupSuccessModal isOpen={successEmail !== ''} onClose={() => setSuccessEmail('')} email={successEmail} />
     </AuthModalContext.Provider>
   );

@@ -1,9 +1,11 @@
 import { isAxiosError } from 'axios';
 
-// catch 에서 서버 오류 문구 · 코드 꺼내기(ProblemDetail 의 detail · errorCode · traceId)
+// catch 에서 서버 오류 문구 · 코드 꺼내기(ProblemDetail 의 detail · validationErrors · errorCode · traceId)
 
 interface ServerErrorBody {
   detail?: string;
+  // 본문 검증 실패의 칸 이름 → 문구
+  validationErrors?: Record<string, string>;
   errorCode?: string;
   traceId?: string;
 }
@@ -21,11 +23,15 @@ function bodyOf(error: unknown): ServerErrorBody | undefined {
   return typeof body === 'object' && body !== null ? body : undefined;
 }
 
+// 한글로 온 첫 칸 검증 문구, 없으면 detail
+const messageOf = (body: ServerErrorBody | undefined): string | undefined =>
+  Object.values(body?.validationErrors ?? {}).find((text) => /[가-힣]/.test(text)) || body?.detail || undefined;
+
 /** 서버가 준 메시지(없으면 응답 상태로 정한 한글 안내, 그것도 없으면 fallback), 5xx 는 문의 코드를 붙임 */
 export function getApiErrorMessage(error: unknown, fallback: string): string {
   if (isAxiosError<ServerErrorBody>(error)) {
     const status = error.response?.status;
-    const message = bodyOf(error)?.detail
+    const message = messageOf(bodyOf(error))
       || (!error.response ? (error.code === 'ECONNABORTED' ? TIMEOUT_MESSAGE : NETWORK_MESSAGE) : undefined)
       || (status === 502 || status === 503 || status === 504 ? UNAVAILABLE_MESSAGE : undefined)
       || fallback;
@@ -40,9 +46,9 @@ export function getApiErrorMessage(error: unknown, fallback: string): string {
   return fallback;
 }
 
-/** 서버가 준 문구(detail)만(없으면 undefined, axios 자체 문구는 안 씀) */
+/** 서버가 준 문구만(없으면 undefined, axios 자체 문구는 안 씀) */
 export function getServerMessage(error: unknown): string | undefined {
-  return bodyOf(error)?.detail || undefined;
+  return messageOf(bodyOf(error));
 }
 
 /** 서버가 준 오류 코드(ProblemDetail 의 errorCode, 없으면 undefined) */

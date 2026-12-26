@@ -13,11 +13,9 @@ import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.stream.Collectors;
-import lombok.extern.slf4j.Slf4j;
 import org.jspecify.annotations.Nullable;
 
 // BacktestCalculations: 판 몫 원가 · 평균 단가 · 배당 · 남은 현금 계산 정적 함수 모음
-@Slf4j
 public final class BacktestCalculations {
 
   private BacktestCalculations() {
@@ -102,70 +100,18 @@ public final class BacktestCalculations {
   public static BigDecimal calculateTotalDividends(@Nullable DividendHistoryDto dividendHistory,
                                                    List<StrategyTransaction> transactions,
                                                    LocalDate startDate, LocalDate endDate) {
-
-    log.debug("배당금 계산 메서드 호출됨 (거래 목록 기반)");
-
-    if (dividendHistory == null || dividendHistory.getDividends() == null || dividendHistory.getDividends().isEmpty()) {
-      log.debug("배당금 계산 - 배당 데이터 없음");
+    if (dividendHistory == null || dividendHistory.getDividends() == null) {
       return BigDecimal.ZERO;
     }
-
-    log.debug("배당금 계산 시작 - 배당 개수: {}, 거래 개수: {}",
-      dividendHistory.getDividends().size(), transactions.size());
-
-    BigDecimal totalDividends = dividendHistory.getDividends().stream()
-      .filter(dividend -> dividend.getExDate() != null)
-      .filter(dividend -> !dividend.getExDate().isBefore(startDate) &&
-        !dividend.getExDate().isAfter(endDate))
-      .map(dividend -> {
-        // 각 배당일에 실제로 보유한 주식수 계산
-        BigDecimal sharesAtDividendDate = transactions.stream()
-          .filter(tx -> receivesDividend(tx.tradedOn(), dividend.getExDate()))
-          .map(StrategyTransaction::getShares)
-          .reduce(BigDecimal.ZERO, BigDecimal::add);
-
-        BigDecimal dividendAmount = dividend.getAmount() != null ?
-          dividend.getAmount().multiply(sharesAtDividendDate) : BigDecimal.ZERO;
-
-        log.debug("배당 계산: exDate={}, 보유주식={}, 배당금=${}",
-          dividend.getExDate(), sharesAtDividendDate, dividendAmount);
-
-        return dividendAmount;
-      })
+    return dividendHistory.getDividends().stream()
+      .filter(dividend -> dividend.getExDate() != null && dividend.getAmount() != null)
+      .filter(dividend -> !dividend.getExDate().isBefore(startDate) && !dividend.getExDate().isAfter(endDate))
+      .map(dividend -> dividend.getAmount().multiply(transactions.stream()
+        .filter(tx -> receivesDividend(tx.tradedOn(), dividend.getExDate()))
+        .map(StrategyTransaction::getShares)
+        .reduce(BigDecimal.ZERO, BigDecimal::add)))
       .reduce(BigDecimal.ZERO, BigDecimal::add)
       .setScale(USD_SCALE, HALF_UP);
-
-    log.debug("배당금 계산 완료 - 총 배당금: ${}", totalDividends);
-    return totalDividends;
-  }
-
-  // 기간 총 배당금(USD), 고정 주식 수 기준(매수일이 배당락일인 배당은 제외)
-  public static BigDecimal calculateTotalDividends(@Nullable DividendHistoryDto dividendHistory,
-                                                   @Nullable BigDecimal shares,
-                                                   LocalDate startDate, LocalDate endDate) {
-
-    log.debug("배당금 계산 메서드 호출됨 (고정 주식수 기반)");
-
-    if (dividendHistory == null || shares == null || dividendHistory.getDividends() == null
-      || dividendHistory.getDividends().isEmpty()) {
-      log.debug("배당금 계산 - 배당 데이터 없음");
-      return BigDecimal.ZERO;
-    }
-
-    log.debug("배당금 계산 시작 - 배당 개수: {}, 보유주식: {}",
-      dividendHistory.getDividends().size(), shares);
-
-    BigDecimal totalDividends = dividendHistory.getDividends().stream()
-      .filter(dividend -> dividend.getExDate() != null)
-      .filter(dividend -> receivesDividend(startDate, dividend.getExDate()) &&
-        !dividend.getExDate().isAfter(endDate))
-      .map(dividend -> dividend.getAmount() != null ?
-        dividend.getAmount().multiply(shares) : BigDecimal.ZERO)
-      .reduce(BigDecimal.ZERO, BigDecimal::add)
-      .setScale(USD_SCALE, HALF_UP);
-
-    log.debug("배당금 계산 완료 - 총 배당금: ${}", totalDividends);
-    return totalDividends;
   }
 
   // 연간 배당 수익률을 계산합니다 (%)

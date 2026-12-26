@@ -262,9 +262,6 @@ frontend:
   replicaCount: 2
   image:
     tag: "3.5.10"
-  env:
-    apiUrl: https://ggeolmuse.com/api
-    keycloakUrl: https://ggeolmuse.com/auth
   resources:
     limits:
       memory: 256Mi

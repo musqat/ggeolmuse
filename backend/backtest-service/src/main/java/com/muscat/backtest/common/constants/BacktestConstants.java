@@ -47,9 +47,6 @@ public final class BacktestConstants {
     /** 배당금 재투자 */
     public static final String DIVIDEND_REINVESTMENT = "배당 재투자";
 
-    /** 조건부 매수 (하락 · 상승 시) */
-    public static final String CONDITIONAL_PURCHASE = "조건부 매수";
-
     /** 기간 마지막 거래일 전량 매도 */
     public static final String PERIOD_END_SALE = "기간 끝 매도";
 
@@ -122,6 +119,12 @@ public final class BacktestConstants {
 
     /** 투자금 · 회당 금액 · 예산은 이 금액 미만 (KRW, 1조원) */
     public static final String AMOUNT_LIMIT = "1000000000000";
+
+    /** 직접 입력 환율 하한 */
+    public static final String MIN_FX_RATE = "1";
+
+    /** 직접 입력 환율 상한 */
+    public static final String MAX_FX_RATE = "100000";
 
     /** 단순 · 회당 주식 수 상한 */
     public static final int MAX_SHARES = 1_000_000;

@@ -14,8 +14,9 @@ import { RiskDetail } from './RiskDetail';
 import { simpleDeposits } from './assetSeries';
 import { CompareTable, type CompareColumn } from './compare/CompareTable';
 import { ReturnLinesChart } from './compare/ReturnLinesChart';
-import { bestKeys, byTotalReturn, dividendUnavailableOf, metricsOf, returnPoints, taxOf, type CompareRow } from './compare/compareRows';
+import { bestKeys, byTotalReturn, dividendUnavailableOf, earlierPricesOf, metricsOf, returnPoints, taxOf, type CompareRow } from './compare/compareRows';
 import { DividendUnavailableNotice } from './DividendUnavailableNotice';
+import { EarlierPriceNotice } from './EarlierPriceNotice';
 import { DrawdownCell } from './compare/DrawdownCell';
 import { AfterTaxCell, TaxDetail } from './compare/AfterTax';
 
@@ -97,9 +98,8 @@ export const SymbolComparisonResult: React.FC<SymbolComparisonResultProps> = ({
   const detail = (row: CompareRow) => {
     const item = row.item;
     const data = item.additionalData ?? {};
-    const purchaseDate = data.purchaseDate ?? item.purchaseDate;
-    const currentDate = data.currentDate ?? item.currentDate ?? getTodayString();
-    const daysHeld = item.daysHeld ?? (purchaseDate ? daysBetween(purchaseDate, currentDate) : undefined);
+    const purchaseDate = data.purchaseDate;
+    const daysHeld = purchaseDate ? daysBetween(purchaseDate, data.currentDate ?? getTodayString()) : undefined;
     return (
       <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-6">
         <DetailSection title="투자 정보">
@@ -148,7 +148,8 @@ export const SymbolComparisonResult: React.FC<SymbolComparisonResultProps> = ({
   return (
     <div className="space-y-6">
       <DividendUnavailableNotice symbols={dividendUnavailableOf(result.items)} />
-      <HolidayNotice label="시작일" chosen={comparePurchaseDate} traded={firstDetail?.purchaseDate || result.items?.[0]?.purchaseDate} />
+      <EarlierPriceNotice prices={earlierPricesOf(result.items)} />
+      <HolidayNotice label="시작일" chosen={comparePurchaseDate} traded={firstDetail?.purchaseDate} />
 
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-sm text-tx-1">

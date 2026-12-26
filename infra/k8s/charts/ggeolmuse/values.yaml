@@ -577,10 +577,6 @@ frontend:
     type: ClusterIP
     port: 3000
     targetPort: 8080
-  env:
-    # apiUrl, keycloakUrl: 환경별 값 파일
-    keycloakRealm: muscathan
-    keycloakClientId: ggeolmuse-frontend
 
 # 네트워크 정책
 networkPolicy:

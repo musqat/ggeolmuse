@@ -293,10 +293,14 @@ export const portfolioRowIssues = (
 export const isWeightSumBad = (rows: PortfolioRow[], allocation: PortfolioAllocation, messages: PortfolioRowMessages[]) =>
   allocation === 'WEIGHT' && messages.every((message) => !message.value) && !isWeightSumOk(rows);
 
+// 최대 횟수 상한
+const MAX_PURCHASES = 1_000_000;
+
 export const maxIssue = (max: string): FieldMessage | null => {
   if (!max.trim()) return null;
   const value = Number(max);
-  return Number.isInteger(value) && value >= 1 ? null : error('1 이상 정수');
+  if (!Number.isInteger(value) || value < 1) return error('1 이상 정수');
+  return value > MAX_PURCHASES ? error(`${formatNumber(MAX_PURCHASES)} 이하`) : null;
 };
 
 // 이동평균 기간 칸 오류(칸마다 2 ~ 250 정수, 짧은 기간이 긴 기간 이상이면 짧은 칸)
@@ -339,8 +343,11 @@ export const feeIssue = (fee: string) => optionPercentIssue(fee, (value) => valu
 export const slippageIssue = (slippage: string) => optionPercentIssue(slippage, (value) => value > 1, '1 이하');
 
 // 비면 매수일 · 끝 날짜 시장 환율
-export const fxRateIssue = (rate: string): FieldMessage | null =>
-  rate.trim() && !(parseFloat(rate) > 0) ? error('0 보다 크게') : null;
+export const fxRateIssue = (rate: string): FieldMessage | null => {
+  if (!rate.trim()) return null;
+  const value = parseFloat(rate);
+  return value >= 1 && value <= 100_000 ? null : error('1 ~ 100,000 사이');
+};
 
 // 세부 설정 칸 오류(직접 입력 환율은 직접 입력일 때만)
 export const detailIssues = (

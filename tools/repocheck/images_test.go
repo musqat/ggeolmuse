@@ -96,6 +96,36 @@ func TestComposeFrontendCspAllowsGateway(t *testing.T) {
 	}
 }
 
+// 해시 붙은 빌드 파일은 확장자 정규식 location(no-cache)보다 먼저 걸려 1년 캐시, index.html 은 캐시 안 함
+func TestNginxCachesHashedAssets(t *testing.T) {
+	conf := readRepoFile(t, "frontend-web/nginx.conf")
+	_, assets, found := strings.Cut(conf, "location ^~ /assets/ {")
+	if !found {
+		t.Fatal("nginx.conf 의 /assets/ location 에 ^~ 없음")
+	}
+	assets, _, _ = strings.Cut(assets, "}")
+	mustContain(t, "nginx.conf /assets/", assets, "expires 1y;", "immutable", "include /etc/nginx/security-headers.conf;")
+	if strings.Contains(assets, "index.html") {
+		t.Error("없는 /assets/ 파일이 index.html 로 응답")
+	}
+	_, index, _ := strings.Cut(conf, "location = /index.html {")
+	index, _, _ = strings.Cut(index, "}")
+	mustContain(t, "nginx.conf index.html", index, "no-store")
+}
+
+// 프론트 소스가 읽지 않는 Keycloak 값을 이미지 · compose · 차트가 넘기지 않음
+func TestFrontendGetsNoUnreadKeycloakEnv(t *testing.T) {
+	for _, path := range []string{
+		"frontend-web/Dockerfile",
+		"infra/compose/docker-compose.yml",
+		"infra/k8s/charts/ggeolmuse/templates/services/frontend-web/deployment.yaml",
+	} {
+		if strings.Contains(readRepoFile(t, path), "VITE_KEYCLOAK_") {
+			t.Errorf("%s 에 읽는 곳 없는 VITE_KEYCLOAK_*", path)
+		}
+	}
+}
+
 // 서비스 코드 · 설정 리포가 읽지 않는 env 를 차트가 넣지 않음
 func TestChartDoesNotPassUnreadUserEnv(t *testing.T) {
 	files := map[string]string{

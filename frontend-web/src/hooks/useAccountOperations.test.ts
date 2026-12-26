@@ -30,7 +30,7 @@ afterEach(() => {
 })
 
 describe('useAccountOperations', () => {
-  it('입금 · 환전 · 삭제가 끝나면 계좌별 잔액과 주문 가능 수량 캐시를 비운다', async () => {
+  it('입금 · 환전 · 삭제가 끝나면 계좌별 잔액과 거래 캐시를 비운다', async () => {
     vi.mocked(accountsApi.depositKrw).mockResolvedValue({} as never)
     const invalidate = vi.spyOn(client, 'invalidateQueries')
     const { result } = renderHook(() => useAccountOperations(onSuccess), { wrapper })
@@ -38,9 +38,19 @@ describe('useAccountOperations', () => {
     await act(() => result.current.depositKrw({ accountId: 3, amount: 1000 }))
 
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ['account', 'balance'] })
-    expect(invalidate).toHaveBeenCalledWith({ queryKey: ['trade', 'capacity'] })
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ['trade'] })
     // 환전은 통계(환율 탭)의 환전 기록도 바꿈
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ['portfolio'] })
+  })
+
+  it('계좌를 지우면 받아 둔 거래 내역을 다시 받을 것으로 둔다', async () => {
+    vi.mocked(accountsApi.deleteAccount).mockResolvedValue({} as never)
+    client.setQueryData(['trade', 'history'], [{ accountId: 3 }])
+    const { result } = renderHook(() => useAccountOperations(onSuccess), { wrapper })
+
+    await act(() => result.current.deleteAccount({ accountId: 3 }))
+
+    expect(client.getQueryState(['trade', 'history'])?.isInvalidated).toBe(true)
   })
 
   it('입금하면 알리고 다시 불러온다', async () => {

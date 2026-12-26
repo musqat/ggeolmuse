@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest'
 import { chartBacktestSettings, holdingsBacktestSettings, holdingsPortfolioRequest, weightsSumTo100 } from './backtestLinks'
 
 const holding = (symbol: string, currentValue: number, totalInvestedAmount = currentValue) =>
-  ({ holdingId: symbol, accountId: '3', symbol, totalQuantity: 1, avgPurchasePrice: 1, totalInvestedAmount, createdAt: '', currentValue })
+  ({ id: 1, accountId: 3, symbol, totalQuantity: 1, avgPurchasePrice: 1, totalInvestedAmount, createdAt: '', currentValue })
 
 describe('weightsSumTo100', () => {
   it('금액 비율을 소수 둘째 자리로 내고, 반올림으로 남는 차이는 가장 큰 종목에 더해 합을 100 으로 맞춘다', () => {

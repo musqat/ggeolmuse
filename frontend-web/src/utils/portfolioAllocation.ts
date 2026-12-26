@@ -5,7 +5,7 @@ import type { AccountBalance, HoldingResponse } from '../services/api';
 const ALLOCATION_COLORS = ['var(--alloc-1)', 'var(--alloc-2)', 'var(--alloc-3)', 'var(--alloc-4)', 'var(--alloc-5)'];
 export const ALLOCATION_ETC_COLOR = 'var(--alloc-etc)';
 
-// 주식 · USD 현금 · KRW 현금(USD 환산)을 금액 큰 순으로 세운 파이 항목(그 순서로 색)
+// 주식 평가액(현재가가 없으면 0) · USD 현금 · KRW 현금(USD 환산)을 금액 큰 순으로 세운 파이 항목(그 순서로 색)
 export const allocationItems = (
   holdings: HoldingResponse[],
   balance: AccountBalance | undefined,
@@ -14,7 +14,7 @@ export const allocationItems = (
   [
     ...holdings.map((holding) => ({
       symbol: holding.symbol,
-      value: holding.currentValue || holding.totalInvestedAmount,
+      value: holding.currentValue ?? 0,
       color: '',
       quantity: holding.totalQuantity,
       currentPrice: holding.currentPrice,

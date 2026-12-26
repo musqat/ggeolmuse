@@ -11,6 +11,9 @@ interface DepositModalProps {
   onSubmit: (amount: number) =>Promise<void>;
 }
 
+// 최소 입금액(원)
+const MIN_DEPOSIT = 1000;
+
 // KRW 입금 모달
 const DepositModal: React.FC<DepositModalProps> = ({
   isOpen,
@@ -31,6 +34,10 @@ const DepositModal: React.FC<DepositModalProps> = ({
     const amount = parseFloat(depositAmount);
     if (isNaN(amount) || amount <= 0) {
       notify.error('올바른 금액을 입력해주세요.');
+      return;
+    }
+    if (amount < MIN_DEPOSIT) {
+      notify.error('1,000원 이상 입력해주세요.');
       return;
     }
 

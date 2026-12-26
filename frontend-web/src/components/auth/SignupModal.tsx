@@ -17,14 +17,13 @@ import {
 } from './AuthModalParts';
 
 interface SignupModalProps {
-  isOpen: boolean;
   onClose: () => void;
   onSwitchToLogin: () => void;
   onSignup: (email: string, password: string, nickname: string) =>Promise<void>;
   onSignupSuccess: (email: string) => void;
 }
 
-const SignupModal: React.FC<SignupModalProps> = ({ isOpen, onClose, onSwitchToLogin, onSignup, onSignupSuccess }) => {
+const SignupModal: React.FC<SignupModalProps> = ({ onClose, onSwitchToLogin, onSignup, onSignupSuccess }) => {
   const { resendVerificationEmail } = useAuth();
   const [formData, setFormData] = useState({
     email: '',
@@ -75,15 +74,6 @@ const SignupModal: React.FC<SignupModalProps> = ({ isOpen, onClose, onSwitchToLo
     try {
       await onSignup(formData.email, formData.password, formData.nickname);
 
-      // 폼 초기화
-      setFormData({
-        email: '',
-        password: '',
-        confirmPassword: '',
-        nickname: ''
-      });
-      setAgreed(false);
-
       // 회원가입 모달 닫기
       onClose();
 
@@ -128,7 +118,7 @@ const SignupModal: React.FC<SignupModalProps> = ({ isOpen, onClose, onSwitchToLo
   };
 
   return (
-    <Modal isOpen={isOpen} onClose={onClose} title="회원가입">
+    <Modal isOpen onClose={onClose} title="회원가입">
       <form onSubmit={handleSubmit} className="space-y-4">
         <AuthTextField
           id="nickname"

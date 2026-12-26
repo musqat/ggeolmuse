@@ -55,8 +55,8 @@ class HoldingEventsTest {
 
   private static HoldingEvents.Result apply(List<StrategyTransaction> transactions, RunOptions options,
                                             DividendHistoryDto dividends) {
-    return HoldingEvents.apply(transactions, options, PRICES, dividends, new BigDecimal("160"), FxRates.EMPTY,
-      new BigDecimal("1000"), true);
+    return new HoldingEvents(options, PRICES, dividends, new BigDecimal("160"), FxRates.EMPTY, new BigDecimal("1000"))
+      .apply(transactions, true);
   }
 
   @Test

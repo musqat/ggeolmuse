@@ -28,6 +28,20 @@ describe('settingsFromRecommendation', () => {
     expect(settings?.modes['ma-cross']).not.toHaveProperty('partialTakeProfits')
   })
 
+  it('끝 날짜만 말하면 시작일은 끝 날짜부터 1년 전으로 세게 둔다', () => {
+    const settings = settingsFromRecommendation(rec({ mode: 'SIMPLE', symbols: ['AAPL'], end_date: '2020-12-31' }))
+
+    expect(settings?.period).toEqual({ end: '2020-12-31', agoOn: true })
+  })
+
+  it('조건부 회당 금액이 기본 예산보다 크면 예산을 회당 금액의 10배로 채운다', () => {
+    const budgetOf = (amount: number) =>
+      settingsFromRecommendation(rec({ mode: 'CONDITIONAL_PURCHASE', symbols: ['AAPL'], amount }))?.modes.conditional as { budget?: string }
+
+    expect(budgetOf(2000000).budget).toBe('20000000')
+    expect(budgetOf(1000000)).not.toHaveProperty('budget')
+  })
+
   it.each([['MA_CROSS', 'ma-cross'], ['MA_BAND', 'ma-band']])('%s 추천은 체결 시점을 화면 기본값(다음 거래일 시가)으로 채운다', (mode, key) => {
     expect(settingsFromRecommendation(rec({ mode, symbols: ['TSLA'] }))?.modes[key as 'ma-cross']).toMatchObject({ executionTiming: 'NEXT_DAY_OPEN' })
   })

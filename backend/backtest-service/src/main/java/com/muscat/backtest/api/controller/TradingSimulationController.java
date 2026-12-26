@@ -15,7 +15,6 @@ import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -28,7 +27,6 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 @RequestMapping("/api/trading-simulation")
 @RequiredArgsConstructor
-@Slf4j
 @Tag(name = "거래 시뮬레이션", description = "백테스팅 시뮬레이션 API")
 public class TradingSimulationController {
 
@@ -80,14 +78,8 @@ public class TradingSimulationController {
     @Valid @RequestBody SimulationRequest request,
     @Parameter(hidden = true) @AuthenticationPrincipal Jwt jwt) {
 
-    log.info("백테스팅 시뮬레이션 요청: {}", request);
-
     request.setUserId(TokenOwner.sub(jwt));
     SimulationResponse result = backtestMetrics.record("simulation", () -> tradingSimulationService.runSimulation(request));
-
-    log.info("백테스팅 시뮬레이션 완료: {} 수익률 {}%, 보유주식 {}주, 재투자={}, 재투자날짜={}",
-      request.getSymbol(), result.getTotalReturnPercent(), result.getShares(),
-      request.getReinvestDividends(), result.getDividendReinvestDates());
 
     return ResponseEntity.ok(result);
   }

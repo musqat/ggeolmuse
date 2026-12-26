@@ -83,6 +83,25 @@ describe('Stocks 정렬과 배당수익률', () => {
     await waitFor(() => expect(getAllStocksWithPrices).toHaveBeenLastCalledWith(0, 50, undefined, 'dividendYield'))
   })
 
+  it('정렬을 바꿔 다시 받는 동안 받아 둔 목록을 흐리게 두고, 받으면 새 목록으로 바꾼다', async () => {
+    let arrive: (value: never) => void = () => {}
+    getAllStocksWithPrices
+      .mockResolvedValueOnce(page([stock('AAPL', 0.4)]))
+      .mockReturnValueOnce(new Promise<never>((resolve) => { arrive = resolve }))
+    renderStocks()
+    await screen.findByText('AAPL')
+
+    await userEvent.selectOptions(screen.getByLabelText('정렬'), '배당수익률 높은 순')
+    expect(screen.getByText('AAPL')).toBeInTheDocument()
+    expect(screen.getByRole('table')).toHaveAttribute('aria-busy', 'true')
+    expect(screen.queryByText('시장 데이터를 불러오는 중입니다...')).toBeNull()
+
+    arrive(page([stock('KO', 3.1)]))
+    expect(await screen.findByText('KO')).toBeInTheDocument()
+    expect(screen.queryByText('AAPL')).toBeNull()
+    expect(screen.getByRole('table')).toHaveAttribute('aria-busy', 'false')
+  })
+
   it('데이터 갱신 날짜는 목록에서 가장 늦은 시세 날짜를 보여 준다', async () => {
     getAllStocksWithPrices.mockResolvedValue(page([{ ...stock('KO', 3.1), date: '2026-10-17' }, stock('AAPL', 0.4)]))
     renderStocks()

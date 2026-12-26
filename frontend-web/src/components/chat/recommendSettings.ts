@@ -35,6 +35,9 @@ const equalWeights = (count: number): string[] => {
   return Array.from({ length: count }, (_, i) => (i < count - 1 ? each : Number((100 - each * (count - 1)).toFixed(2))).toString());
 };
 
+// 회당 금액이 조건부 기본 예산을 넘으면 회당 금액의 10배(기본 예산도 회당 금액의 10배)
+const budgetFor = (amount?: number) => (amount && amount > Number(CONDITIONAL.budget) ? amount * 10 : undefined);
+
 // 기록의 요청 값과 같은 모양(없는 값은 JSON 에서 빠짐)
 const requestOf = (mode: BacktestHistoryMode, rec: RecommendResponse) => {
   const base = { startDate: rec.start_date ?? undefined, endDate: rec.end_date ?? undefined };
@@ -45,13 +48,15 @@ const requestOf = (mode: BacktestHistoryMode, rec: RecommendResponse) => {
     return { ...base, allocation: 'WEIGHT', totalAmount: amount, assets };
   }
   if (mode === 'SYMBOL_COMPARISON') return { ...base, symbols: rec.symbols, investmentAmount: amount };
-  const direction = mode === 'CONDITIONAL_PURCHASE' ? rec.direction ?? undefined : undefined;
+  const conditional = mode === 'CONDITIONAL_PURCHASE';
+  const direction = conditional ? rec.direction ?? undefined : undefined;
   return {
     ...base,
     symbol: rec.symbols[0],
     [AMOUNT_KEYS[mode] ?? 'investmentAmount']: amount,
     ...rec.options,
     direction,
+    totalInvestment: conditional ? budgetFor(amount) : undefined,
     executionTiming: SIGNAL_RULE_DEFAULTS.executionTiming,
   };
 };
@@ -64,6 +69,12 @@ const withoutBlanks = (value: Record<string, unknown>): Record<string, unknown> 
       .map(([k, v]) => [k, isRecord(v) ? withoutBlanks(v) : v]),
   );
 
+// 추천한 기간(시작일이 없으면 끝 날짜부터 1년 전, 둘 다 없으면 화면 기본값)
+const periodOf = (rec: RecommendResponse, period: unknown) => {
+  if (rec.start_date) return withoutBlanks(period as Record<string, unknown>);
+  return rec.end_date ? { end: rec.end_date, agoOn: true } : undefined;
+};
+
 // 추천을 화면 설정으로(거절이거나 모르는 모드면 null)
 export const settingsFromRecommendation = (rec: RecommendResponse): SettingsSnapshot | null => {
   if (!isMode(rec.mode)) return null;
@@ -74,7 +85,7 @@ export const settingsFromRecommendation = (rec: RecommendResponse): SettingsSnap
     ...snapshot,
     // 세부 설정(수수료 · 세금 · 환율)은 화면 기본값
     options: undefined,
-    period: rec.start_date || rec.end_date ? withoutBlanks(snapshot.period as Record<string, unknown>) : undefined,
+    period: periodOf(rec, snapshot.period),
     modes,
   };
 };

@@ -54,7 +54,7 @@ public record PortfolioResponse(
   PerformanceMetrics metricsKrw,
   @Schema(description = "달러 기준 수익 · 위험 지표 (넣은 돈을 뺀 시간가중 수익률, 산 것이 없으면 null)")
   PerformanceMetrics metricsUsd,
-  @Schema(description = "첫 매수일 ~ 평가일 합친 일별 평가 가치 (마지막 날은 총 자산, 산 것이 없으면 빈 목록)")
+  @Schema(description = "첫 매수일 ~ 평가일 합친 일별 평가 가치 (이동평균 교차 · 밴드 줄만 있으면 시작일부터 첫 매수에 넣은 돈을 현금으로 셈, 마지막 날은 총 자산, 산 것이 없으면 빈 목록)")
   List<DailyValue> dailyValues,
   @Schema(description = "종목 줄 (요청 순서)")
   List<Asset> assets,
@@ -67,7 +67,9 @@ public record PortfolioResponse(
   @Schema(description = "환율이 없어 기본 환율로 계산한 날 (산 날 · 배당 재투자일 · 평가일, 양도세를 켜면 판 날 · 낸 날)", example = "[]")
   List<LocalDate> defaultFxDates,
   @Schema(description = "배당 이력을 못 받아 배당 없이 계산한 종목 (요청 순서)", example = "[]")
-  List<String> dividendUnavailableSymbols
+  List<String> dividendUnavailableSymbols,
+  @Schema(description = "종료일에 일봉이 없어 그 전 종가로 계산한 종목과 그 날짜 (요청 순서)", example = "[]")
+  List<EarlierPrice> earlierPrices
 ) {
 
   // 종목 줄 하나의 원금 · 산 돈 · 지금 가치 · 판 돈 · 배당 · 이익 · 기여 · 비중

@@ -47,6 +47,26 @@ describe('AuthModalProvider', () => {
     expect(screen.queryByRole('heading', { name: '로그인' })).toBeNull()
   })
 
+  it('로그인한 뒤 · 가입 창을 닫은 뒤 다시 열면 이메일 · 비밀번호 칸이 비어 있다', async () => {
+    const user = userEvent.setup()
+    renderProvider()
+
+    await user.click(screen.getByRole('button', { name: '로그인 열기' }))
+    await user.type(screen.getByLabelText('이메일'), 'u@example.local')
+    await user.type(screen.getByLabelText('비밀번호'), 'abcd123!')
+    await user.click(screen.getByRole('button', { name: '로그인' }))
+    expect(screen.queryByRole('dialog')).toBeNull()
+    await user.click(screen.getByRole('button', { name: '로그인 열기' }))
+    expect(screen.getByLabelText('이메일')).toHaveValue('')
+    expect(screen.getByLabelText('비밀번호')).toHaveValue('')
+
+    await user.click(screen.getByRole('button', { name: '회원가입' }))
+    await user.type(screen.getByLabelText('비밀번호'), 'abcd123!')
+    await user.click(screen.getByRole('button', { name: '닫기' }))
+    await user.click(screen.getByRole('button', { name: '가입 열기' }))
+    expect(screen.getByLabelText('비밀번호')).toHaveValue('')
+  })
+
   it('가입하면 완료 창을 연다', async () => {
     const user = userEvent.setup()
     renderProvider()

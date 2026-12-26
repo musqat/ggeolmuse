@@ -147,7 +147,7 @@ abstract class SignalStrategy<R extends SignalStrategyRequest> implements Invest
     LocalDate start = request.getStartDate();
     LocalDate end = options.valuationDate();
     String signalSymbol = request.signalSymbolOrDefault();
-    log.info("{} 전략 실행 시작: {} - 신호 {} · 신호 기간 {}일, 원금 {}원",
+    log.debug("{} 전략 실행 시작: {} - 신호 {} · 신호 기간 {}일, 원금 {}원",
       label(), request.getSymbol(), signalSymbol, window(request), request.getInvestmentAmount());
 
     boolean separate = !signalSymbol.equals(request.getSymbol());
@@ -260,7 +260,7 @@ abstract class SignalStrategy<R extends SignalStrategyRequest> implements Invest
       }
     }
 
-    log.info("{} 전략 완료: 거래 {}건, 계산 실패 {}회", label(), ledger.transactions().size(), skippedRounds.size());
+    log.debug("{} 전략 완료: 거래 {}건, 계산 실패 {}회", label(), ledger.transactions().size(), skippedRounds.size());
     return new StrategyPurchases(new ArrayList<>(ledger.transactions()), skippedRounds, priceMap, fxRates, null, chart);
   }
 
@@ -275,8 +275,6 @@ abstract class SignalStrategy<R extends SignalStrategyRequest> implements Invest
     if (request.getPurchaseFxRate() != null) {
       return FxRates.EMPTY;
     }
-    FxRates fxRates = BacktestDataLookups.buildDailyFxRateMap(marketData, firstInPeriod, actualEndDate);
-    log.info("환율 데이터 조회 완료: {}개", fxRates.size());
-    return fxRates;
+    return BacktestDataLookups.buildDailyFxRateMap(marketData, firstInPeriod, actualEndDate);
   }
 }

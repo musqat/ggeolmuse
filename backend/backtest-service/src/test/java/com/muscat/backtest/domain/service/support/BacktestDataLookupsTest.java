@@ -72,20 +72,36 @@ class BacktestDataLookupsTest {
     void priceAtToday() {
       given(client.getCurrentPrice(SYMBOL)).willReturn(current("230", true));
 
-      assertThat(BacktestDataLookups.getPriceAt(client, SYMBOL, TODAY, TODAY).currentPrice()).isEqualByComparingTo("230");
+      assertThat(BacktestDataLookups.getPriceAt(client, SYMBOL, Map.of(TODAY, ohlc(TODAY, "210", true)),
+        TODAY, TODAY).currentPrice()).isEqualByComparingTo("230");
       verify(client, never()).getOHLCPrice(anyString(), anyString());
     }
 
     @Test
-    @DisplayName("평가일이 과거면 평가일 종가를 현재가 자리에 넣는다")
+    @DisplayName("평가일이 과거면 받아 둔 일봉의 평가일까지 마지막 종가를 현재가 자리에 넣는다")
     void priceAtPast() {
+      LocalDate last = PAST.minusDays(40);
+      Map<LocalDate, OHLCPriceDto> held = Map.of(last.minusDays(1), ohlc(last.minusDays(1), "140", true),
+        last, ohlc(last, "150", true), last.plusDays(1), ohlc(last.plusDays(1), "0", true),
+        PAST.plusDays(1), ohlc(PAST.plusDays(1), "170", true));
+
+      StockPriceDto price = BacktestDataLookups.getPriceAt(client, SYMBOL, held, PAST, TODAY);
+
+      assertThat(price.currentPrice()).isEqualByComparingTo("150");
+      assertThat(price.date()).isEqualTo(last);
+      assertThat(price.available()).isTrue();
+      verify(client, never()).getOHLCPrice(anyString(), anyString());
+    }
+
+    @Test
+    @DisplayName("받아 둔 일봉이 없으면 평가일 종가를 날짜별로 묻는다")
+    void priceAtPastWithoutCandles() {
       given(client.getOHLCPrice(SYMBOL, PAST.toString())).willReturn(ohlc(PAST, "150", true));
 
-      StockPriceDto price = BacktestDataLookups.getPriceAt(client, SYMBOL, PAST, TODAY);
+      StockPriceDto price = BacktestDataLookups.getPriceAt(client, SYMBOL, Map.of(), PAST, TODAY);
 
       assertThat(price.currentPrice()).isEqualByComparingTo("150");
       assertThat(price.date()).isEqualTo(PAST);
-      assertThat(price.available()).isTrue();
     }
   }
 

@@ -3,7 +3,7 @@ package com.muscat.backtest.domain.dto.response;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.math.BigDecimal;
 
-@Schema(description = "그냥 들고 있었다면(요청 시작 뒤 첫 거래일 종가에 사서 평가일까지, 달러 · 배당 · 수수료 제외)")
+@Schema(description = "그냥 들고 있었다면(요청 시작 뒤 첫 거래일 종가에 사서 평가일까지, 달러, 세후 배당 포함 · 수수료 제외)")
 public record Benchmark(
   @Schema(description = "보유 총 수익률(%)", example = "84.20")
   BigDecimal totalReturnPercent,

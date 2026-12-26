@@ -2,7 +2,7 @@ import React from 'react';
 import type { PieChartData } from '../charts/portfolio/PortfolioPieChart';
 import type { AccountBalance, HoldingResponse } from '../../services/api';
 import { ALLOCATION_ETC_COLOR } from '../../utils/portfolioAllocation';
-import { formatShares, formatUsd, formatKrw } from '../../utils/format';
+import { formatShares, formatUsd, formatKrw, NO_VALUE } from '../../utils/format';
 
 interface AllocationListProps {
   items: PieChartData[];
@@ -52,12 +52,12 @@ export const AllocationList: React.FC<AllocationListProps> = ({ items, holdings,
         <div className="space-y-4">
           {holdings.map((holding) => (
             <AllocationRow
-              key={holding.holdingId}
+              key={holding.id}
               color={colorOf(holding.symbol)}
               name={holding.symbol}
               detail={formatShares(holding.totalQuantity)}
               share={shareOf(holding.currentValue ?? 0)}
-              amount={formatUsd(holding.currentValue || holding.totalInvestedAmount)}
+              amount={holding.currentValue ? formatUsd(holding.currentValue) : NO_VALUE}
             />
           ))}
 

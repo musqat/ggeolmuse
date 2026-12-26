@@ -310,11 +310,13 @@ describe('설정 칸 검사', () => {
     })
   })
 
-  it('최대 횟수: 비면 제한 없음, 적으면 1 이상 정수', () => {
+  it('최대 횟수: 비면 제한 없음, 적으면 1 이상 1,000,000 이하 정수', () => {
     expect(maxIssue('')).toBeNull()
     expect(maxIssue('3')).toBeNull()
     expect(maxIssue('0')).toEqual(error('1 이상 정수'))
     expect(maxIssue('2.5')).toEqual(error('1 이상 정수'))
+    expect(maxIssue('1000000')).toBeNull()
+    expect(maxIssue('1000001')).toEqual(error('1,000,000 이하'))
   })
 
   it('이동평균 기간: 칸마다 2 ~ 250 정수, 짧은 기간이 긴 기간 이상이면 짧은 칸 오류', () => {
@@ -355,10 +357,13 @@ describe('설정 칸 검사', () => {
     expect(slippageIssue('1.01')).toEqual(error('1 이하'))
   })
 
-  it('직접 입력 환율: 비면 시장 환율, 적으면 0 보다 크게', () => {
+  it('직접 입력 환율: 비면 시장 환율, 적으면 1 ~ 100,000', () => {
     expect(fxRateIssue('')).toBeNull()
     expect(fxRateIssue('1350')).toBeNull()
-    expect(fxRateIssue('0')).toEqual(error('0 보다 크게'))
+    expect(fxRateIssue('1')).toBeNull()
+    expect(fxRateIssue('100000')).toBeNull()
+    expect(fxRateIssue('0.9')).toEqual(error('1 ~ 100,000 사이'))
+    expect(fxRateIssue('100001')).toEqual(error('1 ~ 100,000 사이'))
   })
 
   it('2014년 전부터면 기본 환율 안내, 매수 환율을 직접 적었으면 안내 없음', () => {

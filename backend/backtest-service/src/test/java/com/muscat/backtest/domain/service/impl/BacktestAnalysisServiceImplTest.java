@@ -116,6 +116,8 @@ class BacktestAnalysisServiceImplTest {
       maBandStrategy);
     // 요청마다 시세 포트만 바꾼 사본 대신 같은 목 객체(실행 단위 시세 캐시는 RunMarket 에서 확인)
     strategies.forEach(strategy -> lenient().when(strategy.withMarket(any())).thenReturn(strategy));
+    lenient().when(tradingSimulationService.withMarket(any())).thenReturn(tradingSimulationService);
+    lenient().when(portfolioEngine.withMarket(any())).thenReturn(portfolioEngine);
 
     backtestAnalysisService = new BacktestAnalysisServiceImpl(
       tradingSimulationService,
@@ -150,7 +152,7 @@ class BacktestAnalysisServiceImplTest {
         List.of(), List.of(new PortfolioEngine.Position("SPY", PortfolioStrategyType.LUMP_SUM, null, BigDecimal.valueOf(1000000),
         BigDecimal.ZERO, BigDecimal.TEN, BigDecimal.ZERO)), BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO,
         BigDecimal.ZERO, BigDecimal.valueOf(1300), new StrategyPerformance.Result(List.of(), null, null),
-        CapitalGainsTaxCalculator.Payments.NONE, List.of(), List.of()));
+        CapitalGainsTaxCalculator.Payments.NONE, List.of(), List.of(), List.of()));
 
       PortfolioResponse response = backtestAnalysisService.runPortfolio(request);
 
@@ -1547,7 +1549,7 @@ class BacktestAnalysisServiceImplTest {
         List.of(new PortfolioEngine.Position("SPY", PortfolioStrategyType.LUMP_SUM, null, new BigDecimal("10000000"),
           BigDecimal.ZERO, BigDecimal.TEN, BigDecimal.ZERO)), new BigDecimal("10000000"), BigDecimal.ZERO,
         BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, new BigDecimal("1000"),
-        new StrategyPerformance.Result(List.of(), null, null), CapitalGainsTaxCalculator.Payments.NONE, List.of(), List.of());
+        new StrategyPerformance.Result(List.of(), null, null), CapitalGainsTaxCalculator.Payments.NONE, List.of(), List.of(), List.of());
     }
 
     @Test
@@ -1583,6 +1585,8 @@ class BacktestAnalysisServiceImplTest {
       assertThat(response.capitalGainsTax().harvestComparison()).isEqualTo(expected);
       assertThat(sellAtEnd.capitalGainsTax().harvestComparison()).isEqualTo(expected);
       verify(portfolioEngine, times(5)).run(any());
+      // 요청 둘에 시세 하나씩, 비교 실행은 요청의 시세를 같이 씀
+      verify(portfolioEngine, times(2)).withMarket(any());
       verify(backtestHistoryRecorder).saveBacktestHistory(eq("user123"), eq(BacktestType.STRATEGY_SIMULATION), eq(request), any());
     }
   }
