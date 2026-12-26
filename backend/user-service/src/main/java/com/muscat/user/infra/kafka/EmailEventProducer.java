@@ -18,10 +18,6 @@ public class EmailEventProducer {
 
   private final KafkaTemplate<String, EmailSendEvent> kafkaTemplate;
 
-  public void publishEmailSend(String to, String subject, String content, String emailType) {
-    publishEmailSend(to, null, subject, content, emailType, null, null);
-  }
-
   // from 이 비면 기본 발신자
   public void publishEmailSend(String to, String from, String subject, String content,
                                String emailType, Map<String, String> templateVariables, String userId) {

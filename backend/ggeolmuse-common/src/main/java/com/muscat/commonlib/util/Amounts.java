@@ -122,15 +122,6 @@ public final class Amounts {
     }
   }
 
-  // 두 금액이 같은지 비교 (통화별 정밀도 고려)
-  public static boolean isEqual(BigDecimal amount1, BigDecimal amount2, String currency) {
-
-    BigDecimal rounded1 = "KRW".equals(currency) ? roundKrw(amount1) : roundUsd(amount1);
-    BigDecimal rounded2 = "KRW".equals(currency) ? roundKrw(amount2) : roundUsd(amount2);
-
-    return rounded1.compareTo(rounded2) == 0;
-  }
-
   // 금액을 통화에 맞게 포맷팅
   public static String formatAmount(BigDecimal amount, String currency) {
 
@@ -187,15 +178,5 @@ public final class Amounts {
     return exchangeRate != null
       && exchangeRate.compareTo(MIN_EXCHANGE_RATE) >= 0
       && exchangeRate.compareTo(MAX_EXCHANGE_RATE) <= 0;
-  }
-
-  // 환율 검증(0 이하거나 정상 범위 밖이면 예외)
-  public static void validateExchangeRate(@Nullable BigDecimal exchangeRate) {
-    if (exchangeRate == null || exchangeRate.compareTo(BigDecimal.ZERO) <= 0) {
-      throw new BusinessException(CommonResponse.INVALID_EXCHANGE_RATE);
-    }
-    if (!isExchangeRateInRange(exchangeRate)) {
-      throw new BusinessException(CommonResponse.EXCHANGE_RATE_OUT_OF_RANGE);
-    }
   }
 }

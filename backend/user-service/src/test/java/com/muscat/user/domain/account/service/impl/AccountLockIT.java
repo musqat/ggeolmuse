@@ -6,7 +6,6 @@ import static org.mockito.Mockito.doAnswer;
 
 import com.muscat.messaging.event.DividendPayoutEvent;
 import com.muscat.messaging.event.TradeCompletedEvent;
-import com.muscat.user.common.enums.type.TransactionType;
 import com.muscat.user.domain.account.dto.request.CreateAccountRequestDto;
 import com.muscat.user.domain.account.entity.Account;
 import com.muscat.user.domain.account.port.AccountEventPort;
@@ -110,8 +109,7 @@ class AccountLockIT {
     request.setAccountName("잠금 계좌");
     request.setCommissionRate(BigDecimal.ZERO);
     account = accountService.createAccount(userId, request);
-    accountLedgerService.updateUsdBalance(account.getId(), userId, new BigDecimal("100.00"), TransactionType.TRADE_SELL,
-      "시작 잔액");
+    accountLedgerService.processTradeEvent(trade(2L, TradeCompletedEvent.TradeType.SELL, "100.00"));
   }
 
   @AfterEach
@@ -187,9 +185,13 @@ class AccountLockIT {
   }
 
   private TradeCompletedEvent buy(String total) {
+    return trade(1L, TradeCompletedEvent.TradeType.BUY, total);
+  }
+
+  private TradeCompletedEvent trade(Long tradeId, TradeCompletedEvent.TradeType type, String total) {
     return TradeCompletedEvent.builder()
-      .userId(KEYCLOAK_ID).tradeId(1L).accountId(account.getId()).symbol("AAPL")
-      .tradeType(TradeCompletedEvent.TradeType.BUY).quantity(BigDecimal.ONE)
+      .userId(KEYCLOAK_ID).tradeId(tradeId).accountId(account.getId()).symbol("AAPL")
+      .tradeType(type).quantity(BigDecimal.ONE)
       .price(new BigDecimal(total)).totalAmount(new BigDecimal(total)).currency("USD").fee(BigDecimal.ZERO)
       .build();
   }

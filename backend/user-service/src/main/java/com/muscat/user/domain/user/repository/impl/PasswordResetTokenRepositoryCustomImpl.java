@@ -19,16 +19,6 @@ public class PasswordResetTokenRepositoryCustomImpl implements PasswordResetToke
   private static final QUser user = QUser.user;
 
   @Override
-  public Optional<PasswordResetToken> findByTokenWithUser(String token) {
-    PasswordResetToken result = queryFactory
-      .selectFrom(passwordResetToken)
-      .join(passwordResetToken.user, user).fetchJoin()
-      .where(passwordResetToken.token.eq(token))
-      .fetchOne();
-    return Optional.ofNullable(result);
-  }
-
-  @Override
   public Optional<PasswordResetToken> findByTokenWithUserForUpdate(String token) {
     PasswordResetToken result = queryFactory
       .selectFrom(passwordResetToken)

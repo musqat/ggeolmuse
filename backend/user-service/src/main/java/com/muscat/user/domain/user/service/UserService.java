@@ -28,6 +28,9 @@ public interface UserService {
   // 미인증 사용자를 탈퇴와 같은 길로 지움(그사이 인증했으면 false)
   boolean deleteUnverified(Long userId);
 
+  // Admin: 강제 닉네임 변경
+  User adminUpdateNickname(Long userId, String nickname);
+
   // Admin: 강제 비밀번호 변경
   void adminUpdatePassword(Long userId, String newPassword);
 

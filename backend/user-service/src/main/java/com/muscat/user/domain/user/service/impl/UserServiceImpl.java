@@ -261,15 +261,33 @@ public class UserServiceImpl implements UserService {
       });
 
     if (request.getNickname() != null) {
-      if (userRepository.existsByNickname(request.getNickname()) &&
-        !request.getNickname().equals(user.getNickname())) {
-        log.warn("프로필 수정 실패 - 닉네임 중복: {}", request.getNickname());
-        throw new UserException(UserResponse.NICKNAME_ALREADY_EXISTS);
-      }
-      user.changeNickname(request.getNickname());
+      changeNickname(user, request.getNickname());
     }
+    log.debug("프로필 수정 완료: keycloakId={}", keycloakId);
 
-    User updatedUser = userRepository.save(user);
+    return user;
+  }
+
+  @Override
+  @Transactional
+  public User adminUpdateNickname(Long userId, String nickname) {
+    User user = findUser(userId);
+
+    log.info("Admin이 사용자 닉네임 강제 변경: userId={}, oldNickname={}, newNickname={}",
+      userId, user.getNickname(), nickname);
+
+    changeNickname(user, nickname);
+    return user;
+  }
+
+  // 다른 사용자가 쓰는 닉네임이면 거절
+  private void changeNickname(User user, String nickname) {
+    if (!nickname.equals(user.getNickname()) && userRepository.existsByNickname(nickname)) {
+      log.warn("닉네임 변경 실패 - 닉네임 중복: {}", nickname);
+      throw new UserException(UserResponse.NICKNAME_ALREADY_EXISTS);
+    }
+    user.changeNickname(nickname);
+    userRepository.save(user);
     // 확인과 저장 사이에 같은 닉네임이 먼저 들어오면 유일 제약이 막음
     try {
       userRepository.flush();
@@ -279,9 +297,6 @@ public class UserServiceImpl implements UserService {
       }
       throw e;
     }
-    log.debug("프로필 수정 완료: keycloakId={}", keycloakId);
-
-    return updatedUser;
   }
 
   @Override

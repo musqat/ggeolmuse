@@ -11,6 +11,7 @@ import com.muscat.user.domain.user.entity.PasswordResetToken;
 import com.muscat.user.domain.user.entity.User;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.util.Optional;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -20,8 +21,9 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.util.ReflectionTestUtils;
+import org.springframework.transaction.support.TransactionTemplate;
 
-// 트랜잭션 없이 호출(fetch join 이 빠지면 지연 로딩한 연관을 읽을 때 오류)
+// 돌려받은 값은 트랜잭션 밖에서 읽음(fetch join 이 빠지면 지연 로딩한 연관을 읽을 때 오류)
 @SpringBootTest
 @ActiveProfiles("test")
 @DisplayName("사용자 · 토큰 QueryDSL 조회 (fetch join)")
@@ -38,6 +40,9 @@ class UserQueryRepositoryIntegrationTest {
 
   @Autowired
   private PasswordResetTokenRepository passwordResetTokenRepository;
+
+  @Autowired
+  private TransactionTemplate transactionTemplate;
 
   private User user;
 
@@ -110,9 +115,14 @@ class UserQueryRepositoryIntegrationTest {
     ReflectionTestUtils.setField(token, "expiryDate", LocalDateTime.now().plusMinutes(30));
     passwordResetTokenRepository.save(token);
 
-    assertThat(passwordResetTokenRepository.findByTokenWithUser("reset-token-1"))
+    assertThat(lockedResetToken("reset-token-1"))
       .hasValueSatisfying(found -> assertThat(found.getUser().getKeycloakId()).isEqualTo("kc-query"));
-    assertThat(passwordResetTokenRepository.findByTokenWithUser("unknown")).isEmpty();
+    assertThat(lockedResetToken("unknown")).isEmpty();
+  }
+
+  // 행 잠금 조회만 트랜잭션 안에서
+  private Optional<PasswordResetToken> lockedResetToken(String token) {
+    return transactionTemplate.execute(status -> passwordResetTokenRepository.findByTokenWithUserForUpdate(token));
   }
 
   @Test

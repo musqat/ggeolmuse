@@ -17,9 +17,6 @@ public interface AccountService {
   // 사용자의 모든 계좌 조회
   List<Account> getUserAccounts(Long userId);
 
-  // 사용자 ID로 계좌 목록 조회 (관리자용)
-  List<Account> findAccountsByUserId(Long userId);
-
   // 계좌 삭제
   void deleteAccount(Long accountId, Long userId);
 }

@@ -33,14 +33,6 @@ class AmountsTest {
     assertThat(Amounts.isExchangeRateInRange(null)).isFalse();
   }
 
-  @Test
-  @DisplayName("환율 검증은 0 이하와 정상 범위 밖을 예외로 막는다")
-  void validateExchangeRate() {
-    assertThatCode(() -> Amounts.validateExchangeRate(new BigDecimal("1331.5"))).doesNotThrowAnyException();
-    rejects(() -> Amounts.validateExchangeRate(BigDecimal.ZERO), CommonResponse.INVALID_EXCHANGE_RATE);
-    rejects(() -> Amounts.validateExchangeRate(new BigDecimal("13.315")), CommonResponse.EXCHANGE_RATE_OUT_OF_RANGE);
-  }
-
   @Nested
   @DisplayName("반올림")
   class Rounding {
@@ -128,17 +120,8 @@ class AmountsTest {
   }
 
   @Nested
-  @DisplayName("비교 · 표시 · 계산")
-  class CompareFormatCalculate {
-
-    @Test
-    @DisplayName("같은지는 통화 정밀도로 반올림해 본다")
-    void comparesByCurrencyScale() {
-      assertThat(Amounts.isEqual(new BigDecimal("1000.4"), new BigDecimal("1000"), "KRW")).isTrue();
-      assertThat(Amounts.isEqual(new BigDecimal("1.004"), new BigDecimal("1.00"), "USD")).isTrue();
-      assertThat(Amounts.isEqual(new BigDecimal("1.006"), new BigDecimal("1.00"), "USD")).isFalse();
-
-    }
+  @DisplayName("표시 · 계산")
+  class FormatCalculate {
 
     @Test
     @DisplayName("원화는 천 단위 쉼표와 원, 달러는 $ 와 센트, 그 밖 통화는 숫자 뒤에 통화를 붙인다")

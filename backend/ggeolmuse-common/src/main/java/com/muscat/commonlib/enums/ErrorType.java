@@ -16,7 +16,5 @@ public enum ErrorType {
 
   // 외부 서비스 관련
   EXTERNAL_SERVICE, // 외부 서비스 오류
-  NETWORK,          // 네트워크 오류
-  TIMEOUT,          // 시간 초과
   RATE_LIMIT        // 호출 제한 초과
 }

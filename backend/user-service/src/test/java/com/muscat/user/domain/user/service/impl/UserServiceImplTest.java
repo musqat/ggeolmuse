@@ -244,7 +244,7 @@ class UserServiceImplTest {
       given(userRepository.existsByEmailIgnoreCase(testEmail)).willReturn(false);
       given(keycloakService.createUser(testEmail, testPassword)).willReturn(keycloakId);
       given(passwordEncoder.encode(testPassword)).willReturn("encoded");
-      given(userRepository.save(any(User.class))).willThrow(nicknameViolation());
+      given(userRepository.save(any(User.class))).willThrow(uniqueViolation("uk_users_nickname"));
 
       assertThatThrownBy(() -> userService.registerUser(testEmail, testPassword, testNickname))
         .isInstanceOf(UserException.class)
@@ -632,7 +632,7 @@ class UserServiceImplTest {
       given(userRepository.findByKeycloakId(keycloakId)).willReturn(Optional.of(testUser));
       given(userRepository.existsByNickname("NewNick")).willReturn(false);
       given(userRepository.save(any(User.class))).willAnswer(invocation -> invocation.getArgument(0));
-      org.mockito.BDDMockito.willThrow(nicknameViolation()).given(userRepository).flush();
+      org.mockito.BDDMockito.willThrow(uniqueViolation("uk_users_nickname")).given(userRepository).flush();
 
       assertThatThrownBy(() -> userService.updateProfile(keycloakId, request))
         .isInstanceOf(UserException.class)
@@ -667,7 +667,6 @@ class UserServiceImplTest {
       request.setNickname(testNickname); // Same as current
 
       given(userRepository.findByKeycloakId(keycloakId)).willReturn(Optional.of(testUser));
-      given(userRepository.existsByNickname(testNickname)).willReturn(true);
       given(userRepository.save(testUser)).willReturn(testUser);
 
       // when
@@ -675,6 +674,7 @@ class UserServiceImplTest {
 
       // then
       assertThat(result.getNickname()).isEqualTo(testNickname);
+      verify(userRepository, never()).existsByNickname(anyString());
       verify(userRepository).save(testUser);
     }
 
@@ -686,7 +686,6 @@ class UserServiceImplTest {
       request.setNickname(null);
 
       given(userRepository.findByKeycloakId(keycloakId)).willReturn(Optional.of(testUser));
-      given(userRepository.save(testUser)).willReturn(testUser);
 
       // when
       User result = userService.updateProfile(keycloakId, request);
@@ -694,7 +693,7 @@ class UserServiceImplTest {
       // then
       assertThat(result.getNickname()).isEqualTo(testNickname);
       verify(userRepository, never()).existsByNickname(anyString());
-      verify(userRepository).save(testUser);
+      verify(userRepository, never()).save(any(User.class));
     }
   }
 
@@ -723,6 +722,72 @@ class UserServiceImplTest {
       order.verify(userRepository).save(testUser);
       order.verify(keycloakService).resetPassword(keycloakId, newPassword);
       order.verify(keycloakService).logoutUserSessions(keycloakId);
+    }
+
+    @Test
+    @DisplayName("관리자가 사용자 닉네임을 변경한다")
+    void adminUpdateNickname_Success() {
+      // given
+      Long userId = 1L;
+      String newNickname = "AdminChanged";
+
+      given(userRepository.findById(userId)).willReturn(Optional.of(testUser));
+      given(userRepository.save(testUser)).willReturn(testUser);
+
+      // when
+      User result = userService.adminUpdateNickname(userId, newNickname);
+
+      // then
+      assertThat(result.getNickname()).isEqualTo(newNickname);
+      verify(userRepository).save(testUser);
+    }
+
+    @Test
+    @DisplayName("관리자도 다른 사용자가 쓰는 닉네임으로는 바꾸지 못한다")
+    void adminUpdateNickname_TakenByOther_Rejected() {
+      given(userRepository.findById(1L)).willReturn(Optional.of(testUser));
+      given(userRepository.existsByNickname("Taken")).willReturn(true);
+
+      assertThatThrownBy(() -> userService.adminUpdateNickname(1L, "Taken"))
+        .isInstanceOf(UserException.class)
+        .hasMessage(UserResponse.NICKNAME_ALREADY_EXISTS.getMessage());
+      verify(userRepository, never()).save(any(User.class));
+    }
+
+    @Test
+    @DisplayName("관리자가 지금 닉네임 그대로 저장하면 중복으로 보지 않는다")
+    void adminUpdateNickname_SameNickname_Saves() {
+      given(userRepository.findById(1L)).willReturn(Optional.of(testUser));
+      given(userRepository.save(testUser)).willReturn(testUser);
+
+      userService.adminUpdateNickname(1L, testNickname);
+
+      verify(userRepository, never()).existsByNickname(anyString());
+      verify(userRepository).save(testUser);
+    }
+
+    @Test
+    @DisplayName("닉네임 확인을 지나 동시에 저장돼 유일 제약에 걸려도 닉네임 중복으로 답한다")
+    void adminUpdateNickname_NicknameRace_Duplicate() {
+      given(userRepository.findById(1L)).willReturn(Optional.of(testUser));
+      given(userRepository.existsByNickname("NewNick")).willReturn(false);
+      given(userRepository.save(testUser)).willReturn(testUser);
+      willThrow(uniqueViolation("uk_users_nickname")).given(userRepository).flush();
+
+      assertThatThrownBy(() -> userService.adminUpdateNickname(1L, "NewNick"))
+        .isInstanceOf(UserException.class)
+        .hasMessage(UserResponse.NICKNAME_ALREADY_EXISTS.getMessage());
+    }
+
+    @Test
+    @DisplayName("닉네임이 아닌 유일 제약 위반은 그 예외가 그대로 난다")
+    void adminUpdateNickname_OtherViolation_Propagates() {
+      given(userRepository.findById(1L)).willReturn(Optional.of(testUser));
+      given(userRepository.save(testUser)).willReturn(testUser);
+      DataIntegrityViolationException failure = uniqueViolation("uk_users_email");
+      willThrow(failure).given(userRepository).flush();
+
+      assertThatThrownBy(() -> userService.adminUpdateNickname(1L, "NewNick")).isSameAs(failure);
     }
 
     @Test
@@ -1048,9 +1113,9 @@ class UserServiceImplTest {
     }
   }
 
-  // 닉네임 유일 제약 위반
-  private static org.springframework.dao.DataIntegrityViolationException nicknameViolation() {
+  // 그 이름의 유일 제약 위반
+  private static org.springframework.dao.DataIntegrityViolationException uniqueViolation(String constraint) {
     return new org.springframework.dao.DataIntegrityViolationException("dup",
-      new org.hibernate.exception.ConstraintViolationException("dup", new java.sql.SQLException("dup", "23505"), "uk_users_nickname"));
+      new org.hibernate.exception.ConstraintViolationException("dup", new java.sql.SQLException("dup", "23505"), constraint));
   }
 }
