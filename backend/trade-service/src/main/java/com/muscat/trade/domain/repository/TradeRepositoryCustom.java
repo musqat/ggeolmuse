@@ -17,6 +17,9 @@ public interface TradeRepositoryCustom {
   // 그 상태의 체결이 있는 사용자 · 계좌 · 종목 자리
   List<TradePosition> findDistinctPositions(TradeStatus status);
 
+  // 그 사용자의 체결이 있는 계좌(모든 상태, 계좌 순)
+  List<Long> findAccountIds(String userId);
+
   // 그 시각 이후 한 상태의 종목별 체결 수(많은 순, 같으면 종목 순, 앞에서 limit 개)
   List<SymbolTradeCount> countBySymbolSince(TradeStatus status, LocalDateTime from, int limit);
 
@@ -31,6 +34,9 @@ public interface TradeRepositoryCustom {
 
   // 체결 이벤트 발행 시각 저장(바꾼 행 수)
   long markEventPublished(Long id, LocalDateTime publishedAt);
+
+  // 정산을 기다리는 매수 수량의 합(없으면 빈 값)
+  Optional<BigDecimal> sumPendingBuyQuantity(String userId, Long accountId, String symbol);
 
   // 매도일에 팔 수 있는 수량(뒤 날짜 누적 보유도 음수가 안 되는 만큼)
   BigDecimal calculateSellableQuantity(

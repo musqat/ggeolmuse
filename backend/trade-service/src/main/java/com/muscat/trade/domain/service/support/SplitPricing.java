@@ -45,10 +45,11 @@ public final class SplitPricing {
       .reduce(BigDecimal.ONE, BigDecimal::multiply);
   }
 
-  // 슬리피지 · 센트 반올림 여유를 둔 저가 ~ 고가 안
+  // 슬리피지 여유를 둔 저가 ~ 고가 안(센트로 저장된 체결가는 반올림 폭도 더함)
   private static boolean within(BigDecimal price, BigDecimal low, BigDecimal high) {
-    BigDecimal floor = low.multiply(BigDecimal.ONE.subtract(SLIPPAGE_MARGIN)).subtract(CENT_ROUNDING);
-    BigDecimal ceiling = high.multiply(BigDecimal.ONE.add(SLIPPAGE_MARGIN)).add(CENT_ROUNDING);
+    BigDecimal rounding = price.stripTrailingZeros().scale() <= 2 ? CENT_ROUNDING : BigDecimal.ZERO;
+    BigDecimal floor = low.multiply(BigDecimal.ONE.subtract(SLIPPAGE_MARGIN)).subtract(rounding);
+    BigDecimal ceiling = high.multiply(BigDecimal.ONE.add(SLIPPAGE_MARGIN)).add(rounding);
     return price.compareTo(floor) >= 0 && price.compareTo(ceiling) <= 0;
   }
 

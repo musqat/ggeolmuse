@@ -5,7 +5,7 @@ import { parseLocalDate } from '../../../utils/dateUtils';
 import TradeCancelledBadge from '../TradeCancelledBadge';
 import TradePendingBadge from '../TradePendingBadge';
 import { applyFilters, groupByDay, summarize, type HistoryFilter } from './tradeHistory';
-import { formatQuantity, formatSigned, formatUsd } from '../../../utils/format';
+import { formatQuantity, formatSigned, formatUsd, formatUsdPrice } from '../../../utils/format';
 import { splitLabel } from '../../../utils/split';
 
 interface AccountOption {
@@ -57,7 +57,7 @@ const detailParts = (item: TransactionHistoryItem): string[] =>
         `원천징수 ${formatUsd(item.taxAmount ?? 0)}`,
       ]
     : [
-        `${formatQuantity(item.quantity ?? 0)}주 × ${formatUsd(item.price ?? 0)}`,
+        `${formatQuantity(item.quantity ?? 0)}주 × ${formatUsdPrice(item.price ?? 0)}`,
         ...(item.fee ? [`수수료 ${formatUsd(item.fee)}`] : []),
       ];
 

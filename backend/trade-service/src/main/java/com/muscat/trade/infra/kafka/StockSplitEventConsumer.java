@@ -1,9 +1,9 @@
 package com.muscat.trade.infra.kafka;
 
 import com.muscat.messaging.event.StockSplitEvent;
+import com.muscat.trade.domain.dto.SplitApplyResult;
+import com.muscat.trade.domain.dto.SplitRatio;
 import com.muscat.trade.domain.service.StockSplitService;
-import com.muscat.trade.domain.service.StockSplitService.Outcome;
-import com.muscat.trade.domain.service.StockSplitService.Split;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -28,8 +28,8 @@ public class StockSplitEventConsumer {
   public void handle(@Payload StockSplitEvent event, Acknowledgment acknowledgment) {
     log.info("분할 이벤트 수신: symbol={}, splitDate={}, ratio={}", event.getSymbol(), event.getSplitDate(),
       event.getRatio());
-    Outcome outcome = stockSplitService.apply(event.getSymbol(),
-      List.of(new Split(event.getSplitDate(), event.getRatio())));
+    SplitApplyResult outcome = stockSplitService.apply(event.getSymbol(),
+      List.of(new SplitRatio(event.getSplitDate(), event.getRatio())));
     log.info("분할 이벤트 처리: symbol={}, splitDate={}, 맞춘 체결={}", event.getSymbol(), event.getSplitDate(),
       outcome.adjusted());
     acknowledgment.acknowledge();

@@ -57,8 +57,9 @@ public class AccountDeletedEventConsumer {
     }
   }
 
-  // 그 계좌의 거래 내역 · 보유 자산 · 배당 내역 · 수익 흐름 저장분
+  // 그 계좌의 거래 내역 · 보유 자산 · 배당 내역 · 수익 흐름 저장분(수익 흐름 저장과 같은 계좌 잠금)
   private void deleteAccountRows(Long accountId) {
+    accountProfitDailyRepository.lockAccount(accountId);
     tradeRepository.deleteByAccountId(accountId);
     holdingsRepository.deleteByAccountId(accountId);
     dividendPayoutRepository.deleteByAccountId(accountId);

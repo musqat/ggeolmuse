@@ -10,6 +10,7 @@ import static org.mockito.BDDMockito.verify;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verifyNoMoreInteractions;
 
 import com.muscat.commonlib.dto.StockPriceDto;
 import com.muscat.trade.common.enums.type.TradeStatus;
@@ -116,12 +117,36 @@ class HoldingsServiceImplTest {
     void getPortfolio_IncludesDividendsOnHeldShares() {
       given(holdingsRepository.findByUserIdAndAccountId(TEST_USER_ID, TEST_ACCOUNT_ID)).willReturn(List.of(testHolding));
       given(marketDataPort.getCurrentPrices(List.of(TEST_SYMBOL))).willReturn(Map.of());
-      given(dividendPayoutService.dividendsOnHeldShares(TEST_USER_ID))
-        .willReturn(Map.of(new TradePosition(TEST_USER_ID, TEST_ACCOUNT_ID, TEST_SYMBOL), new BigDecimal("2.12")));
+      TradePosition position = new TradePosition(TEST_USER_ID, TEST_ACCOUNT_ID, TEST_SYMBOL);
+      Trade buy = lot(1L, TEST_SYMBOL, TradeType.BUY, "10", LocalDate.of(2024, 1, 2), null);
+      given(tradeRepository.findByUserIdAndAccountIdAndStatusOrderByExecutedAtAscIdAsc(TEST_USER_ID, TEST_ACCOUNT_ID, TradeStatus.COMPLETED))
+        .willReturn(List.of(buy));
+      given(dividendPayoutService.dividendsOnHeldShares(TEST_USER_ID, Map.of(position, List.of(buy))))
+        .willReturn(Map.of(position, new BigDecimal("2.12")));
 
       List<HoldingResponseDto> result = holdingsService.getPortfolio(TEST_USER_ID, TEST_ACCOUNT_ID);
 
       assertThat(result.getFirst().totalDividends()).isEqualByComparingTo("2.12");
+    }
+
+    @Test
+    @DisplayName("계좌를 안 고르면 사용자의 완료 체결을 한 번만 읽어 배당과 분할 비율에 함께 쓴다")
+    void getPortfolio_AllAccounts_ReadsTradesOnce() {
+      TradePosition position = new TradePosition(TEST_USER_ID, TEST_ACCOUNT_ID, TEST_SYMBOL);
+      Trade buy = lot(1L, TEST_SYMBOL, TradeType.BUY, "10", LocalDate.of(2024, 1, 2), "4");
+      given(holdingsRepository.findByUserId(TEST_USER_ID)).willReturn(List.of(testHolding));
+      given(marketDataPort.getCurrentPrices(List.of(TEST_SYMBOL))).willReturn(Map.of());
+      given(tradeRepository.findByUserIdAndStatusOrderByExecutedAtAscIdAsc(TEST_USER_ID, TradeStatus.COMPLETED))
+        .willReturn(List.of(buy));
+      given(dividendPayoutService.dividendsOnHeldShares(TEST_USER_ID, Map.of(position, List.of(buy))))
+        .willReturn(Map.of(position, new BigDecimal("2.12")));
+
+      HoldingResponseDto line = holdingsService.getPortfolio(TEST_USER_ID, null).getFirst();
+
+      assertThat(line.totalDividends()).isEqualByComparingTo("2.12");
+      assertThat(line.splitRatio()).isEqualByComparingTo("4");
+      verify(tradeRepository, times(1)).findByUserIdAndStatusOrderByExecutedAtAscIdAsc(TEST_USER_ID, TradeStatus.COMPLETED);
+      verifyNoMoreInteractions(tradeRepository);
     }
 
     @Test
@@ -133,7 +158,7 @@ class HoldingsServiceImplTest {
       given(holdingsRepository.findByUserIdAndAccountId(TEST_USER_ID, TEST_ACCOUNT_ID))
         .willReturn(List.of(testHolding, msft));
       given(marketDataPort.getCurrentPrices(List.of(TEST_SYMBOL, "MSFT"))).willReturn(Map.of());
-      given(tradeRepository.findByUserIdAndStatusOrderByExecutedAtAscIdAsc(TEST_USER_ID, TradeStatus.COMPLETED))
+      given(tradeRepository.findByUserIdAndAccountIdAndStatusOrderByExecutedAtAscIdAsc(TEST_USER_ID, TEST_ACCOUNT_ID, TradeStatus.COMPLETED))
         .willReturn(List.of(
           lot(2L, TEST_SYMBOL, TradeType.BUY, "6", LocalDate.of(2024, 2, 1), "3"),
           lot(1L, TEST_SYMBOL, TradeType.BUY, "6", LocalDate.of(2024, 1, 2), "6"),
@@ -154,7 +179,7 @@ class HoldingsServiceImplTest {
       given(holdingsRepository.findByUserIdAndAccountId(TEST_USER_ID, TEST_ACCOUNT_ID))
         .willReturn(List.of(testHolding, msft));
       given(marketDataPort.getCurrentPrices(List.of(TEST_SYMBOL, "MSFT"))).willReturn(Map.of());
-      given(tradeRepository.findByUserIdAndStatusOrderByExecutedAtAscIdAsc(TEST_USER_ID, TradeStatus.COMPLETED))
+      given(tradeRepository.findByUserIdAndAccountIdAndStatusOrderByExecutedAtAscIdAsc(TEST_USER_ID, TEST_ACCOUNT_ID, TradeStatus.COMPLETED))
         .willReturn(List.of(
           lot(1L, TEST_SYMBOL, TradeType.BUY, "40", LocalDate.of(2024, 1, 2), "40"),
           lot(2L, TEST_SYMBOL, TradeType.BUY, "10", LocalDate.of(2024, 3, 1), "10"),
@@ -176,7 +201,7 @@ class HoldingsServiceImplTest {
     }
 
     @Test
-    @DisplayName("미실현 손익 · 수익률은 센트로 반올림한 평균 단가가 아니라 총 투자금액 기준")
+    @DisplayName("미실현 손익 · 수익률은 평균 단가가 아니라 총 투자금액 기준")
     void getPortfolio_PnLFromInvestedAmount() {
       Holdings split = Holdings.builder().userId(TEST_USER_ID).accountId(TEST_ACCOUNT_ID).symbol(TEST_SYMBOL)
         .totalQuantity(new BigDecimal("300")).avgPurchasePrice(new BigDecimal("33.33"))
@@ -386,7 +411,7 @@ class HoldingsServiceImplTest {
     }
 
     @Test
-    @DisplayName("종목별 평가손익 · 수익률도 센트로 반올림한 평균 단가가 아니라 총 투자금액 기준")
+    @DisplayName("종목별 평가손익 · 수익률도 평균 단가가 아니라 총 투자금액 기준")
     void getPortfolioSummary_SymbolPnLFromInvestedAmount() {
       Holdings split = Holdings.builder().userId(TEST_USER_ID).accountId(TEST_ACCOUNT_ID).symbol(TEST_SYMBOL)
         .totalQuantity(new BigDecimal("300")).avgPurchasePrice(new BigDecimal("33.33"))

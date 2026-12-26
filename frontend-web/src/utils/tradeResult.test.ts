@@ -31,6 +31,13 @@ describe('formatTradeResult', () => {
     )
   })
 
+  it('1달러 아래 체결가는 소수 여섯째 자리까지 보여준다', () => {
+    const message = formatTradeResult({ ...buy, price: 0.034935, totalAmount: 0.35, fee: 0 })
+
+    expect(message).toContain('체결가: $0.034935')
+    expect(message).toContain('총액: $0.35')
+  })
+
   it('정산 전 매수는 주문 접수 문구를 보여준다', () => {
     const message = formatTradeResult({ ...buy, status: 'PENDING' })
 

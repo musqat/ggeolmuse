@@ -130,6 +130,49 @@ tests:
               runbook_url: "https://github.com/musqat/ggeolmuse/blob/master/infra/k8s/monitoring/RUNBOOK.md#tradecancelneedsreview"
               dashboard_url: "https://grafana.ggeolmuse.com/d/ggeolmuse-business"
 
+  # 분할을 반영하지 못한 체결 · 지난 분할 백필 실패(0 으로 등록한 카운터의 첫 증가)
+  - interval: 1m
+    input_series:
+      - series: 'trade_split_unresolved_total{job="trade-service", instance="10.42.0.16:8082", reason="ambiguous"}'
+        values: '0x5 2x40'
+      - series: 'trade_split_unresolved_total{job="trade-service", instance="10.42.0.16:8082", reason="no_price"}'
+        values: '0x45'
+      - series: 'trade_split_backfill_failures_total{job="trade-service", instance="10.42.0.16:8082", kind="symbol"}'
+        values: '0x5 1x40'
+      - series: 'trade_split_backfill_failures_total{job="trade-service", instance="10.42.0.16:8082", kind="reconcile"}'
+        values: '0x45'
+    alert_rule_test:
+      - eval_time: 4m
+        alertname: TradeSplitNeedsReview
+        exp_alerts: []
+      - eval_time: 10m
+        alertname: TradeSplitNeedsReview
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              category: messaging
+              reason: ambiguous
+            exp_annotations:
+              summary: "분할을 반영하지 못한 체결: ambiguous"
+              description: "trade-service 최근 10분 2건 · 로그에서 tradeId · 체결가 확인"
+              runbook_url: "https://github.com/musqat/ggeolmuse/blob/master/infra/k8s/monitoring/RUNBOOK.md#tradesplitneedsreview"
+              dashboard_url: "https://grafana.ggeolmuse.com/d/ggeolmuse-business"
+      - eval_time: 10m
+        alertname: TradeSplitBackfillFailed
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              category: messaging
+              kind: symbol
+            exp_annotations:
+              summary: "지난 분할 백필 실패: symbol"
+              description: "trade-service 최근 10분 1건 · 로그의 종목과 이유 확인"
+              runbook_url: "https://github.com/musqat/ggeolmuse/blob/master/infra/k8s/monitoring/RUNBOOK.md#tradesplitbackfillfailed"
+              dashboard_url: "https://grafana.ggeolmuse.com/d/ggeolmuse-business"
+      - eval_time: 30m
+        alertname: TradeSplitBackfillFailed
+        exp_alerts: []
+
   # 잔액과 원장 합이 다른 계좌
   - interval: 1m
     input_series:

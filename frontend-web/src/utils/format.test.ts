@@ -5,6 +5,7 @@ import {
   formatReadableWon,
   formatMarketCap,
   formatUsd,
+  formatUsdPrice,
   formatKrw,
   formatQuantity,
   formatShares,
@@ -126,6 +127,26 @@ describe('formatUsd', () => {
   it('값이 없으면 -', () => {
     expect(formatUsd(undefined)).toBe('-')
     expect(formatUsd(null)).toBe('-')
+  })
+})
+
+describe('formatUsdPrice', () => {
+  it('1달러 아래 가격은 소수 여섯째 자리까지, 끝의 0 없이', () => {
+    expect(formatUsdPrice(0.034935)).toBe('$0.034935')
+    expect(formatUsdPrice(0.0349)).toBe('$0.0349')
+    expect(formatUsdPrice(0.5)).toBe('$0.50')
+    expect(formatUsdPrice(0.999999)).toBe('$0.999999')
+  })
+
+  it('1달러부터는 소수 둘째 자리', () => {
+    expect(formatUsdPrice(1)).toBe('$1.00')
+    expect(formatUsdPrice(115.96585)).toBe('$115.97')
+  })
+
+  it('0 은 $0.00, 값이 없으면 - 다', () => {
+    expect(formatUsdPrice(0)).toBe('$0.00')
+    expect(formatUsdPrice(undefined)).toBe('-')
+    expect(formatUsdPrice(null)).toBe('-')
   })
 })
 

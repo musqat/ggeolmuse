@@ -44,11 +44,18 @@ class SplitPricingTest {
   }
 
   @Test
-  @DisplayName("슬리피지 1% 와 센트 반올림 폭까지는 저가 ~ 고가를 벗어나도 범위 안")
+  @DisplayName("슬리피지 1% 와 센트로 저장된 체결가의 반올림 폭까지는 저가 ~ 고가를 벗어나도 범위 안")
   void slippageMargin() {
-    assertThat(SplitPricing.pendingCount(d("101.004"), d("99"), d("100"), List.of(d("4")))).hasValue(0);
-    assertThat(SplitPricing.pendingCount(d("392.036"), d("99"), d("100"), List.of(d("4")))).hasValue(1);
-    assertThat(SplitPricing.pendingCount(d("101.006"), d("99"), d("100"), List.of(d("4")))).isEmpty();
+    assertThat(SplitPricing.pendingCount(d("101"), d("99"), d("100"), List.of(d("4")))).hasValue(0);
+    assertThat(SplitPricing.pendingCount(d("101.010000"), d("99"), d("100.005"), List.of(d("4")))).hasValue(0);
+    assertThat(SplitPricing.pendingCount(d("101.02"), d("99"), d("100.005"), List.of(d("4")))).isEmpty();
+  }
+
+  @Test
+  @DisplayName("센트보다 잘게 저장된 체결가에는 반올림 폭을 두지 않아 1센트 안팎 종목도 분할 수가 하나로 정해진다")
+  void pennyStock_NoCentRounding() {
+    assertThat(SplitPricing.pendingCount(d("0.0101"), d("0.01"), d("0.0102"), List.of(d("0.5")))).hasValue(0);
+    assertThat(SplitPricing.pendingCount(d("0.005050"), d("0.01"), d("0.0102"), List.of(d("0.5")))).hasValue(1);
   }
 
   @Test

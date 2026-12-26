@@ -2,6 +2,7 @@ package com.muscat.trade.infra.kafka;
 
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.BDDMockito.given;
 import static org.mockito.BDDMockito.willThrow;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.lenient;
@@ -14,6 +15,7 @@ import com.muscat.trade.domain.repository.AccountProfitDailyRepository;
 import com.muscat.trade.domain.repository.DividendPayoutRepository;
 import com.muscat.trade.domain.repository.HoldingsRepository;
 import com.muscat.trade.domain.repository.TradeRepository;
+import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -74,6 +76,20 @@ class UserDeletedEventConsumerTest {
     verify(dividendPayoutRepository).deleteByUserId("kc-1");
     verify(accountProfitDailyRepository).deleteByUserId("kc-1");
     verify(acknowledgment).acknowledge();
+  }
+
+  @Test
+  @DisplayName("그 사용자의 계좌마다 잠근 뒤에 지운다")
+  void locksAccountsBeforeDeleting() {
+    given(tradeRepository.findAccountIds("kc-1")).willReturn(List.of(3L, 7L));
+
+    consumer.handleUserDeleted(deleted("kc-1"), acknowledgment);
+
+    InOrder order = inOrder(accountProfitDailyRepository, tradeRepository);
+    order.verify(accountProfitDailyRepository).lockAccount(3L);
+    order.verify(accountProfitDailyRepository).lockAccount(7L);
+    order.verify(tradeRepository).deleteByUserId("kc-1");
+    order.verify(accountProfitDailyRepository).deleteByUserId("kc-1");
   }
 
   @ParameterizedTest

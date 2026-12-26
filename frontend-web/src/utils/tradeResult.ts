@@ -1,5 +1,5 @@
 import type { TradeResult } from '../services/api';
-import { formatShares, formatUsd } from './format';
+import { formatShares, formatUsd, formatUsdPrice } from './format';
 
 // 체결 응답으로 만든 주문 완료 알림 문구
 export function formatTradeResult(trade: TradeResult): string {
@@ -13,7 +13,7 @@ export function formatTradeResult(trade: TradeResult): string {
     '',
     `종목: ${trade.symbol}`,
     `수량: ${formatShares(trade.quantity)}`,
-    `체결가: ${formatUsd(trade.price)}`,
+    `체결가: ${formatUsdPrice(trade.price)}`,
     `수수료: ${formatUsd(trade.fee)}`,
     `${isBuy ? '총액' : '받는 금액'}: ${formatUsd(trade.totalAmount)}`,
     `거래일: ${trade.tradeDate}`,

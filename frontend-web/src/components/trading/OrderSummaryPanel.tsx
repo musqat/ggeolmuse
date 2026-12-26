@@ -1,6 +1,6 @@
 import React from 'react';
 import type { PriceType } from '@/utils/priceUtils';
-import { formatUsd } from '@/utils/format';
+import { formatUsd, formatUsdPrice } from '@/utils/format';
 
 const PRICE_LABELS: Record<PriceType, string> = {
   open: '기준가 (시가)',
@@ -48,7 +48,7 @@ const OrderSummaryPanel: React.FC<OrderSummaryPanelProps> = ({
       </div>
       <div className="flex justify-between text-sm">
         <span className="text-tx-2">{PRICE_LABELS[priceType]}</span>
-        <span className="font-medium">{formatUsd(currentPrice)}</span>
+        <span className="font-medium">{formatUsdPrice(currentPrice)}</span>
       </div>
       <div className="border-t pt-2 mt-2">
         <div className="flex justify-between font-semibold">

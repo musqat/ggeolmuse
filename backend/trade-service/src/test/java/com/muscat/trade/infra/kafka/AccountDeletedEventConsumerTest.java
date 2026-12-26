@@ -75,6 +75,17 @@ class AccountDeletedEventConsumerTest {
   }
 
   @Test
+  @DisplayName("수익 흐름 저장과 같은 계좌 잠금을 먼저 잡고 지운다")
+  void handle_LocksAccountBeforeDelete() {
+    consumer.handleAccountDeleted(event(), 0, 0L, acknowledgment);
+
+    InOrder order = inOrder(accountProfitDailyRepository, tradeRepository);
+    order.verify(accountProfitDailyRepository).lockAccount(ACCOUNT_ID);
+    order.verify(tradeRepository).deleteByAccountId(ACCOUNT_ID);
+    order.verify(accountProfitDailyRepository).deleteByAccountId(ACCOUNT_ID);
+  }
+
+  @Test
   @DisplayName("지우다 실패하면 커밋하지 않고 예외가 나서 Kafka 가 재시도한다")
   void handle_Failure_DoesNotAcknowledge() {
     willThrow(new IllegalStateException("db down")).given(dividendPayoutRepository).deleteByAccountId(ACCOUNT_ID);

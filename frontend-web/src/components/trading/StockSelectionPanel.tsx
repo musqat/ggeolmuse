@@ -1,7 +1,7 @@
 import React from 'react';
 import { ExternalLink } from 'lucide-react';
 import StockSearchInput from '@/components/common/StockSearchInput';
-import { formatUsd } from '@/utils/format';
+import { formatUsdPrice } from '@/utils/format';
 
 interface OHLCData {
   open: number;
@@ -51,19 +51,19 @@ const StockSelectionPanel: React.FC<StockSelectionPanelProps> = ({
         <div className="mt-4 grid grid-cols-2 md:grid-cols-4 gap-3 p-4 bg-surface/50 rounded-lg">
           <div className="text-center">
             <p className="text-xs text-tx-2">시가</p>
-            <p className="font-semibold text-tx-1">{formatUsd(latestOHLC.open)}</p>
+            <p className="font-semibold text-tx-1">{formatUsdPrice(latestOHLC.open)}</p>
           </div>
           <div className="text-center">
             <p className="text-xs text-tx-2">고가</p>
-            <p className="font-semibold text-gain">{formatUsd(latestOHLC.high)}</p>
+            <p className="font-semibold text-gain">{formatUsdPrice(latestOHLC.high)}</p>
           </div>
           <div className="text-center">
             <p className="text-xs text-tx-2">저가</p>
-            <p className="font-semibold text-loss">{formatUsd(latestOHLC.low)}</p>
+            <p className="font-semibold text-loss">{formatUsdPrice(latestOHLC.low)}</p>
           </div>
           <div className="text-center">
             <p className="text-xs text-tx-2">종가</p>
-            <p className="font-semibold text-tx-1">{formatUsd(latestOHLC.close)}</p>
+            <p className="font-semibold text-tx-1">{formatUsdPrice(latestOHLC.close)}</p>
           </div>
         </div>
       )}

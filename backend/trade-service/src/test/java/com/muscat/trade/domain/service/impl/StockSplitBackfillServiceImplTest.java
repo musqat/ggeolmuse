@@ -12,14 +12,14 @@ import static org.mockito.Mockito.verifyNoInteractions;
 
 import com.muscat.trade.common.enums.response.TradeResponse;
 import com.muscat.trade.common.exception.TradeException;
+import com.muscat.trade.domain.dto.SplitApplyResult;
+import com.muscat.trade.domain.dto.SplitBackfillResult;
+import com.muscat.trade.domain.dto.SplitBackfillStatus;
+import com.muscat.trade.domain.dto.SplitRatio;
 import com.muscat.trade.domain.dto.market.SplitDto;
 import com.muscat.trade.domain.port.MarketDataPort;
 import com.muscat.trade.domain.repository.TradeRepository;
-import com.muscat.trade.domain.service.StockSplitBackfillService.Result;
-import com.muscat.trade.domain.service.StockSplitBackfillService.Status;
 import com.muscat.trade.domain.service.StockSplitService;
-import com.muscat.trade.domain.service.StockSplitService.Outcome;
-import com.muscat.trade.domain.service.StockSplitService.Split;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.lang.reflect.Method;
 import java.math.BigDecimal;
@@ -86,6 +86,15 @@ class StockSplitBackfillServiceImplTest {
   }
 
   @Test
+  @DisplayName("맞춘 체결 수와 실패 수를 시작 때 0 으로 등록")
+  void registersCountersAtZero() {
+    assertThat(registry.get("trade.split.backfill.trades").counter().count()).isZero();
+    for (String kind : List.of("symbol", "reconcile")) {
+      assertThat(registry.get("trade.split.backfill.failures").tag("kind", kind).counter().count()).isZero();
+    }
+  }
+
+  @Test
   @DisplayName("종목마다 첫 거래일 다음 날부터 난 분할을 받아 반영하고 맞춘 체결 수를 더함")
   void appliesSplitsAfterFirstTrade() {
     given(tradeRepository.findFirstTradeDateBySymbol()).willReturn(firstTradeDates(
@@ -95,12 +104,12 @@ class StockSplitBackfillServiceImplTest {
     given(marketDataPort.getSplits("AAPL", "2025-01-03")).willReturn(List.of());
     given(marketDataPort.getSplits("TSLA", "2022-08-02")).willReturn(List.of(
       new SplitDto("2022-08-25", new BigDecimal("3"))));
-    given(stockSplitService.apply("NVDA", List.of(new Split(LocalDate.of(2024, 6, 10), new BigDecimal("10.00000000")))))
-      .willReturn(new Outcome(4, 0));
-    given(stockSplitService.apply("TSLA", List.of(new Split(LocalDate.of(2022, 8, 25), new BigDecimal("3")))))
-      .willReturn(new Outcome(0, 0));
+    given(stockSplitService.apply("NVDA", List.of(new SplitRatio(LocalDate.of(2024, 6, 10), new BigDecimal("10.00000000")))))
+      .willReturn(new SplitApplyResult(4, 0));
+    given(stockSplitService.apply("TSLA", List.of(new SplitRatio(LocalDate.of(2022, 8, 25), new BigDecimal("3")))))
+      .willReturn(new SplitApplyResult(0, 0));
 
-    assertThat(service.applyAll()).isEqualTo(new Result(4, 0, 0, NOW));
+    assertThat(service.applyAll()).isEqualTo(new SplitBackfillResult(4, 0, 0, NOW));
 
     verify(stockSplitService, never()).apply(eq("AAPL"), anyList());
   }
@@ -114,9 +123,9 @@ class StockSplitBackfillServiceImplTest {
       .willThrow(new TradeException(TradeResponse.MARKET_DATA_SERVICE_ERROR));
     given(marketDataPort.getSplits("TSLA", "2022-08-02")).willReturn(List.of(
       new SplitDto("2022-08-25", new BigDecimal("3"))));
-    given(stockSplitService.apply(eq("TSLA"), any())).willReturn(new Outcome(2, 0));
+    given(stockSplitService.apply(eq("TSLA"), any())).willReturn(new SplitApplyResult(2, 0));
 
-    assertThat(service.applyAll()).isEqualTo(new Result(2, 1, 0, NOW));
+    assertThat(service.applyAll()).isEqualTo(new SplitBackfillResult(2, 1, 0, NOW));
     assertThat(registry.get("trade.split.backfill.trades").counter().count()).isEqualTo(2);
     assertThat(registry.get("trade.split.backfill.failures").tag("kind", "symbol").counter().count()).isEqualTo(1);
   }
@@ -130,10 +139,10 @@ class StockSplitBackfillServiceImplTest {
       new SplitDto("2024-06-10", BigDecimal.TEN)));
     given(marketDataPort.getSplits("TSLA", "2022-08-02")).willReturn(List.of(
       new SplitDto("2022-08-25", new BigDecimal("3"))));
-    given(stockSplitService.apply(eq("NVDA"), any())).willReturn(new Outcome(3, 2));
-    given(stockSplitService.apply(eq("TSLA"), any())).willReturn(new Outcome(1, 1));
+    given(stockSplitService.apply(eq("NVDA"), any())).willReturn(new SplitApplyResult(3, 2));
+    given(stockSplitService.apply(eq("TSLA"), any())).willReturn(new SplitApplyResult(1, 1));
 
-    assertThat(service.applyAll()).isEqualTo(new Result(4, 0, 3, NOW));
+    assertThat(service.applyAll()).isEqualTo(new SplitBackfillResult(4, 0, 3, NOW));
     assertThat(registry.get("trade.split.backfill.failures").tag("kind", "reconcile").counter().count()).isEqualTo(3);
   }
 
@@ -142,12 +151,12 @@ class StockSplitBackfillServiceImplTest {
   void start_RunsInBackground() {
     given(tradeRepository.findFirstTradeDateBySymbol()).willReturn(Map.of());
 
-    assertThat(service.start()).isEqualTo(new Status(true, null));
+    assertThat(service.start()).isEqualTo(new SplitBackfillStatus(true, null));
     verifyNoInteractions(tradeRepository);
 
     queued.getFirst().run();
 
-    assertThat(service.status()).isEqualTo(new Status(false, new Result(0, 0, 0, NOW)));
+    assertThat(service.status()).isEqualTo(new SplitBackfillStatus(false, new SplitBackfillResult(0, 0, 0, NOW)));
     verify(simpleLock).unlock();
   }
 
@@ -156,14 +165,14 @@ class StockSplitBackfillServiceImplTest {
   void start_LockHeld_NotStarted() {
     given(lockProvider.lock(any())).willReturn(Optional.empty());
 
-    assertThat(service.start()).isEqualTo(new Status(false, null));
+    assertThat(service.start()).isEqualTo(new SplitBackfillStatus(false, null));
     assertThat(queued).isEmpty();
   }
 
   @Test
   @DisplayName("진행 중에 다시 시작하면 실행기에 또 넘기지 않음")
   void start_WhileRunning_NotQueuedAgain() {
-    List<Status> during = new ArrayList<>();
+    List<SplitBackfillStatus> during = new ArrayList<>();
     given(tradeRepository.findFirstTradeDateBySymbol()).willAnswer(invocation -> {
       during.add(service.start());
       during.add(service.status());
@@ -174,7 +183,7 @@ class StockSplitBackfillServiceImplTest {
     queued.getFirst().run();
 
     assertThat(queued).hasSize(1);
-    assertThat(during).extracting(Status::running).containsExactly(true, true);
+    assertThat(during).extracting(SplitBackfillStatus::running).containsExactly(true, true);
   }
 
   @Test

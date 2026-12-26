@@ -539,7 +539,7 @@
     },
     {
       "type": "timeseries",
-      "title": "못 보낸 거래 이벤트 · 대기 매수 · 취소 검토",
+      "title": "못 보낸 거래 이벤트 · 대기 매수 · 취소 · 분할 검토",
       "gridPos": {
         "h": 8,
         "w": 8,
@@ -593,6 +593,24 @@
           },
           "expr": "sum by (reason) (increase(trade_cancel_review_total[10m]))",
           "legendFormat": "취소 검토 {{reason}}"
+        },
+        {
+          "refId": "D",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "sum by (reason) (increase(trade_split_unresolved_total[10m]))",
+          "legendFormat": "분할 검토 {{reason}}"
+        },
+        {
+          "refId": "E",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "sum by (kind) (increase(trade_split_backfill_failures_total[10m]))",
+          "legendFormat": "분할 백필 실패 {{kind}}"
         }
       ],
       "id": 16

@@ -27,6 +27,7 @@ import java.util.Optional;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -55,10 +56,11 @@ public class HoldingsServiceImpl implements HoldingsService {
 
     Map<String, BigDecimal> currentPrices = currentPricesOf(holdings);
 
+    Map<TradePosition, List<Trade>> trades = holdings.isEmpty() ? Map.of() : completedTradesOf(userId, accountId);
     Map<TradePosition, BigDecimal> dividends = holdings.isEmpty()
       ? Map.of()
-      : dividendPayoutService.dividendsOnHeldShares(userId);
-    Map<TradePosition, BigDecimal> splitRatios = holdings.isEmpty() ? Map.of() : splitRatiosOf(userId);
+      : dividendPayoutService.dividendsOnHeldShares(userId, trades);
+    Map<TradePosition, BigDecimal> splitRatios = splitRatiosOf(trades);
 
     // 현재가 정보와 함께 DTO 생성
     return holdings.stream()
@@ -74,11 +76,17 @@ public class HoldingsServiceImpl implements HoldingsService {
       .toList();
   }
 
-  // 자리마다 지금 남은 매수 묶음 가운데 분할로 맞춘 가장 이른 체결의 누적 비율(없으면 자리 없음)
-  private Map<TradePosition, BigDecimal> splitRatiosOf(String userId) {
-    Map<TradePosition, List<Trade>> tradesByPosition = tradeRepository
-      .findByUserIdAndStatusOrderByExecutedAtAscIdAsc(userId, TradeStatus.COMPLETED).stream()
+  // 완료 체결을 자리(계좌 · 종목)마다, accountId 가 null 이면 모든 계좌
+  private Map<TradePosition, List<Trade>> completedTradesOf(String userId, @Nullable Long accountId) {
+    List<Trade> trades = accountId != null
+      ? tradeRepository.findByUserIdAndAccountIdAndStatusOrderByExecutedAtAscIdAsc(userId, accountId, TradeStatus.COMPLETED)
+      : tradeRepository.findByUserIdAndStatusOrderByExecutedAtAscIdAsc(userId, TradeStatus.COMPLETED);
+    return trades.stream()
       .collect(Collectors.groupingBy(t -> new TradePosition(userId, t.getAccountId(), t.getSymbol())));
+  }
+
+  // 자리마다 지금 남은 매수 묶음 가운데 분할로 맞춘 가장 이른 체결의 누적 비율(없으면 자리 없음)
+  private Map<TradePosition, BigDecimal> splitRatiosOf(Map<TradePosition, List<Trade>> tradesByPosition) {
     Map<TradePosition, BigDecimal> ratios = new HashMap<>();
     tradesByPosition.forEach((position, trades) ->
       DividendEntitlement.remainingByBuyBefore(trades, LocalDate.MAX).stream()

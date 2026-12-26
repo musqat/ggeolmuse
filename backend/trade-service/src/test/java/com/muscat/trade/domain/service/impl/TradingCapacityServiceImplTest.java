@@ -124,10 +124,10 @@ class TradingCapacityServiceImplTest {
       TEST_USER_ID, capacityRequest(null, null));
 
     // then
-    // 체결가 8.97 × 1.001 = 8.98, 10주는 89.80 + 수수료 0.22 = 90.02 로 잔액 초과
+    // 체결가 8.97 × 1.001 = 8.97897, 10주는 89.79 + 수수료 0.22 = 90.01 로 잔액 초과
     assertThat(result.currentPrice()).isEqualByComparingTo("8.97");
     assertThat(result.maxShares()).isEqualByComparingTo("9");
-    assertThat(result.totalValue()).isEqualByComparingTo("81.02");
+    assertThat(result.totalValue()).isEqualByComparingTo("81.01");
   }
 
   @Test
@@ -161,7 +161,7 @@ class TradingCapacityServiceImplTest {
       TEST_USER_ID, capacityRequest(PriceType.MANUAL, manualPrice));
 
     // then
-    // 슬리피지가 더해졌으면 9.01 이라 9주
+    // 슬리피지가 더해졌으면 9.009 라 9주
     assertThat(result.maxShares()).isEqualByComparingTo("10");
   }
 
@@ -423,5 +423,21 @@ class TradingCapacityServiceImplTest {
 
     assertThat(result.tradeDate()).isEqualTo(LocalDate.of(2024, 1, 12));
     assertThat(result.currentPrice()).isEqualByComparingTo(TEST_PRICE);
+  }
+
+  @Test
+  @DisplayName("매수 가능 수량은 보유와 정산을 기다리는 매수를 더해도 보유량 칸을 넘지 않는다")
+  void calculateBuyingCapacity_SubtractsHeldQuantity() {
+    TradingCapacityRequestDto request = TradingCapacityRequestDto.builder()
+      .accountId(String.valueOf(TEST_ACCOUNT_ID)).symbol(TEST_SYMBOL).tradeDate(TEST_TRADE_DATE).build();
+    given(tradeAccountSupport.getAccountBalance(TEST_ACCOUNT_ID, TEST_USER_ID)).willReturn(testAccountBalance);
+    given(marketDataService.tradePrice(new TradeQuote(TEST_SYMBOL, TEST_TRADE_DATE, null), PriceType.CLOSE, null))
+      .willReturn(TEST_PRICE);
+    given(holdingsRepository.findByUserIdAndAccountIdAndSymbol(TEST_USER_ID, TEST_ACCOUNT_ID, TEST_SYMBOL))
+      .willReturn(Optional.of(Holdings.builder().totalQuantity(new BigDecimal("999999980.999999")).build()));
+    given(tradeRepository.sumPendingBuyQuantity(TEST_USER_ID, TEST_ACCOUNT_ID, TEST_SYMBOL))
+      .willReturn(Optional.of(new BigDecimal("9")));
+
+    assertThat(tradingCapacityService.calculateBuyingCapacity(TEST_USER_ID, request).maxShares()).isEqualByComparingTo("10");
   }
 }

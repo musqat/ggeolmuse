@@ -2,7 +2,7 @@
  * 가격 관련 유틸리티 함수
  */
 
-import { formatUsd } from './format';
+import { formatUsdPrice } from './format';
 
 export type PriceType = 'open' | 'high' | 'low' | 'close' | 'limit';
 
@@ -48,7 +48,7 @@ export function validatePriceRange(
   if (price < low || price > high) {
     return {
       isValid: false,
-      message: `가격이 범위를 벗어났습니다.\n선택 가능 범위: ${formatUsd(low)} ~ ${formatUsd(high)}\n입력한 가격: ${formatUsd(price)}`,
+      message: `가격이 범위를 벗어났습니다.\n선택 가능 범위: ${formatUsdPrice(low)} ~ ${formatUsdPrice(high)}\n입력한 가격: ${formatUsdPrice(price)}`,
     };
   }
 

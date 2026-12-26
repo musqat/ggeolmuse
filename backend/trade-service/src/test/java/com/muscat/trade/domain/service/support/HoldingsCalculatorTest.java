@@ -52,7 +52,7 @@ class HoldingsCalculatorTest {
   }
 
   @Test
-  @DisplayName("추가 매수는 평균 매수가를 가중 평균으로 바꾼다")
+  @DisplayName("추가 매수는 평균 매수가를 투자금액 ÷ 수량(소수 6자리)으로 바꾼다")
   void apply_AdditionalBuy_WeightedAverage() {
     Holdings current = holdings("5", "140.00", "700.00");
 
@@ -61,8 +61,38 @@ class HoldingsCalculatorTest {
 
     assertThat(applied.holdings()).isSameAs(current);
     assertThat(current.getTotalQuantity()).isEqualByComparingTo("15");
-    assertThat(current.getAvgPurchasePrice()).isEqualByComparingTo("146.67");
+    assertThat(current.getAvgPurchasePrice()).isEqualByComparingTo("146.666667");
     assertThat(current.getTotalInvestedAmount()).isEqualByComparingTo("2200.00");
+  }
+
+  @Test
+  @DisplayName("1달러 아래 체결을 여러 번 사도 평균 매수가가 투자금액 ÷ 수량과 같다")
+  void apply_SubDollarBuys_AverageMatchesInvested() {
+    Holdings current = HoldingsCalculator.apply(null, trade(TradeType.BUY, "100", "0.034935", "3.49")).holdings();
+    assertThat(current.getAvgPurchasePrice()).isEqualByComparingTo("0.034935");
+
+    HoldingsCalculator.apply(current, trade(TradeType.BUY, "100", "0.073200", "7.32"));
+    assertThat(current.getAvgPurchasePrice()).isEqualByComparingTo("0.054068");
+
+    // (3.4935 + 7.32 + 3 × 0.01) ÷ 203
+    HoldingsCalculator.apply(current, trade(TradeType.BUY, "3", "0.010000", "0.03"));
+    assertThat(current.getAvgPurchasePrice()).isEqualByComparingTo("0.053416");
+    assertThat(current.getTotalInvestedAmount()).isEqualByComparingTo("10.8435");
+  }
+
+  @Test
+  @DisplayName("수량으로 나누어떨어지지 않게 팔아도 남은 투자금액이 남은 수량 × 평균 매수가")
+  void apply_PartialSell_KeepsCostPerShare() {
+    Holdings third = holdings("3", "10000.00", "30000.00");
+    HoldingsCalculator.apply(third, trade(TradeType.SELL, "1", "10000.00", "10000.00"));
+    assertThat(third.getTotalInvestedAmount()).isEqualByComparingTo("20000");
+
+    Holdings large = holdings("3000000", "0.020000", "60000.00");
+    HoldingsCalculator.apply(large, trade(TradeType.SELL, "1", "0.020000", "0.02"));
+    assertThat(large.getTotalInvestedAmount()).isEqualByComparingTo("59999.98");
+
+    HoldingsCalculator.apply(large, trade(TradeType.SELL, "2999998", "0.020000", "59999.96"));
+    assertThat(large.getTotalInvestedAmount()).isEqualByComparingTo("0.02");
   }
 
   @Test

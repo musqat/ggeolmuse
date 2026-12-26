@@ -1,11 +1,14 @@
 package com.muscat.trade.domain.service.impl;
 
+import com.muscat.trade.domain.dto.SplitApplyResult;
+import com.muscat.trade.domain.dto.SplitBackfillResult;
+import com.muscat.trade.domain.dto.SplitBackfillStatus;
+import com.muscat.trade.domain.dto.SplitRatio;
 import com.muscat.trade.domain.port.MarketDataPort;
 import com.muscat.trade.domain.repository.TradeRepository;
 import com.muscat.trade.domain.service.StockSplitBackfillService;
 import com.muscat.trade.domain.service.StockSplitService;
-import com.muscat.trade.domain.service.StockSplitService.Outcome;
-import com.muscat.trade.domain.service.StockSplitService.Split;
+import io.micrometer.core.instrument.Counter;
 import io.micrometer.core.instrument.MeterRegistry;
 import java.time.Clock;
 import java.time.Duration;
@@ -39,10 +42,12 @@ public class StockSplitBackfillServiceImpl implements StockSplitBackfillService 
   private final StockSplitService stockSplitService;
   private final Executor executor;
   private final Clock clock;
-  private final MeterRegistry meterRegistry;
+  private final Counter adjustedTrades;
+  private final Counter failedSymbols;
+  private final Counter failedReconciles;
   private final LockProvider lockProvider;
   private final AtomicBoolean running = new AtomicBoolean();
-  private volatile Result last;
+  private volatile SplitBackfillResult last;
 
   public StockSplitBackfillServiceImpl(TradeRepository tradeRepository,
                                    MarketDataPort marketDataPort, StockSplitService stockSplitService,
@@ -53,21 +58,24 @@ public class StockSplitBackfillServiceImpl implements StockSplitBackfillService 
     this.stockSplitService = stockSplitService;
     this.executor = executor;
     this.clock = clock;
-    this.meterRegistry = meterRegistry;
     this.lockProvider = lockProvider;
+    // 시작 때 0 으로 등록(첫 증가 때 생긴 시계열은 increase 가 첫 값을 못 셈)
+    this.adjustedTrades = meterRegistry.counter("trade.split.backfill.trades");
+    this.failedSymbols = meterRegistry.counter("trade.split.backfill.failures", "kind", "symbol");
+    this.failedReconciles = meterRegistry.counter("trade.split.backfill.failures", "kind", "reconcile");
   }
 
   // 정오 실행과 같은 잠금을 먼저 잡고 실행기로 시작(이미 진행 중이면 넘기지 않음, 잠금이 잡혀 있으면 돌지 않음으로 답함)
   @Override
-  public Status start() {
+  public SplitBackfillStatus start() {
     if (running.get()) {
-      return new Status(true, last);
+      return new SplitBackfillStatus(true, last);
     }
     Optional<SimpleLock> lock = lockProvider.lock(
       new LockConfiguration(clock.instant(), LOCK_NAME, ADMIN_LOCK_AT_MOST, Duration.ZERO));
     if (lock.isEmpty()) {
       log.info("지난 분할 백필 잠금이 잡혀 있어 관리자 시작을 넘기지 않음");
-      return new Status(false, last);
+      return new SplitBackfillStatus(false, last);
     }
     executor.execute(() -> {
       try {
@@ -76,12 +84,12 @@ public class StockSplitBackfillServiceImpl implements StockSplitBackfillService 
         lock.get().unlock();
       }
     });
-    return new Status(true, last);
+    return new SplitBackfillStatus(true, last);
   }
 
   @Override
-  public Status status() {
-    return new Status(running.get(), last);
+  public SplitBackfillStatus status() {
+    return new SplitBackfillStatus(running.get(), last);
   }
 
   // 평일 정오(서울)에 한 번, 잠금을 먼저 잡은 파드가 있으면 건너뜀
@@ -104,7 +112,7 @@ public class StockSplitBackfillServiceImpl implements StockSplitBackfillService 
   }
 
   // 종목마다 따로 반영(한 종목이 실패해도 다음 종목으로)
-  Result applyAll() {
+  SplitBackfillResult applyAll() {
     int changed = 0;
     int failed = 0;
     int reconcileFailed = 0;
@@ -112,12 +120,12 @@ public class StockSplitBackfillServiceImpl implements StockSplitBackfillService 
     for (Map.Entry<String, LocalDate> entry : firstTradeDates.entrySet()) {
       String symbol = entry.getKey();
       try {
-        List<Split> splits = marketDataPort.getSplits(symbol, entry.getValue().plusDays(1).toString())
+        List<SplitRatio> splits = marketDataPort.getSplits(symbol, entry.getValue().plusDays(1).toString())
           .stream()
-          .map(split -> new Split(LocalDate.parse(split.date()), split.ratio()))
+          .map(split -> new SplitRatio(LocalDate.parse(split.date()), split.ratio()))
           .toList();
         if (!splits.isEmpty()) {
-          Outcome outcome = stockSplitService.apply(symbol, splits);
+          SplitApplyResult outcome = stockSplitService.apply(symbol, splits);
           changed += outcome.adjusted();
           reconcileFailed += outcome.reconcileFailed();
         }
@@ -128,9 +136,9 @@ public class StockSplitBackfillServiceImpl implements StockSplitBackfillService 
     }
     log.info("지난 분할 백필: {} 종목, 맞춘 체결 {}, 실패 종목 {}, 재계산 요청 실패 {}", firstTradeDates.size(), changed,
       failed, reconcileFailed);
-    meterRegistry.counter("trade.split.backfill.trades").increment(changed);
-    meterRegistry.counter("trade.split.backfill.failures", "kind", "symbol").increment(failed);
-    meterRegistry.counter("trade.split.backfill.failures", "kind", "reconcile").increment(reconcileFailed);
-    return new Result(changed, failed, reconcileFailed, LocalDateTime.now(clock));
+    adjustedTrades.increment(changed);
+    failedSymbols.increment(failed);
+    failedReconciles.increment(reconcileFailed);
+    return new SplitBackfillResult(changed, failed, reconcileFailed, LocalDateTime.now(clock));
   }
 }

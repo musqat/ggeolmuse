@@ -1,11 +1,16 @@
 package com.muscat.trade.domain.service.support;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.groups.Tuple.tuple;
 
 import com.muscat.jpatest.TradeJpaTestConfig;
+import com.muscat.trade.common.enums.type.TradeStatus;
+import com.muscat.trade.common.enums.type.TradeType;
 import com.muscat.trade.domain.entity.AccountProfitDaily;
+import com.muscat.trade.domain.entity.Trade;
 import com.muscat.trade.domain.repository.AccountProfitDailyRepository;
+import com.muscat.trade.domain.repository.TradeRepository;
 import com.muscat.trade.domain.service.support.ProfitFlowCalculator.DailyProfit;
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -18,8 +23,10 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import java.util.stream.IntStream;
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -29,8 +36,10 @@ import org.springframework.boot.testcontainers.service.connection.ServiceConnect
 import org.springframework.context.annotation.Import;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.ContextConfiguration;
+import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.testcontainers.containers.PostgreSQLContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
@@ -63,8 +72,22 @@ class AccountProfitStoreIT {
   @Autowired
   private AccountProfitDailyRepository accountProfitDailyRepository;
 
+  @Autowired
+  private TradeRepository tradeRepository;
+
+  @Autowired
+  private PlatformTransactionManager transactionManager;
+
+  @BeforeEach
+  void setUp() {
+    tradeRepository.saveAndFlush(Trade.builder().userId("user-1").accountId(20L).symbol("AAPL")
+      .tradeType(TradeType.BUY).quantity(BigDecimal.TEN).price(BigDecimal.ONE).totalAmount(BigDecimal.TEN)
+      .tradeDate(D1).executedAt(D1.atTime(10, 0)).status(TradeStatus.COMPLETED).build());
+  }
+
   @AfterEach
   void tearDown() {
+    tradeRepository.deleteAllInBatch();
     accountProfitDailyRepository.deleteAllInBatch();
   }
 
@@ -88,6 +111,28 @@ class AccountProfitStoreIT {
       .containsExactly(tuple(D1, 100L), tuple(D2, 250L));
     assertThat(accountProfitDailyRepository.findByUserIdAndAccountIdOrderByTradeDateAsc("user-1", 21L))
       .hasSize(1);
+  }
+
+  @Test
+  @DisplayName("계좌를 지우는 동안 온 저장은 삭제가 끝난 뒤 체결이 없는 것을 보고 새 줄을 넣지 않는다")
+  void replaceFrom_WhileAccountDeleted_LeavesNoRows() throws Exception {
+    accountProfitDailyRepository.save(row(20L, D1, 100));
+    ExecutorService executor = Executors.newSingleThreadExecutor();
+    try {
+      Future<?> saving = new TransactionTemplate(transactionManager).execute(status -> {
+        accountProfitDailyRepository.lockAccount(20L);
+        tradeRepository.deleteByAccountId(20L);
+        accountProfitDailyRepository.deleteByAccountId(20L);
+        Future<?> result = executor.submit(() -> accountProfitStore.replaceFrom(20L, D1, List.of(row(20L, D1, 200))));
+        assertThatThrownBy(() -> result.get(1, TimeUnit.SECONDS)).isInstanceOf(TimeoutException.class);
+        return result;
+      });
+      saving.get(30, TimeUnit.SECONDS);
+    } finally {
+      executor.shutdownNow();
+    }
+
+    assertThat(accountProfitDailyRepository.findByUserIdAndAccountIdOrderByTradeDateAsc("user-1", 20L)).isEmpty();
   }
 
   @Test

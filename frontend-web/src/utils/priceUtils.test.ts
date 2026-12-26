@@ -54,6 +54,13 @@ describe('validatePriceRange', () => {
     expect(result.message).toContain('$89.99')
   })
 
+  it('1달러 아래 범위와 입력값은 소수 여섯째 자리까지 알려준다', () => {
+    const result = validatePriceRange(0.0312, { open: 0.0349, high: 0.036125, low: 0.0321, close: 0.0351 })
+    expect(result.isValid).toBe(false)
+    expect(result.message).toContain('$0.0321 ~ $0.036125')
+    expect(result.message).toContain('$0.0312')
+  })
+
   it('고가보다 높으면 막는다', () => {
     expect(validatePriceRange(120.01, ohlc).isValid).toBe(false)
   })
