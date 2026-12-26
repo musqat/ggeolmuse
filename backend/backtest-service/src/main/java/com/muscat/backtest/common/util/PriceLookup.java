@@ -5,6 +5,7 @@ import com.muscat.backtest.common.exception.BacktestException;
 import com.muscat.commonlib.dto.OHLCPriceDto;
 import feign.FeignException;
 import java.time.LocalDate;
+import java.util.Comparator;
 import java.util.Map;
 import org.jspecify.annotations.Nullable;
 
@@ -41,6 +42,15 @@ public final class PriceLookup {
     }
     java.math.BigDecimal close = effectiveClose(price);
     return close != null && close.signum() > 0;
+  }
+
+  // 받은 날짜까지 쓸 수 있는 마지막 시세, 없으면 null
+  public static @Nullable OHLCPriceDto lastUsable(Map<LocalDate, OHLCPriceDto> priceMap, LocalDate until) {
+    return priceMap.values().stream()
+      .filter(PriceLookup::isUsable)
+      .filter(price -> !price.date().isAfter(until))
+      .max(Comparator.comparing(OHLCPriceDto::date))
+      .orElse(null);
   }
 
   // maxDays 만큼 거슬러 available 시세를 찾음(휴장일)

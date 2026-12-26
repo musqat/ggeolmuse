@@ -52,15 +52,16 @@ public final class BacktestDataLookups {
 
 
   /**
-   * 평가일 시세(오늘 이후면 현재가, 과거면 그 날 종가)
+   * 평가일 시세(오늘 이후면 현재가, 과거면 받아 둔 일봉의 평가일까지 마지막 종가, 받아 둔 일봉이 없으면 날짜별 조회)
    */
-  public static StockPriceDto getPriceAt(MarketDataPort marketData, String symbol,
+  public static StockPriceDto getPriceAt(MarketDataPort marketData, String symbol, Map<LocalDate, OHLCPriceDto> priceMap,
                                          LocalDate date, LocalDate today) {
     if (!date.isBefore(today)) {
       return getCurrentPrice(marketData, symbol);
     }
 
-    OHLCPriceDto ohlc = getHistoricalPrice(marketData, symbol, date);
+    OHLCPriceDto last = PriceLookup.lastUsable(priceMap, date);
+    OHLCPriceDto ohlc = last != null ? last : getHistoricalPrice(marketData, symbol, date);
     return new StockPriceDto(symbol, null, PriceLookup.effectiveClose(ohlc), null, null, null,
       ohlc.volume(), ohlc.date(), ohlc.date().atStartOfDay(), ohlc.openPrice(), ohlc.highPrice(),
       ohlc.lowPrice(), ohlc.closePrice(), ohlc.adjustedClose(), ohlc.currency(), true, null, null);

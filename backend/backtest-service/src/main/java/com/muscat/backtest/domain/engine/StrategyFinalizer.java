@@ -60,7 +60,8 @@ public final class StrategyFinalizer {
     BigDecimal manualCurrentFxRate = options.currentFxRate();
     BigDecimal dividendTaxRate = options.dividendTaxRate();
 
-    StockPriceDto currentPrice = BacktestDataLookups.getPriceAt(marketData, symbol, valuationDate, options.today());
+    StockPriceDto currentPrice = BacktestDataLookups.getPriceAt(marketData, symbol, priceMap, valuationDate,
+      options.today());
 
     FxRateDto currentFxRate = manualCurrentFxRate != null
       ? new FxRateDto(valuationDate, manualCurrentFxRate)

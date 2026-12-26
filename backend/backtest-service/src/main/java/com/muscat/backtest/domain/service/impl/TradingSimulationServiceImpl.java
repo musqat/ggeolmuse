@@ -11,6 +11,7 @@ import com.muscat.backtest.domain.dto.market.DividendDto;
 import com.muscat.backtest.domain.dto.market.DividendHistoryDto;
 import com.muscat.backtest.domain.dto.market.FxRateDto;
 import com.muscat.backtest.domain.dto.request.SimulationRequest;
+import com.muscat.backtest.domain.dto.response.CapitalGainsTax;
 import com.muscat.backtest.domain.dto.response.PurchaseDayReturn;
 import com.muscat.backtest.domain.dto.response.SimulationResponse;
 import com.muscat.backtest.domain.engine.DividendReinvestor;
@@ -30,6 +31,7 @@ import com.muscat.backtest.domain.service.TradingSimulationService;
 import com.muscat.backtest.domain.service.support.BacktestDataLookups;
 import com.muscat.backtest.domain.service.support.BacktestHistoryRecorder;
 import com.muscat.backtest.domain.service.support.HistoryResult;
+import com.muscat.backtest.domain.service.support.RunMarketData;
 import com.muscat.backtest.domain.validation.BacktestRequestValidator;
 import com.muscat.commonlib.dto.OHLCPriceDto;
 import java.math.BigDecimal;
@@ -57,6 +59,11 @@ public class TradingSimulationServiceImpl implements TradingSimulationService {
   private final Clock clock;
 
   @Override
+  public TradingSimulationServiceImpl withMarket(MarketDataPort market) {
+    return new TradingSimulationServiceImpl(market, responseMapper, backtestHistoryRecorder, clock);
+  }
+
+  @Override
   public SimulationResponse runSimulation(SimulationRequest request) {
     return runSimulation(request, true);
   }
@@ -67,8 +74,9 @@ public class TradingSimulationServiceImpl implements TradingSimulationService {
     log.info("백테스팅 시뮬레이션 시작: {}", request);
 
     try {
-      SimulationResponse response = simulate(request);
-      compareYearEnd(request, response);
+      TradingSimulationServiceImpl run = withMarket(new RunMarketData(marketDataPort));
+      SimulationResponse response = run.simulate(request);
+      run.compareYearEnd(request, response);
 
       if (recordHistory) {
         recordSimulationHistory(request, response);
@@ -86,8 +94,7 @@ public class TradingSimulationServiceImpl implements TradingSimulationService {
   private SimulationResponse simulate(SimulationRequest request) {
     SimulationContext context = prepareSimulationContext(request);
     // 매수일 ~ 평가일 일봉과 일봉 날짜마다 환율
-    List<OHLCPriceDto> candles = candlesBetween(context.priceMap(), context.purchaseData().date(),
-      context.valuationDate());
+    List<OHLCPriceDto> candles = heldCandles(context);
     Map<String, BigDecimal> fxRates = bulkFxRates(candles, context.options());
     Function<LocalDate, BigDecimal> fx = fxPath(context, fxRates);
     SimulationCalculationResult calculation = SimulationCalculator.calculate(context, FxRates.ofBulk(fxRates));
@@ -102,7 +109,14 @@ public class TradingSimulationServiceImpl implements TradingSimulationService {
     }
     response.setCapitalGainsTax(response.getCapitalGainsTax().withHarvestComparison(YearEndHarvest.comparison(
       options.sellAtEnd(), response.getCapitalGainsTax().totalTaxKrw(),
-      harvest -> simulate(request.yearEndVariant(harvest)).getCapitalGainsTax().totalTaxKrw())));
+      harvest -> totalTax(request.yearEndVariant(harvest)))));
+  }
+
+  // 일별 가치 · 지표 없이 낸 양도세 합
+  private BigDecimal totalTax(SimulationRequest request) {
+    SimulationContext context = prepareSimulationContext(request);
+    Map<String, BigDecimal> fxRates = bulkFxRates(heldCandles(context), context.options());
+    return capitalGainsTax(SimulationCalculator.calculate(context, FxRates.ofBulk(fxRates))).totalTaxKrw();
   }
 
   // 시뮬레이션 입력 컨텍스트 구성 (매수가·환율·평가일 시세·배당이력 조회)
@@ -131,19 +145,12 @@ public class TradingSimulationServiceImpl implements TradingSimulationService {
       purchaseFxRate = BacktestDataLookups.getHistoricalFxRate(marketDataPort, tradeDate);
     }
 
-    // 평가일 시세(오늘이면 현재가, 과거면 평가일 조정 종가)
-    BigDecimal valuationPrice = options.valuedToday()
-      ? marketDataPort.getCurrentPrice(request.getSymbol()).currentPrice()
-      : PriceLookup.effectiveClose(getHistoricalPrice(request.getSymbol(), valuationDate, priceMap));
+    BigDecimal valuationPrice = BacktestDataLookups.getPriceAt(marketDataPort, request.getSymbol(), priceMap,
+      valuationDate, today).currentPrice();
 
-    FxRateDto currentFxRate;
-    if (options.currentFxRate() != null) {
-      currentFxRate = new FxRateDto(valuationDate, options.currentFxRate());
-    } else if (options.valuedToday()) {
-      currentFxRate = BacktestDataLookups.getCurrentFxRate(marketDataPort, options.today());
-    } else {
-      currentFxRate = BacktestDataLookups.getHistoricalFxRate(marketDataPort, valuationDate);
-    }
+    FxRateDto currentFxRate = options.currentFxRate() != null
+      ? new FxRateDto(valuationDate, options.currentFxRate())
+      : BacktestDataLookups.getFxRateAt(marketDataPort, valuationDate, today);
 
     // 배당 이력 조회 (실제 매수일 ~ 평가일, 기간 끝에 팔면 판 날까지)
     LocalDate dividendsUntil = HoldingEvents.dividendsUntil(options, priceMap);
@@ -171,11 +178,7 @@ public class TradingSimulationServiceImpl implements TradingSimulationService {
       ? List.of(context.request().getSymbol())
       : List.of());
 
-    response.setCapitalGainsTax(context.options().capitalGainsTax()
-      ? CapitalGainsTaxCalculator.of(CapitalGainsTaxCalculator.realizedGains(calculation.taxTransactions()),
-      CapitalGainsTaxCalculator.Payments.NONE, calculation.totalAssetKrw(), calculation.currentValueKrw(),
-      calculation.investmentKrw())
-      : null);
+    response.setCapitalGainsTax(context.options().capitalGainsTax() ? capitalGainsTax(calculation) : null);
     response.setTransactions(calculation.transactions());
     StrategyPerformance.Result performance = SimulationPerformance.of(candles, fx, calculation, context.valuationDate(),
       context.request().getPurchaseDate());
@@ -184,6 +187,13 @@ public class TradingSimulationServiceImpl implements TradingSimulationService {
     response.setDailyValues(performance.dailyValues());
     response.setPurchaseDayReturns(purchaseDayReturns(candles, context, calculation, fxRates));
     return response;
+  }
+
+  // 판 거래의 양도세와 세후 평가
+  private static CapitalGainsTax capitalGainsTax(SimulationCalculationResult calculation) {
+    return CapitalGainsTaxCalculator.of(CapitalGainsTaxCalculator.realizedGains(calculation.taxTransactions()),
+      CapitalGainsTaxCalculator.Payments.NONE, calculation.totalAssetKrw(), calculation.currentValueKrw(),
+      calculation.investmentKrw());
   }
 
   // 매수일별 수익률(기간 환율을 못 받았거나 계산이 실패하면 빈 목록, 결과는 그대로)
@@ -222,11 +232,11 @@ public class TradingSimulationServiceImpl implements TradingSimulationService {
     return date -> date.equals(tradeDate) ? calculation.purchaseFxRate() : manual != null ? manual : market.apply(date);
   }
 
-  // 매수일 ~ 평가일 일봉(날짜순)
-  private static List<OHLCPriceDto> candlesBetween(Map<LocalDate, OHLCPriceDto> priceMap,
-                                                   LocalDate startDate, LocalDate endDate) {
-    return priceMap.values().stream()
-      .filter(candle -> !candle.date().isBefore(startDate) && !candle.date().isAfter(endDate))
+  // 산 날 ~ 평가일 일봉(날짜순)
+  private static List<OHLCPriceDto> heldCandles(SimulationContext context) {
+    return context.priceMap().values().stream()
+      .filter(candle -> !candle.date().isBefore(context.purchaseData().date())
+        && !candle.date().isAfter(context.valuationDate()))
       .sorted(Comparator.comparing(OHLCPriceDto::date))
       .toList();
   }
@@ -318,18 +328,6 @@ public class TradingSimulationServiceImpl implements TradingSimulationService {
     }
     OHLCPriceDto next = PriceLookup.nextAvailable(
       marketDataPort::getOHLCPrice, symbol, purchaseDate, valuationDate, 7);
-    return next != null ? next : getHistoricalPriceWithRetry(symbol, purchaseDate);
-  }
-
-  // 받은 날짜 시세(휴장일이면 직전 거래일), 기간 일봉에 없을 때만 날짜별 조회
-  private OHLCPriceDto getHistoricalPrice(String symbol, LocalDate date, Map<LocalDate, OHLCPriceDto> priceMap) {
-    OHLCPriceDto fromRange = PriceLookup.fromMap(priceMap, date, 5);
-    return fromRange != null ? fromRange : getHistoricalPriceWithRetry(symbol, date);
-  }
-
-  // 주가 데이터 조회 with retry (시장 휴일 대응)
-  private OHLCPriceDto getHistoricalPriceWithRetry(String symbol, LocalDate date) {
-    log.info("주가 데이터 요청: symbol={}, date={}", symbol, date);
-    return PriceLookup.withFallback(marketDataPort::getOHLCPrice, symbol, date, 5);
+    return next != null ? next : BacktestDataLookups.getHistoricalPrice(marketDataPort, symbol, purchaseDate);
   }
 }

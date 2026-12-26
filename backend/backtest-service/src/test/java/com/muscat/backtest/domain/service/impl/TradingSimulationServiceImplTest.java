@@ -659,6 +659,10 @@ class TradingSimulationServiceImplTest {
     private void stubSale() {
       given(marketDataPort.getOHLCPrice(TEST_SYMBOL, "2024-06-14"))
         .willReturn(createOHLCPrice(TEST_SYMBOL, saleDate, new BigDecimal("150.00"), true));
+      stubSaleFx();
+    }
+
+    private void stubSaleFx() {
       given(marketDataPort.getFxRate("2024-06-14"))
         .willReturn(new FxRateDto(saleDate, new BigDecimal("1350")));
     }
@@ -739,7 +743,7 @@ class TradingSimulationServiceImplTest {
     @DisplayName("배당 재투자는 매도일까지의 배당만 쓴다")
     void reinvest_OnlyUntilSaleDate() {
       stubPurchase();
-      stubSale();
+      stubSaleFx();
       given(marketDataPort.getDividendHistory(TEST_SYMBOL, "2024-01-15", "2024-06-14"))
         .willReturn(List.of(dividend(LocalDate.of(2024, 5, 10)), dividend(LocalDate.of(2024, 8, 9))));
       given(marketDataPort.getOHLCPriceRange(eq(TEST_SYMBOL), anyString(), anyString()))
@@ -964,11 +968,15 @@ class TradingSimulationServiceImplTest {
     }
 
     private void stubPurchaseAndSale() {
+      stubPurchaseAndFx();
+      given(marketDataPort.getOHLCPrice(TEST_SYMBOL, "2024-06-14"))
+        .willReturn(createOHLCPrice(TEST_SYMBOL, saleDate, new BigDecimal("150.00"), true));
+    }
+
+    private void stubPurchaseAndFx() {
       given(marketDataPort.getOHLCPrice(TEST_SYMBOL, "2024-01-15"))
         .willReturn(createOHLCPrice(TEST_SYMBOL, purchaseDate, new BigDecimal("100.00"), true));
       given(marketDataPort.getFxRate("2024-01-15")).willReturn(new FxRateDto(purchaseDate, new BigDecimal("1300")));
-      given(marketDataPort.getOHLCPrice(TEST_SYMBOL, "2024-06-14"))
-        .willReturn(createOHLCPrice(TEST_SYMBOL, saleDate, new BigDecimal("150.00"), true));
       given(marketDataPort.getFxRate("2024-06-14")).willReturn(new FxRateDto(saleDate, new BigDecimal("1300")));
     }
 
@@ -980,10 +988,11 @@ class TradingSimulationServiceImplTest {
     @Test
     @DisplayName("원천징수 세율이 있으면 세후 배당으로만 다시 산다")
     void reinvestsAfterTax() {
-      stubPurchaseAndSale();
+      stubPurchaseAndFx();
       stubDividend("1.00");
       given(marketDataPort.getOHLCPriceRange(eq(TEST_SYMBOL), anyString(), anyString()))
-        .willReturn(List.of(createOHLCPrice(TEST_SYMBOL, exDate, new BigDecimal("100.00"), true)));
+        .willReturn(List.of(createOHLCPrice(TEST_SYMBOL, exDate.plusDays(5), new BigDecimal("100.00"), true),
+          createOHLCPrice(TEST_SYMBOL, saleDate, new BigDecimal("150.00"), true)));
 
       SimulationResponse response = service.runSimulation(request(true, "0.15"), false);
 
@@ -1000,7 +1009,7 @@ class TradingSimulationServiceImplTest {
     @DisplayName("재투자를 켜면 총 배당금은 배당마다 배당락일 전에 산 주식 수로 받은 합이다")
     void totalDividendsUseSharesAtEachExDate() {
       LocalDate firstExDate = LocalDate.of(2024, 3, 8);
-      stubPurchaseAndSale();
+      stubPurchaseAndFx();
       given(marketDataPort.getDividendHistory(TEST_SYMBOL, "2024-01-15", "2024-06-14")).willReturn(List.of(
         new DividendDto(TEST_SYMBOL, firstExDate, firstExDate.plusDays(5), null, new BigDecimal("1.00"), "USD", "test"),
         new DividendDto(TEST_SYMBOL, exDate, exDate.plusDays(5), null, new BigDecimal("1.00"), "USD", "test")));
@@ -1313,6 +1322,8 @@ class TradingSimulationServiceImplTest {
       assertThat(held.getTransactions()).extracting(com.muscat.backtest.domain.model.StrategyTransaction::getTrigger)
         .doesNotContain("기간 끝 매도");
       assertThat(shortPeriod.getCapitalGainsTax().harvestComparison()).isNull();
+      // 비교 실행 둘까지 일봉은 한 번만 받음
+      verify(marketDataPort).getOHLCPriceRange(TEST_SYMBOL, "2021-01-10", "2024-01-31");
     }
 
     @Test

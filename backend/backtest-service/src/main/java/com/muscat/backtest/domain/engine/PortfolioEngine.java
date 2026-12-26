@@ -46,6 +46,11 @@ public class PortfolioEngine {
   private final MarketDataPort marketData;
   private final Clock clock;
 
+  // 받은 시세 포트로 도는 같은 엔진
+  public PortfolioEngine withMarket(MarketDataPort market) {
+    return new PortfolioEngine(market, clock);
+  }
+
   /** 받은 세후 배당(USD)과 배당락일 환율 */
   public record Dividend(String symbol, LocalDate exDate, BigDecimal amountUsd, BigDecimal fxRate) {}
 
