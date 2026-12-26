@@ -39,6 +39,8 @@ public class UserDeletedEventConsumer {
       return;
     }
     transactionTemplate.executeWithoutResult(status -> {
+      // 수익 흐름 저장과 같은 계좌 잠금
+      tradeRepository.findAccountIds(keycloakId).forEach(accountProfitDailyRepository::lockAccount);
       tradeRepository.deleteByUserId(keycloakId);
       holdingsRepository.deleteByUserId(keycloakId);
       dividendPayoutRepository.deleteByUserId(keycloakId);

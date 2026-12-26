@@ -173,6 +173,23 @@ class TradeRepositoryTest {
   }
 
   @Test
+  @DisplayName("사용자의 체결이 있는 계좌를 상태와 상관없이 한 번씩 계좌 순으로 준다")
+  void findAccountIds() {
+    LocalDate day = LocalDate.of(2024, 9, 16);
+    saveDated("AAPL", "1", TradeStatus.COMPLETED, day);
+    saveDated("MSFT", "1", TradeStatus.COMPLETED, day);
+    for (long accountId : new long[]{19L, 21L}) {
+      tradeRepository.save(Trade.builder()
+        .userId(accountId == 19L ? "user-1" : "user-2").accountId(accountId).symbol("AAPL").tradeType(TradeType.BUY)
+        .quantity(BigDecimal.ONE).price(new BigDecimal("100.00")).totalAmount(new BigDecimal("100.00"))
+        .tradeDate(day).executedAt(day.atTime(9, 0)).status(TradeStatus.CANCELLED)
+        .build());
+    }
+
+    assertThat(tradeRepository.findAccountIds("user-1")).containsExactly(19L, 20L);
+  }
+
+  @Test
   @DisplayName("배당용 조회는 그 종목을 배당락일 전에 체결한 사용자 · 계좌 쌍을 한 번씩 계좌 순으로 준다")
   void findPositionsTradedBefore_ForDividend() {
     LocalDate exDate = LocalDate.of(2024, 9, 16);

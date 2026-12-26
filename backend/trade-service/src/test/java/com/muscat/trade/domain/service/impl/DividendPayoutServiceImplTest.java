@@ -30,8 +30,10 @@ import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Collectors;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -285,15 +287,15 @@ class DividendPayoutServiceImplTest {
     verifyNoInteractions(marketDataPort);
   }
 
-  private void givenUserTrades(Trade... trades) {
-    given(tradeRepository.findByUserIdAndStatusOrderByExecutedAtAscIdAsc(USER, TradeStatus.COMPLETED))
-      .willReturn(List.of(trades));
+  private static Map<TradePosition, List<Trade>> byPosition(Trade... trades) {
+    return Arrays.stream(trades)
+      .collect(Collectors.groupingBy(t -> new TradePosition(t.getUserId(), t.getAccountId(), t.getSymbol())));
   }
 
   @Test
   @DisplayName("지금 남은 매수 묶음만 그 매수일 뒤 배당을 받은 것으로 센다")
   void dividendsOnHeldShares_OnlyRemainingLots() {
-    givenUserTrades(
+    Map<TradePosition, List<Trade>> trades = byPosition(
       trade(1, TradeType.BUY, "10", LocalDate.of(2024, 1, 2)),
       trade(2, TradeType.BUY, "5", LocalDate.of(2025, 1, 2)),
       trade(3, TradeType.SELL, "10", LocalDate.of(2025, 6, 1)));
@@ -303,11 +305,11 @@ class DividendPayoutServiceImplTest {
       payout(LocalDate.of(2025, 5, 12), "0.25", "3.75", "0.56", "3.19")));
 
     // 남은 건 2025-01-02 매수 5주(주당 0.25 × 5주 → 세후 1.06, 배당락일 둘)
-    assertThat(dividendPayoutService.dividendsOnHeldShares(USER).get(POSITION)).isEqualByComparingTo("2.12");
+    assertThat(dividendPayoutService.dividendsOnHeldShares(USER, trades).get(POSITION)).isEqualByComparingTo("2.12");
   }
 
   @Test
-  @DisplayName("보유 전체를 거래 · 몫 한 번씩만 읽어 계좌 · 종목마다 센다")
+  @DisplayName("받은 거래로 계좌 · 종목마다 세고 몫은 한 번만 읽는다")
   void dividendsOnHeldShares_ReadsOnceForAllPositions() {
     Trade msft = Trade.builder()
       .id(2L).userId(USER).accountId(OTHER_ACCOUNT).symbol("MSFT").tradeType(TradeType.BUY)
@@ -315,30 +317,30 @@ class DividendPayoutServiceImplTest {
       .tradeDate(LocalDate.of(2024, 1, 2)).executedAt(LocalDate.of(2024, 1, 2).atTime(10, 0))
       .status(TradeStatus.COMPLETED)
       .build();
-    givenUserTrades(trade(1, TradeType.BUY, "10", LocalDate.of(2024, 1, 2)), msft);
+    Map<TradePosition, List<Trade>> trades = byPosition(trade(1, TradeType.BUY, "10", LocalDate.of(2024, 1, 2)), msft);
     given(dividendPayoutRepository.findByUserId(USER)).willReturn(List.of(
       payout(EX_2024_02, "0.24", "2.40", "0.36", "2.04"),
       DividendPayout.of(USER, OTHER_ACCOUNT, "MSFT", LocalDate.of(2024, 2, 14),
         DividendAmounts.of(new BigDecimal("0.75"), new BigDecimal("3")), LocalDateTime.of(2026, 10, 1, 9, 0))));
 
-    Map<TradePosition, BigDecimal> totals = dividendPayoutService.dividendsOnHeldShares(USER);
+    Map<TradePosition, BigDecimal> totals = dividendPayoutService.dividendsOnHeldShares(USER, trades);
 
     // MSFT 0.75 × 3주 → 세전 2.25 · 세금 0.34 · 세후 1.91
     assertThat(totals.get(POSITION)).isEqualByComparingTo("2.04");
     assertThat(totals.get(new TradePosition(USER, OTHER_ACCOUNT, "MSFT"))).isEqualByComparingTo("1.91");
-    verify(tradeRepository, times(1)).findByUserIdAndStatusOrderByExecutedAtAscIdAsc(USER, TradeStatus.COMPLETED);
+    verifyNoInteractions(tradeRepository);
     verify(dividendPayoutRepository, times(1)).findByUserId(USER);
   }
 
   @Test
   @DisplayName("보유가 0 인 몫 행은 받은 배당에 넣지 않는다")
   void dividendsOnHeldShares_SkipsZeroRows() {
-    givenUserTrades(trade(1, TradeType.BUY, "10", LocalDate.of(2024, 1, 2)));
+    Map<TradePosition, List<Trade>> trades = byPosition(trade(1, TradeType.BUY, "10", LocalDate.of(2024, 1, 2)));
     DividendPayout zeroed = DividendPayout.of(USER, ACCOUNT, SYMBOL, EX_2025_05,
       DividendAmounts.of(new BigDecimal("0.25"), BigDecimal.ZERO), LocalDateTime.of(2026, 10, 1, 9, 0));
     given(dividendPayoutRepository.findByUserId(USER)).willReturn(List.of(
       payout(EX_2024_02, "0.24", "2.40", "0.36", "2.04"), zeroed));
 
-    assertThat(dividendPayoutService.dividendsOnHeldShares(USER).get(POSITION)).isEqualByComparingTo("2.04");
+    assertThat(dividendPayoutService.dividendsOnHeldShares(USER, trades).get(POSITION)).isEqualByComparingTo("2.04");
   }
 }

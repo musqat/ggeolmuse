@@ -17,6 +17,9 @@ public interface TradeRepositoryCustom {
   // 그 상태의 체결이 있는 사용자 · 계좌 · 종목 자리
   List<TradePosition> findDistinctPositions(TradeStatus status);
 
+  // 그 사용자의 체결이 있는 계좌(모든 상태, 계좌 순)
+  List<Long> findAccountIds(String userId);
+
   // 그 시각 이후 한 상태의 종목별 체결 수(많은 순, 같으면 종목 순, 앞에서 limit 개)
   List<SymbolTradeCount> countBySymbolSince(TradeStatus status, LocalDateTime from, int limit);
 

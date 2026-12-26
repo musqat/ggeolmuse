@@ -30,6 +30,12 @@ public interface TradeRepository extends JpaRepository<Trade, Long>, TradeReposi
 
   List<Trade> findByUserIdAndStatusOrderByExecutedAtAscIdAsc(String userId, TradeStatus status);
 
+  List<Trade> findByUserIdAndAccountIdAndStatusOrderByExecutedAtAscIdAsc(String userId, Long accountId,
+                                                                         TradeStatus status);
+
+  // 계좌에 체결이 남았는지(모든 상태)
+  boolean existsByAccountId(Long accountId);
+
   // 기준 거래일 뒤 한 종목 체결이 있는지
   boolean existsByUserIdAndAccountIdAndSymbolAndStatusAndTradeDateAfter(String userId, Long accountId,
                                                                         String symbol, TradeStatus status, LocalDate tradeDate);

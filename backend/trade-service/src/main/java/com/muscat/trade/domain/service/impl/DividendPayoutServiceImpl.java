@@ -104,13 +104,11 @@ public class DividendPayoutServiceImpl implements DividendPayoutService {
     return changed;
   }
 
-  // 사용자 보유 전체의 받은 배당을 계좌 · 종목마다(거래와 몫은 한 번씩만 읽음)
+  // 받은 거래의 계좌 · 종목마다 받은 배당(몫은 한 번만 읽음)
   @Override
   @Transactional(readOnly = true)
-  public Map<TradePosition, BigDecimal> dividendsOnHeldShares(String userId) {
-    Map<TradePosition, List<Trade>> tradesByPosition = tradeRepository
-      .findByUserIdAndStatusOrderByExecutedAtAscIdAsc(userId, TradeStatus.COMPLETED).stream()
-      .collect(Collectors.groupingBy(t -> new TradePosition(t.getUserId(), t.getAccountId(), t.getSymbol())));
+  public Map<TradePosition, BigDecimal> dividendsOnHeldShares(String userId,
+                                                               Map<TradePosition, List<Trade>> tradesByPosition) {
     Map<TradePosition, List<DividendPayout>> payoutsByPosition = dividendPayoutRepository.findByUserId(userId).stream()
       .collect(Collectors.groupingBy(p -> new TradePosition(p.getUserId(), p.getAccountId(), p.getSymbol())));
 

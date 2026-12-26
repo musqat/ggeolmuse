@@ -45,6 +45,17 @@ public class TradeRepositoryCustomImpl implements TradeRepositoryCustom {
   }
 
   @Override
+  public List<Long> findAccountIds(String userId) {
+    return queryFactory
+      .select(trade.accountId)
+      .distinct()
+      .from(trade)
+      .where(trade.userId.eq(userId))
+      .orderBy(trade.accountId.asc())
+      .fetch();
+  }
+
+  @Override
   public List<SymbolTradeCount> countBySymbolSince(TradeStatus status, LocalDateTime from, int limit) {
     NumberExpression<Long> count = trade.count();
     return queryFactory
