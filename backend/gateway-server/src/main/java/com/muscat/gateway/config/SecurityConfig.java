@@ -58,10 +58,8 @@ public class SecurityConfig {
       .securityMatcher(exchange -> {
         String path = exchange.getRequest().getPath().value();
         boolean matches = path.startsWith("/api/auth/") ||
-          path.startsWith("/swagger-ui") ||
           path.startsWith("/actuator/") ||
-          path.startsWith("/health") ||
-          path.startsWith("/v3/api-docs");
+          path.startsWith("/health");
         return matches ?
           org.springframework.security.web.server.util.matcher.ServerWebExchangeMatcher.MatchResult.match() :
           org.springframework.security.web.server.util.matcher.ServerWebExchangeMatcher.MatchResult.notMatch();
