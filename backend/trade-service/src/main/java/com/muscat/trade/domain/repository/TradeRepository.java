@@ -12,6 +12,8 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
 // Trade Repository
@@ -87,4 +89,8 @@ public interface TradeRepository extends JpaRepository<Trade, Long>, TradeReposi
 
   // 기준 시각 전에 만들고 아직 그 상태인 체결 수 (trade.buys.pending)
   long countByTradeTypeAndStatusAndCreatedAtBefore(TradeType tradeType, TradeStatus status, LocalDateTime cutoff);
+
+  // 계좌 · 종목마다 매수 저장을 차례로 하게 트랜잭션 끝까지 잡는 Postgres 어드바이저리 잠금
+  @Query(value = "select 1 from pg_advisory_xact_lock(hashtextextended(:accountId || ':' || :symbol, 0))", nativeQuery = true)
+  Integer lockBuys(@Param("accountId") String accountId, @Param("symbol") String symbol);
 }

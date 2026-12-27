@@ -26,10 +26,10 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
 
-// 커밋한 체결 행을 두 트랜잭션에서 잠가 읽는 순서
+// 체결 행 · 매수 잠금을 두 트랜잭션에서 잡는 순서
 @TradePostgresJpaTest
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
-@DisplayName("체결 행 잠금")
+@DisplayName("체결 행 · 매수 잠금")
 class TradeRowLockTest {
 
   @Autowired
@@ -71,6 +71,28 @@ class TradeRowLockTest {
     release.countDown();
     first.get(10, TimeUnit.SECONDS);
     assertThat(second.get(10, TimeUnit.SECONDS)).get().extracting(Trade::getId).isEqualTo(id);
+  }
+
+  @Test
+  @DisplayName("같은 계좌 · 종목의 매수 잠금은 앞 트랜잭션이 끝날 때까지 기다리고, 다른 종목은 바로 잡는다")
+  void buyLockWaitsPerAccountAndSymbol() throws Exception {
+    TransactionTemplate transaction = new TransactionTemplate(transactionManager);
+    CountDownLatch locked = new CountDownLatch(1);
+    CountDownLatch release = new CountDownLatch(1);
+
+    Future<?> first = pool.submit(() -> transaction.executeWithoutResult(status -> {
+      tradeRepository.lockBuys("20", "AAPL");
+      locked.countDown();
+      awaitQuietly(release);
+    }));
+    assertThat(locked.await(10, TimeUnit.SECONDS)).isTrue();
+    assertThat(transaction.<Integer>execute(status -> tradeRepository.lockBuys("20", "MSFT"))).isEqualTo(1);
+    Future<Integer> second = pool.submit(() -> transaction.execute(status -> tradeRepository.lockBuys("20", "AAPL")));
+
+    assertThatThrownBy(() -> second.get(500, TimeUnit.MILLISECONDS)).isInstanceOf(TimeoutException.class);
+    release.countDown();
+    first.get(10, TimeUnit.SECONDS);
+    assertThat(second.get(10, TimeUnit.SECONDS)).isEqualTo(1);
   }
 
   private static void awaitQuietly(CountDownLatch latch) {

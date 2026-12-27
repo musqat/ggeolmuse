@@ -13,6 +13,7 @@ var queryAnnotation = regexp.MustCompile(`(?m)^\s*@Query\b`)
 // 네이티브로 두는 쿼리 수(Postgres 어드바이저리 잠금)
 var allowedQueries = map[string]int{
 	"backend/trade-service/src/main/java/com/muscat/trade/domain/repository/AccountProfitDailyRepository.java": 1,
+	"backend/trade-service/src/main/java/com/muscat/trade/domain/repository/TradeRepository.java":              1,
 }
 
 func TestRepositoriesQueryWithQueryDSL(t *testing.T) {
