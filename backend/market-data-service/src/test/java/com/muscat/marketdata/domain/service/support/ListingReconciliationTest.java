@@ -27,6 +27,26 @@ class ListingReconciliationTest {
   }
 
   @Test
+  @DisplayName("관리자가 되살린 종목은 이름 규칙에 걸리거나 목록에 없어도 내리지 않고, 거른 목록에 있으면 다시 목록을 따른다")
+  void restoredByAdmin() {
+    Asset filtered = listed("PFF");
+    filtered.deactivate(InactiveReason.NAME_RULE);
+    Asset missing = listed("GONE");
+    missing.delist(EARLIER);
+    Asset kept = listed("BACK");
+    kept.delist(EARLIER);
+    List.of(filtered, missing, kept).forEach(Asset::restoreByAdmin);
+
+    Plan plan = ListingReconciliation.plan(List.of(listed("BACK")), Set.of("BACK", "PFF"), true, List.of(filtered, missing, kept));
+
+    assertThat(plan.coverage()).isEqualTo(Coverage.FULL);
+    assertThat(plan.filtered()).isEmpty();
+    assertThat(plan.missing()).isEmpty();
+    plan.renames().forEach(ListingReconciliation.Rename::apply);
+    assertThat(kept.isFromListing()).isTrue();
+  }
+
+  @Test
   @DisplayName("종목마다 바꿀 일을 하나씩 가르고 저장된 종목은 그대로 둔다")
   void plan() {
     Asset renamed = listed("CRCO", "Carolco Pictures");

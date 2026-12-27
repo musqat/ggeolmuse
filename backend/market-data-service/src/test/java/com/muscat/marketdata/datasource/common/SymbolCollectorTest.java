@@ -319,7 +319,7 @@ class SymbolCollectorTest {
     }
 
     @Test
-    @DisplayName("신규 종목 수집 기간은 lookbackDays 만큼 거슬러 잡는다")
+    @DisplayName("새로 상장한 종목은 처음부터 전 기간을 받는다")
     void 수집_기간() {
       setConfig(true, 30, 0);
       given(assetRepository.countByAssetTypeNot(Asset.INDEX_TYPE)).willReturn(1L);
@@ -336,7 +336,7 @@ class SymbolCollectorTest {
 
       LocalDate today = LocalDate.now();
       org.assertj.core.api.Assertions.assertThat(to.getValue()).isEqualTo(today);
-      org.assertj.core.api.Assertions.assertThat(from.getValue()).isEqualTo(today.minusDays(30));
+      org.assertj.core.api.Assertions.assertThat(from.getValue()).isEqualTo(LocalDate.of(1970, 1, 1));
     }
 
   }
