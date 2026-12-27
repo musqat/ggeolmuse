@@ -4,7 +4,7 @@ from datetime import date
 
 import pytest
 
-from app.core.models import AiUnavailable, DialogNotFound, QuotaExceeded, RecommendDialog
+from app.core.models import AiUnavailable, DialogNotFound, QuotaExceeded, RecommendDialog, StartLimitExceeded
 from app.core.recommend import (
     ASK_MODE,
     ASK_MORE_SYMBOL,
@@ -145,7 +145,7 @@ async def test_start_ignores_bad_symbol_and_counts_start():
 async def test_start_over_daily_cap_is_quota_exceeded():
     env = Env()
     env.quota.start_limit = 0
-    with pytest.raises(QuotaExceeded):
+    with pytest.raises(StartLimitExceeded):
         await env.service.start("u1", None)
 
 

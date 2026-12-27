@@ -19,7 +19,7 @@ def dividend_lines(s: DividendSnapshot, quote: Quote, years: int) -> list[str]:
     lines.append(f"최근 배당락일과 주당 금액({currency}): {recent}")
     lines.append(f"배당 주기: {s.frequency or '알 수 없음'}")
     if s.stopped:
-        lines.append("마지막 배당락일이 1년보다 오래됨. 1년 치 합계는 계산하지 않음")
+        lines.append("마지막 배당락일 뒤로 다음 배당이 올 때가 지났는데 기록이 없음. 1년 치 합계는 계산하지 않음")
     elif s.base_changed_in_year:
         lines.append("최근 1년 안에 금액 기준이 바뀐 것으로 보임(분할 등). 1년 치 합계 · 수익률은 계산하지 않음")
     elif s.year_total is not None:

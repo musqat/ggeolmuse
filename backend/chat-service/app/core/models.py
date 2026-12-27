@@ -117,6 +117,14 @@ class QuotaExceeded(Exception):
     """오늘 한도를 다 씀"""
 
 
+class StartLimitExceeded(QuotaExceeded):
+    """오늘 대화를 여는 횟수를 다 씀"""
+
+
+class CallLimitExceeded(QuotaExceeded):
+    """오늘 모델을 부르는 횟수를 다 씀"""
+
+
 class StoreUnavailable(Exception):
     """chat DB 연결 정보가 없거나 연결 · 질의 실패"""
 

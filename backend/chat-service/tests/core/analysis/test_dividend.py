@@ -1,4 +1,4 @@
-from datetime import date
+from datetime import date, timedelta
 
 import pytest
 
@@ -60,6 +60,26 @@ def test_stopped_paying_has_no_year_total():
     divs = _divs(("2024-08-12", 0.25), ("2024-11-08", 0.25), ("2025-02-07", 0.25), ("2025-05-12", 0.25))
     s = summarize_dividends(divs, price=100.0, today=TODAY)
     assert s.stopped and s.year_total is None
+
+
+@pytest.mark.parametrize(("last", "stopped"), [("2026-06-15", False), ("2026-01-16", True)])
+def test_quarterly_payer_that_skipped_has_no_year_total(last, stopped):
+    # 분기 배당락일 간격이 경계(135일)를 넘도록 다음 배당이 없으면 멈춘 것으로 봄
+    end = date.fromisoformat(last)
+    divs = [Dividend(ex_date=end - timedelta(days=91 * i), amount=0.25, currency="USD") for i in range(9)]
+    s = summarize_dividends(divs, price=100.0, today=TODAY)
+
+    assert s.frequency == "분기"
+    assert s.stopped is stopped
+    assert (s.year_total is None) is stopped
+
+
+def test_yearly_payer_a_few_days_late_keeps_total():
+    divs = _divs(("2023-10-05", 2.0), ("2024-10-04", 2.0), ("2025-10-03", 2.0))
+    s = summarize_dividends(divs, price=100.0, today=TODAY)
+
+    assert not s.stopped
+    assert s.year_total == pytest.approx(2.0)
 
 
 def test_monthly_payer():

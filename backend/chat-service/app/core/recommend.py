@@ -10,7 +10,7 @@ from datetime import date
 from typing import TypeGuard
 
 from app.core.chat_service import SYMBOL_PATTERN, remaining_or_zero
-from app.core.models import DialogNotFound, QuotaExceeded, RecommendDialog
+from app.core.models import CallLimitExceeded, DialogNotFound, QuotaExceeded, RecommendDialog, StartLimitExceeded
 from app.core.ports import DialogStore, LanguageModel, Quota, StatStore
 
 log = logging.getLogger(__name__)
@@ -279,7 +279,7 @@ class RecommendService:
     async def start(self, user_id: str, symbol: str | None) -> DialogStep:
         """추천 대화 열기(하루 대화 시작 수만 셈, 형식이 맞는 종목은 미리 채움)"""
         if not await self._quota.count_start(user_id):
-            raise QuotaExceeded(user_id)
+            raise StartLimitExceeded(user_id)
         code = (symbol or "").strip().upper()
         dialog = await self._dialogs.create(user_id, (code,) if SYMBOL_PATTERN.match(code) else ())
         await self._dialogs.save(replace(dialog, last_ask=ASK_START))
@@ -295,7 +295,7 @@ class RecommendService:
         if calls > MAX_CALLS:
             return await self._over_cap(dialog)
         if not await self._quota.count_call(user_id):
-            raise QuotaExceeded(user_id)
+            raise CallLimitExceeded(user_id)
         found, tokens = await self._recommender.recommend(message, dialog)
         merged = replace(_merge(dialog, found) if found else dialog, calls=calls)
         ask = _ask(merged)

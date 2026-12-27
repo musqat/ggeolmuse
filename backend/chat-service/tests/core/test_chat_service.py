@@ -10,11 +10,13 @@ from app.core.messages import DISCLAIMER
 from app.core.models import (
     AiUnavailable,
     Bar,
+    CallLimitExceeded,
     ConversationNotFound,
     Dividend,
     MarketUnavailable,
     QuotaExceeded,
     Quote,
+    StartLimitExceeded,
     StockCard,
     SymbolNotFound,
 )
@@ -77,7 +79,7 @@ async def test_start_over_daily_cap_is_quota_exceeded_without_market_call():
     await env.service.start("u1", "AAPL")
     env.market.calls.clear()
 
-    with pytest.raises(QuotaExceeded):
+    with pytest.raises(StartLimitExceeded):
         await env.service.start("u1", "AAPL")
     assert env.market.calls == []
     assert len(env.store.rows) == 1
@@ -166,6 +168,16 @@ async def test_ask_without_quota_does_not_route():
     with pytest.raises(QuotaExceeded):
         await env.service.ask("u1", conversation_id, "RSI 어때?")
     assert env.model.chosen == []
+
+
+async def test_ask_over_daily_model_calls_is_call_limit():
+    env = Env()
+    conversation_id = await env.conversation_id()
+    env.quota.call_limit = 0
+    with pytest.raises(CallLimitExceeded):
+        await env.service.ask("u1", conversation_id, "RSI 어때?")
+
+    assert await env.quota.remaining("u1") == 5
 
 
 async def test_rejection_returns_slot():
@@ -300,6 +312,15 @@ async def test_start_returns_card_without_quota():
 
     assert result.card == StockCard(price=120.0, change_1y=20.0, low_52w=90.0, high_52w=130.0, dividend_yield=2.0)
     assert result.remaining == 5 and env.model.chosen == []
+
+
+async def test_card_of_recent_listing_has_no_year_change():
+    env = Env()
+    env.market.bar_rows["AAPL"] = [_bar(date(2026, 8, 17), 95, 105, 100), _bar(date(2026, 10, 15), 110, 121, 119)]
+    result = await env.service.start("u1", "AAPL")
+
+    assert result.card.change_1y is None
+    assert (result.card.low_52w, result.card.high_52w) == (95, 121)
 
 
 async def test_card_without_dividends_has_no_yield():

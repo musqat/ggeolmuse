@@ -5,14 +5,18 @@ import asyncio
 import logging
 import re
 from dataclasses import dataclass
+from datetime import date, timedelta
 
 from app.core.answerer import Answerer
 from app.core.messages import DISCLAIMER, REJECTIONS
 from app.core.models import (
+    Bar,
+    CallLimitExceeded,
     Conversation,
     ConversationNotFound,
     QuotaExceeded,
     Quote,
+    StartLimitExceeded,
     StockCard,
     SymbolNotFound,
     Turn,
@@ -22,6 +26,9 @@ from app.core.router import Router
 from app.core.tools.market import YEAR_DAYS, MarketTools
 
 log = logging.getLogger(__name__)
+
+# 1년 전 날짜와 첫 일봉이 벌어질 수 있는 날 수(휴장)
+FIRST_BAR_GAP_DAYS = 7
 
 SYMBOL_PATTERN = re.compile(r"^[A-Z0-9.^-]{1,16}$")
 
@@ -63,6 +70,13 @@ class AskResult:
     tokens: int
 
 
+def _year_change(bars: list[Bar], price: float, today: date) -> float | None:
+    """1년 전 종가 대비 %(첫 일봉이 1년 전보다 일주일 넘게 늦으면 None)"""
+    if not bars or not bars[0].close or bars[0].date > today - timedelta(days=YEAR_DAYS - FIRST_BAR_GAP_DAYS):
+        return None
+    return round((price / bars[0].close - 1) * 100, 2)
+
+
 class ChatService:
     def __init__(self, tools: MarketTools, store: ConversationStore, quota: Quota,
                  router: Router, answerer: Answerer, stats: StatStore):
@@ -79,7 +93,7 @@ class ChatService:
         if not SYMBOL_PATTERN.match(symbol):
             raise SymbolNotFound(symbol)
         if not await self._quota.count_start(user_id):
-            raise QuotaExceeded(user_id)
+            raise StartLimitExceeded(user_id)
         quote = await self._tools.quote(symbol)
         if quote is None or quote.active is False:
             raise SymbolNotFound(symbol)
@@ -106,7 +120,7 @@ class ChatService:
         paid = sum(d.amount for d in dividends)
         return StockCard(
             price=quote.price,
-            change_1y=round((quote.price / bars[0].close - 1) * 100, 2) if bars and bars[0].close else None,
+            change_1y=_year_change(bars, quote.price, self._tools.today()),
             low_52w=min(b.low for b in bars) if bars else None,
             high_52w=max(b.high for b in bars) if bars else None,
             dividend_yield=round(paid / quote.price * 100, 2) if paid and quote.price else None,
@@ -144,7 +158,7 @@ class ChatService:
     async def _run(self, conversation: Conversation,
                    question: str) -> tuple[Answered | Rejected, str | None, int, int]:
         if not await self._quota.count_call(conversation.user_id):
-            raise QuotaExceeded(conversation.user_id)
+            raise CallLimitExceeded(conversation.user_id)
         decision = await self._router.decide(conversation, question)
         if decision.skill is None:
             return self._rejected(conversation, decision.reason or "off_topic"), None, 1, decision.tokens

@@ -20,7 +20,7 @@ class DividendSnapshot:
     yield_percent: float | None  # 1년 치 합계 ÷ 현재가 × 100
     previous_total: float | None  # 그 앞 1년 치 합계
     change_percent: float | None
-    stopped: bool  # 마지막 배당락일이 1년보다 오래됨
+    stopped: bool  # 다음 배당락일이 올 때가 지남
     base_changed: bool  # 이웃한 두 건 금액이 절반 아래 · 두 배 위
     base_changed_in_year: bool  # 그 두 건이 1년 치 안에 있음
 
@@ -30,9 +30,9 @@ def summarize_dividends(dividends: list[Dividend], price: float, today: date) ->
     divs = sorted(dividends, key=lambda d: d.ex_date)
     if not divs:
         return DividendSnapshot((), None, None, None, None, None, False, False, False)
-    per_year, frequency = _frequency(divs)
+    max_gap, per_year, frequency = _frequency(divs)
     jumps = [i for i in range(1, len(divs)) if _jump(divs[i - 1].amount, divs[i].amount)]
-    stopped = divs[-1].ex_date <= today - YEAR
+    stopped = divs[-1].ex_date <= today - max_gap
     if per_year:
         year_start = len(divs) - per_year if len(divs) >= per_year else None
         previous = divs[-2 * per_year:-per_year] if len(divs) >= 2 * per_year else []
@@ -61,17 +61,17 @@ def summarize_dividends(dividends: list[Dividend], price: float, today: date) ->
     )
 
 
-def _frequency(divs: list[Dividend]) -> tuple[int | None, str | None]:
-    """최근 배당락일 간격(최대 8개)의 중앙값으로 정한 1년 횟수"""
+def _frequency(divs: list[Dividend]) -> tuple[timedelta, int | None, str | None]:
+    """최근 배당락일 간격(최대 8개)의 중앙값으로 정한 주기의 간격 위 경계 · 1년 횟수 · 이름(모르면 경계는 1년)"""
     tail = divs[-9:]
     gaps = sorted((b.ex_date - a.ex_date).days for a, b in pairwise(tail))
     if not gaps:
-        return None, None
+        return YEAR, None, None
     median = gaps[len(gaps) // 2]
     for limit, per_year, label in FREQUENCIES:
         if median <= limit:
-            return per_year, label
-    return None, None
+            return timedelta(days=limit), per_year, label
+    return YEAR, None, None
 
 
 def _jump(before: float, after: float) -> bool:
