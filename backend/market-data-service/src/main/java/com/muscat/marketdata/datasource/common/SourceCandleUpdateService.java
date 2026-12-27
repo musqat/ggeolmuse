@@ -59,7 +59,7 @@ public class SourceCandleUpdateService implements com.muscat.marketdata.domain.s
   private final Clock clock;
 
   // 관리자 재수집 기본값과 같음(이 날부터 받을 때는 과거 종가 비교 안 함)
-  private static final LocalDate FULL_HISTORY_FROM = LocalDate.of(1970, 1, 1);
+  static final LocalDate FULL_HISTORY_FROM = LocalDate.of(1970, 1, 1);
 
   // self-injection: saveBoth에서 proxy 통해 호출해야 REQUIRES_NEW가 실제로 적용됨
   @Lazy
@@ -120,6 +120,10 @@ public class SourceCandleUpdateService implements com.muscat.marketdata.domain.s
         resyncFullHistory(symbol, to);
         return CandleSave.notSaved(CandleSaveOutcome.RESYNC_REQUESTED);
       }
+
+      // 받은 기간 앞의 수정 종가도 새 배당만큼 맞춤(값을 고치기 전에 비율을 구함)
+      CandleMerge.adjustedShift(existing, candles).ifPresent(shift ->
+        candleRepository.scaleAdjustedCloseBefore(symbol, shift.currency(), shift.date(), shift.ratio()));
 
       CandleMerge.Result merged = CandleMerge.merge(existing, candles);
       int inserted = merged.inserts().isEmpty() ? 0 : candleRepository.insertIgnoringExisting(merged.inserts());

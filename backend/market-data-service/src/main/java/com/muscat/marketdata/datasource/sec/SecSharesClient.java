@@ -7,8 +7,8 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.stream.Collectors;
 import lombok.extern.slf4j.Slf4j;
+import org.jspecify.annotations.Nullable;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -40,8 +40,8 @@ public class SecSharesClient {
   public record SharesFact(long cik, LocalDate end, long val) {
   }
 
-  // 티커의 발행사와 그 발행사의 대표 티커 · 보통주 수(공시에 회사 전체 주식 수가 없으면 0)
-  public record IssuerShares(long cik, String primary, long count) {
+  // 티커의 발행사와 그 발행사의 대표 티커 · 보통주 수 · 그 기준일(공시에 회사 전체 주식 수가 없으면 0 · null)
+  public record IssuerShares(long cik, String primary, long count, @Nullable LocalDate asOf) {
   }
 
   @Autowired
@@ -74,13 +74,13 @@ public class SecSharesClient {
     return frames;
   }
 
-  // 회사(CIK)마다 기준일이 가장 늦은 주식 수
-  static Map<Long, Long> latestByCik(List<SharesFact> facts) {
+  // 회사(CIK)마다 기준일이 가장 늦은 공시
+  static Map<Long, SharesFact> latestByCik(List<SharesFact> facts) {
     Map<Long, SharesFact> latest = new HashMap<>();
     for (SharesFact fact : facts) {
       latest.merge(fact.cik(), fact, (kept, next) -> next.end().isAfter(kept.end()) ? next : kept);
     }
-    return latest.values().stream().collect(Collectors.toMap(SharesFact::cik, SharesFact::val));
+    return latest;
   }
 
   // 티커(대문자)별 발행사 주식 수, CIK 가 같은 티커는 같은 값
@@ -95,11 +95,15 @@ public class SecSharesClient {
     for (String frame : frames(today)) {
       facts.addAll(fetchFrame(frame));
     }
-    Map<Long, Long> shares = latestByCik(facts);
+    Map<Long, SharesFact> shares = latestByCik(facts);
 
     Map<String, IssuerShares> byTicker = new HashMap<>();
     tickers.forEach((cik, symbols) -> {
-      IssuerShares issuer = new IssuerShares(cik, CommonStockRule.primary(symbols), shares.getOrDefault(cik, 0L));
+      SharesFact fact = shares.get(cik);
+      String primary = CommonStockRule.primary(symbols);
+      IssuerShares issuer = fact == null
+        ? new IssuerShares(cik, primary, 0, null)
+        : new IssuerShares(cik, primary, fact.val(), fact.end());
       symbols.forEach(symbol -> byTicker.put(symbol, issuer));
     });
     log.info("[SEC] 주식 수 수집: 회사 {}개, 티커 {}개", shares.size(), byTicker.size());

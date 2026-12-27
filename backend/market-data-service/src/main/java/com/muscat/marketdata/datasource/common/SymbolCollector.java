@@ -159,7 +159,7 @@ public class SymbolCollector {
     }
   }
 
-  // 목록 이름 갱신 · 목록에서 빠진 종목 내림 · 걸러진 종목 비활성 · 다시 나온 폐지 종목 되살림 · 일봉 끊긴 종목 수집 요청 · DB 에 없는 심볼 추가(목록 조회가 실패해도 예외를 밖으로 내지 않음, 목록을 받아 처리했으면 true)
+  // 목록 이름 갱신 · 목록에서 빠진 종목 내림 · 걸러진 종목 비활성 · 다시 나온 폐지 종목 되살림 · 일봉 끊긴 종목 수집 요청 · DB 에 없는 심볼 추가와 전 기간 수집 요청(목록 조회가 실패해도 예외를 밖으로 내지 않음, 목록을 받아 처리했으면 true)
   private boolean collectNewlyListed(LocalDate from, LocalDate to) {
     try {
       SymbolCatalog.Listing listing = symbolCatalog.fetchListing();
@@ -189,7 +189,7 @@ public class SymbolCollector {
       for (Asset asset : newcomers) {
         try {
           Asset persisted = assetRepository.save(asset);
-          assetEventPort.publishAssetCreated(persisted, true, from, to, true);
+          assetEventPort.publishAssetCreated(persisted, true, SourceCandleUpdateService.FULL_HISTORY_FROM, to, true);
           saved++;
         } catch (Exception e) {
           log.error("[신규종목] 저장 실패: symbol={}, error={}",

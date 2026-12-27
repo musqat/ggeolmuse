@@ -82,7 +82,7 @@ public class Asset {
     return ETF_TYPE.equals(assetType);
   }
 
-  // 공급원 상장 목록에서 이름을 받은 적이 있는 종목(관리자가 손으로 넣은 종목은 아님)
+  // 상장 목록을 따르는 종목(관리자가 손으로 넣었거나 되살린 종목은 아님)
   public boolean isFromListing() {
     return sourceName != null;
   }
@@ -119,6 +119,12 @@ public class Asset {
     this.active = true;
     this.delistedDate = null;
     this.inactiveReason = null;
+  }
+
+  // 관리자 복구(목록 이름을 지워 이름 규칙 · 목록에서 빠짐으로 다시 내리지 않음, 거른 목록에 있으면 다음 확인 때 목록 이름이 다시 채워짐)
+  public void restoreByAdmin() {
+    restore();
+    this.sourceName = null;
   }
 
   // 상장 목록에 다시 나오면 되살릴 종목(폐지일 없이 꺼 둔 종목 · 관리자가 지운 종목 · 일봉이 끊긴 종목은 아님)

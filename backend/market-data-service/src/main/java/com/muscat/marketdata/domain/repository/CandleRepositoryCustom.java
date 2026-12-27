@@ -1,6 +1,7 @@
 package com.muscat.marketdata.domain.repository;
 
 import com.muscat.marketdata.domain.entity.Candle;
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
@@ -15,6 +16,12 @@ public interface CandleRepositoryCustom {
 
   // 없는 봉만 한 번에 넣음(종목 · 날짜 · 통화가 같은 행이 있으면 건너뜀), 넣은 수
   int insertIgnoringExisting(List<Candle> candles);
+
+  // 그 날짜 앞 봉의 수정 종가에 비율을 곱함, 바꾼 행 수
+  int scaleAdjustedCloseBefore(String symbol, String currency, LocalDate date, BigDecimal ratio);
+
+  // 시작일 이후 모든 종목의 분할 봉
+  List<Candle> findSplitsSince(LocalDate from);
 
   // 활성 종목 중 시작일 이후 분할 계수가 기록된 종목(이름순)
   List<String> findSymbolsWithSplits(LocalDate from);

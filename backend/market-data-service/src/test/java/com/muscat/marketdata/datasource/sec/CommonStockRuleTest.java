@@ -25,7 +25,7 @@ class CommonStockRuleTest {
     "BBD, BBDO, Banco Bradesco S.A."
   })
   void common(String primary, String ticker, String name) {
-    assertThat(CommonStockRule.isCommonStock(new IssuerShares(1, primary, 100), ticker, name)).isTrue();
+    assertThat(CommonStockRule.isCommonStock(new IssuerShares(1, primary, 100, null), ticker, name)).isTrue();
   }
 
   @ParameterizedTest(name = "{1} (대표 {0})")
@@ -41,13 +41,13 @@ class CommonStockRuleTest {
     "YCY, YCY-U, AA Mission Acquisition Corp II"
   })
   void notCommon(String primary, String ticker, String name) {
-    assertThat(CommonStockRule.isCommonStock(new IssuerShares(1, primary, 100), ticker, name)).isFalse();
+    assertThat(CommonStockRule.isCommonStock(new IssuerShares(1, primary, 100, null), ticker, name)).isFalse();
   }
 
   @Test
   @DisplayName("보통주가 상장돼 있지 않은 발행사는 대표 티커도 보통주가 아님")
   void issuerWithoutCommonStock() {
-    assertThat(CommonStockRule.isCommonStock(new IssuerShares(312070, "ATMP", 100), "ATMP", "iPath Select MLP ETN")).isFalse();
+    assertThat(CommonStockRule.isCommonStock(new IssuerShares(312070, "ATMP", 100, null), "ATMP", "iPath Select MLP ETN")).isFalse();
   }
 
   @Test

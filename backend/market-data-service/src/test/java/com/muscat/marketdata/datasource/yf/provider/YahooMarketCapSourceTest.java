@@ -15,6 +15,7 @@ import com.muscat.marketdata.datasource.sec.SecSharesClient;
 import com.muscat.marketdata.datasource.sec.SecSharesClient.IssuerShares;
 import com.muscat.marketdata.domain.entity.Asset;
 import com.muscat.marketdata.domain.repository.AssetRepository;
+import com.muscat.marketdata.domain.repository.CandleRepository;
 import com.muscat.marketdata.domain.service.support.TaskRuns;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.math.BigDecimal;
@@ -38,12 +39,16 @@ class YahooMarketCapSourceTest {
   private final SecSharesClient sec = mock(SecSharesClient.class);
   private final AssetRepository assetRepository = mock(AssetRepository.class);
   private final YahooMarketCapSource source = new YahooMarketCapSource(sec, CLOCK);
-  private final MarketCapUpdater service = new MarketCapUpdater(source, assetRepository, mock(TaskRuns.class),
-    new SimpleMeterRegistry());
+  private final MarketCapUpdater service = new MarketCapUpdater(source, assetRepository, mock(CandleRepository.class),
+    mock(TaskRuns.class), new SimpleMeterRegistry());
 
   // 티커 하나만 있는 발행사
   private static IssuerShares own(String symbol, long count) {
-    return new IssuerShares(1, symbol, count);
+    return own(symbol, count, null);
+  }
+
+  private static IssuerShares own(String symbol, long count, LocalDate asOf) {
+    return new IssuerShares(1, symbol, count, asOf);
   }
 
   private static Asset named(String symbol, String name) {
@@ -67,6 +72,17 @@ class YahooMarketCapSourceTest {
   }
 
   @Test
+  @DisplayName("공시 주식 수로 계산한 종목은 주식 수 기준일을 함께 돌려준다")
+  void returnsSharesDate() {
+    LocalDate asOf = LocalDate.of(2026, 6, 1);
+    given(sec.sharesByTicker(TODAY)).willReturn(Map.of("NVDA", own("NVDA", 3_000_000_000L, asOf), "NOCLOSE", own("NOCLOSE", 1_000L, asOf)));
+
+    MarketCaps caps = source.fetchMarketCaps(List.of(asset("NVDA", "100"), asset("NOCLOSE", null)));
+
+    assertThat(caps.sharesAsOf()).containsOnly(Map.entry("NVDA", asOf));
+  }
+
+  @Test
   @DisplayName("예탁증서는 본주 수를 한 증서의 본주 수로 나눠 곱한다")
   void dividesByDepositaryRatio() {
     given(sec.sharesByTicker(TODAY)).willReturn(Map.of(
@@ -82,10 +98,10 @@ class YahooMarketCapSourceTest {
   @Test
   @DisplayName("발행사가 같은 우선주 · 회사채 · 지수증권은 시가총액이 없는 종목으로, 다른 클래스 주식은 계산한다")
   void skipsNonCommonStock() {
-    IssuerShares deutsche = new IssuerShares(1159508, "DB", 100);
-    IssuerShares alphabet = new IssuerShares(1652044, "GOOG", 200);
+    IssuerShares deutsche = new IssuerShares(1159508, "DB", 100, null);
+    IssuerShares alphabet = new IssuerShares(1652044, "GOOG", 200, null);
     given(sec.sharesByTicker(TODAY)).willReturn(Map.of("DB", deutsche, "DGP", deutsche, "GOOG", alphabet, "GOOGL", alphabet,
-      "VXX", new IssuerShares(312070, "ATMP", 300)));
+      "VXX", new IssuerShares(312070, "ATMP", 300, null)));
 
     MarketCaps caps = source.fetchMarketCaps(List.of(named("DB", "Deutsche Bank AG"), named("DGP", "Deutsche Bank AG London"),
       named("GOOG", "Alphabet Inc - Class C"), named("GOOGL", "Alphabet Inc - Class A"), named("VXX", "iPath Series B")));
@@ -97,7 +113,7 @@ class YahooMarketCapSourceTest {
   @Test
   @DisplayName("회사 주식 수가 없으면 보통주는 그대로 두고 회사채 · 우선주만 시가총액이 없는 종목으로")
   void skipsIssuerWithoutCount() {
-    IssuerShares comcast = new IssuerShares(1166691, "CMCSA", 0);
+    IssuerShares comcast = new IssuerShares(1166691, "CMCSA", 0, null);
     given(sec.sharesByTicker(TODAY)).willReturn(Map.of("CMCSA", comcast, "CCZ", comcast));
 
     MarketCaps caps = source.fetchMarketCaps(List.of(named("CMCSA", "Comcast Corp - Class A"), named("CCZ", "Comcast Corp")));

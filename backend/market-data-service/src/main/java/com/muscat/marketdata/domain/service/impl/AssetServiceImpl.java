@@ -325,7 +325,7 @@ public class AssetServiceImpl implements AssetService {
     Asset asset = assetRepository.findById(upperSymbol)
       .orElseThrow(() -> new MarketDataException(MarketDataResponse.SYMBOL_NOT_FOUND));
 
-    asset.restore();
+    asset.restoreByAdmin();
     assetRepository.save(asset);
 
     log.info("종목 복구: symbol={}", upperSymbol);
@@ -374,7 +374,7 @@ public class AssetServiceImpl implements AssetService {
 
     List<Asset> assets = assetRepository.findAllById(upper);
 
-    assets.forEach(Asset::restore);
+    assets.forEach(Asset::restoreByAdmin);
     assetRepository.saveAll(assets);
 
     log.info("종목 일괄 복구 완료: 요청 {}개, 처리 {}개", upper.size(), assets.size());

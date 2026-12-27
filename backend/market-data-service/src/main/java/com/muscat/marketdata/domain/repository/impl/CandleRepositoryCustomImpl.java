@@ -4,10 +4,12 @@ import com.muscat.marketdata.domain.entity.Candle;
 import com.muscat.marketdata.domain.entity.QAsset;
 import com.muscat.marketdata.domain.entity.QCandle;
 import com.muscat.marketdata.domain.repository.CandleRepositoryCustom;
+import com.querydsl.core.types.dsl.BooleanExpression;
 import com.querydsl.core.types.dsl.Expressions;
 import com.querydsl.jpa.impl.JPAQueryFactory;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
@@ -63,6 +65,14 @@ public class CandleRepositoryCustomImpl implements CandleRepositoryCustom {
   }
 
   @Override
+  public int scaleAdjustedCloseBefore(String symbol, String currency, LocalDate date, BigDecimal ratio) {
+    return jdbcTemplate.update("""
+      UPDATE candle SET adjusted_close = adjusted_close * ?
+      WHERE symbol = ? AND currency = ? AND date < ?
+      """, ratio, symbol, currency, date);
+  }
+
+  @Override
   public Optional<Candle> findLatestBySymbol(String symbol) {
     Candle result = queryFactory
       .selectFrom(candle)
@@ -86,6 +96,19 @@ public class CandleRepositoryCustomImpl implements CandleRepositoryCustom {
   }
 
   @Override
+  public List<Candle> findSplitsSince(LocalDate from) {
+    return queryFactory
+      .selectFrom(candle)
+      .where(candle.date.goe(from).and(isSplit()))
+      .fetch();
+  }
+
+  // 1 은 SQL 에 직접(파라미터로 넘기면 부분 인덱스 idx_candle_split_date 를 못 탐)
+  private static BooleanExpression isSplit() {
+    return Expressions.booleanTemplate("{0} <> 1", candle.splitCoefficient);
+  }
+
+  @Override
   public List<String> findSymbolsWithSplits(LocalDate from) {
     // 상장폐지 종목 제외(야후 404 라 다시 못 받음)
     return queryFactory
@@ -93,8 +116,7 @@ public class CandleRepositoryCustomImpl implements CandleRepositoryCustom {
       .from(candle)
       .join(asset).on(asset.symbol.eq(candle.symbol))
       .where(candle.date.goe(from)
-        // 1 은 SQL 에 직접(파라미터로 넘기면 부분 인덱스 idx_candle_split_date 를 못 탐)
-        .and(Expressions.booleanTemplate("{0} <> 1", candle.splitCoefficient))
+        .and(isSplit())
         .and(asset.active.isTrue())
         // 분할일 봉까지 전 기간을 받은 종목 제외(분할일 = 기록 날짜면 받은 것)
         .and(asset.fullHistoryThrough.isNull().or(candle.date.gt(asset.fullHistoryThrough))))

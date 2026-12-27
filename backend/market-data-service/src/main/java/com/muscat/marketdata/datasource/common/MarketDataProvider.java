@@ -56,11 +56,11 @@ public final class MarketDataProvider {
     MarketCaps fetchMarketCaps(List<Asset> assets);
   }
 
-  // 찾은 시가총액과 시가총액이 없는 종목(발행사 값을 붙일 수 없는 회사채 · 우선주 · 지수증권)
-  public record MarketCaps(Map<String, Long> found, Set<String> none) {
+  // 찾은 시가총액 · 시가총액이 없는 종목(발행사 값을 붙일 수 없는 회사채 · 우선주 · 지수증권) · 공시 주식 수로 계산한 종목의 주식 수 기준일
+  public record MarketCaps(Map<String, Long> found, Set<String> none, Map<String, LocalDate> sharesAsOf) {
 
     public static MarketCaps of(Map<String, Long> found) {
-      return new MarketCaps(found, Set.of());
+      return new MarketCaps(found, Set.of(), Map.of());
     }
   }
 

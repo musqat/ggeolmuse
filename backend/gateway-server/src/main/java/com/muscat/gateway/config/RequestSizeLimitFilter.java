@@ -1,5 +1,6 @@
 package com.muscat.gateway.config;
 
+import java.util.concurrent.atomic.AtomicBoolean;
 import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
 import org.springframework.core.io.buffer.DataBuffer;
@@ -36,7 +37,7 @@ public class RequestSizeLimitFilter implements WebFilter {
         .map(body -> withBody(exchange, body))
         .defaultIfEmpty(exchange)
         .onErrorResume(DataBufferLimitException.class, e -> reject(exchange).then(Mono.empty()))
-        .flatMap(chain::filter);
+        .flatMap(passed -> chain.filter(passed).doFinally(signal -> releaseUnread(passed)));
   }
 
   private static Mono<Void> reject(ServerWebExchange exchange) {
@@ -52,12 +53,30 @@ public class RequestSizeLimitFilter implements WebFilter {
           h.setContentLength(body.readableByteCount());
         })
         .build();
-    ServerHttpRequest request = new ServerHttpRequestDecorator(mutated) {
-      @Override
-      public Flux<DataBuffer> getBody() {
-        return Flux.just(body);
-      }
-    };
-    return exchange.mutate().request(request).build();
+    return exchange.mutate().request(new JoinedBodyRequest(mutated, body)).build();
+  }
+
+  /** 거절 · 대체 응답처럼 아무도 읽지 않고 끝난 요청의 모은 본문 놓기 */
+  private static void releaseUnread(ServerWebExchange exchange) {
+    if (exchange.getRequest() instanceof JoinedBodyRequest request && !request.read.get()) {
+      DataBufferUtils.release(request.body);
+    }
+  }
+
+  /** 모은 본문을 든 요청(넘겨준 본문은 읽은 쪽이 놓음) */
+  private static final class JoinedBodyRequest extends ServerHttpRequestDecorator {
+
+    private final DataBuffer body;
+    private final AtomicBoolean read = new AtomicBoolean();
+
+    private JoinedBodyRequest(ServerHttpRequest request, DataBuffer body) {
+      super(request);
+      this.body = body;
+    }
+
+    @Override
+    public Flux<DataBuffer> getBody() {
+      return Flux.just(body).doOnNext(buffer -> read.set(true));
+    }
   }
 }
