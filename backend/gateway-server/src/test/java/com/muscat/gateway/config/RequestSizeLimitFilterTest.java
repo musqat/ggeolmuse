@@ -2,12 +2,17 @@ package com.muscat.gateway.config;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import io.netty.buffer.ByteBuf;
+import io.netty.buffer.ByteBufAllocator;
+import io.netty.buffer.UnpooledByteBufAllocator;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.core.io.buffer.DataBuffer;
+import org.springframework.core.io.buffer.DataBufferUtils;
 import org.springframework.core.io.buffer.DefaultDataBufferFactory;
+import org.springframework.core.io.buffer.NettyDataBufferFactory;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.mock.http.server.reactive.MockServerHttpRequest;
@@ -33,6 +38,18 @@ class RequestSizeLimitFilterTest {
     forwarded.set(exchange);
     return Mono.empty();
   };
+
+  private static final ByteBufAllocator ALLOCATOR = UnpooledByteBufAllocator.DEFAULT;
+
+  private static ByteBuf nettyBody() {
+    return ALLOCATOR.buffer(CHUNK).writeZero(CHUNK);
+  }
+
+  private static MockServerWebExchange chunkedOf(ByteBuf body) {
+    return MockServerWebExchange.from(MockServerHttpRequest.post("/api/analysis/strategy")
+        .header(HttpHeaders.TRANSFER_ENCODING, "chunked")
+        .body(Flux.just(new NettyDataBufferFactory(ALLOCATOR).wrap(body))));
+  }
 
   private MockServerWebExchange post(long contentLength) {
     return MockServerWebExchange.from(MockServerHttpRequest.post("/api/analysis/strategy").contentLength(contentLength));
@@ -70,6 +87,33 @@ class RequestSizeLimitFilterTest {
     assertThat(headers.containsHeader(HttpHeaders.TRANSFER_ENCODING)).isFalse();
     Long bytes = forwarded.get().getRequest().getBody().map(DataBuffer::readableByteCount).reduce(0L, Long::sum).block();
     assertThat(bytes).isEqualTo(RequestSizeLimitFilter.MAX_BYTES);
+  }
+
+  @Test
+  @DisplayName("뒤에서 읽지 않고 끝난 조각 본문은 버퍼를 놓는다(로그인 확인에서 거절 · 뒤쪽 오류)")
+  void unreadChunkedBody_IsReleased() {
+    ByteBuf rejected = nettyBody();
+    filter.filter(chunkedOf(rejected), chain).block();
+    assertThat(rejected.refCnt()).isZero();
+
+    ByteBuf failed = nettyBody();
+    filter.filter(chunkedOf(failed), exchange -> Mono.error(new IllegalStateException()))
+        .onErrorComplete(IllegalStateException.class).block();
+    assertThat(failed.refCnt()).isZero();
+  }
+
+  @Test
+  @DisplayName("뒤에서 읽은 조각 본문은 읽은 쪽이 놓고 필터는 다시 놓지 않는다")
+  void readChunkedBody_IsReleasedOnce() {
+    ByteBuf body = nettyBody();
+
+    filter.filter(chunkedOf(body), exchange -> exchange.getRequest().getBody()
+        .doOnNext(buffer -> {
+          assertThat(buffer.readableByteCount()).isEqualTo(CHUNK);
+          DataBufferUtils.release(buffer);
+        }).then()).block();
+
+    assertThat(body.refCnt()).isZero();
   }
 
   @Test
