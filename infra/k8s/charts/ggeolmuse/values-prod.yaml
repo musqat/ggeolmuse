@@ -143,7 +143,7 @@ services:
   userService:
     replicaCount: 2
     image:
-      tag: "3.5.8"
+      tag: "3.5.9"
     env:
       # market-data 와 같은 한국 시각(저장 시각 · 오늘 날짜 기준, 옛 UTC 시각은 Flyway V6 이 옮김)
       TZ: "Asia/Seoul"
@@ -167,7 +167,7 @@ services:
   tradeService:
     replicaCount: 2
     image:
-      tag: "3.5.7"
+      tag: "3.5.8"
     env:
       TZ: "Asia/Seoul"
     probes:
@@ -258,7 +258,7 @@ services:
 frontend:
   replicaCount: 2
   image:
-    tag: "3.5.13"
+    tag: "3.5.14"
   resources:
     limits:
       memory: 256Mi
