@@ -23,7 +23,7 @@ class AccountResponseDtoTest {
     ReflectionTestUtils.setField(account, "createdAt", createdAt);
 
     assertThat(AccountSummaryDto.from(account)).isEqualTo(new AccountSummaryDto(3L, "연습", "ACC0000000000001",
-      new BigDecimal("0.001"), new BigDecimal("12.50"), new BigDecimal("150000"), createdAt));
+      new BigDecimal("0.001"), new BigDecimal("0.002"), new BigDecimal("12.50"), new BigDecimal("150000"), createdAt));
     assertThat(AccountResponseDto.from(account)).isEqualTo(new AccountResponseDto(3L, "연습", "ACC0000000000001", createdAt,
       new BigDecimal("150000"), new BigDecimal("12.50"), new BigDecimal("1300"), new BigDecimal("16250"),
       new BigDecimal("0.001"), new BigDecimal("0.002")));

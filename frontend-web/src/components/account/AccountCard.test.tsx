@@ -2,35 +2,24 @@ import { describe, it, expect, vi } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { AccountCard } from './AccountCard'
-import type { AccountSummary, AccountBalance } from '../../services/api'
+import type { AccountSummary } from '../../services/api'
 
 const account: AccountSummary = {
   accountId: 1,
   accountName: '메인 계좌',
   accountNumber: '1001-2024-0001',
   commissionRate: 0.0025,
+  slippageRate: 0.001,
   usdBalance: 1000,
   krwBalance: 1300000,
 }
 
 function renderCard(slippageRate: number) {
-  const balance: AccountBalance = {
-    accountName: '메인 계좌',
-    accountNumber: '1001-2024-0001',
-    balanceKrw: 1300000,
-    balanceUsd: 1000,
-    currentValueKrw: 2600000,
-    myAvgExchangeRate: 1300,
-    currentExchangeRate: 1320,
-    commissionRate: 0.0025,
-    slippageRate,
-  }
-
   render(
     <MemoryRouter>
       <AccountCard
-        account={account}
-        balance={balance}
+        account={{ ...account, slippageRate }}
+        balance={{ balanceKrw: 1300000, balanceUsd: 1000 }}
         formatBalance={(amount, currency) => `${currency} ${amount}`}
         onDeposit={vi.fn()}
         onExchange={vi.fn()}

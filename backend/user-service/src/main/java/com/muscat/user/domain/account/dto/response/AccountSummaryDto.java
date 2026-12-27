@@ -19,6 +19,9 @@ public record AccountSummaryDto(
   @Schema(description = "거래 수수료율 (0~5%)", example = "0.0025")
   BigDecimal commissionRate,  // 수수료율
 
+  @Schema(description = "슬리피지율", example = "0.001")
+  BigDecimal slippageRate,    // 슬리피지율
+
   @Schema(description = "USD 잔액", example = "10000.00")
   BigDecimal usdBalance,      // USD 잔액
 
@@ -35,6 +38,7 @@ public record AccountSummaryDto(
       account.getAccountName(),
       account.getAccountNumber(),
       account.getCommissionRate(),
+      account.getSlippageRate(),
       account.getBalanceUsd(),
       account.getBalanceKrw(),
       account.getCreatedAt()

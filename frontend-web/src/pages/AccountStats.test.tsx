@@ -123,11 +123,6 @@ const MARKET: MarketComparisonResponse = {
   currentProfitKrw: 310_000,
 }
 
-const BALANCES: Record<number, { balanceKrw: number; balanceUsd: number }> = {
-  3: { balanceKrw: 1_000_000, balanceUsd: 100 },
-  5: { balanceKrw: 500_000, balanceUsd: 0 },
-}
-
 function renderPage() {
   vi.mocked(useAuth).mockReturnValue({ isAuthenticated: true } as never)
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
@@ -146,11 +141,12 @@ const statLabels = () => [...document.querySelectorAll('[data-stat]')].map((elem
 beforeEach(() => {
   vi.clearAllMocks()
   vi.mocked(accountsApi.getAccounts).mockResolvedValue({
-    data: [{ accountId: 3, accountName: '연습' }, { accountId: 5, accountName: '배당' }],
+    data: [
+      { accountId: 3, accountName: '연습', krwBalance: 1_000_000, usdBalance: 100 },
+      { accountId: 5, accountName: '배당', krwBalance: 500_000, usdBalance: 0 },
+    ],
   } as never)
-  vi.mocked(accountsApi.getAccountBalance).mockImplementation(
-    async (id: number) => ({ data: { ...BALANCES[id], currentExchangeRate: 1350 } }) as never
-  )
+  vi.mocked(accountsApi.getAccountBalance).mockResolvedValue({ data: { currentExchangeRate: 1350 } } as never)
   vi.mocked(portfolioApi.getPortfolioSummary).mockResolvedValue({
     data: {
       totalCurrentValue: 250,

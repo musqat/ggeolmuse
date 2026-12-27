@@ -12,12 +12,12 @@ const RATE_FAILED = '환율을 불러오지 못했습니다. 다시 시도하거
 
 const BALANCE = { balanceKrw: 1_000_000, balanceUsd: 0 }
 
-function renderModal() {
+function renderModal(balance = BALANCE) {
   const onSubmit = vi.fn().mockResolvedValue(undefined)
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   render(
     <QueryClientProvider client={client}>
-      <ExchangeModal isOpen onClose={vi.fn()} onSubmit={onSubmit} accountBalance={BALANCE as never} />
+      <ExchangeModal isOpen onClose={vi.fn()} onSubmit={onSubmit} accountBalance={balance as never} />
     </QueryClientProvider>
   )
   return onSubmit
@@ -35,6 +35,29 @@ beforeEach(() => {
   vi.mocked(accountsApi.getCurrentExchangeRate).mockResolvedValue({ data: 1339.2 } as never)
 })
 afterEach(() => vi.restoreAllMocks())
+
+describe('ExchangeModal 한 번에 바꿀 수 있는 원화', () => {
+  it('한도를 보이고, 넘는 금액은 보내지 않고 한도를 알린다', async () => {
+    const alert = vi.spyOn(notify, 'error').mockImplementation(() => {})
+    const onSubmit = renderModal()
+    await screen.findByText(/현재 환율: ₩/)
+
+    expect(screen.getByText('원화는 한 번에 ₩50,000,000까지 환전할 수 있습니다')).toBeInTheDocument()
+    await userEvent.type(screen.getByPlaceholderText('환전할 KRW 금액'), '50000001')
+    await userEvent.click(screen.getByRole('button', { name: '환전하기' }))
+
+    expect(alert).toHaveBeenCalledWith('원화는 한 번에 ₩50,000,000까지 환전할 수 있습니다')
+    expect(onSubmit).not.toHaveBeenCalled()
+  })
+
+  it('잔액이 한도를 넘으면 전액 대신 한도까지 넣는다', async () => {
+    renderModal({ balanceKrw: 60_000_000, balanceUsd: 0 })
+
+    await userEvent.click(screen.getByRole('button', { name: '최대' }))
+
+    expect(screen.getByPlaceholderText('환전할 KRW 금액')).toHaveValue('50,000,000')
+  })
+})
 
 describe('ExchangeModal 이름표', () => {
   it('방향 · 금액 · 수동 환율 칸을 이름표로 찾을 수 있다', async () => {

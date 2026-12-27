@@ -1,12 +1,12 @@
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ArrowDownRight, RefreshCw, Trash2, Wallet } from 'lucide-react';
-import type { AccountSummary, AccountBalance } from '../../services/api';
+import type { AccountSummary, AccountCash } from '../../services/api';
 import { formatPercent } from '../../utils/format';
 
 export interface AccountCardProps {
   account: AccountSummary;
-  balance: AccountBalance;
+  balance: AccountCash;
   formatBalance: (amount: number, currency: 'KRW' | 'USD') => string;
   onDeposit: (accountId: number) => void;
   onExchange: (accountId: number) => void;
@@ -59,7 +59,7 @@ export const AccountCard: React.FC<AccountCardProps> = ({
 
         <div className="flex items-center justify-between text-sm">
           <span className="text-tx-2">슬리피지</span>
-          <span className="font-medium">{formatPercent(balance.slippageRate * 100)}</span>
+          <span className="font-medium">{formatPercent(account.slippageRate * 100)}</span>
         </div>
 
         {/* 액션 버튼 그룹 */}

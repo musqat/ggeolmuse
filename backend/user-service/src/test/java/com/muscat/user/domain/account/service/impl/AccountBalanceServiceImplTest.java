@@ -315,7 +315,7 @@ class AccountBalanceServiceImplTest {
       BalanceResponseDto result = accountBalanceService.getAccountBalance(accountId, userId);
 
       // then
-      assertThat(result).isNotNull();
+      assertThat(result.exchangeRateFallback()).isTrue();
       verify(accountLogger).logExchangeRateFallback(any(BigDecimal.class), anyString());
     }
   }
@@ -455,7 +455,7 @@ class AccountBalanceServiceImplTest {
       BalanceResponseDto result = accountBalanceService.getAccountBalance(accountId, userId);
 
       // then
-      assertThat(result).isNotNull();
+      assertThat(result.exchangeRateFallback()).isFalse();
       verify(marketDataPort).getLatestFxRate();
     }
 

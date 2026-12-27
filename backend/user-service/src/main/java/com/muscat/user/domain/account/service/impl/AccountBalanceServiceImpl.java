@@ -57,9 +57,9 @@ public class AccountBalanceServiceImpl implements AccountBalanceService {
     Account account = accountRepository.findByIdAndUserId(accountId, userId)
       .orElseThrow(() -> new AccountException(AccountResponse.ACCOUNT_NOT_FOUND));
 
-    BigDecimal currentExchangeRate = currentRateOrFallback();
-
-    return BalanceResponseDto.of(account, currentExchangeRate);
+    BigDecimal rate = latestValidRate();
+    return rate != null ? BalanceResponseDto.of(account, rate, false)
+      : BalanceResponseDto.of(account, fallbackRate(), true);
   }
 
   @Override
@@ -171,12 +171,8 @@ public class AccountBalanceServiceImpl implements AccountBalanceService {
     return rate;
   }
 
-  // 최신 환율, 못 받으면 설정의 고정 대체 환율
-  private BigDecimal currentRateOrFallback() {
-    BigDecimal rate = latestValidRate();
-    if (rate != null) {
-      return rate;
-    }
+  // 최신 환율을 못 받았을 때 쓰는 설정의 고정 대체 환율
+  private BigDecimal fallbackRate() {
     BigDecimal fallbackRate = appProperties.getExchangeRate().getFallbackRate();
     log.info("Fallback 환율 사용: {}", fallbackRate);
     accountLogger.logExchangeRateFallback(fallbackRate, "Market-data 서비스 연결 실패");
