@@ -84,6 +84,18 @@ class CandleRepositorySplitTest {
   }
 
   @Test
+  @DisplayName("시작일부터 모든 종목의 분할 봉만 준다")
+  void 모든_종목의_분할_봉() {
+    candle("AAPL", LocalDate.of(2020, 8, 28), "1");
+    candle("AAPL", LocalDate.of(2020, 8, 31), "4");
+    candle("NVDA", LocalDate.of(2024, 6, 10), "10");
+    candle("MSFT", LocalDate.of(2003, 2, 18), "2");   // 시작일 이전
+
+    assertThat(candleRepository.findSplitsSince(LocalDate.of(2020, 8, 31)))
+      .extracting(Candle::getSymbol).containsExactlyInAnyOrder("AAPL", "NVDA");
+  }
+
+  @Test
   @DisplayName("한 종목의 시작일부터 계수가 1 이 아닌 봉만 날짜 순으로 반환")
   void 한_종목의_분할_봉() {
     candle("AAPL", LocalDate.of(2014, 6, 9), "7");

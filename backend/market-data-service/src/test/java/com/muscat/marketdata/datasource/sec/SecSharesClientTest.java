@@ -66,7 +66,7 @@ class SecSharesClientTest {
       new SharesFact(1652044, LocalDate.of(2026, 7, 20), 12_000_000_000L));
 
     assertThat(SecSharesClient.latestByCik(facts))
-      .containsOnly(Map.entry(320193L, 14_700_000_000L), Map.entry(1652044L, 12_000_000_000L));
+      .containsOnly(Map.entry(320193L, facts.get(1)), Map.entry(1652044L, facts.get(2)));
   }
 
   @Test
@@ -88,10 +88,10 @@ class SecSharesClientTest {
       .andRespond(withSuccess(frame(row(9, "2025-12-31", 500_000_000L)), MediaType.APPLICATION_JSON));
 
     assertThat(client.sharesByTicker(TODAY)).containsOnly(
-      Map.entry("AAPL", new IssuerShares(320193, "AAPL", 14_700_000_000L)),
-      Map.entry("GOOGL", new IssuerShares(1652044, "GOOG", 12_000_000_000L)),
-      Map.entry("GOOG", new IssuerShares(1652044, "GOOG", 12_000_000_000L)),
-      Map.entry("NOFACT", new IssuerShares(9, "NOFACT", 500_000_000L)));
+      Map.entry("AAPL", new IssuerShares(320193, "AAPL", 14_700_000_000L, LocalDate.of(2026, 10, 17))),
+      Map.entry("GOOGL", new IssuerShares(1652044, "GOOG", 12_000_000_000L, LocalDate.of(2026, 7, 20))),
+      Map.entry("GOOG", new IssuerShares(1652044, "GOOG", 12_000_000_000L, LocalDate.of(2026, 7, 20))),
+      Map.entry("NOFACT", new IssuerShares(9, "NOFACT", 500_000_000L, LocalDate.of(2025, 12, 31))));
     server.verify();
   }
 
@@ -107,10 +107,10 @@ class SecSharesClientTest {
     }
 
     assertThat(client.sharesByTicker(TODAY)).containsOnly(
-      Map.entry("AAPL", new IssuerShares(320193, "AAPL", 14_900_000_000L)),
-      Map.entry("GOOGL", new IssuerShares(1652044, "GOOG", 0)),
-      Map.entry("GOOG", new IssuerShares(1652044, "GOOG", 0)),
-      Map.entry("NOFACT", new IssuerShares(9, "NOFACT", 0)));
+      Map.entry("AAPL", new IssuerShares(320193, "AAPL", 14_900_000_000L, LocalDate.of(2026, 7, 18))),
+      Map.entry("GOOGL", new IssuerShares(1652044, "GOOG", 0, null)),
+      Map.entry("GOOG", new IssuerShares(1652044, "GOOG", 0, null)),
+      Map.entry("NOFACT", new IssuerShares(9, "NOFACT", 0, null)));
     server.verify();
   }
 

@@ -3,14 +3,21 @@ package com.muscat.marketdata.datasource.common;
 import com.muscat.marketdata.datasource.common.MarketDataProvider.MarketCapSource;
 import com.muscat.marketdata.datasource.common.MarketDataProvider.MarketCaps;
 import com.muscat.marketdata.domain.entity.Asset;
+import com.muscat.marketdata.domain.entity.Candle;
 import com.muscat.marketdata.domain.repository.AssetRepository;
+import com.muscat.marketdata.domain.repository.CandleRepository;
 import com.muscat.marketdata.domain.service.support.TaskRuns;
 import io.micrometer.core.instrument.Gauge;
 import io.micrometer.core.instrument.MeterRegistry;
+import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.stream.Collectors;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 
@@ -26,14 +33,16 @@ public class MarketCapUpdater {
 
   private final MarketCapSource marketCapSource;
   private final AssetRepository assetRepository;
+  private final CandleRepository candleRepository;
   private final TaskRuns taskRuns;
   // 마지막 전체 갱신에서 넘긴 종목 가운데 바꾼 비율
   private volatile double coverage;
 
-  public MarketCapUpdater(MarketCapSource marketCapSource, AssetRepository assetRepository, TaskRuns taskRuns,
-                          MeterRegistry registry) {
+  public MarketCapUpdater(MarketCapSource marketCapSource, AssetRepository assetRepository,
+                          CandleRepository candleRepository, TaskRuns taskRuns, MeterRegistry registry) {
     this.marketCapSource = marketCapSource;
     this.assetRepository = assetRepository;
+    this.candleRepository = candleRepository;
     this.taskRuns = taskRuns;
     Gauge.builder("marketdata.market.cap.coverage", this, updater -> updater.coverage)
       .description("마지막 시가총액 전체 갱신에서 바꾼 종목 비율(0 ~ 1)")
@@ -44,7 +53,7 @@ public class MarketCapUpdater {
   public int updateAll(List<Asset> assets) {
     log.info("[시총] 전체 업데이트 시작: {}개 종목", assets.size());
     MarketCaps fetched = marketCapSource.fetchMarketCaps(assets);
-    Map<String, Long> caps = fetched.found();
+    Map<String, Long> caps = withSplits(assets, fetched);
     if (caps.isEmpty()) {
       log.warn("[시총] 시가총액 데이터 없음, 업데이트 중단");
       coverage = 0;
@@ -95,7 +104,7 @@ public class MarketCapUpdater {
       log.warn("[시총] 보통주가 아니라 시가총액 없음: symbol={}", upper);
       return false;
     }
-    Long marketCap = fetched.found().get(upper);
+    Long marketCap = withSplits(List.of(asset.get()), fetched).get(upper);
     if (marketCap == null || marketCap <= 0) {
       log.warn("[시총] 시가총액 없음: symbol={}", upper);
       return false;
@@ -105,6 +114,31 @@ public class MarketCapUpdater {
       log.info("[시총] 업데이트: symbol={}, marketCap={}", upper, marketCap);
     }
     return true;
+  }
+
+  // 공시 주식 수를 종가와 같은 분할 기준으로 맞춘 시가총액(주식 수 기준일 뒤부터 최근 종가 날짜까지 난 분할 계수를 곱함)
+  private Map<String, Long> withSplits(List<Asset> assets, MarketCaps fetched) {
+    Map<String, LocalDate> asOf = fetched.sharesAsOf();
+    if (asOf.isEmpty()) {
+      return fetched.found();
+    }
+    Map<String, List<Candle>> splits = candleRepository.findSplitsSince(Collections.min(asOf.values())).stream()
+      .collect(Collectors.groupingBy(Candle::getSymbol));
+    Map<String, Long> caps = new HashMap<>(fetched.found());
+    for (Asset asset : assets) {
+      String symbol = asset.getSymbol();
+      LocalDate sharesDate = asOf.get(symbol);
+      LocalDate closeDate = asset.getLatestDate();
+      if (sharesDate == null || closeDate == null || !splits.containsKey(symbol)) {
+        continue;
+      }
+      BigDecimal factor = splits.get(symbol).stream()
+        .filter(split -> split.getDate().isAfter(sharesDate) && !split.getDate().isAfter(closeDate))
+        .map(Candle::getSplitCoefficient)
+        .reduce(BigDecimal.ONE, BigDecimal::multiply);
+      caps.computeIfPresent(symbol, (key, cap) -> factor.multiply(BigDecimal.valueOf(cap)).longValue());
+    }
+    return caps;
   }
 
   // 저장된 시가총액이 있으면 비움(바꾼 행 수)

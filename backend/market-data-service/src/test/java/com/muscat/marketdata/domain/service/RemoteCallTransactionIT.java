@@ -129,7 +129,7 @@ class RemoteCallTransactionIT {
     listed.updateLatestClose(new BigDecimal("2"), DAY);
     assetRepository.save(listed);
     given(secSharesClient.sharesByTicker(any())).willAnswer(recording(
-      Map.of("AAPL", new IssuerShares(320193, "AAPL", 1_500_000L))));
+      Map.of("AAPL", new IssuerShares(320193, "AAPL", 1_500_000L, null))));
 
     assetService.updateAssetMarketCap("AAPL");
     marketCapUpdater.updateAll(assetRepository.findAll());

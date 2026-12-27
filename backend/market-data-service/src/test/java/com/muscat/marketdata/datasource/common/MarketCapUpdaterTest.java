@@ -13,9 +13,13 @@ import static org.mockito.Mockito.verify;
 import com.muscat.marketdata.datasource.common.MarketDataProvider.MarketCapSource;
 import com.muscat.marketdata.datasource.common.MarketDataProvider.MarketCaps;
 import com.muscat.marketdata.domain.entity.Asset;
+import com.muscat.marketdata.domain.entity.Candle;
 import com.muscat.marketdata.domain.repository.AssetRepository;
+import com.muscat.marketdata.domain.repository.CandleRepository;
 import com.muscat.marketdata.domain.service.support.TaskRuns;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
+import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -29,9 +33,10 @@ class MarketCapUpdaterTest {
 
   private final MarketCapSource marketCapSource = mock(MarketCapSource.class);
   private final AssetRepository assetRepository = mock(AssetRepository.class);
+  private final CandleRepository candleRepository = mock(CandleRepository.class);
   private final SimpleMeterRegistry registry = new SimpleMeterRegistry();
   private final TaskRuns taskRuns = mock(TaskRuns.class);
-  private final MarketCapUpdater updater = new MarketCapUpdater(marketCapSource, assetRepository, taskRuns, registry);
+  private final MarketCapUpdater updater = new MarketCapUpdater(marketCapSource, assetRepository, candleRepository, taskRuns, registry);
 
   private static Asset asset(String symbol) {
     return Asset.builder().symbol(symbol).name(symbol).build();
@@ -54,6 +59,38 @@ class MarketCapUpdaterTest {
     verify(assetRepository).updateMarketCap("DOWN", 1_000L);
     verify(assetRepository).updateMarketCap("NEW", 5_000L);
     verify(assetRepository).updateMarketCap("TENX", 1_000L);
+  }
+
+  @Test
+  @DisplayName("주식 수 기준일 뒤에 난 분할 · 병합만 시가총액에 곱한다(기준일 당일까지와 최근 종가 뒤의 분할은 뺌)")
+  void appliesSplitsAfterSharesDate() {
+    LocalDate asOf = LocalDate.of(2026, 6, 1);
+    LocalDate older = LocalDate.of(2026, 1, 5);
+    List<Asset> assets = List.of(priced("NVDA"), priced("REV"), priced("OLD"));
+    given(marketCapSource.fetchMarketCaps(any())).willReturn(new MarketCaps(
+      Map.of("NVDA", 300L, "REV", 1_000L, "OLD", 10L), Set.of(), Map.of("NVDA", asOf, "REV", asOf, "OLD", older)));
+    given(candleRepository.findSplitsSince(older)).willReturn(List.of(
+      split("NVDA", asOf, "4"), split("NVDA", LocalDate.of(2026, 6, 10), "10"),
+      split("REV", LocalDate.of(2026, 7, 1), "0.1"), split("OLD", LocalDate.of(2026, 12, 21), "2")));
+
+    updater.updateAll(assets);
+
+    verify(assetRepository).updateMarketCap("NVDA", 3_000L);
+    verify(assetRepository).updateMarketCap("REV", 100L);
+    verify(assetRepository).updateMarketCap("OLD", 10L);
+
+    given(assetRepository.findById("REV")).willReturn(Optional.of(priced("REV")));
+    given(marketCapSource.fetchMarketCaps(any())).willReturn(new MarketCaps(Map.of("REV", 2_000L), Set.of(), Map.of("REV", older)));
+    assertThat(updater.updateOne("rev")).isTrue();
+    verify(assetRepository).updateMarketCap("REV", 200L);
+  }
+
+  private static Asset priced(String symbol) {
+    return Asset.builder().symbol(symbol).name(symbol).latestDate(LocalDate.of(2026, 12, 18)).build();
+  }
+
+  private static Candle split(String symbol, LocalDate date, String coefficient) {
+    return Candle.builder().symbol(symbol).date(date).splitCoefficient(new BigDecimal(coefficient)).build();
   }
 
   @Test
@@ -109,7 +146,7 @@ class MarketCapUpdaterTest {
   @DisplayName("전체 갱신은 보통주가 아닌 종목에 저장된 시가총액을 비우고, 이미 빈 종목은 건드리지 않는다")
   void clearsNonCommonStock() {
     List<Asset> assets = List.of(asset("DB", 60L), asset("DGP", 190L), asset("VXX", null));
-    given(marketCapSource.fetchMarketCaps(assets)).willReturn(new MarketCaps(Map.of("DB", 61L), Set.of("DGP", "VXX")));
+    given(marketCapSource.fetchMarketCaps(assets)).willReturn(new MarketCaps(Map.of("DB", 61L), Set.of("DGP", "VXX"), Map.of()));
     given(assetRepository.updateMarketCap("DB", 61L)).willReturn(1);
 
     assertThat(updater.updateAll(assets)).isEqualTo(1);
@@ -160,7 +197,7 @@ class MarketCapUpdaterTest {
   void updateOneClearsNonCommonStock() {
     Asset dgp = asset("DGP", 190L);
     given(assetRepository.findById("DGP")).willReturn(Optional.of(dgp));
-    given(marketCapSource.fetchMarketCaps(List.of(dgp))).willReturn(new MarketCaps(Map.of(), Set.of("DGP")));
+    given(marketCapSource.fetchMarketCaps(List.of(dgp))).willReturn(new MarketCaps(Map.of(), Set.of("DGP"), Map.of()));
 
     assertThat(updater.updateOne("dgp")).isFalse();
     verify(assetRepository).clearMarketCap("DGP");

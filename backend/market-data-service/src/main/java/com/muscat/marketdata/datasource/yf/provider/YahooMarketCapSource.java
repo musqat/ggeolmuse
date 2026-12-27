@@ -44,6 +44,7 @@ public class YahooMarketCapSource implements MarketCapSource {
     }
 
     Map<String, Long> found = new HashMap<>();
+    Map<String, LocalDate> sharesAsOf = new HashMap<>();
     Set<String> none = new HashSet<>();
     for (Asset asset : assets) {
       String symbol = asset.getSymbol().toUpperCase(Locale.ROOT);
@@ -59,9 +60,12 @@ public class YahooMarketCapSource implements MarketCapSource {
       if (close != null && issuer.count() > 0) {
         found.put(symbol, close.multiply(BigDecimal.valueOf(issuer.count()))
           .divide(DepositaryRatios.of(symbol), 0, RoundingMode.HALF_UP).longValue());
+        if (issuer.asOf() != null) {
+          sharesAsOf.put(symbol, issuer.asOf());
+        }
       }
     }
     log.info("[YF-시총] SEC 주식 수 × 종가: {}/{}개 종목, 보통주가 아닌 종목 {}개", found.size(), assets.size(), none.size());
-    return new MarketCaps(found, none);
+    return new MarketCaps(found, none, sharesAsOf);
   }
 }
