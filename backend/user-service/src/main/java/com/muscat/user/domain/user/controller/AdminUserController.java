@@ -12,6 +12,8 @@ import com.muscat.user.domain.user.entity.User;
 import com.muscat.user.domain.user.service.UserAdminService;
 import com.muscat.user.domain.user.service.UserEmailService;
 import com.muscat.user.domain.user.service.UserService;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
@@ -45,6 +47,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 // 관리자용 사용자 관리 API(목록 · 역할 변경 · 계좌 조회)
 @Slf4j
+@Tag(name = "User Admin", description = "사용자 관리 (관리자)")
 @RestController
 @RequestMapping("/api/admin/users")
 @RequiredArgsConstructor
@@ -60,7 +63,8 @@ public class AdminUserController {
   private final AccountService accountService;
   private final AccountLedgerService accountLedgerService;
 
-  // 전체 사용자 목록 조회 (페이징)
+  @Operation(summary = "사용자 목록 조회",
+    description = "sort 는 createdAt,desc 처럼 칸과 방향이고, 비우면 가입 시각 내림차순입니다.")
   @GetMapping
   public ResponseEntity<Page<UserSummary>> getAllUsers(
     @RequestParam(defaultValue = "0") @Min(0) int page,
@@ -83,7 +87,8 @@ public class AdminUserController {
     return ResponseEntity.ok(userSummaries);
   }
 
-  // 특정 사용자 상세 조회
+  @Operation(summary = "사용자 상세 조회",
+    description = "사용자 정보와 모든 계좌의 잔액을 돌려줍니다.")
   @GetMapping("/{userId}")
   public ResponseEntity<UserDetail> getUser(@PathVariable Long userId) {
     log.info("사용자 상세 조회: userId={}", userId);
@@ -115,7 +120,8 @@ public class AdminUserController {
     return ResponseEntity.ok(detail);
   }
 
-  // 사용자 역할 변경
+  @Operation(summary = "역할 변경",
+    description = "Keycloak 역할도 같이 바꾸고, 관리자에서 내리면 그 사용자의 세션을 끝냅니다. 자기 역할은 바꿀 수 없습니다.")
   @PatchMapping("/{userId}/role")
   public ResponseEntity<UserSummary> updateUserRole(
     @PathVariable Long userId,
@@ -129,7 +135,8 @@ public class AdminUserController {
     return ResponseEntity.ok(UserSummary.from(updatedUser));
   }
 
-  // 사용자 활성화/비활성화
+  @Operation(summary = "활성 · 비활성 변경",
+    description = "Keycloak 계정도 같이 바꿉니다. 자기 계정은 비활성으로 바꿀 수 없습니다.")
   @PatchMapping("/{userId}/enabled")
   public ResponseEntity<UserSummary> updateUserEnabled(
     @PathVariable Long userId,
@@ -143,7 +150,8 @@ public class AdminUserController {
     return ResponseEntity.ok(UserSummary.from(updatedUser));
   }
 
-  // 계좌 · 종목 · 배당락일마다 지금까지 넣은 배당
+  @Operation(summary = "넣은 배당 조회",
+    description = "계좌 · 종목 · 배당락일마다 지금까지 넣은 배당을 쪽으로 나눠 돌려줍니다.")
   @GetMapping("/dividend-settlements")
   public ResponseEntity<DividendSettlementPage> getDividendSettlements(
     @RequestParam(defaultValue = "0") @Min(0) int page,
@@ -153,7 +161,8 @@ public class AdminUserController {
       settlements.map(DividendSettlementResponse::from).getContent(), settlements.isLast()));
   }
 
-  // 사용자 통계 조회
+  @Operation(summary = "사용자 통계",
+    description = "전체 · 활성 · 비활성 · 관리자 수를 돌려줍니다.")
   @GetMapping("/stats")
   public ResponseEntity<UserStats> getUserStats() {
     log.info("사용자 통계 조회");
@@ -172,7 +181,8 @@ public class AdminUserController {
     return ResponseEntity.ok(stats);
   }
 
-  // 강제 닉네임 변경
+  @Operation(summary = "닉네임 변경",
+    description = "다른 사용자가 쓰는 닉네임은 거절합니다.")
   @PatchMapping("/{userId}/nickname")
   public ResponseEntity<UserSummary> updateNickname(
     @PathVariable Long userId,
@@ -185,7 +195,8 @@ public class AdminUserController {
     return ResponseEntity.ok(UserSummary.from(updatedUser));
   }
 
-  // 강제 비밀번호 변경
+  @Operation(summary = "비밀번호 변경",
+    description = "Keycloak 비밀번호도 같이 바꿉니다.")
   @PatchMapping("/{userId}/password")
   public ResponseEntity<Void> updatePassword(
     @PathVariable Long userId,
@@ -198,7 +209,8 @@ public class AdminUserController {
     return ResponseEntity.ok().build();
   }
 
-  // 이메일 강제 인증
+  @Operation(summary = "이메일 인증 처리",
+    description = "인증 메일 없이 인증된 것으로 바꿉니다.")
   @PatchMapping("/{userId}/verify-email")
   public ResponseEntity<UserSummary> verifyEmail(@PathVariable Long userId) {
     log.info("Admin이 사용자 이메일 강제 인증: userId={}", userId);
@@ -208,7 +220,8 @@ public class AdminUserController {
     return ResponseEntity.ok(UserSummary.from(updatedUser));
   }
 
-  // 강제 탈퇴
+  @Operation(summary = "강제 탈퇴",
+    description = "사용자와 계좌를 지우고 받은 토큰을 막습니다. 자기 계정은 지울 수 없습니다.")
   @DeleteMapping("/{userId}")
   public ResponseEntity<Void> deleteUser(@PathVariable Long userId, @AuthenticationPrincipal Jwt jwt) {
     log.info("Admin이 사용자 강제 탈퇴: userId={}", userId);

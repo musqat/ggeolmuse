@@ -77,6 +77,9 @@ spec:
         {{- if ne $svc.name .Values.configServer.name }}
         - name: SPRING_CLOUD_CONFIG_LABEL
           value: {{ .Values.configServer.gitLabel | default "main" | quote }}
+        # 설정을 못 받으면 기동을 멈추고 다시 뜸(라우트 · DB 설정 없이 정상으로 보이지 않게)
+        - name: SPRING_CLOUD_CONFIG_FAIL_FAST
+          value: "true"
         {{- end }}
 {{- end }}
 

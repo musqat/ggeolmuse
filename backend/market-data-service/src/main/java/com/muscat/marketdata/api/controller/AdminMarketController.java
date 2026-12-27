@@ -31,6 +31,8 @@ import com.muscat.marketdata.domain.service.AssetService;
 import com.muscat.marketdata.domain.service.CandleRefreshService;
 import com.muscat.marketdata.domain.service.FxCollectionService;
 import com.muscat.marketdata.domain.service.SymbolScanService;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
@@ -53,6 +55,7 @@ import org.springframework.web.bind.annotation.*;
 
 // 관리자용 종목 · 시세 관리 API
 @Slf4j
+@Tag(name = "Market Admin", description = "종목 · 일봉 · 환율 관리 (관리자)")
 @RestController
 @RequestMapping("/api/admin/market")
 @RequiredArgsConstructor
@@ -69,13 +72,16 @@ public class AdminMarketController {
   // yahoo 프로바이더에서만 뜨는 빈이라 선택 주입
   private final ObjectProvider<SymbolCollector> symbolCollectorProvider;
 
-  // 결과 칸은 요약 목록과 같은 모양
+  @Operation(summary = "종목 검색",
+    description = "티커나 회사 이름으로 20개까지 찾습니다. 상장폐지 · 제외 종목도 나옵니다.")
   @GetMapping("/assets/search")
   public ResponseEntity<List<AssetSummaryDto>> searchSymbols(@RequestParam String keyword) {
     log.info("심볼 검색 요청: keyword={}", keyword);
     return ResponseEntity.ok(assetService.searchSymbols(keyword).stream().map(AssetSummaryDto::from).toList());
   }
 
+  @Operation(summary = "등록 전 종목 미리 보기",
+    description = "공급원에서 회사 정보를 받아 보여 주고 저장하지 않습니다.")
   @GetMapping("/assets/preview/{symbol}")
   public ResponseEntity<AdminAssetDto> previewSymbol(@PathVariable @NotBlank @Pattern(regexp = CommonConstants.SYMBOL_PATTERN) String symbol) {
     log.info("심볼 미리보기 요청: symbol={}", symbol);
@@ -85,6 +91,8 @@ public class AdminMarketController {
       .orElse(ResponseEntity.notFound().build());
   }
 
+  @Operation(summary = "종목 목록 조회",
+    description = "상장 · 상장폐지 · 제외 가운데 하나를 가격과 최신 일봉 날짜를 더해 돌려줍니다.")
   @GetMapping("/assets/summary")
   public ResponseEntity<PageResponse<AssetSummaryDto>> getAllAssetSummaries(
     @RequestParam(defaultValue = "0") @Min(0) int page,
@@ -104,6 +112,7 @@ public class AdminMarketController {
     return ResponseEntity.ok(PageResponse.from(summaries));
   }
 
+  @Operation(summary = "종목 조회")
   @GetMapping("/assets/{symbol}")
   public ResponseEntity<AdminAssetDto> getAsset(@PathVariable @NotBlank @Pattern(regexp = CommonConstants.SYMBOL_PATTERN) String symbol) {
     log.info("심볼 조회: symbol={}", symbol);
@@ -113,7 +122,8 @@ public class AdminMarketController {
       .orElse(ResponseEntity.notFound().build());
   }
 
-  // 이름이 비면 공급원에서 채움
+  @Operation(summary = "종목 추가",
+    description = "이름 · 국가 · 통화 · 유형이 비면 공급원에서 채웁니다. 원하면 일봉 수집도 시작합니다.")
   @PostMapping("/assets")
   public ResponseEntity<AssetResponse> createAsset(@Valid @RequestBody CreateAssetRequest request) {
     log.info("심볼 추가 요청: symbol={}, collectData={}", request.getSymbol(), request.isCollectData());
@@ -134,7 +144,7 @@ public class AdminMarketController {
     return ResponseEntity.status(HttpStatus.CREATED).body(AssetResponse.of(asset, message));
   }
 
-  // 종목 이름 수정(잘못 수집된 회사명 교정)
+  @Operation(summary = "종목 이름 수정")
   @PutMapping("/assets/{symbol}")
   public ResponseEntity<AssetResponse> updateAsset(
     @PathVariable @NotBlank @Pattern(regexp = CommonConstants.SYMBOL_PATTERN) String symbol,
@@ -145,7 +155,8 @@ public class AdminMarketController {
     return ResponseEntity.ok(AssetResponse.of(asset, "종목 이름이 수정되었습니다."));
   }
 
-  // 비활성으로 돌림(soft delete)
+  @Operation(summary = "종목 내리기",
+    description = "지우지 않고 비활성으로 바꾼 뒤 폐지일을 오늘로 적습니다.")
   @DeleteMapping("/assets/{symbol}")
   public ResponseEntity<Void> deleteAsset(@PathVariable @NotBlank @Pattern(regexp = CommonConstants.SYMBOL_PATTERN) String symbol) {
     log.info("심볼 삭제 요청: symbol={}", symbol);
@@ -154,6 +165,8 @@ public class AdminMarketController {
     return ResponseEntity.noContent().build();
   }
 
+  @Operation(summary = "종목 되살리기",
+    description = "폐지일을 지우고 수집 대상에 다시 넣습니다.")
   @PostMapping("/assets/{symbol}/restore")
   public ResponseEntity<Void> restoreAsset(@PathVariable @NotBlank @Pattern(regexp = CommonConstants.SYMBOL_PATTERN) String symbol) {
     log.info("심볼 복구 요청: symbol={}", symbol);
@@ -162,7 +175,8 @@ public class AdminMarketController {
     return ResponseEntity.noContent().build();
   }
 
-  // 여러 종목을 비활성으로 돌림(soft delete)
+  @Operation(summary = "여러 종목 내리기",
+    description = "지우지 않고 비활성으로 바꿉니다.")
   @PostMapping("/assets/bulk-delete")
   public ResponseEntity<BulkDeleteResponse> bulkDeleteAssets(@Valid @RequestBody BulkDeleteRequest request) {
     int size = request.getSymbols() == null ? 0 : request.getSymbols().size();
@@ -176,7 +190,8 @@ public class AdminMarketController {
       .build());
   }
 
-  // 여러 종목을 다시 상장 목록으로(폐지일을 지우고 수집 대상에 다시 넣음)
+  @Operation(summary = "여러 종목 되살리기",
+    description = "폐지일을 지우고 수집 대상에 다시 넣습니다.")
   @PostMapping("/assets/bulk-restore")
   public ResponseEntity<BulkRestoreResponse> bulkRestoreAssets(@Valid @RequestBody BulkRestoreRequest request) {
     int size = request.getSymbols() == null ? 0 : request.getSymbols().size();
@@ -190,6 +205,8 @@ public class AdminMarketController {
       .build());
   }
 
+  @Operation(summary = "한 종목 일봉 갱신",
+    description = "최근 일봉을 바로 받아 저장합니다.")
   @PostMapping("/assets/{symbol}/update-price")
   public ResponseEntity<UpdateResponse> updateAssetPrice(@PathVariable @NotBlank @Pattern(regexp = CommonConstants.SYMBOL_PATTERN) String symbol) {
     log.info("종목 가격 업데이트 요청: symbol={}", symbol);
@@ -198,6 +215,7 @@ public class AdminMarketController {
     return ResponseEntity.ok(UpdateResponse.of("종목 가격 데이터가 업데이트되었습니다: " + symbol));
   }
 
+  @Operation(summary = "한 종목 시가총액 갱신")
   @PostMapping("/assets/{symbol}/update-market-cap")
   public ResponseEntity<UpdateResponse> updateAssetMarketCap(@PathVariable @NotBlank @Pattern(regexp = CommonConstants.SYMBOL_PATTERN) String symbol) {
     log.info("종목 시가총액 업데이트 요청: symbol={}", symbol);
@@ -206,6 +224,8 @@ public class AdminMarketController {
     return ResponseEntity.ok(UpdateResponse.of("종목 시가총액이 업데이트되었습니다: " + symbol));
   }
 
+  @Operation(summary = "전 종목 시가총액 갱신",
+    description = "백그라운드로 시작합니다.")
   @PostMapping("/update/market-cap")
   public ResponseEntity<UpdateResponse> updateMarketCaps() {
     log.info("시가총액 수동 업데이트 요청");
@@ -218,6 +238,8 @@ public class AdminMarketController {
     return ResponseEntity.ok(UpdateResponse.of("시가총액 업데이트가 백그라운드에서 시작되었습니다."));
   }
 
+  @Operation(summary = "전 종목 일봉 갱신",
+    description = "백그라운드로 시작합니다.")
   @PostMapping("/update/candles")
   public ResponseEntity<UpdateResponse> updateCandles() {
     log.info("캔들 데이터 수동 업데이트 요청");
@@ -230,7 +252,8 @@ public class AdminMarketController {
     return ResponseEntity.ok(UpdateResponse.of("캔들 데이터 업데이트가 백그라운드에서 시작되었습니다."));
   }
 
-  // 평일 08:00 스케줄과 같은 일(DB 에 없는 심볼만 추가, 기존 종목은 그대로)
+  @Operation(summary = "새 종목 수집",
+    description = "평일 아침 예약과 같은 일을 백그라운드로 시작합니다.")
   @PostMapping("/update/symbols")
   public ResponseEntity<UpdateResponse> collectNewSymbols() {
     log.info("신규 종목 수동 수집 요청");
@@ -253,13 +276,15 @@ public class AdminMarketController {
     return new MarketDataException(MarketDataResponse.ADMIN_JOB_BUSY);
   }
 
-  // 분할 계수가 기록된 종목(탐색이 몇 분 걸려 마지막 결과만)
+  @Operation(summary = "분할 종목 탐색 결과",
+    description = "진행 여부와 마지막 탐색 결과를 돌려줍니다.")
   @GetMapping("/candles/unadjusted")
   public ResponseEntity<UnadjustedResponse> findUnadjusted() {
     return ResponseEntity.ok(lastScan(SymbolScanKind.SPLITS));
   }
 
-  // 분할 종목 탐색 시작(결과는 GET 으로)
+  @Operation(summary = "분할 종목 탐색 시작",
+    description = "백그라운드로 시작하고 결과는 GET 으로 봅니다.")
   @PostMapping("/candles/unadjusted/scan")
   public ResponseEntity<UnadjustedResponse> scanUnadjusted(
     @RequestParam(defaultValue = "1970-01-01") LocalDate from) {
@@ -273,7 +298,8 @@ public class AdminMarketController {
       .build());
   }
 
-  // 일봉이 오래 빈 종목(탐색이 전 종목 일봉을 훑어 마지막 결과만)
+  @Operation(summary = "일봉이 오래 빈 종목 결과",
+    description = "진행 여부와 마지막 탐색 결과를 돌려줍니다.")
   @GetMapping("/candles/gaps")
   public ResponseEntity<UnadjustedResponse> findCandleGaps() {
     return ResponseEntity.ok(lastScan(SymbolScanKind.GAPS));
@@ -294,7 +320,8 @@ public class AdminMarketController {
     return body.build();
   }
 
-  // 빈 구간 종목 탐색 시작(시작일이 없으면 최근 2년, 결과는 GET 으로, 다시 받기는 /candles/refresh)
+  @Operation(summary = "일봉이 오래 빈 종목 탐색 시작",
+    description = "시작일을 비우면 최근 2년을 봅니다. 결과는 GET 으로 봅니다.")
   @PostMapping("/candles/gaps/scan")
   public ResponseEntity<UnadjustedResponse> scanCandleGaps(@RequestParam(required = false) LocalDate from) {
     boolean started = scanService.start(SymbolScanKind.GAPS, from);
@@ -303,6 +330,8 @@ public class AdminMarketController {
     return ResponseEntity.accepted().body(UnadjustedResponse.builder().running(true).from(from).build());
   }
 
+  @Operation(summary = "고른 종목 일봉 다시 받기",
+    description = "시작일을 비우면 전 기간을 받습니다. 상장폐지 종목은 뺍니다.")
   @PostMapping("/candles/refresh")
   public ResponseEntity<RefreshResponse> refreshCandles(@Valid @RequestBody RefreshRequest request) {
     CandleRefreshResult result = candleRefreshService.refresh(request.getSymbols(), request.getFrom());
@@ -315,11 +344,15 @@ public class AdminMarketController {
       .build());
   }
 
+  @Operation(summary = "전 종목 전 기간 일봉 다시 받기",
+    description = "마지막 요청에서 정해진 간격이 지나야 받습니다.")
   @PostMapping("/candles/refresh-all")
   public ResponseEntity<RefreshAllResponse> refreshAllCandles() {
     return ResponseEntity.ok(RefreshAllResponse.of(candleRefreshService.refreshAll()));
   }
 
+  @Operation(summary = "마지막 전체 다시 받기 조회",
+    description = "한 번도 안 했으면 빈 값입니다.")
   @GetMapping("/candles/refresh-all")
   public ResponseEntity<RefreshAllResponse> lastRefreshAll() {
     return ResponseEntity.ok(candleRefreshService.lastRefreshAll()
@@ -327,13 +360,15 @@ public class AdminMarketController {
       .orElseGet(RefreshAllResponse::new));
   }
 
-  // 환율 빈 날과 진행 중이거나 마지막 수집
+  @Operation(summary = "환율 수집 상태",
+    description = "환율이 빈 날과 진행 중이거나 마지막인 수집을 돌려줍니다.")
   @GetMapping("/fx/collect")
   public ResponseEntity<FxCollectResponse> fxCollectStatus() {
     return ResponseEntity.ok(FxCollectResponse.of(fxCollectionService.status()));
   }
 
-  // 환율 빠진 날 채우기(missing) · 전체 다시 받기(all), 백그라운드 실행 · 진행은 GET 으로
+  @Operation(summary = "환율 수집 시작",
+    description = "missing 은 빠진 날만, all 은 전체를 다시 받습니다. 진행은 GET 으로 봅니다.")
   @PostMapping("/fx/collect")
   public ResponseEntity<FxCollectResponse> startFxCollect(@RequestParam(defaultValue = "missing") String mode) {
     FxCollectMode parsed = switch (mode.toLowerCase(Locale.ROOT)) {

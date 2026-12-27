@@ -5,6 +5,7 @@ import com.muscat.trade.domain.dto.response.PortfolioSummary;
 import com.muscat.trade.domain.service.HoldingsService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.media.ArraySchema;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.ExampleObject;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -42,7 +43,7 @@ public class PortfolioController {
       description = "포트폴리오 조회 성공",
       content = @Content(
         mediaType = "application/json",
-        schema = @Schema(implementation = HoldingResponseDto.class)
+        array = @ArraySchema(schema = @Schema(implementation = HoldingResponseDto.class))
       )
     )
   })
@@ -65,7 +66,7 @@ public class PortfolioController {
       description = "계좌별 포트폴리오 조회 성공",
       content = @Content(
         mediaType = "application/json",
-        schema = @Schema(implementation = HoldingResponseDto.class)
+        array = @ArraySchema(schema = @Schema(implementation = HoldingResponseDto.class))
       )
     ),
     @ApiResponse(

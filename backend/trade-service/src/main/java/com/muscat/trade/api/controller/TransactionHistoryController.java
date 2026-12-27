@@ -23,7 +23,7 @@ public class TransactionHistoryController {
 
   @Operation(
     summary = "통합 거래 내역 조회",
-    description = "매수, 매도, 배당 수령 내역을 시간순으로 통합하여 조회합니다. 배당 내역은 캐싱됩니다."
+    description = "매수, 매도, 배당 수령 내역을 시간순으로 통합하여 조회합니다."
   )
   @GetMapping("/history")
   public ResponseEntity<List<TransactionHistoryItem>> getTransactionHistory(

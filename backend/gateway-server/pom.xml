@@ -76,12 +76,6 @@
             <artifactId>micrometer-registry-prometheus</artifactId>
         </dependency>
 
-        <!-- API 문서(서비스 문서 모음) -->
-        <dependency>
-            <groupId>org.springdoc</groupId>
-            <artifactId>springdoc-openapi-starter-webflux-ui</artifactId>
-        </dependency>
-
         <!-- 테스트 -->
         <dependency>
             <groupId>org.springframework.boot</groupId>

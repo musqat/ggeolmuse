@@ -14,11 +14,13 @@ import com.muscat.marketdata.domain.service.CandleService;
 import com.muscat.marketdata.domain.service.FxRateService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.media.ArraySchema;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.ExampleObject;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
+import io.swagger.v3.oas.annotations.security.SecurityRequirements;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
@@ -55,7 +57,9 @@ import org.springframework.web.bind.annotation.RestController;
 @Validated
 @RequestMapping("/api/market")
 @RequiredArgsConstructor
-@Tag(name = "시장 데이터", description = "공개 시장 데이터 API - 주식 시세, OHLC 데이터, 배당 정보, 환율 조회 (인증 선택적)")
+// 로그인 없이 부르는 API
+@SecurityRequirements
+@Tag(name = "시장 데이터", description = "공개 시장 데이터 API - 주식 시세, OHLC 데이터, 환율 조회 (로그인 없이)")
 public class MarketController {
 
   // 기간 시세 한 번의 일수 상한(100년 남짓)
@@ -111,7 +115,7 @@ public class MarketController {
       description = "기간 OHLC 조회 성공",
       content = @Content(
         mediaType = "application/json",
-        schema = @Schema(implementation = OHLCPriceDto.class)
+        array = @ArraySchema(schema = @Schema(implementation = OHLCPriceDto.class))
       )
     ),
     @ApiResponse(
@@ -213,7 +217,7 @@ public class MarketController {
       description = "티커 목록 조회 성공",
       content = @Content(
         mediaType = "application/json",
-        schema = @Schema(implementation = SymbolDto.class)
+        array = @ArraySchema(schema = @Schema(implementation = SymbolDto.class))
       )
     )
   })
@@ -239,7 +243,7 @@ public class MarketController {
       description = "종목 이름 검색 성공",
       content = @Content(
         mediaType = "application/json",
-        schema = @Schema(implementation = SymbolSearchDto.class)
+        array = @ArraySchema(schema = @Schema(implementation = SymbolSearchDto.class))
       )
     ),
     @ApiResponse(
@@ -308,13 +312,13 @@ public class MarketController {
   }
 
   @Operation(
-    summary = "Bulk 환율 조회",
-    description = "여러 날짜의 USD/KRW 환율을 한 번에 조회합니다. 그 날짜 환율이 없으면 이전 가장 가까운 영업일 환율을 줍니다. 백테스트 차트 등에서 사용됩니다. URL 길이 제한을 피하기 위해 POST 요청을 사용합니다."
+    summary = "여러 날짜 환율 일괄 조회",
+    description = "여러 날짜의 USD/KRW 환율을 한 번에 조회합니다. 그 날짜 환율이 없으면 이전 가장 가까운 영업일 환율을 줍니다."
   )
   @ApiResponses(value = {
     @ApiResponse(
       responseCode = "200",
-      description = "Bulk 환율 조회 성공"
+      description = "환율 조회 성공"
     ),
     @ApiResponse(
       responseCode = "400",

@@ -38,10 +38,12 @@ class SecurityConfigAuthorizationTest {
 
   static Stream<Arguments> rules() {
     return Stream.of(
-      // 로그인 · 가입 · 문서 · 헬스는 누구나
+      // 로그인 · 가입 · 헬스는 누구나
       Arguments.of("POST", "/api/auth/login", Caller.ANONYMOUS, 200),
       Arguments.of("GET", "/actuator/health", Caller.ANONYMOUS, 200),
-      Arguments.of("GET", "/v3/api-docs", Caller.ANONYMOUS, 200),
+      // 게이트웨이에는 API 문서 화면이 없음
+      Arguments.of("GET", "/v3/api-docs", Caller.ANONYMOUS, 401),
+      Arguments.of("GET", "/swagger-ui/index.html", Caller.ANONYMOUS, 401),
       // 시세 조회 · 여러 날짜 환율은 누구나, 그 밖의 시세 쓰기는 토큰 필요
       Arguments.of("GET", "/api/market/stocks", Caller.ANONYMOUS, 200),
       Arguments.of("POST", "/api/market/fx/bulk", Caller.ANONYMOUS, 200),

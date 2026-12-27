@@ -43,7 +43,7 @@ public class TradingController {
 
   @Operation(
     summary = "주식 매수",
-    description = "지정된 계좌에서 주식을 매수합니다. 시장가 또는 지정가 주문이 가능합니다. "
+    description = "지정된 계좌에서 주식을 매수합니다. 체결가는 거래일의 시가 · 고가 · 저가 · 종가 또는 직접 입력한 가격입니다. "
       + "체결은 잔액 정산이 끝날 때까지 PENDING 이고, 정산되면 보유에 들어갑니다."
   )
   @ApiResponses(value = {
@@ -88,7 +88,7 @@ public class TradingController {
     ),
     @ApiResponse(
       responseCode = "422",
-      description = "같은 중복 요청 키로 다른 주문",
+      description = "같은 중복 요청 키로 다른 주문, 미래 날짜 또는 휴일",
       content = @Content(
         mediaType = "application/json",
         schema = @Schema(implementation = ProblemDetail.class)
@@ -118,7 +118,7 @@ public class TradingController {
 
   @Operation(
     summary = "주식 매도",
-    description = "지정된 계좌에서 보유한 주식을 매도합니다. 시장가 또는 지정가 주문이 가능합니다."
+    description = "지정된 계좌에서 보유한 주식을 매도합니다. 체결가는 거래일의 시가 · 고가 · 저가 · 종가 또는 직접 입력한 가격입니다."
   )
   @ApiResponses(value = {
     @ApiResponse(
@@ -162,7 +162,7 @@ public class TradingController {
     ),
     @ApiResponse(
       responseCode = "422",
-      description = "같은 중복 요청 키로 다른 주문",
+      description = "같은 중복 요청 키로 다른 주문, 미래 날짜 또는 휴일",
       content = @Content(
         mediaType = "application/json",
         schema = @Schema(implementation = ProblemDetail.class)
