@@ -4,6 +4,8 @@ import com.muscat.marketdata.datasource.common.CandleBatchService;
 import com.muscat.marketdata.domain.dto.BatchResult;
 import com.muscat.marketdata.domain.service.CandleService;
 import com.muscat.marketdata.domain.service.CandleUpdateService;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.ZoneId;
@@ -24,6 +26,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 // 관리자 전용 데이터 수집 API
 @Slf4j
+@Tag(name = "Market Batch Admin", description = "일봉 수집 (관리자, Alpha Vantage 를 쓸 때만)")
 @RestController
 @RequestMapping("/api/admin/market/batch")
 @RequiredArgsConstructor
@@ -46,6 +49,8 @@ public class DataCollectionController {
   private final CandleService candleService;
   private final Clock clock;
 
+  @Operation(summary = "전 종목 일봉 수집",
+    description = "기간을 비우면 오늘까지 정해진 일수만큼 받고, 끝난 뒤 성공 · 실패 수를 돌려줍니다.")
   @PostMapping("/candles")
   public ResponseEntity<Map<String, Object>> collectAllSymbols(
     @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
@@ -74,6 +79,8 @@ public class DataCollectionController {
     return ResponseEntity.ok(responseData);
   }
 
+  @Operation(summary = "한 종목 일봉 수집",
+    description = "기간을 비우면 오늘까지 정해진 일수만큼 받습니다.")
   @PostMapping("/candles/{symbol}")
   public ResponseEntity<Map<String, Object>> collectSingleSymbol(
     @PathVariable String symbol,
@@ -106,6 +113,8 @@ public class DataCollectionController {
     return ResponseEntity.ok(responseData);
   }
 
+  @Operation(summary = "수집 설정 조회",
+    description = "대상 종목 수와 기본 수집 일수를 돌려줍니다.")
   @GetMapping("/status")
   public ResponseEntity<Map<String, Object>> getBatchStatus() {
     log.debug("배치 상태 조회 요청");
