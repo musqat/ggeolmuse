@@ -131,6 +131,22 @@ describe('AuthProvider 처음 확인', () => {
     expect(result.current.user).toEqual(USER)
   })
 
+  it.each([
+    ['토큰이 없으면', () => {}],
+    ['세션이 끝나 갱신하지 못하면', () => {
+      localStorage.setItem('accessToken', expiredToken)
+      refresh.mockRejectedValue(httpError(401))
+    }],
+  ])('처음 확인에서 %s 이 기기에 남은 AI 대화를 지운다', async (_, prepare) => {
+    prepare()
+    localStorage.setItem('ggeolmuse_ai_chat', JSON.stringify({ conversationId: 'c', symbol: 'AAPL', turns: [], updatedAt: Date.now() }))
+
+    const { result } = await renderAuth()
+
+    expect(result.current.isAuthenticated).toBe(false)
+    expect(localStorage.getItem('ggeolmuse_ai_chat')).toBeNull()
+  })
+
   it('갱신도 실패하면(쿠키 없음 · 세션 끝) 토큰을 지우고 로그아웃 상태로 둔다', async () => {
     localStorage.setItem('accessToken', expiredToken)
     refresh.mockRejectedValue(httpError(401))

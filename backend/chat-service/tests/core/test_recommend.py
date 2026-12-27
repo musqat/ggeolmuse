@@ -4,7 +4,7 @@ from datetime import date
 
 import pytest
 
-from app.core.models import AiUnavailable, DialogNotFound, QuotaExceeded, RecommendDialog
+from app.core.models import AiUnavailable, DialogNotFound, QuotaExceeded, Quote, RecommendDialog, StartLimitExceeded
 from app.core.recommend import (
     ASK_MODE,
     ASK_MORE_SYMBOL,
@@ -19,7 +19,8 @@ from app.core.recommend import (
     Recommender,
     RecommendService,
 )
-from tests.core.fakes import TODAY, FakeModel, MemoryDialogs, MemoryQuota, MemoryStats
+from app.core.tools.market import MarketTools
+from tests.core.fakes import TODAY, FakeMarket, FakeModel, MemoryDialogs, MemoryQuota, MemoryStats
 
 EMPTY = RecommendDialog(id="d", user_id="u1")
 
@@ -52,6 +53,7 @@ async def test_values_without_mode_are_kept_for_the_dialog():
 
 @pytest.mark.parametrize("fields, expected", [
     ({"symbols": ["AAPL", "BRK/B", "애플", "msft"]}, ("AAPL", "MSFT")),
+    ({"symbols": ["^GSPC", "SPY"]}, ("SPY",)),
     ({"amount": -5}, None),
     ({"amount": "백만"}, None),
     ({"start_date": "2026-10-10", "end_date": "2025-01-01"}, (None, None)),
@@ -118,8 +120,11 @@ class Env:
         self.quota = MemoryQuota(limit=limit, call_limit=call_limit)
         self.stats = MemoryStats()
         self.dialogs = MemoryDialogs()
+        self.market = FakeMarket()
+        for code in ("AAPL", "TSLA", "MSFT", "NVDA", "KO"):
+            self.market.quotes[code] = Quote(name=code, price=100.0, as_of=TODAY, active=True)
         self.service = RecommendService(Recommender(self.model, today=lambda: TODAY), self.quota, self.stats,
-                                        self.dialogs)
+                                        self.dialogs, MarketTools(self.market, today=lambda: TODAY))
 
     async def reply(self, dialog_id: str, **fields):
         self.model.extract_text = json.dumps(fields, ensure_ascii=False)
@@ -142,10 +147,61 @@ async def test_start_ignores_bad_symbol_and_counts_start():
     assert env.quota.starts["u1"] == 1
 
 
+async def test_start_leaves_index_symbol_empty():
+    env = Env()
+    step = await env.service.start("u1", "^GSPC")
+
+    assert env.dialogs.rows[("u1", step.dialog_id)].symbols == ()
+
+
+@pytest.mark.parametrize("quote", [None, Quote(name="상장폐지", price=1.0, as_of=TODAY, active=False)])
+async def test_unknown_symbol_is_asked_again_without_quota(quote):
+    env = Env()
+    if quote:
+        env.market.quotes["ZZZZ"] = quote
+    start = await env.service.start("u1", None)
+    asked = await env.reply(start.dialog_id, mode="DCA", symbols=["ZZZZ"])
+    done = await env.reply(start.dialog_id, symbols=["TSLA"])
+
+    assert asked.recommendation is None and "ZZZZ" in asked.ask and asked.remaining == 5
+    assert done.recommendation.symbols == ("TSLA",) and done.remaining == 4
+
+
+async def test_unknown_symbol_among_many_leaves_the_known_ones():
+    env = Env()
+    start = await env.service.start("u1", None)
+    asked = await env.reply(start.dialog_id, mode="PORTFOLIO", symbols=["AAPL", "ZZZZ", "MSFT"])
+    done = await env.reply(start.dialog_id)
+
+    assert "ZZZZ" in asked.ask and "AAPL" not in asked.ask.split("종목")[0]
+    assert done.recommendation.symbols == ("AAPL", "MSFT")
+
+
+async def test_market_failure_does_not_stop_recommendation():
+    env = Env()
+    env.market.failing = {"TSLA"}
+    start = await env.service.start("u1", "TSLA")
+
+    assert (await env.reply(start.dialog_id, mode="SIMPLE")).recommendation.symbols == ("TSLA",)
+
+
+@pytest.mark.parametrize("second, expected", [
+    ({"end_date": "2020-01-01"}, (None, date(2020, 1, 1))),
+    ({"end_date": "2025-01-01"}, (date(2023, 1, 1), date(2025, 1, 1))),
+])
+async def test_period_said_later_replaces_the_one_it_contradicts(second, expected):
+    env = Env()
+    start = await env.service.start("u1", None)
+    await env.reply(start.dialog_id, mode="DCA", start_date="2023-01-01")
+    step = await env.reply(start.dialog_id, symbols=["AAPL"], **second)
+
+    assert (step.recommendation.start, step.recommendation.end) == expected
+
+
 async def test_start_over_daily_cap_is_quota_exceeded():
     env = Env()
     env.quota.start_limit = 0
-    with pytest.raises(QuotaExceeded):
+    with pytest.raises(StartLimitExceeded):
         await env.service.start("u1", None)
 
 
@@ -198,6 +254,8 @@ async def test_many_symbol_mode_asks_for_second():
 async def test_many_symbol_mode_adds_new_symbols_up_to_cap():
     env = Env()
     start = await env.service.start("u1", None)
+    for i in range(MAX_SYMBOLS + 3):
+        env.market.quotes[f"S{i}"] = Quote(name=None, price=1.0, as_of=TODAY, active=True)
     await env.reply(start.dialog_id, mode="SYMBOL_COMPARISON", symbols=["AAPL"])
     step = await env.reply(start.dialog_id, symbols=["aapl"] + [f"S{i}" for i in range(MAX_SYMBOLS + 3)])
 
@@ -284,6 +342,18 @@ async def test_model_failure_keeps_dialog_and_quota():
         await env.service.reply("u1", start.dialog_id, "말")
 
     assert await env.quota.remaining("u1") == 5 and ("u1", start.dialog_id) in env.dialogs.rows
+
+
+async def test_model_failures_do_not_use_up_dialog_calls():
+    env = Env()
+    start = await env.service.start("u1", None)
+    env.model.extract_error = AiUnavailable("timeout")
+    for _ in range(MAX_CALLS + 1):
+        with pytest.raises(AiUnavailable):
+            await env.service.reply("u1", start.dialog_id, "말")
+    env.model.extract_error = None
+
+    assert (await env.reply(start.dialog_id, mode="SIMPLE", symbols=["AAPL"])).recommendation.mode == "SIMPLE"
 
 
 async def test_recording_failure_still_completes():

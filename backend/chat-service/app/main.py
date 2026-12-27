@@ -18,10 +18,12 @@ from app.api.errors import register_error_handlers
 from app.config import Settings, settings
 from app.core.answerer import Answerer
 from app.core.chat_service import ChatService
+from app.core.ports import StatRecorder
 from app.core.recommend import Recommender, RecommendService
 from app.core.router import Router
 from app.core.skills import build_skills
 from app.core.tools.market import MarketTools
+from app.infra.background_stats import BackgroundStats
 from app.infra.conversations import RedisConversationStore
 from app.infra.dialogs import RedisDialogStore
 from app.infra.jwks import JwksVerifier
@@ -99,7 +101,7 @@ def build_quota(config: Settings, redis) -> RateLimiter:
 
 
 def build_chat_service(config: Settings, redis, http: httpx.AsyncClient, model: ChatModel, quota: RateLimiter,
-                       stats: PostgresStatStore) -> ChatService:
+                       stats: StatRecorder) -> ChatService:
     return ChatService(
         tools=MarketTools(MarketClient(http)),
         store=RedisConversationStore(
@@ -112,14 +114,15 @@ def build_chat_service(config: Settings, redis, http: httpx.AsyncClient, model: 
         router=Router(model, build_skills(config.ohlc_lookback_days, config.dividend_lookback_years)),
         answerer=Answerer(model, history_turns=config.history_turns),
         stats=stats,
+        dividend_years=config.dividend_lookback_years,
     )
 
 
-def build_recommend_service(config: Settings, redis, model: ChatModel, quota: RateLimiter,
-                            stats: PostgresStatStore) -> RecommendService:
+def build_recommend_service(config: Settings, redis, http: httpx.AsyncClient, model: ChatModel, quota: RateLimiter,
+                            stats: StatRecorder) -> RecommendService:
     """백테스트 추천 대화(작은 모델 하나, 질문과 같은 하루 한도 · 대화 시작 한도, 대화는 질문 대화와 같은 수명)"""
     dialogs = RedisDialogStore(redis, ttl_seconds=config.conversation_ttl_hours * 3600)
-    return RecommendService(Recommender(model), quota, stats, dialogs)
+    return RecommendService(Recommender(model), quota, stats, dialogs, MarketTools(MarketClient(http)))
 
 
 tracer_provider = provider_from_env()
@@ -139,11 +142,13 @@ async def lifespan(app: FastAPI):
     app.state.admin_lookup = AdminRoleClient(user_http)
     db = await build_db_pool(settings)
     app.state.stat_store = PostgresStatStore(db)
+    stats = BackgroundStats(app.state.stat_store)
     model = build_model(settings, openai, llm_metrics)
     quota = build_quota(settings, redis)
-    app.state.chat_service = build_chat_service(settings, redis, http, model, quota, app.state.stat_store)
-    app.state.recommend_service = build_recommend_service(settings, redis, model, quota, app.state.stat_store)
+    app.state.chat_service = build_chat_service(settings, redis, http, model, quota, stats)
+    app.state.recommend_service = build_recommend_service(settings, redis, http, model, quota, stats)
     yield
+    await stats.drain()
     await http.aclose()
     await user_http.aclose()
     await token_http.aclose()

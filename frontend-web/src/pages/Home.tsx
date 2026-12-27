@@ -216,11 +216,11 @@ const Home: React.FC = () => {
       <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pb-20">
         <p className="text-[11px] font-bold tracking-[1px] uppercase text-tx-3 mb-6">플랫폼 기능</p>
 
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3" style={{ gridTemplateRows: '240px 140px' }}>
+        <div className="grid grid-cols-1 sm:grid-cols-3 sm:grid-rows-[240px_140px] gap-3">
 
           {/* 차트 — 2칸 */}
           <Link
-            className="sm:col-span-2 bg-surface border border-line rounded-card p-6 hover:border-line-strong hover:shadow-card-hover transition-all flex flex-col justify-between"
+            className="sm:col-span-2 bg-surface border border-line rounded-card p-6 hover:border-line-strong hover:shadow-card-hover transition-all flex flex-col justify-between gap-4"
             to="/charts/AAPL"
           >
             <div>
@@ -241,7 +241,7 @@ const Home: React.FC = () => {
 
           {/* 백테스트 */}
           <Link
-            className="bg-elevated border border-line-strong rounded-card p-6 hover:bg-hover transition-all flex flex-col justify-between"
+            className="bg-elevated border border-line-strong rounded-card p-6 hover:bg-hover transition-all flex flex-col justify-between gap-4"
             to="/backtest"
           >
             <div>
@@ -258,7 +258,7 @@ const Home: React.FC = () => {
 
           {/* 2행 — 3열 */}
           <Link
-            className="bg-surface border border-line rounded-card p-5 hover:border-line-strong hover:shadow-card-hover transition-all flex flex-col justify-between"
+            className="bg-surface border border-line rounded-card p-5 hover:border-line-strong hover:shadow-card-hover transition-all flex flex-col justify-between gap-4"
             to="/trading"
           >
             <p className="text-[10.5px] font-bold uppercase tracking-wide text-tx-3">Trading</p>
@@ -269,7 +269,7 @@ const Home: React.FC = () => {
           </Link>
 
           <Link
-            className="bg-brand-bg border border-brand-border rounded-card p-5 hover:shadow-card-hover transition-all flex flex-col justify-between"
+            className="bg-brand-bg border border-brand-border rounded-card p-5 hover:shadow-card-hover transition-all flex flex-col justify-between gap-4"
             to="/portfolio"
           >
             <p className="text-[10.5px] font-bold uppercase tracking-wide text-brand">Portfolio</p>
@@ -280,7 +280,7 @@ const Home: React.FC = () => {
           </Link>
 
           <Link
-            className="bg-surface border border-line rounded-card p-5 hover:border-line-strong hover:shadow-card-hover transition-all flex flex-col justify-between"
+            className="bg-surface border border-line rounded-card p-5 hover:border-line-strong hover:shadow-card-hover transition-all flex flex-col justify-between gap-4"
             to="/account"
           >
             <p className="text-[10.5px] font-bold uppercase tracking-wide text-tx-3">Account</p>

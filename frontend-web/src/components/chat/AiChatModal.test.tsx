@@ -190,6 +190,36 @@ describe('AiChatModal', () => {
       expect(screen.queryByRole('button', { name: '이 설정으로 돌려 보기' })).toBeNull()
     })
 
+    it('추천 화면에서 차트 버튼을 누르면 추천을 닫고 그 종목 대화를 보인다', async () => {
+      startConversation.mockResolvedValue(started('TSLA', 'Tesla'))
+      recommendStart.mockResolvedValue({ data: { dialog_id: 'd1', ask: '어떤 방식으로 살까요?', remaining: 5 } } as never)
+      renderModal()
+      await userEvent.click(screen.getByRole('button', { name: '채팅 열기' }))
+      await userEvent.click(screen.getByRole('button', { name: '백테스트 추천' }))
+      expect(await screen.findByText('어떤 방식으로 살까요?')).toBeInTheDocument()
+
+      await userEvent.click(screen.getByRole('button', { name: 'TSLA 분석', hidden: true }))
+
+      expect(await screen.findByPlaceholderText(QUESTION_INPUT)).toBeInTheDocument()
+      expect(screen.queryByText('어떤 방식으로 살까요?')).toBeNull()
+    })
+
+    it('추천 답을 기다리는 중에 차트 버튼을 누르면 답이 온 뒤 그 종목 대화를 연다', async () => {
+      startConversation.mockResolvedValue(started('TSLA', 'Tesla'))
+      let release!: (value: never) => void
+      recommendStart.mockReturnValue(new Promise((resolve) => { release = resolve }) as never)
+      renderModal()
+      await userEvent.click(screen.getByRole('button', { name: '채팅 열기' }))
+      await userEvent.click(screen.getByRole('button', { name: '백테스트 추천' }))
+      await userEvent.click(screen.getByRole('button', { name: 'TSLA 분석', hidden: true }))
+      expect(startConversation).not.toHaveBeenCalled()
+
+      await act(async () => release({ data: { dialog_id: 'd1', ask: '어떤 방식으로 살까요?', remaining: 5 } } as never))
+
+      expect(await screen.findByPlaceholderText(QUESTION_INPUT)).toBeInTheDocument()
+      expect(startConversation).toHaveBeenCalledWith('TSLA')
+    })
+
     it('처음으로 돌아가 주식 검색을 고를 수 있다', async () => {
       await openRecommend()
 

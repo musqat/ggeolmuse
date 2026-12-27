@@ -1,6 +1,7 @@
-"""OpenAI 호출(비동기 클라이언트, 실패는 AiUnavailable, 호출마다 결과 · 걸린 시간 지표)"""
+"""OpenAI 호출(비동기 클라이언트, 실패 · 빈 답은 AiUnavailable, 호출마다 결과 · 걸린 시간 지표)"""
 from __future__ import annotations
 
+import logging
 import time
 
 import openai
@@ -9,8 +10,10 @@ from prometheus_client import CollectorRegistry, Counter, Histogram
 
 from app.core.models import AiUnavailable, Completion
 
+log = logging.getLogger(__name__)
+
 CALLS = ("router", "extract", "answer")
-OUTCOMES = ("ok", "timeout", "rate_limited", "quota", "error")
+OUTCOMES = ("ok", "timeout", "rate_limited", "quota", "empty", "error")
 # 걸린 시간 구간(작은 모델 몇 초 · 큰 모델 시간 제한까지)
 BUCKETS = (0.5, 1.0, 2.0, 5.0, 10.0, 15.0, 20.0, 30.0)
 
@@ -105,10 +108,17 @@ class ChatModel:
         except OpenAIError as e:
             self._observe(call, outcome_of(e), started)
             raise AiUnavailable(type(e).__name__) from e
+        choice = resp.choices[0]
+        text = choice.message.content or ""
+        if not text.strip():
+            self._observe(call, "empty", started)
+            raise AiUnavailable("빈 답")
         self._observe(call, "ok", started)
+        if choice.finish_reason == "length":
+            log.warning("토큰 상한에서 잘린 답: call=%s", call)
         usage = getattr(resp, "usage", None)
         return Completion(
-            text=resp.choices[0].message.content or "",
+            text=text,
             tokens=getattr(usage, "total_tokens", 0) or 0,
         )
 

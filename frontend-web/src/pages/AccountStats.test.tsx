@@ -170,6 +170,17 @@ beforeEach(() => {
 })
 
 describe('AccountStats', () => {
+  it('계좌 정보를 못 받으면 ₩0 대신 오류를 보이고, 다시 시도하면 통계를 보인다', async () => {
+    vi.mocked(accountsApi.getAccounts).mockRejectedValueOnce(new Error('503'))
+    renderPage()
+
+    expect(await screen.findByText('계좌 정보를 불러오는데 실패했습니다.')).toBeInTheDocument()
+    expect(screen.queryByText('₩0')).toBeNull()
+    await userEvent.click(screen.getByRole('button', { name: '다시 시도' }))
+
+    expect(await screen.findByText('+₩250,000')).toBeInTheDocument()
+  })
+
   it('처음에는 전체 계좌 · 전체 기간 수익 흐름을 불러 총자산 · 현재 수익, 최고 · 최저 수익을 그 날짜 원금 대비 % 와 함께 보인다', async () => {
     renderPage()
 

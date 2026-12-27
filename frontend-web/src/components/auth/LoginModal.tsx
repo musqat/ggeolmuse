@@ -138,7 +138,7 @@ const LoginModal: React.FC<LoginModalProps> = ({ onClose, onSwitchToSignup, onLo
             <div className="text-right -mt-2">
               <button
                 type="button"
-                onClick={() => setShowForgotPassword(true)}
+                onClick={() => { setShowForgotPassword(true); setError(''); }}
                 className="text-sm text-brand hover:text-brand"
               >
                 비밀번호를 잊으셨나요?

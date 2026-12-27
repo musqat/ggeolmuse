@@ -153,6 +153,19 @@ describe('useAdminMarket 목록 불러오기', () => {
   })
 })
 
+describe('useAdminMarket 실패 알림', () => {
+  it('작업이 실패하면 오류 문구를 알림으로도 띄운다', async () => {
+    const errorSpy = vi.spyOn(notify, 'error').mockImplementation(() => {})
+    api.deleteAsset.mockRejectedValue(serverError('보유한 사용자가 있습니다.'))
+    const { result } = await renderLoaded()
+
+    await act(async () => { await result.current.handleDeleteAsset('AAPL') })
+
+    expect(result.current.error).not.toBeNull()
+    expect(errorSpy).toHaveBeenCalledWith(result.current.error)
+  })
+})
+
 describe('useAdminMarket 검색 · 추가', () => {
   it('검색어로 등록된 종목을 찾고, 빈 검색어면 검색을 푼다', async () => {
     api.searchAssets.mockResolvedValue([asset('AAPL')])

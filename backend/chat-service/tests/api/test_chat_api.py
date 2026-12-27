@@ -9,7 +9,7 @@ from app.api.chat import fingerprint
 from app.api.deps import get_chat_service, get_recommend_service, get_stat_store
 from app.core.answerer import Answerer
 from app.core.chat_service import ChatService
-from app.core.messages import DISCLAIMER
+from app.core.messages import DISCLAIMER, ERRORS
 from app.core.models import AdminRoleUnavailable, AiUnavailable, MarketUnavailable, StoreUnavailable
 from app.core.recommend import ASK_START, ASK_SYMBOL, REJECTED, Recommender, RecommendService
 from app.core.router import Router
@@ -56,7 +56,7 @@ class Env:
             stats=self.stats,
         )
         self.recommend = RecommendService(Recommender(self.model, today=lambda: TODAY), self.quota, self.stats,
-                                          MemoryDialogs())
+                                          MemoryDialogs(), MarketTools(self.market, today=lambda: TODAY))
         self.admin_roles = FakeAdminRoles()
         self.client = TestClient(app)
 
@@ -139,6 +139,22 @@ def test_quota_exceeded_is_429(env):
     env.quota.used["user-1"] = 5
     res = env.ask(conversation_id)
     assert (res.status_code, res.json()["errorCode"], res.json()["errorType"]) == (429, "QUOTA_EXCEEDED", "RATE_LIMIT")
+
+
+def test_start_and_call_limits_have_their_own_message(env):
+    conversation_id = env.start().json()["conversation_id"]
+    env.quota.call_limit = 0
+    asked = env.ask(conversation_id)
+    env.quota.start_limit = 0
+    started = env.start()
+
+    assert (asked.status_code, asked.json()["errorCode"]) == (429, "CALL_LIMIT_EXCEEDED")
+    assert (started.status_code, started.json()["errorCode"]) == (429, "START_LIMIT_EXCEEDED")
+    assert len({asked.json()["detail"], started.json()["detail"], ERRORS["QUOTA_EXCEEDED"]}) == 3
+
+
+def test_recommend_start_takes_sixteen_letter_symbol(env):
+    assert env.client.post("/api/chat/recommend/start", json={"symbol": "A" * 16}).status_code == 201
 
 
 def test_outages_are_503_with_source(env):

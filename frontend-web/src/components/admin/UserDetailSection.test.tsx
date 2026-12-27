@@ -25,6 +25,14 @@ beforeEach(() => {
 afterEach(() => vi.restoreAllMocks())
 
 describe('UserDetailSection', () => {
+  it('닉네임이 없는 사용자도 닉네임 변경 창이 빈 칸으로 열린다', async () => {
+    renderSection({ ...USER, username: null })
+
+    await userEvent.click(screen.getByRole('button', { name: '변경' }))
+
+    expect(screen.getByPlaceholderText('새 닉네임 입력')).toHaveValue('')
+  })
+
   it('닉네임을 바꾸면 사용자 번호와 새 닉네임을 넘긴다', async () => {
     const user = userEvent.setup()
     const { onUpdateNickname } = renderSection()

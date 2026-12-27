@@ -207,3 +207,17 @@ describe('useAdminUsers 바꾸기', () => {
     await waitFor(() => expect(api.getUserStats).toHaveBeenCalled())
   })
 })
+
+describe('useAdminUsers 통계', () => {
+  it('역할 · 활성 상태를 바꾸면 통계도 다시 받는다', async () => {
+    api.updateUserRole.mockResolvedValue(undefined)
+    api.updateUserEnabled.mockResolvedValue(undefined)
+    const { result } = await renderLoaded()
+    api.getUserStats.mockClear()
+
+    await act(async () => { await result.current.updateRole(1, 'ADMIN') })
+    expect(api.getUserStats).toHaveBeenCalledTimes(1)
+    await act(async () => { await result.current.updateEnabled(1, false) })
+    expect(api.getUserStats).toHaveBeenCalledTimes(2)
+  })
+})

@@ -74,7 +74,7 @@ export const PasswordField: React.FC<PasswordFieldProps> = ({ id, label, value, 
 
 // 폼 오류 문구(없으면 안 그림)
 export const FormError: React.FC<{ message: string }> = ({ message }) =>
-  message ? <div className="text-danger text-sm bg-danger/10 p-3 rounded-md">{message}</div> : null;
+  message ? <div role="alert" className="text-danger text-sm bg-danger/10 p-3 rounded-md">{message}</div> : null;
 
 interface SubmitButtonProps {
   loading: boolean;

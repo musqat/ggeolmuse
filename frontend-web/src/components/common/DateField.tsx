@@ -1,4 +1,4 @@
-import { useEffect, useId, useState, type CSSProperties } from 'react';
+import { useCallback, useEffect, useId, useState, type CSSProperties } from 'react';
 import { createPortal } from 'react-dom';
 import { DayPicker } from 'react-day-picker';
 import { ko } from 'react-day-picker/locale';
@@ -97,6 +97,12 @@ export const DateField = ({
     return () => window.removeEventListener(OPEN_EVENT, onOtherOpen);
   }, [id]);
 
+  // 닫고 연 단추로 포커스
+  const close = useCallback(() => {
+    setOpen(false);
+    if (refs.reference.current instanceof HTMLElement) refs.reference.current.focus();
+  }, [refs]);
+
   // 바깥을 누르거나 Esc 면 닫기
   useEffect(() => {
     if (!open) return;
@@ -108,7 +114,7 @@ export const DateField = ({
       setOpen(false);
     };
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setOpen(false);
+      if (event.key === 'Escape') close();
     };
     document.addEventListener('mousedown', onMouseDown);
     document.addEventListener('keydown', onKeyDown);
@@ -116,7 +122,7 @@ export const DateField = ({
       document.removeEventListener('mousedown', onMouseDown);
       document.removeEventListener('keydown', onKeyDown);
     };
-  }, [open, refs]);
+  }, [open, refs, close]);
 
   const toggle = () => {
     if (!open) {
@@ -128,7 +134,7 @@ export const DateField = ({
 
   const pick = (next: string) => {
     onChange(next);
-    setOpen(false);
+    close();
   };
 
   const today = getTodayString();
@@ -183,6 +189,8 @@ export const DateField = ({
             )}
             <DayPicker
               mode="single"
+              // eslint-disable-next-line jsx-a11y/no-autofocus -- 연 달력 안으로 포커스를 옮김
+              autoFocus
               locale={ko}
               weekStartsOn={1}
               captionLayout="dropdown"

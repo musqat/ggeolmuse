@@ -37,6 +37,17 @@ beforeEach(() => {
 afterEach(() => vi.restoreAllMocks())
 
 describe('LoginModal', () => {
+  it('로그인 오류는 화면 읽기 프로그램에 알리고, 비밀번호 찾기로 넘어가면 지운다', async () => {
+    const user = userEvent.setup()
+    renderModal(vi.fn().mockRejectedValue(httpError(401, { detail: '이메일이나 비밀번호가 틀립니다.' })))
+
+    await login(user)
+    expect(await screen.findByRole('alert')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: '비밀번호를 잊으셨나요?' }))
+
+    expect(screen.queryByRole('alert')).toBeNull()
+  })
+
   it('로그인 대화 상자로 열려 이메일 칸에 포커스, Esc 로 닫는다', async () => {
     const { onClose } = renderModal()
 

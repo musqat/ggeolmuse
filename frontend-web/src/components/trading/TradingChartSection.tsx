@@ -4,11 +4,15 @@ import CandlestickChart from '@/components/charts/trading/CandlestickChart';
 import type { CandlestickChartData } from '@/types/ohlc';
 import { getTodayString, type Timeframe } from '@/utils/dateUtils';
 import { DateField } from '../common/DateField';
+import { LoadError } from '../common/LoadError';
 import { Spinner } from '../common/Spinner';
 
 interface TradingChartSectionProps {
   chartData: CandlestickChartData[];
   chartLoading: boolean;
+  // 일봉을 받지 못했는지
+  chartFailed: boolean;
+  onReload: () => void;
   timeframe: Timeframe;
   onTimeframeChange: (timeframe: Timeframe) => void;
   customStartDate: string;
@@ -22,6 +26,8 @@ const TIMEFRAMES: Timeframe[] = ['1주', '1개월', '3개월', '6개월', '1년'
 const TradingChartSection: React.FC<TradingChartSectionProps> = ({
   chartData,
   chartLoading,
+  chartFailed,
+  onReload,
   timeframe,
   onTimeframeChange,
   customStartDate,
@@ -87,6 +93,10 @@ const TradingChartSection: React.FC<TradingChartSectionProps> = ({
         {chartLoading ? (
           <div className="h-[380px] md:h-[400px] flex items-center justify-center">
             <Spinner size="md" />
+          </div>
+        ) : chartFailed ? (
+          <div className="h-[380px] md:h-[400px] flex items-center justify-center">
+            <LoadError message="차트를 불러오지 못했습니다" onRetry={onReload} />
           </div>
         ) : chartData.length > 0 ? (
           <CandlestickChart data={chartData} />

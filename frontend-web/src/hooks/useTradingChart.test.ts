@@ -32,6 +32,52 @@ beforeEach(() => {
 })
 
 describe('useTradingChart 거래일', () => {
+  it('거래일을 고른 뒤 차트 기간만 바꾸면 고른 날과 그날 시세를 지키고, 종목을 바꾸면 최신 거래일로 간다', async () => {
+    vi.mocked(stockApi.getOHLCData).mockImplementation(async (symbol: string, start?: string) => ({
+      data: symbol === 'MSFT' ? [bar('2026-10-09', 300)] : CHART.filter(({ date }) => date >= (start ?? '')),
+    }) as never)
+    const { result, rerender } = renderHook(
+      ({ symbol, start }) => useTradingChart({ symbol, timeframe: '직접설정', customStartDate: start, customEndDate: '2026-10-12' }),
+      { wrapper, initialProps: { symbol: 'AAPL', start: '2026-10-01' } },
+    )
+    await waitFor(() => expect(result.current.tradeDate).toBe('2026-10-09'))
+    await act(async () => { await result.current.selectTradeDate('2026-10-06') })
+
+    rerender({ symbol: 'AAPL', start: '2026-10-08' })
+    await waitFor(() => expect(result.current.chartData).toHaveLength(2))
+    expect(result.current.tradeDate).toBe('2026-10-06')
+    expect(result.current.selectedDateOHLC?.close).toBe(100)
+
+    rerender({ symbol: 'MSFT', start: '2026-10-08' })
+    await waitFor(() => expect(result.current.tradeDate).toBe('2026-10-09'))
+    expect(result.current.selectedDateOHLC?.close).toBe(300)
+  })
+
+  it('가까운 앞 거래일은 차트 안에서 찾고, 차트 기간 앞이면 따로 받아 찾는다', async () => {
+    const { result } = renderChart()
+    await waitFor(() => expect(result.current.tradeDate).toBe('2026-10-09'))
+
+    await act(async () => { await result.current.selectClosestTradeDate('2026-10-07') })
+    expect(result.current.tradeDate).toBe('2026-10-06')
+
+    vi.mocked(stockApi.getOHLCData).mockResolvedValueOnce({ data: [bar('2026-09-03', 90), bar('2026-09-04', 91)] } as never)
+    await act(async () => { await result.current.selectClosestTradeDate('2026-09-06') })
+    expect(result.current.tradeDate).toBe('2026-09-04')
+    expect(result.current.selectedDateOHLC?.close).toBe(91)
+    expect(result.current.tradeDateNotice).toBeNull()
+  })
+
+  it('일봉을 못 받으면 실패로 알리고 다시 받을 수 있다', async () => {
+    vi.mocked(stockApi.getOHLCData).mockRejectedValueOnce(new Error('503'))
+    const { result } = renderChart()
+    await waitFor(() => expect(result.current.failed).toBe(true))
+
+    act(() => { result.current.reload() })
+
+    await waitFor(() => expect(result.current.chartData).toHaveLength(3))
+    expect(result.current.failed).toBe(false)
+  })
+
   it('기간 밖 날짜의 시세를 못 받으면 날짜는 그대로 두고 안내를 띄운다', async () => {
     const { result } = renderChart()
     await waitFor(() => expect(result.current.tradeDate).toBe('2026-10-09'))

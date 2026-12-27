@@ -13,6 +13,8 @@ ERRORS = {
     "CONVERSATION_NOT_FOUND": "대화가 만료되었습니다. 종목을 다시 입력해 주세요.",
     "DIALOG_NOT_FOUND": "추천 대화가 끝났습니다. 다시 시작해 주세요.",
     "QUOTA_EXCEEDED": "오늘 사용 한도를 초과했습니다.",
+    "START_LIMIT_EXCEEDED": "오늘 새 대화를 여는 횟수를 모두 썼습니다. 열려 있는 대화에서 이어서 물어봐 주세요.",
+    "CALL_LIMIT_EXCEEDED": "오늘 AI에 보낼 수 있는 횟수를 모두 썼습니다. 내일 다시 이용해 주세요.",
     "UNAUTHORIZED": "로그인이 필요합니다.",
     "ADMIN_ROLE_REQUIRED": "관리자 권한이 필요합니다.",
     "ADMIN_ROLE_UNAVAILABLE": "관리자 역할을 확인할 수 없습니다. 잠시 후 다시 시도해 주세요.",

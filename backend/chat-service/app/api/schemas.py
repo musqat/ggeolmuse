@@ -33,7 +33,7 @@ class QuotaResponse(BaseModel):
 
 
 class RecommendStartRequest(BaseModel):
-    symbol: str | None = Field(default=None, max_length=10)  # 주식 대화에서 넘어올 때 미리 채울 종목
+    symbol: str | None = Field(default=None, max_length=16)  # 주식 대화에서 넘어올 때 미리 채울 종목
 
 
 class RecommendStartResponse(BaseModel):

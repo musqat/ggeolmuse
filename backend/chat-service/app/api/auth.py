@@ -4,6 +4,7 @@ from __future__ import annotations
 from collections.abc import Callable
 
 from fastapi import Header, Request
+from fastapi.concurrency import run_in_threadpool
 
 from app.api.errors import Forbidden, Unauthorized
 from app.core.models import AuthUnavailable
@@ -39,7 +40,8 @@ def current_user_id(request: Request, authorization: str | None = Header(default
 
 async def current_admin(request: Request, authorization: str | None = Header(default=None)) -> str:
     """realm 역할 admin 이 든 토큰이고 user-service DB 에서도 활성 관리자인 사용자의 sub(아니면 Forbidden)"""
-    claims = _claims(authorization, request.app.state.verify_token)
+    # 공개키를 다시 받는 동안 다른 요청이 멈추지 않게 스레드에서 검증
+    claims = await run_in_threadpool(_claims, authorization, request.app.state.verify_token)
     access = claims.get("realm_access")
     roles = access.get("roles") if isinstance(access, dict) else None
     if not isinstance(roles, list) or "admin" not in roles:

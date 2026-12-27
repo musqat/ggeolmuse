@@ -64,3 +64,10 @@ class RedisDialogStore:
             pipe.expire(_calls_key(dialog), self._ttl)
             count, _ = await pipe.execute()
         return int(count)
+
+    async def uncount_call(self, dialog: RecommendDialog) -> None:
+        """올린 호출 수를 하나 되돌림"""
+        async with self._redis.pipeline(transaction=True) as pipe:
+            pipe.decr(_calls_key(dialog))
+            pipe.expire(_calls_key(dialog), self._ttl)
+            await pipe.execute()

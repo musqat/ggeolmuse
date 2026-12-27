@@ -91,9 +91,14 @@ const StockSearchInput: React.FC<StockSearchInputProps> = ({
       e.preventDefault();
       handleSelectStock(filteredStocks[active]);
     } else if (e.key === 'Escape' && isOpen) {
-      setIsOpen(false);
-      if (variant === 'inline') setSearchTerm(value);
+      restore();
     }
+  };
+
+  // 고르지 않고 닫으면 고른 종목으로 되돌림
+  const restore = () => {
+    setIsOpen(false);
+    setSearchTerm(value);
   };
 
   const handleClear = () => {
@@ -179,11 +184,7 @@ const StockSearchInput: React.FC<StockSearchInputProps> = ({
             handleInputFocus();
             e.target.select();
           }}
-          // 고르지 않고 나가면 고른 종목으로 되돌림
-          onBlur={() => {
-            setIsOpen(false);
-            setSearchTerm(value);
-          }}
+          onBlur={restore}
           placeholder={placeholder}
           autoComplete="off"
           {...inputA11y}
@@ -207,6 +208,7 @@ const StockSearchInput: React.FC<StockSearchInputProps> = ({
           value={searchTerm}
           onChange={handleInputChange}
           onFocus={handleInputFocus}
+          onBlur={restore}
           placeholder={placeholder}
           {...inputA11y}
           className="block w-full pl-10 pr-10 py-2 border border-line-strong rounded-md leading-5 bg-surface placeholder-slate-500 focus:outline-none focus:placeholder-slate-500 focus:ring-1 focus:ring-brand focus:border-brand"
@@ -214,6 +216,8 @@ const StockSearchInput: React.FC<StockSearchInputProps> = ({
         {searchTerm && (
           <div className="absolute inset-y-0 right-0 pr-3 flex items-center">
             <button
+              // 누르는 동안 입력 포커스 유지
+              onMouseDown={(e) => e.preventDefault()}
               onClick={handleClear}
               aria-label="검색어 지우기"
               className="h-4 w-4 text-tx-3 hover:text-tx-2"
