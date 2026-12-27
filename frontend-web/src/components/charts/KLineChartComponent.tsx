@@ -178,7 +178,7 @@ const DRAW_TOOLS = [
   { name: 'horizontalStraightLine', label: '—', title: '수평선' },
   { name: 'verticalStraightLine',   label: '|', title: '수직선' },
   { name: 'fibonacciLine',          label: 'Fib', title: '피보나치' },
-  { name: 'arrow',                  label: '↗', title: '화살표' },
+  { name: 'segment',                label: '↗', title: '선분' },
 ];
 
 const isDark = () => document.documentElement.dataset.theme !== 'light';
@@ -207,6 +207,8 @@ const KLineChartComponent: React.FC<KLineChartComponentProps> = ({
     vol: null,
   });
 
+  // 다 그리지 않은 선
+  const drawingRef = useRef<string | null>(null);
   const [activeTool, setActiveTool] = useState<string | null>(null);
   const [indicators, setIndicators] = useState<IndicatorState>(DEFAULT_INDICATORS);
 
@@ -216,20 +218,31 @@ const KLineChartComponent: React.FC<KLineChartComponentProps> = ({
   const paneCount = (Object.keys(PANE_INDICATORS) as PaneKey[]).filter((key) => indicators[key]).length;
   const chartHeight = baseHeight + paneHeight * (paneCount - 1);
 
+  // 도구를 고르면 그리기 시작, 고른 도구를 다시 누르거나 다른 도구로 바꾸면 다 그리지 않은 선만 지움
   const startDrawing = (toolName: string) => {
     if (!chartRef.current) return;
+    if (drawingRef.current) chartRef.current.removeOverlay(drawingRef.current);
+    drawingRef.current = null;
     if (activeTool === toolName) {
-      chartRef.current.removeOverlay();
       setActiveTool(null);
-    } else {
-      chartRef.current.createOverlay({ name: toolName });
-      setActiveTool(toolName);
+      return;
     }
+    const id = chartRef.current.createOverlay({
+      name: toolName,
+      onDrawEnd: () => {
+        drawingRef.current = null;
+        setActiveTool(null);
+        return false;
+      },
+    });
+    drawingRef.current = typeof id === 'string' ? id : null;
+    setActiveTool(toolName);
   };
 
   const clearDrawings = () => {
     if (!chartRef.current) return;
     chartRef.current.removeOverlay();
+    drawingRef.current = null;
     setActiveTool(null);
   };
 
@@ -369,6 +382,7 @@ const KLineChartComponent: React.FC<KLineChartComponentProps> = ({
             <button
               key={tool.name}
               title={tool.title}
+              aria-pressed={activeTool === tool.name}
               onClick={() => startDrawing(tool.name)}
               className={`w-7 h-7 rounded text-[12px] font-mono flex items-center justify-center transition-colors
                 ${activeTool === tool.name

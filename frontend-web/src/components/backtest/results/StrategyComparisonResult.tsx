@@ -18,6 +18,7 @@ import { DividendUnavailableNotice } from './DividendUnavailableNotice';
 import { EarlierPriceNotice } from './EarlierPriceNotice';
 import { DrawdownCell } from './compare/DrawdownCell';
 import { AfterTaxCell, TaxDetail } from './compare/AfterTax';
+import { SkippedNotice } from './SkippedNotice';
 
 interface StrategyComparisonResultProps {
   result: ComparisonResponse;
@@ -164,6 +165,7 @@ export const StrategyComparisonResult: React.FC<StrategyComparisonResultProps> =
 
   return (
     <div className="space-y-6">
+      <SkippedNotice label="전략" names={result.skipped?.map((name) => STRATEGY_NAMES[name] || name)} />
       <DividendUnavailableNotice symbols={dividendUnavailableOf(result.items)} />
       <EarlierPriceNotice prices={earlierPricesOf(result.items)} />
       <div className="flex flex-wrap items-center justify-between gap-3">

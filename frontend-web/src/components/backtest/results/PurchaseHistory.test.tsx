@@ -83,12 +83,15 @@ describe('PurchaseHistory', () => {
     expect(screen.getByText('매수 2회 · 연말 정리 1회')).toBeInTheDocument()
   })
 
-  it('배당 재투자는 매수 횟수에서 빼고 연도 줄에 따로 센다', () => {
+  it('배당 재투자는 매수 횟수에서 빼고 연도 줄에 따로 세며, 금액 칸에 쓴 배당을 보인다', () => {
     const dividend: StrategyTransaction = { ...bought('2025-03-14', 250), amount: 0, shares: 0.01, trigger: '배당 재투자' }
     render(<PurchaseHistory transactions={[...transactions, dividend]} skippedRounds={[]} />)
 
     expect(purchaseCount([...transactions, dividend])).toBe(2)
     expect(screen.getByText('매수 2회 · 배당 재투자 1회')).toBeInTheDocument()
+    const row = screen.getByText('2025-03-14').closest('tr') as HTMLElement
+    expect(within(row).getByText('배당 $2.50')).toBeInTheDocument()
+    expect(within(row).queryByText('₩0')).not.toBeInTheDocument()
   })
 
   it('매도 줄은 판 수량 · 받은 돈 · 실현 손익을, 판 돈으로 산 줄은 쓴 판 돈을 보이고 연도 줄에 매도를 따로 센다', async () => {

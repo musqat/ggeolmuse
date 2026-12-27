@@ -331,6 +331,30 @@ class TradingSimulationServiceImplTest {
         .getOHLCPriceRange(eq(TEST_SYMBOL), anyString(), anyString());
     }
 
+    @ParameterizedTest(name = "재투자 {0} · 연말 정리 {1} · 일봉 실패 {2}")
+    @CsvSource({"true,false,true", "true,false,false", "false,true,true", "false,true,false"})
+    @DisplayName("배당 재투자 · 연말 정리를 켰는데 기간 일봉이나 기간 환율을 못 받으면 MARKET_DATA_UNAVAILABLE")
+    void periodDataFailure(boolean reinvest, boolean harvest, boolean candlesFail) {
+      LocalDate purchase = LocalDate.of(2024, 1, 15);
+      SimulationRequest request = SimulationRequest.builder().dividendTaxRate(BigDecimal.ZERO)
+        .symbol(TEST_SYMBOL).purchaseDate(purchase).investmentAmount(new BigDecimal("1000000"))
+        .reinvestDividends(reinvest).capitalGainsTax(harvest).yearEndHarvest(harvest).build();
+      OHLCPriceDto candle = createOHLCPrice(TEST_SYMBOL, purchase, new BigDecimal("180.00"), true);
+      lenient().when(marketDataPort.getOHLCPrice(any(), any())).thenReturn(candle);
+      lenient().when(marketDataPort.getFxRate(anyString())).thenReturn(new FxRateDto(purchase, new BigDecimal("1300.00")));
+      lenient().when(marketDataPort.getLatestFxRate()).thenReturn(new FxRateDto(LocalDate.now(), new BigDecimal("1320.00")));
+      lenient().when(marketDataPort.getCurrentPrice(TEST_SYMBOL)).thenReturn(createCurrentPrice(TEST_SYMBOL, new BigDecimal("230.00")));
+      if (candlesFail) {
+        given(marketDataPort.getOHLCPriceRange(eq(TEST_SYMBOL), anyString(), anyString())).willThrow(new IllegalStateException("down"));
+      } else {
+        given(marketDataPort.getOHLCPriceRange(eq(TEST_SYMBOL), anyString(), anyString())).willReturn(List.of(candle));
+        given(marketDataPort.getBulkFxRates(any())).willThrow(new IllegalStateException("down"));
+      }
+
+      assertThatThrownBy(() -> tradingSimulationService.runSimulation(request, false))
+        .isInstanceOf(BacktestException.class).extracting("code").isEqualTo(BacktestResponse.MARKET_DATA_UNAVAILABLE);
+    }
+
     @Test
     @DisplayName("recordHistory=false일 때 히스토리가 기록되지 않는다")
     void runSimulation_WithoutRecordHistory_NoHistorySaved() {

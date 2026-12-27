@@ -32,6 +32,12 @@ describe('formatKrwTick', () => {
     expect(formatKrwTick(123000000)).toBe('₩1.2억');
   });
 
+  it('1만 아래는 원 단위로, 만 단위로 떨어지지 않으면 소수 한 자리까지 적는다', () => {
+    expect(formatKrwTick(2500)).toBe('₩2,500');
+    expect(formatKrwTick(305000)).toBe('₩30.5만');
+    expect(formatKrwTick(310000)).toBe('₩31만');
+  });
+
   it('0 은 단위 없이, 음수는 부호를 통화 기호 앞에 둔다', () => {
     expect(formatKrwTick(0)).toBe('₩0');
     expect(formatKrwTick(-250000)).toBe('-₩25만');

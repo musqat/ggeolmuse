@@ -214,8 +214,9 @@ const Backtest: React.FC = () => {
     await runner.run(prepared, { symbol, start: period.start, end: period.end }, source);
   };
 
-  // 모드를 바꾸면 이전 결과 · 오류를 지움
+  // 다른 모드로 바꾸면 이전 결과 · 오류를 지움
   const handleModeChange = (newMode: BacktestMode) => {
+    if (newMode === mode) return;
     setMode(newMode);
     runner.reset();
     modes.find((m) => m.id === newMode)?.onEnter?.();

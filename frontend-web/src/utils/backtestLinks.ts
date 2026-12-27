@@ -17,7 +17,7 @@ export const weightsSumTo100 = (amounts: number[]): number[] => {
   return weights;
 };
 
-// 보유 종목(평가액, 없으면 투자 금액 큰 순 10개)을 오늘까지 3년 동안 들고 있었다면의 포트폴리오 요청, 보유가 없으면 null
+// 보유 종목(평가액, 없으면 투자 금액 큰 순 10개, 반올림해 0% 면 뺌)을 오늘까지 3년 동안 들고 있었다면의 포트폴리오 요청, 보유가 없으면 null
 export const holdingsPortfolioRequest = (holdings: HoldingResponse[], today: string): PortfolioBacktestRequest | null => {
   const picked = holdings
     .map((holding) => ({ symbol: holding.symbol, amount: holding.currentValue || holding.totalInvestedAmount }))
@@ -35,7 +35,9 @@ export const holdingsPortfolioRequest = (holdings: HoldingResponse[], today: str
     allocation: 'WEIGHT',
     totalAmount: TOTAL_KRW,
     method: 'LUMP_SUM',
-    assets: picked.map((holding, index) => ({ symbol: holding.symbol, weightPercent: weights[index] })),
+    assets: picked
+      .map((holding, index) => ({ symbol: holding.symbol, weightPercent: weights[index] }))
+      .filter((asset) => asset.weightPercent > 0),
   };
 };
 

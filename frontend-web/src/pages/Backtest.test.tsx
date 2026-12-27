@@ -8,6 +8,7 @@ import { settingsFromRequest } from '@components/backtest/modes/settingsFromRequ
 import { settingsFromRecommendation } from '@components/chat/recommendSettings'
 import { backtestApi, stockApi } from '../services/api'
 import { saveLocalBacktestHistory } from '../utils/localBacktestHistory'
+import { tokenManager } from '../utils/auth'
 import { dismissToast, notify, readToasts } from '@/components/common/notify'
 import { Notifications } from '@/components/common/Notifications'
 
@@ -154,6 +155,7 @@ beforeEach(() => {
   vi.clearAllMocks()
   localStorage.clear()
   auth.isAuthenticated = true
+  vi.spyOn(tokenManager, 'getToken').mockReturnValue('token')
   auth.user = { email: USER }
   alertSpy = vi.spyOn(notify, 'error').mockImplementation(() => {})
   vi.mocked(stockApi.getAllSymbols).mockResolvedValue({ data: [{ symbol: 'AAPL' }, { symbol: 'MSFT' }, { symbol: 'NVDA' }] } as never)
@@ -246,6 +248,16 @@ describe('Backtest 페이지 모드 · 기록', () => {
 
     await selectGroup('기본 매매')
     expect(modes().getByRole('radio', { name: '적립식' })).toHaveAttribute('aria-checked', 'true')
+    expect(screen.getByText('결과: dca')).toBeInTheDocument()
+  })
+
+  it('고른 모드를 다시 눌러도 결과를 그대로 둔다', async () => {
+    renderPage()
+    await selectMode('적립식')
+    await runBacktest()
+    expect(await screen.findByText('결과: dca')).toBeInTheDocument()
+
+    await selectMode('적립식')
     expect(screen.getByText('결과: dca')).toBeInTheDocument()
   })
 

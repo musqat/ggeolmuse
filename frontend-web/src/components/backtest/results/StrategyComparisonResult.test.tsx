@@ -75,6 +75,12 @@ const dotColor = (name: string) => (row(name).querySelector('span[aria-hidden]')
 const noTax = { years: [], totalTaxKrw: 0, paidTaxKrw: 0, unpaidTaxKrw: 0, cashKrw: 0, stockKrw: 0 }
 
 describe('StrategyComparisonResult', () => {
+  it('계산하지 못해 빠진 전략을 화면 이름으로 알린다', () => {
+    renderResult({ ...result, skipped: ['MA_CROSS', '내 전략'] })
+
+    expect(screen.getByText('계산하지 못해 비교에서 뺀 전략: 이동평균 교차 · 내 전략')).toBeInTheDocument()
+  })
+
   it('배당 기록을 못 받은 종목을 전략마다 모아 결과 맨 위에 한 번 알림', () => {
     renderResult({
       ...result,

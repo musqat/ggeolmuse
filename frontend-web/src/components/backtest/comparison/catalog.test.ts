@@ -245,6 +245,7 @@ describe('비교 전략 카탈로그', () => {
     expect(check({ amountPerPurchase: '1000001' })).toBe('회당 금액이 원금보다 큽니다.')
     expect(check({ maxPurchases: '0' })).toBe('최대 횟수는 비우거나 1 이상의 정수로 입력해주세요.')
     expect(check({ maxPurchases: '1.5' })).toBe('최대 횟수는 비우거나 1 이상의 정수로 입력해주세요.')
+    expect(check({ maxPurchases: '10000000000' })).toMatch(/^최대 횟수는 .* 이하로 입력해주세요\.$/)
     expect(check({ dropPercentage: '101' })).toBe('하락률은 0~100 사이여야 합니다.')
     expect(check({ stopLoss: '100' })).toBe('손절 비율은 0보다 크고 100보다 작아야 합니다.')
     expect(check({ takeProfit: '0' })).toBe('익절 비율은 0보다 커야 합니다.')

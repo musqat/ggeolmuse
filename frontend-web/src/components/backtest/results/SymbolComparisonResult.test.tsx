@@ -191,6 +191,24 @@ describe('SymbolComparisonResult', () => {
     expect(vi.mocked(CompareSymbolsChartMemoized)).toHaveBeenCalled()
   })
 
+  it('일부 종목만 다른 날 샀으면 그 종목을 적어 알린다', () => {
+    const items = result.items.map((each, index) =>
+      index === 1 ? { ...each, additionalData: { ...each.additionalData, purchaseDate: '2023-01-05' } } : each
+    )
+    renderResult({ ...result, items })
+
+    expect(
+      screen.getByText(`${items[1].code}: 선택한 시작일(2023-01-03)에 시세가 없어 다음 거래일(2023-01-05) 종가로 샀습니다.`)
+    ).toBeInTheDocument()
+    expect(screen.queryByText(/휴장일이라/)).toBeNull()
+  })
+
+  it('계산하지 못해 빠진 종목을 알린다', () => {
+    renderResult({ ...result, skipped: ['NEWCO', 'GONE'] })
+
+    expect(screen.getByText('계산하지 못해 비교에서 뺀 종목: NEWCO · GONE')).toBeInTheDocument()
+  })
+
   it('고른 시작일이 휴장일이라 다른 날 샀으면 한 번 알린다', () => {
     renderResult(result, '2023-01-01')
 

@@ -104,9 +104,9 @@ public class BacktestAnalysisServiceImpl implements BacktestAnalysisService {
   @Override
   public PortfolioResponse runPortfolio(PortfolioRequest request) {
     long startTime = System.currentTimeMillis();
+    PortfolioRequestValidator.validate(request, LocalDate.now(clock));
     log.info("포트폴리오 백테스팅 시작: {}개 종목 · {} ~ {}", request.getAssets().size(), request.getStartDate(),
       request.getEndDate());
-    PortfolioRequestValidator.validate(request, LocalDate.now(clock));
     // 이동평균 · 밴드 줄의 빈 체결 시점을 정한 값으로(실행 뒤 저장하는 이력에도 그 값)
     request.setAssets(request.getAssets().stream().map(PortfolioAsset::withResolvedTiming).toList());
     PortfolioEngine engine = portfolioEngine.withMarket(new RunMarketData(marketDataPort));
@@ -173,8 +173,11 @@ public class BacktestAnalysisServiceImpl implements BacktestAnalysisService {
   public ComparisonResponse compareSymbols(SymbolComparisonRequest request) {
     log.info("종목 비교 분석 시작: symbols={}", request.getSymbols());
     request.getSymbols().forEach(BacktestRequestValidator::requireTradable);
+    BacktestRequestValidator.requireDateRange(request.getStartDate(), request.getEndDate());
+    BacktestRequestValidator.requirePurchased(request.getStartDate(), LocalDate.now(clock));
     TradingSimulationService simulations = tradingSimulationService.withMarket(new RunMarketData(marketDataPort));
 
+    List<String> skipped = new ArrayList<>();
     List<ComparisonItem> items = collectComparisonItems(
       request.getSymbols().stream().distinct().toList(),
       symbol -> {
@@ -182,10 +185,13 @@ public class BacktestAnalysisServiceImpl implements BacktestAnalysisService {
         SimulationResponse result = simulations.runSimulation(simulationRequest, false);
         return responseMapper.toComparisonItemFromSimulation(result, symbol);
       },
-      (symbol, e) -> log.warn("종목 {} 시뮬레이션 실패: {}", symbol, e.getMessage())
+      (symbol, e) -> {
+        log.warn("종목 {} 시뮬레이션 실패: {}", symbol, e.getMessage());
+        skipped.add(symbol);
+      }
     );
 
-    return buildComparisonResponse(request, items, BacktestResponse.ALL_SYMBOLS_DATA_NOT_FOUND);
+    return buildComparisonResponse(request, items, skipped, BacktestResponse.ALL_SYMBOLS_DATA_NOT_FOUND);
   }
 
   // 동일 종목의 투자 전략별 성과 비교 분석
@@ -201,16 +207,17 @@ public class BacktestAnalysisServiceImpl implements BacktestAnalysisService {
     RunMarketData run = new RunMarketData(marketDataPort);
     TradingSimulationService simulations = tradingSimulationService.withMarket(run);
     Map<StrategyType, InvestmentStrategy> strategies = runStrategies(run);
+    List<String> skipped = new ArrayList<>();
     List<ComparisonItem> items = collectComparisonItems(
       request.getStrategies(),
       strategyConfig -> buildStrategyComparisonItem(simulations, strategies, request, strategyConfig),
-      (strategyConfig, e) -> log.warn("전략 {} 실행 실패: {}",
-        strategyConfig.getName() != null ? strategyConfig.getName()
-          : strategyConfig.getStrategyType(),
-        e.getMessage())
+      (strategyConfig, e) -> {
+        log.warn("전략 {} 실행 실패: {}", nameOf(strategyConfig), e.getMessage());
+        skipped.add(nameOf(strategyConfig));
+      }
     );
 
-    return buildComparisonResponse(request, items, BacktestResponse.ALL_STRATEGIES_FAILED);
+    return buildComparisonResponse(request, items, skipped, BacktestResponse.ALL_STRATEGIES_FAILED);
   }
 
   // 적립식 칩 첫 매수일 · 단순 칩 매수일이 기간 밖이면 어느 전략도 돌리기 전에 비교 전체를 막음
@@ -252,15 +259,17 @@ public class BacktestAnalysisServiceImpl implements BacktestAnalysisService {
   }
 
   private ComparisonResponse buildComparisonResponse(BaseComparisonRequest request,
-                                                     List<ComparisonItem> items, BacktestResponse emptyCode) {
+                                                     List<ComparisonItem> items, List<String> skipped,
+                                                     BacktestResponse emptyCode) {
     if (items.isEmpty()) {
       throw new BacktestException(emptyCode);
     }
 
     ComparisonCalculationResult calculation = ComparisonCalculator.calculate(items);
     ComparisonResponse response = responseMapper.toComparisonResponse(request, items, calculation);
+    response.setSkipped(skipped);
     recordComparisonHistory(request, calculation.getBestPerformer());
-    log.info("비교 분석 완료: 성공 {}개", items.size());
+    log.info("비교 분석 완료: 성공 {}개, 계산 못 함 {}개", items.size(), skipped.size());
     return response;
   }
 
@@ -269,8 +278,7 @@ public class BacktestAnalysisServiceImpl implements BacktestAnalysisService {
                                                      StrategyComparisonRequest request,
                                                      StrategyParameter strategyConfig) {
     StrategyType strategyType = strategyConfig.getStrategyType();
-    String strategyName = strategyConfig.getName() != null ? strategyConfig.getName()
-      : strategyType != null ? strategyType.name() : "UNKNOWN";
+    String strategyName = nameOf(strategyConfig);
 
     if (strategyType == StrategyType.SIMPLE) {
       SimulationRequest simulationRequest = ComparisonRequestMapper.simpleSimulation(request, strategyConfig);
@@ -281,6 +289,14 @@ public class BacktestAnalysisServiceImpl implements BacktestAnalysisService {
 
     StrategyResponse result = execute(strategies, ComparisonRequestMapper.strategyRequest(request, strategyConfig));
     return responseMapper.toComparisonItemFromStrategy(result, strategyName);
+  }
+
+  // 칩 이름, 없으면 전략 타입
+  private static String nameOf(StrategyParameter strategy) {
+    if (strategy.getName() != null) {
+      return strategy.getName();
+    }
+    return strategy.getStrategyType() != null ? strategy.getStrategyType().name() : "UNKNOWN";
   }
 
   private <T> List<ComparisonItem> collectComparisonItems(List<T> sources,

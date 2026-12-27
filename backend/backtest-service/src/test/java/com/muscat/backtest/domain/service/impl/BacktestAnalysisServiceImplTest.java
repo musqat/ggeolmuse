@@ -66,6 +66,7 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
@@ -159,6 +160,16 @@ class BacktestAnalysisServiceImplTest {
       assertThat(response.startDate()).isEqualTo(start);
       assertThat(response.assets()).extracting(PortfolioResponse.Asset::symbol).containsExactly("SPY");
       verify(backtestHistoryRecorder).saveBacktestHistory(eq("user123"), eq(BacktestType.STRATEGY_SIMULATION), eq(request), any());
+    }
+
+    @Test
+    @DisplayName("종목 줄이 없는 요청은 INVALID_PORTFOLIO")
+    void missingAssets() {
+      PortfolioRequest request = PortfolioRequest.builder()
+        .startDate(LocalDate.of(2023, 1, 1)).endDate(LocalDate.of(2024, 1, 1)).build();
+
+      assertThatThrownBy(() -> backtestAnalysisService.runPortfolio(request))
+        .isInstanceOf(BacktestException.class).extracting("code").isEqualTo(BacktestResponse.INVALID_PORTFOLIO);
     }
 
     @Test
@@ -354,6 +365,7 @@ class BacktestAnalysisServiceImplTest {
       SymbolComparisonRequest request = new SymbolComparisonRequest();
       request.setSymbols(Arrays.asList("AAPL", "GOOGL", "MSFT"));
       request.setStartDate(LocalDate.of(2023, 1, 1));
+      request.setEndDate(LocalDate.of(2024, 1, 1));
       request.setInvestmentAmount(BigDecimal.valueOf(10000));
       request.setUserId("user123");
 
@@ -428,6 +440,7 @@ class BacktestAnalysisServiceImplTest {
       SymbolComparisonRequest request = new SymbolComparisonRequest();
       request.setSymbols(Arrays.asList("INVALID1", "INVALID2"));
       request.setStartDate(LocalDate.of(2023, 1, 1));
+      request.setEndDate(LocalDate.of(2024, 1, 1));
       request.setInvestmentAmount(BigDecimal.valueOf(10000));
       request.setUserId("user123");
 
@@ -448,6 +461,7 @@ class BacktestAnalysisServiceImplTest {
       SymbolComparisonRequest request = new SymbolComparisonRequest();
       request.setSymbols(Arrays.asList("AAPL", "MSFT"));
       request.setStartDate(LocalDate.of(2023, 1, 1));
+      request.setEndDate(LocalDate.of(2024, 1, 1));
       request.setInvestmentAmount(BigDecimal.valueOf(10000));
       request.setUserId("user123");
       given(tradingSimulationService.runSimulation(any(), eq(false)))
@@ -461,12 +475,29 @@ class BacktestAnalysisServiceImplTest {
       verify(backtestHistoryRecorder, never()).saveBacktestHistory(any(), any(), any(), any());
     }
 
+    @ParameterizedTest(name = "{0} ~ {1} → {2}")
+    @CsvSource({"2024-06-01,2024-01-01,STRATEGY_DATE_RANGE_INVALID", "1899-12-31,2024-01-01,STRATEGY_START_DATE_TOO_EARLY",
+      "2999-01-01,2999-06-01,PURCHASE_DATE_IN_FUTURE"})
+    @DisplayName("기간이 틀린 종목 비교는 어느 종목도 돌리지 않고 기간 오류로 끝낸다")
+    void rejectsWrongPeriod(LocalDate start, LocalDate end, BacktestResponse code) {
+      SymbolComparisonRequest request = new SymbolComparisonRequest();
+      request.setSymbols(List.of("AAPL", "MSFT"));
+      request.setStartDate(start);
+      request.setEndDate(end);
+      request.setInvestmentAmount(BigDecimal.valueOf(10000));
+
+      assertThatThrownBy(() -> backtestAnalysisService.compareSymbols(request))
+        .isInstanceOf(BacktestException.class).extracting("code").isEqualTo(code);
+      verify(tradingSimulationService, never()).runSimulation(any(), eq(false));
+    }
+
     @Test
     @DisplayName("같은 종목이 여러 번 오면 한 번만 시뮬레이션한다")
     void compareSymbols_DuplicateSymbolsRunOnce() {
       SymbolComparisonRequest request = new SymbolComparisonRequest();
       request.setSymbols(Arrays.asList("AAPL", "MSFT", "AAPL"));
       request.setStartDate(LocalDate.of(2023, 1, 1));
+      request.setEndDate(LocalDate.of(2024, 1, 1));
       request.setInvestmentAmount(BigDecimal.valueOf(10000));
       SimulationResponse response = SimulationResponse.builder().symbol("AAPL").build();
       given(tradingSimulationService.runSimulation(any(), eq(false))).willReturn(response);
@@ -487,6 +518,7 @@ class BacktestAnalysisServiceImplTest {
       SymbolComparisonRequest request = new SymbolComparisonRequest();
       request.setSymbols(Arrays.asList("AAPL", "INVALID", "MSFT"));
       request.setStartDate(LocalDate.of(2023, 1, 1));
+      request.setEndDate(LocalDate.of(2024, 1, 1));
       request.setInvestmentAmount(BigDecimal.valueOf(10000));
       request.setUserId("user123");
 
@@ -532,6 +564,7 @@ class BacktestAnalysisServiceImplTest {
       ComparisonResponse result = backtestAnalysisService.compareSymbols(request);
 
       // Then
+      assertThat(result.getSkipped()).containsExactly("INVALID");
       assertThat(result).isNotNull();
       assertThat(result.getBestPerformer().getName()).isEqualTo("MSFT");
     }
@@ -739,6 +772,7 @@ class BacktestAnalysisServiceImplTest {
       ComparisonResponse result = backtestAnalysisService.compareStrategies(request);
 
       assertThat(result.getBestPerformer()).isEqualTo(dcaItem);
+      assertThat(result.getSkipped()).containsExactly("타입 없음");
       verify(responseMapper).toComparisonResponse(eq(request), argThat(items -> items.size() == 1 && items.get(0) == dcaItem), any());
       verify(tradingSimulationService, never()).runSimulation(any(), eq(false));
     }
@@ -1202,6 +1236,7 @@ class BacktestAnalysisServiceImplTest {
       SymbolComparisonRequest request = new SymbolComparisonRequest();
       request.setSymbols(List.of("AAPL", "^GSPC"));
       request.setStartDate(LocalDate.of(2023, 1, 1));
+      request.setEndDate(LocalDate.of(2024, 1, 1));
       request.setInvestmentAmount(BigDecimal.valueOf(10000));
       request.setUserId("user123");
 

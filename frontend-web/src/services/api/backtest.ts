@@ -613,6 +613,7 @@ export type ComparisonResponse = {
   endDate?: string | null;
   investmentAmount?: number | null;
   items: ComparisonItem[];              // 비교 항목 목록
+  skipped?: string[] | null;            // 계산하지 못해 빠진 종목 코드 · 전략 이름
   bestPerformer?: ComparisonItem | null;
   worstPerformer?: ComparisonItem | null;
   averageReturn?: number | null;
