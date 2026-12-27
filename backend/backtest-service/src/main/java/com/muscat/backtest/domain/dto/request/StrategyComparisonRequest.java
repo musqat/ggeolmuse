@@ -8,6 +8,7 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotEmpty;
+import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import java.util.List;
@@ -30,7 +31,7 @@ public class StrategyComparisonRequest extends BaseComparisonRequest {
   @NotEmpty(message = "비교할 전략은 최소 1개 이상이어야 합니다")
   @Size(max = RequestLimit.MAX_COMPARISON_ITEMS, message = "비교할 전략은 10개까지입니다")
   @Valid
-  private List<StrategyParameter> strategies;
+  private List<@NotNull(message = "비교할 전략이 비어 있습니다") StrategyParameter> strategies;
 
   @Override
   public ComparisonType getComparisonType() {
