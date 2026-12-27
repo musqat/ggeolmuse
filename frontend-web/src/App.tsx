@@ -14,7 +14,6 @@ import Footer from '@components/layout/Footer';
 import AiChatButton from '@components/chat/AiChatButton';
 import AdminLayout from '@components/layout/AdminLayout';
 import RequireAuth from '@components/RequireAuth';
-import './styles/datepicker.css';
 import { staleTimes } from '@services/queryKeys';
 
 const queryClient = new QueryClient({

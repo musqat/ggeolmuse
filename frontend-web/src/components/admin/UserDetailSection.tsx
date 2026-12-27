@@ -139,11 +139,11 @@ export default function UserDetailSection({
           <div className="flex items-center justify-between">
             <div>
               <p className="text-sm text-tx-2">닉네임</p>
-              <p className="font-semibold">{user.username}</p>
+              <p className="font-semibold">{user.username ?? '없음'}</p>
             </div>
             <button
               onClick={() => {
-                setNewNickname(user.username);
+                setNewNickname(user.username ?? '');
                 setShowNicknameModal(true);
               }}
               disabled={loading}

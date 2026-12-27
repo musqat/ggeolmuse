@@ -52,7 +52,7 @@ export default function UserListSection({
             <span className="flex items-start justify-between">
               <span className="block flex-1">
                 <span className="flex items-center gap-2">
-                  <span className="block font-semibold text-tx-1">{user.username}</span>
+                  <span className="block font-semibold text-tx-1">{user.username ?? '닉네임 없음'}</span>
                   {user.role === 'ADMIN' && (
                     <Shield className="w-4 h-4 text-brand" />
                   )}

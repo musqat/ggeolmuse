@@ -40,6 +40,19 @@ beforeEach(() => {
   getAllStocksWithPrices.mockReset()
 })
 
+describe('Stocks 필터', () => {
+  it('고른 종류 단추만 눌림으로 알린다', async () => {
+    getAllStocksWithPrices.mockResolvedValue(page([stock('AAPL', 0.4)]))
+    renderStocks()
+    expect(await screen.findByRole('button', { name: '전체' })).toHaveAttribute('aria-pressed', 'true')
+
+    await userEvent.click(screen.getByRole('button', { name: 'ETF' }))
+
+    expect(screen.getByRole('button', { name: '전체' })).toHaveAttribute('aria-pressed', 'false')
+    expect(screen.getByRole('button', { name: 'ETF' })).toHaveAttribute('aria-pressed', 'true')
+  })
+})
+
 describe('Stocks 종목 줄', () => {
   it('종목 이름은 그 종목 차트로 가는 링크다', async () => {
     getAllStocksWithPrices.mockResolvedValue(page([stock('AAPL', 0.4)]))

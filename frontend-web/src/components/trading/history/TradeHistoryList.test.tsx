@@ -20,6 +20,16 @@ const renderList = () =>
   render(<TradeHistoryList transactions={items} accounts={accounts} onRefresh={vi.fn()} />)
 
 describe('TradeHistoryList', () => {
+  it('고른 거래 종류 단추만 눌림으로 알린다', async () => {
+    renderList()
+    expect(screen.getByRole('button', { name: '전체' })).toHaveAttribute('aria-pressed', 'true')
+
+    await userEvent.click(screen.getByRole('button', { name: '배당' }))
+
+    expect(screen.getByRole('button', { name: '전체' })).toHaveAttribute('aria-pressed', 'false')
+    expect(screen.getByRole('button', { name: '배당' })).toHaveAttribute('aria-pressed', 'true')
+  })
+
   it('새로고침은 직접 누른 동안만 돌고, 끝나면 다시 누를 수 있다', async () => {
     let finish = () => {}
     const onRefresh = vi.fn(() => new Promise<void>((resolve) => { finish = resolve }))

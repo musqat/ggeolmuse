@@ -11,7 +11,8 @@ interface AdminAction {
 }
 
 // 관리자 화면 작업 실행 순서(확인 → 로딩 · 오류 비움 → 작업 → 실패 문구 → 로딩 끔), 끝까지 성공하면 true
-export const useAdminAction = () => {
+// notifyFailure 면 실패 문구를 알림으로도 띄움
+export const useAdminAction = ({ notifyFailure = false } = {}) => {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   // 진행 중인 작업 수(작업 안에서 부른 다시 불러오기가 끝날 때까지 로딩 유지)
@@ -34,6 +35,7 @@ export const useAdminAction = () => {
     } catch (err) {
       const message = failure(err);
       setError(message);
+      if (notifyFailure) notify.error(message);
       console.error(message, err);
       return false;
     } finally {

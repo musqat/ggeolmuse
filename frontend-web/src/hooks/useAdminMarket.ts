@@ -10,7 +10,7 @@ import { useAdminAction } from './useAdminAction';
 export const useAdminMarket = () => {
   const [searchKeyword, setSearchKeyword] = useState('');
   const [preview, setPreview] = useState<CompanyOverview | null>(null);
-  const { loading: acting, error: actionError, setError, run } = useAdminAction();
+  const { loading: acting, error: actionError, setError, run } = useAdminAction({ notifyFailure: true });
   const queryClient = useQueryClient();
 
   // 페이지

@@ -252,7 +252,7 @@ export interface FxCollectResponse {
 export interface UserSummary {
   userId: number;
   email: string;
-  username: string;
+  username: string | null;  // 구글 가입 때 이름이 겹치면 null
   role: 'USER' | 'ADMIN';
   enabled: boolean;
   emailVerified: boolean;
@@ -278,7 +278,7 @@ interface AccountSummary {
 export interface UserDetail {
   userId: number;
   email: string;
-  username: string;
+  username: string | null;  // 구글 가입 때 이름이 겹치면 null
   role: 'USER' | 'ADMIN';
   enabled: boolean;
   emailVerified: boolean;

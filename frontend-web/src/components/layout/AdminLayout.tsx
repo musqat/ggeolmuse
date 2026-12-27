@@ -70,9 +70,9 @@ export default function AdminLayout() {
         </div>
       </nav>
 
-      <main className="container mx-auto px-4 py-8">
+      <div className="container mx-auto px-4 py-8">
         <Outlet />
-      </main>
+      </div>
 
       <footer className="bg-surface border-t border-line mt-auto">
         <div className="container mx-auto px-4 py-4 text-center text-sm text-tx-2">

@@ -149,6 +149,7 @@ const Stocks: React.FC = () => {
           {/* 필터 버튼 */}
           <div className="flex space-x-2">
           <button
+            aria-pressed={assetFilter === 'ALL'}
             onClick={() => handleFilterChange('ALL')}
             className={`px-4 py-2 rounded-lg text-sm font-medium transition-colors ${
               assetFilter === 'ALL'
@@ -159,6 +160,7 @@ const Stocks: React.FC = () => {
             전체
           </button>
           <button
+            aria-pressed={assetFilter === 'EQUITY'}
             onClick={() => handleFilterChange('EQUITY')}
             className={`px-4 py-2 rounded-lg text-sm font-medium transition-colors ${
               assetFilter === 'EQUITY'
@@ -169,6 +171,7 @@ const Stocks: React.FC = () => {
             주식
           </button>
           <button
+            aria-pressed={assetFilter === 'ETF'}
             onClick={() => handleFilterChange('ETF')}
             className={`px-4 py-2 rounded-lg text-sm font-medium transition-colors ${
               assetFilter === 'ETF'

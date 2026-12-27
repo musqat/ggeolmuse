@@ -54,10 +54,11 @@ export const useAdminUsers = () => {
     });
   };
 
-  // 목록과 그 사용자 상세만 다시 받음(다른 사용자 상세가 열려 있으면 그대로)
+  // 목록 · 통계와 그 사용자 상세만 다시 받음(다른 사용자 상세가 열려 있으면 그대로)
   const reloadAfterChange = (userId: number) =>
     Promise.all([
       queryClient.invalidateQueries({ queryKey: listKey }),
+      queryClient.invalidateQueries({ queryKey: statsKey }),
       queryClient.invalidateQueries({ queryKey: detailKey(userId) }),
     ]);
 

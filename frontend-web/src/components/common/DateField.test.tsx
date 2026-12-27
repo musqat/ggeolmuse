@@ -33,6 +33,21 @@ describe('DateField', () => {
     expect(screen.queryByRole('dialog')).toBeNull()
   })
 
+  it('열면 고른 날로, 고르거나 Esc 로 닫으면 연 단추로 포커스를 옮긴다', async () => {
+    render(<DateField value="2024-06-14" onChange={vi.fn()} testId="field" />)
+    screen.getByTestId('field').focus()
+
+    await userEvent.keyboard('{Enter}')
+    expect(dayButton('14')).toHaveFocus()
+    await userEvent.keyboard('{Escape}')
+    expect(screen.getByTestId('field')).toHaveFocus()
+
+    await userEvent.keyboard('{Enter}')
+    await userEvent.keyboard('{ArrowRight}{Enter}')
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(screen.getByTestId('field')).toHaveFocus()
+  })
+
   it('max 뒤 날짜는 고를 수 없다', async () => {
     render(<DateField value="2024-06-14" onChange={vi.fn()} max="2024-06-15" testId="field" />)
 

@@ -11,6 +11,8 @@ const OrderTypeToggle: React.FC<OrderTypeToggleProps> = ({ orderType, setOrderTy
   return (
     <div className="flex rounded-lg bg-elevated p-1 mb-6">
       <button
+        type="button"
+        aria-pressed={orderType === 'buy'}
         onClick={() => setOrderType('buy')}
         className={`flex-1 py-2 rounded-md font-medium transition-colors ${
           orderType === 'buy'
@@ -21,6 +23,8 @@ const OrderTypeToggle: React.FC<OrderTypeToggleProps> = ({ orderType, setOrderTy
         매수
       </button>
       <button
+        type="button"
+        aria-pressed={orderType === 'sell'}
         onClick={() => setOrderType('sell')}
         className={`flex-1 py-2 rounded-md font-medium transition-colors ${
           orderType === 'sell'
