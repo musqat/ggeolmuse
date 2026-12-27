@@ -52,6 +52,8 @@ func TestPick(t *testing.T) {
 		{"compose · E2E 테스트: E2E", false, []string{"infra/compose/docker-compose.e2e.yml"}, changes{[]string{}, false, false, false, true}},
 		{"알림 규칙만: E2E(앱 지표 대조)", false, []string{"infra/k8s/charts/ggeolmuse/templates/monitoring/prometheusrule.yaml"},
 			changes{[]string{}, false, false, false, true}},
+		{"서비스별 알림 규칙 조각만: E2E(앱 지표 대조)", false, []string{"infra/k8s/charts/ggeolmuse/templates/monitoring/rules/_trade-settlement.tpl"},
+			changes{[]string{}, false, false, false, true}},
 		{"앱 지표 대조 명령: E2E", false, []string{"tools/cmd/app-metrics/main.go"}, changes{[]string{}, false, false, false, true}},
 		{"알림 규칙 단위 테스트만: E2E 없음", false, []string{"infra/k8s/monitoring/alert-rules-test/trade-settlement.yaml"},
 			changes{[]string{}, false, false, false, false}},

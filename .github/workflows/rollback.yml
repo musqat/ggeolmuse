@@ -21,7 +21,7 @@ on:
         required: true
         type: string
       config:
-        description: 함께 돌아갈 설정 리포 커밋 40자리(비우면 설정은 그대로)
+        description: 함께 돌아갈 설정 리포 커밋 40자리(비우면 설정은 그대로, 다음 릴리스는 다시 설정 리포 main 을 씀)
         required: false
         type: string
         default: ''
@@ -102,6 +102,7 @@ jobs:
           git commit -qam "${subject/chore(release)/chore(rollback)}" -m "[skip ci]"
           git push -q origin HEAD:master
           echo "### 되돌리기 — ${subject/chore(release)/chore(rollback)}" >> "$GITHUB_STEP_SUMMARY"
+          [ -z "$CONFIG" ] || echo "설정 리포 main 도 같은 상태로 되돌려야 다음 릴리스 뒤에도 유지됨" >> "$GITHUB_STEP_SUMMARY"
           echo "commit=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
 
   # 되돌린 커밋의 ArgoCD 반영 · 상태와 공개 주소 스모크 요청 확인

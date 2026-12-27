@@ -18,6 +18,7 @@ spec:
       labels:
         {{- include "ggeolmuse.serviceLabels" (dict "name" .Values.services.chatService.name "tier" .Values.services.chatService.labels.tier) | nindent 8 }}
     spec:
+      terminationGracePeriodSeconds: {{ .Values.global.terminationGracePeriodSeconds }}
       securityContext:
         {{- include "ggeolmuse.podSecurityContext" . | nindent 8 }}
       {{- with include "ggeolmuse.multiNodeScheduling" (dict "name" .Values.services.chatService.name "Values" .Values) }}

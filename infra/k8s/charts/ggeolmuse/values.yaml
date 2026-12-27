@@ -25,6 +25,8 @@ global:
   nodeLostTolerationSeconds: 0
   # 종료 전 대기 초(엔드포인트에서 빠지는 동안 요청을 받음, 0 이면 없음)
   preStopSleepSeconds: 0
+  # 종료 전 대기를 포함해 남은 요청을 끝낼 때까지 기다리는 초(지나면 강제 종료)
+  terminationGracePeriodSeconds: 30
 
   # Management server port (Health, Metrics, Actuator)
   management:
