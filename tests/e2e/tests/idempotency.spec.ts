@@ -82,7 +82,8 @@ test('같은 키 입금 · 환전 · 매수는 한 번만 반영되고 같은 �
     const buyKey = randomUUID();
     const buys = await sameKeyTimes(() => auth.post(`${API_URL}/trade/buy`, { data: order, headers: withKey(buyKey) }));
     expect(buys.every((r) => r.status() === 200), `같은 키 매수 중 실패가 있다: ${await describe(buys)}`).toBe(true);
-    const ids = await Promise.all(buys.map(async (r) => (await r.json()).id as number));
+    const trades = await Promise.all(buys.map(async (r) => (await r.json()) as { id: number; totalAmount: number }));
+    const ids = trades.map((t) => t.id);
     expect(new Set(ids).size, `같은 키 매수가 다른 체결을 받았다: ${ids.join(', ')}`).toBe(1);
 
     const history = await auth.get(`${API_URL}/trade-history/history`, { params: { page: 0, size: 50 } });
@@ -91,6 +92,12 @@ test('같은 키 입금 · 환전 · 매수는 한 번만 반영되고 같은 �
     const rows = (Array.isArray(body) ? body : (body.content ?? [])) as Array<{ accountId: number; tradeType: string }>;
     expect(rows.filter((r) => r.accountId === accountId && r.tradeType === 'BUY'), '같은 키 매수가 거래 내역에 여러 줄이다')
       .toHaveLength(1);
+
+    // 달러는 정산 뒤 총 거래금액(수수료 포함)만큼 한 번만 빠짐
+    await expect.poll(async () => (await balance()).usd, { message: '매수 뒤 달러가 빠지지 않는다', timeout: 10_000 })
+      .toBeLessThan(afterExchange.usd);
+    const paid = afterExchange.usd - (await balance()).usd;
+    expect(paid, '빠진 달러가 체결 하나 값이 아니다').toBeCloseTo(Number(trades[0].totalAmount), 2);
   } finally {
     await auth.delete(`${API_URL}/accounts/${accountId}`);
     await auth.dispose();

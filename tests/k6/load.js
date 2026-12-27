@@ -55,9 +55,9 @@ export const options = {
   },
 };
 
-// 응답 하나를 세 갈래로 분류한다: 정상 / rate limit / 서버 오류
+// 정상 / 상한 / 서버 오류(시간은 상한에 막히지 않은 응답만)
 function classify(res, trend) {
-  trend.add(res.timings.duration);
+  if (res.status !== 429) trend.add(res.timings.duration);
   throttledRate.add(res.status === 429);
   if (res.status === 429) throttled.add(1);
   if (res.status >= 500) serverErrors.add(1);
