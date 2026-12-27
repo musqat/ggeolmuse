@@ -323,6 +323,18 @@ async def test_card_of_recent_listing_has_no_year_change():
     assert (result.card.low_52w, result.card.high_52w) == (95, 121)
 
 
+async def test_card_yield_is_the_same_as_dividend_answer():
+    env = Env()
+    env.market.quotes["AAPL"] = Quote(name="Apple Inc.", price=100.0, as_of=TODAY, active=True)
+    # 분기 배당인데 최근 365일에 배당락일이 다섯 번
+    days = [date(2025, 1, 20), date(2025, 4, 20), date(2025, 7, 20), date(2025, 10, 18), date(2026, 1, 18),
+            date(2026, 4, 18), date(2026, 7, 18), date(2026, 10, 15)]
+    env.market.dividend_rows["AAPL"] = [Dividend(ex_date=day, amount=0.5, currency="USD") for day in days]
+    result = await env.service.start("u1", "AAPL")
+
+    assert result.card.dividend_yield == 2.0
+
+
 async def test_card_without_dividends_has_no_yield():
     env = Env()
     result = await env.service.start("u1", "AAPL")

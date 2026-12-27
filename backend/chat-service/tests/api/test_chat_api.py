@@ -56,7 +56,7 @@ class Env:
             stats=self.stats,
         )
         self.recommend = RecommendService(Recommender(self.model, today=lambda: TODAY), self.quota, self.stats,
-                                          MemoryDialogs())
+                                          MemoryDialogs(), MarketTools(self.market, today=lambda: TODAY))
         self.admin_roles = FakeAdminRoles()
         self.client = TestClient(app)
 

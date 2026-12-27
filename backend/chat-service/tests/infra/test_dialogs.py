@@ -87,6 +87,8 @@ async def test_model_calls_are_counted_per_dialog_and_cleared_with_it(fake_redis
     dialog = await store.create("u1", ())
 
     assert [await store.count_call(dialog) for _ in range(3)] == [1, 2, 3]
+    await store.uncount_call(dialog)
+    assert await store.count_call(dialog) == 3
     assert 0 < await fake_redis.ttl(f"aichat:rec-calls:u1:{dialog.id}") <= TTL
     await store.delete(dialog)
     assert await store.count_call(dialog) == 1

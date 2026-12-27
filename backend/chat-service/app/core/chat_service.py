@@ -7,6 +7,7 @@ import re
 from dataclasses import dataclass
 from datetime import date, timedelta
 
+from app.core.analysis.dividend import summarize_dividends
 from app.core.answerer import Answerer
 from app.core.messages import DISCLAIMER, REJECTIONS
 from app.core.models import (
@@ -21,7 +22,7 @@ from app.core.models import (
     SymbolNotFound,
     Turn,
 )
-from app.core.ports import ConversationStore, Quota, StatStore
+from app.core.ports import ConversationStore, Quota, StatRecorder
 from app.core.router import Router
 from app.core.tools.market import YEAR_DAYS, MarketTools
 
@@ -79,13 +80,14 @@ def _year_change(bars: list[Bar], price: float, today: date) -> float | None:
 
 class ChatService:
     def __init__(self, tools: MarketTools, store: ConversationStore, quota: Quota,
-                 router: Router, answerer: Answerer, stats: StatStore):
+                 router: Router, answerer: Answerer, stats: StatRecorder, dividend_years: int = 3):
         self._tools = tools
         self._store = store
         self._stats = stats
         self._quota = quota
         self._router = router
         self._answerer = answerer
+        self._dividend_years = dividend_years
 
     async def start(self, user_id: str, raw_symbol: str) -> StartResult:
         """종목 확인 · 대화 생성(AI 호출 · 질문 한도 사용 없음, 하루 시작 수만 셈)"""
@@ -112,18 +114,19 @@ class ChatService:
             log.exception("종목 통계 기록 실패")
 
     async def _card(self, symbol: str, quote: Quote) -> StockCard:
-        """현재가 · 1년 변화 · 52주 범위 · 배당 수익률(일봉 · 배당은 동시에, 실패한 쪽 칸만 비움)"""
-        bars, dividends = await asyncio.gather(self._tools.bars(symbol, YEAR_DAYS), self._tools.dividends(symbol, 1),
+        """현재가 · 1년 변화 · 52주 범위 · 배당 답과 같은 배당 수익률(일봉 · 배당은 동시에, 실패한 쪽 칸만 비움)"""
+        bars, dividends = await asyncio.gather(self._tools.bars(symbol, YEAR_DAYS),
+                                               self._tools.dividends(symbol, self._dividend_years),
                                                return_exceptions=True)
         bars = [] if isinstance(bars, BaseException) else bars
         dividends = [] if isinstance(dividends, BaseException) else dividends
-        paid = sum(d.amount for d in dividends)
+        paid = summarize_dividends(dividends, quote.price, self._tools.today()).yield_percent
         return StockCard(
             price=quote.price,
             change_1y=_year_change(bars, quote.price, self._tools.today()),
             low_52w=min(b.low for b in bars) if bars else None,
             high_52w=max(b.high for b in bars) if bars else None,
-            dividend_yield=round(paid / quote.price * 100, 2) if paid and quote.price else None,
+            dividend_yield=round(paid, 2) if paid else None,
         )
 
     async def remaining(self, user_id: str) -> int:

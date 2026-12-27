@@ -254,3 +254,7 @@ class MemoryDialogs:
         key = (dialog.user_id, dialog.id)
         self.calls[key] = self.calls.get(key, 0) + 1
         return self.calls[key]
+
+    async def uncount_call(self, dialog):
+        key = (dialog.user_id, dialog.id)
+        self.calls[key] = self.calls.get(key, 0) - 1

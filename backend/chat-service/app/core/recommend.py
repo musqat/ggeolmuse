@@ -1,6 +1,7 @@
 """백테스트 추천 대화(요청에서 모드 · 종목 · 기간 · 금액을 뽑고, 빠진 모드 · 종목은 서버 문구로 되물음)"""
 from __future__ import annotations
 
+import asyncio
 import json
 import logging
 import re
@@ -10,8 +11,9 @@ from datetime import date
 from typing import TypeGuard
 
 from app.core.chat_service import SYMBOL_PATTERN, remaining_or_zero
-from app.core.models import CallLimitExceeded, DialogNotFound, QuotaExceeded, RecommendDialog, StartLimitExceeded
-from app.core.ports import DialogStore, LanguageModel, Quota, StatStore
+from app.core.models import CallLimitExceeded, DialogNotFound, QuotaExceeded, Quote, RecommendDialog, StartLimitExceeded
+from app.core.ports import DialogStore, LanguageModel, Quota, StatRecorder
+from app.core.tools.market import MarketTools
 
 log = logging.getLogger(__name__)
 
@@ -56,6 +58,7 @@ ASK_START = "어떤 전략을 돌려 볼까요?"
 ASK_MODE = "어떤 방식으로 사 볼까요? (예: 한 번에 사서 두기 · 매달 나눠 사기 · 떨어질 때 사기)"
 ASK_SYMBOL = "어떤 종목으로 해 볼까요? (예: 애플, AAPL)"
 ASK_MORE_SYMBOL = "비교할 종목을 하나 더 알려 주세요"
+ASK_UNKNOWN_SYMBOL = "{symbols} 종목을 찾지 못했어요. 종목 코드로 다시 알려 주세요. (예: AAPL)"
 REJECTED = "백테스트로 돌려 볼 전략을 말해 주세요. (예: 애플을 5년 동안 매달 100만 원씩 샀다면?)"
 NO_SYMBOL = "종목을 정하지 못해 대화를 끝냈어요. 종목을 정해 다시 시작해 주세요."
 
@@ -172,11 +175,11 @@ class Recommender:
 
     @staticmethod
     def _symbols(value: object) -> tuple[str, ...]:
-        """형식이 맞는 종목 코드만, 겹침 없이 상한까지"""
+        """형식이 맞는 종목 코드만(지수 제외), 겹침 없이 상한까지"""
         found: list[str] = []
         for item in value if isinstance(value, list) else []:
             symbol = item.strip().upper() if isinstance(item, str) else ""
-            if SYMBOL_PATTERN.match(symbol) and symbol not in found:
+            if _tradable(symbol) and symbol not in found:
                 found.append(symbol)
         return tuple(found[:MAX_SYMBOLS])
 
@@ -194,6 +197,11 @@ class Recommender:
         if isinstance(value, bool) or not isinstance(value, int | float):
             return None
         return float(value) if 0 < value <= MAX_AMOUNT else None
+
+
+def _tradable(symbol: str) -> bool:
+    """형식이 맞고 ^ 로 시작하는 지수가 아닌 코드"""
+    return SYMBOL_PATTERN.match(symbol) is not None and not symbol.startswith("^")
 
 
 def _beyond(value: object) -> str:
@@ -234,7 +242,7 @@ def _options(value: object) -> tuple[tuple[str, float], ...]:
 
 
 def _merge(dialog: RecommendDialog, found: Recommendation) -> RecommendDialog:
-    """이번 말에 나온 값만 덮음(여러 종목 모드는 종목을 더하고, 한 종목 모드는 첫 종목으로 바꿈)"""
+    """이번 말에 나온 값만 덮음(여러 종목 모드는 종목을 더하고, 한 종목 모드는 첫 종목으로 바꿈, 앞말과 어긋난 기간은 이번 말만)"""
     mode = found.mode or dialog.mode
     symbols = dialog.symbols
     if found.symbols:
@@ -244,12 +252,15 @@ def _merge(dialog: RecommendDialog, found: Recommendation) -> RecommendDialog:
             symbols = found.symbols
         else:
             symbols = found.symbols[:1]
+    start, end = found.start or dialog.start, found.end or dialog.end
+    if start and end and start >= end:
+        start, end = found.start, found.end
     return replace(
         dialog,
         mode=mode,
         symbols=symbols,
-        start=found.start or dialog.start,
-        end=found.end or dialog.end,
+        start=start,
+        end=end,
         amount=found.amount or dialog.amount,
         note=found.note or dialog.note,
         beyond=found.beyond or dialog.beyond,
@@ -270,36 +281,46 @@ def _ask(dialog: RecommendDialog) -> str | None:
 
 
 class RecommendService:
-    def __init__(self, recommender: Recommender, quota: Quota, stats: StatStore, dialogs: DialogStore):
+    def __init__(self, recommender: Recommender, quota: Quota, stats: StatRecorder, dialogs: DialogStore,
+                 tools: MarketTools):
         self._recommender = recommender
         self._quota = quota
         self._stats = stats
         self._dialogs = dialogs
+        self._tools = tools
 
     async def start(self, user_id: str, symbol: str | None) -> DialogStep:
         """추천 대화 열기(하루 대화 시작 수만 셈, 형식이 맞는 종목은 미리 채움)"""
         if not await self._quota.count_start(user_id):
             raise StartLimitExceeded(user_id)
         code = (symbol or "").strip().upper()
-        dialog = await self._dialogs.create(user_id, (code,) if SYMBOL_PATTERN.match(code) else ())
+        dialog = await self._dialogs.create(user_id, (code,) if _tradable(code) else ())
         await self._dialogs.save(replace(dialog, last_ask=ASK_START))
         return DialogStep(dialog_id=dialog.id, ask=ASK_START, recommendation=None, rejected=None,
                           remaining=await self._quota.remaining(user_id), tokens=0)
 
     async def reply(self, user_id: str, dialog_id: str, message: str) -> DialogStep:
-        """답을 합쳐 되묻고, 조건을 다 채우면 한도를 쓰고 설정을 줌(상한까지 못 채우면 한도 없이 끝남)"""
+        """답을 합쳐 되묻고, 조건을 다 채우고 종목도 있으면 한도를 쓰고 설정을 줌(상한까지 못 채우면 한도 없이 끝남)"""
         dialog = await self._dialogs.load(user_id, dialog_id)
         if dialog is None:
             raise DialogNotFound(dialog_id)
         calls = await self._dialogs.count_call(dialog)
         if calls > MAX_CALLS:
             return await self._over_cap(dialog)
-        if not await self._quota.count_call(user_id):
-            raise CallLimitExceeded(user_id)
-        found, tokens = await self._recommender.recommend(message, dialog)
+        try:
+            if not await self._quota.count_call(user_id):
+                raise CallLimitExceeded(user_id)
+            found, tokens = await self._recommender.recommend(message, dialog)
+        except Exception:
+            await self._uncount(dialog)
+            raise
         merged = replace(_merge(dialog, found) if found else dialog, calls=calls)
-        ask = _ask(merged)
         mode = merged.mode
+        symbols = merged.symbols if mode in MULTI_SYMBOL_MODES else merged.symbols[:1]
+        ask = _ask(merged)
+        if ask is None and (unknown := await self._unknown(symbols)):
+            merged = replace(merged, symbols=tuple(s for s in symbols if s not in unknown))
+            ask = ASK_UNKNOWN_SYMBOL.format(symbols=", ".join(unknown))
         if ask is not None and merged.calls < MAX_CALLS:
             await self._dialogs.save(replace(merged, last_ask=ask))
             return await self._step(merged, ask=ask, tokens=tokens)
@@ -309,7 +330,6 @@ class RecommendService:
         if await self._quota.try_acquire(user_id) is None:
             await self._dialogs.save(merged)
             raise QuotaExceeded(user_id)
-        symbols = merged.symbols if mode in MULTI_SYMBOL_MODES else merged.symbols[:1]
         taken = OPTION_KEYS.get(mode, ())
         options = tuple((key, number) for key, number in merged.options if key in taken)
         dropped = tuple((key, number) for key, number in merged.options if key not in taken)
@@ -320,6 +340,19 @@ class RecommendService:
         await self._dialogs.delete(merged)
         await self._record(mode, merged.beyond)
         return await self._step(merged, recommendation=recommendation, tokens=tokens)
+
+    async def _unknown(self, symbols: tuple[str, ...]) -> tuple[str, ...]:
+        """시세에 없거나 상장폐지된 종목(조회에 실패한 종목은 있는 것으로 봄)"""
+        quotes = await asyncio.gather(*(self._tools.quote(s) for s in symbols), return_exceptions=True)
+        return tuple(symbol for symbol, quote in zip(symbols, quotes, strict=True)
+                     if quote is None or (isinstance(quote, Quote) and quote.active is False))
+
+    async def _uncount(self, dialog: RecommendDialog) -> None:
+        """답을 못 받은 모델 호출을 대화 호출 수에서 뺌(실패하면 기록만 하고 원래 오류를 그대로)"""
+        try:
+            await self._dialogs.uncount_call(dialog)
+        except Exception:
+            log.exception("대화 호출 수 되돌리기 실패")
 
     async def _over_cap(self, dialog: RecommendDialog) -> DialogStep:
         """상한을 넘은 대화를 모델 없이 끝냄(조건을 다 채웠으면 한도 초과)"""
