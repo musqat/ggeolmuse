@@ -167,16 +167,20 @@ const AiChatModal: React.FC<AiChatModalProps> = ({ onRequireLogin, onRunSettings
   };
 
   // 종목을 지정해 열면 그 종목으로 대화 시작(질문은 안 보냄)
+  // 추천 화면은 닫고, 추천 답을 기다리는 중이면 그 뒤에 시작
   // 답을 기다리는 중이면 바로 바꾸지 않고 답 뒤 바꾸기 버튼으로
   useEffect(() => {
-    if (!isOpen || !autoSymbol || !isAuthenticated || pending === 'start') return;
+    if (!isOpen || !autoSymbol || !isAuthenticated) return;
+    setRecommendChosen(false);
+    resetRecommend();
+    if (pending === 'start' || recommend.pending) return;
     const symbol = autoSymbol.trim().toUpperCase();
     consumeAutoSymbol();
     if (session?.symbol === symbol) return;
     if (pending === 'ask') setNextSymbol(symbol);
     else start(symbol);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isOpen, autoSymbol, isAuthenticated, pending]);
+  }, [isOpen, autoSymbol, isAuthenticated, pending, recommend.pending]);
 
   if (!isOpen) return null;
 

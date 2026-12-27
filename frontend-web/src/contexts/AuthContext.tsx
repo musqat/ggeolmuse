@@ -71,18 +71,20 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           tokenManager.removeTokens();
           setIsAuthenticated(false);
           setUser(null);
+          clearUserData();
         }
       } catch (error) {
         if (endsSession(error)) tokenManager.removeTokens();
         setIsAuthenticated(false);
         setUser(null);
+        clearUserData();
       }
 
       setIsLoading(false);
     };
 
     initializeAuth();
-  }, []);
+  }, [clearUserData]);
 
   const refreshUserData = async () => {
     const response = await authApi.getCurrentUser();
