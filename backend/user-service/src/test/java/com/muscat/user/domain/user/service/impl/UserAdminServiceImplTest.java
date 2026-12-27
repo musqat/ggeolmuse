@@ -8,6 +8,8 @@ import static org.mockito.BDDMockito.given;
 import static org.mockito.BDDMockito.willThrow;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.inOrder;
+import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -33,11 +35,14 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InOrder;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
 @ExtendWith(MockitoExtension.class)
 @DisplayName("관리자 사용자 관리 단위 테스트")
@@ -51,6 +56,9 @@ class UserAdminServiceImplTest {
 
   @Mock
   private RevokedSubjects revokedSubjects;
+
+  @Spy
+  private TransactionTemplate transactionTemplate = new TransactionTemplate(mock(PlatformTransactionManager.class));
 
   @InjectMocks
   private UserAdminServiceImpl userAdminService;
@@ -79,6 +87,7 @@ class UserAdminServiceImplTest {
       .emailVerified(true)
       .enabled(true)
       .build();
+    lenient().when(userRepository.findByIdWithLock(1L)).thenReturn(Optional.of(testUser));
 
   }
 
@@ -133,6 +142,24 @@ class UserAdminServiceImplTest {
         userAdminService.findById(userId)
       ).isInstanceOf(UserException.class)
         .hasMessage(UserResponse.USER_NOT_FOUND.getMessage());
+    }
+
+    @Test
+    @DisplayName("Keycloak 을 부르는 사이 바뀐 다른 칸은 지키고 역할 · 활성 상태만 바꾼다")
+    void updateRoleAndEnabled_KeepsConcurrentChange() {
+      User current = User.builder().id(1L).email(testEmail).nickname("새닉네임").keycloakId(keycloakId)
+        .role(UserRole.USER).enabled(true).build();
+      given(userRepository.findById(1L)).willReturn(Optional.of(testUser));
+      given(userRepository.findByIdWithLock(1L)).willReturn(Optional.of(current));
+      given(userRepository.save(current)).willReturn(current);
+
+      userAdminService.updateUserRole(1L, UserRole.ADMIN, "kc-admin");
+      userAdminService.updateUserEnabled(1L, false, "kc-admin");
+
+      assertThat(current.getRole()).isEqualTo(UserRole.ADMIN);
+      assertThat(current.isEnabled()).isFalse();
+      assertThat(current.getNickname()).isEqualTo("새닉네임");
+      verify(userRepository, never()).save(testUser);
     }
 
     @Test
