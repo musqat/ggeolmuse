@@ -1,6 +1,6 @@
 # 클러스터 작업 순서
 
-클러스터를 다시 만들기 · 쿠버네티스 올리기 · 인증서 갱신 · 워커 바꾸기. 되돌리지 않고 새로 만드는 까닭은
+클러스터를 다시 만들기 · 쿠버네티스 올리기 · DB 되살리기 · 인증서 갱신 · 워커 바꾸기. 되돌리지 않고 새로 만드는 이유는
 [설계 결정 0010](../../../docs/design-decisions/0010-rebuild-control-plane.md) 에 있다.
 
 - PC — 저장소 폴더의 셸(terraform · aws · kubectl)
@@ -112,6 +112,41 @@
 7. PC — `kubectl rollout restart deploy -n default` 로 두 워커에 다시 나눈다
 
 내리기는 하지 않는다. 컨트롤 플레인 올리기가 실패하면 `kubeadm` 이 매니페스트를 되돌리니 오류를 고치고 다시 돌린다.
+
+<br>
+
+## DB 되살리기
+
+RDS 자동 백업으로 새 인스턴스를 만들거나(2), 월간 덤프를 DB 하나에 넣는다(3). 둘 다 앱을 멈추고 시작한다. 운영에서 해 본 적은 없는 순서다.
+
+1. PC — 앱이 쓰지 않게 ArgoCD 자동 동기화를 끄고 자바 서비스 · chat · Keycloak 을 0 으로 줄인다
+
+   ```bash
+   kubectl patch application ggeolmuse-apps ggeolmuse -n argocd --type merge -p '{"spec":{"syncPolicy":{"automated":null}}}'
+   kubectl scale deploy -n default --replicas=0 user-service trade-service market-data-service backtest-service chat-service keycloak
+   ```
+
+2. 시점 복원 — 원하는 시각의 새 인스턴스를 만든다. 서브넷 그룹 · 보안 그룹 · 파라미터 그룹은 옛 인스턴스와 같게
+
+   ```bash
+   aws rds restore-db-instance-to-point-in-time --source-db-instance-identifier <옛 이름> \
+     --target-db-instance-identifier <새 이름> --restore-time <UTC 시각> \
+     --db-subnet-group-name <서브넷 그룹> --vpc-security-group-ids <보안 그룹> --db-parameter-group-name <파라미터 그룹>
+   ```
+
+   뜨면 옛 인스턴스 이름을 바꾸고 새 인스턴스를 옛 이름으로 바꾼다. 주소가 같아져 시크릿은 그대로 둔다
+
+3. 덤프 복원 — S3 에서 받은 덤프를 먼저 로컬에서 확인하고(`tools` 의 `db-check -restore`), 빈 DB 를 만들어 그 서비스 계정으로 넣는다.
+   RDS 는 클러스터 안에서만 열려 컨트롤 플레인을 거친 SSM 포트 포워딩으로 붙는다.
+   덤프에 소유자 · 권한이 없어 넣은 계정이 테이블 주인이 된다
+
+   ```bash
+   pg_restore --no-owner --no-privileges --exit-on-error -h <RDS 주소> -U <서비스 계정> -d <새 DB> <덤프 파일>
+   ```
+
+   옛 DB 와 이름을 바꾼다(`ALTER DATABASE ... RENAME TO ...`). 옛 DB 는 확인이 끝날 때까지 지우지 않는다
+
+4. PC — 자동 동기화를 되돌리고(`kubectl apply -f infra/k8s/argocd/root.yaml`) 파드가 다 뜨면 로그인 · 계좌 잔액 · 거래 내역 · 백테스트 기록을 본다
 
 <br>
 

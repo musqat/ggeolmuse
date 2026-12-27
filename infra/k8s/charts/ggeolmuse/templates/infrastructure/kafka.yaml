@@ -98,6 +98,7 @@ spec:
               log.retention.hours={{ .env.logRetentionHours }}
               log.segment.bytes={{ .env.logSegmentBytes }}
               auto.create.topics.enable={{ .env.autoCreateTopicsEnable }}
+              offsets.retention.minutes={{ .env.offsetsRetentionMinutes }}
               offsets.topic.replication.factor={{ .env.offsetsTopicReplicationFactor }}
               transaction.state.log.min.isr={{ .env.transactionStateLogMinIsr }}
               transaction.state.log.replication.factor={{ .env.transactionStateLogReplicationFactor }}

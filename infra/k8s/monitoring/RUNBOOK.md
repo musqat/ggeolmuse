@@ -44,7 +44,7 @@ kafka-exporter 가 본 브로커 수가 0 이거나 지표가 10분 넘게 없�
 
 ### CronJobStale
 
-정기 작업의 마지막 성공이 주기보다 오래됐고 1시간 이어진다. 월간 백업(db-backup)은 35일, 평일 아침 확인(morning-check)은 주말을 넣어 4일이
+정기 작업의 마지막 성공이 주기보다 오래됐고 1시간 이어진다. 한 번도 성공하지 못했으면 만든 때부터 센다. 월간 백업(db-backup)은 35일, 평일 아침 확인(morning-check)은 주말을 넣어 4일이
 기준이다.
 
 `kubectl get cronjob` 의 마지막 실행 · 정지 여부와 `kubectl get jobs` 의 실패 Job 로그를 본다. 백업이면 덤프 컨테이너가 덤프 목차를 못 읽어 멈췄는지
@@ -172,8 +172,8 @@ config-server 401 이 5분 넘게 이어진다. 클라이언트와 config-server
 ### KafkaDeadLetter
 
 user · trade · market-data · backtest 가 재시도로 못 살린 메시지를 `<토픽>.DLT` 로 넘겼다(`kafka_dlt_records_total`). 원인은
-그 서비스 로그의 `DLT 로 보냄` 줄과 DLT 메시지 헤더 `kafka_dlt-exception-message` 에 있다. 원인을 고친 뒤 kafka-ui 에서
-DLT 메시지 값을 원래 토픽에 같은 키로 다시 넣는다. 키는 userId, `trading.dividend.reconcile` 은 accountId,
+그 서비스 로그의 `DLT 로 보냄` 줄과 DLT 메시지 헤더 `kafka_dlt-exception-message` 에 있다. 원인을 고친 뒤
+DLT 메시지 값을 원래 토픽에 같은 키로 다시 넣는다(아래 명령). 키는 userId, `trading.dividend.reconcile` 은 accountId,
 `market.asset.created` 는 종목 코드다.
 
 - `trading.trade.completed` 는 user-service 가 처리한 체결을 `trade_settlements` 에 남겨 다시 넣어도 한 번만 반영하고, 남긴 결과를 다시 알린다
@@ -183,8 +183,23 @@ DLT 메시지 값을 원래 토픽에 같은 키로 다시 넣는다. 키는 use
 - `user.deleted` 는 그 사용자의 기록을 지우는 것이라 몇 번 넣어도 같다
 - `trading.dividend.payout` 은 다시 넣지 않고 백필(관리자 시장 화면의 배당 몫 전체 재계산, `POST /api/admin/trade/dividends/reconcile`)을 돌린다. 지금 몫을 다 다시 보내 옛 메시지 값으로 돌아가지 않는다. 화면은 `GET /api/admin/trade/dividends/payout-diff` 가 빌 때까지(최대 30초) 다시 조회해 결과를 보인다
 
-다른 토픽은 다시 넣기 전에 이미 반영됐는지 확인한다. kafka-ui 는 평소 읽기 전용이라 다시 넣을 때만
-`infrastructure.kafkaUi.readOnly` 를 false 로 바꾼다.
+다른 토픽은 다시 넣기 전에 이미 반영됐는지 확인한다. 화면 계정은 쓰기 권한이 없어 kafka 파드에서 브로커 설정의 admin 계정으로 넣는다.
+
+```bash
+kubectl exec -it kafka-0 -- bash
+umask 077
+export KAFKA_HEAP_OPTS=-Xmx128m
+printf 'security.protocol=SASL_PLAINTEXT\nsasl.mechanism=SCRAM-SHA-512\nsasl.jaas.config=org.apache.kafka.common.security.scram.ScramLoginModule required username="admin" password="%s";\n' \
+  "$(cat /etc/secrets/KAFKA_PASSWORD_ADMIN)" > /tmp/admin.properties
+cd /opt/kafka/bin
+# 키와 값 보기
+./kafka-console-consumer.sh --bootstrap-server kafka:9092 --command-config /tmp/admin.properties \
+  --topic <토픽>.DLT --from-beginning --timeout-ms 10000 --formatter-property print.key=true --formatter-property key.separator='|'
+# 위에서 고른 줄을 그대로 붙여 넣고 Ctrl+D
+./kafka-console-producer.sh --bootstrap-server kafka:9092 --command-config /tmp/admin.properties \
+  --topic <토픽> --reader-property parse.key=true --reader-property key.separator='|'
+rm /tmp/admin.properties
+```
 
 ### KafkaConsumerLag
 

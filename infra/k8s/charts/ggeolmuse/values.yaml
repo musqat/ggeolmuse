@@ -159,8 +159,6 @@ infrastructure:
       minSize: 1
       maxSize: 8
     env:
-      kcAdminUser: admin
-      kcAdminPassword: admin
       kcDbVendor: dev-file
     # DB 계정을 읽는 시크릿 키(사용자 이름 · 비밀번호)
     dbSecretKeys:
@@ -185,6 +183,8 @@ infrastructure:
       # 데이터 폴더를 포맷할 때 적는 클러스터 이름(바꾸면 브로커가 안 뜸)
       clusterId: yx11A2x1Tqy5MZl9F6QO6Q
       offsetsTopicReplicationFactor: 1
+      # 소비자 그룹이 읽은 자리를 두는 분(100일, 가장 긴 토픽 보존 90일보다 길게)
+      offsetsRetentionMinutes: 144000
       transactionStateLogMinIsr: 1
       transactionStateLogReplicationFactor: 1
       autoCreateTopicsEnable: true

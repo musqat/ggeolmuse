@@ -20,6 +20,9 @@ spec:
       labels:
         app: kafka-exporter
     spec:
+      {{- with include "ggeolmuse.nodeLostTolerations" $ }}
+      {{- . | nindent 6 }}
+      {{- end }}
       securityContext:
         {{- include "ggeolmuse.podSecurityContext" $ | nindent 8 }}
       # 첫 연결에 실패하면 종료되는 exporter 를 Kafka 가 연결을 받을 때까지 대기
