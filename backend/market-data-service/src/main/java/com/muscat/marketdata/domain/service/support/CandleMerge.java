@@ -1,7 +1,9 @@
 package com.muscat.marketdata.domain.service.support;
 
+import com.muscat.commonlib.util.Decimals;
 import com.muscat.marketdata.domain.entity.Candle;
 import java.math.BigDecimal;
+import java.math.MathContext;
 import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -9,6 +11,7 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 
 // 받은 일봉을 저장된 일봉과 맞추고 분할이 있었는지 가름(저장 없음)
 public final class CandleMerge {
@@ -21,6 +24,10 @@ public final class CandleMerge {
 
   // 새로 넣을 행과 값을 고친 날
   public record Result(List<Candle> inserts, List<LocalDate> updatedDates) {
+  }
+
+  // 겹치는 가장 이른 날과 그날 수정 종가가 바뀐 비율(새 값 ÷ 저장된 값)
+  public record AdjustedShift(LocalDate date, String currency, BigDecimal ratio) {
   }
 
   private CandleMerge() {
@@ -54,6 +61,22 @@ public final class CandleMerge {
       .min(Comparator.comparing(Candle::getDate))
       .map(fresh -> SplitScale.isScaleChange(existing.get(key(fresh)).getClose(), fresh.getClose()))
       .orElse(false);
+  }
+
+  // 새 배당으로 겹치는 가장 이른 날의 수정 종가가 바뀌었으면 그 비율(배당락일 앞 모든 날의 수정 종가가 같은 비율로 바뀜)
+  public static Optional<AdjustedShift> adjustedShift(Map<String, Candle> existing, List<Candle> fetched) {
+    return fetched.stream()
+      .filter(fresh -> existing.containsKey(key(fresh)))
+      .min(Comparator.comparing(Candle::getDate))
+      .flatMap(fresh -> {
+        BigDecimal stored = existing.get(key(fresh)).getAdjustedClose();
+        BigDecimal adjusted = fresh.getAdjustedClose();
+        if (!Decimals.isPositive(stored) || !Decimals.isPositive(adjusted) || !adjustedCloseDiffers(stored, adjusted)) {
+          return Optional.empty();
+        }
+        return Optional.of(new AdjustedShift(fresh.getDate(), fresh.getCurrency(),
+          adjusted.divide(stored, MathContext.DECIMAL64)));
+      });
   }
 
   // 같은 날짜의 봉이 하나라도 저장돼 있는지

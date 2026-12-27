@@ -8,6 +8,7 @@ import com.querydsl.core.types.dsl.Expressions;
 import com.querydsl.jpa.impl.JPAQueryFactory;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
@@ -60,6 +61,14 @@ public class CandleRepositoryCustomImpl implements CandleRepositoryCustom {
       }
     }
     return inserted;
+  }
+
+  @Override
+  public int scaleAdjustedCloseBefore(String symbol, String currency, LocalDate date, BigDecimal ratio) {
+    return jdbcTemplate.update("""
+      UPDATE candle SET adjusted_close = adjusted_close * ?
+      WHERE symbol = ? AND currency = ? AND date < ?
+      """, ratio, symbol, currency, date);
   }
 
   @Override

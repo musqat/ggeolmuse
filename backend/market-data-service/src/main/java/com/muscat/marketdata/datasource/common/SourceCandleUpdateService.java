@@ -121,6 +121,10 @@ public class SourceCandleUpdateService implements com.muscat.marketdata.domain.s
         return CandleSave.notSaved(CandleSaveOutcome.RESYNC_REQUESTED);
       }
 
+      // 받은 기간 앞의 수정 종가도 새 배당만큼 맞춤(값을 고치기 전에 비율을 구함)
+      CandleMerge.adjustedShift(existing, candles).ifPresent(shift ->
+        candleRepository.scaleAdjustedCloseBefore(symbol, shift.currency(), shift.date(), shift.ratio()));
+
       CandleMerge.Result merged = CandleMerge.merge(existing, candles);
       int inserted = merged.inserts().isEmpty() ? 0 : candleRepository.insertIgnoringExisting(merged.inserts());
       // 새로 넣은 날은 시세 없던 날이라 캐시에 없음, 고친 날만 비움

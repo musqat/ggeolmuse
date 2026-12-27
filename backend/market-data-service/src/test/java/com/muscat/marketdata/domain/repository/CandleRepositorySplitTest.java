@@ -1,6 +1,7 @@
 package com.muscat.marketdata.domain.repository;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.tuple;
 
 import com.muscat.marketdata.domain.entity.Asset;
 import com.muscat.marketdata.domain.entity.Candle;
@@ -96,6 +97,27 @@ class CandleRepositorySplitTest {
 
     assertThat(result).extracting(Candle::getDate)
       .containsExactly(LocalDate.of(2014, 6, 9), LocalDate.of(2020, 8, 31));
+  }
+
+  @Test
+  @DisplayName("그 날짜 앞 봉의 수정 종가에만 비율을 곱하고 다른 종목 · 그 날짜부터의 봉은 그대로")
+  void 앞_날짜_수정_종가_맞추기() {
+    LocalDate from = LocalDate.of(2025, 9, 12);
+    candle("KO", LocalDate.of(2024, 9, 12), "1");
+    candle("KO", LocalDate.of(2025, 9, 11), "1");
+    candle("KO", from, "1");
+    candle("PEP", LocalDate.of(2025, 9, 11), "1");
+
+    assertThat(candleRepository.scaleAdjustedCloseBefore("KO", "USD", from, new BigDecimal("0.9912345678912345")))
+      .isEqualTo(2);
+
+    assertThat(candleRepository.findAll())
+      .extracting(Candle::getSymbol, Candle::getDate, c -> c.getAdjustedClose().stripTrailingZeros().toPlainString())
+      .containsExactlyInAnyOrder(
+        tuple("KO", LocalDate.of(2024, 9, 12), "9.91234568"),
+        tuple("KO", LocalDate.of(2025, 9, 11), "9.91234568"),
+        tuple("KO", from, "10"),
+        tuple("PEP", LocalDate.of(2025, 9, 11), "10"));
   }
 
   private void asset(String symbol, LocalDate fullHistoryThrough) {

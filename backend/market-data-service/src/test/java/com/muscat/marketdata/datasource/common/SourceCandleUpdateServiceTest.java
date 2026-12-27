@@ -258,6 +258,28 @@ class SourceCandleUpdateServiceTest {
   }
 
   @Test
+  @DisplayName("배당으로 가장 이른 날의 수정 종가가 바뀌면 그 앞 날짜의 수정 종가에도 같은 비율을 곱한다")
+  void 배당이면_받은_기간_앞도_맞추기() {
+    stub(FROM, List.of(candleWithAdjustedClose(D1, "50", "50"), candleWithAdjustedClose(D2, "60", "60")),
+      List.of(candleWithAdjustedClose(D1, "50", "49.5"), candleWithAdjustedClose(D2, "60", "60")));
+
+    service.saveCandles(SYMBOL, FROM, TO);
+
+    verify(candleRepository).scaleAdjustedCloseBefore(SYMBOL, "USD", D1, new BigDecimal("0.99"));
+  }
+
+  @Test
+  @DisplayName("가장 이른 날의 수정 종가가 응답 서버 차이만큼만 다르면 그 앞 날짜는 그대로 둔다")
+  void 잡음이면_받은_기간_앞은_그대로() {
+    stub(FROM, List.of(candleWithAdjustedClose(D1, "50", "50"), candleWithAdjustedClose(D2, "60", "60")),
+      List.of(candleWithAdjustedClose(D1, "50", "50.00005"), candleWithAdjustedClose(D2, "60", "59")));
+
+    service.saveCandles(SYMBOL, FROM, TO);
+
+    verify(candleRepository, never()).scaleAdjustedCloseBefore(any(), any(), any(), any());
+  }
+
+  @Test
   @DisplayName("새 날짜만 넣었으면 캐시를 비우지 않는다(시세 없던 날은 캐시에 없음)")
   void 새_날짜만_넣으면_캐시_그대로() {
     stub(FROM, List.of(candle(D1, "100")), List.of(candle(D1, "100"), candle(D2, "101")));
