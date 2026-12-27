@@ -32,10 +32,10 @@ const httpError = (detail: string, errorCode?: string) =>
 let alertSpy: ReturnType<typeof vi.spyOn>
 let errorSpy: ReturnType<typeof vi.spyOn>
 
-function renderPage({ accounts = [{ accountId: 3, accountName: '연습' }], path = '/trading' } = {}) {
+function renderPage({ accounts = [{ accountId: 3, accountName: '연습' }], path = '/trading', accountsState = {} } = {}) {
   vi.mocked(useAuth).mockReturnValue({ isAuthenticated: true } as never)
   vi.mocked(useAccounts).mockReturnValue({
-    accounts, selectedAccountId: accounts[0]?.accountId ?? null, setSelectedAccountId: vi.fn(),
+    accounts, selectedAccountId: accounts[0]?.accountId ?? null, setSelectedAccountId: vi.fn(), ...accountsState,
   } as never)
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   const invalidate = vi.spyOn(client, 'invalidateQueries')
@@ -121,6 +121,8 @@ describe('Trading 주문', () => {
     await waitForChart()
 
     expect(submitButton().className).toContain('bg-red-600')
+    expect(screen.getAllByRole('button', { name: '매수' })[0]).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getAllByRole('button', { name: '매도' })[0]).toHaveAttribute('aria-pressed', 'false')
     await userEvent.click(screen.getAllByRole('button', { name: '매도' })[0])
     expect(screen.getAllByRole('button', { name: '매도' }).every((b) => !b.className.includes('bg-green'))).toBe(true)
     expect(screen.getAllByRole('button', { name: '매도' }).some((b) => b.className.includes('bg-blue-600'))).toBe(true)
@@ -305,6 +307,16 @@ describe('Trading 주문', () => {
     expect(guide).toHaveTextContent('원화 입금')
     expect(guide).toHaveTextContent('달러로 환전')
     expect(within(guide).getByRole('link', { name: '계좌 만들러 가기' })).toHaveAttribute('href', '/account')
+  })
+
+  it('계좌 목록을 못 받으면 계좌 만들기 안내 대신 오류와 다시 시도를 보인다', async () => {
+    const reload = vi.fn()
+    renderPage({ accounts: [], accountsState: { error: '계좌 목록을 불러오는데 실패했습니다.', reload } })
+
+    expect(await screen.findByText('계좌 목록을 불러오는데 실패했습니다.')).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: '계좌 만들러 가기' })).toBeNull()
+    await userEvent.click(screen.getByRole('button', { name: '다시 시도' }))
+    expect(reload).toHaveBeenCalledOnce()
   })
 
   it('달러가 없는 계좌로 매수하면 입금 · 환전 바로 가기를 보이고 매도로 바꾸면 숨긴다', async () => {

@@ -6,6 +6,9 @@ import { ohlcCandlesQuery } from './stockQueries';
 
 const NO_CANDLES: CandlestickChartData[] = [];
 
+// 가까운 앞 거래일을 찾는 날 수(긴 연휴보다 넉넉히)
+const CLOSEST_DAYS = 10;
+
 interface TradingChartOptions {
   symbol: string;
   timeframe: Timeframe;
@@ -23,9 +26,8 @@ const failedNotice = (date: string) => `${date} 시세를 불러오지 못했습
 export const useTradingChart = ({ symbol, timeframe, customStartDate, customEndDate }: TradingChartOptions) => {
   const queryClient = useQueryClient();
   const [tradeDate, setTradeDate] = useState(() => subtractDays(getTodayString(), 1));
-  // 차트 기간 밖에서 고른 날의 봉
-  // 차트 기간 밖에서 따로 받은 봉과 그 종목
-  const [outsideCandle, setOutsideCandle] = useState<{ symbol: string; candle: CandlestickChartData } | null>(null);
+  // 직접 고른 거래일의 봉과 그 종목(고르지 않았으면 null)
+  const [picked, setPicked] = useState<{ symbol: string; candle: CandlestickChartData } | null>(null);
   const [tradeDateNotice, setTradeDateNotice] = useState<string | null>(null);
 
   const dateRange = useMemo(
@@ -33,19 +35,18 @@ export const useTradingChart = ({ symbol, timeframe, customStartDate, customEndD
     [timeframe, customStartDate, customEndDate]
   );
 
-  const { data: chartData = NO_CANDLES, isLoading: loading } = useQuery({
+  const { data: chartData = NO_CANDLES, isLoading: loading, isLoadingError: failed, refetch } = useQuery({
     ...ohlcCandlesQuery(symbol, dateRange?.startDate ?? '', dateRange?.endDate ?? ''),
     enabled: !!symbol && !!dateRange,
   });
 
-  // 새로 받은 차트의 마지막 거래일로 거래일을 옮김
+  // 새로 받은 차트의 마지막 거래일로 거래일을 옮김(같은 종목에서 고른 날은 차트 기간이 바뀌어도 그대로)
   useEffect(() => {
-    if (chartData.length > 0) {
-      setTradeDate(chartData[chartData.length - 1].time);
-      setOutsideCandle(null);
-      setTradeDateNotice(null);
-    }
-  }, [chartData]);
+    if (chartData.length === 0 || picked?.symbol === symbol) return;
+    setTradeDate(chartData[chartData.length - 1].time);
+    setPicked(null);
+    setTradeDateNotice(null);
+  }, [chartData, picked, symbol]);
 
   const latestOHLC = useMemo(() => {
     if (chartData.length === 0) return null;
@@ -54,15 +55,29 @@ export const useTradingChart = ({ symbol, timeframe, customStartDate, customEndD
     return { open, high, low, close };
   }, [chartData]);
 
-  // 그 날짜이거나 그 전 가장 가까운 거래일의 봉
-  const findClosestPastDate = useCallback((targetDate: string): CandlestickChartData | null => {
-    const target = new Date(targetDate);
-    const pastDates = chartData.filter((d) => new Date(d.time) <= target);
-    return pastDates.length > 0 ? pastDates[pastDates.length - 1] : null;
-  }, [chartData]);
-
   // 마지막으로 고른 순번
   const selectSeq = useRef(0);
+
+  const pick = useCallback((candle: CandlestickChartData) => {
+    setTradeDate(candle.time);
+    setPicked({ symbol, candle });
+    setTradeDateNotice(null);
+  }, [symbol]);
+
+  // 차트 기간 밖 봉을 받아 마지막 봉의 날로(그 사이 다시 골랐으면 버림)
+  const pickOutside = useCallback(async (seq: number, start: string, date: string) => {
+    let candles: CandlestickChartData[];
+    try {
+      candles = await queryClient.fetchQuery(ohlcCandlesQuery(symbol, start, date));
+    } catch {
+      if (seq === selectSeq.current) setTradeDateNotice(failedNotice(date));
+      return;
+    }
+    if (seq !== selectSeq.current) return;
+    const candle = candles.at(-1);
+    if (candle) pick(candle);
+    else setTradeDateNotice(closedNotice(date));
+  }, [pick, queryClient, symbol]);
 
   // 시세가 있는 날만 거래일로(주말 · 봉 없는 날은 그대로 두고 알림, 차트 기간 밖은 그날 봉을 따로 받음)
   const selectTradeDate = useCallback(async (date: string) => {
@@ -73,9 +88,7 @@ export const useTradingChart = ({ symbol, timeframe, customStartDate, customEndD
     }
     const inChart = chartData.find((d) => d.time === date);
     if (inChart) {
-      setTradeDate(date);
-      setOutsideCandle(null);
-      setTradeDateNotice(null);
+      pick(inChart);
       return;
     }
     const insideRange = !!dateRange && date >= dateRange.startDate && date <= dateRange.endDate;
@@ -83,41 +96,36 @@ export const useTradingChart = ({ symbol, timeframe, customStartDate, customEndD
       setTradeDateNotice(closedNotice(date));
       return;
     }
-    let candles: CandlestickChartData[];
-    try {
-      candles = await queryClient.fetchQuery(ohlcCandlesQuery(symbol, date, date));
-    } catch {
-      if (seq === selectSeq.current) setTradeDateNotice(failedNotice(date));
-      return;
-    }
-    if (seq !== selectSeq.current) return;
-    const candle = candles.find((d) => d.time === date);
-    if (!candle) {
-      setTradeDateNotice(closedNotice(date));
-      return;
-    }
-    setTradeDate(date);
-    setOutsideCandle({ symbol, candle });
-    setTradeDateNotice(null);
-  }, [chartData, dateRange, queryClient, symbol]);
+    await pickOutside(seq, date, date);
+  }, [chartData, dateRange, pick, pickOutside]);
+
+  // 그 날짜이거나 그 전 가장 가까운 거래일로(차트에 없으면 앞 열흘 봉을 따로 받음)
+  const selectClosestTradeDate = useCallback(async (date: string) => {
+    const seq = ++selectSeq.current;
+    const inChart = chartData.filter((d) => d.time <= date).at(-1);
+    if (inChart) pick(inChart);
+    else await pickOutside(seq, subtractDays(date, CLOSEST_DAYS), date);
+  }, [chartData, pick, pickOutside]);
 
   // 고른 거래일의 봉(시세가 없으면 null, 다른 날 봉으로 대신하지 않음)
   const selectedDateOHLC = useMemo(() => {
     if (!tradeDate) return null;
     const inChart = chartData.find((d) => d.time === tradeDate);
     if (inChart) return inChart;
-    return outsideCandle?.symbol === symbol && outsideCandle.candle.time === tradeDate ? outsideCandle.candle : null;
-  }, [tradeDate, chartData, outsideCandle, symbol]);
+    return picked?.symbol === symbol && picked.candle.time === tradeDate ? picked.candle : null;
+  }, [tradeDate, chartData, picked, symbol]);
 
   return {
     chartData,
     loading,
+    failed,
+    reload: refetch,
     latestOHLC,
     tradeDate,
     setTradeDate,
     selectTradeDate,
     tradeDateNotice,
     selectedDateOHLC,
-    findClosestPastDate,
+    selectClosestTradeDate,
   };
 };

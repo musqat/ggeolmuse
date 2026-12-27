@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, within } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter } from 'react-router-dom'
@@ -52,6 +52,22 @@ describe('Header 현금', () => {
     expect(await screen.findByText('계좌 1개')).toBeInTheDocument()
     expect(accountsApi.getAccounts).toHaveBeenCalledTimes(1)
     expect(portfolioApi.getPortfolioSummary).toHaveBeenCalledTimes(1)
+  })
+
+  it('계좌 데이터를 못 받으면 ₩0 대신 현금 줄을 숨긴다', async () => {
+    vi.mocked(accountsApi.getAccounts).mockRejectedValue(new Error('503'))
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    render(
+      <QueryClientProvider client={client}>
+        <MemoryRouter>
+          <Header />
+        </MemoryRouter>
+      </QueryClientProvider>
+    )
+
+    await waitFor(() => expect(screen.queryByText('...')).toBeNull())
+    expect(screen.getByText('머스캣')).toBeInTheDocument()
+    expect(screen.queryByText(/현금/)).toBeNull()
   })
 })
 

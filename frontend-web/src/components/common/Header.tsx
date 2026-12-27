@@ -29,7 +29,11 @@ const Header: React.FC = () => {
 
   const { data: supportedSymbols = [] } = useQuery(supportedSymbolsQuery);
 
-  const { cashKrw, loading: isLoadingAssets } = useAccountData(isAuthenticated);
+  const { accounts, cashKrw, loading: isLoadingAssets, error: assetsError } = useAccountData(isAuthenticated);
+  // 이름 아래 현금(계좌 데이터를 못 받았으면 숨김)
+  const cashText = isLoadingAssets
+    ? '...'
+    : assetsError && accounts.length === 0 ? null : `현금 ${formatKrw(Math.floor(cashKrw))}`;
 
   return (
     <header className="bg-canvas/90 backdrop-blur-md border-b border-line/60 sticky top-0 z-50">
@@ -93,7 +97,7 @@ const Header: React.FC = () => {
                 <div className="hidden md:block text-right">
                   <p className="text-[13px] font-semibold text-tx-1 leading-tight">{user?.nickname || '사용자'}</p>
                   <p className="text-[11px] text-tx-3 leading-tight">
-                    {isLoadingAssets ? '...' : `현금 ${formatKrw(Math.floor(cashKrw))}`}
+                    {cashText}
                   </p>
                 </div>
                 <Link
@@ -166,7 +170,7 @@ const Header: React.FC = () => {
                 <div className="px-3 py-2">
                   <p className="text-[13px] font-semibold text-tx-1">{user?.nickname || '사용자'}</p>
                   <p className="text-[11px] text-tx-3">
-                    {isLoadingAssets ? '...' : `현금 ${formatKrw(Math.floor(cashKrw))}`}
+                    {cashText}
                   </p>
                 </div>
                 <Link to="/mypage" onClick={() => setIsMobileMenuOpen(false)}

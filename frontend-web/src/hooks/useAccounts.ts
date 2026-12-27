@@ -15,6 +15,7 @@ interface UseAccountsReturn {
   setSelectedAccountId: (id: number | null) => void;
   loading: boolean;
   error: string | null;
+  reload: () => void;
 }
 
 const EMPTY_ACCOUNTS: AccountSummary[] = [];
@@ -32,7 +33,7 @@ export const accountListQuery = queryOptions({
 export function useAccounts(isAuthenticated: boolean): UseAccountsReturn {
   const [selectedAccountId, setSelectedAccountId] = useState<number | null>(null);
 
-  const { data, isLoading, error } = useQuery({ ...accountListQuery, enabled: isAuthenticated });
+  const { data, isLoading, error, refetch } = useQuery({ ...accountListQuery, enabled: isAuthenticated });
   const accounts: Account[] = isAuthenticated ? (data ?? EMPTY_ACCOUNTS) : EMPTY_ACCOUNTS;
 
   // 첫 계좌 자동 선택(로그아웃하면 비움)
@@ -52,5 +53,6 @@ export function useAccounts(isAuthenticated: boolean): UseAccountsReturn {
     setSelectedAccountId,
     loading: isLoading,
     error: error ? '계좌 목록을 불러오는데 실패했습니다.' : null,
+    reload: () => { void refetch(); },
   };
 }

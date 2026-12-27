@@ -99,6 +99,18 @@ describe('StockSearchInput', () => {
     expect(input).toHaveValue('AAPL')
   })
 
+  it.each(['{Escape}', '{Tab}'])('테두리 칸도 고르지 않고 %s 로 나가면 입력을 고른 종목으로 되돌린다', async (key) => {
+    const onChange = vi.fn()
+    render(<StockSearchInput value="AAPL" onChange={onChange} supportedSymbols={SYMBOLS} placeholder="종목 검색" />)
+
+    const input = screen.getByPlaceholderText('종목 검색')
+    await userEvent.type(input, 'zz')
+    await userEvent.keyboard(key)
+
+    expect(input).toHaveValue('AAPL')
+    expect(onChange).not.toHaveBeenCalled()
+  })
+
   it('clearOnSelect 면 고른 뒤 입력을 비운다', async () => {
     const onChange = vi.fn()
     render(<StockSearchInput value="" onChange={onChange} supportedSymbols={SYMBOLS} variant="inline" ariaLabel="종목 더하기" clearOnSelect />)

@@ -11,7 +11,8 @@ interface TradeDatePickerProps {
   notice?: string | null;
   chartData: CandlestickChartData[];
   selectedDateOHLC: CandlestickChartData | null;
-  onFindClosestPastDate: (targetDate: string) => CandlestickChartData | null;
+  // 그 날짜나 그 전 가장 가까운 거래일로 옮기기
+  onPickClosest: (targetDate: string) => void;
 }
 
 const TradeDatePicker: React.FC<TradeDatePickerProps> = ({
@@ -20,21 +21,15 @@ const TradeDatePicker: React.FC<TradeDatePickerProps> = ({
   notice = null,
   chartData,
   selectedDateOHLC,
-  onFindClosestPastDate,
+  onPickClosest,
 }) => {
   const latest = chartData.length > 0 ? chartData[chartData.length - 1].time : null;
-
-  // 그 날짜나 그 전 가장 가까운 거래일로 옮기기
-  const moveToClosest = (target: string) => {
-    const closest = onFindClosestPastDate(target);
-    if (closest) onTradeDateChange(closest.time);
-  };
 
   // 빠른 선택(1주전 · 1달전은 마지막 캔들에서 거슬러 감)
   const quickPicks = [
     { label: '최신', pick: (last: string) => onTradeDateChange(last) },
-    { label: '1주전', pick: (last: string) => moveToClosest(subtractDays(last, 7)) },
-    { label: '1달전', pick: (last: string) => moveToClosest(subtractMonths(last, 1)) },
+    { label: '1주전', pick: (last: string) => onPickClosest(subtractDays(last, 7)) },
+    { label: '1달전', pick: (last: string) => onPickClosest(subtractMonths(last, 1)) },
     { label: '가장오래된', pick: () => onTradeDateChange(chartData[0].time) },
   ];
 

@@ -19,6 +19,7 @@ import OrderTypeToggle from '@/components/trading/OrderTypeToggle';
 import AccountSelector from '@/components/trading/AccountSelector';
 import TradeDatePicker from '@/components/trading/TradeDatePicker';
 import FirstOrderGuide from '@/components/trading/FirstOrderGuide';
+import { LoadError } from '@/components/common/LoadError';
 import PriceTypeSelector from '@/components/trading/PriceTypeSelector';
 import OrderSummaryPanel from '@/components/trading/OrderSummaryPanel';
 import StockSelectionPanel from '@/components/trading/StockSelectionPanel';
@@ -53,19 +54,21 @@ const Trading: React.FC = () => {
   const [customStartDate, setCustomStartDate] = useState('');
   const [customEndDate, setCustomEndDate] = useState('');
 
-  const { accounts, selectedAccountId, setSelectedAccountId } = useAccounts(isAuthenticated);
+  const { accounts, selectedAccountId, setSelectedAccountId, error: accountsError, reload: reloadAccounts } = useAccounts(isAuthenticated);
 
   const { data: supportedSymbols = ['AAPL', 'MSFT', 'NVDA', 'GOOGL', 'TSLA'] } = useQuery(supportedSymbolsQuery);
 
   const {
     chartData,
     loading: chartLoading,
+    failed: chartFailed,
+    reload: reloadChart,
     latestOHLC,
     tradeDate,
     selectTradeDate,
     tradeDateNotice,
     selectedDateOHLC,
-    findClosestPastDate,
+    selectClosestTradeDate,
   } = useTradingChart({ symbol: selectedStock, timeframe, customStartDate, customEndDate });
 
   const order = useTradeOrder({
@@ -184,6 +187,8 @@ const Trading: React.FC = () => {
           <TradingChartSection
             chartData={chartData}
             chartLoading={chartLoading}
+            chartFailed={chartFailed}
+            onReload={() => { void reloadChart(); }}
             timeframe={timeframe}
             onTimeframeChange={setTimeframe}
             customStartDate={customStartDate}
@@ -209,11 +214,15 @@ const Trading: React.FC = () => {
               onAccountChange={setSelectedAccountId}
             />
 
-            <FirstOrderGuide
-              accounts={accounts}
-              selectedAccountId={selectedAccountId}
-              orderType={orderType}
-            />
+            {accountsError && accounts.length === 0 ? (
+              <LoadError message={accountsError} onRetry={reloadAccounts} className="mb-4" />
+            ) : (
+              <FirstOrderGuide
+                accounts={accounts}
+                selectedAccountId={selectedAccountId}
+                orderType={orderType}
+              />
+            )}
 
             <TradeDatePicker
               tradeDate={tradeDate}
@@ -221,7 +230,7 @@ const Trading: React.FC = () => {
               notice={tradeDateNotice}
               selectedDateOHLC={selectedDateOHLC}
               chartData={chartData}
-              onFindClosestPastDate={findClosestPastDate}
+              onPickClosest={(date) => { void selectClosestTradeDate(date); }}
             />
 
             <PriceTypeSelector

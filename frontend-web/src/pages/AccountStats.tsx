@@ -4,6 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import { ArrowLeft } from 'lucide-react';
 import { useAuth } from '../hooks/useAuth';
 import { useAccountData } from '../hooks/useAccountData';
+import { LoadError } from '../components/common/LoadError';
 import { PageSpinner } from '../components/common/Spinner';
 import { ProfitFlowChart } from '../components/account/ProfitFlowChart';
 import { ProfitTab } from '../components/account/stats/ProfitTab';
@@ -42,7 +43,7 @@ const AccountStats: React.FC = () => {
   // 탭마다 자세히 펼치기 열림
   const [openFolds, setOpenFolds] = useState<Partial<Record<StatsTab, boolean>>>({});
   const tabButtons = useRef<(HTMLButtonElement | null)[]>([]);
-  const { accounts, totalAssets, stocksUnavailable, assetsOf, loading } = useAccountData(isAuthenticated);
+  const { accounts, totalAssets, stocksUnavailable, assetsOf, loading, error, refetch } = useAccountData(isAuthenticated);
 
   const flow = useQuery({
     queryKey: ['portfolio', 'stats', 'flow', accountId, period],
@@ -60,6 +61,14 @@ const AccountStats: React.FC = () => {
 
   if (loading) {
     return <PageSpinner />;
+  }
+
+  if (error && accounts.length === 0) {
+    return (
+      <div className="max-w-7xl mx-auto px-4 py-6">
+        <LoadError message={error} onRetry={() => { void refetch(); }} />
+      </div>
+    );
   }
 
   const assets = accountId === 'all' ? totalAssets : assetsOf(accountId);
