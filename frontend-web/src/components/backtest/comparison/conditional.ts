@@ -2,7 +2,8 @@ import { ConditionalFields } from './fields/ConditionalFields';
 import type { ComparisonCommon, ComparisonStrategyDef, StrategyParams } from './types';
 import { DIRECTIONS, toDirection } from '../shared/priceDirection';
 import { hasSellRates, toSellRates } from '../shared/sellRates';
-import { formatReadableWon } from '../../../utils/format';
+import { formatNumber, formatReadableWon } from '../../../utils/format';
+import { MAX_PURCHASES } from '../settings/checks';
 import { sellText } from '../settings/summary';
 import { affordableRounds, conditionalLoad, conditionalRoundIssue } from '../shared/roundLimit';
 
@@ -46,6 +47,7 @@ export const conditionalStrategy: ComparisonStrategyDef = {
     if (max !== undefined && !(Number.isInteger(max) && max > 0)) {
       return '최대 횟수는 비우거나 1 이상의 정수로 입력해주세요.';
     }
+    if (max !== undefined && max > MAX_PURCHASES) return `최대 횟수는 ${formatNumber(MAX_PURCHASES)} 이하로 입력해주세요.`;
     if (!(drop > 0 && drop <= 100)) return `${DIRECTIONS[direction].rate}은 0~100 사이여야 합니다.`;
     if (!toSellRates(p.takeProfit, undefined)) return '익절 비율은 0보다 커야 합니다.';
     if (!toSellRates(undefined, p.stopLoss)) return '손절 비율은 0보다 크고 100보다 작아야 합니다.';

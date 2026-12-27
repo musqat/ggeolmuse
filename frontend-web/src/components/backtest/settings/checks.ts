@@ -294,7 +294,7 @@ export const isWeightSumBad = (rows: PortfolioRow[], allocation: PortfolioAlloca
   allocation === 'WEIGHT' && messages.every((message) => !message.value) && !isWeightSumOk(rows);
 
 // 최대 횟수 상한
-const MAX_PURCHASES = 1_000_000;
+export const MAX_PURCHASES = 1_000_000;
 
 export const maxIssue = (max: string): FieldMessage | null => {
   if (!max.trim()) return null;

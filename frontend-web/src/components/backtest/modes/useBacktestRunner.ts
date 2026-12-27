@@ -2,6 +2,7 @@ import { useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { saveLocalBacktestHistory } from '@utils/localBacktestHistory';
 import { getApiErrorMessage } from '@utils/apiError';
+import { tokenManager } from '@utils/auth';
 import { MODES } from './catalog';
 import type { BacktestResult } from '../shared/backtestDisplay';
 import type { PreparedRun, RunInputs, RunSource } from './types';
@@ -22,7 +23,8 @@ export const useBacktestRunner = (isAuthenticated: boolean) => {
     setOutcome(null);
     try {
       const next = await prepared.execute(source);
-      if (isAuthenticated) {
+      // 실행하는 사이 로그인이 끝났으면 서버에 기록이 없음
+      if (isAuthenticated && tokenManager.getToken() !== null) {
         void queryClient.invalidateQueries({ queryKey: ['backtest', 'history'] });
       } else {
         saveLocalBacktestHistory(prepared.historyType, prepared.params, prepared.fxMode, MODES[prepared.mode].historyMode);

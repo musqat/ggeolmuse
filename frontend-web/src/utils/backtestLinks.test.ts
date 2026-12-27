@@ -29,6 +29,12 @@ describe('holdingsPortfolioRequest', () => {
     expect(request?.assets.reduce((sum, a) => sum + (a.weightPercent ?? 0), 0)).toBeCloseTo(100, 10)
   })
 
+  it('반올림해 0% 가 되는 종목은 뺀다', () => {
+    const request = holdingsPortfolioRequest([holding('AAPL', 1_000_000), holding('TINY', 10)], '2026-12-14')
+
+    expect(request?.assets).toEqual([{ symbol: 'AAPL', weightPercent: 100 }])
+  })
+
   it('평가액이 없으면 투자 금액으로 재고, 보유가 없으면 만들지 않는다', () => {
     const request = holdingsPortfolioRequest([holding('AAPL', 0, 300), holding('MSFT', 100)], '2026-12-14')
 

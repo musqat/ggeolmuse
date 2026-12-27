@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeAll } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { act, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import KLineChartComponent from './KLineChartComponent'
 
@@ -10,7 +10,7 @@ const chart = vi.hoisted(() => ({
   removeIndicator: vi.fn(),
   applyNewData: vi.fn(),
   resize: vi.fn(),
-  createOverlay: vi.fn(),
+  createOverlay: vi.fn<(overlay: { name: string; onDrawEnd: () => boolean }) => string | null>(() => null),
   removeOverlay: vi.fn(),
 }))
 
@@ -71,5 +71,36 @@ describe('KLineChartComponent', () => {
       false,
       expect.objectContaining({ gap: { top: 32 } }),
     )
+  })
+
+  it('그리는 중인 도구를 다시 누르면 그 선만 지우고, 다 그리면 도구 선택이 풀린다', async () => {
+    chart.createOverlay.mockReset().mockReturnValueOnce('line-1').mockReturnValueOnce('line-2')
+    chart.removeOverlay.mockClear()
+    render(<KLineChartComponent data={[]} showIndicatorPanel />)
+    const tool = screen.getByTitle('추세선')
+
+    await userEvent.click(tool)
+    act(() => {
+      chart.createOverlay.mock.calls[0][0].onDrawEnd()
+    })
+    expect(tool).toHaveAttribute('aria-pressed', 'false')
+
+    await userEvent.click(tool)
+    await userEvent.click(tool)
+    expect(chart.createOverlay).toHaveBeenCalledTimes(2)
+    expect(chart.removeOverlay.mock.calls).toEqual([['line-2']])
+    expect(tool).toHaveAttribute('aria-pressed', 'false')
+  })
+
+  it('그리기 도구는 모두 차트 라이브러리에 있는 이름이다', async () => {
+    const library = await vi.importActual<typeof import('klinecharts')>('../../../node_modules/klinecharts/dist/index.esm.js')
+    chart.createOverlay.mockReset()
+    render(<KLineChartComponent data={[]} showIndicatorPanel />)
+
+    for (const title of ['추세선', '수평선', '수직선', '피보나치', '선분']) await userEvent.click(screen.getByTitle(title))
+
+    const names = chart.createOverlay.mock.calls.map(([overlay]) => overlay.name)
+    expect(names).toHaveLength(5)
+    expect(library.getSupportedOverlays()).toEqual(expect.arrayContaining(names))
   })
 })

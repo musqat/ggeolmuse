@@ -1,4 +1,6 @@
 import { isRecord } from '../../../utils/isRecord';
+import { parseLocalDate, toLocalDateString } from '../../../utils/dateUtils';
+import { dayOfMonth, NO_PICK, type FirstPick } from './dcaSchedule';
 import { SIGNAL_INDEXES } from './signalSymbol';
 
 // 기록의 요청 칸 값 → 화면 칸 글
@@ -25,6 +27,18 @@ export const amountOf = (req: Fields, amountKey: string) => {
   return shares !== undefined ? { unit: 'SHARES', shares: String(shares) } : { unit: 'AMOUNT', amount: text(req[amountKey]) };
 };
 
+// 고른 첫 매수일(시작일과 같으면 고르지 않음), 그 달에 없어 말일로 옮긴 날이면 투자일이 있는 앞 달의 그날
+const firstPickOf = (first: string, startDate: string, purchaseDay: number | undefined): FirstPick => {
+  if (first && purchaseDay !== undefined && purchaseDay > dayOfMonth(first)) {
+    const picked = parseLocalDate(first);
+    picked.setDate(0);
+    picked.setDate(purchaseDay);
+    const date = toLocalDateString(picked);
+    return { date, start: date };
+  }
+  return first && first !== startDate ? { date: first, start: startDate } : NO_PICK;
+};
+
 // 적립식 일정(N개월마다 · 고른 첫 매수일)
 export const scheduleOf = (req: Fields) => {
   const interval = num(req.investmentInterval) ?? 1;
@@ -34,7 +48,7 @@ export const scheduleOf = (req: Fields) => {
   return {
     cadence,
     months: interval > 1 ? String(interval) : '3',
-    firstPick: first && first !== text(req.startDate) ? { date: first, start: text(req.startDate) } : { date: '', start: '' },
+    firstPick: firstPickOf(first, text(req.startDate), frequency === 'MONTHLY' ? num(req.purchaseDay) : undefined),
   };
 };
 

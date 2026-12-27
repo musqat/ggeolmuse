@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest'
+import { dayOfMonth, resolveFirstPurchase } from '../shared/dcaSchedule'
 import { settingsFromRequest } from './settingsFromRequest'
 import { DEFAULT_OPTIONS, type BacktestOptions } from '../shared/backtestOptions'
 import { buildSimpleRequest } from './simple/request'
@@ -186,6 +187,18 @@ describe('settingsFromRequest', () => {
         { type: 'MA_CROSS', name: '이동평균 교차 2', params: { shortWindow: '5', longWindow: '30' } },
       ],
     })
+  })
+
+  it.each([
+    ['2024-02-05', '2024-02-29'],
+    ['2024-02-29', '2024-02-29'],
+    ['2024-04-02', '2024-04-30'],
+  ])('매달 31일에 사는 적립식(시작일 %s)은 첫 매수일이 말일로 옮겨졌어도 투자일 31일을 지킨다', (startDate, firstPurchaseDate) => {
+    const request = { symbol: 'AAPL', startDate, endDate: END, amountPerPurchase: 100000, frequency: 'MONTHLY', investmentInterval: 1, purchaseDay: 31, firstPurchaseDate }
+    const { firstPick } = settingsFromRequest('DCA', JSON.stringify(request))?.modes.dca as { firstPick: { date: string; start: string } }
+
+    expect(dayOfMonth(firstPick.date)).toBe(31)
+    expect(resolveFirstPurchase(startDate, 'MONTHLY', firstPick)).toBe(firstPurchaseDate)
   })
 
   it('전략 비교: 시작일에 처음 사는 매주 적립식 칩은 첫 매수일을 고르지 않은 것으로 되돌린다', () => {
