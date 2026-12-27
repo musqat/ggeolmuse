@@ -18,6 +18,7 @@ class _FakeCompletions:
         self.error = error
         self.calls = []
         self.gate: asyncio.Event | None = None
+        self.finish_reason = "stop"
 
     async def create(self, **kwargs):
         self.calls.append(kwargs)
@@ -26,7 +27,7 @@ class _FakeCompletions:
         if self.error:
             raise self.error
         message = SimpleNamespace(content=self.content)
-        return SimpleNamespace(choices=[SimpleNamespace(message=message)],
+        return SimpleNamespace(choices=[SimpleNamespace(message=message, finish_reason=self.finish_reason)],
                                usage=SimpleNamespace(total_tokens=42))
 
 
@@ -53,9 +54,19 @@ async def test_answer_uses_main_model_and_timeout():
     assert (call["model"], call["timeout"], call["max_tokens"]) == ("main", 15.0, 700)
 
 
-async def test_empty_content_is_empty_text():
-    completion = await _model(_FakeCompletions(None)).answer([])
-    assert completion.text == ""
+@pytest.mark.parametrize("content", [None, "", " \n"])
+async def test_empty_content_is_ai_unavailable(content):
+    with pytest.raises(AiUnavailable):
+        await _model(_FakeCompletions(content)).answer([])
+
+
+async def test_answer_cut_at_token_limit_is_logged(caplog):
+    completions = _FakeCompletions("상승 경향으로")
+    completions.finish_reason = "length"
+    completion = await _model(completions).answer([])
+
+    assert completion.text == "상승 경향으로"
+    assert "call=answer" in caplog.text
 
 
 async def test_openai_error_becomes_ai_unavailable():

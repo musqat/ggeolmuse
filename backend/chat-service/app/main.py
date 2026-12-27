@@ -23,6 +23,7 @@ from app.core.recommend import Recommender, RecommendService
 from app.core.router import Router
 from app.core.skills import build_skills
 from app.core.tools.market import MarketTools
+from app.infra.background_stats import BackgroundStats
 from app.infra.conversations import RedisConversationStore
 from app.infra.dialogs import RedisDialogStore
 from app.infra.jwks import JwksVerifier
@@ -141,12 +142,13 @@ async def lifespan(app: FastAPI):
     app.state.admin_lookup = AdminRoleClient(user_http)
     db = await build_db_pool(settings)
     app.state.stat_store = PostgresStatStore(db)
-    stats = app.state.stat_store
+    stats = BackgroundStats(app.state.stat_store)
     model = build_model(settings, openai, llm_metrics)
     quota = build_quota(settings, redis)
     app.state.chat_service = build_chat_service(settings, redis, http, model, quota, stats)
     app.state.recommend_service = build_recommend_service(settings, redis, http, model, quota, stats)
     yield
+    await stats.drain()
     await http.aclose()
     await user_http.aclose()
     await token_http.aclose()
