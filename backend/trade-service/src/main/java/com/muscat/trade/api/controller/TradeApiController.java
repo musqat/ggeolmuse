@@ -5,6 +5,7 @@ import com.muscat.trade.domain.dto.response.TradeResponseDto;
 import com.muscat.trade.domain.service.TradingService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.media.ArraySchema;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
@@ -41,7 +42,7 @@ public class TradeApiController {
       description = "종목별 거래 내역 조회 성공",
       content = @Content(
         mediaType = "application/json",
-        schema = @Schema(implementation = TradeResponseDto.class)
+        array = @ArraySchema(schema = @Schema(implementation = TradeResponseDto.class))
       )
     )
   })
@@ -69,7 +70,7 @@ public class TradeApiController {
       description = "거래 내역 조회 성공",
       content = @Content(
         mediaType = "application/json",
-        schema = @Schema(implementation = TradeResponseDto.class)
+        array = @ArraySchema(schema = @Schema(implementation = TradeResponseDto.class))
       )
     )
   })

@@ -19,7 +19,6 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
-import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import java.math.BigDecimal;
@@ -43,7 +42,6 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/api/accounts")
 @RequiredArgsConstructor
 @Slf4j
-@SecurityRequirement(name = "bearerAuth")
 public class AccountController {
 
   private final AccountService accountService;
@@ -180,7 +178,7 @@ public class AccountController {
     return ResponseEntity.ok().build();
   }
 
-  @Operation(summary = "현재 환율 조회", description = "실시간 USD/KRW 환율을 조회합니다")
+  @Operation(summary = "현재 환율 조회", description = "저장된 가장 최근 날짜의 USD/KRW 환율을 조회합니다")
   @ApiResponses(value = {
     @ApiResponse(responseCode = "200", description = "환율 조회 성공"),
     @ApiResponse(responseCode = "503", description = "외부 서비스 연결 실패")

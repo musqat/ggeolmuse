@@ -22,6 +22,7 @@ import io.swagger.v3.oas.annotations.media.ExampleObject;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
+import io.swagger.v3.oas.annotations.security.SecurityRequirements;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import java.net.URI;
@@ -47,6 +48,8 @@ import org.springframework.web.util.UriComponentsBuilder;
 @RequestMapping("/api/auth")
 @RequiredArgsConstructor
 @Slf4j
+// 로그인 없이 부르는 API
+@SecurityRequirements
 @Tag(name = "인증 관리", description = "사용자 회원가입, 로그인, 이메일 인증 관련 API")
 public class AuthController {
 

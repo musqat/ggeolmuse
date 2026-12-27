@@ -28,8 +28,8 @@ public record TradeResponseDto(
   @Schema(description = "체결가", example = "165.75")
   BigDecimal price, // 체결가
 
-  @Schema(description = "총 거래금액", example = "8287.50")
-  BigDecimal totalAmount, // 총 거래금액
+  @Schema(description = "총 거래금액(매수는 수수료를 더하고 매도는 뺌)", example = "8291.64")
+  BigDecimal totalAmount, // 총 거래금액(매수는 수수료를 더하고 매도는 뺌)
 
   @Schema(description = "수수료", example = "4.14")
   BigDecimal fee, // 수수료
