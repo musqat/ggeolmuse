@@ -25,6 +25,8 @@ global:
   nodeLostTolerationSeconds: 0
   # 종료 전 대기 초(엔드포인트에서 빠지는 동안 요청을 받음, 0 이면 없음)
   preStopSleepSeconds: 0
+  # 종료 전 대기를 포함해 남은 요청을 끝낼 때까지 기다리는 초(지나면 강제 종료)
+  terminationGracePeriodSeconds: 30
 
   # Management server port (Health, Metrics, Actuator)
   management:
@@ -157,8 +159,6 @@ infrastructure:
       minSize: 1
       maxSize: 8
     env:
-      kcAdminUser: admin
-      kcAdminPassword: admin
       kcDbVendor: dev-file
     # DB 계정을 읽는 시크릿 키(사용자 이름 · 비밀번호)
     dbSecretKeys:
@@ -183,6 +183,8 @@ infrastructure:
       # 데이터 폴더를 포맷할 때 적는 클러스터 이름(바꾸면 브로커가 안 뜸)
       clusterId: yx11A2x1Tqy5MZl9F6QO6Q
       offsetsTopicReplicationFactor: 1
+      # 소비자 그룹이 읽은 자리를 두는 분(100일, 가장 긴 토픽 보존 90일보다 길게)
+      offsetsRetentionMinutes: 144000
       transactionStateLogMinIsr: 1
       transactionStateLogReplicationFactor: 1
       autoCreateTopicsEnable: true

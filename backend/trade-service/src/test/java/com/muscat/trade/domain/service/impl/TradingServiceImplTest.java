@@ -242,6 +242,22 @@ class TradingServiceImplTest {
     }
 
     @Test
+    @DisplayName("먼저 저장된 동시 매수로 보유 칸 상한을 넘으면 저장할 때 HOLDING_QUANTITY_EXCEEDED")
+    void buyStock_ConcurrentBuyFillsLimit_Rejected() {
+      given(marketDataService.tradePrice(new TradeQuote(TEST_SYMBOL, TEST_TRADE_DATE, null), PriceType.CLOSE, null))
+        .willReturn(new BigDecimal("0.01"));
+      given(tradeAccountSupport.getAccountBalance(TEST_ACCOUNT_ID, TEST_USER_ID)).willReturn(testAccountBalance);
+      given(tradeRepository.sumPendingBuyQuantity(TEST_USER_ID, TEST_ACCOUNT_ID, TEST_SYMBOL))
+        .willReturn(Optional.empty(), Optional.of(new BigDecimal("999999995")));
+
+      assertThatThrownBy(() -> tradingService.placeOrder(new OrderCommand(TEST_USER_ID, TEST_ACCOUNT_ID, TEST_SYMBOL,
+        new BigDecimal("5"), TEST_TRADE_DATE, PriceType.CLOSE, null, TradeType.BUY, null)))
+        .isInstanceOf(TradeException.class)
+        .extracting("code").isEqualTo(TradeResponse.HOLDING_QUANTITY_EXCEEDED);
+      verify(tradeRepository, never()).save(any(Trade.class));
+    }
+
+    @Test
     @DisplayName("보유 칸 상한은 정산을 기다리는 매수까지 더해 본다")
     void buyStock_OverHoldingLimitWithPending_Rejected() {
       given(marketDataService.tradePrice(new TradeQuote(TEST_SYMBOL, TEST_TRADE_DATE, null), PriceType.CLOSE, null))

@@ -33,6 +33,8 @@ global:
   # 워커가 멈추면 1분 뒤 그 워커의 파드를 내림(하나짜리는 남은 워커로, 기본 5분)
   nodeLostTolerationSeconds: 60
   preStopSleepSeconds: 5
+  # 종료 전 대기 5초 + 요청 제한 30초 + 여유 5초
+  terminationGracePeriodSeconds: 40
 
 infrastructure:
   redis:
@@ -60,10 +62,6 @@ infrastructure:
       requests:
         memory: 704Mi
         cpu: 50m
-
-  # PostgreSQL - AWS RDS 사용
-  postgres:
-    enabled: false
 
   kafka:
     env:
@@ -196,7 +194,6 @@ services:
       # 마켓 데이터 설정
       MARKETDATA_PROVIDER: "yahoo"
       SYMBOL_COLLECTION_ENABLED: "true"
-      SYMBOL_COLLECT_DATA: "false"
       # 심볼 수집 최대 개수 (0 = 무제한, 기본값 100)
       SYMBOL_LISTING_MAX: "0"
     probes:

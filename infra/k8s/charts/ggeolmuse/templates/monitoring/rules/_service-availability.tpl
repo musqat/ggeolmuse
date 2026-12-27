@@ -50,7 +50,7 @@
 
         - alert: ServiceRestarting
           # 부팅 때 1회 재시작은 빼고 크래시 루프만
-          expr: increase(kube_pod_container_status_restarts_total{namespace="default", pod=~"(config-server|gateway-server|user-service|trade-service|market-data-service|backtest-service).*"}[15m]) > 2
+          expr: increase(kube_pod_container_status_restarts_total{namespace="default", pod=~"(config-server|gateway-server|user-service|trade-service|market-data-service|backtest-service|chat-service).*"}[15m]) > 2
           for: 5m
           labels:
             severity: warning
@@ -63,17 +63,19 @@
             container: "{{ `{{ $labels.container }}` }}"
 
         - alert: CronJobStale
-          # 마지막 성공이 주기보다 오래됨(월간 백업 35일, 평일 아침 확인은 주말 포함 4일)
+          # 마지막 성공(한 번도 없으면 만든 때)이 주기보다 오래됨(월간 백업 35일, 평일 아침 확인은 주말 포함 4일)
           expr: |
-            (time() - kube_cronjob_status_last_successful_time{namespace="default", cronjob="db-backup"} > 35 * 86400)
+            (time() - (kube_cronjob_status_last_successful_time{namespace="default", cronjob="db-backup"}
+              or on(cronjob) kube_cronjob_created{namespace="default", cronjob="db-backup"}) > 35 * 86400)
             or
-            (time() - kube_cronjob_status_last_successful_time{namespace="default", cronjob="morning-check"} > 4 * 86400)
+            (time() - (kube_cronjob_status_last_successful_time{namespace="default", cronjob="morning-check"}
+              or on(cronjob) kube_cronjob_created{namespace="default", cronjob="morning-check"}) > 4 * 86400)
           for: 1h
           labels:
             severity: warning
             category: availability
           annotations:
             summary: "정기 작업 {{ `{{ $labels.cronjob }}` }} 이 오래 성공하지 못함"
-            description: '마지막 성공 뒤 {{ `{{ $value | humanizeDuration }}` }}'
+            description: '마지막 성공(없으면 만든 때) 뒤 {{ `{{ $value | humanizeDuration }}` }}'
             {{- include "ggeolmuse.alertLinks" (list $ "CronJobStale" "ggeolmuse-services") | nindent 12 }}
 {{- end }}

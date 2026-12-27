@@ -38,13 +38,15 @@ reached() {
   esac
 }
 user_url=http://user-service:8080/
-trade_url=http://trade-service:8082/
+trade_url=http://trade-service:8081/
 keycloak_url=http://keycloak:8080/auth/realms/master
 blocked "$(probe deny-user-service role=probe "$user_url")" "레이블 없는 파드 → user-service"
 blocked "$(probe deny-keycloak role=probe "$keycloak_url")" "레이블 없는 파드 → keycloak"
+# 막힘 확인마다 같은 주소를 허용 레이블로도 요청(주소 · 포트가 틀려 막힘으로 보이지 않게)
 # user-service 는 호출 쌍(trade · market-data · backtest · chat)만, trade-service 는 게이트웨이만 받음
 reached "$(probe allow-user-service app=backtest-service,tier=business-service "$user_url")" "backtest-service 레이블 파드 → user-service"
 blocked "$(probe deny-trade-service-pair app=backtest-service,tier=business-service "$trade_url")" "backtest-service 레이블 파드 → trade-service"
+reached "$(probe allow-trade-service app=gateway-server,tier=gateway "$trade_url")" "게이트웨이 레이블 파드 → trade-service"
 reached "$(probe allow-keycloak tier=business-service "$keycloak_url")" "업무 서비스 레이블 파드 → keycloak"
 
 echo "== Kafka 인증 · ACL(계정 없이는 못 붙고, 계정마다 정한 토픽만)"

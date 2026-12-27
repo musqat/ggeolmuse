@@ -59,7 +59,7 @@ class FlywayMigrationIT {
   }
 
   @Test
-  @DisplayName("체결가와 평균 매수가 칸은 정수 13자리 · 소수 6자리")
+  @DisplayName("체결가와 평균 매수가 칸은 정수 13자리 · 소수 6자리, 수수료 칸은 체결 금액과 같은 자릿수")
   void migrate_PriceColumnsKeepSixDecimals() throws Exception {
     migrate();
 
@@ -67,13 +67,14 @@ class FlywayMigrationIT {
          PreparedStatement statement = connection.prepareStatement(
            "SELECT table_name || '.' || column_name, numeric_precision || ',' || numeric_scale "
              + "FROM information_schema.columns WHERE table_schema = 'public' "
-             + "AND (table_name, column_name) IN (('trades', 'price'), ('holdings', 'avg_purchase_price'))");
+             + "AND (table_name, column_name) IN (('trades', 'price'), ('trades', 'fee'), ('trades', 'total_amount'), ('holdings', 'avg_purchase_price'))");
          ResultSet columns = statement.executeQuery()) {
       Map<String, String> found = new HashMap<>();
       while (columns.next()) {
         found.put(columns.getString(1), columns.getString(2));
       }
       assertThat(found).containsOnly(Map.entry("trades.price", "19,6"),
+        Map.entry("trades.fee", "15,2"), Map.entry("trades.total_amount", "15,2"),
         Map.entry("holdings.avg_purchase_price", "19,6"));
     }
   }

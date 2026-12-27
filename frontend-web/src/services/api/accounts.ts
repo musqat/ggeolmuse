@@ -7,6 +7,7 @@ export type AccountSummary = {
   accountName: string;                  // 계좌명
   accountNumber?: string;               // 계좌번호
   commissionRate: number;               // 수수료율
+  slippageRate: number;                 // 슬리피지율
   usdBalance: number;                   // USD 잔액
   krwBalance: number;                   // KRW 잔액
   createdAt?: string;                   // 생성일
@@ -26,13 +27,13 @@ type AccountDetail = {
   createdAt: string;                    // 생성일
 };
 
-// 계좌 잔액 정보
 // 환전 가능 환율 범위 (user-service ExchangeRateRangeDto)
 export type ExchangeRateRange = {
   min: number;
   max: number;
 };
 
+// 계좌 잔액 정보
 export type AccountBalance = {
   accountName: string;                  // 계좌명
   accountNumber: string;                // 계좌번호
@@ -41,10 +42,13 @@ export type AccountBalance = {
   currentValueKrw: number;              // KRW 환산 총액
   myAvgExchangeRate: number;            // 내 평균 환율
   currentExchangeRate: number;          // 현재 환율
+  exchangeRateFallback: boolean;        // 현재 환율을 못 받아 고정 대체 환율인지
   commissionRate: number;               // 수수료율
   slippageRate: number;                 // 슬리피지율
 };
 
+// 계좌 목록에서 읽는 원화 · 달러 잔액
+export type AccountCash = Pick<AccountBalance, 'balanceKrw' | 'balanceUsd'>;
 
 // 계좌 생성 요청
 type CreateAccountRequest = {

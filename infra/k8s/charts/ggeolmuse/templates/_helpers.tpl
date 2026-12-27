@@ -294,6 +294,11 @@ topologySpreadConstraints:
   - pod-template-hash
 {{- end }}
 {{- end }}
+{{- include "ggeolmuse.nodeLostTolerations" . }}
+{{- end }}
+
+{{/* 노드가 멈췄을 때 다른 노드로 옮기기 전 견디는 초 */}}
+{{- define "ggeolmuse.nodeLostTolerations" -}}
 {{- with .Values.global.nodeLostTolerationSeconds }}
 tolerations:
 - key: node.kubernetes.io/not-ready

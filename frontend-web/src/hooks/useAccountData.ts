@@ -3,7 +3,7 @@ import {
   accountsApi,
   portfolioApi,
   type AccountSummary,
-  type AccountBalance,
+  type AccountCash,
   type PortfolioSummaryResponse
 } from '../services/api';
 import { accountListQuery } from './useAccounts';
@@ -11,9 +11,11 @@ import { staleTimes } from '@services/queryKeys';
 
 interface UseAccountDataReturn {
   accounts: AccountSummary[];
-  accountBalances: Map<number, AccountBalance>;
+  accountBalances: Map<number, AccountCash>;
   portfolioSummary: PortfolioSummaryResponse | null;
   currentExchangeRate: number;
+  // 현재 환율을 못 받아 서버의 고정 대체 환율로 셌는지
+  exchangeRateFallback: boolean;
   // 계좌마다 원화 + 달러 × 환율(원화)
   cashKrw: number;
   // 현금 + 주식 평가액(원화)
@@ -28,7 +30,7 @@ interface UseAccountDataReturn {
 }
 
 // 계좌마다 원화 + 달러 × 환율(환율이 없으면 0)
-const calculateCash = (accountBalances: Map<number, AccountBalance>, exchangeRate: number): number => {
+const calculateCash = (accountBalances: Map<number, AccountCash>, exchangeRate: number): number => {
   if (!exchangeRate) return 0;
 
   let cash = 0;
@@ -40,7 +42,7 @@ const calculateCash = (accountBalances: Map<number, AccountBalance>, exchangeRat
 
 // 현금 + 주식 평가액(달러) × 환율(환율이 없으면 0)
 const calculateTotalAssets = (
-  accountBalances: Map<number, AccountBalance>,
+  accountBalances: Map<number, AccountCash>,
   portfolioSummary: PortfolioSummaryResponse | null,
   exchangeRate: number
 ): number => {
@@ -53,7 +55,7 @@ const calculateTotalAssets = (
 // 계좌 하나의 원화 + 달러 × 환율 + 그 계좌 보유 평가액(달러) × 환율(환율 · 잔액이 없으면 0)
 const calculateAccountAssets = (
   accountId: number,
-  accountBalances: Map<number, AccountBalance>,
+  accountBalances: Map<number, AccountCash>,
   portfolioSummary: PortfolioSummaryResponse | null,
   exchangeRate: number
 ): number => {
@@ -66,11 +68,11 @@ const calculateAccountAssets = (
   return balance.balanceKrw + (balance.balanceUsd + stocks) * exchangeRate;
 };
 
-// 로그인했을 때 계좌 목록 · 잔액(현재 환율 포함) · 포트폴리오 요약을 불러옴
+// 로그인했을 때 계좌 목록(잔액 포함) · 현재 환율 · 포트폴리오 요약을 불러옴
 export const useAccountData = (isAuthenticated: boolean): UseAccountDataReturn => {
   const queryClient = useQueryClient();
 
-  // 계좌 목록 · 잔액 · 포트폴리오를 한 번에 조회
+  // 계좌 목록 · 환율 · 포트폴리오를 한 번에 조회
   const {
     data,
     isLoading: loading,
@@ -82,19 +84,14 @@ export const useAccountData = (isAuthenticated: boolean): UseAccountDataReturn =
       // 계좌 목록(진행 중인 같은 요청이 있으면 같이 씀)
       const accountList = await queryClient.fetchQuery({ ...accountListQuery, staleTime: 0 });
 
-      // 계좌마다 잔액(병렬)
-      const balancePromises = accountList.map(account =>
-        accountsApi.getAccountBalance(account.accountId)
-          .then(response => ({ accountId: account.accountId, balance: response.data }))
-      );
-      const balanceResults = await Promise.all(balancePromises);
-      const balanceMap = new Map<number, AccountBalance>();
-      balanceResults.forEach(result => {
-        balanceMap.set(result.accountId, result.balance);
-      });
+      const balanceMap = new Map<number, AccountCash>(accountList.map(account =>
+        [account.accountId, { balanceKrw: account.krwBalance, balanceUsd: account.usdBalance }]
+      ));
 
-      // 원화 환산 환율은 잔액 응답의 현재 환율
-      const exchangeRate = balanceResults[0]?.balance.currentExchangeRate ?? 0;
+      // 원화 환산 환율은 첫 계좌 잔액 응답의 현재 환율
+      const rateSource = accountList.length > 0
+        ? (await accountsApi.getAccountBalance(accountList[0].accountId)).data
+        : null;
 
       // 서버가 받은 현재가로 계산한 포트폴리오 요약(총자산 계산용, 실패해도 계속)
       let portfolioSummary: PortfolioSummaryResponse | null = null;
@@ -110,14 +107,15 @@ export const useAccountData = (isAuthenticated: boolean): UseAccountDataReturn =
         accountBalances: balanceMap,
         portfolioSummary,
         stocksUnavailable: portfolioSummary === null,
-        currentExchangeRate: exchangeRate
+        currentExchangeRate: rateSource?.currentExchangeRate ?? 0,
+        exchangeRateFallback: rateSource?.exchangeRateFallback ?? false
       };
     },
     enabled: isAuthenticated,
     staleTime: staleTimes.balance,
   });
 
-  const accountBalances = data?.accountBalances || new Map<number, AccountBalance>();
+  const accountBalances = data?.accountBalances || new Map<number, AccountCash>();
   const portfolioSummary = data?.portfolioSummary || null;
   const currentExchangeRate = data?.currentExchangeRate || 0;
 
@@ -126,6 +124,7 @@ export const useAccountData = (isAuthenticated: boolean): UseAccountDataReturn =
     accountBalances,
     portfolioSummary,
     currentExchangeRate,
+    exchangeRateFallback: data?.exchangeRateFallback ?? false,
     cashKrw: calculateCash(accountBalances, currentExchangeRate),
     totalAssets: calculateTotalAssets(accountBalances, portfolioSummary, currentExchangeRate),
     stocksUnavailable: data?.stocksUnavailable ?? false,

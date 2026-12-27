@@ -33,6 +33,8 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.http.HttpHeaders;
@@ -277,6 +279,29 @@ class KeycloakServiceImplTest {
       assertThatThrownBy(() -> keycloakService.createUser(TEST_EMAIL, TEST_PASSWORD))
         .isInstanceOf(KeycloakException.class)
         .hasMessage(KeycloakResponse.USER_CREATE_FAILED.getMessage());
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @CsvSource({
+      "만든 지 오래된 미인증 계정, false, 3600, [], true",
+      "방금 만든 계정, false, 60, [], false",
+      "이메일 인증된 계정, true, 3600, [], false",
+      "구글과 연결된 계정, false, 3600, '[{\"identityProvider\":\"google\"}]', false",
+    })
+    @DisplayName("가입이 끊겨 남은 계정은 오래된 미인증 · 소셜 연결 없는 계정만 찾는다")
+    void findAbandonedUserId(String name, boolean emailVerified, long ageSeconds, String socialLogins, boolean found) {
+      expectAdminToken();
+      keycloak.expect(once(), requestTo(USERS_URL + "?username=test%40example.com&exact=true"))
+        .andRespond(withSuccess("[{\"id\":\"" + TEST_KEYCLOAK_ID + "\",\"emailVerified\":" + emailVerified
+          + ",\"createdTimestamp\":" + NOW.minusSeconds(ageSeconds).toEpochMilli() + "}]", MediaType.APPLICATION_JSON));
+      if (!emailVerified && ageSeconds > 600) {
+        expectAdminToken();
+        keycloak.expect(once(), requestTo(USER_URL + "/federated-identity"))
+          .andRespond(withSuccess(socialLogins, MediaType.APPLICATION_JSON));
+      }
+
+      assertThat(keycloakService.findAbandonedUserId(TEST_EMAIL)).isEqualTo(found ? TEST_KEYCLOAK_ID : null);
+      keycloak.verify();
     }
 
     @Test

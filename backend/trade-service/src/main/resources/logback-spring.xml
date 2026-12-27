@@ -15,9 +15,6 @@
     <!-- Trade 패키지 로거 -->
     <logger name="com.muscat.trade" level="DEBUG"/>
 
-    <!-- Feign 로거 -->
-    <logger name="com.muscat.trade.infra.client" level="DEBUG"/>
-
     <!-- Spring Security 로거  -->
     <logger name="org.springframework.security" level="INFO"/>
     <logger name="org.springframework.security.web.FilterChainProxy" level="WARN"/>

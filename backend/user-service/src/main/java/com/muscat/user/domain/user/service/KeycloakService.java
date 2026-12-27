@@ -32,6 +32,9 @@ public interface KeycloakService {
   // 사용자 이름이 정확히 같은 Keycloak 사용자 ID(없으면 null, 조회가 실패하면 예외)
   String findUserIdByUsername(String username);
 
+  // 가입이 끊겨 남은 계정의 Keycloak ID(만든 지 10분 넘은 미인증 · 소셜 연결 없는 계정, 아니면 null)
+  String findAbandonedUserId(String email);
+
   // Keycloak 사용자에게 realm role 할당
   void assignRealmRole(String keycloakId, String roleName);
 

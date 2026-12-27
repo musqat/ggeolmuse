@@ -1,4 +1,4 @@
-# 멀티 노드 예비 클러스터 루트(운영 terraform 과 상태를 따로 둠, apply 하면 만듦)
+# 멀티 노드 클러스터 루트(운영 terraform 과 상태를 따로 둠)
 terraform {
   required_version = ">= 1.10"
 

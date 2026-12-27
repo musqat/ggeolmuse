@@ -9,6 +9,8 @@ export interface TotalAssetsSummaryProps {
   formatBalance: (amount: number, currency: 'KRW' | 'USD') => string;
   // 주식 평가액을 못 받아 총자산이 현금만이면 안내
   stocksUnavailable?: boolean;
+  // 현재 환율을 못 받아 고정 대체 환율로 셌으면 안내
+  exchangeRateFallback?: boolean;
 }
 
 /**
@@ -19,7 +21,8 @@ export const TotalAssetsSummary: React.FC<TotalAssetsSummaryProps> = ({
   accountCount,
   currentExchangeRate,
   formatBalance,
-  stocksUnavailable = false
+  stocksUnavailable = false,
+  exchangeRateFallback = false
 }) => {
   return (
     <div className="bg-brand rounded-xl shadow-sm p-6 text-brand-ink">
@@ -37,7 +40,11 @@ export const TotalAssetsSummary: React.FC<TotalAssetsSummaryProps> = ({
         <div className="mt-4 pt-4 border-t border-brand-ink/20">
           <div className="flex items-center space-x-2 text-sm">
             <DollarSign className="w-4 h-4" />
-            <span>현재 환율: {formatFxRate(currentExchangeRate)}/USD</span>
+            <span>
+              {exchangeRateFallback
+                ? `환율을 불러오지 못해 임시 환율 ${formatFxRate(currentExchangeRate)}/USD 로 셌습니다`
+                : `현재 환율: ${formatFxRate(currentExchangeRate)}/USD`}
+            </span>
           </div>
         </div>
       )}

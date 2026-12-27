@@ -32,6 +32,7 @@ spec:
       {{- if .Values.global.aws.serviceAccount.create }}
       serviceAccountName: {{ $svc.name }}
       {{- end }}
+      terminationGracePeriodSeconds: {{ .Values.global.terminationGracePeriodSeconds }}
       securityContext:
         {{- include "ggeolmuse.podSecurityContext" . | nindent 8 }}
       {{- with include "ggeolmuse.multiNodeScheduling" (dict "name" $svc.name "Values" .Values) }}

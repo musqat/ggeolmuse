@@ -27,6 +27,11 @@ wait_until() {
 
 init() {
   if [ -f "$KUBECONFIG" ]; then
+    # kubeadm 은 API 서버가 뜨기 전에 이 파일을 씀(응답이 없으면 중간에 실패한 init)
+    kubectl get --raw=/readyz >/dev/null 2>&1 || {
+      echo "init 이 중간에 실패함, sudo kubeadm reset -f 뒤 다시 실행"
+      return 1
+    }
     echo "이미 init 된 컨트롤 플레인, 워커 join 명령만 다시 냄"
     kubeadm token create --ttl 1h --print-join-command
   else

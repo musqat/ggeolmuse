@@ -30,6 +30,9 @@ public record BalanceResponseDto(
   @Schema(description = "현재 시장 환율", example = "1355.00")
   BigDecimal currentExchangeRate,  // 현재 시장 환율
 
+  @Schema(description = "시장 환율을 못 받아 고정 대체 환율을 넣었는지", example = "false")
+  boolean exchangeRateFallback,    // 대체 환율인지
+
   // 설정 정보
   @Schema(description = "수수료율", example = "0.002")
   BigDecimal commissionRate,       // 수수료율
@@ -38,7 +41,7 @@ public record BalanceResponseDto(
   BigDecimal slippageRate          // 슬리피지율
 ) {
 
-  public static BalanceResponseDto of(Account account, BigDecimal currentRate) {
+  public static BalanceResponseDto of(Account account, BigDecimal currentRate, boolean rateFallback) {
     return new BalanceResponseDto(
       account.getAccountName(),
       account.getAccountNumber(),
@@ -47,6 +50,7 @@ public record BalanceResponseDto(
       account.totalValueInKrw(currentRate),
       account.getAvgExchangeRate(),
       currentRate,
+      rateFallback,
       account.getCommissionRate(),
       account.getSlippageRate()
     );

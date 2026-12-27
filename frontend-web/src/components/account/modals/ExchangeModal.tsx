@@ -3,7 +3,7 @@ import { NumberInput } from '@/components/common/NumberInput';
 import { useQuery } from '@tanstack/react-query';
 import { addAmount } from '@/utils/amount';
 import { Modal } from '@/components/common/Modal';
-import { accountsApi, type AccountBalance } from '@/services/api';
+import { accountsApi, type AccountCash } from '@/services/api';
 import { notify } from '@/components/common/notify';
 import { DialogActions } from '@/components/common/DialogActions';
 import { formatUsd, formatFxRate, formatKrw } from '../../../utils/format';
@@ -18,10 +18,14 @@ interface ExchangeModalProps {
     originalAmount: number;
     exchangeRate: number;
   }) =>Promise<void>;
-  accountBalance: AccountBalance | undefined;
+  accountBalance: AccountCash | undefined;
 }
 
 const RATE_FAILED_MESSAGE = '환율을 불러오지 못했습니다. 다시 시도하거나 수동 환율 입력으로 넣어 주세요.';
+
+// 한 번에 바꿀 수 있는 원화(서버 한도와 같은 값)
+const MAX_EXCHANGE_KRW = 50_000_000;
+const MAX_EXCHANGE_MESSAGE = `원화는 한 번에 ${formatKrw(MAX_EXCHANGE_KRW)}까지 환전할 수 있습니다`;
 
 // KRW ↔ USD 환전 창(현재 환율 · 수동 환율 중 고름)
 const ExchangeModal: React.FC<ExchangeModalProps> = ({
@@ -65,6 +69,10 @@ const ExchangeModal: React.FC<ExchangeModalProps> = ({
     const amount = parseFloat(exchangeAmount);
     if (isNaN(amount) || amount <= 0) {
       notify.error('올바른 금액을 입력해주세요.');
+      return;
+    }
+    if (exchangeFromCurrency === 'KRW' && amount > MAX_EXCHANGE_KRW) {
+      notify.error(MAX_EXCHANGE_MESSAGE);
       return;
     }
 
@@ -191,6 +199,8 @@ const ExchangeModal: React.FC<ExchangeModalProps> = ({
             className="w-full border border-line-strong rounded-md px-3 py-2 focus:ring-2 focus:ring-brand focus:border-brand"
           />
 
+          {exchangeFromCurrency === 'KRW' && <p className="mt-1 text-xs text-tx-3">{MAX_EXCHANGE_MESSAGE}</p>}
+
           {/* 빠른 금액 버튼(누를 때마다 더함) */}
           <div className="grid grid-cols-3 gap-2 mt-2">
             {exchangeFromCurrency === 'KRW' ? (
@@ -210,12 +220,12 @@ const ExchangeModal: React.FC<ExchangeModalProps> = ({
                 <button
                   onClick={() => {
                     if (accountBalance) {
-                      setExchangeAmount(accountBalance.balanceKrw.toString());
+                      setExchangeAmount(Math.min(accountBalance.balanceKrw, MAX_EXCHANGE_KRW).toString());
                     }
                   }}
                   className="py-2 px-3 bg-brand-bg text-brand-dark rounded-md hover:bg-brand/20 transition-colors text-sm font-medium"
                 >
-                  전액
+                  {accountBalance && accountBalance.balanceKrw > MAX_EXCHANGE_KRW ? '최대' : '전액'}
                 </button>
               </>
             ) : (

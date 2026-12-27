@@ -127,6 +127,7 @@ class UserServiceImplTest {
       .emailVerified(true)
       .enabled(true)
       .build();
+    lenient().when(userRepository.findByIdWithLock(1L)).thenReturn(Optional.of(testUser));
 
   }
 
@@ -222,6 +223,35 @@ class UserServiceImplTest {
         .isInstanceOf(UserException.class)
         .hasMessage(UserResponse.EMAIL_ALREADY_EXISTS.getMessage());
       verify(userRepository, never()).save(any(User.class));
+    }
+
+    @Test
+    @DisplayName("가입이 중간에 끊겨 Keycloak 에만 남은 계정은 지우고 다시 만든다")
+    void registerUser_AbandonedKeycloakUser_Recreated() {
+      given(keycloakService.createUser(testEmail, testPassword))
+        .willThrow(new KeycloakException(KeycloakResponse.USER_ALREADY_EXISTS)).willReturn(keycloakId);
+      given(keycloakService.findAbandonedUserId(testEmail)).willReturn("kc-left");
+      given(userRepository.save(any(User.class))).willReturn(testUser);
+
+      assertThat(userService.registerUser(testEmail, testPassword, testNickname)).isSameAs(testUser);
+
+      InOrder order = inOrder(keycloakService);
+      order.verify(keycloakService).deleteUser("kc-left");
+      order.verify(keycloakService).createUser(testEmail, testPassword);
+    }
+
+    @Test
+    @DisplayName("남은 Keycloak 계정을 DB 의 다른 사용자가 쓰면 지우지 않고 이미 가입된 이메일로 막는다")
+    void registerUser_KeycloakUserLinkedInDb_Rejected() {
+      given(keycloakService.createUser(testEmail, testPassword))
+        .willThrow(new KeycloakException(KeycloakResponse.USER_ALREADY_EXISTS));
+      given(keycloakService.findAbandonedUserId(testEmail)).willReturn("kc-left");
+      given(userRepository.findByKeycloakId("kc-left")).willReturn(Optional.of(testUser));
+
+      assertThatThrownBy(() -> userService.registerUser(testEmail, testPassword, testNickname))
+        .isInstanceOf(UserException.class)
+        .hasMessage(UserResponse.EMAIL_ALREADY_EXISTS.getMessage());
+      verify(keycloakService, never()).deleteUser(anyString());
     }
 
     @Test
@@ -909,6 +939,25 @@ class UserServiceImplTest {
   @Nested
   @DisplayName("비밀번호 변경 테스트")
   class ChangePasswordTests {
+
+    @Test
+    @DisplayName("Keycloak 을 부르는 사이 바뀐 다른 칸은 지키고 비밀번호만 바꾼다")
+    void changePassword_KeepsConcurrentChange() {
+      User current = User.builder().id(1L).email(testEmail).nickname("새닉네임").keycloakId(keycloakId)
+        .passwordHash("$2a$10$encodedPassword").enabled(false).build();
+      given(userRepository.findByKeycloakId(keycloakId)).willReturn(Optional.of(testUser));
+      given(userRepository.findByIdWithLock(1L)).willReturn(Optional.of(current));
+      given(passwordEncoder.matches(testPassword, "$2a$10$encodedPassword")).willReturn(true);
+      given(passwordEncoder.encode("newPassw0rd!")).willReturn("$2a$10$encodedNewPassword");
+
+      userService.changePassword(keycloakId, testPassword, "newPassw0rd!");
+
+      verify(userRepository).save(current);
+      verify(userRepository, never()).save(testUser);
+      assertThat(current.getPasswordHash()).isEqualTo("$2a$10$encodedNewPassword");
+      assertThat(current.getNickname()).isEqualTo("새닉네임");
+      assertThat(current.isEnabled()).isFalse();
+    }
 
     @Test
     @DisplayName("현재 비밀번호가 맞으면 Keycloak 과 DB 해시를 같이 바꾼다")

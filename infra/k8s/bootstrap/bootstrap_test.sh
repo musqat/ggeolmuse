@@ -64,12 +64,14 @@ fake "$work/bin/kubectl" 'case "$*" in
     1) echo "loki Synced Healthy" ;;
     2) echo "loki Synced Healthy"; echo "ggeolmuse Synced Progressing" ;;
     *) echo "loki Synced Healthy"; echo "ggeolmuse Synced Healthy" ;; esac ;;
+  *readyz*) [ -z "${API_DOWN:-}" ] ;;
   *version*) printf "clientVersion:\n  gitVersion: v9.9.9\nserverVersion:\n  gitVersion: v%s\n" "$SERVER" ;;
 esac'
 fake "$work/k8s/bootstrap/kube-repo.sh" 'echo repo >> "$WORK/calls"'
 fake "$work/k8s/bootstrap/certs.sh" 'echo "certs $1" >> "$WORK/calls"'
 run() { : > "$work/calls"; env WORK="$work" PATH="$work/bin:$PATH" "$@" > "$work/out" 2>&1; }
 calls() { paste -sd'|' "$work/calls"; }
+refuse() { if run "${@:2}"; then echo "FAIL  $1"; fail=1; else check "$1" '[ ! -s "$work/calls" ]'; fi; }
 
 run ADMIN_CONF="$work/etc/admin.conf" REBUILD_LOG="$work/log" POLL_SECONDS=0 bash "$work/k8s/bootstrap/rebuild.sh" 2
 check "다시 만들기는 init → 워커 둘 → 부품 → 앱 순서로 끝나고 단계마다 시간을 남김" \
@@ -78,6 +80,9 @@ touch "$work/etc/admin.conf"
 run ADMIN_CONF="$work/etc/admin.conf" REBUILD_LOG="$work/log" POLL_SECONDS=0 bash "$work/k8s/bootstrap/rebuild.sh" 2
 check "이미 init 된 컨트롤 플레인은 다시 init 하지 않고 join 명령만" \
   '[ "$(calls)" = "kubeadm token create --ttl 1h --print-join-command|addons aws" ]'
+refuse "API 서버가 답하지 않는 중간 실패는 아무것도 하지 않고 멈춤" \
+  API_DOWN=1 ADMIN_CONF="$work/etc/admin.conf" REBUILD_LOG="$work/log" POLL_SECONDS=0 bash "$work/k8s/bootstrap/rebuild.sh" 2
+check "중간 실패는 되돌리는 명령을 보임" 'grep -q "kubeadm reset -f" "$work/out"'
 
 up="$work/k8s/bootstrap/upgrade.sh"
 run KUBELET=1.35.8 SERVER=1.35.8 bash "$up" control-plane
@@ -85,7 +90,6 @@ check "컨트롤 플레인 올리기는 kubeadm → apply → kubelet 순서" \
   '[ "$(calls)" = "repo|dnf install -y kubeadm-1.36.2 --disableexcludes=kubernetes|kubeadm upgrade apply v1.36.2 --yes|certs kubeconfig|dnf install -y kubelet-1.36.2 kubectl-1.36.2 --disableexcludes=kubernetes|systemctl daemon-reload|systemctl restart kubelet" ]'
 run KUBELET=1.35.8 SERVER=1.36.2 bash "$up" worker
 check "워커 올리기는 upgrade node 로" 'grep -q "^kubeadm upgrade node$" "$work/calls" && ! grep -q apply "$work/calls"'
-refuse() { if run "${@:2}"; then echo "FAIL  $1"; fail=1; else check "$1" '[ ! -s "$work/calls" ]'; fi; }
 refuse "컨트롤 플레인보다 워커를 먼저 올리지 않음" KUBELET=1.35.8 SERVER=1.35.8 bash "$up" worker
 refuse "마이너를 건너뛰지 않음" KUBELET=1.34.1 SERVER=1.34.1 bash "$up" control-plane
 refuse "낮은 버전으로 내리지 않음" KUBELET=1.36.3 SERVER=1.36.3 bash "$up" control-plane

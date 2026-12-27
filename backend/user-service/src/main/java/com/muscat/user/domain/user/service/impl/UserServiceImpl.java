@@ -72,17 +72,7 @@ public class UserServiceImpl implements UserService {
       throw new UserException(UserResponse.NICKNAME_ALREADY_EXISTS);
     }
 
-    String keycloakId;
-    try {
-      keycloakId = keycloakService.createUser(email, password);
-    } catch (KeycloakException e) {
-      // Keycloak 에만 있는 계정도 이미 가입된 이메일로 거절(구글 가입 등, 이메일 확인 없이 연결하면 남의 이메일로 인증된 계정을 얻음)
-      if (KeycloakResponse.USER_ALREADY_EXISTS.name().equals(e.getErrorCode())) {
-        log.warn("회원가입 실패 - Keycloak 에 이미 있는 이메일: {}", email);
-        throw new UserException(UserResponse.EMAIL_ALREADY_EXISTS);
-      }
-      throw e;
-    }
+    String keycloakId = createKeycloakUser(email, password);
     log.info("Keycloak 사용자 생성 성공: {}", email);
 
     try {
@@ -106,6 +96,26 @@ public class UserServiceImpl implements UserService {
       }
       throw new UserException(UserResponse.INTERNAL_SERVER_ERROR);
     }
+  }
+
+  // Keycloak 계정 만들기(가입이 끊겨 Keycloak 에만 남은 계정이 있으면 지우고 다시)
+  private String createKeycloakUser(String email, String password) {
+    try {
+      return keycloakService.createUser(email, password);
+    } catch (KeycloakException e) {
+      if (!KeycloakResponse.USER_ALREADY_EXISTS.name().equals(e.getErrorCode())) {
+        throw e;
+      }
+    }
+    String abandonedId = keycloakService.findAbandonedUserId(email);
+    // 그 밖에 Keycloak 에만 있는 계정은 이미 가입된 이메일로 거절(구글 가입 등, 이메일 확인 없이 연결하면 남의 이메일로 인증된 계정을 얻음)
+    if (abandonedId == null || userRepository.findByKeycloakId(abandonedId).isPresent()) {
+      log.warn("회원가입 실패 - Keycloak 에 이미 있는 이메일: {}", email);
+      throw new UserException(UserResponse.EMAIL_ALREADY_EXISTS);
+    }
+    keycloakService.deleteUser(abandonedId);
+    log.info("가입이 끊겨 남은 Keycloak 사용자를 지움: {}", email);
+    return keycloakService.createUser(email, password);
   }
 
   // 구글 이름을 닉네임 규칙에 맞게 다듬은 값(규칙에 못 맞추거나 다른 사용자가 쓰면 null)
@@ -233,14 +243,23 @@ public class UserServiceImpl implements UserService {
 
     // DB 해시 저장 실패 시 Keycloak 비밀번호 원복
     try {
-      user.changePassword(passwordEncoder.encode(newPassword));
-      userRepository.save(user);
+      savePasswordHash(user.getId(), passwordEncoder.encode(newPassword));
     } catch (RuntimeException e) {
       log.error("DB 비밀번호 저장 실패, Keycloak 을 되돌림: keycloakId={}", keycloakId, e);
       revertKeycloakPasswordQuietly(user.getKeycloakId(), currentPassword);
       throw new UserException(UserResponse.PASSWORD_CHANGE_FAILED);
     }
     logoutSessionsQuietly(user.getKeycloakId());
+  }
+
+  // 잠가 다시 읽은 사용자에 비밀번호 해시만 저장(Keycloak 호출 중 바뀐 다른 칸 유지)
+  private void savePasswordHash(Long userId, String passwordHash) {
+    transactionTemplate.executeWithoutResult(status -> {
+      User current = userRepository.findByIdWithLock(userId)
+        .orElseThrow(() -> new UserException(UserResponse.USER_NOT_FOUND));
+      current.changePassword(passwordHash);
+      userRepository.save(current);
+    });
   }
 
   private void revertKeycloakPasswordQuietly(String keycloakId, String password) {
@@ -308,8 +327,7 @@ public class UserServiceImpl implements UserService {
 
     // DB 해시 저장 뒤 Keycloak 변경(Keycloak 실패 시 옛 해시로 원복)
     String previousHash = user.getPasswordHash();
-    user.changePassword(passwordEncoder.encode(newPassword));
-    userRepository.save(user);
+    savePasswordHash(userId, passwordEncoder.encode(newPassword));
 
     try {
       keycloakService.resetPassword(user.getKeycloakId(), newPassword);
@@ -327,8 +345,7 @@ public class UserServiceImpl implements UserService {
   // DB 비밀번호 해시 원복(실패하면 로그만)
   private void restorePasswordHashQuietly(User user, String passwordHash) {
     try {
-      user.changePassword(passwordHash);
-      userRepository.save(user);
+      savePasswordHash(user.getId(), passwordHash);
     } catch (RuntimeException e) {
       log.error("DB 비밀번호 해시 되돌리기 실패, 손으로 맞춰야 함: userId={}", user.getId(), e);
     }

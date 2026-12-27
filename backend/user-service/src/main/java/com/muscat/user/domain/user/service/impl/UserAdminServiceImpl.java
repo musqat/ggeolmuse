@@ -9,12 +9,15 @@ import com.muscat.user.domain.user.repository.UserRepository;
 import com.muscat.user.domain.user.service.KeycloakService;
 import com.muscat.user.domain.user.service.UserAdminService;
 import com.muscat.user.domain.user.service.support.RevokedSubjects;
+import java.util.Objects;
+import java.util.function.Consumer;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 
 // 관리자의 사용자 조회 · 역할 · 활성 상태 변경
 @Slf4j
@@ -25,6 +28,7 @@ public class UserAdminServiceImpl implements UserAdminService {
   private final UserRepository userRepository;
   private final KeycloakService keycloakService;
   private final RevokedSubjects revokedSubjects;
+  private final TransactionTemplate transactionTemplate;
 
   // 관리자 권한을 정하는 Keycloak realm role
   private static final String ADMIN_REALM_ROLE = "admin";
@@ -62,8 +66,17 @@ public class UserAdminServiceImpl implements UserAdminService {
       keycloakService.logoutUserSessions(user.getKeycloakId());
     }
 
-    user.changeRole(role);
-    return userRepository.save(user);
+    return updateLocked(userId, current -> current.changeRole(role));
+  }
+
+  // 잠가 다시 읽은 사용자에 change 만 저장(Keycloak 호출 중 바뀐 다른 칸 유지)
+  private User updateLocked(Long userId, Consumer<User> change) {
+    return Objects.requireNonNull(transactionTemplate.execute(status -> {
+      User current = userRepository.findByIdWithLock(userId)
+        .orElseThrow(() -> new UserException(UserResponse.USER_NOT_FOUND));
+      change.accept(current);
+      return userRepository.save(current);
+    }));
   }
 
   @Override
@@ -84,8 +97,7 @@ public class UserAdminServiceImpl implements UserAdminService {
       throw new UserException(UserResponse.INTERNAL_SERVER_ERROR);
     }
 
-    user.changeEnabledStatus(enabled);
-    User saved = userRepository.save(user);
+    User saved = updateLocked(userId, current -> current.changeEnabledStatus(enabled));
     // 정지하면 남은 access token 도 게이트웨이에서 거부, 다시 켜면 해제
     if (enabled) {
       revokedSubjects.restore(user.getKeycloakId());

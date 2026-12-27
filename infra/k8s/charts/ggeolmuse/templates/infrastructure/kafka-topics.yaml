@@ -107,7 +107,7 @@ spec:
                     --topic "$topic" \
                     --partitions "$partitions" \
                     --replication-factor "$RF" \
-                    --config retention.ms="$retention" $extra
+                    --config retention.ms="$retention" $extra || { echo "$topic 만들기 실패"; exit 1; }
                   created=$((created + 1))
                   continue
                 fi
@@ -124,7 +124,7 @@ spec:
                     echo "$topic 보존 $retention 으로 맞춘다"
                     /opt/kafka/bin/kafka-configs.sh --alter --bootstrap-server "$BS" $CC \
                       --entity-type topics --entity-name "$topic" \
-                      --add-config retention.ms="$retention" > /dev/null
+                      --add-config retention.ms="$retention" > /dev/null || { echo "$topic 보존 맞추기 실패"; exit 1; }
                     retimed=$((retimed + 1))
                     ;;
                 esac
@@ -136,7 +136,7 @@ spec:
                 if [ "$ALIGN" = "true" ]; then
                   echo "$topic 파티션 $actual -> $partitions"
                   /opt/kafka/bin/kafka-topics.sh --alter --bootstrap-server "$BS" $CC \
-                    --topic "$topic" --partitions "$partitions"
+                    --topic "$topic" --partitions "$partitions" || { echo "$topic 파티션 늘리기 실패"; exit 1; }
                 else
                   echo "$topic 파티션 $actual, 선언 $partitions"
                 fi

@@ -24,6 +24,7 @@ const Account: React.FC = () => {
     accounts,
     accountBalances,
     currentExchangeRate,
+    exchangeRateFallback,
     totalAssets,
     stocksUnavailable,
     loading,
@@ -75,6 +76,7 @@ const Account: React.FC = () => {
           totalAssets={totalAssets}
           accountCount={accounts.length}
           currentExchangeRate={currentExchangeRate}
+          exchangeRateFallback={exchangeRateFallback}
           formatBalance={formatBalance}
           stocksUnavailable={stocksUnavailable}
         />

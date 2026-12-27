@@ -138,7 +138,7 @@ class AccountControllerTest {
   @DisplayName("계좌 삭제 · 잔액 조회는 경로의 계좌와 토큰의 사용자로 부른다")
   void deleteAndBalance_UsePathAndUser() throws Exception {
     given(accountBalanceService.getAccountBalance(ACCOUNT_ID, USER_ID)).willReturn(new BalanceResponseDto("연습", "100-1",
-      new BigDecimal("12.50"), new BigDecimal("50000"), null, null, null, null, null));
+      new BigDecimal("12.50"), new BigDecimal("50000"), null, null, null, false, null, null));
 
     mockMvc.perform(delete(BASE + "/" + ACCOUNT_ID).with(jwt())).andExpect(status().isOk());
     mockMvc.perform(get(BASE + "/" + ACCOUNT_ID + "/balance").with(jwt()))

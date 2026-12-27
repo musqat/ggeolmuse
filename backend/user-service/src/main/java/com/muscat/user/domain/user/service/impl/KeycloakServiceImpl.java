@@ -48,6 +48,8 @@ public class KeycloakServiceImpl implements KeycloakService {
   private final Clock clock;
   private static final ObjectMapper JSON = new ObjectMapper();
   // 비활성 계정 로그인의 Keycloak 오류 설명
+  // 이보다 오래된 미인증 계정만 가입이 끊겨 남은 계정으로 봄(진행 중인 가입 제외)
+  private static final Duration ABANDONED_AFTER = Duration.ofMinutes(10);
   private static final String ACCOUNT_DISABLED = "Account disabled";
   // Keycloak 호출의 연결 · 읽기 제한 시간
   private static final HttpClientSettings TIMEOUTS = HttpClientSettings.defaults()
@@ -317,6 +319,32 @@ public class KeycloakServiceImpl implements KeycloakService {
   public String findUserIdByUsername(String username) {
     Map<String, Object> user = findUserByUsername(username);
     return user == null ? null : (String) user.get("id");
+  }
+
+  @Override
+  public String findAbandonedUserId(String email) {
+    Map<String, Object> user = findUserByUsername(email);
+    if (user == null || !Boolean.FALSE.equals(user.get("emailVerified"))
+      || !(user.get("createdTimestamp") instanceof Number created)
+      || created.longValue() > clock.instant().minus(ABANDONED_AFTER).toEpochMilli()) {
+      return null;
+    }
+    String keycloakId = (String) user.get("id");
+    return hasSocialLogin(keycloakId) ? null : keycloakId;
+  }
+
+  // 구글 같은 소셜 로그인과 연결된 계정인지
+  private boolean hasSocialLogin(String keycloakId) {
+    try {
+      List<Map<String, Object>> identities = adminRequest(HttpMethod.GET,
+        getAdminRealmUrl() + "/users/" + keycloakId + "/federated-identity", getAdminToken())
+        .retrieve()
+        .body(JSON_ARRAY);
+      return identities != null && !identities.isEmpty();
+    } catch (RestClientException e) {
+      log.error("Keycloak 소셜 연결 조회 실패: {} | Error: {}", keycloakId, e.getMessage(), e);
+      throw new KeycloakException(KeycloakResponse.API_ERROR);
+    }
   }
 
   // 사용자 이름이 정확히 같은 Keycloak 사용자의 표현(없으면 null)

@@ -71,7 +71,7 @@ public class Trade {
   @Column(nullable = false, precision = 15, scale = 2)
   private BigDecimal totalAmount; // 총 거래금액 (수수료 포함)
 
-  @Column(nullable = false, precision = 10, scale = 2)
+  @Column(nullable = false, precision = 15, scale = 2)
   @Builder.Default
   private BigDecimal fee = BigDecimal.ZERO; // 수수료
 

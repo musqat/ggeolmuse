@@ -8,6 +8,7 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.BDDMockito.willDoNothing;
 import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 
@@ -108,6 +109,7 @@ class UserEmailServiceImplTest {
       .emailVerified(true)
       .enabled(true)
       .build();
+    lenient().when(userRepository.findByIdWithLock(1L)).thenReturn(Optional.of(testUser));
 
     ReflectionTestUtils.setField(userEmailService, "expiryHours", 24);
   }

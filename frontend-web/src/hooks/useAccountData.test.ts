@@ -15,18 +15,39 @@ vi.mock('../services/api', () => ({
 const wrapper = ({ children }: { children: ReactNode }) =>
   createElement(QueryClientProvider, { client: new QueryClient({ defaultOptions: { queries: { retry: false } } }) }, children)
 
+const ACCOUNTS = [
+  { accountId: 1, krwBalance: 1_000_000, usdBalance: 100 },
+  { accountId: 2, krwBalance: 500_000, usdBalance: 0 },
+]
+
 beforeEach(() => {
   vi.clearAllMocks()
-  vi.mocked(accountsApi.getAccounts).mockResolvedValue({ data: [{ accountId: 1 }, { accountId: 2 }] } as never)
+  vi.mocked(accountsApi.getAccounts).mockResolvedValue({ data: ACCOUNTS } as never)
   vi.mocked(accountsApi.getCurrentExchangeRate).mockResolvedValue({ data: 1350 } as never)
-  vi.mocked(accountsApi.getAccountBalance)
-    .mockResolvedValueOnce({ data: { balanceKrw: 1_000_000, balanceUsd: 100, currentExchangeRate: 1350 } } as never)
-    .mockResolvedValueOnce({ data: { balanceKrw: 500_000, balanceUsd: 0, currentExchangeRate: 1350 } } as never)
+  vi.mocked(accountsApi.getAccountBalance).mockResolvedValue({ data: { currentExchangeRate: 1350 } } as never)
   vi.mocked(portfolioApi.getPortfolio).mockResolvedValue({ data: [{ symbol: 'AAPL', currentPrice: 200 }] } as never)
   vi.mocked(portfolioApi.getPortfolioSummary).mockResolvedValue({ data: { totalCurrentValue: 200 } } as never)
 })
 
 describe('useAccountData 총자산', () => {
+  it('계좌가 많아도 잔액은 목록에서 읽고 환율을 받을 요청 하나만 더 보낸다', async () => {
+    const many = Array.from({ length: 30 }, (_, i) => ({ accountId: i + 1, krwBalance: 1_000, usdBalance: 0 }))
+    vi.mocked(accountsApi.getAccounts).mockResolvedValue({ data: many } as never)
+
+    const { result } = renderHook(() => useAccountData(true), { wrapper })
+
+    await waitFor(() => expect(result.current.cashKrw).toBe(30_000))
+    expect(accountsApi.getAccountBalance).toHaveBeenCalledTimes(1)
+  })
+
+  it('서버가 대체 환율로 답했는지 알린다', async () => {
+    vi.mocked(accountsApi.getAccountBalance).mockResolvedValue({ data: { currentExchangeRate: 1350, exchangeRateFallback: true } } as never)
+
+    const { result } = renderHook(() => useAccountData(true), { wrapper })
+
+    await waitFor(() => expect(result.current.exchangeRateFallback).toBe(true))
+  })
+
   it('계좌마다 원화와 달러 × 환율을 더한 현금에 주식 평가액 × 환율을 더한다', async () => {
     const { result } = renderHook(() => useAccountData(true), { wrapper })
 
@@ -99,8 +120,6 @@ const withClient = (client: QueryClient) => ({ children }: { children: ReactNode
   createElement(QueryClientProvider, { client }, children)
 const useHeaderFirst = () => { const data = useAccountData(true); const list = useAccounts(true); return { data, list } }
 const useScreenFirst = () => { const list = useAccounts(true); const data = useAccountData(true); return { data, list } }
-const zeroBalance = () =>
-  vi.mocked(accountsApi.getAccountBalance).mockResolvedValue({ data: { balanceKrw: 0, balanceUsd: 0 } } as never)
 
 describe('useAccountData 계좌 목록', () => {
   it.each([['헤더', useHeaderFirst], ['화면', useScreenFirst]])('%s 쪽이 먼저 불러도 계좌 목록은 한 번만 부른다', async (_, hooks) => {
@@ -115,7 +134,6 @@ describe('useAccountData 계좌 목록', () => {
     const { result } = renderHook(() => useAccountData(true), { wrapper: withClient(appClient()) })
     await waitFor(() => expect(result.current.accounts).toHaveLength(2))
     vi.mocked(accountsApi.getAccounts).mockResolvedValue({ data: [{ accountId: 1 }, { accountId: 2 }, { accountId: 3 }] } as never)
-    zeroBalance()
 
     await act(() => result.current.refetch())
 
@@ -126,7 +144,6 @@ describe('useAccountData 계좌 목록', () => {
     const client = appClient()
     const { result } = renderHook(useHeaderFirst, { wrapper: withClient(client) })
     await waitFor(() => expect(result.current.data.accounts).toHaveLength(2))
-    zeroBalance()
     vi.mocked(accountsApi.getAccounts).mockClear()
 
     await act(() => Promise.all([

@@ -16,7 +16,8 @@ test('포트폴리오 요약이 온다', async () => {
   const summary = await auth.get(`${API_URL}/portfolio/summary`);
   expect(summary.status(), `요약이 실패했다: ${await summary.text()}`).toBe(200);
   const body = await summary.json();
-  expect(body, '요약이 비어 있다').toBeTruthy();
+  expect(typeof body.totalInvestedAmount, `총 투자금액이 숫자가 아니다: ${JSON.stringify(body)}`).toBe('number');
+  expect(body.holdingCount, '보유 종목 수가 보유 목록과 다르다').toBe(body.holdings.length);
 
   await auth.dispose();
 });

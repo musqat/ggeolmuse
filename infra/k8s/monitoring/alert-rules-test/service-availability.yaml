@@ -34,6 +34,8 @@ tests:
       # 1분에 한 번씩 재시작
       - series: 'kube_pod_container_status_restarts_total{job="kube-state-metrics", namespace="default", pod="trade-service-0", container="trade-service"}'
         values: '0+1x20'
+      - series: 'kube_pod_container_status_restarts_total{job="kube-state-metrics", namespace="default", pod="chat-service-0", container="chat-service"}'
+        values: '0+1x20'
       # 부팅 때 한 번
       - series: 'kube_pod_container_status_restarts_total{job="kube-state-metrics", namespace="default", pod="user-service-0", container="user-service"}'
         values: '1x20'
@@ -70,6 +72,20 @@ tests:
               dashboard_url: "https://grafana.ggeolmuse.com/d/ggeolmuse-services"
               namespace: "default"
               container: "trade-service"
+          - exp_labels:
+              severity: warning
+              category: availability
+              job: kube-state-metrics
+              namespace: default
+              pod: chat-service-0
+              container: chat-service
+            exp_annotations:
+              summary: "Pod 재시작 감지: chat-service-0"
+              description: "chat-service-0 재시작 3회 초과 · 최근 15분"
+              runbook_url: "https://github.com/musqat/ggeolmuse/blob/master/infra/k8s/monitoring/RUNBOOK.md#servicerestarting"
+              dashboard_url: "https://grafana.ggeolmuse.com/d/ggeolmuse-services"
+              namespace: "default"
+              container: "chat-service"
 
   # 수집 대상 자체가 사라진 서비스(파드 Pending · 없음)
   - interval: 1m
@@ -201,6 +217,29 @@ tests:
               cronjob: db-backup
             exp_annotations:
               summary: "정기 작업 db-backup 이 오래 성공하지 못함"
-              description: "마지막 성공 뒤 37d 1h 1m 0s"
+              description: "마지막 성공(없으면 만든 때) 뒤 37d 1h 1m 0s"
+              runbook_url: "https://github.com/musqat/ggeolmuse/blob/master/infra/k8s/monitoring/RUNBOOK.md#cronjobstale"
+              dashboard_url: "https://grafana.ggeolmuse.com/d/ggeolmuse-services"
+
+  # 한 번도 성공하지 못한 정기 작업은 만든 때부터 셈(백업은 만든 지 3일, 아침 확인은 5일)
+  - interval: 1m
+    input_series:
+      - series: 'kube_cronjob_created{job="kube-state-metrics", namespace="default", cronjob="db-backup"}'
+        values: '-259200x120'
+      - series: 'kube_cronjob_created{job="kube-state-metrics", namespace="default", cronjob="morning-check"}'
+        values: '-432000x120'
+    alert_rule_test:
+      - eval_time: 61m
+        alertname: CronJobStale
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              category: availability
+              job: kube-state-metrics
+              namespace: default
+              cronjob: morning-check
+            exp_annotations:
+              summary: "정기 작업 morning-check 이 오래 성공하지 못함"
+              description: "마지막 성공(없으면 만든 때) 뒤 5d 1h 1m 0s"
               runbook_url: "https://github.com/musqat/ggeolmuse/blob/master/infra/k8s/monitoring/RUNBOOK.md#cronjobstale"
               dashboard_url: "https://grafana.ggeolmuse.com/d/ggeolmuse-services"

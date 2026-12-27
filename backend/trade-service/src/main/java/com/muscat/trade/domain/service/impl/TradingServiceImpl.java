@@ -190,10 +190,11 @@ public class TradingServiceImpl implements TradingService {
 
   // 보유와 정산을 기다리는 매수에 더해도 보유량 칸에 들어가는 매수인지(넘으면 HOLDING_QUANTITY_EXCEEDED)
   private void requireHoldingRoom(OrderCommand order) {
-    BigDecimal held = holdingsRepository.findByUserIdAndAccountIdAndSymbol(order.userId(), order.accountId(),
-      order.symbol()).map(Holdings::getTotalQuantity).orElse(BigDecimal.ZERO);
+    // 대기 매수를 먼저 읽음(읽는 사이 정산이 끝난 매수를 빠뜨리지 않음)
     BigDecimal pending = tradeRepository.sumPendingBuyQuantity(order.userId(), order.accountId(), order.symbol())
       .orElse(BigDecimal.ZERO);
+    BigDecimal held = holdingsRepository.findByUserIdAndAccountIdAndSymbol(order.userId(), order.accountId(),
+      order.symbol()).map(Holdings::getTotalQuantity).orElse(BigDecimal.ZERO);
     if (held.add(pending).add(order.quantity()).compareTo(Holdings.MAX_QUANTITY) > 0) {
       throw new TradeException(TradeResponse.HOLDING_QUANTITY_EXCEEDED);
     }
@@ -254,6 +255,10 @@ public class TradingServiceImpl implements TradingService {
       if (sellable.compareTo(order.quantity()) < 0) {
         throw new TradeException(TradeResponse.INSUFFICIENT_SELLABLE_QUANTITY);
       }
+    } else {
+      // 매수는 계좌 · 종목 잠금 뒤 보유 칸 상한을 다시 확인(동시 매수가 같은 자리를 가져감)
+      tradeRepository.lockBuys(String.valueOf(accountId), symbol);
+      requireHoldingRoom(order);
     }
 
     Trade savedTrade = tradeRepository.save(Trade.place(order, tradeDate, prepared.tradePrice(),

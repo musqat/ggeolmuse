@@ -240,7 +240,7 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           # config-server 가 읽을 설정 리포 커밋(main 최신 커밋, 못 읽으면 운영 값 그대로)
-          config=$(git ls-remote https://github.com/musqat/ggeolmuse-config.git refs/heads/main | cut -f1)
+          config=$(git ls-remote https://github.com/musqat/ggeolmuse-config.git refs/heads/main | cut -f1) || true
           [ -n "$config" ] || echo "::warning title=설정 리포::main 최신 커밋을 못 읽어 config-server 커밋을 그대로 둠"
           force_flag=()
           if [ "$FORCE" = true ]; then force_flag=(-force); fi

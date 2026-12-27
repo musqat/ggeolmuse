@@ -708,30 +708,6 @@
               "intervalFactor": 2,
               "legendFormat": "TOMCAT - MAX",
               "refId": "C"
-            },
-            {
-              "expr": "jetty_threads_busy{job=\"$application\", instance=\"$instance\"}",
-              "format": "time_series",
-              "hide": false,
-              "intervalFactor": 2,
-              "legendFormat": "JETTY - BSY",
-              "refId": "D"
-            },
-            {
-              "expr": "jetty_threads_current{job=\"$application\", instance=\"$instance\"}",
-              "format": "time_series",
-              "hide": false,
-              "intervalFactor": 2,
-              "legendFormat": "JETTY - CUR",
-              "refId": "E"
-            },
-            {
-              "expr": "jetty_threads_config_max{job=\"$application\", instance=\"$instance\"}",
-              "format": "time_series",
-              "hide": false,
-              "intervalFactor": 2,
-              "legendFormat": "JETTY - MAX",
-              "refId": "F"
             }
           ],
           "thresholds": [],
