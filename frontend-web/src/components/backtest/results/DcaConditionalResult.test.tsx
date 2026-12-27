@@ -569,6 +569,19 @@ describe('DcaConditionalResult', () => {
     expect(screen.queryByText('체결 시점')).toBeNull()
   })
 
+  it('조건부에서 다음 거래일 시가에 판 거래는 휴장일 안내에 세지 않고 내역에 신호 난 날을 적는다', async () => {
+    const transactions = [
+      { date: '2024-03-01', actualDate: '2024-03-01', shares: 2, price: 140, amount: 100000, fxRate: 1300 },
+      { date: '2024-03-05', actualDate: '2024-03-06', shares: -1, price: 150, amount: 0, proceeds: 150, fxRate: 1300, trigger: '고점 대비 하락 매도' },
+    ]
+    render(<DcaConditionalResult result={{ ...result, transactions }} {...props} kind="conditional" />)
+
+    expect(screen.queryByText(/^투자일이 휴장일이면/)).toBeNull()
+    await open('매매 내역')
+    await open('2024년')
+    expect(screen.getByText('신호 2024-03-05')).toBeInTheDocument()
+  })
+
   it('투자일이 휴장일이라 다른 날 산 번수를 알린다', () => {
     const transactions = [
       { date: '2023-01-15', actualDate: '2023-01-17', shares: 1, price: 140, amount: 100000, fxRate: 1300 },
@@ -579,7 +592,7 @@ describe('DcaConditionalResult', () => {
     expect(screen.getByText('투자일이 휴장일이면 다음 거래일 종가로 삽니다(이번 결과 1번).')).toBeInTheDocument()
   })
 
-  it('다음 거래일이 다음 달이나 기간 끝 뒤라 앞 거래일에 산 번수는 따로 알린다', () => {
+  it('다음 거래일이 다음 달이라 앞 거래일에 산 번수는 따로 알린다', () => {
     const transactions = [
       { date: '2023-09-30', actualDate: '2023-09-29', shares: 1, price: 140, amount: 100000, fxRate: 1300 },
       { date: '2023-10-31', actualDate: '2023-10-31', shares: 1, price: 145, amount: 100000, fxRate: 1300 },
@@ -587,7 +600,7 @@ describe('DcaConditionalResult', () => {
     render(<DcaConditionalResult result={{ ...result, transactions }} {...props} kind="dca" />)
 
     expect(
-      screen.getByText('투자일이 휴장일이고 다음 거래일이 다음 달이나 기간 끝 뒤면 앞 거래일 종가로 삽니다(이번 결과 1번).')
+      screen.getByText('투자일이 휴장일이고 다음 거래일이 다음 달이면 앞 거래일 종가로 삽니다(이번 결과 1번).')
     ).toBeInTheDocument()
     expect(screen.queryByText(/^투자일이 휴장일이면/)).toBeNull()
   })

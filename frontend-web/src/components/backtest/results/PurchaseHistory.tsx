@@ -59,7 +59,7 @@ function yearCounts(rounds: Round[]): string {
     .join(' · ');
 }
 
-// 금액 칸(매도는 받은 돈 · 실현 손익, 판 돈으로 산 매수는 쓴 판 돈, 양도세 납부는 낸 달러)
+// 금액 칸(매도는 받은 돈 · 실현 손익, 판 돈으로 산 매수는 쓴 판 돈, 배당 재투자는 쓴 배당, 양도세 납부는 낸 달러)
 function AmountCell({ tx }: { tx: StrategyTransaction }) {
   if (tx.trigger === TAX_PAYMENT) return <>{formatSigned(-(tx.taxPaid ?? 0), formatUsd)}</>;
   if (isSale(tx)) {
@@ -78,6 +78,7 @@ function AmountCell({ tx }: { tx: StrategyTransaction }) {
       </>
     );
   }
+  if (tx.trigger === DIVIDEND_REINVEST) return <div className="text-xs text-tx-2">배당 {formatUsd(tx.shares * tx.price)}</div>;
   return <>{formatKrw(tx.amount)}</>;
 }
 

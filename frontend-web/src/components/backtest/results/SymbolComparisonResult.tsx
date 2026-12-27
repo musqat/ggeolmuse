@@ -6,6 +6,7 @@ import { CompareSymbolsChartMemoized } from './CompareSymbolsChartMemoized';
 import { daysBetween, getTodayString } from '../../../utils/dateUtils';
 import { cashKrw } from '../shared/backtestDisplay';
 import { HolidayNotice } from './HolidayNotice';
+import { SkippedNotice } from './SkippedNotice';
 import { CHART_COLORS } from '@components/charts/common/constants';
 import { CurrencyToggle, type MetricCurrency } from './CurrencyToggle';
 import { DetailRow, DetailSection } from './DetailSection';
@@ -41,6 +42,16 @@ const toRow = (item: ComparisonItem, index: number): CompareRow => {
   };
 };
 
+// 실제로 산 날마다 그날 산 종목
+const symbolsByTradedDay = (items: ComparisonItem[]): [string, string[]][] => {
+  const days = new Map<string, string[]>();
+  for (const item of items) {
+    const day = item.additionalData?.purchaseDate;
+    if (day) days.set(day, [...(days.get(day) ?? []), item.code || item.name]);
+  }
+  return [...days.entries()];
+};
+
 // 종목 비교 결과: 요약 한 줄 · 종목별 표 · 수익률 추이, 주가 추이는 접어 둠
 export const SymbolComparisonResult: React.FC<SymbolComparisonResultProps> = ({
   result,
@@ -53,6 +64,7 @@ export const SymbolComparisonResult: React.FC<SymbolComparisonResultProps> = ({
   const hasMetrics = rows.some((row) => row.metricsKrw != null || row.metricsUsd != null);
   const otherLabel = currency === 'KRW' ? '달러' : '원화';
   const firstDetail = result.items?.[0]?.additionalData;
+  const tradedDays = symbolsByTradedDay(result.items ?? []);
   const investment = result.investmentAmount ?? firstDetail?.investmentAmount;
 
   const columns: CompareColumn[] = [
@@ -149,7 +161,16 @@ export const SymbolComparisonResult: React.FC<SymbolComparisonResultProps> = ({
     <div className="space-y-6">
       <DividendUnavailableNotice symbols={dividendUnavailableOf(result.items)} />
       <EarlierPriceNotice prices={earlierPricesOf(result.items)} />
-      <HolidayNotice label="시작일" chosen={comparePurchaseDate} traded={firstDetail?.purchaseDate} />
+      <SkippedNotice label="종목" names={result.skipped} />
+      {tradedDays.map(([traded, symbols]) => (
+        <HolidayNotice
+          key={traded}
+          label="시작일"
+          chosen={comparePurchaseDate}
+          traded={traded}
+          symbols={tradedDays.length > 1 ? symbols : undefined}
+        />
+      ))}
 
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-sm text-tx-1">

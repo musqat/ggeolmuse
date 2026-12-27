@@ -1,7 +1,7 @@
 // 백테스트 결과 차트가 같이 쓰는 recharts 설정
 // 색은 index.css 테마 변수(다크 · 라이트가 거기서 갈림)
 
-import { formatUsd } from '../../../../utils/format';
+import { formatKrw, formatUsd } from '../../../../utils/format';
 
 export const CHART_HEIGHT = 300;
 export const CHART_MARGIN = { top: 5, right: 30, left: 20, bottom: 5 };
@@ -54,11 +54,12 @@ export const MARKER_LABEL_STYLE = { fill: 'rgb(var(--text-1))', fontSize: 12, fo
 
 export const formatTooltipDate = (label: string) => `날짜: ${label}`;
 export const formatUsdTick = (value: number) => formatUsd(value, 0);
-// 원화 축 눈금, 1억부터 억 단위(₩1.2억) · 그 아래 만 단위(₩140만) · 0 은 ₩0, 음수는 -₩25만
+// 원화 축 눈금, 1억부터 억 단위(₩1.2억) · 만 단위(₩30.5만) · 1만 아래는 원, 음수는 -₩25만
 export const formatKrwTick = (value: number): string => {
   if (value < 0) return `-${formatKrwTick(-value)}`;
-  if (value === 0) return '₩0';
-  return value >= 100000000 ? `₩${Number((value / 100000000).toFixed(1))}억` : `₩${(value / 10000).toFixed(0)}만`;
+  if (value < 10000) return formatKrw(value);
+  const [unit, name] = value >= 100000000 ? [100000000, '억'] : [10000, '만'];
+  return `₩${Number((value / unit).toFixed(1))}${name}`;
 };
 
 // "2026-03-02" → "3/2"(Date 로 바꾸지 않아 시간대로 하루 밀리지 않음)

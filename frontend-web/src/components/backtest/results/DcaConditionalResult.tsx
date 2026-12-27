@@ -16,7 +16,7 @@ import { EarlierPriceNotice } from './EarlierPriceNotice';
 import type { MetricCurrency } from './CurrencyToggle';
 import { ResultFold } from './ResultFold';
 import { RiskDetail } from './RiskDetail';
-import { detailMeta, pickMetrics, purchaseCount, sellCount } from './resultValues';
+import { detailMeta, isPurchase, pickMetrics, purchaseCount, sellCount } from './resultValues';
 import { strategyDeposits } from './assetSeries';
 import { CapitalGainsTaxFold } from './CapitalGainsTaxFold';
 import { TradeStatsCard } from './TradeStatsCard';
@@ -105,8 +105,9 @@ export const DcaConditionalResult: React.FC<DcaConditionalResultProps> = ({
   const deposits = useMemo(() => strategyDeposits(transactions), [transactions]);
   const signalKind = SIGNAL_KINDS.includes(kind);
   // 투자일이 휴장일이라 다음 거래일 · 앞 거래일에 산 번수(이동평균 · 밴드는 세지 않음)
-  const later = signalKind ? 0 : transactions.filter((tx) => tx.actualDate && tx.actualDate > tx.date).length;
-  const earlier = signalKind ? 0 : transactions.filter((tx) => tx.actualDate && tx.actualDate < tx.date).length;
+  const planned = signalKind ? [] : transactions.filter(isPurchase);
+  const later = planned.filter((tx) => tx.actualDate && tx.actualDate > tx.date).length;
+  const earlier = planned.filter((tx) => tx.actualDate && tx.actualDate < tx.date).length;
   const sold = sellCount(transactions);
   const notice = purchaseNotice(kind, purchaseCount(transactions), result.skippedSpan);
   // 시세 없음 · 계산 오류 회차와 예산 부족 구간 회차
@@ -132,7 +133,7 @@ export const DcaConditionalResult: React.FC<DcaConditionalResultProps> = ({
       )}
       {earlier > 0 && (
         <p className={NOTICE_CLASS}>
-          투자일이 휴장일이고 다음 거래일이 다음 달이나 기간 끝 뒤면 앞 거래일 종가로 삽니다(이번 결과 {earlier}번).
+          투자일이 휴장일이고 다음 거래일이 다음 달이면 앞 거래일 종가로 삽니다(이번 결과 {earlier}번).
         </p>
       )}
       <DefaultFxNotice dates={result.defaultFxDates} />
@@ -282,7 +283,7 @@ export const DcaConditionalResult: React.FC<DcaConditionalResultProps> = ({
           <PurchaseHistory
             transactions={transactions}
             skippedRounds={skippedRounds}
-            plannedLabel={signalKind ? '신호' : undefined}
+            plannedLabel={kind === 'dca' ? undefined : '신호'}
           />
         </ResultFold>
       )}
