@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { authApi, refreshAccessToken, type User } from '../services/api';
-import { tokenManager, checkAuthStatus, endsSession, TOKEN_STORAGE_KEY } from '../utils/auth';
+import { tokenManager, checkAuthStatus, endsSession, saveLoginToken, TOKEN_STORAGE_KEY } from '../utils/auth';
 import { buildGoogleLoginUrl, type GoogleLoginOptions } from '../utils/googleLogin';
 import { AuthContext, type AuthContextType } from '../hooks/useAuth';
 import { saveChatSession } from '../utils/aiChatHistory';
@@ -62,7 +62,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       tokenManager.clearLegacyRefreshToken();
 
       // access 가 유효하거나 refresh 쿠키로 갱신되면 로그인 유지(access 가 아예 없으면 갱신을 묻지 않음)
-      // 서버가 세션을 끝냈을 때만 토큰을 지움
+      // 서버가 세션을 끝냈을 때만 토큰 · AI 대화를 지움(조회 캐시는 비우면 받는 중이던 공개 시세가 로딩에 멈춤)
       try {
         if (checkAuthStatus() || (tokenManager.getToken() !== null && (await refreshAccessToken()))) {
           await refreshUserData();
@@ -71,20 +71,22 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           tokenManager.removeTokens();
           setIsAuthenticated(false);
           setUser(null);
-          clearUserData();
+          saveChatSession(null);
         }
       } catch (error) {
-        if (endsSession(error)) tokenManager.removeTokens();
+        if (endsSession(error)) {
+          tokenManager.removeTokens();
+          saveChatSession(null);
+        }
         setIsAuthenticated(false);
         setUser(null);
-        clearUserData();
       }
 
       setIsLoading(false);
     };
 
     initializeAuth();
-  }, [clearUserData]);
+  }, []);
 
   const refreshUserData = async () => {
     const response = await authApi.getCurrentUser();
@@ -97,7 +99,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     try {
       const { data } = await authApi.login({ email, password });
       // refresh token 은 서버가 httpOnly 쿠키로 심었다(이전 사용자 쿠키는 덮인다)
-      tokenManager.setToken(data.accessToken);
+      saveLoginToken(data.accessToken);
 
       // 사용자 정보 가져오기
       await refreshUserData();
