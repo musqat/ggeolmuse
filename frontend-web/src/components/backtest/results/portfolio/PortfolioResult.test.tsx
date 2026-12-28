@@ -273,15 +273,15 @@ describe('PortfolioResult', () => {
     expect(within(rows()[0]).getByText('다음 거래일 시가')).toHaveClass('text-xs')
   })
 
-  it('판 것이 없으면 실현 손익 카드 · 매매 내역 · 예상 양도세가 없다', () => {
+  it('판 것이 없으면 실현 손익 카드 · 매매 내역이 없고 자세히는 둔다', () => {
     render(<PortfolioResult result={{ ...result, capitalGainsTax: tax }} />)
 
     expect(screen.queryByText('실현 손익')).toBeNull()
     expect(screen.queryByText('매매 내역')).toBeNull()
-    expect(screen.queryByText('예상 양도세')).toBeNull()
+    expect(screen.getByText('자세히')).toBeInTheDocument()
   })
 
-  it('판 것이 있으면 실현 손익 · 낸 양도세 · 매수 · 매도 카드와 매매 내역 · 예상 양도세 접는 칸을 둔다', async () => {
+  it('판 것이 있으면 실현 손익 · 낸 양도세 · 매수 · 매도 카드와 매매 내역 접는 칸을 둔다', async () => {
     render(<PortfolioResult result={sold} />)
 
     expect(value('실현 손익')).toHaveTextContent('+₩9,000,000')
@@ -293,7 +293,6 @@ describe('PortfolioResult', () => {
     expect(screen.getByText('기간 끝 2번')).toBeInTheDocument()
     expect(screen.getByText('배당 재투자 1번 · 양도세 납부 1번')).toBeInTheDocument()
     expect(screen.getByText('· 거래 6건')).toBeInTheDocument()
-    expect(screen.getByText('예상 양도세')).toBeInTheDocument()
 
     await userEvent.click(screen.getByText('매매 내역'))
     expect(screen.getByRole('combobox', { name: '종목' })).toBeInTheDocument()
@@ -328,17 +327,16 @@ describe('PortfolioResult', () => {
     expect(screen.queryByText(/배당 재투자/)).toBeNull()
   })
 
-  it('양도세를 끄면 낸 양도세 카드는 - 와 끔 안내이고 예상 양도세 칸이 없다', () => {
+  it('양도세를 끄면 낸 양도세 카드는 - 와 끔 안내다', () => {
     const transactions = sold.transactions.filter((tx) => tx.reason !== 'TAX_PAYMENT')
     render(<PortfolioResult result={{ ...sold, capitalGainsTax: null, transactions }} />)
 
     expect(value('낸 양도세')).toHaveTextContent('-')
     expect(card('낸 양도세')).toHaveTextContent('양도세 계산 끔')
     expect(card('매수 · 매도')).not.toHaveTextContent('양도세 납부')
-    expect(screen.queryByText('예상 양도세')).toBeNull()
   })
 
-  it('연말 정리만 팔아도 매매 카드 · 매매 내역 · 예상 양도세를 두고 매수 · 매도 카드 아래 줄에 연말 정리 수를 센다', () => {
+  it('연말 공제 채우기만 있어도 매매 카드 · 매매 내역을 두고 매수 · 매도 카드 아래 줄에 그 수를 센다', () => {
     const harvest = (reason: TradeReason, shares: number) => ({ symbol: 'SPY', reason, date: '2023-12-29', trigger: reason, shares, price: 400, amount: 0, fxRate: 1300 })
     render(
       <PortfolioResult
@@ -353,7 +351,6 @@ describe('PortfolioResult', () => {
     expect(value('매수 · 매도')).toHaveTextContent('2번 · 0번')
     expect(screen.getByText('배당 재투자 1번 · 연말 공제 채우기 1번')).toBeInTheDocument()
     expect(screen.getByText('매매 내역')).toBeInTheDocument()
-    expect(screen.getByText('예상 양도세')).toBeInTheDocument()
   })
 
   it('종료일 전 종가로 계산했으면 종목과 그 날짜 알림', () => {

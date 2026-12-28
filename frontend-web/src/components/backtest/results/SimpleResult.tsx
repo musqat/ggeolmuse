@@ -14,12 +14,11 @@ import { DividendUnavailableNotice } from './DividendUnavailableNotice';
 import { EarlierPriceNotice } from './EarlierPriceNotice';
 import type { MetricCurrency } from './CurrencyToggle';
 import { ResultFold } from './ResultFold';
-import { RiskDetail } from './RiskDetail';
-import { detailMeta, isSale, isYearEndHarvest, pickMetrics } from './resultValues';
+import { ResultDetail } from './ResultDetail';
+import { isSale, isYearEndHarvest } from './resultValues';
 import { assetSeries, simpleDeposits } from './assetSeries';
 import { purchaseDaySeries, rankOf } from './purchaseDays';
 import { PurchaseDayChart } from './PurchaseDayChart';
-import { CapitalGainsTaxFold } from './CapitalGainsTaxFold';
 import { HarvestTrades } from './HarvestTrades';
 
 interface SimpleResultProps {
@@ -30,12 +29,9 @@ interface SimpleResultProps {
   endDate?: string;
 }
 
-const dash = (value: React.ReactNode) => <span className="text-tx-3">{value}</span>;
-
-// 단순 매수 결과: 손에 쥐는 돈 · 차트 탭(주가 추이 · 매수일별 수익률 포함), 그 아래 예상 양도세 · 상세를 접어 둠
+// 단순 매수 결과: 손에 쥐는 돈 · 차트 탭(주가 추이 · 매수일별 수익률 포함), 그 아래 자세히를 접어 둠
 export const SimpleResult: React.FC<SimpleResultProps> = ({ result, symbol, purchaseDate, endDate }) => {
   const [currency, setCurrency] = useState<MetricCurrency>('KRW');
-  const { metrics, other, otherLabel } = pickMetrics(result, currency);
   const deposits = useMemo(
     () => simpleDeposits(result.purchaseDate, result.investmentAmount, result.purchaseFxRate),
     [result.purchaseDate, result.investmentAmount, result.purchaseFxRate],
@@ -122,23 +118,14 @@ export const SimpleResult: React.FC<SimpleResultProps> = ({ result, symbol, purc
         ]}
       />
 
-      {result.capitalGainsTax && (
-        <CapitalGainsTaxFold tax={result.capitalGainsTax} returnBasis="투자금 기준" />
-      )}
-
       {harvestCount > 0 && (
         <ResultFold title="연말 공제 채우기 매매" meta={`${harvestCount}번`}>
           <HarvestTrades transactions={result.transactions ?? []} />
         </ResultFold>
       )}
 
-      <ResultFold
-        title="상세"
-        meta={detailMeta(metrics, formatSigned(result.fxReturnPercent, formatPercent))}
-      >
+      <ResultDetail result={result} currency={currency}>
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
-          <RiskDetail metrics={metrics} other={other} otherLabel={otherLabel} />
-
           <DetailSection title="투자 정보">
             <DetailRow label="종목" value={result.symbol} />
             <DetailRow label="매수일" value={result.purchaseDate} />
@@ -179,25 +166,8 @@ export const SimpleResult: React.FC<SimpleResultProps> = ({ result, symbol, purc
           </DetailSection>
 
           <FxImpactSection result={result} startLabel="시작일 환율" startRate={result.purchaseFxRate} />
-
-          <DetailSection title="최적 타이밍">
-            <DetailRow label="최적 매수일" value={result.optimalBuyDate ?? dash('-')} />
-            {result.optimalBuyDate && result.optimalBuyPrice != null && (
-              <DetailRow label="최적 매수가" value={formatUsd(result.optimalBuyPrice)} valueClassName="font-medium text-gain" />
-            )}
-            <DetailRow label="최적 매도일" value={result.optimalSellDate ?? dash('-')} />
-            {result.optimalSellDate && result.optimalSellPrice != null && (
-              <DetailRow label="최적 매도가" value={formatUsd(result.optimalSellPrice)} valueClassName="font-medium text-loss" />
-            )}
-            <DetailRow
-              label="최적 수익률"
-              value={result.optimalReturnPercent ? formatSigned(result.optimalReturnPercent, formatPercent) : dash('-')}
-              valueClassName={result.optimalReturnPercent ? 'font-bold text-brand' : 'font-medium'}
-              last
-            />
-          </DetailSection>
         </div>
-      </ResultFold>
+      </ResultDetail>
     </div>
   );
 };

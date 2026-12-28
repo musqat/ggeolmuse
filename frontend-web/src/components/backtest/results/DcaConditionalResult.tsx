@@ -14,10 +14,9 @@ import { DividendUnavailableNotice } from './DividendUnavailableNotice';
 import { EarlierPriceNotice } from './EarlierPriceNotice';
 import type { MetricCurrency } from './CurrencyToggle';
 import { ResultFold } from './ResultFold';
-import { RiskDetail } from './RiskDetail';
-import { detailMeta, isPurchase, pickMetrics, purchaseCount, sellCount } from './resultValues';
+import { ResultDetail } from './ResultDetail';
+import { isPurchase, purchaseCount, sellCount } from './resultValues';
 import { strategyDeposits } from './assetSeries';
-import { CapitalGainsTaxFold } from './CapitalGainsTaxFold';
 import { TradeStatsCard } from './TradeStatsCard';
 import { BenchmarkCard } from './BenchmarkCard';
 import { SensitivityGrid } from './SensitivityGrid';
@@ -84,7 +83,7 @@ const unusedBudget = (budget: number | undefined, invested: number | null | unde
   return unused > 0 ? unused : null;
 };
 
-// 적립식 · 조건부 · 이동평균 · 밴드 결과: 손에 쥐는 돈 · 매매 통계(조건부 · 이동평균 · 밴드) · 자산 추이 · 주가 추이 탭(주가 추이 앞에 이동평균 교차는 이동평균선 탭 · 밴드는 밴드 탭), 그 아래 예상 양도세 · 상세 · 매매 내역을 접어 둠
+// 적립식 · 조건부 · 이동평균 · 밴드 결과: 손에 쥐는 돈 · 매매 통계(조건부 · 이동평균 · 밴드) · 자산 추이 · 주가 추이 탭(주가 추이 앞에 이동평균 교차는 이동평균선 탭 · 밴드는 밴드 탭), 그 아래 자세히 · 매매 내역을 접어 둠
 // 신호 종목을 따로 본 결과는 맨 위에 신호 · 사고판 종목 한 줄, 이동평균선 · 밴드 탭 이름에 신호 종목
 export const DcaConditionalResult: React.FC<DcaConditionalResultProps> = ({
   kind,
@@ -101,7 +100,6 @@ export const DcaConditionalResult: React.FC<DcaConditionalResultProps> = ({
   const [currency, setCurrency] = useState<MetricCurrency>('KRW');
   const investedLabel = INVESTED_LABEL[kind];
   const unused = unusedBudget(budget, result.totalInvested);
-  const { metrics, other, otherLabel } = pickMetrics(result, currency);
   const transactions = useMemo(() => result.transactions ?? [], [result.transactions]);
   const skippedRounds = result.skippedRounds ?? [];
   const deposits = useMemo(() => strategyDeposits(transactions), [transactions]);
@@ -156,10 +154,7 @@ export const DcaConditionalResult: React.FC<DcaConditionalResultProps> = ({
         onCurrencyChange={setCurrency}
         timeWeighted
         belowCards={
-          <>
-            {result.tradeStats && <TradeStatsCard stats={result.tradeStats} sellRules={sellRules} />}
-            {result.benchmark && <BenchmarkCard benchmark={result.benchmark} />}
-          </>
+          result.tradeStats && <TradeStatsCard stats={result.tradeStats} sellRules={sellRules} />
         }
         chartTabs={[
           ...(kind === 'ma-cross'
@@ -198,17 +193,9 @@ export const DcaConditionalResult: React.FC<DcaConditionalResultProps> = ({
         ]}
       />
 
-      {result.capitalGainsTax && (
-        <CapitalGainsTaxFold tax={result.capitalGainsTax} returnBasis={`${investedLabel} 기준`} sellsForTax={kind !== 'dca'} />
-      )}
-
-      <ResultFold
-        title="상세"
-        meta={detailMeta(metrics, formatSigned(result.fxReturnPercent, formatPercent))}
-      >
-        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-6">
-          <RiskDetail metrics={metrics} other={other} otherLabel={otherLabel} timeWeighted />
-
+      <ResultDetail result={result} currency={currency} timeWeighted sellsForTax={kind !== 'dca'}>
+        {result.benchmark && <BenchmarkCard benchmark={result.benchmark} />}
+        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
           <DetailSection title="투자 정보">
             <DetailRow label="종목" value={result.symbol} />
             <DetailRow
@@ -269,7 +256,7 @@ export const DcaConditionalResult: React.FC<DcaConditionalResultProps> = ({
 
           <FxImpactSection result={result} startLabel="평균 환율" startRate={result.averageFxRate} />
         </div>
-      </ResultFold>
+      </ResultDetail>
 
       {(transactions.length > 0 || skippedRounds.length > 0) && (
         <ResultFold

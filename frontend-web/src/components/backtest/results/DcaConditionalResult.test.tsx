@@ -264,7 +264,7 @@ describe('DcaConditionalResult', () => {
     expect(screen.getByText('· 매수 1회 · 매도 1회 · 미매수 1회')).toBeInTheDocument()
   })
 
-  it('양도세 납부 줄은 매매 내역 제목 줄과 상세의 매수 · 매도 횟수에 세지 않는다', async () => {
+  it('양도세 납부 줄은 매매 내역 제목 줄과 자세히의 매수 · 매도 횟수에 세지 않는다', async () => {
     const transactions = [
       { date: '2023-03-01', shares: 6, price: 150, amount: 1000000, fxRate: 1300, trigger: '골든 크로스' },
       { date: '2023-08-01', shares: -6, price: 170, amount: 0, fxRate: 1300, trigger: '데드 크로스', proceeds: 1020, realizedProfit: 120 },
@@ -273,7 +273,7 @@ describe('DcaConditionalResult', () => {
     render(<DcaConditionalResult result={{ ...result, transactions }} {...props} kind="ma-cross" />)
 
     expect(screen.getByText('· 매수 1회 · 매도 1회')).toBeInTheDocument()
-    await open('상세')
+    await open('자세히')
     expect(screen.getByText('매수 횟수').nextSibling).toHaveTextContent('1회')
     expect(screen.getByText('매도 횟수').nextSibling).toHaveTextContent('1회')
   })
@@ -303,7 +303,7 @@ describe('DcaConditionalResult', () => {
   it('매수 내역은 맨 아래 접는 칸이고 제목 줄에 매수 · 미매수 횟수를 보인다', () => {
     render(<DcaConditionalResult result={{ ...result, skippedRounds: [{ date: '2022-12-15', reason: 'NO_PRICE' }] }} {...props} />)
 
-    const detail = screen.getByText('상세')
+    const detail = screen.getByText('자세히')
     const history = screen.getByText('매수 내역')
     expect(detail.compareDocumentPosition(history) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     expect(history.closest('details')).not.toHaveAttribute('open')
@@ -336,7 +336,7 @@ describe('DcaConditionalResult', () => {
 
     expect(screen.getByText('매매 내역')).toBeInTheDocument()
     expect(screen.getByText('· 매수 1회 · 매도 1회 · 미매수 0회')).toBeInTheDocument()
-    await open('상세')
+    await open('자세히')
     expect(screen.getByText('매도 횟수').nextElementSibling).toHaveTextContent('1회')
     expect(screen.getByText('실현 손익').nextElementSibling).toHaveTextContent('+$20.00')
     expect(screen.getByText('판 돈 남은 현금').nextElementSibling).toHaveTextContent('$160.00')
@@ -346,7 +346,7 @@ describe('DcaConditionalResult', () => {
   it('매도가 없으면 매도 칸을 보이지 않는다', async () => {
     render(<DcaConditionalResult result={result} {...props} />)
 
-    await open('상세')
+    await open('자세히')
     expect(screen.queryByText('매도 횟수')).not.toBeInTheDocument()
     expect(screen.queryByText('판 돈 남은 현금')).not.toBeInTheDocument()
   })
@@ -359,7 +359,7 @@ describe('DcaConditionalResult', () => {
     render(<DcaConditionalResult result={{ ...result, transactions }} {...props} />)
 
     expect(screen.getByText('· 매수 1회 · 미매수 0회')).toBeInTheDocument()
-    await open('상세')
+    await open('자세히')
     expect(screen.getByText('매수 횟수').nextElementSibling).toHaveTextContent('1회')
   })
 
@@ -382,7 +382,7 @@ describe('DcaConditionalResult', () => {
 
   it('평가일 기준 라벨을 쓴다', async () => {
     render(<DcaConditionalResult result={result} {...props} />)
-    await open('상세')
+    await open('자세히')
 
     expect(screen.getByText('평가일 가격')).toBeInTheDocument()
     expect(screen.getByText('평가일 환율')).toBeInTheDocument()
@@ -391,37 +391,25 @@ describe('DcaConditionalResult', () => {
 
   it('보유 주식수는 소수 여섯째 자리까지, 달러 주식 평가액은 소수 둘째 자리까지 보여준다', async () => {
     render(<DcaConditionalResult result={{ ...result, totalShares: 8.1234567, currentValue: 1234.5678 }} {...props} />)
-    await open('상세')
+    await open('자세히')
 
     expect(screen.getByText('8.123457주')).toBeInTheDocument()
     expect(screen.getByText('$1,234.57')).toBeInTheDocument()
   })
 
-  it('상세의 투자금을 누적 매수액으로 부른다', async () => {
+  it('자세히의 투자금을 누적 매수액으로 부른다', async () => {
     render(<DcaConditionalResult result={result} {...props} />)
 
-    await open('상세')
+    await open('자세히')
     expect(screen.getByText('누적 매수액', { selector: 'span' }).nextElementSibling).toHaveTextContent('₩1,200,000')
   })
 
-  it('이동평균 교차는 상세 · 세후 수익률의 투자금을 원금으로 부른다', async () => {
-    const tax = {
-      years: [],
-      totalTaxKrw: 0,
-      paidTaxKrw: 0,
-      unpaidTaxKrw: 0,
-      cashKrw: 0,
-      stockKrw: 1350000,
-      afterTaxValueKrw: 1350000,
-      afterTaxReturnPercent: 12.5,
-    }
-    render(<DcaConditionalResult result={{ ...result, capitalGainsTax: tax }} {...props} kind="ma-cross" />)
+  it('이동평균 교차는 자세히의 투자금을 원금으로 부른다', async () => {
+    render(<DcaConditionalResult result={result} {...props} kind="ma-cross" />)
+    await open('자세히')
 
     expect(screen.queryByText(/누적 매수액/)).toBeNull()
-    await open('상세')
     expect(screen.getByText('원금', { selector: 'span' }).nextElementSibling).toHaveTextContent('₩1,200,000')
-    await open('예상 양도세')
-    expect(screen.getByText('세후 수익률 · 원금 기준')).toBeInTheDocument()
   })
 
   it('예산이 남으면 쓰지 않은 돈을 결과에 넣지 않았다고 알린다', () => {
@@ -444,52 +432,20 @@ describe('DcaConditionalResult', () => {
     expect(screen.getByText('예산 ₩1,000,000 가운데 ₩1,000,000은 쓰지 않아 결과에 넣지 않음')).toBeInTheDocument()
   })
 
-  it('양도세를 요청했으면 누적 매수액 기준 세후 수익률과 연도별 양도세를 상세 앞 칸에 보이고, 요청하지 않았으면 칸이 없다', async () => {
-    const tax = {
-      years: [{ year: 2023, realizedGainKrw: 3000000, deductionKrw: 2500000, taxKrw: 110000, dueDate: null, paidKrw: 0 }],
-      totalTaxKrw: 110000,
-      paidTaxKrw: 0,
-      unpaidTaxKrw: 110000,
-      cashKrw: 0,
-      stockKrw: 1350000,
-      afterTaxValueKrw: 1240000,
-      afterTaxReturnPercent: 3.33,
-    }
+  it('연도별 양도세 설명 줄은 조건부 · 이동평균 · 밴드면 정한 대로 주식을 팔거나 현금이 생길 때, 적립식이면 현금이 생길 때 낸다고 적는다', async () => {
     const { rerender } = render(<DcaConditionalResult result={result} {...props} />)
-    expect(screen.queryByText('예상 양도세')).toBeNull()
-
-    rerender(<DcaConditionalResult result={{ ...result, capitalGainsTax: tax }} {...props} />)
-    expect(screen.getByText('· ₩110,000 · 낸 ₩0 · 세후 수익률 +3.33%')).toBeInTheDocument()
-    await open('예상 양도세')
-    expect(screen.getByText('세후 총 평가').nextSibling).toHaveTextContent('₩1,240,000')
-    expect(screen.getByText('세후 수익률 · 누적 매수액 기준')).toBeInTheDocument()
-    expect(screen.getByRole('row', { name: /2023년/ })).toHaveTextContent('₩110,000')
-  })
-
-  it('예상 양도세 설명 줄은 조건부 · 이동평균 · 밴드면 정한 대로 주식을 팔거나 현금이 생길 때, 적립식이면 현금이 생길 때 낸다고 적는다', async () => {
-    const tax = {
-      years: [],
-      totalTaxKrw: 0,
-      paidTaxKrw: 0,
-      unpaidTaxKrw: 0,
-      cashKrw: 0,
-      stockKrw: 1350000,
-      afterTaxValueKrw: 1350000,
-      afterTaxReturnPercent: 12.5,
-    }
-    const { rerender } = render(<DcaConditionalResult result={{ ...result, capitalGainsTax: tax }} {...props} />)
-    await open('예상 양도세')
+    await open('자세히')
 
     expect(screen.getByText(/냄\(모자라면 정한 대로 주식을 팔거나 현금이 생길 때\)$/)).toBeInTheDocument()
     for (const kind of ['ma-cross', 'ma-band'] as const) {
-      rerender(<DcaConditionalResult result={{ ...result, capitalGainsTax: tax }} {...props} kind={kind} />)
+      rerender(<DcaConditionalResult result={result} {...props} kind={kind} />)
       expect(screen.getByText(/냄\(모자라면 정한 대로 주식을 팔거나 현금이 생길 때\)$/)).toBeInTheDocument()
     }
-    rerender(<DcaConditionalResult result={{ ...result, capitalGainsTax: tax }} {...props} kind="dca" />)
+    rerender(<DcaConditionalResult result={result} {...props} kind="dca" />)
     expect(screen.getByText(/냄\(모자라면 현금이 생길 때\)$/)).toBeInTheDocument()
   })
 
-  it('매매 통계가 있으면 손에 쥐는 돈 아래 · 차트와 예상 양도세 위에 카드를 두고, 없으면 두지 않는다', () => {
+  it('매매 통계가 있으면 손에 쥐는 돈 아래 · 차트와 자세히 위에 카드를 두고, 없으면 두지 않는다', () => {
     const tradeStats = {
       buyCount: 2,
       sellCount: 1,
@@ -506,27 +462,17 @@ describe('DcaConditionalResult', () => {
       trailingStopCount: 0,
       partialTakeProfitCount: 0,
     }
-    const tax = {
-      years: [],
-      totalTaxKrw: 0,
-      paidTaxKrw: 0,
-      unpaidTaxKrw: 0,
-      cashKrw: 0,
-      stockKrw: 1350000,
-      afterTaxValueKrw: 1350000,
-      afterTaxReturnPercent: 12.5,
-    }
     const after = (first: Node, second: Node) =>
       (first.compareDocumentPosition(second) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0
-    const { rerender } = render(<DcaConditionalResult result={{ ...result, capitalGainsTax: tax }} {...props} />)
+    const { rerender } = render(<DcaConditionalResult result={result} {...props} />)
     expect(screen.queryByRole('heading', { name: '매매 통계' })).toBeNull()
 
-    rerender(<DcaConditionalResult result={{ ...result, capitalGainsTax: tax, tradeStats }} {...props} />)
+    rerender(<DcaConditionalResult result={{ ...result, tradeStats }} {...props} />)
     const heading = screen.getByRole('heading', { name: '매매 통계' })
     expect(screen.getByText('사이클 1번 · 진행 중')).toBeInTheDocument()
     expect(after(screen.getByText('오늘 다 팔면 손에 쥐는 돈'), heading)).toBe(true)
     expect(after(heading, screen.getByRole('tab', { name: '자산 추이' }))).toBe(true)
-    expect(after(heading, screen.getByText('예상 양도세'))).toBe(true)
+    expect(after(heading, screen.getByText('자세히'))).toBe(true)
     expect(screen.queryByText(/고점 대비 하락 매도/)).toBeNull()
 
     rerender(
@@ -537,12 +483,12 @@ describe('DcaConditionalResult', () => {
 
   it('투자 정보에 주식 평가액을 보여준다', async () => {
     render(<DcaConditionalResult result={{ ...result, currentValueKrw: 1300000 }} {...props} />)
-    await open('상세')
+    await open('자세히')
 
     expect(screen.getByText('주식 평가액').nextElementSibling).toHaveTextContent('₩1,300,000')
   })
 
-  it('이동평균 · 밴드 결과는 상세에 체결 시점을 보이고, 다음 거래일 시가에 산 날은 휴장일 안내에 세지 않는다', async () => {
+  it('이동평균 · 밴드 결과는 자세히에 체결 시점을 보이고, 다음 거래일 시가에 산 날은 휴장일 안내에 세지 않는다', async () => {
     const transactions = [
       { date: '2023-03-01', actualDate: '2023-03-02', shares: 6, price: 150, amount: 1000000, fxRate: 1300, trigger: '골든 크로스' },
     ]
@@ -551,7 +497,7 @@ describe('DcaConditionalResult', () => {
     )
 
     expect(screen.queryByText(/^투자일이 휴장일이면/)).toBeNull()
-    await open('상세')
+    await open('자세히')
     expect(card('체결 시점')).toHaveTextContent('다음 거래일 시가')
 
     rerender(<DcaConditionalResult result={{ ...result, executionTiming: null }} {...props} kind="ma-band" />)
@@ -599,7 +545,7 @@ describe('DcaConditionalResult', () => {
 
   it('환율은 소수 둘째 자리까지, 하락은 부호를 통화 앞에 둔다', async () => {
     render(<DcaConditionalResult result={{ ...result, currentFxRate: 1325.5, fxReturn: -30.02 }} {...props} />)
-    await open('상세')
+    await open('자세히')
 
     expect(screen.getByText('₩1,325.50')).toBeInTheDocument()
     expect(screen.getByText('-₩30.02')).toBeInTheDocument()

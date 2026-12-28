@@ -63,14 +63,14 @@ describe('SimpleResult', () => {
     expect(within(rows[0]).getByText('+$1,923.08')).toHaveClass('text-gain')
     expect(table.parentElement).toHaveClass('overflow-x-auto')
   })
-  it('손에 쥐는 돈 카드와 자산 추이 · 주가 추이 · 매수일별 수익률 탭을 위에 두고 상세는 닫아 두며, 차트는 탭을 고를 때 그린다', () => {
+  it('손에 쥐는 돈 카드와 자산 추이 · 주가 추이 · 매수일별 수익률 탭을 위에 두고 자세히는 닫아 두며, 차트는 탭을 고를 때 그린다', () => {
     render(<SimpleResult result={result} symbol="AAPL" purchaseDate="2023-01-03" />)
 
     for (const label of ['오늘 다 팔면 손에 쥐는 돈', '연평균', '최대 낙폭', '지수 대비']) expect(screen.getByText(label)).toBeInTheDocument()
     expect(screen.getByRole('tab', { name: '자산 추이' })).toHaveAttribute('aria-selected', 'true')
     expect(screen.getByRole('tab', { name: '주가 추이' })).toBeInTheDocument()
     expect(screen.getByRole('tab', { name: '매수일별 수익률' })).toBeInTheDocument()
-    expect(screen.getByText('상세').closest('details')).not.toHaveAttribute('open')
+    expect(screen.getByText('자세히').closest('details')).not.toHaveAttribute('open')
     expect(vi.mocked(SimpleChart)).not.toHaveBeenCalled()
     expect(vi.mocked(PurchaseDayChart)).not.toHaveBeenCalled()
   })
@@ -172,7 +172,7 @@ describe('SimpleResult', () => {
 
   it('평가일 기준 라벨을 쓴다', async () => {
     render(<SimpleResult result={result} symbol="AAPL" purchaseDate="2023-01-03" />)
-    await open('상세')
+    await open('자세히')
 
     expect(screen.getAllByText('평가 가치').length).toBeGreaterThan(0)
     expect(screen.getByText('평가일 가격')).toBeInTheDocument()
@@ -182,36 +182,9 @@ describe('SimpleResult', () => {
 
   it('평가 가치의 현금은 총자산에서 주식을 뺀 값이라 받은 배당이 들어간다', async () => {
     render(<SimpleResult result={{ ...result, remainingCashKrw: 0 }} symbol="AAPL" purchaseDate="2023-01-03" />)
-    await open('상세')
+    await open('자세히')
 
     expect(screen.getByText('주식: ₩440,000, 현금: ₩10,000')).toBeInTheDocument()
-  })
-
-  it('양도세를 요청하지 않았으면 예상 양도세 칸이 없다', () => {
-    render(<SimpleResult result={{ ...result, capitalGainsTax: null }} symbol="AAPL" purchaseDate="2023-01-03" />)
-
-    expect(screen.queryByText('예상 양도세')).toBeNull()
-  })
-
-  it('양도세를 요청했으면 상세 앞에 예상 양도세 칸을 두고 현금 · 주식과 투자금 기준 세후 수익률을 보인다', async () => {
-    const tax = {
-      years: [],
-      totalTaxKrw: 0,
-      paidTaxKrw: 0,
-      unpaidTaxKrw: 0,
-      cashKrw: 10000,
-      stockKrw: 440000,
-      afterTaxValueKrw: 450000,
-      afterTaxReturnPercent: 50,
-    }
-    render(<SimpleResult result={{ ...result, capitalGainsTax: tax }} symbol="AAPL" purchaseDate="2023-01-03" />)
-    const fold = screen.getByText('예상 양도세').closest('details') as HTMLElement
-
-    expect(fold.compareDocumentPosition(screen.getByText('상세').closest('details') as HTMLElement)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
-    await open('예상 양도세')
-    expect(screen.getByText('현금(낸 양도세 뺌)').nextSibling).toHaveTextContent('₩10,000')
-    expect(screen.getByText('주식').nextSibling).toHaveTextContent('₩440,000')
-    expect(screen.getByText('세후 수익률 · 투자금 기준').nextSibling).toHaveTextContent('+50.00%')
   })
 
   it('고른 매수일이 휴장일이라 다른 날 샀으면 알린다', () => {
@@ -228,7 +201,7 @@ describe('SimpleResult', () => {
 
   it('보유 주식수는 소수 여섯째 자리까지 보여준다', async () => {
     render(<SimpleResult result={{ ...result, shares: 3.14159265 }} symbol="AAPL" purchaseDate="2023-01-03" />)
-    await open('상세')
+    await open('자세히')
 
     expect(screen.getByText('3.141593주')).toBeInTheDocument()
   })
@@ -237,7 +210,7 @@ describe('SimpleResult', () => {
 describe('SimpleResult 값이 없을 때', () => {
   it('환율 변동이 비어 있으면 회색 - 로 보여준다', async () => {
     render(<SimpleResult result={{ ...result, fxReturn: undefined }} symbol="AAPL" purchaseDate="2023-01-03" />)
-    await open('상세')
+    await open('자세히')
 
     const row = screen.getByText('환율 변동').parentElement
     expect(row).toHaveTextContent('환율 변동-')

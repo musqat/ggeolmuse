@@ -7,7 +7,7 @@ import { EarlierPriceNotice } from '../EarlierPriceNotice';
 import { strategyDeposits } from '../assetSeries';
 import { ResultOverview } from '../ResultOverview';
 import { ResultFold } from '../ResultFold';
-import { CapitalGainsTaxFold } from '../CapitalGainsTaxFold';
+import { ResultDetail } from '../ResultDetail';
 import { PortfolioAssetTable } from './PortfolioAssetTable';
 import { PortfolioTradeCards } from './PortfolioTradeCards';
 import { PortfolioTrades } from './PortfolioTrades';
@@ -18,7 +18,7 @@ interface PortfolioResultProps {
   endDate?: string;
 }
 
-// 포트폴리오 결과: 손에 쥐는 돈 · 합친 차트 탭 · 종목별 표, 판 것(연말 정리 포함)이 있으면 매매 카드 줄 · 매매 내역 · 예상 양도세
+// 포트폴리오 결과: 손에 쥐는 돈 · 합친 차트 탭 · 종목별 표, 판 것(연말 공제 채우기 포함)이 있으면 매매 카드 줄 · 매매 내역, 맨 아래 자세히
 export const PortfolioResult: React.FC<PortfolioResultProps> = ({ result, endDate }) => {
   const [currency, setCurrency] = useState<MetricCurrency>('KRW');
   const deposits = useMemo(() => strategyDeposits(result.transactions ?? []), [result.transactions]);
@@ -47,9 +47,9 @@ export const PortfolioResult: React.FC<PortfolioResultProps> = ({ result, endDat
           <ResultFold title="매매 내역" meta={`거래 ${result.transactions.length}건`}>
             <PortfolioTrades transactions={result.transactions} symbols={symbols} />
           </ResultFold>
-          {result.capitalGainsTax && <CapitalGainsTaxFold tax={result.capitalGainsTax} returnBasis="넣은 돈 기준" sellsForTax />}
         </>
       )}
+      <ResultDetail result={result} currency={currency} timeWeighted sellsForTax />
     </div>
   );
 };

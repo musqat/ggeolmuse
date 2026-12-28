@@ -1,9 +1,7 @@
 import React from 'react';
-import type { CapitalGainsTax, CapitalGainsTaxYear } from '../../../services/api';
+import type { CapitalGainsTaxYear } from '../../../services/api';
 import { gainLossClass } from '../../../utils/gainLoss';
-import { formatKrw, formatPercent, formatSigned } from '../../../utils/format';
-import { DetailRow, DetailSection } from './DetailSection';
-import { ResultFold } from './ResultFold';
+import { formatKrw, formatSigned } from '../../../utils/format';
 
 const CELL = 'py-1.5 pl-3 text-right whitespace-nowrap';
 
@@ -54,43 +52,3 @@ export const TaxYearTable: React.FC<{ years: CapitalGainsTaxYear[] }> = ({ years
       </table>
     </div>
   );
-
-interface CapitalGainsTaxFoldProps {
-  tax: CapitalGainsTax;
-  // 세후 수익률 기준(투자금 · 누적 매수액 · 원금)
-  returnBasis: string;
-  // 현금이 모자랄 때 주식을 팔지 고르는 결과
-  sellsForTax?: boolean;
-}
-
-// 예상 양도세 접는 칸: 낸 양도세를 뺀 현금 · 주식 · 남은 양도세 · 세후 총 평가와 연도별 양도세 · 납부
-export const CapitalGainsTaxFold: React.FC<CapitalGainsTaxFoldProps> = ({ tax, returnBasis, sellsForTax = false }) => (
-  <ResultFold
-    title="예상 양도세"
-    meta={`${formatKrw(tax.totalTaxKrw)} · 낸 ${formatKrw(tax.paidTaxKrw)} · 세후 수익률 ${formatSigned(tax.afterTaxReturnPercent, formatPercent)}`}
-  >
-    <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-      <DetailSection title="세후">
-        <DetailRow label="현금(낸 양도세 뺌)" value={formatKrw(tax.cashKrw)} />
-        <DetailRow label="주식" value={formatKrw(tax.stockKrw)} />
-        {tax.unpaidTaxKrw > 0 && <DetailRow label="남은 양도세" value={`-${formatKrw(tax.unpaidTaxKrw)}`} />}
-        <DetailRow label="세후 총 평가" value={formatKrw(tax.afterTaxValueKrw)} valueClassName="font-bold text-tx-1" />
-        <DetailRow
-          label={`세후 수익률 · ${returnBasis}`}
-          value={formatSigned(tax.afterTaxReturnPercent, formatPercent)}
-          valueClassName={`font-bold ${gainLossClass(tax.afterTaxReturnPercent)}`}
-          last
-        />
-      </DetailSection>
-
-      <DetailSection title="연도별" className="min-w-0 lg:col-span-2">
-        <TaxYearTable years={tax.years} />
-        <p className="pt-2 text-xs text-tx-2">
-          결제된 해마다 원화 실현 이익에서 250만원까지 공제하고 22%(연말 마지막 거래일 무렵 판 몫은 다음 해) · 다음 해 5월
-          첫 거래일에 현금에서 냄(모자라면{' '}
-          {sellsForTax ? '정한 대로 주식을 팔거나 현금이 생길 때' : '현금이 생길 때'})
-        </p>
-      </DetailSection>
-    </div>
-  </ResultFold>
-);

@@ -2,7 +2,7 @@ import React from 'react';
 import { gainLossClass, hasValue } from '../../../../utils/gainLoss';
 import { formatKrw, formatPercent, formatSigned, NO_VALUE } from '../../../../utils/format';
 import { DetailRow, DetailSection } from '../DetailSection';
-import { TaxYearTable } from '../CapitalGainsTaxFold';
+import { TaxYearTable } from '../TaxYearTable';
 import { taxOf, type CompareRow } from './compareRows';
 
 // 비교 표의 세후 수익률 칸(양도세가 없으면 —)
