@@ -141,8 +141,9 @@ test.describe('계좌 통계', () => {
     expect(flow.points[0]).toEqual({
       date: '2024-07-01', profitKrw: -3084, investedKrw: 3087224, profitUsd: -2.27, investedUsd: 2268.37, unrealizedUsd: -2.27,
     });
-    expect(flow.points[249]).toMatchObject({ date: '2025-06-30', profitKrw: 433521, investedKrw: 2429167 });
-    expect(flow.best).toMatchObject({ date: '2025-04-16', profitKrw: 493612, investedKrw: 2336633 });
+    // 판 뒤에도 원금은 가장 많이 넣었던 2268.37달러를 그날 환율로 바꾼 원화
+    expect(flow.points[249]).toMatchObject({ date: '2025-06-30', profitKrw: 433521, investedKrw: 3053612 });
+    expect(flow.best).toMatchObject({ date: '2025-04-16', profitKrw: 493612, investedKrw: 2937290 });
     expect(flow.worst).toMatchObject({ date: '2024-09-19', profitKrw: -190365, investedKrw: 2994039 });
     expect(flow.currentProfitKrw).toBe(433521);
     await expectRejected('flow', 'accountId=all&period=2Y');

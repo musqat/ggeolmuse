@@ -97,8 +97,8 @@ public class ProfitFlowServiceImpl implements ProfitFlowService {
     return Stream.concat(
         stored.stream()
           .filter(row -> row.getTradeDate().isBefore(from))
-          .map(row -> point(row, peak.krw(row.getInvestedUsd(), row.getFxRate()))),
-        computed.stream().map(day -> point(day, peak.krw(day.investedUsd(), day.fxRate()))))
+          .map(row -> point(row, peak.krw(row.getInvestedUsd(), row.getInvestedKrw(), row.getFxRate()))),
+        computed.stream().map(day -> point(day, peak.krw(day.investedUsd(), day.investedKrw(), day.fxRate()))))
       .toList();
   }
 
@@ -107,8 +107,12 @@ public class ProfitFlowServiceImpl implements ProfitFlowService {
 
     private BigDecimal usd = BigDecimal.ZERO;
 
-    private BigDecimal krw(BigDecimal investedUsd, BigDecimal fxRate) {
-      usd = usd.max(investedUsd);
+    // 최댓값인 날은 그날 원화 그대로(달러는 센트로 반올림한 값)
+    private BigDecimal krw(BigDecimal investedUsd, BigDecimal investedKrw, BigDecimal fxRate) {
+      if (investedUsd.compareTo(usd) >= 0) {
+        usd = investedUsd;
+        return investedKrw;
+      }
       return Amounts.usdToKrwOrZero(usd, fxRate);
     }
   }

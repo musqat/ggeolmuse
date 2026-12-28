@@ -464,6 +464,24 @@ class ProfitFlowServiceImplTest {
   }
 
   @Test
+  @DisplayName("팔기 전 투자 원금은 센트로 반올림하지 않은 매수 금액의 원화다")
+  void flow_BeforeSell_InvestedKeepsExactKrw() {
+    ownAccount(List.of(buy("AAPL", "3", "33.335", "0.00", D1)));
+    given(dividendPayoutRepository.findByUserId(USER)).willReturn(List.of());
+    given(accountProfitDailyRepository.findByUserIdAndAccountIdOrderByTradeDateAsc(USER, ACCOUNT))
+      .willReturn(List.of());
+    given(marketDataPort.getOHLCPriceRange("AAPL", "2023-12-19", "2024-01-31")).willReturn(List.of(
+      candle("AAPL", D1, "33.335"), candle("AAPL", D2, "33.335")));
+    fxEverywhere("1000");
+
+    ProfitFlowResponse response = service.flow(USER, "20", FlowPeriod.ALL);
+
+    assertThat(response.points()).extracting(ProfitPoint::investedKrw)
+      .usingElementComparator(BigDecimal::compareTo)
+      .containsOnly(new BigDecimal("100005"));
+  }
+
+  @Test
   @DisplayName("기간을 고르면 오늘에서 그 날수 전부터의 점으로 최고 · 최저를 낸다")
   void flow_Period_FiltersPoints() {
     LocalDate december = LocalDate.of(2023, 12, 1);
