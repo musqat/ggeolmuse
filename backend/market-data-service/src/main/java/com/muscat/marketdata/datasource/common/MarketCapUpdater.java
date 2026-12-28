@@ -28,7 +28,7 @@ public class MarketCapUpdater {
 
   // 전체 갱신에서 저장된 값보다 이만큼 넘게 오른 값은 받은 쪽 오류로 보고 건너뜀(내리는 값은 바로잡기라 저장)
   static final long MAX_JUMP = 10;
-  // 전체 갱신의 성공으로 보는 비율(SEC 다섯 분기로 약 0.45, Nasdaq 때 약 0.52)
+  // 전체 갱신의 성공으로 보는 비율(SEC 로 약 0.45, Nasdaq 때 약 0.52)
   static final double MIN_COVERAGE = 0.3;
 
   private final MarketCapSource marketCapSource;

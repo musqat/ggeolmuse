@@ -29,8 +29,8 @@ public class SecSharesClient {
   private static final String TICKERS_URL = "https://www.sec.gov/files/company_tickers.json";
   private static final String FRAME_URL =
     "https://data.sec.gov/api/xbrl/frames/dei/EntityCommonStockSharesOutstanding/shares/%s.json";
-  // 이번 분기 + 앞 네 분기(20-F 같은 연 1회 공시가 한 번은 걸림)
-  private static final int FRAME_COUNT = 5;
+  // 이번 분기 + 앞 여섯 분기(12월 말 기준 20-F 를 다음 공시가 나오는 4월 말까지 찾음)
+  private static final int FRAME_COUNT = 7;
 
   private final RestClient restClient;
   private final ObjectMapper objectMapper;
@@ -63,7 +63,7 @@ public class SecSharesClient {
       .defaultHeader(HttpHeaders.ACCEPT, MediaType.APPLICATION_JSON_VALUE);
   }
 
-  // 오늘이 든 분기부터 앞 네 분기까지 순간 값 프레임(연 1회 공시 회사까지, CY2026Q4I ~ CY2025Q4I)
+  // 오늘이 든 분기부터 앞 여섯 분기까지 순간 값 프레임(CY2026Q4I ~ CY2025Q2I)
   static List<String> frames(LocalDate today) {
     int current = today.getYear() * 4 + (today.getMonthValue() - 1) / 3;
     List<String> frames = new ArrayList<>();

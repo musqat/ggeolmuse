@@ -14,6 +14,8 @@ import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.client.MockRestServiceServer;
@@ -49,12 +51,19 @@ class SecSharesClientTest {
   }
 
   @Test
-  @DisplayName("오늘이 든 분기부터 앞 네 분기까지 순간 값 프레임 이름(연 1회 공시까지)")
+  @DisplayName("오늘이 든 분기부터 앞 여섯 분기까지 순간 값 프레임 이름")
   void quarters() {
     assertThat(SecSharesClient.frames(TODAY))
-      .containsExactly("CY2026Q4I", "CY2026Q3I", "CY2026Q2I", "CY2026Q1I", "CY2025Q4I");
+      .containsExactly("CY2026Q4I", "CY2026Q3I", "CY2026Q2I", "CY2026Q1I", "CY2025Q4I", "CY2025Q3I", "CY2025Q2I");
     assertThat(SecSharesClient.frames(LocalDate.of(2026, 2, 1)))
-      .containsExactly("CY2026Q1I", "CY2025Q4I", "CY2025Q3I", "CY2025Q2I", "CY2025Q1I");
+      .containsExactly("CY2026Q1I", "CY2025Q4I", "CY2025Q3I", "CY2025Q2I", "CY2025Q1I", "CY2024Q4I", "CY2024Q3I");
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"2027-01-04", "2027-04-30"})
+  @DisplayName("연 1회 공시 회사가 새 공시를 내기 전 1월 ~ 4월에도 지난 공시의 12월 말 기준 분기가 프레임에 든다")
+  void annualFilerBeforeNewReport(LocalDate today) {
+    assertThat(SecSharesClient.frames(today)).contains("CY2025Q4I");
   }
 
   @Test
@@ -70,7 +79,7 @@ class SecSharesClientTest {
   }
 
   @Test
-  @DisplayName("다섯 분기 프레임을 합쳐 티커마다 가장 최근 주식 수를 돌려주고, 연 1회 공시 회사도 찾는다")
+  @DisplayName("일곱 분기 프레임을 합쳐 티커마다 가장 최근 주식 수를 돌려주고, 연 1회 공시 회사도 찾는다")
   void sharesByTicker() {
     server.expect(requestTo(TICKERS))
       .andExpect(header(HttpHeaders.USER_AGENT, USER_AGENT))
@@ -86,6 +95,8 @@ class SecSharesClientTest {
     // 연 1회 공시라 1년 전 분기에만 있는 회사
     server.expect(requestTo(FRAME + "CY2025Q4I.json"))
       .andRespond(withSuccess(frame(row(9, "2025-12-31", 500_000_000L)), MediaType.APPLICATION_JSON));
+    server.expect(requestTo(FRAME + "CY2025Q3I.json")).andRespond(withSuccess(frame(""), MediaType.APPLICATION_JSON));
+    server.expect(requestTo(FRAME + "CY2025Q2I.json")).andRespond(withSuccess(frame(""), MediaType.APPLICATION_JSON));
 
     assertThat(client.sharesByTicker(TODAY)).containsOnly(
       Map.entry("AAPL", new IssuerShares(320193, "AAPL", 14_700_000_000L, LocalDate.of(2026, 10, 17))),
@@ -102,7 +113,7 @@ class SecSharesClientTest {
     server.expect(requestTo(FRAME + "CY2026Q4I.json")).andRespond(withResourceNotFound());
     server.expect(requestTo(FRAME + "CY2026Q3I.json"))
       .andRespond(withSuccess(frame(row(320193, "2026-07-18", 14_900_000_000L)), MediaType.APPLICATION_JSON));
-    for (String older : List.of("CY2026Q2I", "CY2026Q1I", "CY2025Q4I")) {
+    for (String older : List.of("CY2026Q2I", "CY2026Q1I", "CY2025Q4I", "CY2025Q3I", "CY2025Q2I")) {
       server.expect(requestTo(FRAME + older + ".json")).andRespond(withResourceNotFound());
     }
 
