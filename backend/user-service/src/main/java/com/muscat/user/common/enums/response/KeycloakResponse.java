@@ -20,6 +20,7 @@ public enum KeycloakResponse implements ErrorCode {
 
   // 409 Conflict - 같은 사용자 이름(이메일)이 Keycloak 에 이미 있음
   USER_ALREADY_EXISTS("Keycloak 에 이미 있는 사용자입니다.", HttpStatus.CONFLICT),
+  SIGNUP_UNFINISHED("앞서 한 가입이 끝나지 않았습니다. 10분 뒤에 다시 가입해 주세요.", HttpStatus.CONFLICT),
 
   // 로그인 거절(틀린 비밀번호 · 잠금, 비활성 계정)
   LOGIN_REJECTED("이메일 또는 비밀번호가 올바르지 않습니다.", HttpStatus.UNAUTHORIZED),

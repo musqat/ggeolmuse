@@ -325,12 +325,17 @@ public class KeycloakServiceImpl implements KeycloakService {
   public String findAbandonedUserId(String email) {
     Map<String, Object> user = findUserByUsername(email);
     if (user == null || !Boolean.FALSE.equals(user.get("emailVerified"))
-      || !(user.get("createdTimestamp") instanceof Number created)
-      || created.longValue() > clock.instant().minus(ABANDONED_AFTER).toEpochMilli()) {
+      || !(user.get("createdTimestamp") instanceof Number created)) {
       return null;
     }
     String keycloakId = (String) user.get("id");
-    return hasSocialLogin(keycloakId) ? null : keycloakId;
+    if (hasSocialLogin(keycloakId)) {
+      return null;
+    }
+    if (created.longValue() > clock.instant().minus(ABANDONED_AFTER).toEpochMilli()) {
+      throw new KeycloakException(KeycloakResponse.SIGNUP_UNFINISHED);
+    }
+    return keycloakId;
   }
 
   // 구글 같은 소셜 로그인과 연결된 계정인지

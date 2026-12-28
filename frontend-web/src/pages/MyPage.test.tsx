@@ -23,6 +23,7 @@ const forbidden = new AxiosError('fail', 'ERR', undefined, undefined, {
   status: 403, data: { detail: '보안을 위해 다시 로그인한 뒤 탈퇴할 수 있습니다.' }, statusText: '', headers: {}, config: {},
 } as AxiosResponse)
 
+let login: ReturnType<typeof vi.fn>
 let logout: ReturnType<typeof vi.fn>
 let loginWithGoogle: ReturnType<typeof vi.fn>
 let refreshUserData: ReturnType<typeof vi.fn>
@@ -34,7 +35,7 @@ function renderPage(
   localStorage.setItem('accessToken', jwt({ exp: minutesAgo(-60), auth_time: authTime }))
   vi.mocked(authApi.getCurrentUser).mockResolvedValue({ data: { ...BASE_USER, ...user } } as never)
   vi.mocked(useAuth).mockReturnValue({
-    isAuthenticated: true, isLoading: false, user: { ...BASE_USER, ...user }, refreshUserData, logout, loginWithGoogle, ...auth,
+    isAuthenticated: true, isLoading: false, user: { ...BASE_USER, ...user }, refreshUserData, login, logout, loginWithGoogle, ...auth,
   } as never)
   render(
     <MemoryRouter initialEntries={[path]}>
@@ -75,6 +76,7 @@ const deleteButton = () => screen.getByRole('button', { name: '탈퇴하기' })
 beforeEach(() => {
   vi.clearAllMocks()
   localStorage.clear()
+  login = vi.fn().mockResolvedValue(undefined)
   logout = vi.fn()
   loginWithGoogle = vi.fn()
   refreshUserData = vi.fn().mockResolvedValue(undefined)
@@ -151,14 +153,19 @@ describe('MyPage 회원 탈퇴', () => {
 })
 
 describe('MyPage 비밀번호 변경', () => {
-  it('비밀번호를 바꾸면 현재 · 새 비밀번호를 보낸다', async () => {
+  it.each([
+    ['다시 로그인되면 그대로 쓴다', () => {}, '비밀번호가 변경되었습니다. 다른 기기에서는 다시 로그인해야 합니다.'],
+    ['다시 로그인이 안 되면 로그인하라고 알린다', () => login.mockRejectedValue(new Error('503')), '비밀번호가 변경되었습니다. 새 비밀번호로 다시 로그인해 주세요.'],
+  ])('비밀번호를 바꾸면 새 비밀번호로 다시 로그인한다: %s', async (_, arrange, message) => {
     const user = userEvent.setup()
+    arrange()
     vi.mocked(authApi.changePassword).mockResolvedValue({} as never)
     renderPage({ hasPassword: true })
 
     await changePassword(user, 'old-pass1', 'new-pass1')
 
-    await waitFor(() => expect(notify.success).toHaveBeenCalledWith('비밀번호가 변경되었습니다.'))
+    await waitFor(() => expect(notify.success).toHaveBeenCalledWith(message))
+    expect(login).toHaveBeenCalledWith(BASE_USER.email, 'new-pass1')
     expect(authApi.changePassword).toHaveBeenCalledWith({ currentPassword: 'old-pass1', newPassword: 'new-pass1' })
     expect(screen.queryByRole('button', { name: '변경하기' })).toBeNull()
   })

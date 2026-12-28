@@ -284,7 +284,6 @@ class KeycloakServiceImplTest {
     @ParameterizedTest(name = "{0}")
     @CsvSource({
       "만든 지 오래된 미인증 계정, false, 3600, [], true",
-      "방금 만든 계정, false, 60, [], false",
       "이메일 인증된 계정, true, 3600, [], false",
       "구글과 연결된 계정, false, 3600, '[{\"identityProvider\":\"google\"}]', false",
     })
@@ -294,7 +293,7 @@ class KeycloakServiceImplTest {
       keycloak.expect(once(), requestTo(USERS_URL + "?username=test%40example.com&exact=true"))
         .andRespond(withSuccess("[{\"id\":\"" + TEST_KEYCLOAK_ID + "\",\"emailVerified\":" + emailVerified
           + ",\"createdTimestamp\":" + NOW.minusSeconds(ageSeconds).toEpochMilli() + "}]", MediaType.APPLICATION_JSON));
-      if (!emailVerified && ageSeconds > 600) {
+      if (!emailVerified) {
         expectAdminToken();
         keycloak.expect(once(), requestTo(USER_URL + "/federated-identity"))
           .andRespond(withSuccess(socialLogins, MediaType.APPLICATION_JSON));
@@ -302,6 +301,22 @@ class KeycloakServiceImplTest {
 
       assertThat(keycloakService.findAbandonedUserId(TEST_EMAIL)).isEqualTo(found ? TEST_KEYCLOAK_ID : null);
       keycloak.verify();
+    }
+
+    @Test
+    @DisplayName("만든 지 10분이 안 된 미인증 계정이면 앞선 가입이 끝나지 않았다고 막는다")
+    void findAbandonedUserId_JustCreated_SignupUnfinished() {
+      expectAdminToken();
+      keycloak.expect(once(), requestTo(USERS_URL + "?username=test%40example.com&exact=true"))
+        .andRespond(withSuccess("[{\"id\":\"" + TEST_KEYCLOAK_ID + "\",\"emailVerified\":false,\"createdTimestamp\":"
+          + NOW.minusSeconds(60).toEpochMilli() + "}]", MediaType.APPLICATION_JSON));
+      expectAdminToken();
+      keycloak.expect(once(), requestTo(USER_URL + "/federated-identity"))
+        .andRespond(withSuccess("[]", MediaType.APPLICATION_JSON));
+
+      assertThatThrownBy(() -> keycloakService.findAbandonedUserId(TEST_EMAIL))
+        .isInstanceOf(KeycloakException.class)
+        .hasMessage(KeycloakResponse.SIGNUP_UNFINISHED.getMessage());
     }
 
     @Test
