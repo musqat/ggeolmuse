@@ -203,10 +203,12 @@ describe('SymbolComparisonResult', () => {
     expect(screen.queryByText(/휴장일이라/)).toBeNull()
   })
 
-  it('계산하지 못해 빠진 종목을 알린다', () => {
-    renderResult({ ...result, skipped: ['NEWCO', 'GONE'] })
+  it('계산하지 못해 빠진 종목을 이유와 함께 알린다', () => {
+    renderResult({ ...result, skipped: [{ name: 'NEWCO', code: 'STOCK_DATA_NOT_FOUND' }, { name: 'GONE', code: 'DATA_NOT_FOUND', message: '데이터를 찾을 수 없습니다.' }] })
 
-    expect(screen.getByText('계산하지 못해 비교에서 뺀 종목: NEWCO · GONE')).toBeInTheDocument()
+    expect(screen.getByRole('note')).toHaveTextContent('계산하지 못해 비교에서 뺀 종목')
+    expect(screen.getByText('NEWCO: 고른 기간에 시세가 없음(시작일 뒤에 상장했거나 거래가 멈춤)')).toBeInTheDocument()
+    expect(screen.getByText('GONE: 데이터를 찾을 수 없습니다.')).toBeInTheDocument()
   })
 
   it('고른 시작일이 휴장일이라 다른 날 샀으면 한 번 알린다', () => {

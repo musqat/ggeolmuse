@@ -76,7 +76,7 @@ export const BacktestHistoryPanel: React.FC<BacktestHistoryPanelProps> = ({
           <p className="text-sm mt-1">
             {isAuthenticated
               ? '백테스트를 실행하면 여기에 기록됩니다.'
-              : '백테스트를 실행하면 이 기기에 저장됩니다. 로그인하면 서버에 영구 저장됩니다.'}
+              : '백테스트를 실행하면 이 기기에 저장됩니다. 로그인한 뒤 실행한 것은 계정에 저장됩니다.'}
           </p>
         </div>
       ) : (
@@ -93,6 +93,7 @@ export const BacktestHistoryPanel: React.FC<BacktestHistoryPanelProps> = ({
                 <option value="return">수익률 높은 순</option>
                 <option value="mdd">낙폭 얕은 순</option>
               </select>
+              {historyTotalPages > 1 && sort !== 'recent' && <span className="text-xs">이 쪽 안에서만 정렬</span>}
             </label>
             <span className="text-xs text-tx-2">두 기록을 고르면 나란히 비교</span>
           </div>
@@ -119,7 +120,7 @@ export const BacktestHistoryPanel: React.FC<BacktestHistoryPanelProps> = ({
                     종목 및 기간
                   </th>
                   <th className="px-4 py-3 text-right text-xs font-medium text-tx-2 uppercase tracking-wider">
-                    수익률
+                    수익률(세금 떼기 전)
                   </th>
                   <th className="px-4 py-3 text-right text-xs font-medium text-tx-2 uppercase tracking-wider">
                     MDD

@@ -20,14 +20,16 @@ import com.muscat.backtest.domain.dto.request.StrategyRequest;
 import com.muscat.backtest.domain.dto.request.SymbolComparisonRequest;
 import com.muscat.backtest.domain.dto.response.ComparisonResponse;
 import com.muscat.backtest.domain.dto.response.PortfolioResponse;
+import com.muscat.backtest.domain.dto.response.SellToday;
 import com.muscat.backtest.domain.dto.response.SimulationResponse;
 import com.muscat.backtest.domain.dto.response.StrategyResponse;
 import com.muscat.backtest.domain.engine.PortfolioEngine;
-import com.muscat.backtest.domain.engine.YearEndHarvest;
+import com.muscat.backtest.domain.engine.SoldRun;
 import com.muscat.backtest.domain.mapper.ComparisonRequestMapper;
 import com.muscat.backtest.domain.mapper.ResponseMapper;
 import com.muscat.backtest.domain.model.ComparisonItem;
 import com.muscat.backtest.domain.model.RunOptions;
+import com.muscat.backtest.domain.model.SkippedItem;
 import com.muscat.backtest.domain.model.StrategyParameter;
 import com.muscat.backtest.domain.port.MarketDataPort;
 import com.muscat.backtest.domain.service.BacktestAnalysisService;
@@ -35,11 +37,11 @@ import com.muscat.backtest.domain.service.TradingSimulationService;
 import com.muscat.backtest.domain.service.support.BacktestHistoryRecorder;
 import com.muscat.backtest.domain.service.support.HistoryResult;
 import com.muscat.backtest.domain.service.support.RunMarketData;
+import com.muscat.backtest.domain.service.support.SellTodayReporter;
 import com.muscat.backtest.domain.strategy.InvestmentStrategy;
 import com.muscat.backtest.domain.validation.BacktestRequestValidator;
 import com.muscat.backtest.domain.validation.PortfolioRequestValidator;
 import com.muscat.backtest.domain.validation.RoundLimit;
-import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -100,7 +102,7 @@ public class BacktestAnalysisServiceImpl implements BacktestAnalysisService {
     return runStrategy("이동평균 밴드", request);
   }
 
-  // 요청 검사 → 엔진 → 결과 계산 · 연말 정리 비교, 이력은 투자 전략 시뮬레이션으로 요청 JSON 저장
+  // 요청 검사 → 엔진 → 결과 계산 · 손에 쥐는 돈, 이력은 투자 전략 시뮬레이션으로 요청 JSON 저장
   @Override
   public PortfolioResponse runPortfolio(PortfolioRequest request) {
     long startTime = System.currentTimeMillis();
@@ -109,8 +111,12 @@ public class BacktestAnalysisServiceImpl implements BacktestAnalysisService {
       request.getEndDate());
     // 이동평균 · 밴드 줄의 빈 체결 시점을 정한 값으로(실행 뒤 저장하는 이력에도 그 값)
     request.setAssets(request.getAssets().stream().map(PortfolioAsset::withResolvedTiming).toList());
-    PortfolioEngine engine = portfolioEngine.withMarket(new RunMarketData(marketDataPort));
-    PortfolioResponse response = compareYearEnd(engine, request, PortfolioCalculator.of(request, engine.run(request)));
+    RunMarketData market = new RunMarketData(marketDataPort);
+    PortfolioEngine engine = portfolioEngine.withMarket(market);
+    PortfolioEngine.Result result = engine.run(request);
+    PortfolioResponse response = PortfolioCalculator.of(request, result).toBuilder()
+      .sellToday(sellToday(market, engine, request, result))
+      .build();
     backtestHistoryRecorder.saveBacktestHistory(request.getUserId(), BacktestType.STRATEGY_SIMULATION, request,
       HistoryResult.of(response));
     log.info("포트폴리오 백테스팅 완료: {}개 종목, 수익률={}%, 실행시간={}ms", request.getAssets().size(),
@@ -118,32 +124,28 @@ public class BacktestAnalysisServiceImpl implements BacktestAnalysisService {
     return response;
   }
 
-  // 포트폴리오 사본 요청으로 연말 정리 비교를 더한 결과
-  private PortfolioResponse compareYearEnd(PortfolioEngine engine, PortfolioRequest request, PortfolioResponse response) {
+  // 기간 끝에 모두 파는 사본(요청이 이미 그러면 그 결과)으로 낸 손에 쥐는 돈
+  private @Nullable SellToday sellToday(RunMarketData market, PortfolioEngine engine, PortfolioRequest request,
+                                        PortfolioEngine.Result result) {
     RunOptions options = RunOptions.of(request, LocalDate.now(clock));
-    if (!options.comparesHarvest()) {
-      return response;
-    }
-    return response.toBuilder()
-      .capitalGainsTax(response.capitalGainsTax().withHarvestComparison(YearEndHarvest.comparison(
-        options.sellAtEnd(), response.capitalGainsTax().totalTaxKrw(),
-        harvest -> portfolioTax(engine, request.yearEndVariant(harvest)))))
-      .build();
+    return SellTodayReporter.of(market, options, harvest -> {
+      PortfolioRequest variant = request.yearEndVariant(harvest);
+      PortfolioEngine.Result sold = options.sellAtEnd() && harvest == options.yearEndHarvest()
+        ? result
+        : engine.run(variant);
+      return SoldRun.of(PortfolioCalculator.of(variant, sold), sold.dividends());
+    });
   }
 
-  // 사본 요청을 엔진에 다시 돌린 양도세 합
-  private static BigDecimal portfolioTax(PortfolioEngine engine, PortfolioRequest variant) {
-    return PortfolioCalculator.of(variant, engine.run(variant)).capitalGainsTax().totalTaxKrw();
-  }
-
-  // 전략 실행 · 연말 정리 비교 · 이력 저장과 걸린 시간 로그
+  // 전략 실행 · 손에 쥐는 돈 · 이력 저장과 걸린 시간 로그
   private StrategyResponse runStrategy(String label, StrategyRequest request) {
     long startTime = System.currentTimeMillis();
     log.info("{} 전략 백테스팅 시작: symbol={}", label, request.getSymbol());
     try {
-      Map<StrategyType, InvestmentStrategy> strategies = runStrategies(new RunMarketData(marketDataPort));
+      RunMarketData market = new RunMarketData(marketDataPort);
+      Map<StrategyType, InvestmentStrategy> strategies = runStrategies(market);
       StrategyResponse result = execute(strategies, request);
-      compareYearEnd(strategies, request, result);
+      result.setSellToday(sellToday(market, strategies, request, result));
       backtestHistoryRecorder.saveBacktestHistory(request.getUserId(), BacktestType.STRATEGY_SIMULATION, request,
         HistoryResult.of(result));
       log.info("{} 전략 백테스팅 완료: 수익률={}%, 실행시간={}ms",
@@ -156,16 +158,14 @@ public class BacktestAnalysisServiceImpl implements BacktestAnalysisService {
     }
   }
 
-  // 연말 정리를 켠 2년 이상 결과에 기간 끝에 한 번에 판 양도세와 연말 정리하고 기간 끝에 판 양도세 비교를 더함
-  private void compareYearEnd(Map<StrategyType, InvestmentStrategy> strategies, StrategyRequest request,
-                              StrategyResponse result) {
+  // 기간 끝에 모두 파는 사본(요청이 이미 그러면 그 결과)으로 낸 손에 쥐는 돈
+  private @Nullable SellToday sellToday(RunMarketData market, Map<StrategyType, InvestmentStrategy> strategies,
+                                        StrategyRequest request, StrategyResponse result) {
     RunOptions options = RunOptions.of(request, LocalDate.now(clock));
-    if (!options.comparesHarvest()) {
-      return;
-    }
-    result.setCapitalGainsTax(result.getCapitalGainsTax().withHarvestComparison(YearEndHarvest.comparison(
-      options.sellAtEnd(), result.getCapitalGainsTax().totalTaxKrw(),
-      harvest -> execute(strategies, request.yearEndVariant(harvest)).getCapitalGainsTax().totalTaxKrw())));
+    return SellTodayReporter.of(market, options, harvest -> SoldRun.of(
+      options.sellAtEnd() && harvest == options.yearEndHarvest()
+        ? result
+        : execute(strategies, request.yearEndVariant(harvest)), options));
   }
 
   // 여러 종목의 동일 기간 투자 성과를 비교 분석(같은 종목은 한 번만)
@@ -177,7 +177,7 @@ public class BacktestAnalysisServiceImpl implements BacktestAnalysisService {
     BacktestRequestValidator.requirePurchased(request.getStartDate(), LocalDate.now(clock));
     TradingSimulationService simulations = tradingSimulationService.withMarket(new RunMarketData(marketDataPort));
 
-    List<String> skipped = new ArrayList<>();
+    List<SkippedItem> skipped = new ArrayList<>();
     List<ComparisonItem> items = collectComparisonItems(
       request.getSymbols().stream().distinct().toList(),
       symbol -> {
@@ -187,7 +187,7 @@ public class BacktestAnalysisServiceImpl implements BacktestAnalysisService {
       },
       (symbol, e) -> {
         log.warn("종목 {} 시뮬레이션 실패: {}", symbol, e.getMessage());
-        skipped.add(symbol);
+        skipped.add(SkippedItem.of(symbol, e));
       }
     );
 
@@ -207,13 +207,13 @@ public class BacktestAnalysisServiceImpl implements BacktestAnalysisService {
     RunMarketData run = new RunMarketData(marketDataPort);
     TradingSimulationService simulations = tradingSimulationService.withMarket(run);
     Map<StrategyType, InvestmentStrategy> strategies = runStrategies(run);
-    List<String> skipped = new ArrayList<>();
+    List<SkippedItem> skipped = new ArrayList<>();
     List<ComparisonItem> items = collectComparisonItems(
       request.getStrategies(),
       strategyConfig -> buildStrategyComparisonItem(simulations, strategies, request, strategyConfig),
       (strategyConfig, e) -> {
         log.warn("전략 {} 실행 실패: {}", nameOf(strategyConfig), e.getMessage());
-        skipped.add(nameOf(strategyConfig));
+        skipped.add(SkippedItem.of(nameOf(strategyConfig), e));
       }
     );
 
@@ -259,7 +259,7 @@ public class BacktestAnalysisServiceImpl implements BacktestAnalysisService {
   }
 
   private ComparisonResponse buildComparisonResponse(BaseComparisonRequest request,
-                                                     List<ComparisonItem> items, List<String> skipped,
+                                                     List<ComparisonItem> items, List<SkippedItem> skipped,
                                                      BacktestResponse emptyCode) {
     if (items.isEmpty()) {
       throw new BacktestException(emptyCode);

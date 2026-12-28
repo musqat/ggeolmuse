@@ -50,9 +50,9 @@ export const emptyCagrReason = (metrics: PerformanceMetrics | null | undefined, 
 export const percentOrDash = (value: number | null | undefined) => (hasValue(value) ? formatPercent(value) : NO_VALUE);
 export const ratioOrDash = (value: number | null | undefined) => (hasValue(value) ? value.toFixed(2) : NO_VALUE);
 
-// 상세 칸 제목 옆 요약(변동성 · 샤프 · 환차익)
-export const detailMeta = (metrics: PerformanceMetrics | null | undefined, fxReturnText: string) =>
-  `변동성 ${percentOrDash(metrics?.volatility)} · 샤프 ${ratioOrDash(metrics?.sharpe)} · 환차익 ${fxReturnText}`;
+// 자세히 칸 제목 옆 요약(변동성 · 샤프)
+export const detailMeta = (metrics: PerformanceMetrics | null | undefined) =>
+  `변동성 ${percentOrDash(metrics?.volatility)} · 샤프 ${ratioOrDash(metrics?.sharpe)}`;
 
 // 0 위 · 아래로 색이 갈리는 지점(위쪽 비율)
 export const zeroOffset = (min: number, max: number) => {

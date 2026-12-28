@@ -112,6 +112,7 @@ export const useMaBandMode = (shared: SharedModeProps): ModeController => {
           result={result}
           symbol={inputs.symbol}
           startDate={inputs.start}
+          endDate={inputs.end}
           band={result.band}
           sellRules={result.sellRules}
         />

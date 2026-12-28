@@ -16,14 +16,19 @@ export const DetailSection: React.FC<DetailSectionProps> = ({ title, children, c
 
 interface DetailRowProps {
   label: string;
+  // 이름 옆 설명 단추
+  tip?: React.ReactNode;
   value: React.ReactNode;
   valueClassName?: string;
   last?: boolean;
 }
 
-export const DetailRow: React.FC<DetailRowProps> = ({ label, value, valueClassName = 'font-medium text-tx-1', last = false }) => (
+export const DetailRow: React.FC<DetailRowProps> = ({ label, tip, value, valueClassName = 'font-medium text-tx-1', last = false }) => (
   <div className={`flex justify-between gap-3 py-2${last ? '' : ' border-b border-line/50'}`}>
-    <span className="text-tx-2">{label}</span>
+    <span className="text-tx-2">
+      {label}
+      {tip}
+    </span>
     <span className={`text-right ${valueClassName}`}>{value}</span>
   </div>
 );

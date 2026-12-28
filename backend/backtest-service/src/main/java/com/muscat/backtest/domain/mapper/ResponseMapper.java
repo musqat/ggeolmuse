@@ -119,7 +119,7 @@ public class ResponseMapper {
       .totalTransactions((int) transactions.stream().filter(tx -> !tx.isTaxPayment() && !tx.isYearEndHarvest()).count())
       .totalInvested(Amounts.roundKrw(calculation.getTotalInvested()))
       .totalShares(calculation.getTotalShares().setScale(6, Amounts.ROUND_MODE))
-      .averagePrice(calculation.getAveragePrice() != null ? Amounts.roundUsd(calculation.getAveragePrice()) : null)
+      .averagePrice(calculation.getAveragePrice() != null ? calculation.getAveragePrice().setScale(6, Amounts.ROUND_MODE) : null)
       .currentPrice(currentPrice.currentPrice())
       .currentValue(Amounts.roundUsd(calculation.getCurrentValue()))
       .currentValueKrw(Amounts.roundKrw(calculation.getCurrentValueKrw()))

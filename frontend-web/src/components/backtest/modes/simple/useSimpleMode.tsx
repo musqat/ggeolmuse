@@ -86,7 +86,7 @@ export const useSimpleMode = (shared: SharedModeProps): ModeController => {
     },
     renderResult: (result, inputs) =>
       result.mode === 'simple' ? (
-        <SimpleResult result={result} symbol={inputs.symbol} purchaseDate={inputs.start} />
+        <SimpleResult result={result} symbol={inputs.symbol} purchaseDate={inputs.start} endDate={inputs.end} />
       ) : null,
   };
 };

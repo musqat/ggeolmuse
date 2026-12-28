@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event'
 import { BacktestHistoryPanel } from './BacktestHistoryPanel'
 
 function renderPanel(overrides = {}) {
-  render(
+  return render(
     <BacktestHistoryPanel
       historyData={[]}
       historyLoading={false}
@@ -264,6 +264,18 @@ describe('BacktestHistoryPanel', () => {
       expect(rows[1]).toHaveTextContent('+12.50%')
     })
 
+    it('여러 쪽이면 정렬이 이 쪽 안에서만 된다고 적고, 최근 순이거나 한 쪽뿐이면 적지 않는다', async () => {
+      const { unmount } = renderPanel({ historyData: data, historyTotalPages: 2 })
+      expect(screen.queryByText('이 쪽 안에서만 정렬')).toBeNull()
+      await userEvent.selectOptions(screen.getByLabelText(/정렬/), 'mdd')
+      expect(screen.getByText('이 쪽 안에서만 정렬')).toBeInTheDocument()
+      unmount()
+
+      renderPanel({ historyData: data, historyTotalPages: 1 })
+      await userEvent.selectOptions(screen.getByLabelText(/정렬/), 'mdd')
+      expect(screen.queryByText('이 쪽 안에서만 정렬')).toBeNull()
+    })
+
     it('다른 쪽으로 넘겨도 앞쪽에서 고른 기록과 비교하고, 닫으면 다시 고를 수 있다', async () => {
       const panel = (historyData: typeof data, historyPage: number) => (
         <BacktestHistoryPanel historyData={historyData} historyLoading={false} isAuthenticated historyPage={historyPage}
@@ -276,7 +288,7 @@ describe('BacktestHistoryPanel', () => {
 
       rerender(panel(data.slice(2), 1))
 
-      expect(screen.getByRole('region', { name: '두 기록 비교' })).toHaveTextContent('총 수익률+40.00%+12.50%')
+      expect(screen.getByRole('region', { name: '두 기록 비교' })).toHaveTextContent('수익률(세금 떼기 전)+40.00%+12.50%')
       expect(screen.getByRole('checkbox')).toBeDisabled()
       await userEvent.click(screen.getByRole('button', { name: /닫기/ }))
       expect(screen.getByRole('checkbox')).toBeEnabled()
@@ -291,7 +303,7 @@ describe('BacktestHistoryPanel', () => {
 
       const compare = screen.getByRole('region', { name: '두 기록 비교' })
       expect(compare).toHaveTextContent('짧은 기간1020')
-      expect(compare).toHaveTextContent('총 수익률+12.50%+40.00%')
+      expect(compare).toHaveTextContent('수익률(세금 떼기 전)+12.50%+40.00%')
       expect(boxes[0]).toBeDisabled()
     })
   })

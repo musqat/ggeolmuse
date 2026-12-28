@@ -6,9 +6,10 @@ import { backtestApi } from "../services/api";
 import type { BacktestHistoryDto } from "../services/api";
 import { getLocalBacktestHistory } from "../utils/localBacktestHistory";
 import { LoadError } from "@components/common/LoadError";
+import type { SettingsSnapshot } from "@components/backtest/settings/snapshot";
 import { BacktestHistoryPanel } from "@components/backtest/history/BacktestHistoryPanel";
 
-// 지난 백테스트 기록(로그인하면 서버 이력, 아니면 이 기기의 기록)
+// 지난 백테스트 기록(로그인하면 계정 기록과 그 아래 이 기기 기록, 아니면 이 기기 기록만)
 const BacktestHistory: React.FC = () => {
   const { isAuthenticated, user } = useAuth();
   const [historyPage, setHistoryPage] = useState(0);
@@ -24,8 +25,11 @@ const BacktestHistory: React.FC = () => {
     staleTime: 1 * 60 * 1000,
   });
 
-  const historyData: BacktestHistoryDto[] = isAuthenticated ? historyResponse?.content || [] : getLocalBacktestHistory();
+  const localHistory = getLocalBacktestHistory();
+  const historyData: BacktestHistoryDto[] = isAuthenticated ? historyResponse?.content || [] : localHistory;
   const historyTotalPages = isAuthenticated ? historyResponse?.totalPages || 0 : 0;
+
+  const loadSettings = (settings: SettingsSnapshot) => navigate("/backtest", { state: { settings } });
 
   return (
     <div className="max-w-7xl mx-auto px-4 py-6">
@@ -46,8 +50,23 @@ const BacktestHistory: React.FC = () => {
           historyPage={historyPage}
           setHistoryPage={setHistoryPage}
           historyTotalPages={historyTotalPages}
-          onLoadSettings={(settings) => navigate("/backtest", { state: { settings } })}
+          onLoadSettings={loadSettings}
         />
+      )}
+      {isAuthenticated && localHistory.length > 0 && (
+        <section aria-labelledby="local-history">
+          <h2 id="local-history" className="text-xl font-semibold text-tx-1">이 기기 기록</h2>
+          <p className="mb-3 mt-1 text-sm text-tx-2">로그인하지 않고 돌린 백테스트. 계정에는 없고 이 브라우저에만 남음</p>
+          <BacktestHistoryPanel
+            historyData={localHistory}
+            historyLoading={false}
+            isAuthenticated={false}
+            historyPage={0}
+            setHistoryPage={() => {}}
+            historyTotalPages={0}
+            onLoadSettings={loadSettings}
+          />
+        </section>
       )}
     </div>
   );

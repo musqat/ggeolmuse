@@ -170,6 +170,7 @@ export const usePortfolioMode = (shared: SharedModeProps): ModeController => {
         failureMessage: '포트폴리오 실행에 실패했습니다.',
       };
     },
-    renderResult: (result) => (result.mode === 'portfolio' ? <PortfolioResult result={result} /> : null),
+    renderResult: (result, inputs) =>
+      result.mode === 'portfolio' ? <PortfolioResult result={result} endDate={inputs.end} /> : null,
   };
 };

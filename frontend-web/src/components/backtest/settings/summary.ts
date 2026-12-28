@@ -238,7 +238,7 @@ type DetailInput = Pick<
 // 퍼센트 칸 값(비면 0)
 const percentOf = (text: string) => parseFloat(text) || 0;
 
-// 세부 설정 값 글(기본값도 값으로, changed 는 기본값과 다른지, 재투자가 막혔으면 현금, 양도세를 켜면 양도세 낼 현금이 모자랄 때 글 · 연말 정리를 고를 수 있는 모드면 연말 정리)
+// 세부 설정 값 글(기본값도 값으로, changed 는 기본값과 다른지, 재투자가 막혔으면 현금, 양도세를 켜면 양도세 낼 현금이 모자랄 때 글 · harvest 면 연말마다 공제 채우기)
 export const detailParts = (options: DetailInput, reinvestLocked: boolean, taxSale = '', harvest = false) => {
   const reinvest = options.reinvestDividends && !reinvestLocked;
   const manual = options.fxMode === 'manual';
@@ -249,7 +249,7 @@ export const detailParts = (options: DetailInput, reinvestLocked: boolean, taxSa
     { text: `배당세 ${options.dividendTax ? '15%' : '끔'}`, changed: !options.dividendTax },
     { text: `양도세 ${options.capitalGainsTax ? '22%' : '끔'}`, changed: !options.capitalGainsTax },
     ...(options.capitalGainsTax && taxSale ? [{ text: taxSale, changed: true }] : []),
-    ...(yearEnd ? [{ text: '연말 정리', changed: true }] : []),
+    ...(yearEnd ? [{ text: '연말마다 공제 채우기', changed: true }] : []),
     { text: `배당 ${reinvest ? '재투자' : '현금'}`, changed: reinvest },
     {
       text: `수수료 ${options.tradingFeeRate.trim() || 0}%`,

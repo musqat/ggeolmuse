@@ -26,6 +26,7 @@ import com.muscat.backtest.domain.dto.response.CapitalGainsTax;
 import com.muscat.backtest.domain.dto.response.DailyValue;
 import com.muscat.backtest.domain.dto.response.PurchaseDayReturn;
 import com.muscat.backtest.domain.dto.response.SimulationResponse;
+import com.muscat.backtest.domain.dto.response.YearEndComparison;
 import com.muscat.backtest.domain.mapper.ResponseMapper;
 import com.muscat.backtest.domain.model.OptimalTiming;
 import com.muscat.backtest.domain.model.SimulationCalculationResult;
@@ -329,6 +330,30 @@ class TradingSimulationServiceImplTest {
       verify(marketDataPort, never()).getOHLCPrice(any(), any());
       verify(marketDataPort, atLeastOnce())
         .getOHLCPriceRange(eq(TEST_SYMBOL), anyString(), anyString());
+    }
+
+    @ParameterizedTest(name = "일봉 실패 {0}")
+    @ValueSource(booleans = {true, false})
+    @DisplayName("시세 서비스 장애로 기간 일봉이나 기간 환율을 못 받으면 날짜별 조회 없이 바로 MARKET_DATA_UNAVAILABLE")
+    void marketDataDown(boolean candlesFail) {
+      LocalDate purchase = LocalDate.of(2024, 1, 15);
+      SimulationRequest request = SimulationRequest.builder()
+        .symbol(TEST_SYMBOL).purchaseDate(purchase).investmentAmount(new BigDecimal("1000000")).build();
+      BacktestException down = new BacktestException(BacktestResponse.MARKET_DATA_UNAVAILABLE);
+      OHLCPriceDto candle = createOHLCPrice(TEST_SYMBOL, purchase, new BigDecimal("180.00"), true);
+      lenient().when(marketDataPort.getFxRate(anyString())).thenReturn(new FxRateDto(purchase, new BigDecimal("1300.00")));
+      lenient().when(marketDataPort.getLatestFxRate()).thenReturn(new FxRateDto(LocalDate.now(), new BigDecimal("1320.00")));
+      lenient().when(marketDataPort.getCurrentPrice(TEST_SYMBOL)).thenReturn(createCurrentPrice(TEST_SYMBOL, new BigDecimal("230.00")));
+      if (candlesFail) {
+        given(marketDataPort.getOHLCPriceRange(eq(TEST_SYMBOL), anyString(), anyString())).willThrow(down);
+      } else {
+        given(marketDataPort.getOHLCPriceRange(eq(TEST_SYMBOL), anyString(), anyString())).willReturn(List.of(candle));
+        given(marketDataPort.getBulkFxRates(any())).willThrow(down);
+      }
+
+      assertThatThrownBy(() -> tradingSimulationService.runSimulation(request, false))
+        .isInstanceOf(BacktestException.class).extracting("code").isEqualTo(BacktestResponse.MARKET_DATA_UNAVAILABLE);
+      verify(marketDataPort, never()).getOHLCPrice(any(), any());
     }
 
     @ParameterizedTest(name = "재투자 {0} · 연말 정리 {1} · 일봉 실패 {2}")
@@ -1333,7 +1358,7 @@ class TradingSimulationServiceImplTest {
     }
 
     @Test
-    @DisplayName("끝까지 보유 요청에 연말 정리를 켜면 기간 끝에 한 번에 판 양도세 · 연말 정리하고 기간 끝에 판 양도세 · 차이를 싣고, 2년이 안 되면 싣지 않는다")
+    @DisplayName("2년 이상이면 연말마다 공제를 채울 때와 아닐 때의 세금 · 손에 쥐는 돈을 싣고, 2년이 안 되면 싣지 않는다")
     void yearEndHarvestComparison() {
       LocalDate bought = LocalDate.of(2021, 1, 15);
       LocalDate end = LocalDate.of(2024, 1, 31);
@@ -1351,16 +1376,20 @@ class TradingSimulationServiceImplTest {
       SimulationRequest.SimulationRequestBuilder<?, ?> request = SimulationRequest.builder().dividendTaxRate(BigDecimal.ZERO).symbol(TEST_SYMBOL)
         .purchaseDate(bought).investmentAmount(new BigDecimal("13000000")).capitalGainsTax(true).yearEndHarvest(true);
 
-      SimulationResponse held = service.runSimulation(request.saleDate(end).build(), false);
-      SimulationResponse shortPeriod = service.runSimulation(request.saleDate(LocalDate.of(2023, 1, 13)).build(), false);
+      SimulationResponse held = service.runSimulation(request.saleDate(end).build());
+      SimulationResponse shortPeriod = service.runSimulation(request.saleDate(LocalDate.of(2023, 1, 13)).build());
 
       // 끝까지 보유는 연말 정리만 팔아 세금 0, 기간 끝 매도 사본은 2080만원 이익을 한 번에 · 연말 정리 뒤 1330만원
       assertThat(held.getCapitalGainsTax().totalTaxKrw()).isEqualByComparingTo("0");
-      assertThat(held.getCapitalGainsTax().harvestComparison()).isEqualTo(new CapitalGainsTax.HarvestComparison(
-        new BigDecimal("4026000"), new BigDecimal("2376000"), new BigDecimal("1650000")));
+      YearEndComparison yearEnd = held.getSellToday().yearEnd();
+      assertThat(yearEnd.without().taxKrw()).isEqualByComparingTo("4026000");
+      assertThat(yearEnd.with().taxKrw()).isEqualByComparingTo("2376000");
+      // 수수료 · 슬리피지가 없어 덜 낸 세금만큼 더 남음
+      assertThat(yearEnd.with().amountKrw()).isEqualByComparingTo(held.getSellToday().amountKrw());
+      assertThat(yearEnd.gainKrw()).isEqualByComparingTo("1650000");
       assertThat(held.getTransactions()).extracting(com.muscat.backtest.domain.model.StrategyTransaction::getTrigger)
         .doesNotContain("기간 끝 매도");
-      assertThat(shortPeriod.getCapitalGainsTax().harvestComparison()).isNull();
+      assertThat(shortPeriod.getSellToday().yearEnd()).isNull();
       // 비교 실행 둘까지 일봉은 한 번만 받음
       verify(marketDataPort).getOHLCPriceRange(TEST_SYMBOL, "2021-01-10", "2024-01-31");
     }

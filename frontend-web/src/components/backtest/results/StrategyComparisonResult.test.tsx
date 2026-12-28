@@ -75,10 +75,12 @@ const dotColor = (name: string) => (row(name).querySelector('span[aria-hidden]')
 const noTax = { years: [], totalTaxKrw: 0, paidTaxKrw: 0, unpaidTaxKrw: 0, cashKrw: 0, stockKrw: 0 }
 
 describe('StrategyComparisonResult', () => {
-  it('계산하지 못해 빠진 전략을 화면 이름으로 알린다', () => {
-    renderResult({ ...result, skipped: ['MA_CROSS', '내 전략'] })
+  it('계산하지 못해 빠진 전략을 화면 이름과 이유로 알린다', () => {
+    renderResult({ ...result, skipped: [{ name: 'MA_CROSS', code: 'SIGNAL_DATA_NOT_FOUND', message: '신호 종목 시세가 없습니다' }, { name: '내 전략' }] })
 
-    expect(screen.getByText('계산하지 못해 비교에서 뺀 전략: 이동평균 교차 · 내 전략')).toBeInTheDocument()
+    expect(screen.getByRole('note')).toHaveTextContent('계산하지 못해 비교에서 뺀 전략')
+    expect(screen.getByText('이동평균 교차: 신호 종목의 시세가 없음')).toBeInTheDocument()
+    expect(screen.getByText('내 전략: 계산 중 오류가 남')).toBeInTheDocument()
   })
 
   it('배당 기록을 못 받은 종목을 전략마다 모아 결과 맨 위에 한 번 알림', () => {

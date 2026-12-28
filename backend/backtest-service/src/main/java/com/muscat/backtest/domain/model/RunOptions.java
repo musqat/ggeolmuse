@@ -51,13 +51,19 @@ public record RunOptions(
       dividendTaxRate, capitalGainsTax, false, sellAtEnd);
   }
 
+  // 기간 끝에 모두 파는 옵션
+  public RunOptions soldAtEnd() {
+    return new RunOptions(start, valuationDate, today, costs, purchaseFxRate, currentFxRate, reinvestDividends,
+      dividendTaxRate, capitalGainsTax, yearEndHarvest, true);
+  }
+
   // 오늘 평가하는지
   public boolean valuedToday() {
     return valuationDate.equals(today);
   }
 
-  // 연말 정리를 켜고 시작일 + 2년이 평가일 이하인지(기간 끝에 한 번에 판 양도세와 견주는지)
-  public boolean comparesHarvest() {
-    return yearEndHarvest && !start.plusYears(2).isAfter(valuationDate);
+  // 양도세를 켜고 시작일 + 2년이 평가일 이하인지(연말마다 공제를 채울 때와 아닐 때를 견주는지)
+  public boolean comparesYearEnd() {
+    return capitalGainsTax && !start.plusYears(2).isAfter(valuationDate);
   }
 }

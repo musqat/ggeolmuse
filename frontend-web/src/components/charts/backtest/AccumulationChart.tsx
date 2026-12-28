@@ -3,7 +3,7 @@ import { priceDomain } from './shared/priceDomain';
 import { useQuery } from "@tanstack/react-query";
 import { Line, YAxis, Tooltip } from "recharts";
 import { closeOf, fetchSymbolPrices } from './shared/prices';
-import { formatShares, formatUsd } from '../../../utils/format';
+import { formatShares, formatUsdPrice } from '../../../utils/format';
 import {
   AXIS_PROPS,
   dateAxis,
@@ -132,7 +132,7 @@ export const AccumulationChart: React.FC<StrategyBacktestChartProps> = ({
         <Tooltip
           {...TOOLTIP_PROPS}
           formatter={(value: number | string, name: string) =>
-            name === "주가" ? [formatUsd(Number(value)), name] : [value, name]
+            name === "주가" ? [formatUsdPrice(Number(value)), name] : [value, name]
           }
           labelFormatter={formatTooltipDate}
         />

@@ -67,7 +67,7 @@ const SETTING_LABELS: Record<string, string> = {
   partialTakeProfits: '부분 익절',
   rebalance: '리밸런싱',
   taxSale: '세금 낼 때 팔기',
-  yearEndHarvest: '연말 정리',
+  yearEndHarvest: '연말마다 공제 채우기',
   capitalGainsTax: '양도세',
   dividendTaxRate: '배당세율',
   reinvestDividends: '배당 재투자',

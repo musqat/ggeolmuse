@@ -64,6 +64,8 @@ public record PortfolioResponse(
   TradeStats tradeStats,
   @Schema(description = "포트폴리오 전체 양도소득세 · 기간 안 납부와 세후 평가 (요청에서 끄면 null)")
   CapitalGainsTax capitalGainsTax,
+  @Schema(description = "평가일에 모두 팔면 손에 쥐는 돈 · 수익 분해 · 지수 결과 (산 것이 없으면 null)")
+  SellToday sellToday,
   @Schema(description = "환율이 없어 기본 환율로 계산한 날 (산 날 · 배당 재투자일 · 평가일, 양도세를 켜면 판 날 · 낸 날)", example = "[]")
   List<LocalDate> defaultFxDates,
   @Schema(description = "배당 이력을 못 받아 배당 없이 계산한 종목 (요청 순서)", example = "[]")

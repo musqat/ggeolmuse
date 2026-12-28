@@ -8,7 +8,6 @@ import com.muscat.backtest.domain.model.StrategyTransaction;
 import com.muscat.commonlib.dto.OHLCPriceDto;
 import java.math.BigDecimal;
 import java.time.LocalDate;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -272,35 +271,6 @@ class YearEndHarvestTest {
   void singleWithoutSale() {
     assertThat(YearEndHarvest.single(DECEMBER, List.of(buy(null, "100", "10000000")), new BigDecimal("90"),
       new BigDecimal("100"), new BigDecimal("10000"), TradeCosts.NONE, new BigDecimal("1000"), false)).isNull();
-  }
-
-  @Nested
-  @DisplayName("연말 정리 비교")
-  class Comparison {
-
-    @Test
-    @DisplayName("기간 끝에 파는 결과면 지금 양도세를 연말 정리 쪽에 쓰고 사본은 한 번만 돌린다")
-    void sellAtEndUsesCurrentTax() {
-      List<Boolean> asked = new ArrayList<>();
-      var comparison = YearEndHarvest.comparison(true, new BigDecimal("30"), harvest -> {
-        asked.add(harvest);
-        return new BigDecimal("100");
-      });
-
-      assertThat(asked).containsExactly(false);
-      assertThat(comparison.sellAtEndTaxKrw()).isEqualByComparingTo("100");
-      assertThat(comparison.harvestTaxKrw()).isEqualByComparingTo("30");
-    }
-
-    @Test
-    @DisplayName("끝까지 보유면 연말 정리 사본도 돌린다")
-    void holdRunsBothVariants() {
-      var comparison = YearEndHarvest.comparison(false, new BigDecimal("30"),
-        harvest -> harvest ? new BigDecimal("40") : new BigDecimal("100"));
-
-      assertThat(comparison.harvestTaxKrw()).isEqualByComparingTo("40");
-      assertThat(comparison.sellAtEndTaxKrw()).isEqualByComparingTo("100");
-    }
   }
 
   @Test

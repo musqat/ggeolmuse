@@ -4,7 +4,7 @@ import { CHART_COLORS } from '@components/charts/common/constants';
 import type { ComparisonItem, ComparisonResponse } from '../../../services/api';
 import { STRATEGY_NAMES } from '../shared/backtestDisplay';
 import { gainLossClass, hasValue } from '../../../utils/gainLoss';
-import { formatFxRate, formatKrw, formatPercent, formatShares, formatSigned, formatUsd, NO_VALUE } from '../../../utils/format';
+import { formatFxRate, formatKrw, formatPercent, formatShares, formatSigned, NO_VALUE, formatUsdPrice } from '../../../utils/format';
 import { CurrencyToggle, type MetricCurrency } from './CurrencyToggle';
 import { DetailRow, DetailSection } from './DetailSection';
 import { ResultFold } from './ResultFold';
@@ -119,7 +119,7 @@ export const StrategyComparisonResult: React.FC<StrategyComparisonResultProps> =
           {sold > 0 && <DetailRow label="매도 횟수" value={`${sold}회`} />}
           {span && <DetailRow label="원금 부족 미매수" value={`${span.firstDate}부터 ${span.rounds}회`} />}
           {unused > 0 && <DetailRow label="쓰지 않은 원금" value={`${formatKrw(unused)}`} />}
-          <DetailRow label={data.transactions ? '평균 매수가' : '매수가'} value={formatUsd(price)} />
+          <DetailRow label={data.transactions ? '평균 매수가' : '매수가'} value={formatUsdPrice(price)} />
           <DetailRow label="보유 주식" value={formatShares(shares)} />
           <DetailRow
             label="총 수익"
@@ -165,7 +165,7 @@ export const StrategyComparisonResult: React.FC<StrategyComparisonResultProps> =
 
   return (
     <div className="space-y-6">
-      <SkippedNotice label="전략" names={result.skipped?.map((name) => STRATEGY_NAMES[name] || name)} />
+      <SkippedNotice label="전략" items={result.skipped} nameOf={(name) => STRATEGY_NAMES[name] || name} />
       <DividendUnavailableNotice symbols={dividendUnavailableOf(result.items)} />
       <EarlierPriceNotice prices={earlierPricesOf(result.items)} />
       <div className="flex flex-wrap items-center justify-between gap-3">

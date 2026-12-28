@@ -6,6 +6,7 @@ import com.muscat.backtest.common.exception.BacktestException;
 import com.muscat.commonlib.util.Amounts;
 import com.muscat.commonlib.util.Decimals;
 import java.math.BigDecimal;
+import java.math.MathContext;
 import java.math.RoundingMode;
 import org.jspecify.annotations.Nullable;
 
@@ -39,6 +40,16 @@ public record TradeCosts(BigDecimal feeRate, BigDecimal slippageRate) {
   // 시장가 × (1 - 슬리피지율), 슬리피지율이 0 이면 시장가 그대로
   public BigDecimal sellPrice(BigDecimal marketPrice) {
     return slipped(marketPrice, slippageRate.negate());
+  }
+
+  // 산 체결가 ÷ (1 + 슬리피지율), 슬리피지율이 0 이면 체결가 그대로
+  public BigDecimal boughtMarketPrice(BigDecimal price) {
+    return unslipped(price, slippageRate);
+  }
+
+  // 판 체결가 ÷ (1 - 슬리피지율), 슬리피지율이 0 이면 체결가 그대로
+  public BigDecimal soldMarketPrice(BigDecimal price) {
+    return unslipped(price, slippageRate.negate());
   }
 
   // 거래 달러 × 수수료율(USD 두 자리)
@@ -88,6 +99,10 @@ public record TradeCosts(BigDecimal feeRate, BigDecimal slippageRate) {
     return rate.signum() == 0
       ? marketPrice
       : marketPrice.multiply(BigDecimal.ONE.add(rate)).setScale(PRICE_SCALE, RoundingMode.HALF_UP);
+  }
+
+  private static BigDecimal unslipped(BigDecimal price, BigDecimal rate) {
+    return rate.signum() == 0 ? price : price.divide(BigDecimal.ONE.add(rate), MathContext.DECIMAL64);
   }
 
   private static BigDecimal orZero(@Nullable BigDecimal rate) {

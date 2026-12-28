@@ -349,9 +349,9 @@ describe('요약 둘째 줄', () => {
     expect(detailParts(base, false, '모자라면 팔아 냄', true).slice(2, 5)).toEqual([
       { text: '양도세 22%', changed: false },
       { text: '모자라면 팔아 냄', changed: true },
-      { text: '연말 정리', changed: true },
+      { text: '연말마다 공제 채우기', changed: true },
     ])
-    expect(changedOptions(base, false, '', true)).toEqual(['연말 정리'])
+    expect(changedOptions(base, false, '', true)).toEqual(['연말마다 공제 채우기'])
     expect(changedOptions(base, false, '', false)).toEqual([])
     expect(changedOptions({ ...base, capitalGainsTax: false }, false, '', true)).toEqual(['양도세 끔'])
     expect(changedOptions({ ...base, yearEndHarvest: false }, false, '', true)).toEqual([])

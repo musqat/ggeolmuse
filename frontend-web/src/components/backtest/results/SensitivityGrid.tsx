@@ -82,7 +82,7 @@ export const SensitivityGrid: React.FC<{ request: MaCrossStrategyRequest }> = ({
           </tbody>
         </table>
       </div>
-      <p className="text-xs text-tx-2">칸: 총 수익률 · 최대 낙폭 · 순위, 굵은 테두리는 고른 기간</p>
+      <p className="text-xs text-tx-2">칸: 수익률 · 최대 낙폭 · 순위(원화 기준, 세금 떼기 전), 굵은 테두리는 고른 기간</p>
     </div>
   );
 };

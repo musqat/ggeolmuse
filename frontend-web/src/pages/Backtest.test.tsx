@@ -675,7 +675,8 @@ describe('Backtest 페이지 실행', () => {
       'STRATEGY_SIMULATION',
       expect.objectContaining({ symbol: 'AAPL' }),
       'auto',
-      'SIMPLE'
+      'SIMPLE',
+      expect.any(Object)
     )
   })
 

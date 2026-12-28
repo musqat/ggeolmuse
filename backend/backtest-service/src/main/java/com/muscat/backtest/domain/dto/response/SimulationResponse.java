@@ -81,6 +81,8 @@ public class SimulationResponse {
   private BigDecimal totalReturnKrw;
   @Schema(description = "예상 양도소득세 · 세후 평가 (요청에서 끄면 null)")
   private CapitalGainsTax capitalGainsTax;
+  @Schema(description = "평가일에 모두 팔면 손에 쥐는 돈 · 수익 분해 · 지수 결과 (비교 항목이면 null)")
+  private SellToday sellToday;
   @Schema(description = "연말 정리 매도 · 재매수와 기간 끝 매도 (양도세와 연말 정리를 켰을 때만, 아니면 null)")
   private List<StrategyTransaction> transactions;
 

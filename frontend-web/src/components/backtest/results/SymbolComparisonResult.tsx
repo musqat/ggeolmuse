@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { gainLossClass, hasValue } from '../../../utils/gainLoss';
-import { formatFxRate, formatKrw, formatPercent, formatShares, formatSigned, formatNumber, formatUsd, NO_VALUE } from '../../../utils/format';
+import { formatFxRate, formatKrw, formatPercent, formatShares, formatSigned, formatNumber, NO_VALUE, formatUsdPrice } from '../../../utils/format';
 import type { ComparisonItem, ComparisonResponse } from '../../../services/api';
 import { CompareSymbolsChartMemoized } from './CompareSymbolsChartMemoized';
 import { daysBetween, getTodayString } from '../../../utils/dateUtils';
@@ -117,7 +117,7 @@ export const SymbolComparisonResult: React.FC<SymbolComparisonResultProps> = ({
         <DetailSection title="투자 정보">
           <DetailRow label="매수일" value={purchaseDate ?? '-'} />
           <DetailRow label="보유일" value={daysHeld != null ? `${formatNumber(daysHeld)}일` : '-'} />
-          <DetailRow label="매수가 → 평가일 가격" value={`${formatUsd(data.purchasePrice)} → ${formatUsd(data.currentPrice)}`} />
+          <DetailRow label="매수가 → 평가일 가격" value={`${formatUsdPrice(data.purchasePrice)} → ${formatUsdPrice(data.currentPrice)}`} />
           <DetailRow label="보유 주식" value={formatShares(data.shares)} />
           <DetailRow
             label="주식 · 현금"
@@ -142,8 +142,8 @@ export const SymbolComparisonResult: React.FC<SymbolComparisonResultProps> = ({
           />
         </DetailSection>
         <DetailSection title="최적 타이밍">
-          <DetailRow label="최적 매수" value={item.optimalBuyDate ? `${item.optimalBuyDate} · ${formatUsd(item.optimalBuyPrice)}` : '-'} />
-          <DetailRow label="최적 매도" value={item.optimalSellDate ? `${item.optimalSellDate} · ${formatUsd(item.optimalSellPrice)}` : '-'} />
+          <DetailRow label="최적 매수" value={item.optimalBuyDate ? `${item.optimalBuyDate} · ${formatUsdPrice(item.optimalBuyPrice)}` : '-'} />
+          <DetailRow label="최적 매도" value={item.optimalSellDate ? `${item.optimalSellDate} · ${formatUsdPrice(item.optimalSellPrice)}` : '-'} />
           <DetailRow
             label="최적 수익률"
             value={hasValue(data.optimalReturnPercent) ? formatSigned(data.optimalReturnPercent, formatPercent) : '-'}
@@ -161,7 +161,7 @@ export const SymbolComparisonResult: React.FC<SymbolComparisonResultProps> = ({
     <div className="space-y-6">
       <DividendUnavailableNotice symbols={dividendUnavailableOf(result.items)} />
       <EarlierPriceNotice prices={earlierPricesOf(result.items)} />
-      <SkippedNotice label="종목" names={result.skipped} />
+      <SkippedNotice label="종목" items={result.skipped} />
       {tradedDays.map(([traded, symbols]) => (
         <HolidayNotice
           key={traded}

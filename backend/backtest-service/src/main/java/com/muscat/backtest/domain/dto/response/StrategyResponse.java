@@ -106,6 +106,9 @@ public class StrategyResponse {
   @Builder.Default
   private List<EarlierPrice> earlierPrices = List.of();
 
+  @Schema(description = "평가일에 모두 팔면 손에 쥐는 돈 · 수익 분해 · 지수 결과 (산 것이 없거나 전략 비교 항목이면 null)")
+  private SellToday sellToday;
+
   // ===== 수익 · 위험 지표 =====
   @Schema(description = "원화 기준 수익 · 위험 지표(입금을 뺀 시간가중 수익률)")
   private PerformanceMetrics metricsKrw;

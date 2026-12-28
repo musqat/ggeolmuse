@@ -1,7 +1,7 @@
 import React, { useMemo } from 'react';
 import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import type { SignalChartData, SignalCross, SignalPoint } from '../../../services/api';
-import { formatUsd } from '../../../utils/format';
+import { formatUsdPrice } from '../../../utils/format';
 import {
   AXIS_PROPS,
   CHART_HEIGHT,
@@ -41,9 +41,9 @@ const SignalTooltip: React.FC<SignalTooltipProps> = ({ active, payload, label, n
   return (
     <div className="bg-surface p-3 border border-line-strong rounded shadow-lg">
       <p className="font-semibold text-tx-1">{label}</p>
-      <p className="text-sm text-tx-1">{`${names.close}: ${formatUsd(point.close)}`}</p>
-      {point.shortAverage != null && <p className="text-sm text-tx-1">{`${names.short}: ${formatUsd(point.shortAverage)}`}</p>}
-      {point.longAverage != null && <p className="text-sm text-tx-1">{`${names.long}: ${formatUsd(point.longAverage)}`}</p>}
+      <p className="text-sm text-tx-1">{`${names.close}: ${formatUsdPrice(point.close)}`}</p>
+      {point.shortAverage != null && <p className="text-sm text-tx-1">{`${names.short}: ${formatUsdPrice(point.shortAverage)}`}</p>}
+      {point.longAverage != null && <p className="text-sm text-tx-1">{`${names.long}: ${formatUsdPrice(point.longAverage)}`}</p>}
     </div>
   );
 };

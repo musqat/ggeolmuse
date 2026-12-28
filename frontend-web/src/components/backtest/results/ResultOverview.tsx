@@ -1,113 +1,89 @@
 import React from 'react';
 import type { StrategyResponse } from '../../../services/api';
 import { CurrencyToggle, type MetricCurrency } from './CurrencyToggle';
-import { SummaryCards } from './SummaryCards';
 import { AssetChart } from './AssetChart';
 import { ChartTabs } from './ChartTabs';
 import { DrawdownChart } from './DrawdownChart';
 import { MonthlyReturnsTable } from './MonthlyReturnsTable';
 import type { Deposit } from './assetSeries';
 import { pickMetrics } from './resultValues';
-
-type OverviewValues = Pick<
-  StrategyResponse,
-  | 'totalAssetKrw'
-  | 'currentValueKrw'
-  | 'totalReturnKrw'
-  | 'totalReturnPercent'
-  | 'metricsKrw'
-  | 'metricsUsd'
-  | 'dailyValues'
->;
+import { SellTodayCard } from './SellTodayCard';
+import { YearEndComparisonCard } from './YearEndComparisonCard';
 
 interface ResultOverviewProps {
-  result: OverviewValues;
-  investedLabel: string;
-  invested: number | null | undefined;
-  // 총 수익률 이름 뒤 기준
-  returnBasis?: string;
+  result: Pick<StrategyResponse, 'sellToday' | 'capitalGainsTax' | 'metricsKrw' | 'metricsUsd' | 'dailyValues'>;
+  // 결과의 첫날 · 평가일
+  start?: string | null;
+  end?: string | null;
+  // 실행할 때 고른 끝 날짜(비우면 오늘)
+  chosenEnd?: string;
   // 자산 추이의 누적 투자금 · 매수 점
   deposits: Deposit[];
   currency: MetricCurrency;
   onCurrencyChange: (currency: MetricCurrency) => void;
-  returnRateTestId?: string;
-  // 입금을 뺀 시간가중 지표(적립식 · 조건부)
+  // 입금을 뺀 시간가중 지표(적립식 · 조건부 · 포트폴리오)
   timeWeighted?: boolean;
-  // 카드 줄 끝에 더할 카드
-  extraCard?: React.ReactNode;
-  // 카드 줄 아래 · 자산 추이 위에 둘 카드
+  // 연말 비교 아래 · 차트 위에 둘 카드
   belowCards?: React.ReactNode;
-  // 있으면 자산 추이 뒤에 탭으로 묶을 차트
+  // 자산 추이 · 낙폭 · 월별 수익률 뒤에 더할 탭
   chartTabs?: { key: string; label: string; render: () => React.ReactNode }[];
 }
 
-// 결과 위쪽: 지표 기준 통화 · 카드 한 줄(+ 아래 카드) · 자산 추이(차트 탭이 있으면 탭으로 묶음)
+// 결과 위쪽: 손에 쥐는 돈 카드 · 연말 공제 비교(+ 아래 카드) · 세금 떼기 전 차트 탭
 export const ResultOverview: React.FC<ResultOverviewProps> = ({
   result,
-  investedLabel,
-  invested,
-  returnBasis,
+  start,
+  end,
+  chosenEnd,
   deposits,
   currency,
   onCurrencyChange,
-  returnRateTestId,
   timeWeighted,
-  extraCard,
   belowCards,
-  chartTabs,
+  chartTabs = [],
 }) => {
-  const { metrics, other, otherLabel, hasMetrics } = pickMetrics(result, currency);
+  const { metrics, hasMetrics } = pickMetrics(result, currency);
   const assetCurrency = hasMetrics ? currency : 'KRW';
+  const paidTax = (result.capitalGainsTax?.paidTaxKrw ?? 0) > 0;
 
   return (
     <div className="space-y-4">
-      {hasMetrics && (
-        <div className="flex items-center justify-end gap-2">
-          <span className="text-sm text-tx-2">지표 기준</span>
-          <CurrencyToggle value={currency} onChange={onCurrencyChange} />
-        </div>
-      )}
-      <SummaryCards
-        result={result}
-        investedLabel={investedLabel}
-        invested={invested}
-        returnBasis={returnBasis}
-        metrics={metrics}
-        other={other}
-        otherLabel={otherLabel}
-        noMetrics={!hasMetrics}
-        totalInKrw={currency === 'USD'}
+      <SellTodayCard
+        sellToday={result.sellToday}
+        metrics={result.metricsKrw}
+        start={start}
+        end={end}
+        chosenEnd={chosenEnd}
         timeWeighted={timeWeighted}
-        returnRateTestId={returnRateTestId}
-        extra={extraCard}
       />
+      <YearEndComparisonCard sellToday={result.sellToday} />
       {belowCards}
-      {chartTabs?.length ? (
-        <ChartTabs
-          label="결과 차트"
-          resetKey={result}
-          tabs={[
-            {
-              key: 'asset',
-              label: '자산 추이',
-              render: () => <AssetChart dailyValues={result.dailyValues} deposits={deposits} currency={assetCurrency} plain />,
-            },
-            {
-              key: 'drawdown',
-              label: '낙폭',
-              render: () => <DrawdownChart dailyValues={result.dailyValues} currency={assetCurrency} metrics={metrics} />,
-            },
-            {
-              key: 'monthly',
-              label: '월별 수익률',
-              render: () => <MonthlyReturnsTable returns={metrics?.monthlyReturns} />,
-            },
-            ...chartTabs,
-          ]}
-        />
-      ) : (
-        <AssetChart dailyValues={result.dailyValues} deposits={deposits} currency={assetCurrency} />
-      )}
+      <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+        <span className="text-sm text-tx-2">차트 · 위험 지표는 세금 떼기 전{paidTax && '(이미 낸 양도세는 뺌)'}</span>
+        {hasMetrics && <CurrencyToggle value={currency} onChange={onCurrencyChange} />}
+      </div>
+      <ChartTabs
+        label="결과 차트"
+        resetKey={result}
+        tabs={[
+          {
+            key: 'asset',
+            label: '자산 추이',
+            render: () => <AssetChart dailyValues={result.dailyValues} deposits={deposits} currency={assetCurrency} />,
+          },
+          {
+            key: 'drawdown',
+            label: '낙폭',
+            render: () => <DrawdownChart dailyValues={result.dailyValues} currency={assetCurrency} metrics={metrics} />,
+          },
+          {
+            key: 'monthly',
+            label: '월별 수익률',
+            render: () => <MonthlyReturnsTable returns={metrics?.monthlyReturns} />,
+          },
+          ...chartTabs,
+        ]}
+      />
     </div>
   );
 };

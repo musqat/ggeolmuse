@@ -16,13 +16,14 @@ import com.muscat.backtest.domain.dto.request.SimulationRequest;
 import com.muscat.backtest.domain.dto.response.CapitalGainsTax;
 import com.muscat.backtest.domain.dto.response.EarlierPrice;
 import com.muscat.backtest.domain.dto.response.PurchaseDayReturn;
+import com.muscat.backtest.domain.dto.response.SellToday;
 import com.muscat.backtest.domain.dto.response.SimulationResponse;
 import com.muscat.backtest.domain.engine.HoldingEvents;
 import com.muscat.backtest.domain.engine.PurchaseDayReturns;
 import com.muscat.backtest.domain.engine.SimulationCalculator;
 import com.muscat.backtest.domain.engine.SimulationPerformance;
+import com.muscat.backtest.domain.engine.SoldRun;
 import com.muscat.backtest.domain.engine.StrategyPerformance;
-import com.muscat.backtest.domain.engine.YearEndHarvest;
 import com.muscat.backtest.domain.mapper.ResponseMapper;
 import com.muscat.backtest.domain.model.OptimalTiming;
 import com.muscat.backtest.domain.model.RunOptions;
@@ -34,6 +35,7 @@ import com.muscat.backtest.domain.service.support.BacktestDataLookups;
 import com.muscat.backtest.domain.service.support.BacktestHistoryRecorder;
 import com.muscat.backtest.domain.service.support.HistoryResult;
 import com.muscat.backtest.domain.service.support.RunMarketData;
+import com.muscat.backtest.domain.service.support.SellTodayReporter;
 import com.muscat.backtest.domain.validation.BacktestRequestValidator;
 import com.muscat.commonlib.dto.OHLCPriceDto;
 import com.muscat.commonlib.dto.StockPriceDto;
@@ -80,9 +82,9 @@ public class TradingSimulationServiceImpl implements TradingSimulationService {
     try {
       TradingSimulationServiceImpl run = withMarket(new RunMarketData(marketDataPort));
       SimulationResponse response = run.simulate(request, recordHistory);
-      run.compareYearEnd(request, response);
 
       if (recordHistory) {
+        response.setSellToday(run.sellToday(request));
         recordSimulationHistory(request, response);
       }
 
@@ -111,22 +113,21 @@ public class TradingSimulationServiceImpl implements TradingSimulationService {
     return response;
   }
 
-  // 연말 정리를 켠 2년 이상 결과에 기간 끝에 한 번에 판 양도세와 연말 정리하고 기간 끝에 판 양도세 비교를 더함
-  private void compareYearEnd(SimulationRequest request, SimulationResponse response) {
-    RunOptions options = RunOptions.of(request, LocalDate.now(clock));
-    if (!options.comparesHarvest()) {
-      return;
-    }
-    response.setCapitalGainsTax(response.getCapitalGainsTax().withHarvestComparison(YearEndHarvest.comparison(
-      options.sellAtEnd(), response.getCapitalGainsTax().totalTaxKrw(),
-      harvest -> totalTax(request.yearEndVariant(harvest)))));
+  // 기간 끝에 모두 파는 사본으로 낸 손에 쥐는 돈
+  private @Nullable SellToday sellToday(SimulationRequest request) {
+    return SellTodayReporter.of(marketDataPort, RunOptions.of(request, LocalDate.now(clock)),
+      harvest -> soldRun(request.yearEndVariant(harvest)));
   }
 
-  // 일별 가치 · 지표 없이 낸 양도세 합
-  private BigDecimal totalTax(SimulationRequest request) {
+  private SoldRun soldRun(SimulationRequest request) {
     SimulationContext context = prepareSimulationContext(request);
-    Map<String, BigDecimal> fxRates = bulkFxRates(heldCandles(context), context.options());
-    return capitalGainsTax(SimulationCalculator.calculate(context, FxRates.ofBulk(fxRates))).totalTaxKrw();
+    List<OHLCPriceDto> candles = heldCandles(context);
+    Map<String, BigDecimal> fxRates = bulkFxRates(candles, context.options());
+    SimulationCalculationResult calculation = SimulationCalculator.calculate(context, FxRates.ofBulk(fxRates));
+    return SoldRun.of(calculation, context.options().capitalGainsTax() ? capitalGainsTax(calculation) : null,
+      SimulationPerformance.of(candles, fxPath(context, fxRates), calculation, context.valuationDate(),
+        request.getPurchaseDate()),
+      context.purchaseData().date(), context.options());
   }
 
   // 시뮬레이션 입력 컨텍스트 구성 (매수가·환율·평가일 시세·배당이력 조회)
@@ -238,7 +239,7 @@ public class TradingSimulationServiceImpl implements TradingSimulationService {
       .toList();
   }
 
-  // 일봉 날짜 · 기간 끝 매도의 결제일마다 환율(조회가 실패하면 null, 기간 시세로 사고파는 요청이면 오류)
+  // 일봉 날짜 · 기간 끝 매도의 결제일마다 환율(서비스 장애는 오류, 그 밖의 조회 실패는 null)
   private @Nullable Map<String, BigDecimal> bulkFxRates(List<OHLCPriceDto> candles, RunOptions options) {
     if (candles.isEmpty()) {
       return Map.of();
@@ -251,7 +252,7 @@ public class TradingSimulationServiceImpl implements TradingSimulationService {
     try {
       return marketDataPort.getBulkFxRates(dates);
     } catch (Exception e) {
-      requireNotTradedInPeriod(options, e);
+      requirePeriodData(options, e);
       log.warn("기간 환율 조회 실패: {}", e.getMessage());
       return null;
     }
@@ -302,21 +303,23 @@ public class TradingSimulationServiceImpl implements TradingSimulationService {
   }
 
 
-  // 매수일 5일 전 ~ 평가일 일봉(못 받으면 빈 맵이라 날짜별 조회로, 기간 시세로 사고파는 요청이면 오류)
+  // 매수일 5일 전 ~ 평가일 일봉(서비스 장애는 오류, 기간 시세가 없다는 응답은 빈 맵이라 날짜별 조회로)
   private Map<LocalDate, OHLCPriceDto> loadPriceMap(String symbol, LocalDate purchaseDate, RunOptions options) {
     try {
       return BacktestDataLookups.buildPriceMap(marketDataPort, symbol, purchaseDate.minusDays(5),
         options.valuationDate());
     } catch (RuntimeException e) {
-      requireNotTradedInPeriod(options, e);
+      requirePeriodData(options, e);
       log.warn("기간 시세 조회 실패, 날짜별 조회로: symbol={}, error={}", symbol, e.getMessage());
       return Map.of();
     }
   }
 
-  // 배당 재투자 · 연말 정리는 기간 시세 · 환율 없이 계산할 수 없어 조회 실패를 오류로
-  private static void requireNotTradedInPeriod(RunOptions options, Exception cause) {
-    if (options.reinvestDividends() || options.yearEndHarvest()) {
+  // 시세 서비스 장애거나, 기간 시세 · 환율 없이 계산할 수 없는 배당 재투자 · 연말 정리면 조회 실패를 오류로
+  private static void requirePeriodData(RunOptions options, Exception cause) {
+    boolean unavailable = cause instanceof BacktestException known
+      && known.getCode() == BacktestResponse.MARKET_DATA_UNAVAILABLE;
+    if (unavailable || options.reinvestDividends() || options.yearEndHarvest()) {
       throw new BacktestException(BacktestResponse.MARKET_DATA_UNAVAILABLE, cause);
     }
   }

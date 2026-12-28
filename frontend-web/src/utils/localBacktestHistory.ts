@@ -5,11 +5,13 @@ const MAX_ENTRIES = 50;
 
 export type LocalBacktestEntry = Omit<BacktestHistoryDto, 'userId'> & { userId: 'local' };
 
+// 실행한 요청과 결과 숫자를 이 기기에 남김(최근 50건)
 export function saveLocalBacktestHistory(
   backtestType: BacktestHistoryDto['backtestType'],
   requestParams: object,
   fxRateMode: 'auto' | 'manual',
-  backtestMode?: BacktestHistoryDto['backtestMode']
+  backtestMode?: BacktestHistoryDto['backtestMode'],
+  summary?: Pick<BacktestHistoryDto, 'totalReturnPercent' | 'finalAssetKrw' | 'cagr' | 'mdd'>
 ): void {
   try {
     const existing = getLocalBacktestHistory();
@@ -21,6 +23,7 @@ export function saveLocalBacktestHistory(
       requestParams: JSON.stringify(requestParams),
       fxRateMode,
       createdAt: new Date().toISOString(),
+      ...summary,
     };
     const updated = [entry, ...existing].slice(0, MAX_ENTRIES);
     localStorage.setItem(STORAGE_KEY, JSON.stringify(updated));

@@ -1,7 +1,7 @@
 import React from 'react';
 import type { StrategyTransaction } from '../../../services/api';
 import { gainLossClass } from '../../../utils/gainLoss';
-import { formatShares, formatSigned, formatUsd } from '../../../utils/format';
+import { formatShares, formatSigned, formatUsd, formatUsdPrice } from '../../../utils/format';
 import { isSale } from './resultValues';
 import { ROW_CARD_BODY, ROW_CARD_CELL, ROW_CARD_HEAD, ROW_CARD_ROW, ROW_CARD_TABLE, ROW_CARD_TITLE } from '../../common/rowCards';
 
@@ -31,7 +31,7 @@ export const HarvestTrades: React.FC<{ transactions: StrategyTransaction[] }> = 
             <td className={TITLE}>{tx.actualDate ?? tx.date}</td>
             <td className={TEXT} data-label="이유">{tx.trigger}</td>
             <td className={NUMBER} data-label="수량">{formatShares(Math.abs(tx.shares))}</td>
-            <td className={NUMBER} data-label="가격">{formatUsd(tx.price)}</td>
+            <td className={NUMBER} data-label="가격">{formatUsdPrice(tx.price)}</td>
             <td className={NUMBER} data-label="금액">{formatUsd((isSale(tx) ? tx.proceeds : tx.cashUsed) ?? 0)}</td>
             <td className={NUMBER} data-label="실현 손익">
               {isSale(tx) && tx.realizedProfit != null ? (

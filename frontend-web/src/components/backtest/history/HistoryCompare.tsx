@@ -15,8 +15,8 @@ export const HistoryCompare: React.FC<{ left: BacktestHistoryDto; right: Backtes
 }) => {
   const diffs = settingDiff(left.requestParams, right.requestParams);
   const rows: [string, string, string][] = [
-    ['총 수익률', formatSigned(left.totalReturnPercent, formatPercent), formatSigned(right.totalReturnPercent, formatPercent)],
-    ['최종 자산', krwOrDash(left.finalAssetKrw), krwOrDash(right.finalAssetKrw)],
+    ['수익률(세금 떼기 전)', formatSigned(left.totalReturnPercent, formatPercent), formatSigned(right.totalReturnPercent, formatPercent)],
+    ['최종 자산(세금 떼기 전)', krwOrDash(left.finalAssetKrw), krwOrDash(right.finalAssetKrw)],
     ['연평균 수익률', percentOrDash(left.cagr), percentOrDash(right.cagr)],
     ['최대 낙폭', percentOrDash(left.mdd), percentOrDash(right.mdd)],
   ];

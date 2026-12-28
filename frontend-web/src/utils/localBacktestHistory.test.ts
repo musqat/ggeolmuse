@@ -23,6 +23,12 @@ describe('로컬 백테스트 기록', () => {
     expect(first).toMatchObject({ backtestType: 'STRATEGY_SIMULATION', backtestMode: 'DCA', fxRateMode: 'auto' })
   })
 
+  it('결과 숫자를 넘기면 기록에 같이 남긴다', () => {
+    saveLocalBacktestHistory('STRATEGY_SIMULATION', {}, 'auto', 'DCA', { totalReturnPercent: 12.5, finalAssetKrw: 1125000, cagr: 6, mdd: -9 })
+
+    expect(getLocalBacktestHistory()[0]).toMatchObject({ totalReturnPercent: 12.5, finalAssetKrw: 1125000, cagr: 6, mdd: -9 })
+  })
+
   it('50개를 넘으면 오래된 것부터 버린다', () => {
     for (let i = 0; i < 52; i++) saveLocalBacktestHistory('STRATEGY_SIMULATION', { i }, 'auto')
 
