@@ -5,9 +5,9 @@ import asyncio
 import logging
 import re
 from dataclasses import dataclass
-from datetime import date, timedelta
 
 from app.core.analysis.dividend import summarize_dividends
+from app.core.analysis.trend import YEAR, compute_trend
 from app.core.answerer import Answerer
 from app.core.messages import DISCLAIMER, REJECTIONS
 from app.core.models import (
@@ -24,12 +24,9 @@ from app.core.models import (
 )
 from app.core.ports import ConversationStore, Quota, StatRecorder
 from app.core.router import Router
-from app.core.tools.market import YEAR_DAYS, MarketTools
+from app.core.tools.market import MarketTools
 
 log = logging.getLogger(__name__)
-
-# 1년 전 날짜와 첫 일봉이 벌어질 수 있는 날 수(휴장)
-FIRST_BAR_GAP_DAYS = 7
 
 SYMBOL_PATTERN = re.compile(r"^[A-Z0-9.^-]{1,16}$")
 
@@ -71,16 +68,17 @@ class AskResult:
     tokens: int
 
 
-def _year_change(bars: list[Bar], price: float, today: date) -> float | None:
-    """1년 전 종가 대비 %(첫 일봉이 1년 전보다 일주일 넘게 늦으면 None)"""
-    if not bars or not bars[0].close or bars[0].date > today - timedelta(days=YEAR_DAYS - FIRST_BAR_GAP_DAYS):
-        return None
-    return round((price / bars[0].close - 1) * 100, 2)
+def _year_change(bars: list[Bar]) -> float | None:
+    """추이 답과 같은 1년 수익률 %(일봉이 1년 치가 안 되면 None)"""
+    trend = compute_trend(bars)
+    year = next((r.price for r in trend.returns if r.label == "1년"), None) if trend else None
+    return round(year, 2) if year is not None else None
 
 
 class ChatService:
     def __init__(self, tools: MarketTools, store: ConversationStore, quota: Quota,
-                 router: Router, answerer: Answerer, stats: StatRecorder, dividend_years: int = 3):
+                 router: Router, answerer: Answerer, stats: StatRecorder, dividend_years: int = 3,
+                 lookback_days: int = 400):
         self._tools = tools
         self._store = store
         self._stats = stats
@@ -88,6 +86,7 @@ class ChatService:
         self._router = router
         self._answerer = answerer
         self._dividend_years = dividend_years
+        self._lookback_days = lookback_days
 
     async def start(self, user_id: str, raw_symbol: str) -> StartResult:
         """종목 확인 · 대화 생성(AI 호출 · 질문 한도 사용 없음, 하루 시작 수만 셈)"""
@@ -115,17 +114,18 @@ class ChatService:
 
     async def _card(self, symbol: str, quote: Quote) -> StockCard:
         """현재가 · 1년 변화 · 52주 범위 · 배당 답과 같은 배당 수익률(일봉 · 배당은 동시에, 실패한 쪽 칸만 비움)"""
-        bars, dividends = await asyncio.gather(self._tools.bars(symbol, YEAR_DAYS),
+        bars, dividends = await asyncio.gather(self._tools.bars(symbol, self._lookback_days),
                                                self._tools.dividends(symbol, self._dividend_years),
                                                return_exceptions=True)
         bars = [] if isinstance(bars, BaseException) else bars
         dividends = [] if isinstance(dividends, BaseException) else dividends
+        year = bars[-YEAR:]
         paid = summarize_dividends(dividends, quote.price, self._tools.today()).yield_percent
         return StockCard(
             price=quote.price,
-            change_1y=_year_change(bars, quote.price, self._tools.today()),
-            low_52w=min(b.low for b in bars) if bars else None,
-            high_52w=max(b.high for b in bars) if bars else None,
+            change_1y=_year_change(bars),
+            low_52w=min(b.low for b in year) if year else None,
+            high_52w=max(b.high for b in year) if year else None,
             dividend_yield=round(paid, 2) if paid else None,
         )
 

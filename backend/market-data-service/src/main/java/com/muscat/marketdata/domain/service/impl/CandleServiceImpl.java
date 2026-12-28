@@ -14,8 +14,8 @@ import com.muscat.marketdata.domain.repository.DividendRepository;
 import com.muscat.marketdata.domain.service.CandleService;
 import com.muscat.marketdata.domain.service.support.CurrentPriceReader;
 import com.muscat.marketdata.domain.service.support.DividendYieldOrder;
+import com.muscat.marketdata.domain.service.support.YearlyDividends;
 import java.math.BigDecimal;
-import java.math.RoundingMode;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.util.Collection;
@@ -179,7 +179,7 @@ public class CandleServiceImpl implements CandleService {
     Map<String, BigDecimal> yearlyDividends = yearlyDividends(symbols, yieldRule);
 
     List<StockPriceDto> stockPrices = assets.stream()
-      .map(asset -> toStockPrice(asset, yearlyDividends.get(asset.getSymbol()), yieldRule.maxRatio()))
+      .map(asset -> toStockPrice(asset, yearlyDividends.get(asset.getSymbol()), yieldRule))
       .toList();
 
     log.debug("전체 종목 목록과 주가 조회 성공: {} 개 (전체 {}개 중)",
@@ -231,9 +231,8 @@ public class CandleServiceImpl implements CandleService {
       .build();
   }
 
-  // 변화율 계산 메서드
   // 종목 테이블의 최신 종가 · 날짜로 목록 한 줄(전일 종가 · 등락률 · 거래량은 비움)
-  private StockPriceDto toStockPrice(Asset asset, BigDecimal yearlyDividend, BigDecimal maxYieldRatio) {
+  private StockPriceDto toStockPrice(Asset asset, BigDecimal yearlyDividend, DividendYieldRule yieldRule) {
     BigDecimal latestClose = asset.getLatestClose();
     boolean available = latestClose != null && latestClose.signum() > 0;
     return StockPriceDto.builder()
@@ -242,33 +241,26 @@ public class CandleServiceImpl implements CandleService {
       .currentPrice(available ? latestClose : null)
       .date(asset.getLatestDate())
       .marketCap(asset.getMarketCap())
-      .dividendYieldPercent(dividendYieldPercent(yearlyDividend, latestClose, maxYieldRatio))
+      .dividendYieldPercent(yieldRule.percent(yearlyDividend, latestClose))
       .assetType(asset.getAssetType())
       .currency(asset.getCurrency())
       .available(available)
       .build();
   }
 
-  // 최근 1년, 특별 배당 · 수익률 상한은 설정의 % 를 비율로
+  // 특별 배당 · 수익률 상한은 설정의 % 를 비율로
   private DividendYieldRule dividendYieldRule() {
     MarketDataProperties.DividendYield limits = properties.getDividendYield();
-    return new DividendYieldRule(LocalDate.now(clock).minusYears(1),
+    return new DividendYieldRule(LocalDate.now(clock),
       limits.getSpecialPaymentPercent().movePointLeft(2), limits.getMaxYieldPercent().movePointLeft(2));
   }
 
-  // 종목별 최근 1년 배당 합(특별 배당 뺌, 빈 페이지면 조회 안 함)
+  // 종목별 1년 치 배당 합(특별 배당 뺌, 빈 페이지면 조회 안 함)
   private Map<String, BigDecimal> yearlyDividends(List<String> symbols, DividendYieldRule rule) {
     if (symbols.isEmpty()) {
       return Map.of();
     }
-    return dividendRepository.sumRegularAmountBySymbolsSince(symbols, rule.from(), rule.specialRatio());
-  }
-
-  // 1년 배당 합 ÷ 최신 종가 × 100, 소수 둘째 자리(둘 중 하나가 없거나 종가가 0 이하거나 상한을 넘으면 null)
-  private BigDecimal dividendYieldPercent(BigDecimal yearly, BigDecimal latestClose, BigDecimal maxYieldRatio) {
-    if (yearly == null || latestClose == null || latestClose.signum() <= 0 || yearly.compareTo(latestClose.multiply(maxYieldRatio)) > 0) {
-      return null;
-    }
-    return yearly.multiply(BigDecimal.valueOf(100)).divide(latestClose, 2, RoundingMode.HALF_UP);
+    return YearlyDividends.bySymbol(
+      dividendRepository.findRegularPayments(symbols, rule.from(), rule.specialRatio()), rule.today());
   }
 }

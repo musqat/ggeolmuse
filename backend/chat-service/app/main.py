@@ -115,6 +115,7 @@ def build_chat_service(config: Settings, redis, http: httpx.AsyncClient, model: 
         answerer=Answerer(model, history_turns=config.history_turns),
         stats=stats,
         dividend_years=config.dividend_lookback_years,
+        lookback_days=config.ohlc_lookback_days,
     )
 
 

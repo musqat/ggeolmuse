@@ -10,7 +10,9 @@ import com.muscat.marketdata.domain.dto.OHLCPriceDto;
 import com.muscat.marketdata.domain.dto.StockPriceDto;
 import com.muscat.marketdata.domain.entity.FxRate;
 import com.muscat.marketdata.domain.model.DividendYieldRule;
+import com.muscat.marketdata.domain.model.ListedClose;
 import com.muscat.marketdata.domain.repository.AssetRepository;
+import com.muscat.marketdata.domain.repository.DividendRepository;
 import com.muscat.marketdata.domain.service.support.DividendYieldOrder;
 import java.lang.reflect.Method;
 import java.math.BigDecimal;
@@ -128,8 +130,9 @@ class CacheConfigTest {
   void dividendYieldOrderSurvivesSerialization() {
     AssetRepository assetRepository = mock(AssetRepository.class);
     DividendYieldRule rule = new DividendYieldRule(LocalDate.of(2026, 1, 9), new BigDecimal("0.20"), new BigDecimal("0.50"));
-    given(assetRepository.findActiveSymbolsByDividendYield(false, "ALL", rule)).willReturn(List.of("KO", "T"));
-    List<String> order = new DividendYieldOrder(assetRepository).symbols("ALL", false, rule);
+    given(assetRepository.findListedCloses("ALL")).willReturn(List.of(
+      new ListedClose("KO", BigDecimal.TEN), new ListedClose("T", BigDecimal.TEN)));
+    List<String> order = new DividendYieldOrder(assetRepository, mock(DividendRepository.class)).symbols("ALL", false, rule);
 
     GenericJacksonJsonRedisSerializer serializer = CacheConfig.valueSerializer();
 

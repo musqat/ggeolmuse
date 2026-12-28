@@ -8,14 +8,14 @@ from itertools import pairwise
 from app.core.models import Dividend
 
 # 배당락일 간격 중앙값의 위 경계(일), 1년 횟수, 이름
-FREQUENCIES = ((45, 12, "월"), (135, 4, "분기"), (270, 2, "반기"), (450, 1, "연"))
+FREQUENCIES = ((10, 52, "주"), (45, 12, "월"), (135, 4, "분기"), (270, 2, "반기"), (450, 1, "연"))
 YEAR = timedelta(days=365)
 
 
 @dataclass(frozen=True)
 class DividendSnapshot:
     recent: tuple[Dividend, ...]  # 최신 먼저, 최대 4건
-    frequency: str | None  # 월 · 분기 · 반기 · 연
+    frequency: str | None  # 주 · 월 · 분기 · 반기 · 연
     year_total: float | None  # 최근 1년 치 합계
     yield_percent: float | None  # 1년 치 합계 ÷ 현재가 × 100
     previous_total: float | None  # 그 앞 1년 치 합계

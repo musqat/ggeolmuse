@@ -2,7 +2,7 @@ package com.muscat.marketdata.domain.repository;
 
 import com.muscat.marketdata.domain.dto.admin.AssetListStatus;
 import com.muscat.marketdata.domain.entity.Asset;
-import com.muscat.marketdata.domain.model.DividendYieldRule;
+import com.muscat.marketdata.domain.model.ListedClose;
 import java.util.List;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -20,8 +20,8 @@ public interface AssetRepositoryCustom {
   // ascending: true면 오름차순, false면 내림차순 / assetType: null이면 전체
   Page<Asset> findActiveSortedByMarketCap(Pageable pageable, boolean ascending, String assetType);
 
-  // 상장 중인 종목(지수 뺌) 전체의 티커를 배당수익률(특별 배당을 뺀 배당 합 ÷ 최신 종가) 순으로(못 구하거나 상한을 넘는 종목은 맨 뒤)
-  List<String> findActiveSymbolsByDividendYield(boolean ascending, String assetType, DividendYieldRule rule);
+  // 상장 중인 종목(지수 뺌) 전체의 티커 · 최신 종가를 코드순으로(assetType 이 null 이면 전체)
+  List<ListedClose> findListedCloses(String assetType);
 
   // 상장 중인 종목(지수 뺌)의 티커만 조회(검색용)
   List<String> findActiveSymbols();

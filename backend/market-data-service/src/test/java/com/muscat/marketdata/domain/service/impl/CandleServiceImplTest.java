@@ -10,6 +10,7 @@ import com.muscat.marketdata.domain.dto.OHLCPriceDto;
 import com.muscat.marketdata.domain.dto.StockPriceDto;
 import com.muscat.marketdata.domain.entity.Asset;
 import com.muscat.marketdata.domain.entity.Candle;
+import com.muscat.marketdata.domain.model.DividendPayment;
 import com.muscat.marketdata.domain.model.DividendYieldRule;
 import com.muscat.marketdata.domain.repository.AssetRepository;
 import com.muscat.marketdata.domain.repository.CandleRepository;
@@ -555,11 +556,11 @@ class CandleServiceImplTest {
     }
 
     @Test
-    @DisplayName("배당수익률 정렬이면 설정의 기준으로 받은 수익률 순서대로 종목을 놓고, 특별 배당을 뺀 1년 배당 합 ÷ 최신 종가를 소수 둘째 자리 % 로 채운다. 종가 · 배당이 없거나 종가가 0 이거나 50% 를 넘으면 비운다")
+    @DisplayName("배당수익률 정렬이면 설정의 기준으로 받은 수익률 순서대로 종목을 놓고, 1년 치 배당 합 ÷ 최신 종가를 소수 둘째 자리 % 로 채운다. 종가 · 배당이 없거나 종가가 0 이거나 50% 를 넘으면 비운다")
     void getAllStocksWithPrices_DividendYieldSort_FillsYield() {
       // given
       Pageable pageable = PageRequest.of(0, 10);
-      LocalDate from = LocalDate.now().minusYears(1);
+      LocalDate today = LocalDate.now();
       List<Asset> assets = List.of(
         Asset.builder().symbol("T").name("AT&T").currency("USD").latestClose(new BigDecimal("30")).build(),
         Asset.builder().symbol("KO").name("Coca-Cola").currency("USD").latestClose(new BigDecimal("60")).build(),
@@ -569,14 +570,13 @@ class CandleServiceImplTest {
         Asset.builder().symbol("ZERO").name("Zero Close").currency("USD").latestClose(BigDecimal.ZERO).build(),
         Asset.builder().symbol("EDGE").name("Edge").currency("USD").latestClose(new BigDecimal("10")).build(),
         Asset.builder().symbol("OVER").name("Over").currency("USD").latestClose(new BigDecimal("10")).build());
-      DividendYieldRule rule = new DividendYieldRule(from, new BigDecimal("0.20"), new BigDecimal("0.50"));
+      DividendYieldRule rule = new DividendYieldRule(today, new BigDecimal("0.20"), new BigDecimal("0.50"));
       List<String> order = assets.stream().map(Asset::getSymbol).toList();
       given(dividendYieldOrder.symbols("ALL", false, rule)).willReturn(order);
       given(assetRepository.findAllById(order)).willReturn(assets.reversed());
-      given(dividendRepository.sumRegularAmountBySymbolsSince(List.of("T", "KO", "AAPL", "NOCLOSE", "NODIV", "ZERO", "EDGE", "OVER"), from,
-        new BigDecimal("0.20")))
-        .willReturn(Map.of("T", new BigDecimal("1.0"), "KO", new BigDecimal("1.5"), "AAPL", new BigDecimal("4.0"),
-          "NOCLOSE", new BigDecimal("9.0"), "ZERO", new BigDecimal("1.0"), "EDGE", new BigDecimal("5.0"), "OVER", new BigDecimal("5.01")));
+      given(dividendRepository.findRegularPayments(order, today.minusYears(3), new BigDecimal("0.20"))).willReturn(List.of(
+        paid("T", "1.0"), paid("KO", "1.5"), paid("AAPL", "4.0"), paid("NOCLOSE", "9.0"), paid("ZERO", "1.0"),
+        paid("EDGE", "5.0"), paid("OVER", "5.01")));
 
       // when
       Page<StockPriceDto> results = candleService.getAllStocksWithPrices(pageable, "desc", null, StockSort.DIVIDEND_YIELD);
@@ -590,11 +590,15 @@ class CandleServiceImplTest {
       verify(assetRepository, never()).findActiveSortedByMarketCap(any(), anyBoolean(), any());
     }
 
+    private static DividendPayment paid(String symbol, String amount) {
+      return new DividendPayment(symbol, LocalDate.now().minusDays(30), new BigDecimal(amount));
+    }
+
     @Test
     @DisplayName("배당수익률 정렬은 전 종목 순서에서 이 페이지 몫의 종목만 읽고, 전체 개수는 순서의 길이다")
     void getAllStocksWithPrices_DividendYieldSort_SlicesOrder() {
       // given
-      DividendYieldRule rule = new DividendYieldRule(LocalDate.now().minusYears(1), new BigDecimal("0.20"), new BigDecimal("0.50"));
+      DividendYieldRule rule = new DividendYieldRule(LocalDate.now(), new BigDecimal("0.20"), new BigDecimal("0.50"));
       given(dividendYieldOrder.symbols("ETF", true, rule)).willReturn(List.of("A", "B", "C", "D", "E"));
       given(assetRepository.findAllById(List.of("C", "D"))).willReturn(List.of(
         Asset.builder().symbol("D").name("D").currency("USD").build(),
@@ -612,7 +616,7 @@ class CandleServiceImplTest {
     @DisplayName("배당수익률 정렬에서 순서보다 뒤 페이지면 빈 목록이고 종목을 읽지 않는다")
     void getAllStocksWithPrices_DividendYieldSort_PastEnd() {
       // given
-      DividendYieldRule rule = new DividendYieldRule(LocalDate.now().minusYears(1), new BigDecimal("0.20"), new BigDecimal("0.50"));
+      DividendYieldRule rule = new DividendYieldRule(LocalDate.now(), new BigDecimal("0.20"), new BigDecimal("0.50"));
       given(dividendYieldOrder.symbols("ALL", false, rule)).willReturn(List.of("A", "B"));
 
       // when
