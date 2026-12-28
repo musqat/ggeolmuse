@@ -5,6 +5,7 @@ import com.muscat.trade.domain.dto.SplitBackfillResult;
 import com.muscat.trade.domain.dto.SplitBackfillStatus;
 import com.muscat.trade.domain.dto.SplitRatio;
 import com.muscat.trade.domain.port.MarketDataPort;
+import com.muscat.trade.domain.repository.ScheduleLockRepository;
 import com.muscat.trade.domain.repository.TradeRepository;
 import com.muscat.trade.domain.service.StockSplitBackfillService;
 import com.muscat.trade.domain.service.StockSplitService;
@@ -14,6 +15,7 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -38,6 +40,7 @@ public class StockSplitBackfillServiceImpl implements StockSplitBackfillService 
   private static final Duration ADMIN_LOCK_AT_MOST = Duration.ofMinutes(30);
 
   private final TradeRepository tradeRepository;
+  private final ScheduleLockRepository scheduleLockRepository;
   private final MarketDataPort marketDataPort;
   private final StockSplitService stockSplitService;
   private final Executor executor;
@@ -49,11 +52,12 @@ public class StockSplitBackfillServiceImpl implements StockSplitBackfillService 
   private final AtomicBoolean running = new AtomicBoolean();
   private volatile SplitBackfillResult last;
 
-  public StockSplitBackfillServiceImpl(TradeRepository tradeRepository,
+  public StockSplitBackfillServiceImpl(TradeRepository tradeRepository, ScheduleLockRepository scheduleLockRepository,
                                    MarketDataPort marketDataPort, StockSplitService stockSplitService,
                                    @Qualifier("applicationTaskExecutor") Executor executor, Clock clock, MeterRegistry meterRegistry,
                                    LockProvider lockProvider) {
     this.tradeRepository = tradeRepository;
+    this.scheduleLockRepository = scheduleLockRepository;
     this.marketDataPort = marketDataPort;
     this.stockSplitService = stockSplitService;
     this.executor = executor;
@@ -65,7 +69,7 @@ public class StockSplitBackfillServiceImpl implements StockSplitBackfillService 
     this.failedReconciles = meterRegistry.counter("trade.split.backfill.failures", "kind", "reconcile");
   }
 
-  // 정오 실행과 같은 잠금을 먼저 잡고 실행기로 시작(이미 진행 중이면 넘기지 않음, 잠금이 잡혀 있으면 돌지 않음으로 답함)
+  // 정오 실행과 같은 잠금을 먼저 잡고 실행기로 시작(이미 진행 중이면 넘기지 않음, 잠금이 잡혀 있으면 다른 파드가 진행 중이라고 답함)
   @Override
   public SplitBackfillStatus start() {
     if (running.get()) {
@@ -75,7 +79,7 @@ public class StockSplitBackfillServiceImpl implements StockSplitBackfillService 
       new LockConfiguration(clock.instant(), LOCK_NAME, ADMIN_LOCK_AT_MOST, Duration.ZERO));
     if (lock.isEmpty()) {
       log.info("지난 분할 백필 잠금이 잡혀 있어 관리자 시작을 넘기지 않음");
-      return new SplitBackfillStatus(false, last);
+      return new SplitBackfillStatus(true, last);
     }
     executor.execute(() -> {
       try {
@@ -87,9 +91,11 @@ public class StockSplitBackfillServiceImpl implements StockSplitBackfillService 
     return new SplitBackfillStatus(true, last);
   }
 
+  // 진행 중 여부는 모든 파드, 마지막 결과는 현재 파드
   @Override
   public SplitBackfillStatus status() {
-    return new SplitBackfillStatus(running.get(), last);
+    LocalDateTime nowUtc = LocalDateTime.ofInstant(clock.instant(), ZoneOffset.UTC);
+    return new SplitBackfillStatus(running.get() || scheduleLockRepository.isHeld(LOCK_NAME, nowUtc), last);
   }
 
   // 평일 정오(서울)에 한 번, 잠금을 먼저 잡은 파드가 있으면 건너뜀

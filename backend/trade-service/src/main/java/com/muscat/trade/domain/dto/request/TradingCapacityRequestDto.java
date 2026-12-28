@@ -2,6 +2,7 @@ package com.muscat.trade.domain.dto.request;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.muscat.commonlib.constants.CommonConstants;
+import com.muscat.commonlib.validation.StorableDate;
 import com.muscat.trade.common.constants.TradeConstants;
 import com.muscat.trade.common.enums.type.PriceType;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -39,6 +40,7 @@ public class TradingCapacityRequestDto {
 
   @Schema(description = "거래 날짜", example = "2024-09-18", requiredMode = Schema.RequiredMode.REQUIRED)
   @NotNull(message = "거래 날짜는 필수입니다")
+  @StorableDate
   private LocalDate tradeDate;
 
   @Schema(description = "가격 유형. 비우면 CLOSE", example = "CLOSE", allowableValues = {"OPEN",

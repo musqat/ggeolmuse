@@ -1,4 +1,4 @@
-package com.muscat.marketdata.common.validation;
+package com.muscat.commonlib.validation;
 
 import jakarta.validation.Constraint;
 import jakarta.validation.ConstraintValidator;
@@ -11,7 +11,7 @@ import java.lang.annotation.Target;
 import java.time.LocalDate;
 
 // DB 가 받는 1 ~ 9999년 날짜(빈 값은 통과)
-@Target({ElementType.PARAMETER, ElementType.TYPE_USE})
+@Target({ElementType.FIELD, ElementType.PARAMETER, ElementType.TYPE_USE})
 @Retention(RetentionPolicy.RUNTIME)
 @Constraint(validatedBy = StorableDate.Validator.class)
 public @interface StorableDate {

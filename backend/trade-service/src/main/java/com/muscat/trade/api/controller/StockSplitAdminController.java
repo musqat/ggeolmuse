@@ -29,7 +29,7 @@ public class StockSplitAdminController {
   }
 
   @Operation(summary = "지난 분할 백필 상태",
-    description = "진행 중 여부와 마지막 결과(맞춘 체결 수 · 실패한 종목 수 · 보내지 못한 배당 몫 재계산 요청 수 · 끝난 시각)")
+    description = "진행 중 여부와 응답한 파드의 마지막 결과(맞춘 체결 수 · 실패한 종목 수 · 보내지 못한 배당 몫 재계산 요청 수 · 끝난 시각)")
   @GetMapping("/backfill")
   public ResponseEntity<SplitBackfillStatus> backfillStatus() {
     return ResponseEntity.ok(stockSplitBackfillService.status());
