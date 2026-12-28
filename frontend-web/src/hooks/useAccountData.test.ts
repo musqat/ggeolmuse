@@ -26,7 +26,7 @@ beforeEach(() => {
   vi.mocked(accountsApi.getCurrentExchangeRate).mockResolvedValue({ data: 1350 } as never)
   vi.mocked(accountsApi.getAccountBalance).mockResolvedValue({ data: { currentExchangeRate: 1350 } } as never)
   vi.mocked(portfolioApi.getPortfolio).mockResolvedValue({ data: [{ symbol: 'AAPL', currentPrice: 200 }] } as never)
-  vi.mocked(portfolioApi.getPortfolioSummary).mockResolvedValue({ data: { totalCurrentValue: 200 } } as never)
+  vi.mocked(portfolioApi.getPortfolioSummary).mockResolvedValue({ data: { totalCurrentValue: 200, holdings: [{ accountId: 1, currentValue: 200 }] } } as never)
 })
 
 describe('useAccountData 총자산', () => {
@@ -94,6 +94,26 @@ describe('useAccountData 총자산', () => {
     // 500,000 + 50 × 1,350
     expect(result.current.assetsOf(2)).toBe(567_500)
     expect(result.current.assetsOf(9)).toBe(0)
+  })
+
+  it('목록에 없는(방금 지운) 계좌의 보유는 총자산에 넣지 않는다', async () => {
+    vi.mocked(portfolioApi.getPortfolioSummary).mockResolvedValue({
+      data: { totalCurrentValue: 500, holdings: [{ accountId: 1, currentValue: 200 }, { accountId: 9, currentValue: 300 }] },
+    } as never)
+
+    const { result } = renderHook(() => useAccountData(true), { wrapper })
+
+    await waitFor(() => expect(result.current.totalAssets).toBe(1_905_000))
+  })
+
+  it('환율을 못 받아도 계좌는 보이고 원화 합계를 못 낸다고 알린다', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+    vi.mocked(accountsApi.getAccountBalance).mockRejectedValue(new Error('503'))
+
+    const { result } = renderHook(() => useAccountData(true), { wrapper })
+
+    await waitFor(() => expect(result.current.accounts).toHaveLength(2))
+    expect(result.current.rateUnavailable).toBe(true)
   })
 
   it('포트폴리오 요약을 못 받으면 현금만 더한다', async () => {

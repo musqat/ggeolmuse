@@ -72,6 +72,35 @@ describe('Account', () => {
     expect(await screen.findByRole('link', { name: '통계' })).toHaveAttribute('href', '/account/stats')
   })
 
+  it('환율을 못 받아도 계좌 카드와 입금을 쓸 수 있고, 다시 시도하면 총 자산을 보인다', async () => {
+    const user = userEvent.setup()
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+    vi.mocked(accountsApi.getAccountBalance).mockRejectedValueOnce(new Error('503'))
+    renderPage()
+
+    expect(await screen.findByText('₩1,000,000')).toBeInTheDocument()
+    expect(screen.getByText('입금')).toBeInTheDocument()
+    expect(screen.getByRole('alert')).toHaveTextContent('환율을 불러오지 못해 총 자산을 계산하지 못했습니다')
+
+    await user.click(screen.getByRole('button', { name: '다시 시도' }))
+
+    expect(await screen.findByText('₩1,135,000')).toBeInTheDocument()
+    expect(screen.queryByRole('alert')).toBeNull()
+  })
+
+  it('계좌 목록을 못 받으면 총 자산 ₩0 대신 오류를 보이고, 다시 시도하면 계좌를 보인다', async () => {
+    const user = userEvent.setup()
+    vi.mocked(accountsApi.getAccounts).mockRejectedValueOnce(new Error('503'))
+    renderPage()
+
+    await screen.findByRole('alert')
+    expect(screen.queryByText('총 자산')).toBeNull()
+
+    await user.click(screen.getByRole('button', { name: '다시 시도' }))
+
+    expect(await screen.findByText('연습')).toBeInTheDocument()
+  })
+
   it('계좌가 없으면 만들기 안내를 보인다', async () => {
     vi.mocked(accountsApi.getAccounts).mockResolvedValue({ data: [] } as never)
     renderPage()

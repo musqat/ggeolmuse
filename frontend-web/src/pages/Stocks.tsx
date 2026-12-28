@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { Link, useNavigate } from 'react-router-dom';
 import { stockApi, type StockSort } from '../services/api';
-import { formatMarketCap, formatPercent, formatUsd } from '../utils/format';
+import { formatMarketCap, formatPercent, formatUsdPrice } from '../utils/format';
 import { Spinner } from '../components/common/Spinner';
 import { StockLogo } from '../components/common/StockLogo';
 import {
@@ -228,7 +228,7 @@ const Stocks: React.FC = () => {
                   </td>
                   <td className={CELL} data-label="주가">
                     <span className="text-tx-1">
-                      {stock.currentPrice ? formatUsd(stock.currentPrice) : '-'}
+                      {stock.currentPrice ? formatUsdPrice(stock.currentPrice) : '-'}
                     </span>
                   </td>
                   <td className={`${CELL} text-tx-2`} data-label="시가총액">

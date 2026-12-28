@@ -8,7 +8,7 @@ import {
   type ProfitPoint,
   type ProfitSale,
 } from '../../../services/api';
-import { formatKrw, formatQuantity, formatUsdPrice } from '../../../utils/format';
+import { fallbackFxNote, formatKrw, formatQuantity, formatUsdPrice } from '../../../utils/format';
 import { gainLossClass } from '../../../utils/gainLoss';
 import { ChartCard } from '@components/charts/backtest/shared/ChartPanel';
 import { formatKrwTick, formatMonthTick } from '@components/charts/backtest/shared/chartStyle';
@@ -82,7 +82,7 @@ const HOLDING_COLUMNS: StatsColumn<ProfitHolding>[] = [
   },
 ];
 
-// 수익 금액과 그 날짜 투자 원금 대비 %, 날짜 · 그날 환율로 바꾼 원금(원금이 0 이면 날짜만)
+// 수익 금액과 가장 많이 넣었던 원금 대비 %, 날짜 · 그날 환율로 바꾼 원금(원금이 0 이면 날짜만)
 const ProfitStat: React.FC<{ label: string; point: ProfitPoint | null; dateSuffix?: string }> = ({
   label,
   point,
@@ -94,7 +94,7 @@ const ProfitStat: React.FC<{ label: string; point: ProfitPoint | null; dateSuffi
       label={label}
       amount={point?.profitKrw ?? null}
       percent={point && invested ? (point.profitKrw / invested) * 100 : null}
-      details={point ? [`${point.date}${dateSuffix}`, invested ? `원금 ${formatKrw(Math.round(invested))}(그날 환율)` : null] : []}
+      details={point ? [`${point.date}${dateSuffix}`, invested ? `최대 원금 ${formatKrw(Math.round(invested))}(그날 환율)` : null] : []}
     />
   );
 };
@@ -104,8 +104,10 @@ interface ProfitTabProps {
   period: ProfitFlowPeriod;
   // 현재 · 최고 · 최저 수익 카드의 수익 흐름
   flow?: ProfitFlowResponse;
-  // 오늘 총자산(원화)과 이름 줄 오른쪽 계좌 이름 · 계좌 수
-  assets: number;
+  // 오늘 총자산(원화, 환율을 못 받았으면 null)과 이름 줄 오른쪽 계좌 이름 · 계좌 수
+  assets: number | null;
+  // 고정 대체 환율로 셌으면 그 환율
+  fallbackRate?: number | null;
   // 보유 평가액을 못 받아 총자산이 현금만인지
   stocksUnavailable?: boolean;
   scope?: string;
@@ -114,7 +116,7 @@ interface ProfitTabProps {
 }
 
 // 계좌 통계 수익 탭(총자산 · 수익 카드, 달마다 수익 막대, 판 거래 · 들고 있는 종목 표)
-export const ProfitTab: React.FC<ProfitTabProps> = ({ accountId, period, flow, assets, stocksUnavailable, scope, accountNames }) => {
+export const ProfitTab: React.FC<ProfitTabProps> = ({ accountId, period, flow, assets, fallbackRate, stocksUnavailable, scope, accountNames }) => {
   const detail = useQuery({
     queryKey: ['portfolio', 'stats', 'profit', accountId, period],
     queryFn: async () => (await portfolioApi.getProfitDetail(accountId, period)).data,
@@ -123,6 +125,10 @@ export const ProfitTab: React.FC<ProfitTabProps> = ({ accountId, period, flow, a
   });
   const points = flow?.points ?? [];
   const last = points.length > 0 ? points[points.length - 1] : null;
+  const assetsDetail =
+    assets == null ? '환율을 불러오지 못해 계산하지 못했습니다'
+      : [stocksUnavailable ? '현금만(보유 평가액을 못 받음)' : '현금 + 보유 평가액', fallbackRate ? fallbackFxNote(fallbackRate) : null]
+        .filter(Boolean).join(' · ');
 
   const renderDetail = () => {
     if (detail.isPending) return <StatsLoading />;
@@ -177,7 +183,7 @@ export const ProfitTab: React.FC<ProfitTabProps> = ({ accountId, period, flow, a
     <div className="space-y-6">
       <StatsCards
         top={[
-          <ValueStat label="오늘 총자산" aside={scope} value={formatKrw(Math.round(assets))} detail={stocksUnavailable ? '현금만(보유 평가액을 못 받음)' : '현금 + 보유 평가액'} />,
+          <ValueStat label="오늘 총자산" aside={scope} value={assets == null ? '-' : formatKrw(Math.round(assets))} detail={assetsDetail} />,
           <ProfitStat label="현재 수익" point={last} dateSuffix=" 기준" />,
         ]}
         bottom={[

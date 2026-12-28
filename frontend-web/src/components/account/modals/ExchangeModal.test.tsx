@@ -126,6 +126,15 @@ describe('ExchangeModal 현재 환율', () => {
     expect(onClose).toHaveBeenCalled()
   })
 
+  it('빠른 금액 단추는 넣는 원화를 글로 보이고 누를 때마다 더한다', async () => {
+    renderWith({ rate: 1450 })
+
+    await userEvent.click(screen.getByRole('button', { name: '+₩100만' }))
+    await userEvent.click(screen.getByRole('button', { name: '+₩1,000만' }))
+
+    expect(screen.getByPlaceholderText('환전할 KRW 금액')).toHaveValue('11,000,000')
+  })
+
   it('환율을 아직 못 받았으면 막는다', async () => {
     const alert = vi.spyOn(notify, 'error').mockImplementation(() => {})
     vi.mocked(accountsApi.getCurrentExchangeRate).mockReturnValue(new Promise(() => {}) as never)

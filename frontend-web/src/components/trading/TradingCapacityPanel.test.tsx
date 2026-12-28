@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, waitFor } from '@testing-library/react'
+import { AxiosError } from 'axios'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import TradingCapacityPanel from './TradingCapacityPanel'
 import { tradeApi } from '../../services/api'
@@ -19,6 +20,8 @@ beforeEach(() => {
   canSell.mockResolvedValue({ data: { currentHoldings: 10, maxSellableShares: 10, totalValue: 996.5 } } as never)
 })
 
+const OHLC = { open: 9, high: 9.5, low: 8.5, close: 9 }
+
 function renderPanel(orderType: 'buy' | 'sell', priceType: PriceType, currentPrice: number) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   render(
@@ -30,6 +33,7 @@ function renderPanel(orderType: 'buy' | 'sell', priceType: PriceType, currentPri
         orderType={orderType}
         priceType={priceType}
         currentPrice={currentPrice}
+        ohlc={OHLC}
       />
     </QueryClientProvider>
   )
@@ -110,7 +114,7 @@ describe('TradingCapacityPanel', () => {
   })
 
   it('지정가 매도는 수수료만 뺐다고 알린다', async () => {
-    renderPanel('sell', 'limit', 100)
+    renderPanel('sell', 'limit', 9)
 
     expect(await screen.findByText('받을 금액(수수료 뺌)')).toBeInTheDocument()
   })
@@ -122,12 +126,28 @@ describe('TradingCapacityPanel', () => {
     expect(await screen.findByText('거래 가능 수량을 불러오지 못했습니다')).toBeInTheDocument()
   })
 
+  it('서버가 문구를 주면 그대로 보인다', async () => {
+    canBuy.mockRejectedValue(new AxiosError('x', 'ERR_BAD_REQUEST', undefined, null, {
+      status: 400, statusText: '', headers: {}, config: {} as never, data: { detail: '거래일이 휴장일입니다' },
+    }))
+    renderBuyPanel('close', 9.1)
+
+    expect(await screen.findByText('거래일이 휴장일입니다')).toBeInTheDocument()
+  })
+
+  it('저가 ~ 고가 밖 지정가는 묻지 않고 선택 가능 범위를 보인다', async () => {
+    renderBuyPanel('limit', 15)
+
+    expect(await screen.findByText(/선택 가능 범위: \$8\.50 ~ \$9\.50/)).toBeInTheDocument()
+    expect(canBuy).not.toHaveBeenCalled()
+  })
+
   it('지정가를 치는 동안에는 요청하지 않고 입력이 멈춘 값으로 한 번만 묻는다', async () => {
     const { rerender } = render(<></>)
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
     const panel = (price: number) => (
       <QueryClientProvider client={client}>
-        <TradingCapacityPanel accountId={3} symbol="TSLL" tradeDate="2026-10-05" orderType="buy" priceType="limit" currentPrice={price} />
+        <TradingCapacityPanel accountId={3} symbol="TSLL" tradeDate="2026-10-05" orderType="buy" priceType="limit" currentPrice={price} ohlc={{ open: 120, high: 130, low: 120, close: 125 }} />
       </QueryClientProvider>
     )
     for (const price of [1, 12, 123, 123.4, 123.45]) rerender(panel(price))

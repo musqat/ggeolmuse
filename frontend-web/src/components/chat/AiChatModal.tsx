@@ -22,6 +22,7 @@ const SYMBOL_PLACEHOLDER = '종목 코드를 입력해주세요 (예: AAPL)';
 const QUESTION_PLACEHOLDER = '예: RSI 어때? · 1년 추이는? · 배당은?';
 const RECOMMEND_PLACEHOLDER = '예: 애플을 5년 동안 매달 100만 원씩 샀다면?';
 // 입력 길이 제한(서버와 같게 종목 코드 16자 · 질문 500자)
+const USED_UP_PLACEHOLDER = '오늘 횟수를 다 썼습니다';
 const SYMBOL_MAX_LENGTH = 16;
 const QUESTION_MAX_LENGTH = 500;
 
@@ -89,9 +90,9 @@ const AiChatModal: React.FC<AiChatModalProps> = ({ onRequireLogin, onRunSettings
     }
   }, [authLoading, isAuthenticated, resetRecommend]);
 
-  // 남은 횟수를 모르면 열 때 묻기(실패하면 다음 응답까지 숨김)
+  // 남은 횟수를 모르거나 0회면 열 때 묻기(실패하면 다음 응답까지 숨김)
   useEffect(() => {
-    if (!isOpen || !isAuthenticated || remaining !== null) return;
+    if (!isOpen || !isAuthenticated || (remaining ?? 0) > 0) return;
     let stale = false;
     aiChatApi
       .quota()
@@ -160,6 +161,11 @@ const AiChatModal: React.FC<AiChatModalProps> = ({ onRequireLogin, onRunSettings
       setRemaining(res.data.remaining);
     } catch (e: unknown) {
       if (getApiErrorCode(e) === 'CONVERSATION_NOT_FOUND') setSession(null);
+      else if (loadChatSession()?.conversationId === current.conversationId) {
+        // 답을 못 받은 질문은 대화에서 빼고 입력 칸으로 되돌림(그 사이 대화가 바뀌거나 지워졌으면 버림)
+        setSession(current);
+        setInput(msg);
+      }
       setError(errorText(e));
     } finally {
       setPending(null);
@@ -186,12 +192,14 @@ const AiChatModal: React.FC<AiChatModalProps> = ({ onRequireLogin, onRunSettings
 
   // 추천을 고르면 종목 대화가 있어도 추천 화면(처음으로를 누르면 종목 대화로)
   const recommending = recommendChosen;
+  // 종목 질문을 오늘 다 썼는지(추천 · 종목 고르기는 그대로)
+  const usedUp = !recommending && session !== null && remaining === 0;
   const showInput = session !== null || stockChosen || recommending;
 
   const handleSend = () => {
     const text = input;
     setInput('');
-    if (recommending) recommend.send(text);
+    if (recommending) void recommend.send(text).then((kept) => kept || setInput(text));
     else if (session) ask(text);
     else start(text);
   };
@@ -399,14 +407,14 @@ const AiChatModal: React.FC<AiChatModalProps> = ({ onRequireLogin, onRunSettings
                 // 한글을 조합하는 Enter 는 글자 확정으로 두고 보내지 않음
                 onKeyDown={(e) => e.key === 'Enter' && !e.nativeEvent.isComposing && handleSend()}
                 data-autofocus
-                placeholder={recommending ? RECOMMEND_PLACEHOLDER : session ? QUESTION_PLACEHOLDER : SYMBOL_PLACEHOLDER}
+                placeholder={recommending ? RECOMMEND_PLACEHOLDER : usedUp ? USED_UP_PLACEHOLDER : session ? QUESTION_PLACEHOLDER : SYMBOL_PLACEHOLDER}
                 maxLength={session || recommending ? QUESTION_MAX_LENGTH : SYMBOL_MAX_LENGTH}
                 className="flex-1 px-3 py-2 border border-line-strong rounded-lg focus:outline-none focus:ring-2 focus:ring-brand"
-                disabled={loading}
+                disabled={loading || usedUp}
               />
               <button
                 onClick={handleSend}
-                disabled={loading}
+                disabled={loading || usedUp}
                 aria-label="보내기"
                 className="bg-brand text-brand-ink px-3 rounded-lg hover:bg-brand-dark disabled:opacity-50"
               >

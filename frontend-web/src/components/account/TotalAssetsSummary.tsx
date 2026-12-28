@@ -1,9 +1,10 @@
 import React from 'react';
 import { DollarSign } from 'lucide-react';
-import { formatFxRate } from '../../utils/format';
+import { fallbackFxNote, formatFxRate } from '../../utils/format';
 
 export interface TotalAssetsSummaryProps {
-  totalAssets: number;
+  // 환율을 못 받아 계산하지 못했으면 null
+  totalAssets: number | null;
   accountCount: number;
   currentExchangeRate: number;
   formatBalance: (amount: number, currency: 'KRW' | 'USD') => string;
@@ -29,9 +30,9 @@ export const TotalAssetsSummary: React.FC<TotalAssetsSummaryProps> = ({
       <div className="flex items-center justify-between">
         <div>
           <p className="text-brand-ink/90 text-sm font-medium">총 자산</p>
-          <p className="text-3xl font-bold">{formatBalance(totalAssets, 'KRW')}</p>
+          <p className="text-3xl font-bold">{totalAssets == null ? '-' : formatBalance(totalAssets, 'KRW')}</p>
           <p className="text-brand-ink/90 text-sm mt-1">{accountCount}개 계좌</p>
-          {stocksUnavailable && (
+          {totalAssets != null && stocksUnavailable && (
             <p className="text-brand-ink/90 text-xs mt-1">주식 평가액을 불러오지 못해 현금만 셌습니다</p>
           )}
         </div>
@@ -42,7 +43,7 @@ export const TotalAssetsSummary: React.FC<TotalAssetsSummaryProps> = ({
             <DollarSign className="w-4 h-4" />
             <span>
               {exchangeRateFallback
-                ? `환율을 불러오지 못해 임시 환율 ${formatFxRate(currentExchangeRate)}/USD 로 셌습니다`
+                ? fallbackFxNote(currentExchangeRate)
                 : `현재 환율: ${formatFxRate(currentExchangeRate)}/USD`}
             </span>
           </div>

@@ -209,13 +209,13 @@ const ExchangeModal: React.FC<ExchangeModalProps> = ({
                   onClick={() => setExchangeAmount((current) => addAmount(current, 1000000))}
                   className="py-2 px-3 bg-elevated text-tx-1 rounded-md hover:bg-hover transition-colors text-sm"
                 >
-                  +$1천 (₩100만)
+                  +₩100만
                 </button>
                 <button
                   onClick={() => setExchangeAmount((current) => addAmount(current, 10000000))}
                   className="py-2 px-3 bg-elevated text-tx-1 rounded-md hover:bg-hover transition-colors text-sm"
                 >
-                  +$1만 (₩1000만)
+                  +₩1,000만
                 </button>
                 <button
                   onClick={() => {

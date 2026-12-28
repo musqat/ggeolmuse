@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { authApi } from '../services/api';
-import { tokenManager } from '../utils/auth';
+import { saveLoginToken } from '../utils/auth';
 import { getApiErrorMessage } from '../utils/apiError';
 import { OAUTH_STATE_KEY, oauthRedirectUri, PKCE_VERIFIER_KEY, takeOAuthReturnPath } from '../utils/googleLogin';
 import { Spinner } from '../components/common/Spinner';
@@ -57,7 +57,7 @@ const OAuthCallback: React.FC = () => {
           codeVerifier,
           redirectUri: oauthRedirectUri(window.location.origin),
         });
-        tokenManager.setToken(data.accessToken);
+        saveLoginToken(data.accessToken);
 
         // 홈(또는 로그인 전에 정해 둔 화면)을 새로 열기
         window.location.href = takeOAuthReturnPath();

@@ -4,6 +4,7 @@ import com.muscat.commonlib.util.Decimals;
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.OptionalInt;
+import java.util.stream.IntStream;
 
 // 체결가와 체결일 저가 · 고가(분할 기준)로 체결가에 아직 안 들어간 분할 찾기
 public final class SplitPricing {
@@ -17,26 +18,32 @@ public final class SplitPricing {
   private SplitPricing() {
   }
 
-  // ratios 는 거래일 뒤 분할 비율(날짜 순), 체결가가 저가 ~ 고가 × 뒤쪽 분할 곱 범위에 드는 분할 수(0 은 이미 분할 기준, 맞는 수가 없거나 둘 이상이면 빈 값)
-  public static OptionalInt pendingCount(BigDecimal price, BigDecimal low, BigDecimal high, List<BigDecimal> ratios) {
+  // ratios 는 거래일 뒤 분할 비율(날짜 순), 체결가가 저가 ~ 고가 × 뒤쪽 분할 곱 범위에 드는 분할 수(0 은 이미 분할 기준, 맞는 수가 없으면 수정 종가 ~ 고가로 다시 찾고 그래도 없거나 둘 이상이면 빈 값)
+  public static OptionalInt pendingCount(BigDecimal price, BigDecimal low, BigDecimal high, BigDecimal adjustedClose,
+                                         List<BigDecimal> ratios) {
     if (ratios.isEmpty()) {
       return OptionalInt.of(0);
     }
     if (!Decimals.isPositive(price) || !Decimals.isPositive(low) || !Decimals.isPositive(high)) {
       return OptionalInt.empty();
     }
-    OptionalInt found = OptionalInt.empty();
-    for (int count = 0; count <= ratios.size(); count++) {
-      BigDecimal product = lastProduct(ratios, count);
-      if (!within(price, low.multiply(product), high.multiply(product))) {
-        continue;
-      }
-      if (found.isPresent()) {
-        return OptionalInt.empty();
-      }
-      found = OptionalInt.of(count);
+    List<Integer> counts = fittingCounts(price, low, high, ratios);
+    if (counts.isEmpty() && Decimals.isPositive(adjustedClose) && adjustedClose.compareTo(low) < 0) {
+      counts = fittingCounts(price, adjustedClose, high, ratios);
     }
-    return found;
+    return counts.size() == 1 ? OptionalInt.of(counts.getFirst()) : OptionalInt.empty();
+  }
+
+  // 체결가가 low ~ high × 뒤쪽 분할 곱 범위에 드는 분할 수 모두
+  private static List<Integer> fittingCounts(BigDecimal price, BigDecimal low, BigDecimal high,
+                                             List<BigDecimal> ratios) {
+    return IntStream.rangeClosed(0, ratios.size())
+      .filter(count -> {
+        BigDecimal product = lastProduct(ratios, count);
+        return within(price, low.multiply(product), high.multiply(product));
+      })
+      .boxed()
+      .toList();
   }
 
   // 뒤쪽 count 개 분할 비율의 곱

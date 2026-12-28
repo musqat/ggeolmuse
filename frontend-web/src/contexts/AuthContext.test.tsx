@@ -1,10 +1,10 @@
 import React from 'react'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { renderHook, waitFor, act } from '@testing-library/react'
+import { render, renderHook, screen, waitFor, act } from '@testing-library/react'
 import { AxiosError, type AxiosResponse } from 'axios'
 import { authApi, refreshAccessToken } from '../services/api'
 import { useAuth } from '../hooks/useAuth'
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query'
 import { AuthProvider } from './AuthContext'
 
 vi.mock('../services/api', () => ({
@@ -29,6 +29,9 @@ const validToken = () => `h.${btoa(JSON.stringify({ exp: Math.floor(Date.now() /
 const expiredToken = `h.${btoa(JSON.stringify({ exp: 1 }))}.s`
 const httpError = (status: number) =>
   new AxiosError('fail', 'ERR', undefined, undefined, { status, data: {}, statusText: '', headers: {}, config: {} } as AxiosResponse)
+const CHAT_KEY = 'ggeolmuse_ai_chat'
+const savedChat = () => JSON.stringify({ conversationId: 'c', symbol: 'AAPL', turns: [], updatedAt: Date.now() })
+const tokenOf = (sub: string) => `h.${btoa(JSON.stringify({ sub, exp: Math.floor(Date.now() / 1000) + 3600 }))}.s`
 const ok = <T,>(data: T) => ({ data }) as AxiosResponse<T>
 
 // 로그아웃 뒤 캐시를 볼 수 있게 테스트마다 새 클라이언트
@@ -158,6 +161,34 @@ describe('AuthProvider 처음 확인', () => {
     expect(localStorage.getItem('accessToken')).toBeNull()
   })
 
+  it.each([
+    ['갱신을 거절당하면', expiredToken, () => refresh.mockRejectedValue(httpError(401))],
+    ['갱신이 서버 오류면', expiredToken, () => refresh.mockRejectedValue(httpError(503))],
+    ['토큰이 없으면', null, () => {}],
+  ])('%s 확인하는 사이 받던 공개 시세를 그대로 보인다', async (_, token, arrange) => {
+    if (token) localStorage.setItem('accessToken', token)
+    arrange()
+    let give!: (price: string) => void
+    const Quote = () => <p>{useQuery({ queryKey: ['quote'], queryFn: () => new Promise<string>((r) => { give = r }) }).data ?? '로딩'}</p>
+    const Status = () => <p>{useAuth().isLoading ? '확인 중' : '확인 끝'}</p>
+    render(wrapper({ children: <><Quote /><Status /></> }))
+    await screen.findByText('확인 끝')
+
+    act(() => give('238.15'))
+
+    expect(await screen.findByText('238.15')).toBeInTheDocument()
+  })
+
+  it.each([[503, true], [401, false]])('내 정보 받기가 %i 면 남은 AI 대화를 둔다: %s', async (status, kept) => {
+    localStorage.setItem('accessToken', validToken())
+    localStorage.setItem(CHAT_KEY, savedChat())
+    api.getCurrentUser.mockRejectedValue(httpError(status))
+
+    await renderAuth()
+
+    expect(localStorage.getItem(CHAT_KEY) !== null).toBe(kept)
+  })
+
   it('관리자면 isAdmin 이 참이다', async () => {
     localStorage.setItem('accessToken', validToken())
     api.getCurrentUser.mockResolvedValue(ok({ ...USER, role: 'ADMIN' }) as never)
@@ -181,6 +212,18 @@ describe('AuthProvider 로그인', () => {
     expect(localStorage.getItem('refreshToken')).toBeNull()
     expect(result.current.isAuthenticated).toBe(true)
     expect(result.current.user).toEqual(USER)
+  })
+
+  it.each([['same', true], ['other', false]])('앞 사용자의 토큰이 남은 채 %s 로 로그인하면 AI 대화를 둔다: %s', async (sub, kept) => {
+    localStorage.setItem('accessToken', tokenOf('same'))
+    localStorage.setItem(CHAT_KEY, savedChat())
+    api.getCurrentUser.mockRejectedValueOnce(httpError(503)).mockResolvedValue(ok(USER) as never)
+    const { result } = await renderAuth()
+    api.login.mockResolvedValue(ok({ accessToken: tokenOf(sub), expiresIn: 3600 }) as never)
+
+    await act(() => result.current.login('u@example.local', 'pw'))
+
+    expect(localStorage.getItem(CHAT_KEY) !== null).toBe(kept)
   })
 
   it.each([401, 500])('%i 이면 다시 보내지 않고 예외가 나며 토큰을 지운다', async (status) => {

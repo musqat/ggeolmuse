@@ -51,6 +51,20 @@ class RequestParamsWebTest {
   @MockitoBean
   private HoldingsService holdingsService;
 
+  @ParameterizedTest(name = "{0}")
+  @ValueSource(strings = {"/api/trade/buy", "/api/trade/can-buy"})
+  @DisplayName("거래일이 저장할 수 없는 0년이면 400 이고 서비스까지 가지 않는다")
+  void tradeDate_NotStorable(String path) throws Exception {
+    String body = """
+      {"accountId": "12345678", "symbol": "AAPL", "quantity": 1, "tradeDate": "0000-01-01", "priceType": "CLOSE"}""";
+    mockMvc.perform(post(path).header("Idempotency-Key", "11111111-1111-1111-1111-111111111111")
+        .contentType(MediaType.APPLICATION_JSON).content(body).with(jwt()))
+      .andExpect(status().isBadRequest())
+      .andExpect(jsonPath("$.errorCode").value("VALIDATION_ERROR"));
+
+    verifyNoInteractions(tradingService, tradingCapacityService);
+  }
+
   @ParameterizedTest(name = "page={0} size={1}")
   @CsvSource({"0, 10000", "0, 101", "0, 0", "-1, 20"})
   @DisplayName("거래 내역 크기가 1 ~ 100 밖이거나 페이지가 음수면 400 이고 서비스까지 가지 않는다")

@@ -65,3 +65,9 @@ export function getApiErrorTraceId(error: unknown): string | undefined {
 export function getApiErrorStatus(error: unknown): number | undefined {
   return isAxiosError(error) ? error.response?.status : undefined;
 }
+
+/** 조회 재시도 한 번(4xx 는 다시 물어도 같아 그대로 실패) */
+export function retryOnce(failureCount: number, error: unknown): boolean {
+  const status = getApiErrorStatus(error);
+  return failureCount < 1 && !(status !== undefined && status >= 400 && status < 500);
+}

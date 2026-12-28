@@ -18,6 +18,7 @@ import com.muscat.trade.domain.dto.SplitBackfillStatus;
 import com.muscat.trade.domain.dto.SplitRatio;
 import com.muscat.trade.domain.dto.market.SplitDto;
 import com.muscat.trade.domain.port.MarketDataPort;
+import com.muscat.trade.domain.repository.ScheduleLockRepository;
 import com.muscat.trade.domain.repository.TradeRepository;
 import com.muscat.trade.domain.service.StockSplitService;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
@@ -54,6 +55,9 @@ class StockSplitBackfillServiceImplTest {
   private TradeRepository tradeRepository;
 
   @Mock
+  private ScheduleLockRepository scheduleLockRepository;
+
+  @Mock
   private MarketDataPort marketDataPort;
 
   @Mock
@@ -72,7 +76,7 @@ class StockSplitBackfillServiceImplTest {
   @BeforeEach
   void setUp() {
     registry = new SimpleMeterRegistry();
-    service = new StockSplitBackfillServiceImpl(tradeRepository, marketDataPort, stockSplitService,
+    service = new StockSplitBackfillServiceImpl(tradeRepository, scheduleLockRepository, marketDataPort, stockSplitService,
       queued::add, Clock.fixed(Instant.parse("2026-11-13T03:00:00Z"), ZoneId.of("Asia/Seoul")), registry, lockProvider);
     lenient().when(lockProvider.lock(any())).thenReturn(Optional.of(simpleLock));
   }
@@ -161,12 +165,20 @@ class StockSplitBackfillServiceImplTest {
   }
 
   @Test
-  @DisplayName("잠금이 잡혀 있으면(다른 파드 실행 · 방금 끝난 정오 실행) 실행기에 넘기지 않고 돌지 않음으로 답함")
+  @DisplayName("잠금이 잡혀 있으면(다른 파드 실행 · 방금 끝난 정오 실행) 실행기에 넘기지 않고 진행 중으로 답함")
   void start_LockHeld_NotStarted() {
     given(lockProvider.lock(any())).willReturn(Optional.empty());
 
-    assertThat(service.start()).isEqualTo(new SplitBackfillStatus(false, null));
+    assertThat(service.start()).isEqualTo(new SplitBackfillStatus(true, null));
     assertThat(queued).isEmpty();
+  }
+
+  @Test
+  @DisplayName("다른 파드가 잠금을 잡고 있으면 상태도 진행 중")
+  void status_LockHeldByOtherPod() {
+    given(scheduleLockRepository.isHeld(StockSplitBackfillServiceImpl.LOCK_NAME, LocalDateTime.of(2026, 11, 13, 3, 0))).willReturn(true);
+
+    assertThat(service.status()).isEqualTo(new SplitBackfillStatus(true, null));
   }
 
   @Test

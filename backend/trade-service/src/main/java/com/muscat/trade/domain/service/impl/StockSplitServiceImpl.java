@@ -82,7 +82,7 @@ public class StockSplitServiceImpl implements StockSplitService {
   private record Applied(int trades, List<TradePosition> positions) {
   }
 
-  private record DayRange(BigDecimal low, BigDecimal high) {
+  private record DayRange(BigDecimal low, BigDecimal high, BigDecimal adjustedClose) {
   }
 
   // 수량을 한 번에 반올림하는 체결 묶음
@@ -139,7 +139,7 @@ public class StockSplitServiceImpl implements StockSplitService {
         noPriceTrades.increment();
         throw new TradeException(TradeResponse.PRICE_DATA_UNAVAILABLE);
       }
-      OptionalInt count = SplitPricing.pendingCount(trade.getPrice(), range.low(), range.high(),
+      OptionalInt count = SplitPricing.pendingCount(trade.getPrice(), range.low(), range.high(), range.adjustedClose(),
         ratios.subList(ratios.size() - later, ratios.size()));
       if (count.isEmpty()) {
         log.warn("체결가로 분할 전후를 가리지 못해 맞추지 않음: tradeId={}, symbol={}, tradeDate={}, price={}",
@@ -260,7 +260,7 @@ public class StockSplitServiceImpl implements StockSplitService {
 
   private static DayRange rangeOf(OHLCPriceDto candle) {
     return new DayRange(Objects.requireNonNullElse(candle.lowPrice(), candle.closePrice()),
-      Objects.requireNonNullElse(candle.highPrice(), candle.closePrice()));
+      Objects.requireNonNullElse(candle.highPrice(), candle.closePrice()), candle.adjustedClose());
   }
 
   private boolean requestDividendReconcile(TradePosition position) {

@@ -1,5 +1,6 @@
 // JWT 토큰 관리 유틸리티
 import { isAxiosError } from 'axios';
+import { saveChatSession } from './aiChatHistory';
 
 export interface JwtPayload {
   exp?: number;
@@ -70,6 +71,14 @@ export const tokenManager = {
 
     return !tokenManager.isTokenExpired(token);
   },
+};
+
+// 새로 로그인한 토큰 저장(앞서 이 기기를 쓰던 사용자와 다르면 남은 AI 대화를 지움)
+export const saveLoginToken = (accessToken: string): void => {
+  const before = tokenManager.getToken();
+  const beforeUser = before ? tokenManager.decodeToken(before)?.sub : undefined;
+  if (beforeUser !== tokenManager.decodeToken(accessToken)?.sub) saveChatSession(null);
+  tokenManager.setToken(accessToken);
 };
 
 // 인증 상태 확인

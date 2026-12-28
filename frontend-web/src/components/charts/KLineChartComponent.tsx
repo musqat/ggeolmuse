@@ -15,6 +15,8 @@ import {
 } from './indicators/indicators';
 
 interface KLineChartComponentProps {
+  // 바뀌면 그린 선을 지움(그리기 도구가 있는 화면)
+  symbol?: string;
   data: CandlestickChartData[];
   showIndicatorPanel?: boolean;
   height?: number;
@@ -184,6 +186,7 @@ const DRAW_TOOLS = [
 const isDark = () => document.documentElement.dataset.theme !== 'light';
 
 const KLineChartComponent: React.FC<KLineChartComponentProps> = ({
+  symbol,
   data,
   showIndicatorPanel = false,
   height = 600,
@@ -221,8 +224,9 @@ const KLineChartComponent: React.FC<KLineChartComponentProps> = ({
   // 도구를 고르면 그리기 시작, 고른 도구를 다시 누르거나 다른 도구로 바꾸면 다 그리지 않은 선만 지움
   const startDrawing = (toolName: string) => {
     if (!chartRef.current) return;
-    if (drawingRef.current) chartRef.current.removeOverlay(drawingRef.current);
+    const unfinished = drawingRef.current;
     drawingRef.current = null;
+    if (unfinished) chartRef.current.removeOverlay(unfinished);
     if (activeTool === toolName) {
       setActiveTool(null);
       return;
@@ -232,6 +236,14 @@ const KLineChartComponent: React.FC<KLineChartComponentProps> = ({
       onDrawEnd: () => {
         drawingRef.current = null;
         setActiveTool(null);
+        return false;
+      },
+      // 오른쪽 클릭으로 그리던 선을 지우면 도구 선택도 풂
+      onRemoved: ({ overlay }) => {
+        if (overlay.id === drawingRef.current) {
+          drawingRef.current = null;
+          setActiveTool(null);
+        }
         return false;
       },
     });
@@ -245,6 +257,11 @@ const KLineChartComponent: React.FC<KLineChartComponentProps> = ({
     drawingRef.current = null;
     setActiveTool(null);
   };
+
+  // 종목이 바뀌면 앞 종목에 그린 선 지우기
+  useEffect(() => {
+    clearDrawings();
+  }, [symbol]);
 
   // 차트 만들기
   useEffect(() => {

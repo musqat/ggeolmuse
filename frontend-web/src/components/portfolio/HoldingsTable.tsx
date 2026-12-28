@@ -15,7 +15,7 @@ import {
   ROW_CARD_TITLE,
 } from '../common/rowCards';
 
-const COLUMNS = ['종목', '보유량', '평균단가', '현재가', '평가금액', '손익'];
+const COLUMNS = ['종목', '보유량', '평균단가', '현재가', '평가금액', '손익', '받은 배당'];
 
 const TITLE = `${ROW_CARD_TITLE} sm:px-6 sm:py-4 sm:whitespace-nowrap`;
 const CELL = `${ROW_CARD_CELL} text-sm text-tx-1 sm:px-6 sm:py-4 sm:text-left sm:whitespace-nowrap`;
@@ -26,7 +26,7 @@ export const HoldingsTable: React.FC<{ holdings: HoldingResponse[] }> = ({ holdi
     <div className="px-6 py-4 border-b border-line">
       <div className="flex items-center justify-between">
         <h3 className="text-lg font-semibold text-tx-1">보유 종목</h3>
-        <p className="text-xs text-tx-2">* 수수료가 포함되지 않은 수익률입니다</p>
+        <p className="text-xs text-tx-2">* 손익은 수수료 · 배당을 넣지 않은 값, 받은 배당은 세후</p>
       </div>
     </div>
 
@@ -82,6 +82,9 @@ export const HoldingsTable: React.FC<{ holdings: HoldingResponse[] }> = ({ holdi
                   ) : (
                     <span className="text-tx-3">-</span>
                   )}
+                </td>
+                <td className={CELL} data-label="받은 배당">
+                  {holding.totalDividends ? formatUsd(holding.totalDividends) : '-'}
                 </td>
               </tr>
             ))

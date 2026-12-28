@@ -2,7 +2,7 @@ package com.muscat.marketdata.api.controller;
 
 import com.muscat.commonlib.constants.CommonConstants;
 import com.muscat.commonlib.dto.FxRateRangeDto;
-import com.muscat.marketdata.common.validation.StorableDate;
+import com.muscat.commonlib.validation.StorableDate;
 import com.muscat.marketdata.domain.dto.DividendDto;
 import com.muscat.marketdata.domain.dto.FxRateDto;
 import com.muscat.marketdata.domain.dto.OHLCPriceDto;

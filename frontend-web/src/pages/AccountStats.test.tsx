@@ -183,9 +183,9 @@ describe('AccountStats', () => {
     expect(await screen.findByText('+₩250,000')).toBeInTheDocument()
     expect(portfolioApi.getProfitFlow).toHaveBeenCalledWith('all', 'ALL')
     expect(statLabels()).toEqual(['오늘 총자산', '현재 수익', '최고 수익', '최저 수익'])
-    expect(stat('현재 수익')).toHaveTextContent('현재 수익+₩250,000(+10.00%)2026-07-06 기준 · 원금 ₩2,500,000(그날 환율)')
-    expect(stat('최고 수익')).toHaveTextContent('최고 수익+₩400,000(+20.00%)2026-07-02 · 원금 ₩2,000,000(그날 환율)')
-    expect(stat('최저 수익')).toHaveTextContent('최저 수익-₩50,000(-2.00%)2026-07-03 · 원금 ₩2,500,000(그날 환율)')
+    expect(stat('현재 수익')).toHaveTextContent('현재 수익+₩250,000(+10.00%)2026-07-06 기준 · 최대 원금 ₩2,500,000(그날 환율)')
+    expect(stat('최고 수익')).toHaveTextContent('최고 수익+₩400,000(+20.00%)2026-07-02 · 최대 원금 ₩2,000,000(그날 환율)')
+    expect(stat('최저 수익')).toHaveTextContent('최저 수익-₩50,000(-2.00%)2026-07-03 · 최대 원금 ₩2,500,000(그날 환율)')
     expect(screen.getByRole('tab', { name: '수익' })).toHaveAttribute('aria-selected', 'true')
     expect(screen.getByRole('button', { name: '전체' })).toHaveAttribute('aria-pressed', 'true')
   })
@@ -210,7 +210,18 @@ describe('AccountStats', () => {
     await waitFor(() => expect(stat('오늘 총자산')).toHaveTextContent('현금만(보유 평가액을 못 받음)'))
   })
 
-  it('그 날짜에 들고 있던 종목이 없으면(원금 0) % 와 원금 없이 날짜만 보인다', async () => {
+  it.each([
+    ['대체 환율로 셌으면 임시 환율', () => vi.mocked(accountsApi.getAccountBalance).mockResolvedValue({ data: { currentExchangeRate: 1350, exchangeRateFallback: true } } as never), '임시 환율 ₩1,350.00/USD'],
+    ['환율을 못 받으면 ₩0 대신 못 냈다', () => vi.mocked(accountsApi.getAccountBalance).mockRejectedValue(new Error('503')), '-환율을 불러오지 못해 계산하지 못했습니다'],
+  ])('%s고 오늘 총자산에 적는다', async (_, arrange, text) => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+    arrange()
+    renderPage()
+
+    await waitFor(() => expect(stat('오늘 총자산')).toHaveTextContent(text))
+  })
+
+  it('넣은 원금이 없으면(원금 0) % 와 원금 없이 날짜만 보인다', async () => {
     vi.mocked(portfolioApi.getProfitFlow).mockResolvedValue({
       data: { ...FLOW, worst: { date: '2026-07-03', profitKrw: -50_000, investedKrw: 0 } },
     } as never)

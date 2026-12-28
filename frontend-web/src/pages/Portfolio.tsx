@@ -8,7 +8,7 @@ import { SummaryCards } from '../components/portfolio/SummaryCards';
 import { AllocationList } from '../components/portfolio/AllocationList';
 import { HoldingsTable } from '../components/portfolio/HoldingsTable';
 import { allocationItems, totalAssetsUsd } from '../utils/portfolioAllocation';
-import { formatKrw, formatUsd } from '../utils/format';
+import { fallbackFxNote, formatKrw, formatUsd } from '../utils/format';
 import { LoadError } from '../components/common/LoadError';
 import { holdingsBacktestSettings, holdingsPortfolioRequest } from '../utils/backtestLinks';
 import { getTodayString } from '../utils/dateUtils';
@@ -18,7 +18,7 @@ const Portfolio: React.FC = () => {
   const navigate = useNavigate();
   const { isAuthenticated } = useAuth();
   const accountId = searchParams.get('accountId');
-  const { holdings, summary, balance, exchangeRate, loading, failed, retry } = usePortfolioData(accountId, isAuthenticated);
+  const { holdings, summary, balance, exchangeRate, exchangeRateFallback, loading, failed, retry } = usePortfolioData(accountId, isAuthenticated);
 
   // 계좌 ID 없음
   if (!accountId) {
@@ -74,6 +74,7 @@ const Portfolio: React.FC = () => {
                 USD: {formatUsd(Number(balance.balanceUsd))}
               </p>
             )}
+            {exchangeRateFallback && <p className="text-sm text-tx-2 mt-1">{fallbackFxNote(exchangeRate)}</p>}
           </div>
           {holdingsRequest && (
             <button

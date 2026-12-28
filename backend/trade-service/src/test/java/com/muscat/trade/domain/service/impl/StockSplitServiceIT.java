@@ -13,23 +13,32 @@ import com.muscat.jpatest.TradeJpaTestConfig;
 import com.muscat.trade.common.enums.type.TradeStatus;
 import com.muscat.trade.common.enums.type.TradeType;
 import com.muscat.trade.common.logging.TradeLogger;
+import com.muscat.trade.config.ShedLockConfig;
 import com.muscat.trade.domain.dto.SplitRatio;
 import com.muscat.trade.domain.entity.Holdings;
 import com.muscat.trade.domain.entity.Trade;
 import com.muscat.trade.domain.port.DividendReconcilePort;
 import com.muscat.trade.domain.port.MarketDataPort;
 import com.muscat.trade.domain.repository.HoldingsRepository;
+import com.muscat.trade.domain.repository.ScheduleLockRepository;
 import com.muscat.trade.domain.repository.StockSplitRepository;
 import com.muscat.trade.domain.repository.TradeRepository;
+import com.muscat.trade.domain.repository.impl.ScheduleLockRepositoryImpl;
 import com.muscat.trade.domain.service.StockSplitService;
 import com.muscat.trade.domain.service.support.HoldingsRebuilder;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.math.BigDecimal;
 import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.ZoneOffset;
 import java.util.List;
+import javax.sql.DataSource;
+import net.javacrumbs.shedlock.core.LockConfiguration;
+import net.javacrumbs.shedlock.core.SimpleLock;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -57,7 +66,7 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 @ActiveProfiles("test")
 @ContextConfiguration(classes = TradeJpaTestConfig.class)
-@Import({StockSplitServiceImpl.class, HoldingsRebuilder.class, StockSplitServiceIT.Beans.class})
+@Import({StockSplitServiceImpl.class, HoldingsRebuilder.class, ScheduleLockRepositoryImpl.class, StockSplitServiceIT.Beans.class})
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
 @Testcontainers
 @DisplayName("주식 분할 반영 통합 테스트 (TestContainers)")
@@ -107,11 +116,30 @@ class StockSplitServiceIT {
   @Autowired
   private StockSplitRepository stockSplitRepository;
 
+  @Autowired
+  private ScheduleLockRepository scheduleLockRepository;
+
+  @Autowired
+  private DataSource dataSource;
+
   @AfterEach
   void tearDown() {
     tradeRepository.deleteAllInBatch();
     holdingsRepository.deleteAllInBatch();
     stockSplitRepository.deleteAllInBatch();
+  }
+
+  @Test
+  @DisplayName("스케줄 잠금을 잡은 동안만 잡혀 있다고 보고, 다른 이름의 잠금은 보지 않는다")
+  void lockHeld_WhileLocked() {
+    SimpleLock lock = new ShedLockConfig().lockProvider(dataSource)
+      .lock(new LockConfiguration(Instant.now(), "split-test", Duration.ofMinutes(5), Duration.ZERO)).orElseThrow();
+
+    assertThat(scheduleLockRepository.isHeld("split-test", LocalDateTime.now(ZoneOffset.UTC))).isTrue();
+    assertThat(scheduleLockRepository.isHeld("other", LocalDateTime.now(ZoneOffset.UTC))).isFalse();
+
+    lock.unlock();
+    assertThat(scheduleLockRepository.isHeld("split-test", LocalDateTime.now(ZoneOffset.UTC))).isFalse();
   }
 
   private Trade completed(long accountId, TradeType type, String quantity, String price, LocalDate tradeDate) {

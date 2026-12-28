@@ -13,6 +13,7 @@ export type HoldingResponse = {
   currentValue?: number;              // 현재 평가액
   unrealizedPnL?: number;             // 미실현 손익
   returnRate?: number;                // 수익률
+  totalDividends?: number;            // 들고 있는 주식이 받은 세후 배당
   splitRatio?: number | null;         // 보유에 반영한 분할 비율 누적(분할 뒤 주식 수 ÷ 처음 주식 수)
 };
 

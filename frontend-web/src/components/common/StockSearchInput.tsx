@@ -131,11 +131,14 @@ const StockSearchInput: React.FC<StockSearchInputProps> = ({
   };
 
   const dropdown = isOpen && (
+    // eslint-disable-next-line jsx-a11y/interactive-supports-focus -- 포커스는 입력 칸에 두고 목록은 aria-controls 로 이음
     <div
       ref={dropdownRef}
       id={listId}
       role="listbox"
       aria-label="종목 찾기"
+      // 목록 · 스크롤 막대를 누르는 동안 입력 포커스 유지
+      onMouseDown={(e) => e.preventDefault()}
       className={`absolute z-10 mt-1 bg-surface shadow-lg max-h-60 rounded-md py-1 text-base ring-1 ring-black ring-opacity-5 overflow-auto focus:outline-none sm:text-sm ${
         variant === 'inline' ? 'left-2 right-2 top-full border border-line-strong' : 'w-full'
       }`}
@@ -149,8 +152,6 @@ const StockSearchInput: React.FC<StockSearchInputProps> = ({
             id={`${listId}-${index}`}
             role="option"
             aria-selected={index === active}
-            // 누르는 동안 입력 포커스 유지
-            onMouseDown={(e) => e.preventDefault()}
             onClick={() => handleSelectStock(stock)}
             data-testid="symbol-option"
             className="group cursor-pointer select-none relative py-2 pl-3 pr-9 hover:bg-brand hover:text-brand-ink aria-selected:bg-elevated aria-selected:shadow-[inset_3px_0_0_0_rgb(var(--brand-text))]"
