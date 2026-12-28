@@ -2,7 +2,8 @@ import React, { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { TrendingUp, TrendingDown, DollarSign, Package } from "lucide-react";
 import { tradeApi } from "../../services/api";
-import { toBackendPriceType, type PriceType } from "@/utils/priceUtils";
+import { toBackendPriceType, validatePriceRange, type OHLCData, type PriceType } from "@/utils/priceUtils";
+import { getServerMessage } from "@/utils/apiError";
 import { Spinner } from "../common/Spinner";
 import { formatShares, formatUsd, formatUsdPrice } from "@/utils/format";
 import { queryKeys } from "@/services/queryKeys";
@@ -17,6 +18,8 @@ interface TradingCapacityPanelProps {
   orderType: "buy" | "sell";
   priceType: PriceType;
   currentPrice: number;
+  // 거래일의 봉(지정가 범위 검사)
+  ohlc: OHLCData | null;
 }
 
 const TradingCapacityPanel: React.FC<TradingCapacityPanelProps> = ({
@@ -26,6 +29,7 @@ const TradingCapacityPanel: React.FC<TradingCapacityPanelProps> = ({
   orderType,
   priceType,
   currentPrice,
+  ohlc,
 }) => {
   const isLimit = priceType === "limit";
   // 지정가는 입력이 멈춘 값으로만 물음
@@ -36,9 +40,12 @@ const TradingCapacityPanel: React.FC<TradingCapacityPanelProps> = ({
     return () => clearTimeout(timer);
   }, [currentPrice, isLimit]);
   const price = isLimit ? settledPrice : currentPrice;
+  // 저가 ~ 고가 밖 지정가는 묻지 않고 범위를 안내
+  const range = isLimit && ohlc && price !== null && price > 0 ? validatePriceRange(price, ohlc) : null;
+  const outOfRange = range !== null && !range.isValid;
 
   // 거래 가능 수량(매수 수량은 주문과 같은 가격 유형으로 셈)
-  const { data: capacity = null, isLoading: loading, isError } = useQuery({
+  const { data: capacity = null, isLoading: loading, isError, error } = useQuery({
     queryKey: queryKeys.trade.capacity(accountId, symbol, tradeDate, orderType, priceType, isLimit ? price : null),
     queryFn: async () => {
       const payload = {
@@ -57,12 +64,20 @@ const TradingCapacityPanel: React.FC<TradingCapacityPanelProps> = ({
         return response.data;
       }
     },
-    enabled: !!accountId && !!symbol && !!tradeDate && price !== null && price > 0,
+    enabled: !!accountId && !!symbol && !!tradeDate && price !== null && price > 0 && !outOfRange,
     staleTime: staleTimes.capacity,
   });
 
   if (!accountId) {
     return null;
+  }
+
+  if (outOfRange) {
+    return (
+      <div className="bg-elevated border border-line rounded-lg p-4 mb-4 text-sm text-tx-2 whitespace-pre-line">
+        {range.message}
+      </div>
+    );
   }
 
   if (loading) {
@@ -81,7 +96,7 @@ const TradingCapacityPanel: React.FC<TradingCapacityPanelProps> = ({
   if (isError) {
     return (
       <div className="bg-elevated border border-line rounded-lg p-4 mb-4 text-sm text-tx-2">
-        거래 가능 수량을 불러오지 못했습니다
+        {getServerMessage(error) ?? '거래 가능 수량을 불러오지 못했습니다'}
       </div>
     );
   }

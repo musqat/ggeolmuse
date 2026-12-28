@@ -111,6 +111,18 @@ describe('StockSearchInput', () => {
     expect(onChange).not.toHaveBeenCalled()
   })
 
+  it('목록의 스크롤 막대를 눌러도 목록과 친 글자를 그대로 둔다', async () => {
+    render(<StockSearchInput value="AAPL" onChange={vi.fn()} supportedSymbols={SYMBOLS} ariaLabel="종목" />)
+    const input = screen.getByRole('combobox', { name: '종목' })
+    await userEvent.clear(input)
+    await userEvent.type(input, 'm')
+
+    await userEvent.pointer({ keys: '[MouseLeft>]', target: screen.getByRole('listbox') })
+
+    expect(screen.getByRole('listbox')).toBeInTheDocument()
+    expect(input).toHaveValue('m')
+  })
+
   it('clearOnSelect 면 고른 뒤 입력을 비운다', async () => {
     const onChange = vi.fn()
     render(<StockSearchInput value="" onChange={onChange} supportedSymbols={SYMBOLS} variant="inline" ariaLabel="종목 더하기" clearOnSelect />)

@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { AxiosError, AxiosHeaders } from 'axios'
-import { getApiErrorCode, getApiErrorMessage, getApiErrorStatus, getApiErrorTraceId, getServerMessage } from './apiError'
+import { getApiErrorCode, getApiErrorMessage, getApiErrorStatus, getApiErrorTraceId, getServerMessage, retryOnce } from './apiError'
 
 /** axios 오류 생성(isAxiosError 가 참이 되게 AxiosError 인스턴스) */
 function axiosErrorWith(status: number, data: unknown, message = 'Request failed') {
@@ -104,6 +104,15 @@ describe('getApiErrorStatus', () => {
     // 상태가 없으면 undefined(로그인 화면이 401 · 403 을 갈라 써서 0 같은 값은 오판)
     expect(getApiErrorStatus(new Error('boom'))).toBeUndefined()
     expect(getApiErrorStatus('문자열')).toBeUndefined()
+  })
+})
+
+describe('retryOnce', () => {
+  it('서버 오류 · 연결 실패만 한 번 다시 묻고 4xx 는 바로 실패', () => {
+    expect(retryOnce(0, axiosErrorWith(503, {}))).toBe(true)
+    expect(retryOnce(0, new Error('끊김'))).toBe(true)
+    expect(retryOnce(1, axiosErrorWith(503, {}))).toBe(false)
+    expect(retryOnce(0, axiosErrorWith(400, {}))).toBe(false)
   })
 })
 

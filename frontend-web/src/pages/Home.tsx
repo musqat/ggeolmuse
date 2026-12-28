@@ -4,7 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import { stockApi } from '../services/api';
 import type { OHLCData } from '../types/ohlc';
 import { getTodayString, parseLocalDate, subtractDays } from '../utils/dateUtils';
-import { formatPercent, formatUsd, NO_VALUE } from '../utils/format';
+import { formatPercent, formatUsdPrice, NO_VALUE } from '../utils/format';
 import { LoadError } from '../components/common/LoadError';
 import { closeOf } from '../components/charts/backtest/shared/prices';
 import { staleTimes } from '@services/queryKeys';
@@ -200,7 +200,7 @@ const Home: React.FC = () => {
                     </div>
                     <div className="text-right">
                       <div className="text-[13px] font-semibold text-tx-1">
-                        {s.currentPrice > 0 ? formatUsd(s.currentPrice) : NO_VALUE}
+                        {s.currentPrice > 0 ? formatUsdPrice(s.currentPrice) : NO_VALUE}
                       </div>
                       <div className={`text-[11.5px] font-semibold ${tone.text}`}>
                         {cp !== null ? `${up ? '▲' : '▼'} ${formatPercent(Math.abs(cp))}` : NO_VALUE}

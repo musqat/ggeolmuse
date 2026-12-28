@@ -10,7 +10,7 @@ const chart = vi.hoisted(() => ({
   removeIndicator: vi.fn(),
   applyNewData: vi.fn(),
   resize: vi.fn(),
-  createOverlay: vi.fn<(overlay: { name: string; onDrawEnd: () => boolean }) => string | null>(() => null),
+  createOverlay: vi.fn<(overlay: { name: string; onDrawEnd: () => boolean; onRemoved: (event: { overlay: { id: string } }) => boolean }) => string | null>(() => null),
   removeOverlay: vi.fn(),
 }))
 
@@ -33,7 +33,7 @@ describe('KLineChartComponent', () => {
   it.each(['dark', 'light'])('%s 테마에서 거래량 막대는 캔들과 같은 오름 · 내림 색이다', (theme) => {
     document.documentElement.dataset.theme = theme
     chart.setStyles.mockClear()
-    render(<KLineChartComponent data={[]} />)
+    render(<KLineChartComponent symbol="AAPL" data={[]} />)
 
     const styles = chart.setStyles.mock.calls[0][0] as {
       candle: { bar: { upColor: string; downColor: string } }
@@ -48,7 +48,7 @@ describe('KLineChartComponent', () => {
   it.each(['dark', 'light'])('%s 테마에서 y축 현재가 표시는 캔들과 같은 오름 · 내림 색이다', (theme) => {
     document.documentElement.dataset.theme = theme
     chart.setStyles.mockClear()
-    render(<KLineChartComponent data={[]} />)
+    render(<KLineChartComponent symbol="AAPL" data={[]} />)
 
     const styles = chart.setStyles.mock.calls[0][0] as {
       candle: {
@@ -62,7 +62,7 @@ describe('KLineChartComponent', () => {
   })
 
   it('RSI 를 켜면 라벨대로 14 하나로 그린다', async () => {
-    render(<KLineChartComponent data={[]} showIndicatorPanel />)
+    render(<KLineChartComponent symbol="AAPL" data={[]} showIndicatorPanel />)
 
     await userEvent.click(screen.getByRole('checkbox', { name: 'RSI (14)' }))
 
@@ -76,7 +76,7 @@ describe('KLineChartComponent', () => {
   it('그리는 중인 도구를 다시 누르면 그 선만 지우고, 다 그리면 도구 선택이 풀린다', async () => {
     chart.createOverlay.mockReset().mockReturnValueOnce('line-1').mockReturnValueOnce('line-2')
     chart.removeOverlay.mockClear()
-    render(<KLineChartComponent data={[]} showIndicatorPanel />)
+    render(<KLineChartComponent symbol="AAPL" data={[]} showIndicatorPanel />)
     const tool = screen.getByTitle('추세선')
 
     await userEvent.click(tool)
@@ -92,10 +92,35 @@ describe('KLineChartComponent', () => {
     expect(tool).toHaveAttribute('aria-pressed', 'false')
   })
 
+  it('그리던 선이 지워지면(오른쪽 클릭) 도구 선택이 풀리고, 다 그린 선이 지워지면 그대로다', async () => {
+    chart.createOverlay.mockReset().mockReturnValueOnce('line-1')
+    render(<KLineChartComponent symbol="AAPL" data={[]} showIndicatorPanel />)
+    const tool = screen.getByTitle('추세선')
+    await userEvent.click(tool)
+    const { onRemoved } = chart.createOverlay.mock.calls[0][0]
+
+    act(() => { onRemoved({ overlay: { id: 'line-0' } }) })
+    expect(tool).toHaveAttribute('aria-pressed', 'true')
+
+    act(() => { onRemoved({ overlay: { id: 'line-1' } }) })
+    expect(tool).toHaveAttribute('aria-pressed', 'false')
+  })
+
+  it('종목이 바뀌면 그린 선을 모두 지우고, 같은 종목의 새 데이터면 둔다', () => {
+    const { rerender } = render(<KLineChartComponent symbol="AAPL" data={[]} />)
+    chart.removeOverlay.mockClear()
+
+    rerender(<KLineChartComponent symbol="AAPL" data={[]} />)
+    expect(chart.removeOverlay).not.toHaveBeenCalled()
+
+    rerender(<KLineChartComponent symbol="MSFT" data={[]} />)
+    expect(chart.removeOverlay).toHaveBeenCalledExactlyOnceWith()
+  })
+
   it('그리기 도구는 모두 차트 라이브러리에 있는 이름이다', async () => {
     const library = await vi.importActual<typeof import('klinecharts')>('../../../node_modules/klinecharts/dist/index.esm.js')
     chart.createOverlay.mockReset()
-    render(<KLineChartComponent data={[]} showIndicatorPanel />)
+    render(<KLineChartComponent symbol="AAPL" data={[]} showIndicatorPanel />)
 
     for (const title of ['추세선', '수평선', '수직선', '피보나치', '선분']) await userEvent.click(screen.getByTitle(title))
 

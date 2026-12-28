@@ -139,7 +139,7 @@ const Charts: React.FC = () => {
             </div>
           </div>
         ) : (
-          <KLineChartComponent data={ohlcData} showIndicatorPanel={true} height={620} />
+          <KLineChartComponent symbol={symbol} data={ohlcData} showIndicatorPanel={true} height={620} />
         )}
       </div>
     </div>

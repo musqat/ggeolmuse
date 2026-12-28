@@ -258,6 +258,7 @@ const Trading: React.FC = () => {
               orderType={orderType}
               priceType={priceType}
               currentPrice={currentPrice}
+              ohlc={selectedDateOHLC}
             />
             </div>
 

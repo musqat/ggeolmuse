@@ -190,6 +190,22 @@ describe('AiChatModal', () => {
       expect(screen.queryByRole('button', { name: '이 설정으로 돌려 보기' })).toBeNull()
     })
 
+    it('추천 요청이 실패하면 그 요청을 입력 칸으로 되돌린다', async () => {
+      recommendStart.mockResolvedValue({ data: { dialog_id: 'd', ask: '무엇을 살까요?', remaining: 5 } } as never)
+      recommendReply.mockRejectedValue(apiError(503, { errorCode: 'MODEL_UNAVAILABLE', detail: '잠시 뒤 다시' }))
+      renderModal()
+      await userEvent.click(screen.getByRole('button', { name: '채팅 열기' }))
+      await userEvent.click(screen.getByRole('button', { name: /추천/ }))
+      await screen.findByText('무엇을 살까요?')
+      const input = screen.getByRole('textbox', { name: '추천 요청' })
+
+      await userEvent.type(input, 'AAPL 매달 100만원{Enter}')
+
+      expect(await screen.findByText('잠시 뒤 다시')).toBeInTheDocument()
+      expect(input).toHaveValue('AAPL 매달 100만원')
+      expect(screen.queryByText('AAPL 매달 100만원')).toBeNull()
+    })
+
     it('추천 화면에서 차트 버튼을 누르면 추천을 닫고 그 종목 대화를 보인다', async () => {
       startConversation.mockResolvedValue(started('TSLA', 'Tesla'))
       recommendStart.mockResolvedValue({ data: { dialog_id: 'd1', ask: '어떤 방식으로 살까요?', remaining: 5 } } as never)
@@ -315,6 +331,52 @@ describe('AiChatModal', () => {
     expect(await screen.findByText('중립')).toBeInTheDocument()
     expect(ask).toHaveBeenCalledWith('c-AAPL', 'RSI 어때?')
     expect(screen.getByText('오늘 남은 횟수: 4회')).toBeInTheDocument()
+  })
+
+  it('답을 못 받은 질문은 대화에서 빼고 입력 칸으로 되돌린다', async () => {
+    startConversation.mockResolvedValue(started('AAPL', 'Apple'))
+    ask.mockRejectedValue(apiError(503, { errorCode: 'MODEL_UNAVAILABLE', detail: '잠시 뒤 다시' }))
+    await openAndStart()
+    const input = await screen.findByPlaceholderText(QUESTION_INPUT)
+
+    await userEvent.type(input, 'RSI 어때?{Enter}')
+
+    expect(await screen.findByText('잠시 뒤 다시')).toBeInTheDocument()
+    expect(input).toHaveValue('RSI 어때?')
+    expect(screen.queryByText('RSI 어때?')).toBeNull()
+    expect(localStorage.getItem('ggeolmuse_ai_chat')).not.toContain('RSI')
+  })
+
+  it('답을 기다리는 중에 로그인이 풀린 뒤 실패하면 질문을 입력 칸에 남기지 않는다', async () => {
+    startConversation.mockResolvedValue(started('AAPL', 'Apple'))
+    let fail!: (error: unknown) => void
+    ask.mockReturnValue(new Promise((_, reject) => { fail = reject }) as never)
+    const view = await openAndStart()
+    await userEvent.type(await screen.findByPlaceholderText(QUESTION_INPUT), '배당은?{Enter}')
+    auth.isAuthenticated = false
+    view.rerender(tree())
+    await act(async () => fail(new Error('늦음')))
+    auth.isAuthenticated = true
+    view.rerender(tree())
+
+    await userEvent.click(screen.getByRole('button', { name: '주식 검색' }))
+
+    expect(screen.getByPlaceholderText(SYMBOL_INPUT)).toHaveValue('')
+  })
+
+  it('오늘 횟수를 다 쓰면 질문 칸을 잠그고, 다시 열 때 남은 횟수를 다시 묻는다', async () => {
+    startConversation.mockResolvedValue(started('AAPL', 'Apple', 0))
+    quota.mockResolvedValue({ data: { remaining: 0 } } as never)
+    await openAndStart()
+
+    expect(await screen.findByPlaceholderText('오늘 횟수를 다 썼습니다')).toBeDisabled()
+    expect(screen.getByRole('button', { name: '보내기' })).toBeDisabled()
+
+    await userEvent.keyboard('{Escape}')
+    quota.mockResolvedValue({ data: { remaining: 5 } } as never)
+    await userEvent.click(screen.getByRole('button', { name: '채팅 열기' }))
+
+    expect(await screen.findByPlaceholderText(QUESTION_INPUT)).toBeEnabled()
   })
 
   it('대화가 만료되면 종목 입력으로 돌아간다', async () => {

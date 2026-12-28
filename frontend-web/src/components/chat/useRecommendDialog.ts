@@ -32,6 +32,9 @@ export function useRecommendDialog({ onRemaining, onError }: Options) {
     return data.ask;
   };
 
+  // 처음으로 돌아간 횟수(답을 기다리는 사이 바뀌었는지)
+  const rounds = useRef(0);
+
   const open = async (symbol?: string) => {
     setTurns([]);
     setPending(true);
@@ -64,23 +67,31 @@ export function useRecommendDialog({ onRemaining, onError }: Options) {
     }
   };
 
-  const send = async (text: string) => {
+  // 요청을 보내 답을 대화에 더함(실패하면 요청을 대화에서 빼고 false, 그 사이 처음으로 돌아갔으면 true)
+  const send = async (text: string): Promise<boolean> => {
     const message = text.trim();
-    if (!message || pending) return;
+    if (!message || pending) return true;
+    const before = turns;
+    const round = rounds.current;
     setTurns((current) => [...current, { role: 'user', text: message }]);
     setPending(true);
     try {
       const data = await reply(message);
       setTurns((current) => [...current, answerOf(data)]);
       onRemaining(data.remaining);
+      return true;
     } catch (e: unknown) {
       onError(e);
+      if (rounds.current !== round) return true;
+      setTurns(before);
+      return false;
     } finally {
       setPending(false);
     }
   };
 
   const reset = useCallback(() => {
+    rounds.current += 1;
     dialogId.current = null;
     setTurns([]);
   }, []);
