@@ -144,7 +144,7 @@ describe('CandleRefreshSection', () => {
 
     await user.click(screen.getByRole('button', { name: '전체 다시 받기' }))
 
-    expect(await screen.findByText(/^14,795개 발행을 시작했습니다/)).toBeInTheDocument()
+    expect(await screen.findByText(/^14,795개를 1분에 20종목씩 받기 시작했습니다/)).toBeInTheDocument()
     expect(screen.getByText('마지막 전체 다시 받기 2026-10-24 02:00 · 14,795개 발행')).toBeInTheDocument()
   })
 

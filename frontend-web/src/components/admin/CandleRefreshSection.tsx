@@ -24,7 +24,7 @@ const monthsAgo = (months: number) => {
 const KINDS = {
   split: {
     title: '분할 미반영 종목 정비',
-    description: '시작일 이후 분할이 났는데 그 뒤로 1970년부터 다시 받지 않은 종목을 찾습니다. 전체 다시 받기는 활성 종목 전부를 받고 몇 시간 걸립니다.',
+    description: '시작일 이후 분할이 났는데 그 뒤로 1970년부터 다시 받지 않은 종목을 찾습니다. 전체 다시 받기는 활성 종목 전부를 받고 하루쯤 걸립니다.',
     find: marketAdminApi.findUnadjustedSymbols,
     start: marketAdminApi.startUnadjustedScan,
     defaultFrom: () => monthsAgo(1),
@@ -138,7 +138,7 @@ export default function CandleRefreshSection({ kind = 'split' }: { kind?: keyof 
   };
 
   const refreshAll = async () => {
-    if (!(await notify.confirm(`활성 종목 전체를 ${FULL_FROM} 부터 다시 받습니다. 수집에 몇 시간 걸립니다. 계속할까요?`))) return;
+    if (!(await notify.confirm(`활성 종목 전체를 ${FULL_FROM} 부터 다시 받습니다. 1분에 20종목씩 받아 하루쯤 걸립니다. 계속할까요?`))) return;
 
     setLoading(true);
     setError(null);
@@ -146,7 +146,7 @@ export default function CandleRefreshSection({ kind = 'split' }: { kind?: keyof 
     try {
       const res = await marketAdminApi.refreshAllCandles();
       setLastAll(res);
-      setProgress(`${formatNumber(res.published)}개 발행을 시작했습니다. 수집은 백그라운드에서 몇 시간 이어집니다`);
+      setProgress(`${formatNumber(res.published)}개를 1분에 20종목씩 받기 시작했습니다. 백그라운드에서 하루쯤 이어집니다`);
     } catch (err) {
       setError(getApiErrorMessage(err, '전체 재수집 요청에 실패했습니다.'));
       console.error('refresh all candles failed:', err);

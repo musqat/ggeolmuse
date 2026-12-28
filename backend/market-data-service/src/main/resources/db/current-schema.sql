@@ -64,11 +64,12 @@ CREATE TABLE fx_rate (
     UNIQUE (currency_pair, date)
 );
 
--- 관리자 작업의 마지막 실행 기록 (V4)
+-- 관리자 작업의 마지막 실행 기록 (V4, cursor_symbol 은 V24)
 CREATE TABLE admin_job_run (
     name        VARCHAR(64) PRIMARY KEY,
     last_run_at TIMESTAMP   NOT NULL,
-    published   INTEGER     NOT NULL
+    published   INTEGER     NOT NULL,
+    cursor_symbol VARCHAR(16)
 );
 
 -- 관리자 작업의 진행 중 여부 · 마지막 상태(V15, 파드 사이 공유)
