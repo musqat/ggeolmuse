@@ -55,6 +55,7 @@ class MarketCapUpdaterTest {
     given(assetRepository.updateMarketCap(anyString(), anyLong())).willReturn(1);
 
     assertThat(updater.updateAll(assets)).isEqualTo(3);
+    assertThat(registry.get("marketdata.market.cap.skipped").gauge().value()).isEqualTo(1);
     verify(assetRepository, never()).updateMarketCap(eq("UP"), anyLong());
     verify(assetRepository).updateMarketCap("DOWN", 1_000L);
     verify(assetRepository).updateMarketCap("NEW", 5_000L);

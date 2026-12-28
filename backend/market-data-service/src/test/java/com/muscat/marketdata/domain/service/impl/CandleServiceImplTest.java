@@ -389,6 +389,21 @@ class CandleServiceImplTest {
     }
 
     @Test
+    @DisplayName("배당락일에도 등락률은 전일 수정 종가가 아니라 전일 종가와 견준다")
+    void getCurrentPrice_ExDividendDay_ComparesCloses() {
+      Candle previous = Candle.builder().symbol(TEST_SYMBOL).date(TEST_DATE.minusDays(1))
+        .close(new BigDecimal("240.00")).adjustedClose(new BigDecimal("238.00")).build();
+      given(candleRepository.findLatestBySymbol(TEST_SYMBOL)).willReturn(Optional.of(testCandle));
+      given(candleRepository.findLatestBySymbolBeforeDate(TEST_SYMBOL, TEST_DATE)).willReturn(Optional.of(previous));
+
+      StockPriceDto result = candleService.getCurrentPrice(TEST_SYMBOL);
+
+      // (238.15 - 240.00) / 240.00 × 100
+      assertThat(result.getPreviousClose()).isEqualByComparingTo("240.00");
+      assertThat(result.getChangePercent().doubleValue()).isCloseTo(-0.77, within(0.01));
+    }
+
+    @Test
     @DisplayName("전일 데이터가 없으면 현재 종가를 전일 종가로 사용한다")
     void getCurrentPrice_NoPreviousData_UsesSameClose() {
       // given

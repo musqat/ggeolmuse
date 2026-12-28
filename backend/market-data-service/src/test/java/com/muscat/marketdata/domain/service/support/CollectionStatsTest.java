@@ -62,6 +62,7 @@ class CollectionStatsTest {
     stats.recordSymbolEmpty();
     stats.recordSymbolFailed();
     stats.recordSplitResync();
+    stats.recordAdjustedScale();
     stats.recordDividends(2);
     stats.recordRequestNotFound();
     stats.recordRequestHttpError();
@@ -77,6 +78,8 @@ class CollectionStatsTest {
     assertThat(count("marketdata.collection.symbols", "result", "split_resync")).isEqualTo(1);
     assertThat(count("marketdata.collection.candles", "change", "inserted")).isEqualTo(3);
     assertThat(count("marketdata.collection.candles", "change", "updated")).isEqualTo(1);
+    assertThat(registry.get("marketdata.collection.adjusted.scaled").counter().count()).isEqualTo(1);
+    assertThat(messages().getLast()).contains("수정종가맞춤 1");
     assertThat(registry.get("marketdata.collection.dividends").counter().count()).isEqualTo(2);
     assertThat(count("marketdata.collection.requests.failed", "reason", "not_found")).isEqualTo(1);
     assertThat(count("marketdata.collection.requests.failed", "reason", "http_error")).isEqualTo(1);

@@ -37,6 +37,8 @@ public class MarketCapUpdater {
   private final TaskRuns taskRuns;
   // 마지막 전체 갱신에서 넘긴 종목 가운데 바꾼 비율
   private volatile double coverage;
+  // 마지막 전체 갱신에서 너무 크게 올라 건너뛴 종목 수
+  private volatile int skipped;
 
   public MarketCapUpdater(MarketCapSource marketCapSource, AssetRepository assetRepository,
                           CandleRepository candleRepository, TaskRuns taskRuns, MeterRegistry registry) {
@@ -46,6 +48,9 @@ public class MarketCapUpdater {
     this.taskRuns = taskRuns;
     Gauge.builder("marketdata.market.cap.coverage", this, updater -> updater.coverage)
       .description("마지막 시가총액 전체 갱신에서 바꾼 종목 비율(0 ~ 1)")
+      .register(registry);
+    Gauge.builder("marketdata.market.cap.skipped", this, updater -> updater.skipped)
+      .description("마지막 시가총액 전체 갱신에서 저장된 값의 10배 넘게 올라 건너뛴 종목 수")
       .register(registry);
   }
 
@@ -57,6 +62,7 @@ public class MarketCapUpdater {
     if (caps.isEmpty()) {
       log.warn("[시총] 시가총액 데이터 없음, 업데이트 중단");
       coverage = 0;
+      skipped = 0;
       return 0;
     }
 
@@ -74,12 +80,13 @@ public class MarketCapUpdater {
         continue;
       }
       if (jumpsTooHigh(asset, marketCap)) {
-        jumped.add(asset.getSymbol());
+        jumped.add(asset.getSymbol() + " " + asset.getMarketCap() + " → " + marketCap);
         continue;
       }
       changed += assetRepository.updateMarketCap(asset.getSymbol(), marketCap);
     }
     coverage = assets.isEmpty() ? 0 : (double) changed / assets.size();
+    skipped = jumped.size();
     if (!jumped.isEmpty()) {
       log.warn("[시총] 저장된 값의 {}배 넘게 올라 건너뜀: {}개 {}", MAX_JUMP, jumped.size(),
         jumped.subList(0, Math.min(20, jumped.size())));

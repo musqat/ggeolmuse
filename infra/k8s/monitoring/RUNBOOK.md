@@ -186,11 +186,12 @@ DLT 메시지 값을 원래 토픽에 같은 키로 다시 넣는다(아래 명�
 다른 토픽은 다시 넣기 전에 이미 반영됐는지 확인한다. 화면 계정은 쓰기 권한이 없어 kafka 파드에서 브로커 설정의 admin 계정으로 넣는다.
 
 ```bash
-kubectl exec -it kafka-0 -- bash
+kubectl exec -it kafka-0 -n default -c kafka -- bash
 umask 077
 export KAFKA_HEAP_OPTS=-Xmx128m
-printf 'security.protocol=SASL_PLAINTEXT\nsasl.mechanism=SCRAM-SHA-512\nsasl.jaas.config=org.apache.kafka.common.security.scram.ScramLoginModule required username="admin" password="%s";\n' \
-  "$(cat /etc/secrets/KAFKA_PASSWORD_ADMIN)" > /tmp/admin.properties
+{ printf 'security.protocol=SASL_PLAINTEXT\nsasl.mechanism=SCRAM-SHA-512\n'
+  sed -n 's/^listener.name.internal.scram-sha-512.sasl.jaas.config=/sasl.jaas.config=/p' /run/kafka/server.properties
+} > /tmp/admin.properties
 cd /opt/kafka/bin
 # 키와 값 보기
 ./kafka-console-consumer.sh --bootstrap-server kafka:9092 --command-config /tmp/admin.properties \
@@ -303,7 +304,8 @@ user-service 로그에서 `잔액과 원장 합이 다름` 줄의 accountId · �
 신규 상장은 종목 수집을 켰을 때만 지표가 있다.
 market-data 로그의 `[YF 스케줄러]` · `[YF-신규종목]` 줄에서 실패 이유(외부 응답 · 빈 목록)를 본다.
 시가총액은 SEC 공시의 발행 주식 수 × 저장된 최근 종가다. `[SEC]` 줄의 회사 · 티커 수가 0 이거나 `설정 없음` 이면
-config 리포의 `marketdata.sec.user-agent`(연락처가 든 User-Agent)를 본다. 갱신 비율은 `marketdata_market_cap_coverage`, 저장된 값의 10배 넘게
+config 리포의 `marketdata.sec.user-agent`(연락처가 든 User-Agent)를 본다. 갱신 비율은 `marketdata_market_cap_coverage`,
+건너뛴 종목 수는 `marketdata_market_cap_skipped`. 저장된 값의 10배 넘게
 오른 종목은 `저장된 값의 10배 넘게 올라 건너뜀` 줄에 남고 저장하지 않는다. 오른 값이 맞으면 관리자 종목 목록에서 그 종목만 갱신한다.
 
 ### CandleCollectionMissing

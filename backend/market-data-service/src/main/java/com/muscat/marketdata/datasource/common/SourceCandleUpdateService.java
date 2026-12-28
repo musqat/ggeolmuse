@@ -122,8 +122,12 @@ public class SourceCandleUpdateService implements com.muscat.marketdata.domain.s
       }
 
       // 받은 기간 앞의 수정 종가도 새 배당만큼 맞춤(값을 고치기 전에 비율을 구함)
-      CandleMerge.adjustedShift(existing, candles).ifPresent(shift ->
-        candleRepository.scaleAdjustedCloseBefore(symbol, shift.currency(), shift.date(), shift.ratio()));
+      CandleMerge.adjustedShift(existing, candles).ifPresent(shift -> {
+        int scaled = candleRepository.scaleAdjustedCloseBefore(symbol, shift.currency(), shift.date(), shift.ratio());
+        collectionStats.recordAdjustedScale();
+        log.info("[캔들저장] 받은 기간 앞 수정 종가를 맞춤: symbol={}, {} 앞 {}일, 비율={}",
+          symbol, shift.date(), scaled, shift.ratio());
+      });
 
       CandleMerge.Result merged = CandleMerge.merge(existing, candles);
       int inserted = merged.inserts().isEmpty() ? 0 : candleRepository.insertIgnoringExisting(merged.inserts());

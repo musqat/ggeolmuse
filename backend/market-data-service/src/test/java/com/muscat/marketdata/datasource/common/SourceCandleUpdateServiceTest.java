@@ -266,6 +266,7 @@ class SourceCandleUpdateServiceTest {
     service.saveCandles(SYMBOL, FROM, TO);
 
     verify(candleRepository).scaleAdjustedCloseBefore(SYMBOL, "USD", D1, new BigDecimal("0.99"));
+    verify(collectionStats).recordAdjustedScale();
   }
 
   @Test
@@ -277,6 +278,7 @@ class SourceCandleUpdateServiceTest {
     service.saveCandles(SYMBOL, FROM, TO);
 
     verify(candleRepository, never()).scaleAdjustedCloseBefore(any(), any(), any(), any());
+    verify(collectionStats, never()).recordAdjustedScale();
   }
 
   @Test
