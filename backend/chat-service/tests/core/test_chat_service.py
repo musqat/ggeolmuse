@@ -1,9 +1,10 @@
 import asyncio
 import logging
-from datetime import date
+from datetime import date, timedelta
 
 import pytest
 
+from app.core.analysis.trend import compute_trend
 from app.core.answerer import Answerer
 from app.core.chat_service import Answered, ChatService, Rejected
 from app.core.messages import DISCLAIMER
@@ -300,18 +301,35 @@ def _bar(day, low, high, close):
     return Bar(date=day, open=close, high=high, low=low, close=close, adj_close=None, volume=1.0)
 
 
+def _year_bars(first, last):
+    """오늘까지 253개 일봉(마지막만 last, 나머지는 first)"""
+    days = [TODAY - timedelta(days=round(i * 365 / 252)) for i in range(252, -1, -1)]
+    return [_bar(day, 99, 121, last if day == TODAY else first) for day in days]
+
+
 async def test_start_returns_card_without_quota():
     env = Env()
     env.market.quotes["AAPL"] = Quote(name="Apple Inc.", price=120.0, as_of=TODAY, active=True)
-    env.market.bar_rows["AAPL"] = [_bar(date(2025, 10, 17), 95, 105, 100), _bar(date(2026, 3, 2), 90, 130, 125),
-                                   _bar(date(2026, 10, 15), 110, 121, 119)]
+    env.market.bar_rows["AAPL"] = _year_bars(first=100, last=120)
     env.market.dividend_rows["AAPL"] = [Dividend(ex_date=date(2026, 2, 9), amount=1.2, currency="USD"),
                                         Dividend(ex_date=date(2026, 8, 10), amount=1.2, currency="USD")]
 
     result = await env.service.start("u1", "AAPL")
 
-    assert result.card == StockCard(price=120.0, change_1y=20.0, low_52w=90.0, high_52w=130.0, dividend_yield=2.0)
+    assert result.card == StockCard(price=120.0, change_1y=20.0, low_52w=99.0, high_52w=121.0, dividend_yield=2.0)
     assert result.remaining == 5 and env.model.chosen == []
+
+
+async def test_card_year_values_are_the_same_as_trend_answer():
+    env = Env()
+    # 252거래일 앞 일봉보다 이른 날에 더 낮은 종가 · 더 넓은 범위가 있음
+    earlier = [_bar(TODAY - timedelta(days=366 + i), 10, 500, 50) for i in range(20, 0, -1)]
+    env.market.bar_rows["AAPL"] = earlier + _year_bars(first=100, last=120)
+    trend = compute_trend(env.market.bar_rows["AAPL"])
+    result = await env.service.start("u1", "AAPL")
+
+    assert result.card.change_1y == round(trend.returns[-1].price, 2) == 20.0
+    assert (result.card.low_52w, result.card.high_52w) == (trend.year_range.low, trend.year_range.high) == (99, 121)
 
 
 async def test_card_of_recent_listing_has_no_year_change():

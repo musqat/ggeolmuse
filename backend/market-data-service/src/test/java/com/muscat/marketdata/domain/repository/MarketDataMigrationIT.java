@@ -6,8 +6,10 @@ import static org.assertj.core.api.Assertions.tuple;
 import com.muscat.marketdata.domain.entity.Asset;
 import com.muscat.marketdata.domain.entity.Candle;
 import com.muscat.marketdata.domain.entity.Dividend;
+import com.muscat.marketdata.domain.model.DividendPayment;
 import com.muscat.marketdata.domain.model.DividendYieldRule;
 import com.muscat.marketdata.domain.port.AssetEventPort;
+import com.muscat.marketdata.domain.service.support.DividendYieldOrder;
 import com.muscat.marketdata.domain.service.support.TaskRuns;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.io.IOException;
@@ -127,19 +129,19 @@ class MarketDataMigrationIT {
     dividendRepository.save(Dividend.builder().symbol("KO").exDate(today.minusMonths(1)).amount(new BigDecimal("1.5")).currency("USD").build());
     dividendRepository.save(Dividend.builder().symbol("SPECIAL").exDate(today.minusMonths(5)).amount(new BigDecimal("5.0")).currency("USD").build());
     dividendRepository.save(Dividend.builder().symbol("SPECIAL").exDate(today.minusMonths(1)).amount(new BigDecimal("0.3")).currency("USD").build());
-    for (int m = 1; m <= 4; m++) {
+    for (int m = 1; m <= 10; m += 3) {
       dividendRepository.save(Dividend.builder().symbol("OUTLIER").exDate(today.minusMonths(m)).amount(new BigDecimal("1.5")).currency("USD").build());
     }
-    LocalDate from = today.minusYears(1);
-    DividendYieldRule rule = new DividendYieldRule(from, new BigDecimal("0.20"), new BigDecimal("0.50"));
+    DividendYieldRule rule = new DividendYieldRule(today, new BigDecimal("0.20"), new BigDecimal("0.50"));
 
-    List<String> all = assetRepository.findActiveSymbolsByDividendYield(false, "ALL", rule);
-    List<String> etf = assetRepository.findActiveSymbolsByDividendYield(false, "etf", rule);
+    DividendYieldOrder order = new DividendYieldOrder(assetRepository, dividendRepository);
+    List<String> all = order.symbols("ALL", false, rule);
+    List<String> etf = order.symbols("etf", false, rule);
 
     assertThat(all).containsExactly("SPECIAL", "KO", "AAPL", "NODIV", "OUTLIER", "SPY");
     assertThat(etf).containsExactly("OUTLIER", "SPY");
-    assertThat(dividendRepository.sumRegularAmountBySymbolsSince(List.of("AAPL", "KO", "SPY", "SPECIAL"), from, rule.specialRatio()))
-      .containsOnlyKeys("AAPL", "KO", "SPECIAL");
+    assertThat(dividendRepository.findRegularPayments(List.of("AAPL", "KO", "SPY", "SPECIAL"), rule.from(), rule.specialRatio()))
+      .extracting(DividendPayment::symbol).containsExactly("AAPL", "KO", "SPECIAL");
   }
 
   @Test

@@ -58,9 +58,11 @@ class CollectionStatsTest {
   @DisplayName("수집 결과를 지표로도 세고, 완료로 보면 캔들 작업의 성공으로 남긴다")
   void metrics_countResultsAndLastCompleted() {
     stats.recordSymbol(3, 1);
+    stats.recordSymbol(0, 0);
     stats.recordSymbolEmpty();
     stats.recordSymbolFailed();
     stats.recordSplitResync();
+    stats.recordAdjustedScale();
     stats.recordDividends(2);
     stats.recordRequestNotFound();
     stats.recordRequestHttpError();
@@ -70,12 +72,14 @@ class CollectionStatsTest {
     verify(taskRuns, never()).succeeded(TaskRuns.CANDLES);
     stats.report();
 
-    assertThat(count("marketdata.collection.symbols", "result", "ok")).isEqualTo(1);
+    assertThat(count("marketdata.collection.symbols", "result", "ok")).isEqualTo(2);
     assertThat(count("marketdata.collection.symbols", "result", "empty")).isEqualTo(1);
     assertThat(count("marketdata.collection.symbols", "result", "failed")).isEqualTo(1);
     assertThat(count("marketdata.collection.symbols", "result", "split_resync")).isEqualTo(1);
     assertThat(count("marketdata.collection.candles", "change", "inserted")).isEqualTo(3);
     assertThat(count("marketdata.collection.candles", "change", "updated")).isEqualTo(1);
+    assertThat(registry.get("marketdata.collection.adjusted.scaled").counter().count()).isEqualTo(1);
+    assertThat(messages().getLast()).contains("수정종가맞춤 1");
     assertThat(registry.get("marketdata.collection.dividends").counter().count()).isEqualTo(2);
     assertThat(count("marketdata.collection.requests.failed", "reason", "not_found")).isEqualTo(1);
     assertThat(count("marketdata.collection.requests.failed", "reason", "http_error")).isEqualTo(1);
@@ -120,7 +124,19 @@ class CollectionStatsTest {
 
     verify(taskRuns, never()).succeeded(TaskRuns.CANDLES);
     assertThat(appender.list.getLast().getLevel()).isEqualTo(Level.WARN);
-    assertThat(messages().getLast()).isEqualTo("수집이 끝났지만 종목 2 가운데 실패 1 이라 완료로 보지 않음");
+    assertThat(messages().getLast()).isEqualTo("수집이 끝났지만 종목 2 가운데 실패 1 · 빈값 0 이라 완료로 보지 않음");
+  }
+
+  @Test
+  @DisplayName("끝난 수집이라도 종목 절반 이상이 빈값이면 캔들 작업의 성공으로 남기지 않고 경고로 남긴다")
+  void report_mostlyEmpty_keepsLastCompleted() {
+    stats.recordSymbol(1, 0);
+    stats.recordSymbolEmpty();
+    stats.report();
+    stats.report();
+
+    verify(taskRuns, never()).succeeded(TaskRuns.CANDLES);
+    assertThat(messages().getLast()).isEqualTo("수집이 끝났지만 종목 2 가운데 실패 0 · 빈값 1 이라 완료로 보지 않음");
   }
 
   @Test
@@ -145,6 +161,8 @@ class CollectionStatsTest {
   @DisplayName("한 주기 동안 종목 수가 그대로면 완료로 남기고 초기화한다")
   void report_whenIdle_logsDoneAndResets() {
     stats.recordSymbol(10, 5);
+    stats.recordSymbol(0, 0);
+    stats.recordSymbol(0, 0);
     stats.recordSymbolEmpty();
     stats.recordSymbolFailed();
     stats.report();
@@ -154,7 +172,7 @@ class CollectionStatsTest {
     assertThat(messages()).hasSize(2);
     assertThat(messages().get(1))
       .startsWith("수집 완료")
-      .contains("종목 3").contains("성공 1").contains("빈값 1").contains("실패 1");
+      .contains("종목 5").contains("성공 3").contains("빈값 1").contains("실패 1");
 
     // 초기화 뒤라 다음 주기에는 남길 것 없음
     appender.list.clear();

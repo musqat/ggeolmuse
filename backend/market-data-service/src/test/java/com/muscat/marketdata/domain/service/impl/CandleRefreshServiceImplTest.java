@@ -5,9 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.argThat;
-import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.given;
-import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -20,7 +18,6 @@ import com.muscat.marketdata.domain.model.CandleRefreshResult;
 import com.muscat.marketdata.domain.port.AssetEventPort;
 import com.muscat.marketdata.domain.repository.AdminJobRunRepository;
 import com.muscat.marketdata.domain.repository.AssetRepository;
-import com.muscat.marketdata.domain.service.support.CandleRefreshAllPublisher;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -30,7 +27,6 @@ import java.util.Optional;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.InOrder;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.Spy;
@@ -45,7 +41,6 @@ class CandleRefreshServiceImplTest {
   @Mock private AssetRepository assetRepository;
   @Mock private AssetEventPort assetEventPort;
   @Mock private AdminJobRunRepository adminJobRunRepository;
-  @Mock private CandleRefreshAllPublisher refreshAllPublisher;
 
   @Spy private Clock clock = Clock.systemDefaultZone();
 
@@ -85,21 +80,31 @@ class CandleRefreshServiceImplTest {
   }
 
   @Test
-  @DisplayName("전체 재수집은 실행 시각과 활성 종목 수를 먼저 기록하고 발행은 뒤로 넘긴다")
-  void refreshAll_RecordsThenPublishes() {
-    List<Asset> active = List.of(asset("AAPL", true), asset("NVDA", true));
-    given(assetRepository.findByActiveTrue()).willReturn(active);
+  @DisplayName("전체 재수집은 첫 종목부터 나눠 발행할 기록만 남기고 바로 발행하지 않는다")
+  void refreshAll_RecordsOnly() {
+    given(assetRepository.countByActiveTrue()).willReturn(10_191L);
     given(adminJobRunRepository.save(any(AdminJobRun.class))).willAnswer(invocation -> invocation.getArgument(0));
 
     AdminJobRun run = service.refreshAll();
 
-    InOrder order = inOrder(adminJobRunRepository, refreshAllPublisher);
-    order.verify(adminJobRunRepository).save(run);
-    order.verify(refreshAllPublisher).publish(eq(JOB), eq(active), eq(LocalDate.of(1970, 1, 1)), any(LocalDate.class));
-    verifyNoInteractions(assetEventPort);
     assertThat(run.getName()).isEqualTo(JOB);
-    assertThat(run.getPublished()).isEqualTo(2);
+    assertThat(run.getPublished()).isEqualTo(10_191);
     assertThat(run.getLastRunAt()).isNotNull();
+    assertThat(run.isPublishing()).isTrue();
+    assertThat(run.getCursorSymbol()).isEmpty();
+    verifyNoInteractions(assetEventPort);
+  }
+
+  @Test
+  @DisplayName("앞의 전체 재수집을 아직 발행 중이면 며칠이 지나도 거절한다")
+  void refreshAll_RejectsWhilePublishing() {
+    AdminJobRun run = AdminJobRun.fromFirstSymbol(JOB, LocalDateTime.now(ZoneId.of("Asia/Seoul")).minusDays(3), 10);
+    given(adminJobRunRepository.findById(JOB)).willReturn(Optional.of(run));
+
+    assertThatThrownBy(() -> service.refreshAll())
+      .isInstanceOf(MarketDataException.class)
+      .hasMessage(MarketDataResponse.CANDLE_REFRESH_TOO_SOON.getMessage());
+    verify(adminJobRunRepository, never()).save(any());
   }
 
   @Test
@@ -112,12 +117,11 @@ class CandleRefreshServiceImplTest {
       .isInstanceOf(MarketDataException.class)
       .hasMessage(MarketDataResponse.CANDLE_REFRESH_TOO_SOON.getMessage());
     verify(adminJobRunRepository, never()).save(any());
-    verifyNoInteractions(refreshAllPublisher);
 
     given(adminJobRunRepository.findById(JOB)).willReturn(Optional.of(new AdminJobRun(JOB, now.minusHours(7), 2)));
     service.refreshAll();
 
-    verify(refreshAllPublisher).publish(eq(JOB), any(), any(), any());
+    verify(adminJobRunRepository).save(any());
   }
 
   @Test

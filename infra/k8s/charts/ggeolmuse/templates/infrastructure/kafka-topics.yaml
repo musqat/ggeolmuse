@@ -12,13 +12,15 @@ metadata:
     "helm.sh/hook-weight": "10"
     "helm.sh/hook-delete-policy": before-hook-creation
 spec:
+  backoffLimit: 3
   # ttl 없음(파티션 보고를 읽을 때까지 파드 유지), 정리는 다음 sync 직전 before-hook-creation
   template:
     metadata:
       labels:
         app: kafka-topics-init
     spec:
-      restartPolicy: OnFailure
+      # 실패한 파드와 로그를 남기고 새 파드로 다시 시도
+      restartPolicy: Never
       securityContext:
         {{- include "ggeolmuse.podSecurityContext" . | nindent 8 }}
       {{- with include "ggeolmuse.imagePullSecrets" $ }}

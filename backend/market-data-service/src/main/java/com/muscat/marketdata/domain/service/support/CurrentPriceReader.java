@@ -41,15 +41,14 @@ public class CurrentPriceReader {
 
     Candle c = latestCandle.get();
 
-    // adjustedClose 사용 (주식 분할/배당 반영)
-    BigDecimal currentPrice = c.getAdjustedClose() != null ? c.getAdjustedClose() : c.getClose();
+    BigDecimal currentPrice = c.getClose();
 
-    // 전일 데이터 조회 및 변화율 계산 (QueryDSL 사용)
+    // 등락률은 종가끼리(수정 종가는 배당락일에 배당만큼 낮춘 값)
     Optional<Candle> previousCandle = candleRepository
       .findLatestBySymbolBeforeDate(upperSymbol, c.getDate());
 
     BigDecimal previousClose = previousCandle
-      .map(p -> p.getAdjustedClose() != null ? p.getAdjustedClose() : p.getClose())
+      .map(Candle::getClose)
       .orElse(currentPrice);
     BigDecimal changePercent = calculateChangePercent(currentPrice, previousClose);
 
@@ -59,7 +58,6 @@ public class CurrentPriceReader {
     Long marketCap = asset != null ? asset.getMarketCap() : null;
     boolean active = asset != null && asset.isListed();
 
-    // 주가 정보 DTO 생성 (adjustedClose 사용)
     StockPriceDto result = StockPriceDto.builder()
       .symbol(c.getSymbol())
       .name(name)

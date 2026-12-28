@@ -3,16 +3,15 @@ package com.muscat.marketdata.domain.repository.impl;
 import com.muscat.marketdata.domain.dto.admin.AssetListStatus;
 import com.muscat.marketdata.domain.entity.Asset;
 import com.muscat.marketdata.domain.entity.QAsset;
-import com.muscat.marketdata.domain.entity.QDividend;
-import com.muscat.marketdata.domain.model.DividendYieldRule;
+import com.muscat.marketdata.domain.model.ListedClose;
 import com.muscat.marketdata.domain.repository.AssetRepositoryCustom;
 import com.querydsl.core.types.OrderSpecifier;
+import com.querydsl.core.types.Projections;
 import com.querydsl.core.types.dsl.BooleanExpression;
 import com.querydsl.core.types.dsl.CaseBuilder;
 import com.querydsl.core.types.dsl.ComparableExpressionBase;
 import com.querydsl.core.types.dsl.NumberExpression;
 import com.querydsl.jpa.impl.JPAQueryFactory;
-import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
@@ -31,7 +30,6 @@ public class AssetRepositoryCustomImpl implements AssetRepositoryCustom {
 
   private final JPAQueryFactory queryFactory;
   private static final QAsset asset = QAsset.asset;
-  private static final QDividend dividend = QDividend.dividend;
 
   @Override
   public int updateMarketCap(String symbol, long marketCap) {
@@ -130,27 +128,12 @@ public class AssetRepositoryCustomImpl implements AssetRepositoryCustom {
   }
 
   @Override
-  public List<String> findActiveSymbolsByDividendYield(boolean ascending, String assetType, DividendYieldRule rule) {
-    NumberExpression<BigDecimal> yearly = dividend.amount.sumAggregate();
-    // 수익률을 못 구하거나(배당 없음 · 종가 없음 · 0 이하) 상한을 넘는 종목
-    BooleanExpression noYield = yearly.isNull()
-      .or(asset.latestClose.isNull())
-      .or(asset.latestClose.loe(BigDecimal.ZERO))
-      .or(yearly.gt(asset.latestClose.multiply(rule.maxRatio())));
-    NumberExpression<Integer> tail = new CaseBuilder().when(noYield).then(1).otherwise(0);
-    // 뒤로 보낸 종목은 둘째 기준을 0 으로 둬 종목 코드순
-    NumberExpression<BigDecimal> yield = new CaseBuilder().when(noYield).then(BigDecimal.ZERO)
-      .otherwise(yearly.divide(asset.latestClose));
-
+  public List<ListedClose> findListedCloses(String assetType) {
     return queryFactory
-      .select(asset.symbol)
+      .select(Projections.constructor(ListedClose.class, asset.symbol, asset.latestClose))
       .from(asset)
-      .leftJoin(dividend).on(dividend.symbol.eq(asset.symbol),
-        dividend.exDate.goe(rule.from()),
-        dividend.amount.loe(asset.latestClose.multiply(rule.specialRatio())))
       .where(listedOfType(assetType))
-      .groupBy(asset.symbol, asset.latestClose)
-      .orderBy(tail.asc(), ascending ? yield.asc() : yield.desc(), asset.symbol.asc())
+      .orderBy(asset.symbol.asc())
       .fetch();
   }
 

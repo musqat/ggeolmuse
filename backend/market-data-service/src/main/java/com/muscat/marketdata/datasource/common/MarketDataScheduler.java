@@ -78,11 +78,12 @@ public class MarketDataScheduler {
         log.warn("[스케줄러] 캔들 이벤트 발행 실패: symbol={}", asset.getSymbol(), e);
         if (consecutiveFailures >= MAX_CONSECUTIVE_FAILURES) {
           log.error("[스케줄러] 캔들 이벤트 발행이 연달아 {}번 실패해 멈춤", MAX_CONSECUTIVE_FAILURES);
-          break;
+          return;
         }
       }
     }
 
+    taskRuns.succeeded(TaskRuns.CANDLE_PUBLISH);
     log.info("=== [스케줄러] 캔들 업데이트 완료: {}개 이벤트 발행 ===", published);
   }
 

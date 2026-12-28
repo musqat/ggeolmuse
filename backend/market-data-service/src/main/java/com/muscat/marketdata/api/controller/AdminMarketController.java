@@ -345,7 +345,7 @@ public class AdminMarketController {
   }
 
   @Operation(summary = "전 종목 전 기간 일봉 다시 받기",
-    description = "마지막 요청에서 정해진 간격이 지나야 받습니다.")
+    description = "종목을 조금씩 나눠 받습니다. 앞의 요청이 끝나고 정해진 간격이 지나야 다시 받습니다.")
   @PostMapping("/candles/refresh-all")
   public ResponseEntity<RefreshAllResponse> refreshAllCandles() {
     return ResponseEntity.ok(RefreshAllResponse.of(candleRefreshService.refreshAll()));

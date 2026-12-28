@@ -146,6 +146,15 @@ RDS 자동 백업으로 새 인스턴스를 만들거나(2), 월간 덤프를 DB
 
    옛 DB 와 이름을 바꾼다(`ALTER DATABASE ... RENAME TO ...`). 옛 DB 는 확인이 끝날 때까지 지우지 않는다
 
+   거래 DB 만 되돌렸으면 새 체결이 이미 정산된 번호를 다시 쓰지 않게 체결 번호를 올린다. 정산된 번호로 들어온 체결은 잔액에 반영되지 않는다
+
+   ```sql
+   -- 사용자 DB
+   SELECT max(trade_id) FROM trade_settlements;
+   -- 거래 DB, 위에서 나온 값을 넣음
+   SELECT setval(pg_get_serial_sequence('trades', 'id'), GREATEST((SELECT max(id) FROM trades), <사용자 DB 의 최대 번호>));
+   ```
+
 4. PC — 자동 동기화를 되돌리고(`kubectl apply -f infra/k8s/argocd/root.yaml`) 파드가 다 뜨면 로그인 · 계좌 잔액 · 거래 내역 · 백테스트 기록을 본다
 
 <br>

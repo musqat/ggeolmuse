@@ -89,6 +89,13 @@ def test_monthly_payer():
     assert s.year_total == pytest.approx(1.2)
 
 
+def test_weekly_payer():
+    divs = [Dividend(ex_date=TODAY - timedelta(days=1 + 7 * i), amount=0.1, currency="USD") for i in range(60)]
+    s = summarize_dividends(divs, price=100.0, today=TODAY)
+    assert s.frequency == "주"
+    assert s.year_total == pytest.approx(5.2)
+
+
 def test_single_dividend_uses_last_365_days():
     s = summarize_dividends(_divs(("2026-03-02", 0.5)), price=100.0, today=TODAY)
     assert s.frequency is None

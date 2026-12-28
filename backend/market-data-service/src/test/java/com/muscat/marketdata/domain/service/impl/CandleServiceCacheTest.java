@@ -10,6 +10,7 @@ import static org.mockito.Mockito.verify;
 import com.muscat.marketdata.config.MarketDataProperties;
 import com.muscat.marketdata.domain.entity.Candle;
 import com.muscat.marketdata.domain.model.DividendYieldRule;
+import com.muscat.marketdata.domain.model.ListedClose;
 import com.muscat.marketdata.domain.repository.AssetRepository;
 import com.muscat.marketdata.domain.repository.CandleRepository;
 import com.muscat.marketdata.domain.repository.DividendRepository;
@@ -60,7 +61,7 @@ class CandleServiceCacheTest {
 
     @Bean
     DividendYieldOrder dividendYieldOrder(AssetRepository assetRepository) {
-      return new DividendYieldOrder(assetRepository);
+      return new DividendYieldOrder(assetRepository, mock(DividendRepository.class));
     }
 
     @Bean
@@ -170,7 +171,7 @@ class CandleServiceCacheTest {
   @DisplayName("배당수익률 정렬 순서만 비우면 다시 계산하고 일자별 캔들 캐시는 그대로다")
   void dividendYieldOrder_EvictedAlone() {
     DividendYieldRule rule = new DividendYieldRule(DATE, new BigDecimal("0.20"), new BigDecimal("0.50"));
-    given(assetRepository.findActiveSymbolsByDividendYield(false, "ALL", rule)).willReturn(List.of("KO"));
+    given(assetRepository.findListedCloses("ALL")).willReturn(List.of(new ListedClose("KO", BigDecimal.TEN)));
     given(candleRepository.findBySymbolAndDate(SYMBOL, DATE)).willReturn(Optional.of(candle()));
     dividendYieldOrder.symbols("ALL", false, rule);
     candleService.getOHLCPrice(SYMBOL, DATE);
@@ -179,7 +180,7 @@ class CandleServiceCacheTest {
     dividendYieldOrder.symbols("ALL", false, rule);
     candleService.getOHLCPrice(SYMBOL, DATE);
 
-    verify(assetRepository, times(2)).findActiveSymbolsByDividendYield(false, "ALL", rule);
+    verify(assetRepository, times(2)).findListedCloses("ALL");
     verify(candleRepository, times(1)).findBySymbolAndDate(SYMBOL, DATE);
   }
 
@@ -187,14 +188,14 @@ class CandleServiceCacheTest {
   @DisplayName("배당수익률 정렬 순서는 캐시하고, 캔들 캐시를 비우면 다시 계산한다")
   void dividendYieldOrder_CachedUntilEvicted() {
     DividendYieldRule rule = new DividendYieldRule(DATE, new BigDecimal("0.20"), new BigDecimal("0.50"));
-    given(assetRepository.findActiveSymbolsByDividendYield(false, "ALL", rule)).willReturn(List.of("KO", "AAPL"));
+    given(assetRepository.findListedCloses("ALL")).willReturn(List.of(new ListedClose("KO", BigDecimal.TEN)));
 
     dividendYieldOrder.symbols("ALL", false, rule);
     dividendYieldOrder.symbols("ALL", false, rule);
     candleService.evictCandleCaches();
     dividendYieldOrder.symbols("ALL", false, rule);
 
-    verify(assetRepository, times(2)).findActiveSymbolsByDividendYield(false, "ALL", rule);
+    verify(assetRepository, times(2)).findListedCloses("ALL");
   }
 
   @Test

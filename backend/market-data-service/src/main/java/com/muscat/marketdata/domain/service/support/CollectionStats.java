@@ -22,6 +22,8 @@ public class CollectionStats {
   private final AtomicLong symbolsEmpty = new AtomicLong();
   private final AtomicLong symbolsFailed = new AtomicLong();
   private final AtomicLong splitResyncs = new AtomicLong();
+  // 받은 기간 앞의 수정 종가를 배당만큼 맞춘 종목
+  private final AtomicLong adjustedScales = new AtomicLong();
 
   private final AtomicLong candlesInserted = new AtomicLong();
   private final AtomicLong candlesUpdated = new AtomicLong();
@@ -40,6 +42,7 @@ public class CollectionStats {
   private final Counter emptyCounter;
   private final Counter failedCounter;
   private final Counter splitResyncCounter;
+  private final Counter adjustedScaleCounter;
   private final Counter insertedCounter;
   private final Counter updatedCounter;
   private final Counter dividendCounter;
@@ -54,6 +57,7 @@ public class CollectionStats {
     emptyCounter = registry.counter("marketdata.collection.symbols", "result", "empty");
     failedCounter = registry.counter("marketdata.collection.symbols", "result", "failed");
     splitResyncCounter = registry.counter("marketdata.collection.symbols", "result", "split_resync");
+    adjustedScaleCounter = registry.counter("marketdata.collection.adjusted.scaled");
     insertedCounter = registry.counter("marketdata.collection.candles", "change", "inserted");
     updatedCounter = registry.counter("marketdata.collection.candles", "change", "updated");
     dividendCounter = registry.counter("marketdata.collection.dividends");
@@ -91,6 +95,11 @@ public class CollectionStats {
     begin();
     splitResyncs.incrementAndGet();
     splitResyncCounter.increment();
+  }
+
+  public void recordAdjustedScale() {
+    adjustedScales.incrementAndGet();
+    adjustedScaleCounter.increment();
   }
 
   public void recordDividends(int saved) {
@@ -131,9 +140,10 @@ public class CollectionStats {
 
     log.info("{}", summary("완료", symbols));
     long failed = symbolsFailed.get();
-    // 종목 절반 이상이 실패했거나 몇 종목만 받은 수집은 캔들 작업의 성공으로 남기지 않음
-    if (failed * 2 >= symbols) {
-      log.warn("수집이 끝났지만 종목 {} 가운데 실패 {} 이라 완료로 보지 않음", symbols, failed);
+    long empty = symbolsEmpty.get();
+    // 종목 절반 이상이 실패 · 빈값이거나 몇 종목만 받은 수집은 캔들 작업의 성공으로 남기지 않음
+    if ((failed + empty) * 2 >= symbols) {
+      log.warn("수집이 끝났지만 종목 {} 가운데 실패 {} · 빈값 {} 이라 완료로 보지 않음", symbols, failed, empty);
     } else if (symbols >= assetRepository.countByActiveTrue() * MIN_ACTIVE_RATIO) {
       taskRuns.succeeded(TaskRuns.CANDLES);
     }
@@ -150,6 +160,7 @@ public class CollectionStats {
     append(line, "빈값", symbolsEmpty.get());
     append(line, "실패", symbolsFailed.get());
     append(line, "분할재수집", splitResyncs.get());
+    append(line, "수정종가맞춤", adjustedScales.get());
     append(line, "신규", candlesInserted.get());
     append(line, "갱신", candlesUpdated.get());
     append(line, "배당", dividendsSaved.get());
@@ -182,6 +193,7 @@ public class CollectionStats {
     symbolsEmpty.set(0);
     symbolsFailed.set(0);
     splitResyncs.set(0);
+    adjustedScales.set(0);
     candlesInserted.set(0);
     candlesUpdated.set(0);
     dividendsSaved.set(0);
