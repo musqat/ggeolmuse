@@ -149,7 +149,7 @@ class BacktestAnalysisServiceImplTest {
     void runsAndSavesHistory() {
       PortfolioRequest request = request("SPY");
       LocalDate start = LocalDate.of(2024, 1, 2);
-      given(portfolioEngine.run(request)).willReturn(new PortfolioEngine.Result(start, request.getEndDate(), List.of(),
+      given(portfolioEngine.run(any())).willReturn(new PortfolioEngine.Result(start, request.getEndDate(), List.of(),
         List.of(), List.of(new PortfolioEngine.Position("SPY", PortfolioStrategyType.LUMP_SUM, null, BigDecimal.valueOf(1000000),
         BigDecimal.ZERO, BigDecimal.TEN, BigDecimal.ZERO)), BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO,
         BigDecimal.ZERO, BigDecimal.valueOf(1300), new StrategyPerformance.Result(List.of(), null, null),
@@ -208,7 +208,7 @@ class BacktestAnalysisServiceImplTest {
         .totalReturnPercent(BigDecimal.valueOf(15.5))
         .build();
 
-      given(dcaStrategy.execute(request)).willReturn(expectedResponse);
+      given(dcaStrategy.execute(any())).willReturn(expectedResponse);
       willDoNothing().given(backtestHistoryRecorder)
         .saveBacktestHistory(any(), any(BacktestType.class), any(), any());
 
@@ -275,7 +275,7 @@ class BacktestAnalysisServiceImplTest {
         .totalReturnPercent(BigDecimal.valueOf(25.0))
         .build();
 
-      given(conditionalPurchaseStrategy.execute(request))
+      given(conditionalPurchaseStrategy.execute(any()))
         .willReturn(expectedResponse);
 
       // When
@@ -313,7 +313,7 @@ class BacktestAnalysisServiceImplTest {
         .symbol("AAPL")
         .strategyType(StrategyType.MA_CROSS)
         .build();
-      given(maCrossStrategy.execute(request)).willReturn(expectedResponse);
+      given(maCrossStrategy.execute(any())).willReturn(expectedResponse);
 
       StrategyResponse result = backtestAnalysisService.runMaCrossStrategy(request);
 
@@ -345,7 +345,7 @@ class BacktestAnalysisServiceImplTest {
         .symbol("SPY")
         .strategyType(StrategyType.MA_BAND)
         .build();
-      given(maBandStrategy.execute(request)).willReturn(expectedResponse);
+      given(maBandStrategy.execute(any())).willReturn(expectedResponse);
 
       StrategyResponse result = backtestAnalysisService.runMaBandStrategy(request);
 
@@ -618,7 +618,7 @@ class BacktestAnalysisServiceImplTest {
       DcaStrategyRequest request = DcaStrategyRequest.builder().symbol("AAPL").startDate(LocalDate.of(2023, 1, 1))
         .endDate(LocalDate.of(2024, 1, 1)).amountPerPurchase(BigDecimal.valueOf(1000)).purchaseDay(1)
         .userId("user123").build();
-      given(dcaStrategy.execute(request)).willReturn(StrategyResponse.builder().symbol("AAPL").build());
+      given(dcaStrategy.execute(any())).willReturn(StrategyResponse.builder().symbol("AAPL").build());
 
       backtestAnalysisService.runDcaStrategy(request);
       backtestAnalysisService.runDcaStrategy(request);
@@ -1488,9 +1488,10 @@ class BacktestAnalysisServiceImplTest {
       assertThat(response.getCapitalGainsTax().totalTaxKrw()).isEqualByComparingTo("100000");
       assertThat(response.getCapitalGainsTax().harvestComparison()).isEqualTo(new CapitalGainsTax.HarvestComparison(
         new BigDecimal("4000000"), new BigDecimal("2400000"), new BigDecimal("1600000")));
-      assertThat(dcaRuns(3)).containsExactly(
+      assertThat(dcaRuns(4)).containsExactly(
         org.assertj.core.api.Assertions.tuple(true, null, "user123"),
         org.assertj.core.api.Assertions.tuple(false, PeriodEnd.SELL_AT_END, null),
+        org.assertj.core.api.Assertions.tuple(true, PeriodEnd.SELL_AT_END, null),
         org.assertj.core.api.Assertions.tuple(true, PeriodEnd.SELL_AT_END, null));
       verify(backtestHistoryRecorder).saveBacktestHistory(eq("user123"), eq(BacktestType.STRATEGY_SIMULATION), eq(request), any());
     }
@@ -1518,11 +1519,11 @@ class BacktestAnalysisServiceImplTest {
       StrategyResponse response = backtestAnalysisService.runDcaStrategy(dca(LocalDate.now().plusDays(10)).build());
 
       assertThat(response.getCapitalGainsTax().harvestComparison()).isNotNull();
-      verify(dcaStrategy, times(3)).execute(any());
+      verify(dcaStrategy, times(4)).execute(any());
     }
 
     @Test
-    @DisplayName("기간이 2년이 안 되거나 연말 정리 · 양도세를 끄면 비교 없이 한 번만 돌린다")
+    @DisplayName("기간이 2년이 안 되거나 연말 정리 · 양도세를 끄면 비교 없이 요청과 기간 끝에 파는 사본만 돌린다")
     void noComparison() {
       stubDca();
 
@@ -1531,7 +1532,7 @@ class BacktestAnalysisServiceImplTest {
       backtestAnalysisService.runDcaStrategy(dca(LocalDate.of(2023, 12, 31)).yearEndHarvest(false).build());
       backtestAnalysisService.runDcaStrategy(dca(LocalDate.of(2023, 12, 31)).capitalGainsTax(false).build());
 
-      verify(dcaStrategy, times(3)).execute(any());
+      verify(dcaStrategy, times(6)).execute(any());
     }
 
     @Test
@@ -1619,7 +1620,7 @@ class BacktestAnalysisServiceImplTest {
       assertThat(response.capitalGainsTax().totalTaxKrw()).isEqualByComparingTo("0");
       assertThat(response.capitalGainsTax().harvestComparison()).isEqualTo(expected);
       assertThat(sellAtEnd.capitalGainsTax().harvestComparison()).isEqualTo(expected);
-      verify(portfolioEngine, times(5)).run(any());
+      verify(portfolioEngine, times(6)).run(any());
       // 요청 둘에 시세 하나씩, 비교 실행은 요청의 시세를 같이 씀
       verify(portfolioEngine, times(2)).withMarket(any());
       verify(backtestHistoryRecorder).saveBacktestHistory(eq("user123"), eq(BacktestType.STRATEGY_SIMULATION), eq(request), any());

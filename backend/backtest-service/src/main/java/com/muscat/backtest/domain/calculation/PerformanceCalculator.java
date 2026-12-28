@@ -97,6 +97,17 @@ public final class PerformanceCalculator {
     return Math.pow(growth, DAYS_PER_YEAR / days) - 1;
   }
 
+  // 연평균 수익률(%)의 마지막 날 가치를 before 에서 after 로 바꾼 연평균 수익률(%), 연평균 수익률이 없거나 남은 돈이 없으면 null
+  public static @Nullable BigDecimal cagrAfter(@Nullable BigDecimal cagr, LocalDate first, LocalDate last,
+                                               BigDecimal after, BigDecimal before) {
+    long days = ChronoUnit.DAYS.between(first, last);
+    if (cagr == null || days <= 0 || after.signum() <= 0 || before.signum() <= 0) {
+      return null;
+    }
+    double kept = Math.pow(after.doubleValue() / before.doubleValue(), DAYS_PER_YEAR / days);
+    return percent((1 + cagr.doubleValue() / 100) * kept - 1);
+  }
+
   // 전고점 대비 가장 깊은 하락과 하락의 고점 · 저점 · 고점 가치로 돌아온 날
   private static Drawdown drawdown(List<LocalDate> dates, List<Double> index) {
     int peak = 0;

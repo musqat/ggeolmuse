@@ -16,11 +16,13 @@ import com.muscat.backtest.domain.dto.request.SimulationRequest;
 import com.muscat.backtest.domain.dto.response.CapitalGainsTax;
 import com.muscat.backtest.domain.dto.response.EarlierPrice;
 import com.muscat.backtest.domain.dto.response.PurchaseDayReturn;
+import com.muscat.backtest.domain.dto.response.SellToday;
 import com.muscat.backtest.domain.dto.response.SimulationResponse;
 import com.muscat.backtest.domain.engine.HoldingEvents;
 import com.muscat.backtest.domain.engine.PurchaseDayReturns;
 import com.muscat.backtest.domain.engine.SimulationCalculator;
 import com.muscat.backtest.domain.engine.SimulationPerformance;
+import com.muscat.backtest.domain.engine.SoldRun;
 import com.muscat.backtest.domain.engine.StrategyPerformance;
 import com.muscat.backtest.domain.engine.YearEndHarvest;
 import com.muscat.backtest.domain.mapper.ResponseMapper;
@@ -34,6 +36,7 @@ import com.muscat.backtest.domain.service.support.BacktestDataLookups;
 import com.muscat.backtest.domain.service.support.BacktestHistoryRecorder;
 import com.muscat.backtest.domain.service.support.HistoryResult;
 import com.muscat.backtest.domain.service.support.RunMarketData;
+import com.muscat.backtest.domain.service.support.SellTodayReporter;
 import com.muscat.backtest.domain.validation.BacktestRequestValidator;
 import com.muscat.commonlib.dto.OHLCPriceDto;
 import com.muscat.commonlib.dto.StockPriceDto;
@@ -83,6 +86,7 @@ public class TradingSimulationServiceImpl implements TradingSimulationService {
       run.compareYearEnd(request, response);
 
       if (recordHistory) {
+        response.setSellToday(run.sellToday(request));
         recordSimulationHistory(request, response);
       }
 
@@ -109,6 +113,20 @@ public class TradingSimulationServiceImpl implements TradingSimulationService {
       response.setPurchaseDayReturns(purchaseDayReturns(candles, context, calculation, fxRates));
     }
     return response;
+  }
+
+  // 기간 끝에 모두 파는 사본으로 낸 손에 쥐는 돈
+  private @Nullable SellToday sellToday(SimulationRequest request) {
+    RunOptions options = RunOptions.of(request, LocalDate.now(clock));
+    SimulationContext context = prepareSimulationContext(request.yearEndVariant(options.yearEndHarvest()));
+    List<OHLCPriceDto> candles = heldCandles(context);
+    Map<String, BigDecimal> fxRates = bulkFxRates(candles, context.options());
+    SimulationCalculationResult calculation = SimulationCalculator.calculate(context, FxRates.ofBulk(fxRates));
+    return SellTodayReporter.of(marketDataPort, options, SoldRun.of(calculation,
+      options.capitalGainsTax() ? capitalGainsTax(calculation) : null,
+      SimulationPerformance.of(candles, fxPath(context, fxRates), calculation, context.valuationDate(),
+        context.request().getPurchaseDate()),
+      context.purchaseData().date(), context.options()));
   }
 
   // 연말 정리를 켠 2년 이상 결과에 기간 끝에 한 번에 판 양도세와 연말 정리하고 기간 끝에 판 양도세 비교를 더함

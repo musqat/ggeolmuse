@@ -20,9 +20,11 @@ import com.muscat.backtest.domain.dto.request.StrategyRequest;
 import com.muscat.backtest.domain.dto.request.SymbolComparisonRequest;
 import com.muscat.backtest.domain.dto.response.ComparisonResponse;
 import com.muscat.backtest.domain.dto.response.PortfolioResponse;
+import com.muscat.backtest.domain.dto.response.SellToday;
 import com.muscat.backtest.domain.dto.response.SimulationResponse;
 import com.muscat.backtest.domain.dto.response.StrategyResponse;
 import com.muscat.backtest.domain.engine.PortfolioEngine;
+import com.muscat.backtest.domain.engine.SoldRun;
 import com.muscat.backtest.domain.engine.YearEndHarvest;
 import com.muscat.backtest.domain.mapper.ComparisonRequestMapper;
 import com.muscat.backtest.domain.mapper.ResponseMapper;
@@ -35,6 +37,7 @@ import com.muscat.backtest.domain.service.TradingSimulationService;
 import com.muscat.backtest.domain.service.support.BacktestHistoryRecorder;
 import com.muscat.backtest.domain.service.support.HistoryResult;
 import com.muscat.backtest.domain.service.support.RunMarketData;
+import com.muscat.backtest.domain.service.support.SellTodayReporter;
 import com.muscat.backtest.domain.strategy.InvestmentStrategy;
 import com.muscat.backtest.domain.validation.BacktestRequestValidator;
 import com.muscat.backtest.domain.validation.PortfolioRequestValidator;
@@ -109,13 +112,27 @@ public class BacktestAnalysisServiceImpl implements BacktestAnalysisService {
       request.getEndDate());
     // 이동평균 · 밴드 줄의 빈 체결 시점을 정한 값으로(실행 뒤 저장하는 이력에도 그 값)
     request.setAssets(request.getAssets().stream().map(PortfolioAsset::withResolvedTiming).toList());
-    PortfolioEngine engine = portfolioEngine.withMarket(new RunMarketData(marketDataPort));
-    PortfolioResponse response = compareYearEnd(engine, request, PortfolioCalculator.of(request, engine.run(request)));
+    RunMarketData market = new RunMarketData(marketDataPort);
+    PortfolioEngine engine = portfolioEngine.withMarket(market);
+    PortfolioEngine.Result result = engine.run(request);
+    PortfolioResponse response = compareYearEnd(engine, request, PortfolioCalculator.of(request, result)).toBuilder()
+      .sellToday(sellToday(market, engine, request, result))
+      .build();
     backtestHistoryRecorder.saveBacktestHistory(request.getUserId(), BacktestType.STRATEGY_SIMULATION, request,
       HistoryResult.of(response));
     log.info("포트폴리오 백테스팅 완료: {}개 종목, 수익률={}%, 실행시간={}ms", request.getAssets().size(),
       response.totalReturnPercent(), System.currentTimeMillis() - startTime);
     return response;
+  }
+
+  // 기간 끝에 모두 파는 요청이면 그 결과로, 아니면 파는 사본을 돌려 낸 손에 쥐는 돈
+  private @Nullable SellToday sellToday(RunMarketData market, PortfolioEngine engine, PortfolioRequest request,
+                                        PortfolioEngine.Result result) {
+    RunOptions options = RunOptions.of(request, LocalDate.now(clock));
+    PortfolioRequest sold = request.yearEndVariant(options.yearEndHarvest());
+    PortfolioEngine.Result soldResult = options.sellAtEnd() ? result : engine.run(sold);
+    return SellTodayReporter.of(market, options,
+      SoldRun.of(PortfolioCalculator.of(sold, soldResult), soldResult.dividends()));
   }
 
   // 포트폴리오 사본 요청으로 연말 정리 비교를 더한 결과
@@ -141,9 +158,11 @@ public class BacktestAnalysisServiceImpl implements BacktestAnalysisService {
     long startTime = System.currentTimeMillis();
     log.info("{} 전략 백테스팅 시작: symbol={}", label, request.getSymbol());
     try {
-      Map<StrategyType, InvestmentStrategy> strategies = runStrategies(new RunMarketData(marketDataPort));
+      RunMarketData market = new RunMarketData(marketDataPort);
+      Map<StrategyType, InvestmentStrategy> strategies = runStrategies(market);
       StrategyResponse result = execute(strategies, request);
       compareYearEnd(strategies, request, result);
+      result.setSellToday(sellToday(market, strategies, request, result));
       backtestHistoryRecorder.saveBacktestHistory(request.getUserId(), BacktestType.STRATEGY_SIMULATION, request,
         HistoryResult.of(result));
       log.info("{} 전략 백테스팅 완료: 수익률={}%, 실행시간={}ms",
@@ -154,6 +173,16 @@ public class BacktestAnalysisServiceImpl implements BacktestAnalysisService {
         label, e.getMessage(), System.currentTimeMillis() - startTime);
       throw e;
     }
+  }
+
+  // 기간 끝에 모두 파는 요청이면 그 결과로, 아니면 파는 사본을 돌려 낸 손에 쥐는 돈
+  private @Nullable SellToday sellToday(RunMarketData market, Map<StrategyType, InvestmentStrategy> strategies,
+                                        StrategyRequest request, StrategyResponse result) {
+    RunOptions options = RunOptions.of(request, LocalDate.now(clock));
+    StrategyResponse sold = options.sellAtEnd()
+      ? result
+      : execute(strategies, request.yearEndVariant(options.yearEndHarvest()));
+    return SellTodayReporter.of(market, options, SoldRun.of(sold, options));
   }
 
   // 연말 정리를 켠 2년 이상 결과에 기간 끝에 한 번에 판 양도세와 연말 정리하고 기간 끝에 판 양도세 비교를 더함

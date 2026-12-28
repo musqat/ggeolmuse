@@ -51,6 +51,12 @@ public record RunOptions(
       dividendTaxRate, capitalGainsTax, false, sellAtEnd);
   }
 
+  // 기간 끝에 모두 파는 옵션
+  public RunOptions soldAtEnd() {
+    return new RunOptions(start, valuationDate, today, costs, purchaseFxRate, currentFxRate, reinvestDividends,
+      dividendTaxRate, capitalGainsTax, yearEndHarvest, true);
+  }
+
   // 오늘 평가하는지
   public boolean valuedToday() {
     return valuationDate.equals(today);
