@@ -102,7 +102,7 @@ configServer:
   env:
     springProfiles: git,prod
   # 읽을 설정 리포 브랜치 · 커밋(릴리스 봇이 그때 main 최신 커밋으로 바꿈)
-  gitLabel: af3cdb898c4ec545507f963ca1a05b9a4ca1e33c
+  gitLabel: 1490f52d34666f803e376948debf6cd27e1fac8d
   probes:
     startup:
       failureThreshold: 60
@@ -188,7 +188,7 @@ services:
   marketDataService:
     replicaCount: 2
     image:
-      tag: "3.5.14"
+      tag: "3.5.15"
     env:
       TZ: "Asia/Seoul"
       # 마켓 데이터 설정
@@ -238,7 +238,7 @@ services:
   chatService:
     replicaCount: 2
     image:
-      tag: "3.5.1"
+      tag: "3.5.2"
     metrics:
       enabled: true
     probes:
@@ -258,7 +258,7 @@ services:
 frontend:
   replicaCount: 2
   image:
-    tag: "3.5.14"
+    tag: "3.5.15"
   resources:
     limits:
       memory: 256Mi
