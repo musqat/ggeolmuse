@@ -6,7 +6,6 @@ import type { StrategyResponse, MaCrossStrategyRequest } from '../../../services
 import { gainLossClass } from '../../../utils/gainLoss';
 import { formatKrw, formatPercent, formatShares, formatSigned, formatUsd } from '../../../utils/format';
 import { ResultOverview } from './ResultOverview';
-import { StatCard } from './StatCard';
 import { FxImpactSection } from './FxImpactSection';
 import { DetailRow, DetailSection } from './DetailSection';
 import { PurchaseHistory } from './PurchaseHistory';
@@ -35,6 +34,8 @@ interface DcaConditionalResultProps {
   symbol: string;
   // 결과에 시작일이 없을 때 차트 시작일
   startDate: string;
+  // 실행할 때 고른 끝 날짜(비우면 오늘)
+  endDate?: string;
   // 실행한 요청의 예산(없으면 제한 없음)
   budget?: number;
   // 실행한 요청의 이동평균 짧은 · 긴 기간
@@ -83,13 +84,14 @@ const unusedBudget = (budget: number | undefined, invested: number | null | unde
   return unused > 0 ? unused : null;
 };
 
-// 적립식 · 조건부 · 이동평균 · 밴드 결과: 카드 · 매매 통계(조건부 · 이동평균 · 밴드) · 자산 추이 · 주가 추이 탭(주가 추이 앞에 이동평균 교차는 이동평균선 탭 · 밴드는 밴드 탭), 그 아래 예상 양도세 · 상세 · 매매 내역을 접어 둠
+// 적립식 · 조건부 · 이동평균 · 밴드 결과: 손에 쥐는 돈 · 매매 통계(조건부 · 이동평균 · 밴드) · 자산 추이 · 주가 추이 탭(주가 추이 앞에 이동평균 교차는 이동평균선 탭 · 밴드는 밴드 탭), 그 아래 예상 양도세 · 상세 · 매매 내역을 접어 둠
 // 신호 종목을 따로 본 결과는 맨 위에 신호 · 사고판 종목 한 줄, 이동평균선 · 밴드 탭 이름에 신호 종목
 export const DcaConditionalResult: React.FC<DcaConditionalResultProps> = ({
   kind,
   result,
   symbol,
   startDate,
+  endDate,
   budget,
   windows,
   maCrossRequest,
@@ -128,6 +130,11 @@ export const DcaConditionalResult: React.FC<DcaConditionalResultProps> = ({
         </p>
       )}
       {notice && <p className={NOTICE_CLASS}>{notice}</p>}
+      {unused !== null && (
+        <p className={INFO_CLASS}>
+          예산 {formatKrw(budget)} 가운데 {formatKrw(unused)}은 쓰지 않아 결과에 넣지 않음
+        </p>
+      )}
       {later > 0 && (
         <p className={NOTICE_CLASS}>투자일이 휴장일이면 다음 거래일 종가로 삽니다(이번 결과 {later}번).</p>
       )}
@@ -141,24 +148,13 @@ export const DcaConditionalResult: React.FC<DcaConditionalResultProps> = ({
       <EarlierPriceNotice prices={result.earlierPrices} />
       <ResultOverview
         result={result}
-        investedLabel={investedLabel}
-        invested={result.totalInvested}
-        returnBasis={`${investedLabel} 기준`}
+        start={result.startDate || startDate}
+        end={result.endDate}
+        chosenEnd={endDate}
         deposits={deposits}
         currency={currency}
         onCurrencyChange={setCurrency}
         timeWeighted
-        returnRateTestId="backtest-return-rate"
-        extraCard={
-          unused !== null && (
-            <StatCard
-              className="sm:col-span-2 lg:col-span-1"
-              label="쓰지 않은 예산"
-              value={<>{formatKrw(unused)}</>}
-              sub={<p>예산 {formatKrw(budget)} 가운데 · 수익률 · 평가 가치에 넣지 않음</p>}
-            />
-          )
-        }
         belowCards={
           <>
             {result.tradeStats && <TradeStatsCard stats={result.tradeStats} sellRules={sellRules} />}

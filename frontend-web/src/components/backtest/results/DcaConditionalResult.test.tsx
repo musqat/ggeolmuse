@@ -2,6 +2,7 @@ import { describe, it, expect, vi } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { DcaConditionalResult } from './DcaConditionalResult'
+import { sellToday } from '../../../test/sellToday'
 
 // 차트는 기간만 보임(결과에 시작일이 없으면 넘겨받은 시작일)
 vi.mock('@components/charts/backtest/AccumulationChart', () => ({
@@ -59,6 +60,7 @@ const result = {
   currentFxRate: 1350,
   totalTransactions: 12,
   transactions: [{ date: '2023-01-15', shares: 1, price: 140, amount: 100000, fxRate: 1300 }],
+  sellToday,
 }
 
 const props = {
@@ -107,7 +109,7 @@ describe('DcaConditionalResult', () => {
     expect(screen.getByText('차트 시작 2023-01-01')).toBeVisible()
   })
 
-  it('총 수익률 카드에 단순 매수 · 포트폴리오 결과와 같은 수익률 표시를 단다', () => {
+  it('맨 위 카드에 단순 매수 · 포트폴리오 결과와 같은 수익률 표시를 단다', () => {
     render(<DcaConditionalResult result={result} {...props} kind="dca" />)
     expect(screen.getByTestId('backtest-return-rate')).toHaveTextContent(/^[+-]?\d+\.\d{2}%$/)
   })
@@ -220,7 +222,7 @@ describe('DcaConditionalResult', () => {
     expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual(['자산 추이', '낙폭', '월별 수익률', '밴드 · QQQ', '주가 추이'])
   })
 
-  it('밴드 매수 0회는 밴드 위로 올라선 날이 없다고 알리고, 수익률 기준은 원금, 미매수가 없으면 세지 않는다', () => {
+  it('밴드 매수 0회는 밴드 위로 올라선 날이 없다고 알리고, 미매수가 없으면 세지 않는다', () => {
     const { rerender } = render(
       <DcaConditionalResult result={{ ...result, transactions: [], totalInvested: 0 }} {...props} kind="ma-band" />
     )
@@ -234,7 +236,6 @@ describe('DcaConditionalResult', () => {
     ]
     rerender(<DcaConditionalResult result={{ ...result, transactions }} {...props} kind="ma-band" />)
     expect(screen.getByText('· 매수 1회 · 매도 1회')).toBeInTheDocument()
-    expect(screen.getAllByText(/원금 기준/).length).toBeGreaterThan(0)
   })
 
   it('이동평균 교차 매수 0회는 짧은 선이 긴 선을 위로 넘은 날이 없다고 알린다', () => {
@@ -383,7 +384,6 @@ describe('DcaConditionalResult', () => {
     render(<DcaConditionalResult result={result} {...props} />)
     await open('상세')
 
-    expect(screen.getAllByText('평가 가치').length).toBeGreaterThan(0)
     expect(screen.getByText('평가일 가격')).toBeInTheDocument()
     expect(screen.getByText('평가일 환율')).toBeInTheDocument()
     expect(screen.queryByText('현재 가격')).toBeNull()
@@ -397,17 +397,14 @@ describe('DcaConditionalResult', () => {
     expect(screen.getByText('$1,234.57')).toBeInTheDocument()
   })
 
-  it('두 수익률 이름에 누적 매수액 · 시간가중 기준을 적고, 상세의 투자금도 누적 매수액으로 부른다', async () => {
+  it('상세의 투자금을 누적 매수액으로 부른다', async () => {
     render(<DcaConditionalResult result={result} {...props} />)
 
-    expect(card('총 수익률')).toHaveTextContent('총 수익률 · 누적 매수액 기준')
-    expect(card('총 수익률')).toHaveTextContent('누적 매수액 ₩1,200,000 대비 +₩150,000')
-    expect(card('연평균 수익률')).toHaveTextContent('연평균 수익률 · 시간가중 기준')
     await open('상세')
     expect(screen.getByText('누적 매수액', { selector: 'span' }).nextElementSibling).toHaveTextContent('₩1,200,000')
   })
 
-  it('이동평균 교차는 수익률 기준 · 상세 · 세후 수익률의 투자금을 원금으로 부른다', async () => {
+  it('이동평균 교차는 상세 · 세후 수익률의 투자금을 원금으로 부른다', async () => {
     const tax = {
       years: [],
       totalTaxKrw: 0,
@@ -420,8 +417,6 @@ describe('DcaConditionalResult', () => {
     }
     render(<DcaConditionalResult result={{ ...result, capitalGainsTax: tax }} {...props} kind="ma-cross" />)
 
-    expect(card('총 수익률')).toHaveTextContent('총 수익률 · 원금 기준')
-    expect(card('총 수익률')).toHaveTextContent('원금 ₩1,200,000 대비 +₩150,000')
     expect(screen.queryByText(/누적 매수액/)).toBeNull()
     await open('상세')
     expect(screen.getByText('원금', { selector: 'span' }).nextElementSibling).toHaveTextContent('₩1,200,000')
@@ -429,26 +424,24 @@ describe('DcaConditionalResult', () => {
     expect(screen.getByText('세후 수익률 · 원금 기준')).toBeInTheDocument()
   })
 
-  it('예산이 남으면 쓰지 않은 예산 카드를 수익률 · 평가 가치와 따로 보인다', () => {
+  it('예산이 남으면 쓰지 않은 돈을 결과에 넣지 않았다고 알린다', () => {
     render(<DcaConditionalResult result={result} budget={1500000} {...props} />)
 
-    expect(card('쓰지 않은 예산')).toHaveTextContent('₩300,000')
-    expect(card('쓰지 않은 예산')).toHaveTextContent('예산 ₩1,500,000 가운데 · 수익률 · 평가 가치에 넣지 않음')
-    expect(card('평가 가치')).toHaveTextContent('₩1,350,000')
+    expect(screen.getByText('예산 ₩1,500,000 가운데 ₩300,000은 쓰지 않아 결과에 넣지 않음')).toBeInTheDocument()
   })
 
-  it('예산이 없거나 다 썼으면 쓰지 않은 예산 카드는 없다', () => {
+  it('예산이 없거나 다 썼으면 그 안내가 없다', () => {
     const { rerender } = render(<DcaConditionalResult result={result} {...props} />)
-    expect(screen.queryByText('쓰지 않은 예산')).toBeNull()
+    expect(screen.queryByText(/쓰지 않아 결과에/)).toBeNull()
 
     rerender(<DcaConditionalResult result={result} budget={1200000} {...props} />)
-    expect(screen.queryByText('쓰지 않은 예산')).toBeNull()
+    expect(screen.queryByText(/쓰지 않아 결과에/)).toBeNull()
   })
 
-  it('매수 0회면 예산 전체가 쓰지 않은 예산', () => {
+  it('매수 0회면 예산 전체를 쓰지 않았다고 알린다', () => {
     render(<DcaConditionalResult result={{ ...result, transactions: [], totalInvested: 0 }} budget={1000000} {...props} />)
 
-    expect(card('쓰지 않은 예산')).toHaveTextContent('₩1,000,000')
+    expect(screen.getByText('예산 ₩1,000,000 가운데 ₩1,000,000은 쓰지 않아 결과에 넣지 않음')).toBeInTheDocument()
   })
 
   it('양도세를 요청했으면 누적 매수액 기준 세후 수익률과 연도별 양도세를 상세 앞 칸에 보이고, 요청하지 않았으면 칸이 없다', async () => {
@@ -496,7 +489,7 @@ describe('DcaConditionalResult', () => {
     expect(screen.getByText(/냄\(모자라면 현금이 생길 때\)$/)).toBeInTheDocument()
   })
 
-  it('매매 통계가 있으면 지표 카드 아래 · 차트와 예상 양도세 위에 카드를 두고, 없으면 두지 않는다', () => {
+  it('매매 통계가 있으면 손에 쥐는 돈 아래 · 차트와 예상 양도세 위에 카드를 두고, 없으면 두지 않는다', () => {
     const tradeStats = {
       buyCount: 2,
       sellCount: 1,
@@ -531,7 +524,7 @@ describe('DcaConditionalResult', () => {
     rerender(<DcaConditionalResult result={{ ...result, capitalGainsTax: tax, tradeStats }} {...props} />)
     const heading = screen.getByRole('heading', { name: '매매 통계' })
     expect(screen.getByText('사이클 1번 · 진행 중')).toBeInTheDocument()
-    expect(after(card('평가 가치'), heading)).toBe(true)
+    expect(after(screen.getByText('오늘 다 팔면 손에 쥐는 돈'), heading)).toBe(true)
     expect(after(heading, screen.getByRole('tab', { name: '자산 추이' }))).toBe(true)
     expect(after(heading, screen.getByText('예상 양도세'))).toBe(true)
     expect(screen.queryByText(/고점 대비 하락 매도/)).toBeNull()
@@ -542,11 +535,10 @@ describe('DcaConditionalResult', () => {
     expect(screen.getByText('고점 대비 하락 매도 0번')).toBeInTheDocument()
   })
 
-  it('위 카드 평가 가치는 배당 현금까지 넣은 총자산, 투자 정보는 주식 평가액만 보여준다', async () => {
+  it('투자 정보에 주식 평가액을 보여준다', async () => {
     render(<DcaConditionalResult result={{ ...result, currentValueKrw: 1300000 }} {...props} />)
     await open('상세')
 
-    expect(screen.getByText('주식: ₩1,300,000, 현금: ₩50,000')).toBeInTheDocument()
     expect(screen.getByText('주식 평가액').nextElementSibling).toHaveTextContent('₩1,300,000')
   })
 

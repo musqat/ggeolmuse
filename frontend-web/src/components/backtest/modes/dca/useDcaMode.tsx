@@ -132,6 +132,7 @@ export const useDcaMode = (shared: SharedModeProps): ModeController => {
           result={result}
           symbol={inputs.symbol}
           startDate={inputs.start}
+          endDate={inputs.end}
           budget={result.budget}
         />
       ) : null,

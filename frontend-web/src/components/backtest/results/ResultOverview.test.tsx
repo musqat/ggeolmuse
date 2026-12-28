@@ -5,6 +5,7 @@ import userEvent from '@testing-library/user-event'
 import { ResultOverview as Overview } from './ResultOverview'
 import type { MetricCurrency } from './CurrencyToggle'
 import { readCharts } from '../../../test/readCharts'
+import { sellToday } from '../../../test/sellToday'
 
 vi.mock('recharts', () => import('../../../test/rechartsProbe'))
 
@@ -29,15 +30,10 @@ const metricsUsd = {
 }
 
 const result = {
-  totalAssetKrw: 20000000,
-  currentValueKrw: 19500000,
-  totalReturnKrw: 10000000,
-  totalReturnPercent: 100,
+  sellToday,
   metricsKrw,
   metricsUsd,
 }
-
-const card = (label: string) => screen.getByText(label).closest('div.bg-surface') as HTMLElement
 
 // currency 상태를 가진 ResultOverview
 const ResultOverview = (props: Omit<ComponentProps<typeof Overview>, 'currency' | 'onCurrencyChange' | 'deposits'> & {
@@ -48,133 +44,31 @@ const ResultOverview = (props: Omit<ComponentProps<typeof Overview>, 'currency' 
 }
 
 describe('ResultOverview', () => {
-  it('카드 한 줄에 총 수익률 · 연평균 수익률 · 최대 낙폭 · 평가 가치를 보인다', () => {
-    render(<ResultOverview result={result} investedLabel="초기 투자금" invested={10000000} returnRateTestId="rate" />)
+  it('손에 쥐는 돈 카드 · 연말 비교 · 넘긴 카드 · 차트 탭 차례로 둔다', () => {
+    render(<ResultOverview result={result} belowCards={<p>매매 통계</p>} />)
 
-    expect(screen.getByTestId('rate')).toHaveTextContent('+100.00%')
-    expect(card('총 수익률')).toHaveTextContent('초기 투자금 ₩10,000,000 대비 +₩10,000,000')
-    expect(card('연평균 수익률')).toHaveTextContent('+14.86%')
-    expect(card('연평균 수익률')).toHaveTextContent('달러 기준 +12.40%')
-    expect(card('평가 가치')).toHaveTextContent('₩20,000,000')
-    expect(card('최대 낙폭')).toBeInTheDocument()
-    expect(screen.queryByText('변동성(연)')).toBeNull()
-    expect(document.querySelector('svg')).toBeNull()
+    const shown = [
+      screen.getByText('오늘 다 팔면 손에 쥐는 돈'),
+      screen.getByText('연말마다 250만원 공제 채우기'),
+      screen.getByText('매매 통계'),
+      screen.getByRole('tablist'),
+    ]
+    shown.slice(1).forEach((node, i) => expect(shown[i].compareDocumentPosition(node)).toBe(Node.DOCUMENT_POSITION_FOLLOWING))
+    expect(screen.getByText('차트 · 위험 지표는 세금 떼기 전')).toBeInTheDocument()
   })
 
-  it('최대 낙폭 카드에 고점 · 저점 · 회복일과 다른 통화 값을 보인다', () => {
-    render(<ResultOverview result={result} investedLabel="초기 투자금" invested={10000000} />)
-
-    expect(card('최대 낙폭')).toHaveTextContent('-28.10%')
-    expect(card('최대 낙폭')).toHaveTextContent('2020-02-19 → 2020-03-23 · 2020-08-10 회복')
-    expect(card('최대 낙폭')).toHaveTextContent('달러 기준 -33.50%')
-  })
-
-  it('달러 기준을 누르면 지표를 달러로 바꾸고 원화 값을 작게 보인다', async () => {
-    render(<ResultOverview result={result} investedLabel="초기 투자금" invested={10000000} />)
-
+  it('맨 위 카드의 낙폭은 달러 기준을 눌러도 원화 그대로다', async () => {
+    render(<ResultOverview result={result} />)
     await userEvent.click(screen.getByRole('button', { name: '달러 기준' }))
 
     expect(screen.getByRole('button', { name: '달러 기준' })).toHaveAttribute('aria-pressed', 'true')
-    expect(card('연평균 수익률')).toHaveTextContent('+12.40%')
-    expect(card('연평균 수익률')).toHaveTextContent('원화 기준 +14.86%')
-    expect(card('최대 낙폭')).toHaveTextContent('-33.50%')
-    expect(card('최대 낙폭')).toHaveTextContent('아직 회복 전')
+    expect(screen.getByText('최대 낙폭').nextElementSibling).toHaveTextContent('-28.10%')
   })
 
-  it('달러 기준이면 총 수익률 카드에 원화 기준이라고 적는다', async () => {
-    render(<ResultOverview result={result} investedLabel="초기 투자금" invested={10000000} />)
-
-    expect(card('총 수익률')).not.toHaveTextContent('원화 기준')
-    await userEvent.click(screen.getByRole('button', { name: '달러 기준' }))
-
-    expect(card('총 수익률')).toHaveTextContent('원화 기준')
-  })
-
-  it('응답에 지표 칸이 없으면 지표 기준 전환을 두지 않고 지표 카드에 지표 없음을 적는다', () => {
-    const noMetrics = { ...result, metricsKrw: undefined, metricsUsd: undefined }
-    render(<ResultOverview result={noMetrics} investedLabel="누적 매수액" invested={10000000} />)
+  it('응답에 지표 칸이 없으면 지표 기준 전환을 두지 않는다', () => {
+    render(<ResultOverview result={{ ...result, metricsKrw: undefined, metricsUsd: undefined }} />)
 
     expect(screen.queryByRole('button', { name: '달러 기준' })).toBeNull()
-    expect(within(card('최대 낙폭')).getByText('-')).toBeInTheDocument()
-    expect(card('최대 낙폭')).toHaveTextContent('지표 없음')
-    expect(card('연평균 수익률')).toHaveTextContent('지표 없음')
-    expect(card('연평균 수익률')).not.toHaveTextContent('1년 미만')
-  })
-
-  it('지표가 없으면 빈칸 표시와 이유를 보인다', () => {
-    render(
-      <ResultOverview
-        result={{ ...result, metricsKrw: { ...metricsKrw, cagr: null, mdd: 0, mddPeakDate: null, mddTroughDate: null, volatility: null, sharpe: null }, metricsUsd: null }}
-        investedLabel="누적 매수액"
-        invested={10000000}
-      />,
-    )
-
-    expect(within(card('연평균 수익률')).getByText('-')).toBeInTheDocument()
-    expect(card('연평균 수익률')).toHaveTextContent('1년 미만이면 내지 않음')
-    expect(card('최대 낙폭')).toHaveTextContent('0.00%')
-    expect(card('최대 낙폭')).toHaveTextContent('기간 중 하락 없음')
-  })
-
-  it('나눠 사는 결과에서 연평균이 비면 첫 매수부터 1년이라고 적는다', () => {
-    render(
-      <ResultOverview
-        result={{ ...result, metricsKrw: { ...metricsKrw, cagr: null } }}
-        investedLabel="누적 매수액"
-        invested={10000000}
-        timeWeighted
-      />,
-    )
-
-    expect(card('연평균 수익률')).toHaveTextContent('첫 매수부터 1년 미만이면 내지 않음')
-  })
-
-  it('한 번도 사지 않아 지표가 비면 연평균 · 낙폭 이유를 기간이 짧다고 적지 않는다', () => {
-    render(
-      <ResultOverview
-        result={{ ...result, metricsKrw: { cagr: null, mdd: null, volatility: null, sharpe: null } }}
-        investedLabel="누적 매수액"
-        invested={0}
-        timeWeighted
-      />,
-    )
-
-    expect(card('연평균 수익률')).toHaveTextContent('산 날이나 일별 시세가 없어 내지 않음')
-    expect(card('최대 낙폭')).toHaveTextContent('산 날이나 일별 시세가 없어 내지 않음')
-  })
-
-  it('일별 시세가 없어 지표가 비면 낙폭 이유도 그렇게 적는다', () => {
-    render(<ResultOverview result={{ ...result, metricsKrw: { cagr: null, mdd: null, volatility: null, sharpe: null } }} investedLabel="초기 투자금" invested={10000000} />)
-
-    expect(within(card('최대 낙폭')).getByText('-')).toBeInTheDocument()
-    expect(card('최대 낙폭')).toHaveTextContent('일별 시세가 없어 내지 않음')
-  })
-
-  it('입금이 있는 전략이면 두 수익률 이름에 누적 매수액 · 시간가중 기준을, 최대 낙폭 보조 줄에 시간가중을 적는다', () => {
-    render(<ResultOverview result={result} investedLabel="누적 매수액" invested={10000000} returnBasis="누적 매수액 기준" timeWeighted />)
-
-    expect(card('총 수익률')).toHaveTextContent('총 수익률 · 누적 매수액 기준')
-    expect(card('총 수익률')).toHaveTextContent('누적 매수액 ₩10,000,000 대비 +₩10,000,000')
-    expect(card('연평균 수익률')).toHaveTextContent('연평균 수익률 · 시간가중 기준')
-    expect(card('연평균 수익률')).toHaveTextContent('달러 기준 +12.40%')
-    expect(card('연평균 수익률')).not.toHaveTextContent('입금을 뺀')
-    expect(card('최대 낙폭')).toHaveTextContent('입금을 뺀 시간가중 · 달러 기준 -33.50%')
-  })
-
-  it('입금이 없으면 연평균 수익률 이름에 기준을 달지 않는다', () => {
-    render(<ResultOverview result={result} investedLabel="초기 투자금" invested={10000000} returnBasis="투자금 기준" />)
-
-    expect(card('총 수익률')).toHaveTextContent('총 수익률 · 투자금 기준')
-    expect(card('연평균 수익률')).not.toHaveTextContent('기준 ·')
-    expect(card('연평균 수익률')).not.toHaveTextContent('시간가중')
-  })
-
-  it('금액과 날짜는 줄이 바뀌어도 한 덩어리로 둔다', () => {
-    render(<ResultOverview result={result} investedLabel="초기 투자금" invested={10000000} />)
-
-    expect(screen.getByText('+₩10,000,000')).toHaveClass('whitespace-nowrap')
-    expect(screen.getByText('2020-03-23')).toHaveClass('whitespace-nowrap')
-    expect(screen.getByText('2020-08-10 회복')).toHaveClass('whitespace-nowrap')
   })
 
   it('자산 추이에 고른 통화의 평가 가치 · 누적 투자금과 매수 점을 그린다', async () => {
@@ -187,7 +81,7 @@ describe('ResultOverview', () => {
       { date: '2024-01-15', krw: 1300000, usd: 1000 },
       { date: '2024-02-15', krw: 1300000, usd: 980 },
     ]
-    render(<ResultOverview result={{ ...result, dailyValues }} investedLabel="누적 매수액" invested={2600000} deposits={deposits} timeWeighted />)
+    render(<ResultOverview result={{ ...result, dailyValues }} deposits={deposits} timeWeighted />)
 
     const [chart] = readCharts()
     expect(chart.points.map((p: { value: number; invested: number }) => [p.value, p.invested])).toEqual([[1300000, 1300000], [2800000, 2600000], [3000000, 2600000]])
@@ -213,8 +107,7 @@ describe('ResultOverview', () => {
     render(
       <ResultOverview
         result={{ ...result, dailyValues }}
-        investedLabel="초기 투자금"
-        invested={1300000}
+
         chartTabs={[{ key: 'price', label: '주가 추이', render: () => <p>주가 차트</p> }]}
       />,
     )
@@ -243,8 +136,7 @@ describe('ResultOverview', () => {
           metricsKrw: { mdd: -7.69, monthlyReturns: [{ period: '2024-02', returnPercent: -7.69 }] },
           metricsUsd: { mdd: -10 },
         }}
-        investedLabel="초기 투자금"
-        invested={1300000}
+
         chartTabs={[{ key: 'price', label: '주가 추이', render: () => <p>주가 차트</p> }]}
       />,
     )
@@ -256,31 +148,24 @@ describe('ResultOverview', () => {
       { date: '2024-02-15', drawdown: -7.69 },
     ])
     await userEvent.click(screen.getByRole('tab', { name: '월별 수익률' }))
-    expect(screen.getByRole('table')).toHaveTextContent('-7.69%')
+    expect(within(screen.getByRole('tabpanel', { name: '월별 수익률' })).getByRole('table')).toHaveTextContent('-7.69%')
   })
 
   it('새 결과가 오면 마지막에 연 탭 대신 자산 추이 탭으로 돌아간다', async () => {
     const chartTabs = [{ key: 'price', label: '주가 추이', render: () => <p>주가 차트</p> }]
-    const { rerender } = render(<ResultOverview result={result} investedLabel="초기 투자금" invested={1300000} chartTabs={chartTabs} />)
+    const { rerender } = render(<ResultOverview result={result} chartTabs={chartTabs} />)
     await userEvent.click(screen.getByRole('tab', { name: '주가 추이' }))
-    rerender(<ResultOverview result={result} investedLabel="초기 투자금" invested={1300000} chartTabs={chartTabs} />)
+    rerender(<ResultOverview result={result} chartTabs={chartTabs} />)
 
     expect(screen.getByRole('tab', { name: '주가 추이' })).toHaveAttribute('aria-selected', 'true')
-    rerender(<ResultOverview result={{ ...result }} investedLabel="초기 투자금" invested={1300000} chartTabs={chartTabs} />)
+    rerender(<ResultOverview result={{ ...result }} chartTabs={chartTabs} />)
 
     expect(screen.getByRole('tab', { name: '자산 추이' })).toHaveAttribute('aria-selected', 'true')
     expect(screen.queryByText('주가 차트')).toBeNull()
   })
 
-  it('차트 탭이 없으면 탭 없이 자산 추이 카드만 둔다', () => {
-    render(<ResultOverview result={result} investedLabel="누적 매수액" invested={10000000} />)
-
-    expect(screen.queryByRole('tablist')).toBeNull()
-    expect(screen.getByRole('heading', { name: '자산 추이' })).toBeInTheDocument()
-  })
-
   it('일별 값이 둘보다 적으면 자산 추이 자리에 안내를 보인다', () => {
-    render(<ResultOverview result={result} investedLabel="초기 투자금" invested={10000000} />)
+    render(<ResultOverview result={result} />)
 
     expect(screen.getByText('이 결과에는 일별 값이 없습니다')).toBeInTheDocument()
   })

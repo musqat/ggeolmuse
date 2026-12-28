@@ -17,7 +17,6 @@ import { ResultFold } from './ResultFold';
 import { RiskDetail } from './RiskDetail';
 import { detailMeta, isSale, isYearEndHarvest, pickMetrics } from './resultValues';
 import { assetSeries, simpleDeposits } from './assetSeries';
-import { StatCard } from './StatCard';
 import { purchaseDaySeries, rankOf } from './purchaseDays';
 import { PurchaseDayChart } from './PurchaseDayChart';
 import { CapitalGainsTaxFold } from './CapitalGainsTaxFold';
@@ -27,12 +26,14 @@ interface SimpleResultProps {
   result: SimulationResponse;
   symbol: string;
   purchaseDate: string;
+  // 실행할 때 고른 끝 날짜(비우면 오늘)
+  endDate?: string;
 }
 
 const dash = (value: React.ReactNode) => <span className="text-tx-3">{value}</span>;
 
-// 단순 매수 결과: 카드(매수 타이밍 포함) · 자산 추이 · 주가 추이 · 매수일별 수익률 탭, 그 아래 예상 양도세 · 상세를 접어 둠
-export const SimpleResult: React.FC<SimpleResultProps> = ({ result, symbol, purchaseDate }) => {
+// 단순 매수 결과: 손에 쥐는 돈 · 차트 탭(주가 추이 · 매수일별 수익률 포함), 그 아래 예상 양도세 · 상세를 접어 둠
+export const SimpleResult: React.FC<SimpleResultProps> = ({ result, symbol, purchaseDate, endDate }) => {
   const [currency, setCurrency] = useState<MetricCurrency>('KRW');
   const { metrics, other, otherLabel } = pickMetrics(result, currency);
   const deposits = useMemo(
@@ -76,24 +77,12 @@ export const SimpleResult: React.FC<SimpleResultProps> = ({ result, symbol, purc
       <EarlierPriceNotice prices={result.earlierPrices} />
       <ResultOverview
         result={result}
-        investedLabel="초기 투자금"
-        invested={result.investmentAmount}
-        returnBasis="투자금 기준"
+        start={result.purchaseDate}
+        end={result.currentDate}
+        chosenEnd={endDate}
         deposits={deposits}
         currency={currency}
         onCurrencyChange={setCurrency}
-        returnRateTestId="backtest-return-rate"
-        extraCard={
-          rank && rank.total >= 2 && (
-            <StatCard
-              // 두 칸 화면에서는 한 줄 전체
-              className="sm:col-span-2 lg:col-span-1"
-              label="매수 타이밍"
-              value={`상위 ${formatPercent((rank.rank / rank.total) * 100)}`}
-              sub={<p>매수일부터 평가일 전까지 거래일 {rank.total}일 중 {rank.rank}번째</p>}
-            />
-          )
-        }
         chartTabs={[
           {
             key: 'price',
@@ -114,12 +103,20 @@ export const SimpleResult: React.FC<SimpleResultProps> = ({ result, symbol, purc
             key: 'purchase-days',
             label: '매수일별 수익률',
             render: () => (
-              <PurchaseDayChart
-                returns={result.purchaseDayReturns}
-                currency={currency}
-                purchaseDate={result.purchaseDate}
-                valuationDate={result.currentDate}
-              />
+              <>
+                {rank && rank.total >= 2 && (
+                  <p className="mb-3 text-sm text-tx-1">
+                    이 매수일은 거래일 {rank.total}일 중 {rank.rank}번째로 좋음(상위{' '}
+                    {formatPercent((rank.rank / rank.total) * 100)})
+                  </p>
+                )}
+                <PurchaseDayChart
+                  returns={result.purchaseDayReturns}
+                  currency={currency}
+                  purchaseDate={result.purchaseDate}
+                  valuationDate={result.currentDate}
+                />
+              </>
             ),
           },
         ]}
@@ -130,7 +127,7 @@ export const SimpleResult: React.FC<SimpleResultProps> = ({ result, symbol, purc
       )}
 
       {harvestCount > 0 && (
-        <ResultFold title="연말 정리 매매" meta={`연말 정리 ${harvestCount}번`}>
+        <ResultFold title="연말 공제 채우기 매매" meta={`${harvestCount}번`}>
           <HarvestTrades transactions={result.transactions ?? []} />
         </ResultFold>
       )}

@@ -3,6 +3,7 @@ import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { PortfolioAssetResult, PortfolioBacktestResponse, TradeReason } from '../../../../services/api'
 import { PortfolioResult } from './PortfolioResult'
+import { sellToday } from '../../../../test/sellToday'
 import { expectRowCards } from '../../../../test/rowCards'
 
 // 자산 추이는 받은 통화 · 일별 값 수 · 넣은 돈 합만 보임
@@ -91,6 +92,7 @@ const result: PortfolioBacktestResponse = {
   tradeStats: null,
   capitalGainsTax: null,
   defaultFxDates: [],
+  sellToday,
 }
 
 const tax = {
@@ -122,44 +124,23 @@ const sold: PortfolioBacktestResponse = {
 
 const card = (label: string) => screen.getByText(label).parentElement as HTMLElement
 const value = (label: string) => card(label).querySelector('p:nth-of-type(2)') as HTMLElement
-const rows = () => within(screen.getByRole('table')).getAllByRole('row').slice(1)
+// 종목별 표
+const assetTable = () => within(screen.getByRole('heading', { name: '종목별' }).closest('section') as HTMLElement).getByRole('table')
+const rows = () => within(assetTable()).getAllByRole('row').slice(1)
 
 describe('PortfolioResult', () => {
-  it('지표 카드 넷(총 평가 · 총 수익률 · 연평균 · 최대 낙폭)과 합친 자산 추이를 원화로 보이고, 달러 기준으로 바꾸면 지표 · 자산 추이가 달러다', async () => {
+  it('손에 쥐는 돈 · 연평균 · 최대 낙폭과 합친 차트 탭을 보이고, 달러 기준으로 바꾸면 차트가 달러다', async () => {
     render(<PortfolioResult result={result} />)
 
-    expect(value('총 평가')).toHaveTextContent('₩14,250,000')
-    expect(card('총 평가')).toHaveTextContent('넣은 돈 ₩10,000,000')
-    expect(screen.getByTestId('backtest-return-rate')).toHaveTextContent('+42.50%')
-    expect(screen.getByTestId('backtest-return-rate')).toHaveClass('text-gain')
-    expect(card('총 수익률')).toHaveTextContent('+₩4,250,000')
-    expect(value('연평균 수익률')).toHaveTextContent('+7.33%')
-    expect(card('연평균 수익률')).toHaveTextContent('시간가중 · 달러 기준 +6.10%')
-    expect(value('최대 낙폭')).toHaveTextContent('-24.10%')
-    expect(value('최대 낙폭')).toHaveClass('text-loss')
-    expect(card('최대 낙폭')).toHaveTextContent('달러 기준 -26.80%')
-    expect(card('총 평가').parentElement).toHaveClass('grid-cols-2', 'lg:grid-cols-4')
+    expect(screen.getByText('₩16,900,000', { selector: 'p' })).toBeInTheDocument()
+    expect(screen.getByTestId('backtest-return-rate')).toHaveTextContent('+69.00%')
+    expect(screen.getByText('연평균').nextElementSibling).toHaveTextContent('+11.07%')
+    expect(screen.getByText('최대 낙폭').nextElementSibling).toHaveTextContent('-24.10%')
+    expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual(['자산 추이', '낙폭', '월별 수익률'])
     expect(screen.getByText('자산 추이 KRW 2일 · 넣은 돈 10000000')).toBeInTheDocument()
 
     await userEvent.click(screen.getByRole('button', { name: '달러 기준' }))
-    expect(value('연평균 수익률')).toHaveTextContent('+6.10%')
-    expect(card('최대 낙폭')).toHaveTextContent('원화 기준 -24.10%')
     expect(screen.getByText('자산 추이 USD 2일 · 넣은 돈 10000000')).toBeInTheDocument()
-  })
-
-  it('지표가 없으면 지표 기준 고르기 없이 연평균 · 최대 낙폭을 비워 두고, 1년 미만이면 연평균만 비워 둔다', () => {
-    const { unmount } = render(<PortfolioResult result={{ ...result, metricsKrw: null, metricsUsd: null, dailyValues: [] }} />)
-
-    expect(screen.queryByRole('group', { name: '지표 기준 통화' })).toBeNull()
-    expect(value('연평균 수익률')).toHaveTextContent(/^-$/)
-    expect(card('연평균 수익률')).toHaveTextContent('지표 없음')
-    expect(value('최대 낙폭')).toHaveTextContent(/^-$/)
-    expect(screen.getByText('자산 추이 KRW 0일 · 넣은 돈 10000000')).toBeInTheDocument()
-    unmount()
-
-    render(<PortfolioResult result={{ ...result, metricsKrw: { cagr: null, mdd: -3 }, metricsUsd: { cagr: null, mdd: -4 } }} />)
-    expect(value('연평균 수익률')).toHaveTextContent(/^-$/)
-    expect(card('연평균 수익률')).toHaveTextContent('1년 미만이면 내지 않음')
   })
 
   it('종목별 표는 요청 순서 줄마다 전략 · 원금 · 지금 가치(판 돈 · 배당) · 수익률 · 기여 · 비중 처음 → 지금, 맨 아래 현금 줄과 종목 밖 이익 줄을 둔다', () => {
@@ -167,7 +148,7 @@ describe('PortfolioResult', () => {
 
     expect(screen.getByRole('heading', { name: '종목별' })).toBeInTheDocument()
     expect(screen.getByText('리밸런싱 없음 · 평가일 환율 ₩1,385.20')).toBeInTheDocument()
-    expect(within(screen.getByRole('table')).getAllByRole('columnheader').map((th) => th.textContent)).toEqual([
+    expect(within(assetTable()).getAllByRole('columnheader').map((th) => th.textContent)).toEqual([
       '종목',
       '전략',
       '원금',
@@ -192,7 +173,7 @@ describe('PortfolioResult', () => {
   it('휴대폰 너비에서는 종목별 표를 줄마다 카드로 보이고 둘째 칸부터 머리줄 이름을 칸 이름으로 둠', () => {
     render(<PortfolioResult result={result} />)
 
-    expectRowCards(screen.getByRole('table'))
+    expectRowCards(assetTable())
   })
 
   it('종목별 표 제목 줄 오른쪽에 리밸런싱 주기를 평가일 환율 앞에 보인다', () => {
@@ -316,7 +297,7 @@ describe('PortfolioResult', () => {
 
     await userEvent.click(screen.getByText('매매 내역'))
     expect(screen.getByRole('combobox', { name: '종목' })).toBeInTheDocument()
-    expect(within(screen.getAllByRole('table')[1]).getAllByRole('row')).toHaveLength(7)
+    expect(within(screen.getAllByRole('table').at(-1)!).getAllByRole('row')).toHaveLength(7)
   })
 
   it('매수 · 매도 카드 아래 줄에 매도를 전략 · 익절 · 손절 · 리밸런싱 · 기간 끝 · 양도세 납부용 차례로 이유마다 세고 0 인 이유는 뺀다', () => {
@@ -370,7 +351,7 @@ describe('PortfolioResult', () => {
     )
 
     expect(value('매수 · 매도')).toHaveTextContent('2번 · 0번')
-    expect(screen.getByText('배당 재투자 1번 · 연말 정리 1번')).toBeInTheDocument()
+    expect(screen.getByText('배당 재투자 1번 · 연말 공제 채우기 1번')).toBeInTheDocument()
     expect(screen.getByText('매매 내역')).toBeInTheDocument()
     expect(screen.getByText('예상 양도세')).toBeInTheDocument()
   })

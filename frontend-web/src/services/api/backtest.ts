@@ -55,6 +55,62 @@ export type CapitalGainsTax = {
   afterTaxReturnPercent: number;        // 총 수익률과 같은 기준 금액 대비
 };
 
+// 넣은 돈에서 손에 쥐는 돈까지의 차이(주가 + 배당 + 환율 - 매매 비용 - 양도세, KRW)
+export type ProfitBreakdown = {
+  priceKrw: number;
+  dividendKrw: number;                  // 배당세를 뺀 배당
+  fxKrw: number;
+  costKrw: number;                      // 수수료 + 슬리피지
+  taxKrw: number;
+};
+
+// 날마다 수익률로 본 지수와의 관계(낼 수 없으면 null)
+export type RelativeMetrics = {
+  beta?: number | null;
+  alpha?: number | null;                // 연 %
+  correlation?: number | null;          // -1 ~ 1
+  trackingError?: number | null;        // 연 %
+  informationRatio?: number | null;
+};
+
+// 같은 날 같은 돈을 같은 조건으로 지수에 넣고 모두 판 결과
+export type IndexComparison = {
+  symbol: string;
+  amountKrw: number;
+  returnPercent: number;                // 세후
+  cagr?: number | null;                 // 세후, 1년 미만이면 없음
+  metricsKrw?: PerformanceMetrics | null;
+  metricsUsd?: PerformanceMetrics | null;
+  relativeKrw?: RelativeMetrics | null; // 1년 미만이면 없음
+  relativeUsd?: RelativeMetrics | null;
+};
+
+// 연말마다 양도세 공제를 채우거나 채우지 않고 모두 판 한쪽 결과(KRW)
+export type YearEndOutcome = {
+  taxKrw: number;
+  costKrw: number;
+  amountKrw: number;
+};
+
+// 연말마다 공제를 채울 때와 아닐 때 비교
+export type YearEndComparison = {
+  without: YearEndOutcome;
+  with: YearEndOutcome;
+  gainKrw: number;                      // 공제를 채워 더 남는 돈(덜 남으면 음수)
+};
+
+// 평가일에 모두 팔면 손에 쥐는 돈
+export type SellToday = {
+  investedKrw: number;
+  amountKrw: number;                    // 세금 · 비용을 뺀 돈
+  returnPercent: number;
+  cagr?: number | null;                 // 세후(시간가중), 1년 미만이면 없음
+  breakdown: ProfitBreakdown;
+  capitalGainsTax?: CapitalGainsTax | null; // 요청에서 끄면 null
+  index?: IndexComparison | null;       // 지수 시세를 못 받으면 null
+  yearEnd?: YearEndComparison | null;   // 양도세를 끄거나 기간이 2년이 안 되면 null
+};
+
 // 단순 시뮬레이션 요청
 export type SimulationRequest = BacktestCommonRequest & YearEndHarvestRequest & {
   symbol: string;                       // 종목 심볼
@@ -164,6 +220,7 @@ export type SimulationResponse = {
   defaultFxDates?: string[];                // 환율 기록이 없어 기본 환율로 계산한 날
   dividendUnavailableSymbols?: string[];    // 배당 기록을 받지 못해 배당 없이 계산한 종목
   earlierPrices?: EarlierPrice[];           // 종료일에 일봉이 없어 그 전 종가로 계산한 종목
+  sellToday?: SellToday | null;             // 산 것이 없으면 null
   metricsKrw?: PerformanceMetrics | null;   // 원화 기준 지표
   metricsUsd?: PerformanceMetrics | null;   // 달러 기준 지표
   dailyValues?: DailyValue[];               // 매수일 ~ 평가일(마지막 날은 총자산)
@@ -430,6 +487,7 @@ export type StrategyResponse = {
   defaultFxDates?: string[];                // 환율 기록이 없어 기본 환율로 계산한 날
   dividendUnavailableSymbols?: string[];    // 배당 기록을 받지 못해 배당 없이 계산한 종목
   earlierPrices?: EarlierPrice[];           // 종료일에 일봉이 없어 그 전 종가로 계산한 종목
+  sellToday?: SellToday | null;             // 산 것이 없으면 null
   metricsKrw?: PerformanceMetrics | null;   // 원화 기준 지표(입금을 뺀 시간가중)
   metricsUsd?: PerformanceMetrics | null;   // 달러 기준 지표
   dailyValues?: DailyValue[];               // 첫 매수일 ~ 평가일(이동평균 교차 · 밴드는 시작일부터, 마지막 날은 총자산)
@@ -559,6 +617,7 @@ export type PortfolioBacktestResponse = {
   currentFxRate: number;
   buyCount: number;                     // 배당 재투자 · 양도세 납부 빼고
   sellCount: number;
+  sellToday?: SellToday | null;             // 산 것이 없으면 null
   metricsKrw?: PerformanceMetrics | null;   // 산 것이 없으면 null
   metricsUsd?: PerformanceMetrics | null;
   dailyValues: DailyValue[];                // 첫 매수일 ~ 평가일(이동평균 · 밴드 줄만 있으면 시작일부터, 마지막 날은 총 자산)

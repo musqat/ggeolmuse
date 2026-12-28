@@ -108,6 +108,7 @@ export const useMaCrossMode = (shared: SharedModeProps): ModeController => {
           result={result}
           symbol={inputs.symbol}
           startDate={inputs.start}
+          endDate={inputs.end}
           windows={result.windows}
           maCrossRequest={isAuthenticated ? result.maCrossRequest : undefined}
           sellRules={result.sellRules}

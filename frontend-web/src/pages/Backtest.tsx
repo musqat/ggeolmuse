@@ -20,6 +20,7 @@ import { usePeriod } from "@components/backtest/settings/period";
 import { ModePicker } from "@components/backtest/settings/ModePicker";
 import { MODE_IDS } from "@components/backtest/settings/modeGroups";
 import { SettingsSummary } from "@components/backtest/settings/SettingsSummary";
+import { YearEndSwitch } from "@components/backtest/settings/YearEndSwitch";
 import { DetailSettings } from "@components/backtest/settings/DetailSettings";
 import { countErrors, detailIssues } from "@components/backtest/settings/checks";
 import { changedOptions } from "@components/backtest/settings/summary";
@@ -264,6 +265,7 @@ const Backtest: React.FC = () => {
         />
 
         {current.form}
+        {current.harvest && <YearEndSwitch options={options} />}
 
         <DetailSettings
           options={options}
@@ -273,7 +275,6 @@ const Backtest: React.FC = () => {
           reinvestNote={current.reinvestNote}
           messages={detailMessages}
           taxSale={current.taxSale}
-          harvest={current.harvest}
         />
 
         {/* 요약 두 줄 · 실행 */}

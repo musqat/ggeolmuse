@@ -52,7 +52,7 @@ function yearCounts(rounds: Round[]): string {
     sold > 0 && `매도 ${sold}회`,
     dividends > 0 && `배당 재투자 ${dividends}회`,
     payments > 0 && `양도세 납부 ${payments}회`,
-    harvests > 0 && `연말 정리 ${harvests}회`,
+    harvests > 0 && `연말 공제 채우기 ${harvests}회`,
     skipped > 0 && `미매수 ${skipped}회`,
   ]
     .filter(Boolean)

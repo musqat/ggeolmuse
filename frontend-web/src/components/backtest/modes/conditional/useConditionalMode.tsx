@@ -160,6 +160,7 @@ export const useConditionalMode = (shared: SharedModeProps): ModeController => {
           result={result}
           symbol={inputs.symbol}
           startDate={inputs.start}
+          endDate={inputs.end}
           budget={result.budget}
           sellRules={result.sellRules}
         />
