@@ -43,7 +43,10 @@ const AccountStats: React.FC = () => {
   // 탭마다 자세히 펼치기 열림
   const [openFolds, setOpenFolds] = useState<Partial<Record<StatsTab, boolean>>>({});
   const tabButtons = useRef<(HTMLButtonElement | null)[]>([]);
-  const { accounts, totalAssets, stocksUnavailable, assetsOf, loading, error, refetch } = useAccountData(isAuthenticated);
+  const {
+    accounts, totalAssets, stocksUnavailable, assetsOf, currentExchangeRate, exchangeRateFallback, rateUnavailable,
+    loading, error, refetch,
+  } = useAccountData(isAuthenticated);
 
   const flow = useQuery({
     queryKey: ['portfolio', 'stats', 'flow', accountId, period],
@@ -71,7 +74,7 @@ const AccountStats: React.FC = () => {
     );
   }
 
-  const assets = accountId === 'all' ? totalAssets : assetsOf(accountId);
+  const assets = rateUnavailable ? null : accountId === 'all' ? totalAssets : assetsOf(accountId);
   const scope =
     accountId === 'all'
       ? `${accounts.length}개 계좌`
@@ -132,6 +135,7 @@ const AccountStats: React.FC = () => {
             period={period}
             flow={data}
             assets={assets}
+            fallbackRate={exchangeRateFallback ? currentExchangeRate : null}
             stocksUnavailable={stocksUnavailable}
             scope={scope}
             accountNames={accountNames}

@@ -1,5 +1,6 @@
 package com.muscat.trade.domain.service.impl;
 
+import com.muscat.commonlib.util.Amounts;
 import com.muscat.trade.common.enums.type.FlowPeriod;
 import com.muscat.trade.common.enums.type.TradeStatus;
 import com.muscat.trade.domain.dto.response.ProfitFlowResponse;
@@ -92,22 +93,34 @@ public class ProfitFlowServiceImpl implements ProfitFlowService {
       .toList();
     accountProfitStore.replaceFrom(accountId, from, rows);
 
+    PeakInvested peak = new PeakInvested();
     return Stream.concat(
         stored.stream()
           .filter(row -> row.getTradeDate().isBefore(from))
-          .map(ProfitFlowServiceImpl::point),
-        computed.stream().map(ProfitFlowServiceImpl::point))
+          .map(row -> point(row, peak.krw(row.getInvestedUsd(), row.getFxRate()))),
+        computed.stream().map(day -> point(day, peak.krw(day.investedUsd(), day.fxRate()))))
       .toList();
   }
 
-  private static ProfitPoint point(AccountProfitDaily row) {
-    return new ProfitPoint(row.getTradeDate(), row.getProfitKrw(), row.getInvestedKrw(),
+  // 날짜순으로 받은 매수 금액의 그때까지 최댓값(팔아서 줄어도 유지)
+  private static final class PeakInvested {
+
+    private BigDecimal usd = BigDecimal.ZERO;
+
+    private BigDecimal krw(BigDecimal investedUsd, BigDecimal fxRate) {
+      usd = usd.max(investedUsd);
+      return Amounts.usdToKrwOrZero(usd, fxRate);
+    }
+  }
+
+  private static ProfitPoint point(AccountProfitDaily row, BigDecimal peakInvestedKrw) {
+    return new ProfitPoint(row.getTradeDate(), row.getProfitKrw(), peakInvestedKrw,
       row.getUnrealizedUsd().add(row.getRealizedUsd()).add(row.getDividendUsd()).subtract(row.getFeeUsd()),
       row.getInvestedUsd(), row.getUnrealizedUsd());
   }
 
-  private static ProfitPoint point(DailyProfit day) {
-    return new ProfitPoint(day.date(), day.profitKrw(), day.investedKrw(),
+  private static ProfitPoint point(DailyProfit day, BigDecimal peakInvestedKrw) {
+    return new ProfitPoint(day.date(), day.profitKrw(), peakInvestedKrw,
       day.unrealizedUsd().add(day.realizedUsd()).add(day.dividendUsd()).subtract(day.feeUsd()),
       day.investedUsd(), day.unrealizedUsd());
   }

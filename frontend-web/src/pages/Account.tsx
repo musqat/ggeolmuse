@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useAuth } from '../hooks/useAuth';
 import { PageSpinner } from '../components/common/Spinner';
+import { LoadError } from '../components/common/LoadError';
 
 import { useAccountData } from '../hooks/useAccountData';
 import { useAccountOperations } from '../hooks/useAccountOperations';
@@ -25,6 +26,7 @@ const Account: React.FC = () => {
     accountBalances,
     currentExchangeRate,
     exchangeRateFallback,
+    rateUnavailable,
     totalAssets,
     stocksUnavailable,
     loading,
@@ -66,20 +68,23 @@ const Account: React.FC = () => {
         />
 
         {error && (
-          <div className="bg-danger/10 border border-danger/25 text-danger px-4 py-3 rounded-lg">
-            {error}
-          </div>
+          <LoadError message={error} onRetry={() => { void refetch(); }} />
+        )}
+        {rateUnavailable && (
+          <LoadError message="환율을 불러오지 못해 총 자산을 계산하지 못했습니다" onRetry={() => { void refetch(); }} />
         )}
 
         {/* 총 자산 요약 */}
-        <TotalAssetsSummary
-          totalAssets={totalAssets}
-          accountCount={accounts.length}
-          currentExchangeRate={currentExchangeRate}
-          exchangeRateFallback={exchangeRateFallback}
-          formatBalance={formatBalance}
-          stocksUnavailable={stocksUnavailable}
-        />
+        {(accounts.length > 0 || !error) && (
+          <TotalAssetsSummary
+            totalAssets={rateUnavailable ? null : totalAssets}
+            accountCount={accounts.length}
+            currentExchangeRate={currentExchangeRate}
+            exchangeRateFallback={exchangeRateFallback}
+            formatBalance={formatBalance}
+            stocksUnavailable={stocksUnavailable}
+          />
+        )}
 
         {/* 계좌 목록 */}
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">

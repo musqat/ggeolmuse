@@ -29,11 +29,11 @@ const Header: React.FC = () => {
 
   const { data: supportedSymbols = [] } = useQuery(supportedSymbolsQuery);
 
-  const { accounts, cashKrw, loading: isLoadingAssets, error: assetsError } = useAccountData(isAuthenticated);
-  // 이름 아래 현금(계좌 데이터를 못 받았으면 숨김)
+  const { accounts, cashKrw, rateUnavailable, loading: isLoadingAssets, error: assetsError } = useAccountData(isAuthenticated);
+  // 이름 아래 현금(계좌 데이터나 환율을 못 받았으면 숨김)
   const cashText = isLoadingAssets
     ? '...'
-    : assetsError && accounts.length === 0 ? null : `현금 ${formatKrw(Math.floor(cashKrw))}`;
+    : (assetsError && accounts.length === 0) || rateUnavailable ? null : `현금 ${formatKrw(Math.floor(cashKrw))}`;
 
   return (
     <header className="bg-canvas/90 backdrop-blur-md border-b border-line/60 sticky top-0 z-50">

@@ -54,8 +54,12 @@ describe('Header 현금', () => {
     expect(portfolioApi.getPortfolioSummary).toHaveBeenCalledTimes(1)
   })
 
-  it('계좌 데이터를 못 받으면 ₩0 대신 현금 줄을 숨긴다', async () => {
-    vi.mocked(accountsApi.getAccounts).mockRejectedValue(new Error('503'))
+  it.each([
+    ['계좌 데이터를', () => vi.mocked(accountsApi.getAccounts)],
+    ['환율을', () => vi.mocked(accountsApi.getAccountBalance)],
+  ])('%s 못 받으면 ₩0 대신 현금 줄을 숨긴다', async (_, request) => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+    request().mockRejectedValue(new Error('503'))
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
     render(
       <QueryClientProvider client={client}>

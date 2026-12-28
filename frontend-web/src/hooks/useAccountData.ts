@@ -3,6 +3,7 @@ import {
   accountsApi,
   portfolioApi,
   type AccountSummary,
+  type AccountBalance,
   type AccountCash,
   type PortfolioSummaryResponse
 } from '../services/api';
@@ -16,6 +17,8 @@ interface UseAccountDataReturn {
   currentExchangeRate: number;
   // 현재 환율을 못 받아 서버의 고정 대체 환율로 셌는지
   exchangeRateFallback: boolean;
+  // 계좌는 있는데 현재 환율 요청이 실패해 원화 합계를 못 내는지
+  rateUnavailable: boolean;
   // 계좌마다 원화 + 달러 × 환율(원화)
   cashKrw: number;
   // 현금 + 주식 평가액(원화)
@@ -40,7 +43,7 @@ const calculateCash = (accountBalances: Map<number, AccountCash>, exchangeRate: 
   return cash;
 };
 
-// 현금 + 주식 평가액(달러) × 환율(환율이 없으면 0)
+// 현금 + 목록에 있는 계좌의 주식 평가액(달러) × 환율(환율이 없으면 0)
 const calculateTotalAssets = (
   accountBalances: Map<number, AccountCash>,
   portfolioSummary: PortfolioSummaryResponse | null,
@@ -48,8 +51,10 @@ const calculateTotalAssets = (
 ): number => {
   if (!exchangeRate) return 0;
 
-  const stocks = portfolioSummary?.totalCurrentValue ? portfolioSummary.totalCurrentValue * exchangeRate : 0;
-  return calculateCash(accountBalances, exchangeRate) + stocks;
+  const stocks = (portfolioSummary?.holdings ?? [])
+    .filter((holding) => accountBalances.has(Number(holding.accountId)))
+    .reduce((sum, holding) => sum + (holding.currentValue ?? 0), 0);
+  return calculateCash(accountBalances, exchangeRate) + stocks * exchangeRate;
 };
 
 // 계좌 하나의 원화 + 달러 × 환율 + 그 계좌 보유 평가액(달러) × 환율(환율 · 잔액이 없으면 0)
@@ -88,10 +93,15 @@ export const useAccountData = (isAuthenticated: boolean): UseAccountDataReturn =
         [account.accountId, { balanceKrw: account.krwBalance, balanceUsd: account.usdBalance }]
       ));
 
-      // 원화 환산 환율은 첫 계좌 잔액 응답의 현재 환율
-      const rateSource = accountList.length > 0
-        ? (await accountsApi.getAccountBalance(accountList[0].accountId)).data
-        : null;
+      // 원화 환산 환율은 첫 계좌 잔액 응답의 현재 환율(실패해도 계속)
+      let rateSource: AccountBalance | null = null;
+      if (accountList.length > 0) {
+        try {
+          rateSource = (await accountsApi.getAccountBalance(accountList[0].accountId)).data;
+        } catch (err) {
+          console.warn('환율 조회 실패:', err);
+        }
+      }
 
       // 서버가 받은 현재가로 계산한 포트폴리오 요약(총자산 계산용, 실패해도 계속)
       let portfolioSummary: PortfolioSummaryResponse | null = null;
@@ -125,6 +135,7 @@ export const useAccountData = (isAuthenticated: boolean): UseAccountDataReturn =
     portfolioSummary,
     currentExchangeRate,
     exchangeRateFallback: data?.exchangeRateFallback ?? false,
+    rateUnavailable: !!data && data.accounts.length > 0 && !currentExchangeRate,
     cashKrw: calculateCash(accountBalances, currentExchangeRate),
     totalAssets: calculateTotalAssets(accountBalances, portfolioSummary, currentExchangeRate),
     stocksUnavailable: data?.stocksUnavailable ?? false,

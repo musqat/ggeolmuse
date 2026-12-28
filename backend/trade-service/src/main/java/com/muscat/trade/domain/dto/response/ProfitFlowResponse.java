@@ -56,7 +56,7 @@ public record ProfitFlowResponse(
     @Schema(description = "평가손익 + 실현 손익 + 받은 배당 − 수수료를 그 날짜 환율로 바꾼 원화", example = "1250000")
     BigDecimal profitKrw,
 
-    @Schema(description = "그 날짜에 들고 있던 종목 매수 금액을 그 날짜 환율로 바꾼 원화(투자 원금)", example = "6024750")
+    @Schema(description = "그 날짜까지 들고 있던 종목 매수 금액이 가장 컸을 때를 그 날짜 환율로 바꾼 원화(투자 원금)", example = "6024750")
     BigDecimal investedKrw,
 
     @Schema(description = "평가손익 + 실현 손익 + 받은 배당 − 수수료(달러)", example = "925.40")

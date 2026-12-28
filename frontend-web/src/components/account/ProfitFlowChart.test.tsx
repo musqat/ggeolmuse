@@ -190,6 +190,7 @@ describe('ProfitFlowChart', () => {
 
     const line = screen.getByText(/같은 날짜에 같은 돈을/)
     expect(line).toHaveTextContent('같은 날짜에 같은 돈을 S&P 500(SPY)에 넣었다면 +₩310,000 (내 계좌보다 +₩60,000)')
+    expect(line).toHaveTextContent('SPY 는 배당 없이 종가로만 계산')
     expect(screen.getByText('+₩310,000')).toHaveClass('text-gain')
 
     rerender(

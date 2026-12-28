@@ -34,6 +34,8 @@ export const usePortfolioData = (accountId: string | null, enabled: boolean) => 
     holdings,
     summary,
     balance,
+    // 현재 환율을 못 받아 고정 대체 환율로 셌는지
+    exchangeRateFallback: !!balance && (balance.exchangeRateFallback || !balance.currentExchangeRate),
     exchangeRate: balance?.currentExchangeRate ? Number(balance.currentExchangeRate) : DEFAULT_EXCHANGE_RATE,
     loading: holdingsQuery.isLoading || balanceQuery.isLoading,
     // 보유나 잔액을 한 번도 못 받음(빈 보유와 구분, 다시 받기만 실패하면 받아 둔 값을 그대로 보여 줌)

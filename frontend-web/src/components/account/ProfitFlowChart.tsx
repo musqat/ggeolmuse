@@ -76,6 +76,7 @@ const MarketSummary: React.FC<{ compare: MarketCompare; profitKrw: number }> = (
       {'같은 날짜에 같은 돈을 S&P 500(SPY)에 넣었다면 '}
       <span className={`font-semibold ${gainLossClass(market.currentProfitKrw)}`}>{signedKrw(market.currentProfitKrw)}</span>
       {` (내 계좌보다 ${signedKrw(market.currentProfitKrw - profitKrw)})`}
+      <span className="block text-xs">SPY 는 배당 없이 종가로만 계산</span>
     </p>
   );
 };

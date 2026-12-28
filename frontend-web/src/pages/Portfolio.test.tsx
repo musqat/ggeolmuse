@@ -85,6 +85,13 @@ describe('Portfolio', () => {
     expect(await screen.findByText('$400.00')).toBeInTheDocument()
   })
 
+  it('대체 환율로 셌으면 임시 환율이라고 알린다', async () => {
+    vi.mocked(accountsApi.getAccountBalance).mockResolvedValue({ data: { ...BALANCE, exchangeRateFallback: true } } as never)
+    renderPage()
+
+    expect(await screen.findByText('환율을 불러오지 못해 임시 환율 ₩1,350.00/USD 로 셌습니다')).toBeInTheDocument()
+  })
+
   it('총 자산 이름에 달러로 바꾼 값이라고 적는다', async () => {
     renderPage()
 

@@ -441,6 +441,29 @@ class ProfitFlowServiceImplTest {
   }
 
   @Test
+  @DisplayName("일부나 전부를 팔아도 투자 원금은 그때까지 가장 많이 넣었던 매수 금액이다")
+  void flow_AfterSell_InvestedStaysAtPeak() {
+    ownAccount(List.of(buy("AAPL", "100", "100.00", "0.00", D1),
+      trade(ACCOUNT, TradeType.SELL, "AAPL", "50", "120.00", "0.00", D2, TradeStatus.COMPLETED, D2.atTime(10, 0)),
+      trade(ACCOUNT, TradeType.SELL, "AAPL", "50", "120.00", "0.00", D3, TradeStatus.COMPLETED, D3.atTime(10, 0))));
+    given(dividendPayoutRepository.findByUserId(USER)).willReturn(List.of());
+    given(accountProfitDailyRepository.findByUserIdAndAccountIdOrderByTradeDateAsc(USER, ACCOUNT))
+      .willReturn(List.of());
+    given(marketDataPort.getOHLCPriceRange("AAPL", "2023-12-19", "2024-01-31")).willReturn(List.of(
+      candle("AAPL", D1, "100.00"), candle("AAPL", D2, "120.00"), candle("AAPL", D3, "120.00")));
+    fxEverywhere("1");
+
+    ProfitFlowResponse response = service.flow(USER, "20", FlowPeriod.ALL);
+
+    assertThat(response.points()).extracting(ProfitPoint::profitKrw)
+      .usingElementComparator(BigDecimal::compareTo)
+      .containsExactly(BigDecimal.ZERO, new BigDecimal("2000"), new BigDecimal("2000"));
+    assertThat(response.points()).extracting(ProfitPoint::investedKrw)
+      .usingElementComparator(BigDecimal::compareTo)
+      .containsOnly(new BigDecimal("10000"));
+  }
+
+  @Test
   @DisplayName("기간을 고르면 오늘에서 그 날수 전부터의 점으로 최고 · 최저를 낸다")
   void flow_Period_FiltersPoints() {
     LocalDate december = LocalDate.of(2023, 12, 1);
