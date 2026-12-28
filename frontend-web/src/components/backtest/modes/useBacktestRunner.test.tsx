@@ -44,9 +44,10 @@ describe('useBacktestRunner 기록', () => {
     const { result, invalidate } = setup(true)
     token.mockReturnValue(null)
 
-    await act(() => result.current.run(prepared(async () => ({}) as never), inputs))
+    await act(() => result.current.run(prepared(async () => ({ mode: 'dca', totalReturnPercent: 12.5 }) as never), inputs))
 
     expect(saveLocalBacktestHistory).toHaveBeenCalledTimes(1)
+    expect(saveLocalBacktestHistory).toHaveBeenCalledWith('STRATEGY_SIMULATION', {}, 'auto', 'DCA', expect.objectContaining({ totalReturnPercent: 12.5 }))
     expect(invalidate).not.toHaveBeenCalled()
   })
 

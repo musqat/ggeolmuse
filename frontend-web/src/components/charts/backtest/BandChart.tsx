@@ -1,7 +1,7 @@
 import React, { useMemo } from 'react';
 import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import type { SignalChartData, SignalPoint, StrategyTransaction } from '../../../services/api';
-import { formatUsd } from '../../../utils/format';
+import { formatUsdPrice } from '../../../utils/format';
 import { bandPercent, type BandSetting } from '../../backtest/shared/maBand';
 import {
   AXIS_PROPS,
@@ -51,9 +51,9 @@ const BandTooltip: React.FC<BandTooltipProps> = ({ active, payload, label, names
   return (
     <div className="bg-surface p-3 border border-line-strong rounded shadow-lg">
       <p className="font-semibold text-tx-1">{label}</p>
-      <p className="text-sm text-tx-1">{`${names.close}: ${formatUsd(point.close)}`}</p>
+      <p className="text-sm text-tx-1">{`${names.close}: ${formatUsdPrice(point.close)}`}</p>
       {rows.map(([name, value]) =>
-        value != null ? <p key={name} className="text-sm text-tx-1">{`${name}: ${formatUsd(value)}`}</p> : null,
+        value != null ? <p key={name} className="text-sm text-tx-1">{`${name}: ${formatUsdPrice(value)}`}</p> : null,
       )}
     </div>
   );

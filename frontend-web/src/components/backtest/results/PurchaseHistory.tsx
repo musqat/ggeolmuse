@@ -1,7 +1,7 @@
 import React from 'react';
 import { ChevronDown } from 'lucide-react';
 import type { SkipReason, SkippedRound, StrategyTransaction } from '../../../services/api';
-import { formatKrw, formatShares, formatSigned, formatUsd } from '../../../utils/format';
+import { formatKrw, formatShares, formatSigned, formatUsd, formatUsdPrice } from '../../../utils/format';
 import { gainLossClass } from '../../../utils/gainLoss';
 import { DIVIDEND_REINVEST, TAX_PAYMENT, isPurchase, isSale, isYearEndHarvest } from './resultValues';
 
@@ -112,7 +112,7 @@ function RoundRow({ round, plannedLabel }: { round: Round; plannedLabel: string 
         )}
       </td>
       <td className="py-1.5 pl-3 whitespace-nowrap">{tx.trigger ?? '매수'}</td>
-      <td className={NUMBER_CELL}>{payment ? EMPTY : formatUsd(tx.price)}</td>
+      <td className={NUMBER_CELL}>{payment ? EMPTY : formatUsdPrice(tx.price)}</td>
       <td className={NUMBER_CELL}>
         {payment ? EMPTY : formatShares(Math.abs(tx.shares))}
       </td>

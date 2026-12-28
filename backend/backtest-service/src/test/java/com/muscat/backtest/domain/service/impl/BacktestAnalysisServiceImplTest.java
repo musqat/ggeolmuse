@@ -44,6 +44,7 @@ import com.muscat.backtest.domain.engine.PortfolioEngine;
 import com.muscat.backtest.domain.engine.StrategyPerformance;
 import com.muscat.backtest.domain.mapper.ResponseMapper;
 import com.muscat.backtest.domain.model.ComparisonItem;
+import com.muscat.backtest.domain.model.SkippedItem;
 import com.muscat.backtest.domain.model.StrategyParameter;
 import com.muscat.backtest.domain.model.StrategyTransaction;
 import com.muscat.backtest.domain.port.MarketDataPort;
@@ -565,7 +566,11 @@ class BacktestAnalysisServiceImplTest {
       ComparisonResponse result = backtestAnalysisService.compareSymbols(request);
 
       // Then
-      assertThat(result.getSkipped()).containsExactly("INVALID");
+      assertThat(result.getSkipped()).singleElement().satisfies(item -> {
+        assertThat(item.name()).isEqualTo("INVALID");
+        assertThat(item.code()).isEqualTo("DATA_NOT_FOUND");
+        assertThat(item.message()).isEqualTo(BacktestResponse.DATA_NOT_FOUND.getMessage());
+      });
       assertThat(result).isNotNull();
       assertThat(result.getBestPerformer().getName()).isEqualTo("MSFT");
     }
@@ -773,7 +778,7 @@ class BacktestAnalysisServiceImplTest {
       ComparisonResponse result = backtestAnalysisService.compareStrategies(request);
 
       assertThat(result.getBestPerformer()).isEqualTo(dcaItem);
-      assertThat(result.getSkipped()).containsExactly("타입 없음");
+      assertThat(result.getSkipped()).extracting(SkippedItem::name).containsExactly("타입 없음");
       verify(responseMapper).toComparisonResponse(eq(request), argThat(items -> items.size() == 1 && items.get(0) == dcaItem), any());
       verify(tradingSimulationService, never()).runSimulation(any(), eq(false));
     }

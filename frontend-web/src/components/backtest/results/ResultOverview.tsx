@@ -11,7 +11,7 @@ import { SellTodayCard } from './SellTodayCard';
 import { YearEndComparisonCard } from './YearEndComparisonCard';
 
 interface ResultOverviewProps {
-  result: Pick<StrategyResponse, 'sellToday' | 'metricsKrw' | 'metricsUsd' | 'dailyValues'>;
+  result: Pick<StrategyResponse, 'sellToday' | 'capitalGainsTax' | 'metricsKrw' | 'metricsUsd' | 'dailyValues'>;
   // 결과의 첫날 · 평가일
   start?: string | null;
   end?: string | null;
@@ -44,6 +44,7 @@ export const ResultOverview: React.FC<ResultOverviewProps> = ({
 }) => {
   const { metrics, hasMetrics } = pickMetrics(result, currency);
   const assetCurrency = hasMetrics ? currency : 'KRW';
+  const paidTax = (result.capitalGainsTax?.paidTaxKrw ?? 0) > 0;
 
   return (
     <div className="space-y-4">
@@ -58,7 +59,7 @@ export const ResultOverview: React.FC<ResultOverviewProps> = ({
       <YearEndComparisonCard sellToday={result.sellToday} />
       {belowCards}
       <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-        <span className="text-sm text-tx-2">차트 · 위험 지표는 세금 떼기 전</span>
+        <span className="text-sm text-tx-2">차트 · 위험 지표는 세금 떼기 전{paidTax && '(이미 낸 양도세는 뺌)'}</span>
         {hasMetrics && <CurrencyToggle value={currency} onChange={onCurrencyChange} />}
       </div>
       <ChartTabs

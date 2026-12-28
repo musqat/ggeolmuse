@@ -29,6 +29,7 @@ import com.muscat.backtest.domain.mapper.ComparisonRequestMapper;
 import com.muscat.backtest.domain.mapper.ResponseMapper;
 import com.muscat.backtest.domain.model.ComparisonItem;
 import com.muscat.backtest.domain.model.RunOptions;
+import com.muscat.backtest.domain.model.SkippedItem;
 import com.muscat.backtest.domain.model.StrategyParameter;
 import com.muscat.backtest.domain.port.MarketDataPort;
 import com.muscat.backtest.domain.service.BacktestAnalysisService;
@@ -176,7 +177,7 @@ public class BacktestAnalysisServiceImpl implements BacktestAnalysisService {
     BacktestRequestValidator.requirePurchased(request.getStartDate(), LocalDate.now(clock));
     TradingSimulationService simulations = tradingSimulationService.withMarket(new RunMarketData(marketDataPort));
 
-    List<String> skipped = new ArrayList<>();
+    List<SkippedItem> skipped = new ArrayList<>();
     List<ComparisonItem> items = collectComparisonItems(
       request.getSymbols().stream().distinct().toList(),
       symbol -> {
@@ -186,7 +187,7 @@ public class BacktestAnalysisServiceImpl implements BacktestAnalysisService {
       },
       (symbol, e) -> {
         log.warn("종목 {} 시뮬레이션 실패: {}", symbol, e.getMessage());
-        skipped.add(symbol);
+        skipped.add(SkippedItem.of(symbol, e));
       }
     );
 
@@ -206,13 +207,13 @@ public class BacktestAnalysisServiceImpl implements BacktestAnalysisService {
     RunMarketData run = new RunMarketData(marketDataPort);
     TradingSimulationService simulations = tradingSimulationService.withMarket(run);
     Map<StrategyType, InvestmentStrategy> strategies = runStrategies(run);
-    List<String> skipped = new ArrayList<>();
+    List<SkippedItem> skipped = new ArrayList<>();
     List<ComparisonItem> items = collectComparisonItems(
       request.getStrategies(),
       strategyConfig -> buildStrategyComparisonItem(simulations, strategies, request, strategyConfig),
       (strategyConfig, e) -> {
         log.warn("전략 {} 실행 실패: {}", nameOf(strategyConfig), e.getMessage());
-        skipped.add(nameOf(strategyConfig));
+        skipped.add(SkippedItem.of(nameOf(strategyConfig), e));
       }
     );
 
@@ -258,7 +259,7 @@ public class BacktestAnalysisServiceImpl implements BacktestAnalysisService {
   }
 
   private ComparisonResponse buildComparisonResponse(BaseComparisonRequest request,
-                                                     List<ComparisonItem> items, List<String> skipped,
+                                                     List<ComparisonItem> items, List<SkippedItem> skipped,
                                                      BacktestResponse emptyCode) {
     if (items.isEmpty()) {
       throw new BacktestException(emptyCode);

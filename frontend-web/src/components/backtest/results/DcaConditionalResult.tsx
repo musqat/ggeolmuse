@@ -4,7 +4,7 @@ import { SignalChart } from '@components/charts/backtest/SignalChart';
 import { BandChart } from '@components/charts/backtest/BandChart';
 import type { StrategyResponse, MaCrossStrategyRequest } from '../../../services/api';
 import { gainLossClass } from '../../../utils/gainLoss';
-import { formatKrw, formatPercent, formatShares, formatSigned, formatUsd } from '../../../utils/format';
+import { formatKrw, formatPercent, formatShares, formatSigned, formatUsd, formatUsdPrice } from '../../../utils/format';
 import { ResultOverview } from './ResultOverview';
 import { FxImpactSection } from './FxImpactSection';
 import { DetailRow, DetailSection } from './DetailSection';
@@ -227,10 +227,10 @@ export const DcaConditionalResult: React.FC<DcaConditionalResultProps> = ({
             <DetailRow label="보유 주식수" value={formatShares(result.totalShares)} />
             <DetailRow
               label="평균 매수가"
-              value={formatUsd(result.averagePrice)}
+              value={formatUsdPrice(result.averagePrice)}
             />
-            <DetailRow label="평가일 가격" value={formatUsd(result.currentPrice)} />
-            <DetailRow label="배당금 (USD)" value={formatUsd(result.totalDividends ?? 0)} />
+            <DetailRow label="평가일 가격" value={formatUsdPrice(result.currentPrice)} />
+            <DetailRow label="배당금(배당세 떼기 전)" value={formatUsd(result.totalDividends ?? 0)} />
             {sold > 0 && (
               <>
                 <DetailRow

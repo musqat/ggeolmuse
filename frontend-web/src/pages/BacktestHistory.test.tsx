@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter } from 'react-router-dom'
@@ -80,14 +80,33 @@ describe('지난 백테스트 기록 페이지', () => {
     expect(screen.getByText(/이 기기에 저장됩니다/)).toBeInTheDocument()
   })
 
+  it('로그인했고 이 기기 기록이 있으면 계정 기록 아래에 따로 보인다', async () => {
+    vi.mocked(getLocalBacktestHistory).mockReturnValue([record('3')])
+    renderPage()
+
+    const local = screen.getByRole('region', { name: '이 기기 기록' })
+    expect(within(local).getByText('AAPL')).toBeInTheDocument()
+    expect(within(local).getByText('로그인하지 않고 돌린 백테스트. 계정에는 없고 이 브라우저에만 남음')).toBeInTheDocument()
+    expect(await screen.findByText('백테스트를 실행하면 여기에 기록됩니다.')).toBeInTheDocument()
+  })
+
+  it('이 기기 기록이 없으면 그 칸을 두지 않는다', async () => {
+    vi.mocked(getLocalBacktestHistory).mockReturnValue([])
+    renderPage()
+
+    expect(await screen.findByText('백테스트를 실행하면 여기에 기록됩니다.')).toBeInTheDocument()
+    expect(screen.queryByText('이 기기 기록')).toBeNull()
+  })
+
   it('로그아웃하면 고른 기록과 비교를 비운다', async () => {
     const user = userEvent.setup()
     vi.mocked(backtestApi.getHistory).mockResolvedValue({ data: { content: [record('1'), record('2')], totalPages: 1 } } as never)
-    vi.mocked(getLocalBacktestHistory).mockReturnValue([record('3')])
+    vi.mocked(getLocalBacktestHistory).mockReturnValue([])
     const rerender = renderPage()
     for (const box of await screen.findAllByRole('checkbox')) await user.click(box)
     expect(screen.getByText('두 기록 비교')).toBeInTheDocument()
 
+    vi.mocked(getLocalBacktestHistory).mockReturnValue([record('3')])
     auth.isAuthenticated = false
     auth.user = null
     rerender()

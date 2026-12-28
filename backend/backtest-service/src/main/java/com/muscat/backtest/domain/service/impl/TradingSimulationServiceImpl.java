@@ -239,7 +239,7 @@ public class TradingSimulationServiceImpl implements TradingSimulationService {
       .toList();
   }
 
-  // 일봉 날짜 · 기간 끝 매도의 결제일마다 환율(조회가 실패하면 null, 기간 시세로 사고파는 요청이면 오류)
+  // 일봉 날짜 · 기간 끝 매도의 결제일마다 환율(서비스 장애는 오류, 그 밖의 조회 실패는 null)
   private @Nullable Map<String, BigDecimal> bulkFxRates(List<OHLCPriceDto> candles, RunOptions options) {
     if (candles.isEmpty()) {
       return Map.of();
@@ -252,7 +252,7 @@ public class TradingSimulationServiceImpl implements TradingSimulationService {
     try {
       return marketDataPort.getBulkFxRates(dates);
     } catch (Exception e) {
-      requireNotTradedInPeriod(options, e);
+      requirePeriodData(options, e);
       log.warn("기간 환율 조회 실패: {}", e.getMessage());
       return null;
     }
@@ -303,21 +303,23 @@ public class TradingSimulationServiceImpl implements TradingSimulationService {
   }
 
 
-  // 매수일 5일 전 ~ 평가일 일봉(못 받으면 빈 맵이라 날짜별 조회로, 기간 시세로 사고파는 요청이면 오류)
+  // 매수일 5일 전 ~ 평가일 일봉(서비스 장애는 오류, 기간 시세가 없다는 응답은 빈 맵이라 날짜별 조회로)
   private Map<LocalDate, OHLCPriceDto> loadPriceMap(String symbol, LocalDate purchaseDate, RunOptions options) {
     try {
       return BacktestDataLookups.buildPriceMap(marketDataPort, symbol, purchaseDate.minusDays(5),
         options.valuationDate());
     } catch (RuntimeException e) {
-      requireNotTradedInPeriod(options, e);
+      requirePeriodData(options, e);
       log.warn("기간 시세 조회 실패, 날짜별 조회로: symbol={}, error={}", symbol, e.getMessage());
       return Map.of();
     }
   }
 
-  // 배당 재투자 · 연말 정리는 기간 시세 · 환율 없이 계산할 수 없어 조회 실패를 오류로
-  private static void requireNotTradedInPeriod(RunOptions options, Exception cause) {
-    if (options.reinvestDividends() || options.yearEndHarvest()) {
+  // 시세 서비스 장애거나, 기간 시세 · 환율 없이 계산할 수 없는 배당 재투자 · 연말 정리면 조회 실패를 오류로
+  private static void requirePeriodData(RunOptions options, Exception cause) {
+    boolean unavailable = cause instanceof BacktestException known
+      && known.getCode() == BacktestResponse.MARKET_DATA_UNAVAILABLE;
+    if (unavailable || options.reinvestDividends() || options.yearEndHarvest()) {
       throw new BacktestException(BacktestResponse.MARKET_DATA_UNAVAILABLE, cause);
     }
   }

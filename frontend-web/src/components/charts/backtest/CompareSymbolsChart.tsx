@@ -17,7 +17,7 @@ import { markerDots } from './shared/markers';
 import { useChartPeriod } from '../common/hooks/useChartPeriod';
 import type { OHLCData } from '../../../types/ohlc';
 import { getTodayString } from '../../../utils/dateUtils';
-import { formatUsd } from '../../../utils/format';
+import { formatUsdPrice } from '../../../utils/format';
 
 interface SymbolData {
   symbol: string;
@@ -108,7 +108,7 @@ export const CompareSymbolsChart: React.FC<SymbolComparisonChartProps> = ({ symb
         <YAxis domain={data?.priceDomain ?? DEFAULT_PRICE_DOMAIN} {...AXIS_PROPS} tickFormatter={formatUsdTick} />
         <Tooltip
           {...TOOLTIP_PROPS}
-          formatter={(value: number | string) => formatUsd(Number(value))}
+          formatter={(value: number | string) => formatUsdPrice(Number(value))}
           labelFormatter={formatTooltipDate}
         />
         {symbols.map(({ symbol, color }) => (

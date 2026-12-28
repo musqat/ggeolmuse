@@ -332,6 +332,30 @@ class TradingSimulationServiceImplTest {
         .getOHLCPriceRange(eq(TEST_SYMBOL), anyString(), anyString());
     }
 
+    @ParameterizedTest(name = "일봉 실패 {0}")
+    @ValueSource(booleans = {true, false})
+    @DisplayName("시세 서비스 장애로 기간 일봉이나 기간 환율을 못 받으면 날짜별 조회 없이 바로 MARKET_DATA_UNAVAILABLE")
+    void marketDataDown(boolean candlesFail) {
+      LocalDate purchase = LocalDate.of(2024, 1, 15);
+      SimulationRequest request = SimulationRequest.builder()
+        .symbol(TEST_SYMBOL).purchaseDate(purchase).investmentAmount(new BigDecimal("1000000")).build();
+      BacktestException down = new BacktestException(BacktestResponse.MARKET_DATA_UNAVAILABLE);
+      OHLCPriceDto candle = createOHLCPrice(TEST_SYMBOL, purchase, new BigDecimal("180.00"), true);
+      lenient().when(marketDataPort.getFxRate(anyString())).thenReturn(new FxRateDto(purchase, new BigDecimal("1300.00")));
+      lenient().when(marketDataPort.getLatestFxRate()).thenReturn(new FxRateDto(LocalDate.now(), new BigDecimal("1320.00")));
+      lenient().when(marketDataPort.getCurrentPrice(TEST_SYMBOL)).thenReturn(createCurrentPrice(TEST_SYMBOL, new BigDecimal("230.00")));
+      if (candlesFail) {
+        given(marketDataPort.getOHLCPriceRange(eq(TEST_SYMBOL), anyString(), anyString())).willThrow(down);
+      } else {
+        given(marketDataPort.getOHLCPriceRange(eq(TEST_SYMBOL), anyString(), anyString())).willReturn(List.of(candle));
+        given(marketDataPort.getBulkFxRates(any())).willThrow(down);
+      }
+
+      assertThatThrownBy(() -> tradingSimulationService.runSimulation(request, false))
+        .isInstanceOf(BacktestException.class).extracting("code").isEqualTo(BacktestResponse.MARKET_DATA_UNAVAILABLE);
+      verify(marketDataPort, never()).getOHLCPrice(any(), any());
+    }
+
     @ParameterizedTest(name = "재투자 {0} · 연말 정리 {1} · 일봉 실패 {2}")
     @CsvSource({"true,false,true", "true,false,false", "false,true,true", "false,true,false"})
     @DisplayName("배당 재투자 · 연말 정리를 켰는데 기간 일봉이나 기간 환율을 못 받으면 MARKET_DATA_UNAVAILABLE")

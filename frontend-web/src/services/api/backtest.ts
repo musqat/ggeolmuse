@@ -656,7 +656,13 @@ export type ComparisonItem = {
   additionalData?: ComparisonDetail | null;
 };
 
-// 비교 응답
+// 비교에서 빠진 항목(정해진 오류가 아니면 코드 · 문구 없음)
+export type SkippedItem = {
+  name: string;                         // 종목 코드 · 전략 이름
+  code?: string | null;
+  message?: string | null;
+};
+
 // 종목 · 전략 비교 응답
 export type ComparisonResponse = {
   comparisonType?: string | null;
@@ -664,7 +670,7 @@ export type ComparisonResponse = {
   endDate?: string | null;
   investmentAmount?: number | null;
   items: ComparisonItem[];              // 비교 항목 목록
-  skipped?: string[] | null;            // 계산하지 못해 빠진 종목 코드 · 전략 이름
+  skipped?: SkippedItem[] | null;       // 계산하지 못해 빠진 종목 · 전략
   bestPerformer?: ComparisonItem | null;
   worstPerformer?: ComparisonItem | null;
   averageReturn?: number | null;
@@ -692,7 +698,7 @@ export type BacktestHistoryDto = {
   requestParams: string;                // 요청 파라미터 (JSON)
   fxRateMode: 'auto' | 'manual';        // 환율 모드
   createdAt: string;                    // 생성일
-  totalReturnPercent?: number | null;   // 총 수익률(결과를 남기기 전 기록 · 이 기기 기록은 없음, 비교는 가장 좋은 항목)
+  totalReturnPercent?: number | null;   // 세금 떼기 전 총 수익률(결과를 남기기 전 기록은 없음, 비교는 가장 좋은 항목)
   finalAssetKrw?: number | null;        // 최종 자산(원)
   cagr?: number | null;                 // 연평균 수익률(원화)
   mdd?: number | null;                  // 최대 낙폭(원화)
