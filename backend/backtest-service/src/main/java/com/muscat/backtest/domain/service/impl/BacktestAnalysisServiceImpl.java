@@ -25,7 +25,6 @@ import com.muscat.backtest.domain.dto.response.SimulationResponse;
 import com.muscat.backtest.domain.dto.response.StrategyResponse;
 import com.muscat.backtest.domain.engine.PortfolioEngine;
 import com.muscat.backtest.domain.engine.SoldRun;
-import com.muscat.backtest.domain.engine.YearEndHarvest;
 import com.muscat.backtest.domain.mapper.ComparisonRequestMapper;
 import com.muscat.backtest.domain.mapper.ResponseMapper;
 import com.muscat.backtest.domain.model.ComparisonItem;
@@ -42,7 +41,6 @@ import com.muscat.backtest.domain.strategy.InvestmentStrategy;
 import com.muscat.backtest.domain.validation.BacktestRequestValidator;
 import com.muscat.backtest.domain.validation.PortfolioRequestValidator;
 import com.muscat.backtest.domain.validation.RoundLimit;
-import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -103,7 +101,7 @@ public class BacktestAnalysisServiceImpl implements BacktestAnalysisService {
     return runStrategy("이동평균 밴드", request);
   }
 
-  // 요청 검사 → 엔진 → 결과 계산 · 연말 정리 비교, 이력은 투자 전략 시뮬레이션으로 요청 JSON 저장
+  // 요청 검사 → 엔진 → 결과 계산 · 손에 쥐는 돈, 이력은 투자 전략 시뮬레이션으로 요청 JSON 저장
   @Override
   public PortfolioResponse runPortfolio(PortfolioRequest request) {
     long startTime = System.currentTimeMillis();
@@ -115,7 +113,7 @@ public class BacktestAnalysisServiceImpl implements BacktestAnalysisService {
     RunMarketData market = new RunMarketData(marketDataPort);
     PortfolioEngine engine = portfolioEngine.withMarket(market);
     PortfolioEngine.Result result = engine.run(request);
-    PortfolioResponse response = compareYearEnd(engine, request, PortfolioCalculator.of(request, result)).toBuilder()
+    PortfolioResponse response = PortfolioCalculator.of(request, result).toBuilder()
       .sellToday(sellToday(market, engine, request, result))
       .build();
     backtestHistoryRecorder.saveBacktestHistory(request.getUserId(), BacktestType.STRATEGY_SIMULATION, request,
@@ -125,35 +123,20 @@ public class BacktestAnalysisServiceImpl implements BacktestAnalysisService {
     return response;
   }
 
-  // 기간 끝에 모두 파는 요청이면 그 결과로, 아니면 파는 사본을 돌려 낸 손에 쥐는 돈
+  // 기간 끝에 모두 파는 사본(요청이 이미 그러면 그 결과)으로 낸 손에 쥐는 돈
   private @Nullable SellToday sellToday(RunMarketData market, PortfolioEngine engine, PortfolioRequest request,
                                         PortfolioEngine.Result result) {
     RunOptions options = RunOptions.of(request, LocalDate.now(clock));
-    PortfolioRequest sold = request.yearEndVariant(options.yearEndHarvest());
-    PortfolioEngine.Result soldResult = options.sellAtEnd() ? result : engine.run(sold);
-    return SellTodayReporter.of(market, options,
-      SoldRun.of(PortfolioCalculator.of(sold, soldResult), soldResult.dividends()));
+    return SellTodayReporter.of(market, options, harvest -> {
+      PortfolioRequest variant = request.yearEndVariant(harvest);
+      PortfolioEngine.Result sold = options.sellAtEnd() && harvest == options.yearEndHarvest()
+        ? result
+        : engine.run(variant);
+      return SoldRun.of(PortfolioCalculator.of(variant, sold), sold.dividends());
+    });
   }
 
-  // 포트폴리오 사본 요청으로 연말 정리 비교를 더한 결과
-  private PortfolioResponse compareYearEnd(PortfolioEngine engine, PortfolioRequest request, PortfolioResponse response) {
-    RunOptions options = RunOptions.of(request, LocalDate.now(clock));
-    if (!options.comparesHarvest()) {
-      return response;
-    }
-    return response.toBuilder()
-      .capitalGainsTax(response.capitalGainsTax().withHarvestComparison(YearEndHarvest.comparison(
-        options.sellAtEnd(), response.capitalGainsTax().totalTaxKrw(),
-        harvest -> portfolioTax(engine, request.yearEndVariant(harvest)))))
-      .build();
-  }
-
-  // 사본 요청을 엔진에 다시 돌린 양도세 합
-  private static BigDecimal portfolioTax(PortfolioEngine engine, PortfolioRequest variant) {
-    return PortfolioCalculator.of(variant, engine.run(variant)).capitalGainsTax().totalTaxKrw();
-  }
-
-  // 전략 실행 · 연말 정리 비교 · 이력 저장과 걸린 시간 로그
+  // 전략 실행 · 손에 쥐는 돈 · 이력 저장과 걸린 시간 로그
   private StrategyResponse runStrategy(String label, StrategyRequest request) {
     long startTime = System.currentTimeMillis();
     log.info("{} 전략 백테스팅 시작: symbol={}", label, request.getSymbol());
@@ -161,7 +144,6 @@ public class BacktestAnalysisServiceImpl implements BacktestAnalysisService {
       RunMarketData market = new RunMarketData(marketDataPort);
       Map<StrategyType, InvestmentStrategy> strategies = runStrategies(market);
       StrategyResponse result = execute(strategies, request);
-      compareYearEnd(strategies, request, result);
       result.setSellToday(sellToday(market, strategies, request, result));
       backtestHistoryRecorder.saveBacktestHistory(request.getUserId(), BacktestType.STRATEGY_SIMULATION, request,
         HistoryResult.of(result));
@@ -175,26 +157,14 @@ public class BacktestAnalysisServiceImpl implements BacktestAnalysisService {
     }
   }
 
-  // 기간 끝에 모두 파는 요청이면 그 결과로, 아니면 파는 사본을 돌려 낸 손에 쥐는 돈
+  // 기간 끝에 모두 파는 사본(요청이 이미 그러면 그 결과)으로 낸 손에 쥐는 돈
   private @Nullable SellToday sellToday(RunMarketData market, Map<StrategyType, InvestmentStrategy> strategies,
                                         StrategyRequest request, StrategyResponse result) {
     RunOptions options = RunOptions.of(request, LocalDate.now(clock));
-    StrategyResponse sold = options.sellAtEnd()
-      ? result
-      : execute(strategies, request.yearEndVariant(options.yearEndHarvest()));
-    return SellTodayReporter.of(market, options, SoldRun.of(sold, options));
-  }
-
-  // 연말 정리를 켠 2년 이상 결과에 기간 끝에 한 번에 판 양도세와 연말 정리하고 기간 끝에 판 양도세 비교를 더함
-  private void compareYearEnd(Map<StrategyType, InvestmentStrategy> strategies, StrategyRequest request,
-                              StrategyResponse result) {
-    RunOptions options = RunOptions.of(request, LocalDate.now(clock));
-    if (!options.comparesHarvest()) {
-      return;
-    }
-    result.setCapitalGainsTax(result.getCapitalGainsTax().withHarvestComparison(YearEndHarvest.comparison(
-      options.sellAtEnd(), result.getCapitalGainsTax().totalTaxKrw(),
-      harvest -> execute(strategies, request.yearEndVariant(harvest)).getCapitalGainsTax().totalTaxKrw())));
+    return SellTodayReporter.of(market, options, harvest -> SoldRun.of(
+      options.sellAtEnd() && harvest == options.yearEndHarvest()
+        ? result
+        : execute(strategies, request.yearEndVariant(harvest)), options));
   }
 
   // 여러 종목의 동일 기간 투자 성과를 비교 분석(같은 종목은 한 번만)

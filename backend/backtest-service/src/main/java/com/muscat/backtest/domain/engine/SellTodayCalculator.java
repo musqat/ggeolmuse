@@ -8,6 +8,7 @@ import com.muscat.backtest.domain.dto.response.IndexComparison;
 import com.muscat.backtest.domain.dto.response.ProfitBreakdown;
 import com.muscat.backtest.domain.dto.response.RelativeMetrics;
 import com.muscat.backtest.domain.dto.response.SellToday;
+import com.muscat.backtest.domain.dto.response.YearEndComparison;
 import com.muscat.backtest.domain.model.Deposit;
 import com.muscat.backtest.domain.model.StrategyTransaction;
 import com.muscat.commonlib.util.Amounts;
@@ -25,9 +26,20 @@ public final class SellTodayCalculator {
   private SellTodayCalculator() {
   }
 
-  public static SellToday of(SoldRun run, @Nullable SoldRun index, TradeCosts costs) {
+  public static SellToday of(SoldRun run, @Nullable SoldRun index, @Nullable YearEndComparison yearEnd,
+                             TradeCosts costs) {
     return new SellToday(Amounts.roundKrw(run.investedKrw()), Amounts.roundKrw(run.amountKrw()), returnPercent(run),
-      cagr(run), breakdown(run, costs), run.tax(), index == null ? null : comparison(run, index));
+      cagr(run), breakdown(run, costs), run.tax(), index == null ? null : comparison(run, index), yearEnd);
+  }
+
+  // 공제를 채우지 않은 실행과 채운 실행의 세금 · 비용 · 손에 쥐는 돈
+  public static YearEndComparison yearEnd(SoldRun without, SoldRun with, TradeCosts costs) {
+    return YearEndComparison.of(outcome(without, costs), outcome(with, costs));
+  }
+
+  private static YearEndComparison.Outcome outcome(SoldRun run, TradeCosts costs) {
+    ProfitBreakdown parts = breakdown(run, costs);
+    return new YearEndComparison.Outcome(parts.taxKrw(), parts.costKrw(), Amounts.roundKrw(run.amountKrw()));
   }
 
   private static IndexComparison comparison(SoldRun run, SoldRun index) {

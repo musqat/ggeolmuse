@@ -33,13 +33,6 @@ export type ExecutionTimingRequest = {
   executionTiming?: ExecutionTiming;    // 비우면 다음 거래일 시가(마지막 거래일 신호는 체결 안 함)
 };
 
-// 연말 정리와 기간 끝에 한 번에 판 양도세 비교(같은 요청을 기간 끝에 판다고 보고 다시 돌린 값, KRW)
-export type HarvestComparison = {
-  sellAtEndTaxKrw: number;              // 연말 정리 없이 기간 끝에 한 번에 판 양도세
-  harvestTaxKrw: number;                // 연말 정리하고 기간 끝에 판 양도세
-  savedKrw: number;                     // 앞 둘의 차 (음수면 더 냄)
-};
-
 // 한 해 양도세(KRW, 손실은 같은 해 이익과 상계)
 export type CapitalGainsTaxYear = {
   year: number;
@@ -60,7 +53,6 @@ export type CapitalGainsTax = {
   stockKrw: number;                     // 주식 평가 (KRW)
   afterTaxValueKrw: number;             // 총 자산 - 남은 양도세
   afterTaxReturnPercent: number;        // 총 수익률과 같은 기준 금액 대비
-  harvestComparison?: HarvestComparison | null; // 연말 정리를 켜고 기간이 2년 이상일 때만
 };
 
 // 단순 시뮬레이션 요청

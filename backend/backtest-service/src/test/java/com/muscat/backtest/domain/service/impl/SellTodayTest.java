@@ -18,6 +18,7 @@ import com.muscat.backtest.domain.dto.response.ProfitBreakdown;
 import com.muscat.backtest.domain.dto.response.SellToday;
 import com.muscat.backtest.domain.dto.response.SimulationResponse;
 import com.muscat.backtest.domain.dto.response.StrategyResponse;
+import com.muscat.backtest.domain.dto.response.YearEndComparison;
 import com.muscat.backtest.domain.engine.IndexRun;
 import com.muscat.backtest.domain.engine.PortfolioEngine;
 import com.muscat.backtest.domain.mapper.ResponseMapper;
@@ -232,6 +233,21 @@ class SellTodayTest {
       assertThat(sold.index().amountKrw()).as("연말 정리 %s", harvest)
         .isCloseTo(sold.amountKrw(), Offset.offset(new BigDecimal(harvest ? "5000" : "300")));
       addsUp(sold);
+    }
+  }
+
+  @Test
+  @DisplayName("연말마다 공제를 채우면 세금은 줄고 매매 비용은 늘어 그 차이만큼 더 남는다")
+  void yearEndCountsCosts() {
+    for (boolean harvest : List.of(false, true)) {
+      SellToday sold = analysis(same(RISING_FX)).runDcaStrategy(dcaRequest().yearEndHarvest(harvest).build()).getSellToday();
+      YearEndComparison yearEnd = sold.yearEnd();
+
+      assertThat(yearEnd.with().taxKrw()).isLessThan(yearEnd.without().taxKrw());
+      assertThat(yearEnd.with().costKrw()).isGreaterThan(yearEnd.without().costKrw());
+      assertThat(yearEnd.gainKrw()).isEqualByComparingTo(yearEnd.with().amountKrw().subtract(yearEnd.without().amountKrw()));
+      assertThat(yearEnd.gainKrw()).isLessThan(yearEnd.without().taxKrw().subtract(yearEnd.with().taxKrw()));
+      assertThat((harvest ? yearEnd.with() : yearEnd.without()).amountKrw()).isEqualByComparingTo(sold.amountKrw());
     }
   }
 

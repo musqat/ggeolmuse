@@ -24,7 +24,6 @@ import com.muscat.backtest.domain.engine.SimulationCalculator;
 import com.muscat.backtest.domain.engine.SimulationPerformance;
 import com.muscat.backtest.domain.engine.SoldRun;
 import com.muscat.backtest.domain.engine.StrategyPerformance;
-import com.muscat.backtest.domain.engine.YearEndHarvest;
 import com.muscat.backtest.domain.mapper.ResponseMapper;
 import com.muscat.backtest.domain.model.OptimalTiming;
 import com.muscat.backtest.domain.model.RunOptions;
@@ -83,7 +82,6 @@ public class TradingSimulationServiceImpl implements TradingSimulationService {
     try {
       TradingSimulationServiceImpl run = withMarket(new RunMarketData(marketDataPort));
       SimulationResponse response = run.simulate(request, recordHistory);
-      run.compareYearEnd(request, response);
 
       if (recordHistory) {
         response.setSellToday(run.sellToday(request));
@@ -117,34 +115,19 @@ public class TradingSimulationServiceImpl implements TradingSimulationService {
 
   // 기간 끝에 모두 파는 사본으로 낸 손에 쥐는 돈
   private @Nullable SellToday sellToday(SimulationRequest request) {
-    RunOptions options = RunOptions.of(request, LocalDate.now(clock));
-    SimulationContext context = prepareSimulationContext(request.yearEndVariant(options.yearEndHarvest()));
+    return SellTodayReporter.of(marketDataPort, RunOptions.of(request, LocalDate.now(clock)),
+      harvest -> soldRun(request.yearEndVariant(harvest)));
+  }
+
+  private SoldRun soldRun(SimulationRequest request) {
+    SimulationContext context = prepareSimulationContext(request);
     List<OHLCPriceDto> candles = heldCandles(context);
     Map<String, BigDecimal> fxRates = bulkFxRates(candles, context.options());
     SimulationCalculationResult calculation = SimulationCalculator.calculate(context, FxRates.ofBulk(fxRates));
-    return SellTodayReporter.of(marketDataPort, options, SoldRun.of(calculation,
-      options.capitalGainsTax() ? capitalGainsTax(calculation) : null,
+    return SoldRun.of(calculation, context.options().capitalGainsTax() ? capitalGainsTax(calculation) : null,
       SimulationPerformance.of(candles, fxPath(context, fxRates), calculation, context.valuationDate(),
-        context.request().getPurchaseDate()),
-      context.purchaseData().date(), context.options()));
-  }
-
-  // 연말 정리를 켠 2년 이상 결과에 기간 끝에 한 번에 판 양도세와 연말 정리하고 기간 끝에 판 양도세 비교를 더함
-  private void compareYearEnd(SimulationRequest request, SimulationResponse response) {
-    RunOptions options = RunOptions.of(request, LocalDate.now(clock));
-    if (!options.comparesHarvest()) {
-      return;
-    }
-    response.setCapitalGainsTax(response.getCapitalGainsTax().withHarvestComparison(YearEndHarvest.comparison(
-      options.sellAtEnd(), response.getCapitalGainsTax().totalTaxKrw(),
-      harvest -> totalTax(request.yearEndVariant(harvest)))));
-  }
-
-  // 일별 가치 · 지표 없이 낸 양도세 합
-  private BigDecimal totalTax(SimulationRequest request) {
-    SimulationContext context = prepareSimulationContext(request);
-    Map<String, BigDecimal> fxRates = bulkFxRates(heldCandles(context), context.options());
-    return capitalGainsTax(SimulationCalculator.calculate(context, FxRates.ofBulk(fxRates))).totalTaxKrw();
+        request.getPurchaseDate()),
+      context.purchaseData().date(), context.options());
   }
 
   // 시뮬레이션 입력 컨텍스트 구성 (매수가·환율·평가일 시세·배당이력 조회)

@@ -8,7 +8,6 @@ import com.muscat.backtest.common.util.Settlement;
 import com.muscat.backtest.domain.calculation.BacktestCalculations;
 import com.muscat.backtest.domain.calculation.CapitalGainsTaxCalculator;
 import com.muscat.backtest.domain.calculation.TradeCosts;
-import com.muscat.backtest.domain.dto.response.CapitalGainsTax;
 import com.muscat.backtest.domain.model.RunOptions;
 import com.muscat.backtest.domain.model.StrategyTransaction;
 import com.muscat.commonlib.dto.OHLCPriceDto;
@@ -24,7 +23,6 @@ import java.util.Map;
 import java.util.NavigableSet;
 import java.util.TreeMap;
 import java.util.TreeSet;
-import java.util.function.Function;
 import java.util.stream.Collectors;
 import org.jspecify.annotations.Nullable;
 
@@ -52,14 +50,6 @@ public final class YearEndHarvest {
   private record Holding(String symbol, BigDecimal price, BigDecimal shares, BigDecimal costKrw, BigDecimal gainKrw) {}
 
   private YearEndHarvest() {}
-
-  // 기간 끝에 한 번에 판 양도세와 연말 정리하고 판 양도세 비교
-  public static CapitalGainsTax.HarvestComparison comparison(boolean sellAtEnd, BigDecimal currentTax,
-                                                             Function<Boolean, BigDecimal> taxOf) {
-    BigDecimal sellAtEndTax = taxOf.apply(false);
-    BigDecimal harvestTax = sellAtEnd ? currentTax : taxOf.apply(true);
-    return CapitalGainsTax.HarvestComparison.of(sellAtEndTax, harvestTax);
-  }
 
   // 연말 정리를 켠 실행의 연말 정리 날(끄면 빈 값)
   public static NavigableSet<LocalDate> dates(RunOptions options, Map<LocalDate, OHLCPriceDto> priceMap) {

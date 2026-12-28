@@ -19,6 +19,8 @@ public record SellToday(
   @Schema(description = "모두 판 양도세 (요청에서 끄면 null)")
   CapitalGainsTax capitalGainsTax,
   @Schema(description = "지수 결과 (지수 시세를 못 받으면 null)")
-  IndexComparison index
+  IndexComparison index,
+  @Schema(description = "연말마다 공제를 채울 때와 아닐 때 비교 (양도세를 끄거나 기간이 2년이 안 되면 null)")
+  YearEndComparison yearEnd
 ) {
 }

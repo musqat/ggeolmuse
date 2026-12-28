@@ -78,12 +78,13 @@ class RunOptionsTest {
   }
 
   @ParameterizedTest
-  @CsvSource({"true,2026-01-14,false", "true,2026-01-15,true", "false,2026-01-15,false"})
-  @DisplayName("연말 정리 비교는 연말 정리를 켜고 시작일 + 2년이 평가일 이하일 때")
-  void comparesHarvest(boolean yearEndHarvest, LocalDate end, boolean expected) {
+  @CsvSource({"true,true,2026-01-14,false", "true,true,2026-01-15,true", "true,false,2026-01-15,true",
+    "false,false,2026-01-15,false"})
+  @DisplayName("연말 공제 비교는 공제를 채우는지와 상관없이 양도세를 켜고 시작일 + 2년이 평가일 이하일 때")
+  void comparesYearEnd(boolean capitalGainsTax, boolean yearEndHarvest, LocalDate end, boolean expected) {
     RunOptions options = RunOptions.of(DcaStrategyRequest.builder().startDate(START).endDate(end)
-      .capitalGainsTax(true).yearEndHarvest(yearEndHarvest).build(), TODAY);
+      .capitalGainsTax(capitalGainsTax).yearEndHarvest(yearEndHarvest).build(), TODAY);
 
-    assertThat(options.comparesHarvest()).isEqualTo(expected);
+    assertThat(options.comparesYearEnd()).isEqualTo(expected);
   }
 }
