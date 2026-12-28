@@ -131,9 +131,10 @@ public class CollectionStats {
 
     log.info("{}", summary("완료", symbols));
     long failed = symbolsFailed.get();
-    // 종목 절반 이상이 실패했거나 몇 종목만 받은 수집은 캔들 작업의 성공으로 남기지 않음
-    if (failed * 2 >= symbols) {
-      log.warn("수집이 끝났지만 종목 {} 가운데 실패 {} 이라 완료로 보지 않음", symbols, failed);
+    long empty = symbolsEmpty.get();
+    // 종목 절반 이상이 실패 · 빈값이거나 몇 종목만 받은 수집은 캔들 작업의 성공으로 남기지 않음
+    if ((failed + empty) * 2 >= symbols) {
+      log.warn("수집이 끝났지만 종목 {} 가운데 실패 {} · 빈값 {} 이라 완료로 보지 않음", symbols, failed, empty);
     } else if (symbols >= assetRepository.countByActiveTrue() * MIN_ACTIVE_RATIO) {
       taskRuns.succeeded(TaskRuns.CANDLES);
     }

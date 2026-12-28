@@ -2,6 +2,7 @@ package com.muscat.marketdata.domain.service.support;
 
 import io.micrometer.core.instrument.Gauge;
 import io.micrometer.core.instrument.MeterRegistry;
+import java.time.Instant;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicLong;
@@ -18,6 +19,8 @@ import org.springframework.stereotype.Component;
 public class TaskRuns {
 
   public static final String CANDLES = "candles";
+  // 아침 일봉 갱신 이벤트를 모두 발행함
+  public static final String CANDLE_PUBLISH = "candle_publish";
   public static final String FX = "fx";
   public static final String MARKET_CAP = "market_cap";
   public static final String NEW_LISTING = "new_listing";
@@ -58,6 +61,18 @@ public class TaskRuns {
       });
     } catch (DataAccessException e) {
       log.warn("작업 성공 시각을 읽지 못함: {}", e.getMessage());
+    }
+  }
+
+  // since 뒤로 성공한 기록이 테이블에 있는지(읽지 못하면 있는 것으로 봄)
+  public boolean succeededSince(String task, Instant since) {
+    try {
+      Integer rows = jdbc.queryForObject("SELECT COUNT(*) FROM task_success WHERE task = ? AND succeeded_at >= ?",
+        Integer.class, task, since.getEpochSecond());
+      return rows == null || rows > 0;
+    } catch (DataAccessException e) {
+      log.warn("작업 성공 시각을 읽지 못함: task={}, error={}", task, e.getMessage());
+      return true;
     }
   }
 

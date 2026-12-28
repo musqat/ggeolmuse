@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.muscat.marketdata.support.ScratchPostgres;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
+import java.time.Instant;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -80,6 +81,17 @@ class TaskRunsTest {
   }
 
   @Test
+  @DisplayName("그 시각 뒤로 성공한 기록이 있는지 작업마다 따로 본다")
+  void succeededSinceLooksAtTable() {
+    Instant before = Instant.now().minusSeconds(5);
+    runs.succeeded(TaskRuns.CANDLE_PUBLISH);
+
+    assertThat(runs.succeededSince(TaskRuns.CANDLE_PUBLISH, before)).isTrue();
+    assertThat(runs.succeededSince(TaskRuns.CANDLE_PUBLISH, Instant.now().plusSeconds(60))).isFalse();
+    assertThat(runs.succeededSince(TaskRuns.CANDLES, before)).isFalse();
+  }
+
+  @Test
   @DisplayName("표를 읽고 쓰지 못해도 예외 없이 지표만 바꾼다")
   void missingTableKeepsGauge() {
     jdbc.execute("DROP TABLE task_success");
@@ -89,5 +101,6 @@ class TaskRunsTest {
     runs.succeeded(TaskRuns.MARKET_CAP);
 
     assertThat(lastSuccess(registry, TaskRuns.MARKET_CAP)).isGreaterThanOrEqualTo(before);
+    assertThat(runs.succeededSince(TaskRuns.CANDLES, Instant.EPOCH)).isTrue();
   }
 }

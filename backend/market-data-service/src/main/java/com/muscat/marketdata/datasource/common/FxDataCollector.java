@@ -47,6 +47,8 @@ public class FxDataCollector {
   private static final ZoneId KST = ZoneId.of("Asia/Seoul");
   // 시작 때 채우기를 멈추는 연속 실패 날 수(공휴일은 폴백이 앞 영업일 값으로 채워 실패로 안 셈)
   static final int MAX_CONSECUTIVE_FAILURES = 3;
+  // 시작 때 원천 값과 다시 맞춰 볼 오늘 앞 날 수(고시가 늦어 앞 영업일 값으로 채운 날을 고침)
+  static final int RECHECK_DAYS = 7;
   // 롤링 배포로 두 파드가 함께 떠도 시작 때 채우기는 한 파드만
   private static final String STARTUP_LOCK = "fxCollectOnStartup";
   private static final Duration STARTUP_LOCK_AT_MOST = Duration.ofMinutes(30);
@@ -82,6 +84,7 @@ public class FxDataCollector {
     }
 
     if (properties.getFxIngest().getIncremental().isEnabled()) {
+      recheckRecentDays();
       runIncrementalCollection();
     }
   }
@@ -137,6 +140,30 @@ public class FxDataCollector {
     fxRateRepository.saveAll(rows);
     log.info("[환율수집] 과거데이터 한 번에 완료: {}건", rows.size());
     return true;
+  }
+
+  // 최근 저장된 평일을 다시 받아 원천이 다른 값을 주는 날만 바꿈(원천에 값이 없는 공휴일은 그대로)
+  private void recheckRecentDays() {
+    LocalDate today = LocalDate.now(clock.withZone(KST));
+    List<FxRate> changed = new ArrayList<>();
+    for (FxRate stored : fxRateRepository.findByDateBetween(today.minusDays(RECHECK_DAYS), today.minusDays(1))) {
+      if (!isWeekday(stored.getDate())) {
+        continue;
+      }
+      try {
+        collectSingleDate(stored.getDate(), false)
+          .filter(fetched -> fetched.getRate().compareTo(stored.getRate()) != 0)
+          .ifPresent(changed::add);
+      } catch (Exception e) {
+        log.warn("[환율수집] 최근 환율 다시 확인을 멈춤: date={}, error={}", stored.getDate(), e.getMessage());
+        break;
+      }
+    }
+    if (!changed.isEmpty()) {
+      fxRateRepository.saveAll(changed);
+      log.info("[환율수집] 원천과 다르던 최근 환율 {}일을 고침: {}", changed.size(),
+        changed.stream().map(FxRate::getDate).toList());
+    }
   }
 
   // 시작일 ~ 오늘 평일 중 저장 안 된 날을 최근 날부터 최대 defaultDays 일

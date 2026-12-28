@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.given;
+import static org.mockito.BDDMockito.willReturn;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
@@ -99,6 +100,9 @@ class FxDataCollectorTest {
 
     // 기본은 이 파드가 기동 수집 락을 얻음
     lenient().when(lockProvider.lock(any())).thenReturn(Optional.of(startupLock));
+
+    // 기본은 다시 확인할 최근 환율이 없음
+    lenient().when(fxRateRepository.findByDateBetween(today().minusDays(7), today().minusDays(1))).thenReturn(List.of());
 
     collector = new FxDataCollector(fxSource, fxRateRepository, properties, lockProvider, Clock.systemDefaultZone());
   }
@@ -329,6 +333,51 @@ class FxDataCollectorTest {
       // 조회 실패는 앞 영업일로 가지 않아 날짜마다 한 번씩, 세 날짜
       verify(fxSource, times(3)).fetchFx(any());
       assertThat(savedDates()).isEmpty();
+    }
+
+    @Test
+    @DisplayName("최근 저장된 날을 다시 받아 원천 값이 다른 날만 바꾸고, 원천에 값이 없는 날은 그대로 둔다")
+    void 최근_다시_확인() {
+      properties.getFxIngest().getIncremental().setEnabled(true);
+      LocalDate from = today().minusDays(7);
+      LocalDate yesterday = today().minusDays(1);
+      properties.getFxIngest().setStartDate(today().minusDays(10));
+      List<LocalDate> recent = weekdays(from, yesterday);
+      LocalDate late = recent.get(0);
+      LocalDate same = recent.get(1);
+      given(fxRateRepository.findByDateBetween(today().minusDays(10), today()))
+        .willReturn(stored(weekdays(today().minusDays(10), today())));
+      given(fxRateRepository.findByDateBetween(from, yesterday)).willReturn(stored(recent));
+      given(fxSource.fetchFx(any())).willReturn(Optional.empty());
+      given(fxSource.fetchFx(eq(late))).willReturn(Optional.of(new BigDecimal("1350")));
+      given(fxSource.fetchFx(eq(same))).willReturn(Optional.of(new BigDecimal("1.000000")));
+
+      collector.collectOnStartup();
+
+      assertThat(savedDates()).containsExactly(late);
+      verify(fxSource, times(recent.size())).fetchFx(any());
+    }
+
+    @Test
+    @DisplayName("최근 환율을 다시 받다 원천이 실패해도 빈 날은 채운다")
+    void 최근_다시_확인_실패() {
+      properties.getFxIngest().getIncremental().setEnabled(true);
+      LocalDate from = today().minusDays(7);
+      LocalDate yesterday = today().minusDays(1);
+      LocalDate start = today().minusDays(21);
+      properties.getFxIngest().setStartDate(start);
+      List<LocalDate> all = weekdays(start, today());
+      LocalDate gap = all.get(0);
+      given(fxRateRepository.findByDateBetween(start, today()))
+        .willReturn(stored(all.stream().filter(d -> !d.equals(gap)).toList()));
+      given(fxRateRepository.findByDateBetween(from, yesterday)).willReturn(stored(weekdays(from, yesterday)));
+      given(fxSource.fetchFx(any())).willThrow(new IllegalStateException("Connect timed out"));
+      willReturn(Optional.of(new BigDecimal("1350"))).given(fxSource).fetchFx(gap);
+
+      collector.collectOnStartup();
+
+      assertThat(savedDates()).containsExactly(gap);
+      verify(fxSource, times(2)).fetchFx(any());
     }
 
     @Test

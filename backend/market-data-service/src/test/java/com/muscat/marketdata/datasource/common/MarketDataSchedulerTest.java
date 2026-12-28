@@ -86,10 +86,11 @@ class MarketDataSchedulerTest {
     scheduler.updateCandles();
 
     verify(producer).publishAssetCreated(aapl, true, today.minusDays(30), today, true);
+    assertThat(lastSuccess(TaskRuns.CANDLE_PUBLISH)).isPositive();
   }
 
   @Test
-  @DisplayName("발행이 세 번 연달아 실패하면 캔들 갱신을 멈춘다")
+  @DisplayName("발행이 세 번 연달아 실패하면 캔들 갱신을 멈추고 발행한 기록도 남기지 않는다")
   void stopsWhenPublishKeepsFailing() {
     collected(100, 95);
     given(assetRepository.findByActiveTrue())
@@ -99,6 +100,7 @@ class MarketDataSchedulerTest {
     scheduler.updateCandles();
 
     verify(producer, times(3)).publishAssetCreated(any(), anyBoolean(), any(), any(), anyBoolean());
+    assertThat(registry.find("marketdata.task.last.success").tag("task", TaskRuns.CANDLE_PUBLISH).gauge()).isNull();
   }
 
   @Test
