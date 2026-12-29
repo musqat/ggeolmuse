@@ -250,7 +250,7 @@ infrastructure:
   # 브로커 · 토픽 · 소비자 그룹 지표 내보내기
   kafkaExporter:
     enabled: true
-    image: danielqsj/kafka-exporter:v1.12.0@sha256:c3e9a1ee6bdaea3f912e59d6faf2acde71264fa6182823bdd4626dd67fbc3451
+    image: muscathan/patched-kafka-exporter:v1.12.0@sha256:ccc4aec7bb5a6fd49bc7def29b78f71dafd0da72a12fe75a2c6a062908575207
     port: 9308
     # 브로커 버전
     kafkaVersion: 4.4.0
