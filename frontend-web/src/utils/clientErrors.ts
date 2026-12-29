@@ -79,8 +79,9 @@ export function listenForChunkLoadErrors(
   reload: () => void = () => window.location.reload(),
 ) {
   const onPreloadError = (event: Event) => {
-    event.preventDefault();
+    // 이미 새로고침한 탭이면 import 를 실패로 두어 오류 화면이 새로고침을 안내
     if (marks.getItem(CHUNK_RELOAD_KEY)) return;
+    event.preventDefault();
     marks.setItem(CHUNK_RELOAD_KEY, String(Date.now()));
     reload();
   };

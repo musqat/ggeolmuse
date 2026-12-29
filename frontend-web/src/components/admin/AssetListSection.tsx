@@ -287,6 +287,7 @@ export default function AssetListSection({
                 <input
                   type="checkbox"
                   checked={allSelected}
+                  aria-label="이 페이지 모두 고르기"
                   onChange={() => onToggleAll(currentSymbols)}
                   className="w-4 h-4 cursor-pointer"
                 />
@@ -318,6 +319,7 @@ export default function AssetListSection({
                   <input
                     type="checkbox"
                     checked={selected.has(asset.symbol)}
+                    aria-label={`${asset.symbol} 고르기`}
                     onChange={() => onToggleOne(asset.symbol)}
                     className="w-4 h-4 cursor-pointer"
                   />
@@ -362,7 +364,7 @@ export default function AssetListSection({
                       <button
                         onClick={() => startEdit(asset)}
                         disabled={loading}
-                        className="p-1 text-tx-3 hover:text-brand hover:bg-brand-bg rounded opacity-0 group-hover:opacity-100 transition disabled:opacity-50"
+                        className="p-1 text-tx-3 hover:text-brand hover:bg-brand-bg rounded transition disabled:opacity-50 [@media(hover:hover)]:opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
                         title="이름 수정"
                       >
                         <Pencil className="w-3.5 h-3.5" />

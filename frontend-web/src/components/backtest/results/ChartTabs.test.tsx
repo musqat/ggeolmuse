@@ -41,6 +41,17 @@ describe('ChartTabs', () => {
     expect(screen.getByRole('button', { name: '주가 1' })).toBeVisible()
   })
 
+  it('고른 탭이 목록에서 빠지면 첫 탭을 보인다', async () => {
+    const { rerender } = render(<ChartTabs label="결과 차트" tabs={tabs} />)
+    await userEvent.click(screen.getByRole('tab', { name: '매수일별 수익률' }))
+
+    rerender(<ChartTabs label="결과 차트" tabs={tabs.slice(0, 2)} />)
+
+    expect(screen.getByRole('tab', { name: '자산 추이' })).toHaveAttribute('aria-selected', 'true')
+    expect(screen.getByRole('tab', { name: '자산 추이' })).toHaveAttribute('tabindex', '0')
+    expect(screen.getByRole('tabpanel', { name: '자산 추이' })).toBeVisible()
+  })
+
   it('고른 탭만 탭 순서에 두고, 화살표 · Home · End 로 탭을 옮긴다', async () => {
     render(<ChartTabs label="결과 차트" tabs={tabs} />)
     const tab = (name: string) => screen.getByRole('tab', { name })

@@ -459,6 +459,51 @@ describe('AiChatModal', () => {
     expect(ask).not.toHaveBeenCalled()
   })
 
+  it('서버 오류로 로그인을 확인하지 못했으면(토큰은 남음) 대화 기록을 남기고, 다시 로그인되면 이어 보인다', async () => {
+    startConversation.mockResolvedValueOnce(started('AAPL', 'Apple Inc.'))
+    const view = await openAndStart()
+    await screen.findByText('AAPL · Apple Inc.')
+
+    localStorage.setItem('accessToken', 'kept')
+    auth.isAuthenticated = false
+    view.rerender(tree())
+    expect(await screen.findByText('로그인하면 AI 대화를 써 볼 수 있어요.')).toBeInTheDocument()
+    expect(localStorage.getItem('ggeolmuse_ai_chat')).not.toBeNull()
+
+    auth.isAuthenticated = true
+    view.rerender(tree())
+    expect(await screen.findByText('AAPL · Apple Inc.')).toBeInTheDocument()
+  })
+
+  it('토큰이 남은 동안 다른 사용자가 로그인해 기록이 지워졌으면 앞 대화를 보이지 않는다', async () => {
+    startConversation.mockResolvedValueOnce(started('AAPL', 'Apple Inc.'))
+    const view = await openAndStart()
+    await screen.findByText('AAPL · Apple Inc.')
+    localStorage.setItem('accessToken', 'kept')
+    auth.isAuthenticated = false
+    view.rerender(tree())
+
+    localStorage.removeItem('ggeolmuse_ai_chat')
+    auth.isAuthenticated = true
+    view.rerender(tree())
+
+    expect(screen.queryByText('AAPL · Apple Inc.')).toBeNull()
+  })
+
+  it('답을 기다리는 동안에도 입력 칸에 포커스가 남고, Enter 를 눌러도 또 보내지 않는다', async () => {
+    startConversation.mockResolvedValueOnce(started('AAPL', 'Apple Inc.'))
+    await openAndStart()
+    await screen.findByText('AAPL · Apple Inc.')
+    ask.mockReturnValueOnce(new Promise(() => {}))
+    const input = screen.getByRole('textbox')
+    await userEvent.type(input, '배당은?{Enter}')
+
+    expect(input).toHaveFocus()
+    expect(input).not.toBeDisabled()
+    await userEvent.keyboard('{Enter}')
+    expect(ask).toHaveBeenCalledOnce()
+  })
+
   it('로그인이 풀리면 대화 기록을 지운다', async () => {
     startConversation.mockResolvedValueOnce(started('AAPL', 'Apple Inc.'))
     const view = await openAndStart()

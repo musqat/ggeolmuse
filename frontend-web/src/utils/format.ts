@@ -101,6 +101,10 @@ export const formatBalanceAmount = (amount: number, currency: "KRW" | "USD") =>
 
 export const formatPercent = (value: number) => `${value.toFixed(2)}%`;
 
+// 비율로 저장한 요율(0.00015 → 0.015%, 소수 둘째 ~ 넷째 자리)
+export const formatRate = (rate: number) =>
+  `${formatNumber(rate * 100, { minimumFractionDigits: 2, maximumFractionDigits: 4 })}%`;
+
 // 환율은 소수 둘째 자리까지(₩1,325.50)
 export const formatFxRate = (value: number) =>
   `₩${formatNumber(value, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;

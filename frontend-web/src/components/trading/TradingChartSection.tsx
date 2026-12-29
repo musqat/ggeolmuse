@@ -8,6 +8,7 @@ import { LoadError } from '../common/LoadError';
 import { Spinner } from '../common/Spinner';
 
 interface TradingChartSectionProps {
+  symbol: string;
   chartData: CandlestickChartData[];
   chartLoading: boolean;
   // 일봉을 받지 못했는지
@@ -24,6 +25,7 @@ interface TradingChartSectionProps {
 const TIMEFRAMES: Timeframe[] = ['1주', '1개월', '3개월', '6개월', '1년', '전체', '직접설정'];
 
 const TradingChartSection: React.FC<TradingChartSectionProps> = ({
+  symbol,
   chartData,
   chartLoading,
   chartFailed,
@@ -49,6 +51,7 @@ const TradingChartSection: React.FC<TradingChartSectionProps> = ({
             <button
               key={tf}
               onClick={() => onTimeframeChange(tf)}
+              aria-pressed={timeframe === tf}
               className={`px-3 py-1 text-sm rounded-md transition-colors flex items-center space-x-1 ${
                 timeframe === tf
                   ? 'bg-brand text-brand-ink'
@@ -99,7 +102,7 @@ const TradingChartSection: React.FC<TradingChartSectionProps> = ({
             <LoadError message="차트를 불러오지 못했습니다" onRetry={onReload} />
           </div>
         ) : chartData.length > 0 ? (
-          <CandlestickChart data={chartData} />
+          <CandlestickChart symbol={symbol} data={chartData} />
         ) : (
           <div className="h-[380px] md:h-[400px] flex items-center justify-center text-tx-3">
             {customIncomplete ? '시작일과 종료일을 고르세요' : '차트 데이터가 없습니다'}

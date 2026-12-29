@@ -1,17 +1,21 @@
 import { describe, it, expect, vi } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import type { CandlestickChartData } from '@/types/ohlc'
 import TradingChartSection from './TradingChartSection'
 
 // jsdom 에는 캔버스가 없음
-vi.mock('@/components/charts/trading/CandlestickChart', () => ({ default: () => null }))
+vi.mock('@/components/charts/KLineChartComponent', () => ({
+  default: ({ symbol }: { symbol?: string }) => <p>{`차트 종목 ${symbol}`}</p>,
+}))
 
-const renderSection = (state: { chartFailed?: boolean; onReload?: () => void } = {}) =>
+const renderSection = (state: { chartFailed?: boolean; onReload?: () => void; chartData?: CandlestickChartData[] } = {}) =>
   render(
     <TradingChartSection
+      symbol="AAPL"
       timeframe="1년"
       onTimeframeChange={vi.fn()}
-      chartData={[]}
+      chartData={state.chartData ?? []}
       chartLoading={false}
       customStartDate=""
       customEndDate=""
@@ -31,6 +35,11 @@ describe('TradingChartSection', () => {
     expect(screen.queryByText('차트 데이터가 없습니다')).toBeNull()
     await userEvent.click(screen.getByRole('button', { name: '다시 시도' }))
     expect(onReload).toHaveBeenCalledOnce()
+  })
+
+  it('차트에 종목을 넘겨 종목이 바뀐 것을 알 수 있다', () => {
+    renderSection({ chartData: [{ time: '2026-12-28', open: 1, high: 1, low: 1, close: 1, volume: 1 }] })
+    expect(screen.getByText('차트 종목 AAPL')).toBeInTheDocument()
   })
 
   it('받은 일봉이 없으면 데이터 없음을 보인다', () => {

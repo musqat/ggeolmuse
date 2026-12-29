@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { MemoryRouter } from 'react-router-dom'
+import { MemoryRouter, useLocation } from 'react-router-dom'
 import Stocks from './Stocks'
 import { stockApi } from '../services/api'
 import { expectRowCards } from '../test/rowCards'
@@ -25,19 +25,52 @@ const stock = (symbol: string, dividendYieldPercent: number | null) => ({
 const page = (content: ReturnType<typeof stock>[], totalPages = 1) =>
   ({ data: { content, totalPages, totalElements: content.length * totalPages } }) as never
 
-function renderStocks() {
+function renderStocks(path = '/stocks') {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   render(
     <QueryClientProvider client={client}>
-      <MemoryRouter>
+      <MemoryRouter initialEntries={[path]}>
         <Stocks />
+        <Address />
       </MemoryRouter>
     </QueryClientProvider>
   )
 }
 
+const Address = () => <output data-testid="address">{useLocation().search}</output>
+
 beforeEach(() => {
   getAllStocksWithPrices.mockReset()
+})
+
+describe('Stocks 주소', () => {
+  it('주소의 페이지 · 종류 · 정렬로 목록을 받는다(뒤로 가기로 돌아온 때)', async () => {
+    getAllStocksWithPrices.mockResolvedValue(page([stock('SCHD', 3)], 5))
+    renderStocks('/stocks?page=3&type=ETF&sort=dividendYield')
+
+    await screen.findByText('SCHD')
+    expect(getAllStocksWithPrices).toHaveBeenCalledWith(2, 50, 'ETF', 'dividendYield')
+    expect(screen.getByRole('button', { name: '3' })).toHaveAttribute('aria-current', 'page')
+  })
+
+  it('종류를 바꾸면 주소에 남기고 첫 페이지로 간다', async () => {
+    getAllStocksWithPrices.mockResolvedValue(page([stock('SCHD', 3)], 5))
+    renderStocks('/stocks?page=3')
+    await screen.findByText('SCHD')
+
+    await userEvent.click(screen.getByRole('button', { name: 'ETF' }))
+
+    expect(screen.getByTestId('address')).toHaveTextContent('?type=ETF')
+    expect(getAllStocksWithPrices).toHaveBeenLastCalledWith(0, 50, 'ETF', 'marketCap')
+  })
+
+  it('모르는 값이 든 주소면 처음 목록을 받는다', async () => {
+    getAllStocksWithPrices.mockResolvedValue(page([stock('AAPL', 1)]))
+    renderStocks('/stocks?page=-4&type=X&sort=y')
+
+    await screen.findByText('AAPL')
+    expect(getAllStocksWithPrices).toHaveBeenCalledWith(0, 50, undefined, 'marketCap')
+  })
 })
 
 describe('Stocks 필터', () => {

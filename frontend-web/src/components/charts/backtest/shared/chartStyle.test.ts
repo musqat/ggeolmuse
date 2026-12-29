@@ -51,6 +51,12 @@ describe('formatUsdTick', () => {
     expect(formatUsdTick(0)).toBe('$0');
   });
 
+  it('딱 떨어지지 않는 1,000달러 아래 눈금은 소수까지 쓴다', () => {
+    expect(formatUsdTick(2.6)).toBe('$2.60');
+    expect(formatUsdTick(0.035)).toBe('$0.035');
+    expect(formatUsdTick(300)).toBe('$300');
+  });
+
   it('음수는 부호를 통화 기호 앞에 둔다', () => {
     expect(formatUsdTick(-20)).toBe('-$20');
   });

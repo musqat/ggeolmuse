@@ -31,6 +31,12 @@ export const ChartTabs: React.FC<ChartTabsProps> = ({ label, tabs, resetKey }) =
     setOpened(firstOnly(tabs));
   }
 
+  // 고른 탭이 목록에서 빠졌으면 첫 탭
+  if (tabs.length > 0 && !tabs.some((tab) => tab.key === active)) {
+    setActive(tabs[0].key);
+    setOpened((keys) => new Set(keys).add(tabs[0].key));
+  }
+
   const select = (key: string, focus = false) => {
     setActive(key);
     setOpened((keys) => (keys.has(key) ? keys : new Set(keys).add(key)));

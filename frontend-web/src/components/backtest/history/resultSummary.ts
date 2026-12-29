@@ -18,10 +18,12 @@ export const resultSummary = (result: BacktestResult): ResultSummary => {
   if (result.mode !== 'compare-symbols' && result.mode !== 'compare-strategies') return summaryOf(result as Measured);
   const best = result.bestPerformer;
   if (!best) return {};
+  // 가장 좋은 항목은 세부 없이 올 수 있어 같은 이름의 비교 항목에서 읽음
+  const detail = best.additionalData ?? result.items.find((item) => item.name === best.name)?.additionalData;
   return {
     totalReturnPercent: best.totalReturnPercent,
-    finalAssetKrw: best.additionalData?.totalAssetKrw ?? best.currentValueKrw,
-    cagr: best.additionalData?.metricsKrw?.cagr,
-    mdd: best.additionalData?.metricsKrw?.mdd,
+    finalAssetKrw: detail?.totalAssetKrw ?? best.currentValueKrw,
+    cagr: detail?.metricsKrw?.cagr,
+    mdd: detail?.metricsKrw?.mdd,
   };
 };

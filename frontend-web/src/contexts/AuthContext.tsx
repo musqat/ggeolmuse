@@ -1,10 +1,20 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { authApi, refreshAccessToken, type User } from '../services/api';
-import { tokenManager, checkAuthStatus, endsSession, saveLoginToken, TOKEN_STORAGE_KEY } from '../utils/auth';
+import { tokenManager, checkAuthStatus, endsSession, pendingLogout, saveLoginToken, TOKEN_STORAGE_KEY } from '../utils/auth';
 import { buildGoogleLoginUrl, type GoogleLoginOptions } from '../utils/googleLogin';
 import { AuthContext, type AuthContextType } from '../hooks/useAuth';
 import { saveChatSession } from '../utils/aiChatHistory';
+
+// 서버 세션 종료 · 쿠키 지우기(닿지 못하면 다음에 앱을 열 때 다시)
+const endServerSession = async () => {
+  try {
+    await authApi.logout();
+    pendingLogout.clear();
+  } catch (error) {
+    console.warn('서버 로그아웃 실패', error);
+  }
+};
 
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [isAuthenticated, setIsAuthenticated] = useState(false);
@@ -60,6 +70,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     const initializeAuth = async () => {
       setIsLoading(true);
       tokenManager.clearLegacyRefreshToken();
+      // 구글 로그인에서 돌아온 화면이면 다음에(로그아웃 응답이 새 세션 쿠키를 지움)
+      if (pendingLogout.exists() && window.location.pathname !== '/oauth/callback') await endServerSession();
 
       // access 가 유효하거나 refresh 쿠키로 갱신되면 로그인 유지(access 가 아예 없으면 갱신을 묻지 않음)
       // 서버가 세션을 끝냈을 때만 토큰 · AI 대화를 지움(조회 캐시는 비우면 받는 중이던 공개 시세가 로딩에 멈춤)
@@ -109,6 +121,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       tokenManager.removeTokens();
       setIsAuthenticated(false);
       setUser(null);
+      if (isAuthenticated) clearUserData();
       throw error;
     } finally {
       setIsLoading(false);
@@ -121,7 +134,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setIsAuthenticated(false);
     setUser(null);
     clearUserData();
-    authApi.logout().catch((error) => console.warn('서버 로그아웃 실패', error));
+    pendingLogout.add();
+    void endServerSession();
   };
 
   const signup = async (email: string, password: string, nickname: string) => {

@@ -17,4 +17,13 @@ describe('resultSummary', () => {
     expect(resultSummary(compared({ ...best, additionalData: null })).finalAssetKrw).toBe(1400000)
     expect(resultSummary(compared(null))).toEqual({})
   })
+
+  it('가장 좋은 항목에 세부가 없으면 같은 이름의 비교 항목에서 읽는다', () => {
+    const detail = { totalAssetKrw: 1410000, metricsKrw: { cagr: 11, mdd: -20 } }
+    const best = { name: 'SPY', totalReturnPercent: 40, currentValueKrw: 1400000, additionalData: null }
+    const items = [{ ...best, name: 'QQQ' }, { ...best, additionalData: detail }]
+    const compared = { mode: 'compare-symbols', items, bestPerformer: best } as unknown as BacktestResult
+
+    expect(resultSummary(compared)).toEqual({ totalReturnPercent: 40, finalAssetKrw: 1410000, cagr: 11, mdd: -20 })
+  })
 })

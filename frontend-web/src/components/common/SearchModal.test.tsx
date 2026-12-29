@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import type { ComponentProps, ReactElement } from 'react'
-import { render as baseRender, screen, within } from '@testing-library/react'
+import { render as baseRender, screen, waitFor, within } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
@@ -140,6 +140,23 @@ describe('SearchModal', () => {
     await user.keyboard('{Enter}')
 
     expect(onSelectStock).toHaveBeenCalledWith('V')
+  })
+
+  it('결과가 오기 전에 ↓ 를 눌러도 온 뒤 Enter 로 첫 종목을 고른다', async () => {
+    let arrive: (value: never) => void = () => {}
+    search.mockReturnValue(new Promise((resolve) => { arrive = resolve }))
+    const user = userEvent.setup()
+    const onSelectStock = vi.fn()
+    renderModal({ onSelectStock, supportedSymbols: ['AAPL', 'ZQ'] })
+
+    await user.type(searchInput(), 'zebra')
+    await waitFor(() => expect(search).toHaveBeenCalled())
+    await user.keyboard('{ArrowDown}')
+    arrive({ data: [{ symbol: 'ZQ', name: 'Quantum Zebra' }] } as never)
+    await screen.findByRole('option', { name: /Quantum Zebra/ })
+    await user.keyboard('{Enter}')
+
+    expect(onSelectStock).toHaveBeenCalledWith('ZQ')
   })
 
   it('onSelectStock 이 있으면 이동 대신 넘긴다', async () => {

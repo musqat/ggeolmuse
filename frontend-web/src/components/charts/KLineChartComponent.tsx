@@ -310,6 +310,9 @@ const KLineChartComponent: React.FC<KLineChartComponentProps> = ({
 
   // 데이터 effect(같은 배열이면 다시 그리지 않음)
   useEffect(() => {
+    const last = data[data.length - 1]?.close ?? 1;
+    // 거래량은 정수
+    chartRef.current?.setPriceVolumePrecision(last < 1 ? 6 : 2, 0);
     chartRef.current?.applyNewData(convertData(data));
   }, [data]);
 

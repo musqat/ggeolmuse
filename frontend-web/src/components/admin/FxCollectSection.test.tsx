@@ -72,6 +72,19 @@ describe('FxCollectSection', () => {
     expect(vi.mocked(marketAdminApi.findFxCollect).mock.calls.length).toBe(calls)
   })
 
+  it('진행 조회가 한 번 실패해도 계속 물어 끝난 것을 보인다', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    vi.mocked(marketAdminApi.findFxCollect).mockResolvedValueOnce(RUNNING).mockRejectedValueOnce(new Error('network')).mockResolvedValue(FINISHED)
+    render(<FxCollectSection />)
+    await act(() => vi.advanceTimersByTimeAsync(0))
+
+    await act(() => vi.advanceTimersByTimeAsync(5000))
+    await act(() => vi.advanceTimersByTimeAsync(5000))
+
+    expect(marketAdminApi.findFxCollect).toHaveBeenCalledTimes(3)
+    expect(screen.getByText('빈 날 0일')).toBeInTheDocument()
+  })
+
   it('전체 다시 받기는 확인 창에서 계속할 때만 시작한다', async () => {
     const user = userEvent.setup()
     vi.mocked(marketAdminApi.startFxCollect).mockResolvedValue({ ...RUNNING, mode: 'ALL' })

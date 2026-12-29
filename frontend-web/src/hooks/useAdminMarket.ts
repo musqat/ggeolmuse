@@ -44,6 +44,8 @@ export const useAdminMarket = () => {
 
   const totalPages = list.data?.totalPages ?? 0;
   const totalElements = list.data?.totalElements ?? 0;
+  // 목록이 줄어 보던 페이지가 없어지면 마지막 페이지로
+  if (!list.isPlaceholderData && totalPages > 0 && currentPage >= totalPages) setCurrentPage(totalPages - 1);
   const loading = acting || list.isFetching || search.isFetching;
   const error = actionError ?? (list.isError ? '심볼 목록 조회에 실패했습니다.' : null);
 

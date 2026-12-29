@@ -32,6 +32,13 @@ describe('RiskStats', () => {
     expect(screen.getByText('달러 기준 · 추가 매수를 뺀 시간가중 수익률 · 백테스트와 같은 정의')).toBeInTheDocument()
   })
 
+  it('수익 흐름을 받지 못했으면 거래일이 모자라다고 하지 않는다', () => {
+    render(<RiskStats risk={undefined} />)
+
+    expect(screen.getByText('수익 흐름을 아직 받지 못했습니다')).toBeInTheDocument()
+    expect(screen.queryByText('거래일 30일부터 보입니다')).toBeNull()
+  })
+
   it('지표가 없으면 30일부터 보인다는 안내를 보인다', () => {
     render(<RiskStats risk={null} />)
 

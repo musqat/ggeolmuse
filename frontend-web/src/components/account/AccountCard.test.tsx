@@ -37,6 +37,12 @@ describe('AccountCard', () => {
     expect(screen.getByText('0.10%')).toBeInTheDocument()
   })
 
+  it('넣은 요율을 소수 넷째 자리까지 그대로 보여준다', () => {
+    renderCard(0.00015)
+
+    expect(screen.getByText('0.015%')).toBeInTheDocument()
+  })
+
   it('슬리피지율이 0 이면 0.00% 로 보여준다', () => {
     renderCard(0)
 

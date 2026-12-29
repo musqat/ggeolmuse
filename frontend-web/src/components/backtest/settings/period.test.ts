@@ -15,8 +15,9 @@ describe('기간 빠른 고르기 날짜', () => {
     expect(dateBefore('2024-02-29', 1, 'YEAR')).toBe('2023-02-28')
   })
 
-  it('센 시작일이 주말이면 다음 월요일', () => {
-    expect(presetStart('2026-11-08', 1, 'YEAR')).toBe('2025-11-10')
+  it('센 시작일이 주말이면 앞 금요일이라 고른 기간보다 짧아지지 않는다', () => {
+    expect(presetStart('2026-11-08', 1, 'YEAR')).toBe('2025-11-07')
+    expect(presetStart('2026-11-09', 1, 'YEAR')).toBe('2025-11-07')
     expect(presetStart('2026-10-08', 1, 'YEAR')).toBe('2025-10-08')
   })
 

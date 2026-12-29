@@ -11,6 +11,7 @@ import { useChartRange } from '../components/charts/stock/useChartRange';
 import { priceSummary } from '../components/charts/stock/priceSummary';
 import { type CandlestickChartData } from '../types/ohlc';
 import { useAiChat } from '../hooks/useAiChat';
+import { LoadError } from '../components/common/LoadError';
 import { Spinner } from '../components/common/Spinner';
 import { staleTimes } from '@services/queryKeys';
 import { ohlcCandlesQuery, supportedSymbolsQuery } from '../hooks/stockQueries';
@@ -42,7 +43,8 @@ const Charts: React.FC = () => {
   const {
     data: ohlcData = NO_CANDLES,
     isLoading: loading,
-    error: apiError
+    isLoadingError,
+    refetch,
   } = useQuery({
     ...ohlcCandlesQuery(symbol ?? '', ready?.startDate ?? '', ready?.endDate ?? ''),
     enabled: !!symbol && !!ready,
@@ -74,16 +76,14 @@ const Charts: React.FC = () => {
   }
 
   // 차트 대신 보일 안내(null 이면 차트)
-  const notice: { title?: string; message: string } | null =
+  const notice: { message: string } | null =
     range.status === 'incomplete'
       ? { message: '시작일과 종료일을 고르세요' }
       : range.status === 'invalid'
         ? { message: range.message }
-        : apiError
-          ? { title: '데이터 로딩 실패', message: '차트 데이터를 불러오는데 실패했습니다.' }
-          : ohlcData.length === 0
-            ? { message: '이 기간에 데이터가 없습니다' }
-            : null;
+        : ohlcData.length === 0
+          ? { message: '이 기간에 데이터가 없습니다' }
+          : null;
 
   return (
     <div className="max-w-[1800px] mx-auto px-2 sm:px-4 py-4 sm:py-6">
@@ -129,12 +129,13 @@ const Charts: React.FC = () => {
               <p className="text-tx-2">차트 데이터 로딩 중...</p>
             </div>
           </div>
+        ) : ready && isLoadingError ? (
+          <div className="flex items-center justify-center h-[412px] md:h-[620px]">
+            <LoadError message="차트를 불러오지 못했습니다" onRetry={() => void refetch()} />
+          </div>
         ) : notice ? (
           <div className="flex items-center justify-center h-[412px] md:h-[620px]">
             <div className="text-center">
-              {notice.title && (
-                <h3 className="text-xl font-semibold text-tx-1 mb-2">{notice.title}</h3>
-              )}
               <p className="text-tx-2">{notice.message}</p>
             </div>
           </div>

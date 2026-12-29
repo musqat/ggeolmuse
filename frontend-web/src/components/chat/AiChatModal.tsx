@@ -5,6 +5,7 @@ import { aiChatApi } from '../../services/aiChatApi';
 import { useAuth } from '../../hooks/useAuth';
 import { useAiChat } from '../../hooks/useAiChat';
 import { loadChatSession, saveChatSession, type ChatSession } from '../../utils/aiChatHistory';
+import { tokenManager } from '../../utils/auth';
 import { getApiErrorCode, getApiErrorMessage, getApiErrorStatus } from '../../utils/apiError';
 import { LAYER } from '@/styles/layers';
 import { useModalDialog } from '../common/useModalDialog';
@@ -79,9 +80,16 @@ const AiChatModal: React.FC<AiChatModalProps> = ({ onRequireLogin, onRunSettings
   }, [session]);
 
   // 로그인이 풀리면 대화 지우기(같은 브라우저의 다음 사용자가 못 보게, 확인 중에는 기다림)
+  // 토큰이 남은 로그아웃은 서버 오류라 저장된 대화를 두고, 다시 로그인되면 저장된 것으로 맞춤
+  const signedOut = useRef(false);
   useEffect(() => {
+    if (!authLoading && isAuthenticated && signedOut.current) {
+      signedOut.current = false;
+      setSession(loadChatSession());
+    }
     if (!authLoading && !isAuthenticated) {
-      setSession(null);
+      signedOut.current = true;
+      if (tokenManager.getToken() === null) setSession(null);
       setStockChosen(false);
       setRecommendChosen(false);
       resetRecommend();
@@ -197,6 +205,7 @@ const AiChatModal: React.FC<AiChatModalProps> = ({ onRequireLogin, onRunSettings
   const showInput = session !== null || stockChosen || recommending;
 
   const handleSend = () => {
+    if (loading) return;
     const text = input;
     setInput('');
     if (recommending) void recommend.send(text).then((kept) => kept || setInput(text));
@@ -410,7 +419,9 @@ const AiChatModal: React.FC<AiChatModalProps> = ({ onRequireLogin, onRunSettings
                 placeholder={recommending ? RECOMMEND_PLACEHOLDER : usedUp ? USED_UP_PLACEHOLDER : session ? QUESTION_PLACEHOLDER : SYMBOL_PLACEHOLDER}
                 maxLength={session || recommending ? QUESTION_MAX_LENGTH : SYMBOL_MAX_LENGTH}
                 className="flex-1 px-3 py-2 border border-line-strong rounded-lg focus:outline-none focus:ring-2 focus:ring-brand"
-                disabled={loading || usedUp}
+                // 받는 동안 disabled 면 포커스를 잃음
+                readOnly={loading}
+                disabled={usedUp}
               />
               <button
                 onClick={handleSend}

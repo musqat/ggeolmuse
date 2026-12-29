@@ -35,7 +35,7 @@ export default function FxCollectSection() {
         setState(res);
         if (!res.running) stopPolling();
       } catch {
-        stopPolling();
+        // 한 번 못 받아도 다음 간격에 다시 물음
       }
     }, POLL_MS);
   };

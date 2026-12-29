@@ -53,4 +53,5 @@ export const refreshAfterSettlement = (client: QueryClient) => {
   void client.invalidateQueries({ queryKey: queryKeys.trade.all });
   void client.invalidateQueries({ queryKey: queryKeys.portfolio.all });
   void client.invalidateQueries({ queryKey: queryKeys.account.all });
+  void client.invalidateQueries({ queryKey: queryKeys.accounts.all });
 };
