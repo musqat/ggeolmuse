@@ -4,13 +4,13 @@ import com.muscat.backtest.domain.dto.response.DailyValue;
 import com.muscat.backtest.domain.dto.response.RelativeMetrics;
 import com.muscat.backtest.domain.model.Deposit;
 import java.math.BigDecimal;
+import java.math.MathContext;
 import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
 import java.util.NavigableMap;
 import java.util.TreeMap;
-import java.util.function.Function;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -24,10 +24,10 @@ public final class RelativeMetricsCalculator {
   private RelativeMetricsCalculator() {
   }
 
-  // 둘 다 가치가 있는 날만 견줌(그런 날의 기간이 1년이 안 되거나 지수가 움직이지 않았으면 null)
+  // 둘 다 가치가 있는 날만 견줌(그런 날이 사흘보다 적거나 지수가 움직이지 않았으면 null)
   public static @Nullable RelativeMetrics of(NavigableMap<LocalDate, Double> own, NavigableMap<LocalDate, Double> index) {
     List<LocalDate> dates = own.keySet().stream().filter(index::containsKey).toList();
-    if (dates.size() < 3 || dates.getFirst().plusYears(1).isAfter(dates.getLast().plusDays(1))) {
+    if (dates.size() < 3) {
       return null;
     }
     int n = dates.size() - 1;
@@ -55,18 +55,17 @@ public final class RelativeMetricsCalculator {
       trackingError < FLAT ? null : scaled((ownYear - marketYear) / trackingError));
   }
 
-  // 날마다 (가치 - 앞 날 뒤 입금) ÷ 앞 날 가치 를 곱한 지수(첫날 1)
-  public static NavigableMap<LocalDate, Double> growth(List<DailyValue> values, List<Deposit> deposits,
-                                                       Function<DailyValue, BigDecimal> valueOf,
-                                                       Function<Deposit, BigDecimal> depositOf) {
+  // 날마다 (달러 가치 - 앞 날 뒤 입금) ÷ 앞 날 가치 를 곱한 지수(첫날 1, 입금은 넣은 날 환율로 바꾼 달러)
+  public static NavigableMap<LocalDate, Double> growthUsd(List<DailyValue> values, List<Deposit> deposits) {
     NavigableMap<LocalDate, Double> depositByDate = new TreeMap<>();
-    deposits.forEach(deposit -> depositByDate.merge(deposit.date(), depositOf.apply(deposit).doubleValue(), Double::sum));
+    deposits.forEach(deposit -> depositByDate.merge(deposit.date(),
+      deposit.krw().divide(deposit.fxRate(), MathContext.DECIMAL64).doubleValue(), Double::sum));
     NavigableMap<LocalDate, Double> growth = new TreeMap<>();
     double level = 1;
     double before = 0;
     @Nullable LocalDate last = null;
     for (DailyValue value : values) {
-      double today = valueOf.apply(value).doubleValue();
+      double today = value.valueUsd().doubleValue();
       if (last != null && before > 0) {
         double in = depositByDate.subMap(last, false, value.date(), true).values().stream()
           .mapToDouble(Double::doubleValue).sum();
@@ -77,6 +76,22 @@ public final class RelativeMetricsCalculator {
       last = value.date();
     }
     return growth;
+  }
+
+  // 달러 지수 × 그날 환율 ÷ 첫날 환율(환율은 일별 원화 가치 ÷ 달러 가치, 가치가 0 인 날은 뺌)
+  public static NavigableMap<LocalDate, Double> growthKrw(List<DailyValue> values, List<Deposit> deposits) {
+    NavigableMap<LocalDate, Double> usd = growthUsd(values, deposits);
+    NavigableMap<LocalDate, Double> krw = new TreeMap<>();
+    double firstFx = 0;
+    for (DailyValue value : values) {
+      if (value.valueUsd().signum() <= 0) {
+        continue;
+      }
+      double fx = value.valueKrw().doubleValue() / value.valueUsd().doubleValue();
+      firstFx = firstFx == 0 ? fx : firstFx;
+      krw.put(value.date(), usd.getOrDefault(value.date(), 1.0) * fx / firstFx);
+    }
+    return krw;
   }
 
   // other 에도 있는 날끼리 이은 수익률

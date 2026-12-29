@@ -29,6 +29,7 @@ import com.muscat.backtest.domain.model.OptimalTiming;
 import com.muscat.backtest.domain.model.RunOptions;
 import com.muscat.backtest.domain.model.SimulationCalculationResult;
 import com.muscat.backtest.domain.model.SimulationContext;
+import com.muscat.backtest.domain.model.StrategyTransaction;
 import com.muscat.backtest.domain.port.MarketDataPort;
 import com.muscat.backtest.domain.service.TradingSimulationService;
 import com.muscat.backtest.domain.service.support.BacktestDataLookups;
@@ -103,12 +104,14 @@ public class TradingSimulationServiceImpl implements TradingSimulationService {
     SimulationContext context = prepareSimulationContext(request);
     // 매수일 ~ 평가일 일봉과 일봉 날짜마다 환율
     List<OHLCPriceDto> candles = heldCandles(context);
-    Map<String, BigDecimal> fxRates = bulkFxRates(candles, context.options());
+    List<LocalDate> fxDates = fxDates(candles, context.options());
+    Map<String, BigDecimal> fxRates = bulkFxRates(fxDates, context.options());
+    FxRates tradeFx = FxRates.ofBulk(fxRates, fxDates, marketDataPort.defaultFxRate());
     Function<LocalDate, BigDecimal> fx = fxPath(context, fxRates);
-    SimulationCalculationResult calculation = SimulationCalculator.calculate(context, FxRates.ofBulk(fxRates));
+    SimulationCalculationResult calculation = SimulationCalculator.calculate(context, tradeFx);
     SimulationResponse response = buildSimulationResponse(context, calculation, candles, fxRates, fx);
     if (withPurchaseDays) {
-      response.setPurchaseDayReturns(purchaseDayReturns(candles, context, calculation, fxRates));
+      response.setPurchaseDayReturns(purchaseDayReturns(candles, context, calculation, tradeFx));
     }
     return response;
   }
@@ -122,8 +125,10 @@ public class TradingSimulationServiceImpl implements TradingSimulationService {
   private SoldRun soldRun(SimulationRequest request) {
     SimulationContext context = prepareSimulationContext(request);
     List<OHLCPriceDto> candles = heldCandles(context);
-    Map<String, BigDecimal> fxRates = bulkFxRates(candles, context.options());
-    SimulationCalculationResult calculation = SimulationCalculator.calculate(context, FxRates.ofBulk(fxRates));
+    List<LocalDate> fxDates = fxDates(candles, context.options());
+    Map<String, BigDecimal> fxRates = bulkFxRates(fxDates, context.options());
+    FxRates tradeFx = FxRates.ofBulk(fxRates, fxDates, marketDataPort.defaultFxRate());
+    SimulationCalculationResult calculation = SimulationCalculator.calculate(context, tradeFx);
     return SoldRun.of(calculation, context.options().capitalGainsTax() ? capitalGainsTax(calculation) : null,
       SimulationPerformance.of(candles, fxPath(context, fxRates), calculation, context.valuationDate(),
         request.getPurchaseDate()),
@@ -177,14 +182,14 @@ public class TradingSimulationServiceImpl implements TradingSimulationService {
   private SimulationResponse buildSimulationResponse(SimulationContext context,
                                                      SimulationCalculationResult calculation, List<OHLCPriceDto> candles, Map<String, BigDecimal> fxRates,
                                                      Function<LocalDate, BigDecimal> fx) {
-    OptimalTiming optimalTiming = calculateOptimalTiming(candles, fxRates);
+    OptimalTiming optimalTiming = calculateOptimalTiming(context, candles, fxRates, fx);
 
     SimulationResponse response = responseMapper.toSimulationResponse(context.request(), calculation, optimalTiming,
       context.valuationDate());
     // 응답의 매수일은 실제로 산 날, 투자 금액은 주식 수로 샀으면 산 날 비용
     response.setPurchaseDate(context.purchaseData().date());
     response.setInvestmentAmount(calculation.investmentKrw());
-    response.setDefaultFxDates(defaultFxDates(context));
+    response.setDefaultFxDates(defaultFxDates(context, calculation));
     response.setDividendUnavailableSymbols(context.dividendHistory().isUnavailable()
       ? List.of(context.request().getSymbol())
       : List.of());
@@ -209,12 +214,12 @@ public class TradingSimulationServiceImpl implements TradingSimulationService {
 
   // 매수일별 수익률(기간 환율을 못 받았거나 계산이 실패하면 빈 목록, 결과는 그대로)
   private List<PurchaseDayReturn> purchaseDayReturns(List<OHLCPriceDto> candles, SimulationContext context,
-                                                     SimulationCalculationResult calculation, Map<String, BigDecimal> fxRates) {
-    if (candles.isEmpty() || (fxRates == null && context.options().purchaseFxRate() == null)) {
+                                                     SimulationCalculationResult calculation, FxRates tradeFx) {
+    if (candles.isEmpty() || (tradeFx.size() == 0 && context.options().purchaseFxRate() == null)) {
       return List.of();
     }
     try {
-      return PurchaseDayReturns.of(candles, purchaseFx(context, calculation, fxRates), context, FxRates.ofBulk(fxRates));
+      return PurchaseDayReturns.of(candles, purchaseFx(context, calculation, tradeFx), context, tradeFx);
     } catch (RuntimeException e) {
       log.warn("매수일별 수익률 계산 실패: {}", e.getMessage());
       return List.of();
@@ -223,10 +228,10 @@ public class TradingSimulationServiceImpl implements TradingSimulationService {
 
   // 매수일별 산 날 환율: 실제로 산 날은 결과의 매수 환율, 매수 환율을 넣었으면 넣은 환율, 아니면 산 날 시장 환율
   private Function<LocalDate, BigDecimal> purchaseFx(SimulationContext context,
-                                                     SimulationCalculationResult calculation, Map<String, BigDecimal> fxRates) {
+                                                     SimulationCalculationResult calculation, FxRates tradeFx) {
     LocalDate tradeDate = context.purchaseData().date();
     BigDecimal manual = context.options().purchaseFxRate();
-    Function<LocalDate, BigDecimal> market = FxPath.marketFromBulk(fxRates, marketDataPort.defaultFxRate());
+    Function<LocalDate, BigDecimal> market = FxPath.market(tradeFx.rates(), marketDataPort.defaultFxRate());
     return date -> date.equals(tradeDate) ? calculation.purchaseFxRate() : manual != null ? manual : market.apply(date);
   }
 
@@ -239,18 +244,26 @@ public class TradingSimulationServiceImpl implements TradingSimulationService {
       .toList();
   }
 
-  // 일봉 날짜 · 기간 끝 매도의 결제일마다 환율(서비스 장애는 오류, 그 밖의 조회 실패는 null)
-  private @Nullable Map<String, BigDecimal> bulkFxRates(List<OHLCPriceDto> candles, RunOptions options) {
+  // 환율을 물을 날짜: 일봉 날짜 · 기간 끝 매도의 결제일
+  private static List<LocalDate> fxDates(List<OHLCPriceDto> candles, RunOptions options) {
     if (candles.isEmpty()) {
-      return Map.of();
+      return List.of();
     }
-    List<String> dates = new ArrayList<>(candles.stream().map(candle -> candle.date().toString()).toList());
+    List<LocalDate> dates = new ArrayList<>(candles.stream().map(OHLCPriceDto::date).toList());
     LocalDate settled = Settlement.date(candles.getLast().date());
     if (options.sellAtEnd() && !settled.isAfter(options.valuationDate())) {
-      dates.add(settled.toString());
+      dates.add(settled);
+    }
+    return dates;
+  }
+
+  // 날짜마다 환율(서비스 장애는 오류, 그 밖의 조회 실패는 null)
+  private @Nullable Map<String, BigDecimal> bulkFxRates(List<LocalDate> dates, RunOptions options) {
+    if (dates.isEmpty()) {
+      return Map.of();
     }
     try {
-      return marketDataPort.getBulkFxRates(dates);
+      return marketDataPort.getBulkFxRates(dates.stream().map(LocalDate::toString).toList());
     } catch (Exception e) {
       requirePeriodData(options, e);
       log.warn("기간 환율 조회 실패: {}", e.getMessage());
@@ -262,31 +275,37 @@ public class TradingSimulationServiceImpl implements TradingSimulationService {
   private static Function<LocalDate, BigDecimal> fxPath(SimulationContext context, Map<String, BigDecimal> fxRates) {
     RunOptions options = context.options();
     BigDecimal purchaseFxRate = context.purchaseFxRate().rate();
-    if (options.purchaseFxRate() != null || options.currentFxRate() != null
-      || fxRates == null || fxRates.isEmpty()) {
+    if (manualFx(options) || fxRates == null || fxRates.isEmpty()) {
       return FxPath.interpolated(context.purchaseData().date(), purchaseFxRate,
         context.valuationDate(), context.currentFxRate().rate());
     }
     return FxPath.marketFromBulk(fxRates, purchaseFxRate);
   }
 
-  // 산 날 · 평가일 가운데 환율이 없어 기본 환율로 계산한 날
-  private static List<LocalDate> defaultFxDates(SimulationContext context) {
-    return java.util.stream.Stream.of(context.purchaseFxRate(), context.currentFxRate())
+  private static boolean manualFx(RunOptions options) {
+    return options.purchaseFxRate() != null || options.currentFxRate() != null;
+  }
+
+  // 산 날 · 평가일 · 거래한 날 가운데 환율이 없어 기본 환율로 계산한 날
+  private static List<LocalDate> defaultFxDates(SimulationContext context, SimulationCalculationResult calculation) {
+    java.util.stream.Stream<LocalDate> ends = java.util.stream.Stream.of(context.purchaseFxRate(), context.currentFxRate())
       .filter(FxRateDto::defaulted)
-      .map(FxRateDto::date)
+      .map(FxRateDto::date);
+    return java.util.stream.Stream.concat(ends, calculation.taxTransactions().stream().map(StrategyTransaction::getDefaultFxDate))
+      .filter(java.util.Objects::nonNull)
       .distinct()
       .sorted()
       .toList();
   }
 
-  // 최적 매매 시점(일봉이 없거나 기간 환율을 못 받았거나 계산이 실패하면 빈 값)
-  private OptimalTiming calculateOptimalTiming(List<OHLCPriceDto> ordered, Map<String, BigDecimal> fxRates) {
-    if (ordered.isEmpty() || fxRates == null) {
+  // 일별 가치와 같은 환율로 본 최적 매매 시점(일봉이 없거나 시장 환율을 못 받았거나 계산이 실패하면 빈 값)
+  private OptimalTiming calculateOptimalTiming(SimulationContext context, List<OHLCPriceDto> ordered,
+                                               Map<String, BigDecimal> fxRates, Function<LocalDate, BigDecimal> fx) {
+    if (ordered.isEmpty() || (fxRates == null && !manualFx(context.options()))) {
       return OptimalTiming.empty();
     }
     try {
-      return OptimalTiming.best(ordered, FxPath.marketFromBulk(fxRates, marketDataPort.defaultFxRate()));
+      return OptimalTiming.best(ordered, fx);
     } catch (Exception e) {
       log.warn("최적 타이밍 계산 실패: {}", e.getMessage());
       return OptimalTiming.empty();

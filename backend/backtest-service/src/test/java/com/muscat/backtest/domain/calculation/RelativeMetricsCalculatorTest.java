@@ -57,9 +57,9 @@ class RelativeMetricsCalculatorTest {
   }
 
   @Test
-  @DisplayName("같이 있는 날이 1년이 안 되거나 지수가 움직이지 않으면 없음")
+  @DisplayName("같이 있는 날이 사흘보다 적거나 지수가 움직이지 않으면 없음")
   void nothingToCompare() {
-    assertThat(RelativeMetricsCalculator.of(growth(300, 1, 0), growth(300, 1, 0))).isNull();
+    assertThat(RelativeMetricsCalculator.of(growth(1, 1, 0), growth(1, 1, 0))).isNull();
     assertThat(RelativeMetricsCalculator.of(growth(400, 1, 0), growth(400, 0, 0))).isNull();
   }
 
@@ -70,13 +70,29 @@ class RelativeMetricsCalculatorTest {
     List<Deposit> deposits = List.of(deposit(0, "100"), deposit(3, "129"));
 
     // 110 ÷ 100, (261 - 129) ÷ 110
-    assertThat(RelativeMetricsCalculator.growth(values, deposits, DailyValue::valueKrw, Deposit::krw).values())
+    assertThat(RelativeMetricsCalculator.growthUsd(values, deposits).values())
       .usingElementComparator((a, b) -> Math.abs(a - b) < 1e-9 ? 0 : Double.compare(a, b))
       .containsExactly(1.0, 1.1, 1.32);
   }
 
-  private static DailyValue value(int day, String krw) {
-    return new DailyValue(START.plusDays(day), BigDecimal.ONE, new BigDecimal(krw));
+  @Test
+  @DisplayName("넣은 환율과 그날 평가 환율이 달라도 원화 수익률에는 환율이 바뀐 만큼만 남는다")
+  void growthKrwIgnoresDepositRateGap() {
+    // 주가는 그대로, 1,300원에 1,000달러씩 두 번 넣고 평가 환율은 1,300 → 1,365
+    List<DailyValue> values = List.of(
+      new DailyValue(START, new BigDecimal("1000"), new BigDecimal("1300000")),
+      new DailyValue(START.plusDays(1), new BigDecimal("2000"), new BigDecimal("2730000")));
+    List<Deposit> deposits = List.of(
+      new Deposit(START, new BigDecimal("1300000"), new BigDecimal("1300")),
+      new Deposit(START.plusDays(1), new BigDecimal("1300000"), new BigDecimal("1300")));
+
+    assertThat(RelativeMetricsCalculator.growthKrw(values, deposits).values())
+      .usingElementComparator((a, b) -> Math.abs(a - b) < 1e-9 ? 0 : Double.compare(a, b))
+      .containsExactly(1.0, 1.05);
+  }
+
+  private static DailyValue value(int day, String usd) {
+    return new DailyValue(START.plusDays(day), new BigDecimal(usd), new BigDecimal(usd));
   }
 
   private static Deposit deposit(int day, String krw) {

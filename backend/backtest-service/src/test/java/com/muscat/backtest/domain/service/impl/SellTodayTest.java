@@ -196,6 +196,7 @@ class SellTodayTest {
 
     assertThat(sold.capitalGainsTax()).isNull();
     assertThat(sold.breakdown().taxKrw()).isEqualByComparingTo("0");
+    assertThat(sold.cagrUsd()).isCloseTo(sold.index().metricsUsd().cagr(), Offset.offset(new BigDecimal("0.01")));
     assertThat(sold.index().amountKrw()).isCloseTo(sold.amountKrw(), Offset.offset(new BigDecimal("30")));
   }
 
@@ -283,5 +284,16 @@ class SellTodayTest {
     assertThat(sold.index().cagr()).isNull();
     assertThat(sold.index().relativeKrw()).isNull();
     assertThat(sold.returnPercent()).isEqualByComparingTo(sold.index().returnPercent());
+  }
+
+  @Test
+  @DisplayName("시작일이 휴장일인 1년도 연평균과 지수와의 관계를 같이 낸다")
+  void yearFromHoliday() {
+    SellToday sold = simple(same(RISING_FX), simpleRequest()
+      .purchaseDate(LocalDate.of(2022, 1, 1)).saleDate(LocalDate.of(2022, 12, 31)).build()).getSellToday();
+
+    assertThat(sold.index().cagr()).isNotNull();
+    assertThat(sold.index().relativeKrw()).isNotNull();
+    assertThat(sold.index().relativeUsd()).isNotNull();
   }
 }

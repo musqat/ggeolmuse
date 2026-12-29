@@ -10,14 +10,10 @@ import com.muscat.backtest.domain.dto.market.FxRateDto;
 import com.muscat.backtest.domain.port.MarketDataPort;
 import com.muscat.commonlib.dto.OHLCPriceDto;
 import com.muscat.commonlib.dto.StockPriceDto;
-import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import java.util.stream.Collectors;
 import lombok.extern.slf4j.Slf4j;
 
@@ -150,22 +146,8 @@ public final class BacktestDataLookups {
 
     var response = marketData.getBulkFxRates(dates.stream().map(LocalDate::toString).toList());
 
-    // String key를 LocalDate로 변환
-    Map<LocalDate, BigDecimal> result = new HashMap<>();
-    for (var entry : response.entrySet()) {
-      result.put(LocalDate.parse(entry.getKey()), entry.getValue());
-    }
-
-    // 응답에 없는 날짜는 기본 환율
-    Set<LocalDate> defaulted = new HashSet<>();
-    BigDecimal defaultRate = marketData.defaultFxRate();
-    for (LocalDate date : dates) {
-      if (result.putIfAbsent(date, defaultRate) == null) {
-        defaulted.add(date);
-      }
-    }
-
-    log.debug("Bulk 환율 조회: {}개 요청, {}개 반환(기본값 {}개)", dates.size(), result.size(), defaulted.size());
-    return new FxRates(result, defaulted);
+    FxRates rates = FxRates.ofBulk(response, dates, marketData.defaultFxRate());
+    log.debug("Bulk 환율 조회: {}개 요청, {}개 반환(기본값 {}개)", dates.size(), rates.size(), rates.defaulted().size());
+    return rates;
   }
 }

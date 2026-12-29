@@ -525,13 +525,16 @@ class TradingSimulationServiceImplTest {
 
       given(marketDataPort.getOHLCPrice(eq(TEST_SYMBOL), anyString()))
         .willReturn(purchasePrice);
-      given(marketDataPort.getFxRate(anyString()))
-        .willReturn(new FxRateDto(testSimulationRequest.getPurchaseDate(),
-          new BigDecimal("1300.00")));
+      if (testSimulationRequest.getPurchaseFxRate() == null) {
+        given(marketDataPort.getFxRate(anyString()))
+          .willReturn(new FxRateDto(testSimulationRequest.getPurchaseDate(), new BigDecimal("1300.00")));
+      }
       given(marketDataPort.getCurrentPrice(TEST_SYMBOL))
         .willReturn(createCurrentPrice(TEST_SYMBOL, new BigDecimal("230.00")));
-      given(marketDataPort.getLatestFxRate())
-        .willReturn(new FxRateDto(LocalDate.now(), new BigDecimal("1320.00")));
+      if (testSimulationRequest.getCurrentFxRate() == null) {
+        given(marketDataPort.getLatestFxRate())
+          .willReturn(new FxRateDto(LocalDate.now(), new BigDecimal("1320.00")));
+      }
       given(marketDataPort.getDividendHistory(eq(TEST_SYMBOL), anyString(), anyString()))
         .willReturn(Collections.emptyList());
       given(marketDataPort.getOHLCPriceRange(eq(TEST_SYMBOL), anyString(), anyString()))
@@ -567,6 +570,25 @@ class TradingSimulationServiceImplTest {
       assertThat(timing.getValue().buyDate()).isEqualTo(LocalDate.parse("2026-07-02"));
       assertThat(timing.getValue().sellDate()).isEqualTo(LocalDate.parse("2026-07-28"));
       assertThat(timing.getValue().sellDate()).isAfterOrEqualTo(timing.getValue().buyDate());
+    }
+
+    @Test
+    @DisplayName("환율을 직접 넣으면 시장 환율이 아니라 넣은 환율로 고른다")
+    void optimalTiming_UsesManualFxRates() {
+      testSimulationRequest.setPurchaseFxRate(new BigDecimal("1300"));
+      testSimulationRequest.setCurrentFxRate(new BigDecimal("1300"));
+      // 시장 환율로는 둘째 날 매수 · 셋째 날 매도가 +10.48%
+      runWith(List.of(candle("2026-07-01", "100"), candle("2026-07-02", "105"), candle("2026-07-03", "104")),
+        Map.of("2026-07-01", new BigDecimal("1500"), "2026-07-02", new BigDecimal("1300"),
+          "2026-07-03", new BigDecimal("1450")));
+
+      ArgumentCaptor<OptimalTiming> timing = ArgumentCaptor.forClass(OptimalTiming.class);
+      verify(responseMapper).toSimulationResponse(any(SimulationRequest.class), any(SimulationCalculationResult.class),
+        timing.capture(), any(LocalDate.class));
+
+      assertThat(timing.getValue().buyDate()).isEqualTo(LocalDate.parse("2026-07-01"));
+      assertThat(timing.getValue().sellDate()).isEqualTo(LocalDate.parse("2026-07-02"));
+      assertThat(timing.getValue().returnPercent()).isEqualByComparingTo("5");
     }
 
     @Test
@@ -1669,6 +1691,23 @@ class TradingSimulationServiceImplTest {
         .containsExactly(purchaseDate, march, exDate, may);
       assertThat(response.getPurchaseDayReturns().getFirst().returnPercent())
         .isEqualByComparingTo(response.getTotalReturnPercent());
+    }
+
+    @Test
+    @DisplayName("환율 기록 전 날에 산 점은 모두 기본 환율로 계산하고, 그 환율로 재투자한 날을 응답에 싣는다")
+    void beforeFirstFxRecord() {
+      given(marketDataPort.defaultFxRate()).willReturn(new BigDecimal("1300"));
+      given(marketDataPort.getBulkFxRates(anyList())).willReturn(Map.of("2024-06-14", new BigDecimal("1350")));
+      given(marketDataPort.getFxRate("2024-01-15")).willReturn(new FxRateDto(purchaseDate, new BigDecimal("1300"), true));
+
+      SimulationResponse response = run("0", true, "0");
+
+      // 1,350 / 1,300 만큼만 원화 수익률이 높음
+      for (PurchaseDayReturn point : response.getPurchaseDayReturns()) {
+        double fx = (100 + point.returnPercent().doubleValue()) / (100 + point.returnPercentUsd().doubleValue());
+        assertThat(fx).as("%s", point.date()).isCloseTo(1350.0 / 1300, org.assertj.core.data.Offset.offset(0.001));
+      }
+      assertThat(response.getDefaultFxDates()).containsExactly(purchaseDate, may);
     }
 
     @Test

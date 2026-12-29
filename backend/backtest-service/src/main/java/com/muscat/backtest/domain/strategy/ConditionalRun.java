@@ -84,6 +84,9 @@ final class ConditionalRun {
     ledger.sellAndPayTax(taxPayer, request.getTaxSale(), holding, date, close);
     if (sale == null) {
       sale = sell(date, priceData, close);
+    } else if (holding.held()) {
+      // 시가에 일부 판 날도 종가를 고점 기준가에 넣고, 닿으면 다음 거래일 주문
+      partialSale(date, close);
     }
     if (sale != null) {
       log.debug("조건부 매도 실행: {} - {} ({}주, 실현 손익 ${})",

@@ -13,9 +13,10 @@ import com.muscat.backtest.domain.model.Deposit;
 import com.muscat.backtest.domain.model.StrategyTransaction;
 import com.muscat.commonlib.util.Amounts;
 import java.math.BigDecimal;
-import java.math.MathContext;
+import java.time.LocalDate;
 import java.util.List;
-import java.util.function.Function;
+import java.util.NavigableMap;
+import java.util.function.BiFunction;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -29,7 +30,7 @@ public final class SellTodayCalculator {
   public static SellToday of(SoldRun run, @Nullable SoldRun index, @Nullable YearEndComparison yearEnd,
                              TradeCosts costs) {
     return new SellToday(Amounts.roundKrw(run.investedKrw()), Amounts.roundKrw(run.amountKrw()), returnPercent(run),
-      cagr(run), breakdown(run, costs), run.tax(), index == null ? null : comparison(run, index), yearEnd);
+      cagr(run), cagrUsd(run), breakdown(run, costs), run.tax(), index == null ? null : comparison(run, index), yearEnd);
   }
 
   // 공제를 채우지 않은 실행과 채운 실행의 세금 · 비용 · 손에 쥐는 돈
@@ -45,16 +46,18 @@ public final class SellTodayCalculator {
   private static IndexComparison comparison(SoldRun run, SoldRun index) {
     return new IndexComparison(IndexRun.SYMBOL, Amounts.roundKrw(index.amountKrw()), returnPercent(index), cagr(index),
       index.performance().metricsKrw(), index.performance().metricsUsd(),
-      relative(run, index, DailyValue::valueKrw, Deposit::krw),
-      relative(run, index, DailyValue::valueUsd,
-        deposit -> deposit.krw().divide(deposit.fxRate(), MathContext.DECIMAL64)));
+      relative(run, index, RelativeMetricsCalculator::growthKrw),
+      relative(run, index, RelativeMetricsCalculator::growthUsd));
   }
 
-  private static @Nullable RelativeMetrics relative(SoldRun run, SoldRun index, Function<DailyValue, BigDecimal> value,
-                                          Function<Deposit, BigDecimal> deposit) {
-    return RelativeMetricsCalculator.of(
-      RelativeMetricsCalculator.growth(run.performance().dailyValues(), run.deposits(), value, deposit),
-      RelativeMetricsCalculator.growth(index.performance().dailyValues(), index.deposits(), value, deposit));
+  // 연평균 수익률을 내는 1년 이상일 때만
+  private static @Nullable RelativeMetrics relative(SoldRun run, SoldRun index,
+      BiFunction<List<DailyValue>, List<Deposit>, NavigableMap<LocalDate, Double>> growth) {
+    if (cagr(index) == null) {
+      return null;
+    }
+    return RelativeMetricsCalculator.of(growth.apply(run.performance().dailyValues(), run.deposits()),
+      growth.apply(index.performance().dailyValues(), index.deposits()));
   }
 
   private static BigDecimal returnPercent(SoldRun run) {
@@ -69,6 +72,10 @@ public final class SellTodayCalculator {
     }
     return PerformanceCalculator.cagrAfter(run.performance().metricsKrw().cagr(), values.getFirst().date(),
       values.getLast().date(), run.amountKrw(), run.totalAssetKrw());
+  }
+
+  private static @Nullable BigDecimal cagrUsd(SoldRun run) {
+    return run.performance().metricsUsd() == null ? null : run.performance().metricsUsd().cagr();
   }
 
   // 달러 몫은 평가일 환율로 바꾸고, 나머지 차이는 환율 몫
