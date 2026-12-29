@@ -405,7 +405,7 @@ jobs:
           for on in KubePodCrashLooping KubeDeploymentRolloutStuck; do
             grep -q "alert: $on\$" rendered-prometheus.yaml || { echo "::error::차트 기본 알림 $on 가 렌더에 없음"; exit 1; }
           done
-          for slow in KubeNodeNotReady KubePodNotReady KubeStatefulSetReplicasMismatch; do
+          for slow in KubeNodeNotReady KubePodNotReady KubeStatefulSetReplicasMismatch NodeSystemSaturation; do
             awk -v a="alert: $slow" '$0 ~ a"$" {f=1} f && /^ *for:/ {print $2; exit}' rendered-prometheus.yaml | grep -qx 30m \
               || { echo "::error::차트 기본 알림 $slow 가 30분 기준으로 렌더에 없음(customRules)"; exit 1; }
           done

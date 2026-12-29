@@ -134,6 +134,17 @@ func TestSecFallsBackOneQuarter(t *testing.T) {
 	}
 }
 
+// 분기가 막 끝나 직전 프레임이 덜 찼으면 그 앞 분기로
+func TestSecFallsBackFromThinFrame(t *testing.T) {
+	replies := healthy()
+	replies["/sec/frames/CY2026Q3I.json"] = reply{200, frame(minFrameRows - 1)}
+	replies["/sec/frames/CY2026Q2I.json"] = reply{200, frame(minFrameRows)}
+	var out bytes.Buffer
+	if code := run(fakeSources(t, replies), false, &out); code != 0 || !strings.Contains(out.String(), "CY2026Q2I") {
+		t.Errorf("종료 코드 %d\n%s", code, out.String())
+	}
+}
+
 func TestMissingSecrets(t *testing.T) {
 	for _, c := range []struct {
 		skip bool
