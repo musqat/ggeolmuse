@@ -102,8 +102,8 @@ async def test_dividend_skill_notes_changed_base():
         Dividend(ex_date=date(2026, 8, 10), amount=0.22, currency="USD"),
     ]
     evidence = await DividendSkill(lookback_years=3).gather("AAPL", _tools(market))
-    assert "최근 1년 안에 금액 기준이 바뀐 것으로 보임(분할 등). 1년 치 합계 · 수익률은 계산하지 않음" in evidence.lines
-    assert evidence.lines[-1] == "금액 기준이 바뀐 것으로 보여 증감은 계산하지 않음"
+    assert any(line.startswith("최근 1년 치 합계 2.2, 배당 수익률") for line in evidence.lines)
+    assert evidence.lines[-1] == "주당 금액이 두 배 넘게 달라진 때가 있어 증감은 계산하지 않음"
 
 
 

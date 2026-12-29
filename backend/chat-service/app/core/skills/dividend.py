@@ -20,15 +20,13 @@ def dividend_lines(s: DividendSnapshot, quote: Quote, years: int) -> list[str]:
     lines.append(f"배당 주기: {s.frequency or '알 수 없음'}")
     if s.stopped:
         lines.append("마지막 배당락일 뒤로 다음 배당이 올 때가 지났는데 기록이 없음. 1년 치 합계는 계산하지 않음")
-    elif s.base_changed_in_year:
-        lines.append("최근 1년 안에 금액 기준이 바뀐 것으로 보임(분할 등). 1년 치 합계 · 수익률은 계산하지 않음")
     elif s.year_total is not None:
         dividend_yield = f", 배당 수익률 {s.yield_percent:.2f}%" if s.yield_percent is not None else ""
         lines.append(f"최근 1년 치 합계 {s.year_total:g}{dividend_yield}")
     if s.change_percent is not None:
         lines.append(f"증감: 그 앞 1년 치 {s.previous_total:g} 대비 {s.change_percent:+.1f}%")
     elif s.base_changed:
-        lines.append("금액 기준이 바뀐 것으로 보여 증감은 계산하지 않음")
+        lines.append("주당 금액이 두 배 넘게 달라진 때가 있어 증감은 계산하지 않음")
     return lines
 
 
