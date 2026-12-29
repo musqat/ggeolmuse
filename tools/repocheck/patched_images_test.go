@@ -3,7 +3,6 @@ package repocheck
 import (
 	"path"
 	"regexp"
-	"slices"
 	"strings"
 	"testing"
 )
@@ -45,16 +44,10 @@ func TestPatchedImagesHaveTagAndSmokeTest(t *testing.T) {
 	}
 }
 
-// 아직 Docker Hub 에 올리지 않아 차트가 공식 이미지를 쓰는 패치판
-var unpublishedImages = []string{"kafka-exporter"}
-
 // 운영 차트는 패치판만 씀
 func TestChartUsesPatchedImages(t *testing.T) {
 	values := readRepoFile(t, "infra/k8s/charts/ggeolmuse/values.yaml")
 	for _, name := range patchedImages(t) {
-		if slices.Contains(unpublishedImages, name) {
-			continue
-		}
 		mustContain(t, "values.yaml", values, "image: muscathan/patched-"+name+":")
 		lines := fromLines(t, name)
 		upstream, _, _ := strings.Cut(strings.TrimPrefix(lines[len(lines)-1], "FROM "), ":")
