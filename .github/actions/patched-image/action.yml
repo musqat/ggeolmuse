@@ -1,5 +1,5 @@
 name: Patched image
-description: infra/images 의 이미지 하나를 오늘 OS 패치로 빌드하고, 고친 버전이 나온 HIGH · CRITICAL 이 없는지와 운영과 같은 제한에서 도는지 확인한다(올리지는 않음)
+description: infra/images 의 이미지 하나를 오늘 나온 패치로 빌드하고, 고친 버전이 나온 HIGH · CRITICAL 이 없는지와 운영과 같은 제한에서 도는지 확인한다(올리지는 않음)
 
 inputs:
   name:
@@ -12,7 +12,7 @@ inputs:
 runs:
   using: composite
   steps:
-    # Dockerfile 해시는 다음 실행이 바뀐 것이 있는지 보는 데 씀
+    # Dockerfile 해시는 다음 실행이 바뀐 것이 있는지 보는 데 씀, VERSION 은 소스를 다시 빌드하는 이미지가 씀
     - name: 빌드
       shell: bash
       env:
@@ -21,6 +21,7 @@ runs:
       run: |
         docker build --pull \
           --build-arg PATCH_DATE="$(TZ=Asia/Seoul date +%F)" \
+          --build-arg VERSION="${IMAGE##*:}" \
           --label "com.ggeolmuse.dockerfile=$(sha256sum "$DIR/Dockerfile" | cut -d' ' -f1)" \
           --label "org.opencontainers.image.revision=$GITHUB_SHA" \
           -t "$IMAGE" "$DIR"

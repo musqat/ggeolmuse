@@ -1,5 +1,5 @@
 name: 서드파티 이미지 패치
-# 운영이 쓰는 서드파티 이미지(infra/images)에 OS 패치를 얹어 muscathan/patched-<이름> 으로 올림, PR 에서는 빌드 · 검사만
+# 운영이 쓰는 서드파티 이미지(infra/images)에 OS · 라이브러리 패치를 얹어 muscathan/patched-<이름> 으로 올림, PR 에서는 빌드 · 검사만
 on:
   schedule:
     # 월요일 07:00(KST), 09:00 의 이미지 검사와 Dependabot 전

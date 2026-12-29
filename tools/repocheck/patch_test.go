@@ -26,8 +26,22 @@ func runtimeStage(dockerfile string) string {
 	return dockerfile[heads[len(heads)-1][0]:]
 }
 
+// 런타임에 패키지 관리자가 없어(busybox) 실행 파일을 다시 빌드하는 이미지
+const rebuiltImage = "infra/images/kafka-exporter/Dockerfile"
+
+func TestRebuiltImageTakesNewLibrariesAfterPatchDate(t *testing.T) {
+	dockerfile := readRepoFile(t, rebuiltImage)
+	arg, get := strings.Index(dockerfile, "\nARG PATCH_DATE\n"), strings.Index(dockerfile, "@latest")
+	if arg < 0 || get < arg {
+		t.Errorf("%s: 라이브러리 올리기 앞에 ARG PATCH_DATE 없음(빌드 캐시가 옛 라이브러리를 씀)", rebuiltImage)
+	}
+}
+
 func TestRuntimeStagesUpgradeAllPackagesAfterPatchDate(t *testing.T) {
 	for _, path := range repoFiles(t, ".", func(name string) bool { return name == "Dockerfile" }) {
+		if path == rebuiltImage {
+			continue
+		}
 		stage := runtimeStage(readRepoFile(t, path))
 		arg := strings.Index(stage, "\nARG PATCH_DATE\n")
 		upgrade := fullUpgrade.FindStringIndex(stage)
