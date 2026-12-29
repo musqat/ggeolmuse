@@ -154,4 +154,14 @@ class AssetEventProducerTest {
 
     assertThatCode(() -> producer.publishAssetCreated(asset, true, null, null, false)).doesNotThrowAnyException();
   }
+
+  @Test
+  @DisplayName("다시 받기는 브로커가 받지 못하면 발행 실패 예외를 낸다")
+  void recollectNotAcknowledged_Throws() {
+    given(template.send(anyString(), anyString(), any())).willReturn(failed());
+
+    assertThatThrownBy(() -> producer.publishRecollect(asset, LocalDate.of(1970, 1, 1), LocalDate.of(2024, 12, 31)))
+      .isInstanceOf(MarketDataException.class)
+      .hasMessage(MarketDataResponse.EVENT_PUBLISH_FAILED.getMessage());
+  }
 }

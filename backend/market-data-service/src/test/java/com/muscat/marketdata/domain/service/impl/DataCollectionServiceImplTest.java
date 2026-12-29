@@ -1,6 +1,7 @@
 package com.muscat.marketdata.domain.service.impl;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.BDDMockito.given;
@@ -12,6 +13,7 @@ import static org.mockito.Mockito.verify;
 
 import com.muscat.marketdata.common.enums.CandleSaveOutcome;
 import com.muscat.marketdata.common.enums.InactiveReason;
+import com.muscat.marketdata.common.exception.MarketDataException;
 import com.muscat.marketdata.config.MarketDataProperties;
 import com.muscat.marketdata.domain.entity.Asset;
 import com.muscat.marketdata.domain.entity.Candle;
@@ -73,6 +75,19 @@ class DataCollectionServiceImplTest {
     service.collect(event(true));
 
     verify(updateService, never()).saveDividends(any(), any(), any());
+  }
+
+  @ParameterizedTest
+  @EnumSource(value = CandleSaveOutcome.class, names = {"SOURCE_FAILED", "STORE_FAILED"})
+  @DisplayName("전 기간 받기가 실패하면 예외를 내 다시 시도하게 하고, 최근 기간은 다음 날 다시 받으므로 그대로 끝낸다")
+  void fullHistoryFailureThrows(CandleSaveOutcome outcome) {
+    LocalDate full = LocalDate.of(1970, 1, 1);
+    given(updateService.saveCandles(any(), any(), any())).willReturn(CandleSave.notSaved(outcome));
+    AssetCreatedEvent all = AssetCreatedEvent.builder().symbol("AAPL").fromDate(full).toDate(TO).collectData(true)
+      .includeDividends(true).build();
+
+    assertThatThrownBy(() -> service.collect(all)).isInstanceOf(MarketDataException.class);
+    assertThatCode(() -> service.collect(event(true))).doesNotThrowAnyException();
   }
 
   @Test

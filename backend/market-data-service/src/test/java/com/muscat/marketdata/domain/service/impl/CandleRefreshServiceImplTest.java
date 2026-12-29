@@ -3,7 +3,6 @@ package com.muscat.marketdata.domain.service.impl;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.never;
@@ -65,8 +64,8 @@ class CandleRefreshServiceImplTest {
     assertThat(result.notFound()).containsExactly("GONE");
     assertThat(result.from()).isEqualTo(LocalDate.of(2020, 1, 1));
     assertThat(result.to()).isEqualTo(LocalDate.now(ZoneId.of("America/New_York")));
-    verify(assetEventPort).publishAssetCreated(aapl, true, LocalDate.of(2020, 1, 1), result.to(), true);
-    verify(assetEventPort, never()).publishAssetCreated(argThat(a -> a.getSymbol().equals("DEAD")), anyBoolean(), any(), any(), anyBoolean());
+    verify(assetEventPort).publishRecollect(aapl, LocalDate.of(2020, 1, 1), result.to());
+    verify(assetEventPort, never()).publishRecollect(argThat(a -> a.getSymbol().equals("DEAD")), any(), any());
   }
 
   @Test

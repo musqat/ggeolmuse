@@ -70,7 +70,9 @@ public class MarketDataScheduler {
     int consecutiveFailures = 0;
     for (Asset asset : assets) {
       try {
-        assetEventPort.publishAssetCreated(asset, true, from, today, true);
+        // 일봉이 하나도 없으면 전 기간
+        LocalDate start = asset.getLatestDate() != null ? from : SourceCandleUpdateService.FULL_HISTORY_FROM;
+        assetEventPort.publishAssetCreated(asset, true, start, today, true);
         published++;
         consecutiveFailures = 0;
       } catch (Exception e) {
