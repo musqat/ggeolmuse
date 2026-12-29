@@ -51,6 +51,7 @@ const TradingChartSection: React.FC<TradingChartSectionProps> = ({
             <button
               key={tf}
               onClick={() => onTimeframeChange(tf)}
+              aria-pressed={timeframe === tf}
               className={`px-3 py-1 text-sm rounded-md transition-colors flex items-center space-x-1 ${
                 timeframe === tf
                   ? 'bg-brand text-brand-ink'

@@ -41,7 +41,7 @@ const SearchModal: React.FC<SearchModalProps> = ({ isOpen, onClose, supportedSym
   const handleKeyDown = (e: React.KeyboardEvent) => {
     if (e.key === 'ArrowDown') {
       e.preventDefault();
-      setSelectedIndex(Math.min(activeIndex + 1, filteredStocks.length - 1));
+      setSelectedIndex(Math.max(0, Math.min(activeIndex + 1, filteredStocks.length - 1)));
     } else if (e.key === 'ArrowUp') {
       e.preventDefault();
       setSelectedIndex(Math.max(activeIndex - 1, 0));

@@ -82,7 +82,7 @@ const StockSearchInput: React.FC<StockSearchInputProps> = ({
         setIsOpen(true);
         setActive(0);
       } else {
-        setActive((index) => Math.min(filteredStocks.length - 1, index + 1));
+        setActive((index) => Math.max(0, Math.min(filteredStocks.length - 1, index + 1)));
       }
     } else if (e.key === 'ArrowUp' && isOpen) {
       e.preventDefault();

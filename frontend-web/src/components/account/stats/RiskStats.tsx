@@ -20,7 +20,7 @@ const Cell: React.FC<{ label: string; detail?: string | null; tone?: string; chi
   </div>
 );
 
-// 계좌 수익 탭의 위험 카드(시간가중 수익률 · 최대 낙폭 · 변동성 · 샤프, 점이 모자라면 안내 한 줄)
+// 계좌 수익 탭의 위험 카드(시간가중 수익률 · 최대 낙폭 · 변동성 · 샤프, 점이 모자라거나 받지 못했으면 안내 한 줄)
 export const RiskStats: React.FC<{ risk: AccountRisk | null | undefined }> = ({ risk }) => (
   <section aria-label="위험 지표" className={STAT_CARD_CLASS}>
     <div className="mb-3 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
@@ -47,7 +47,9 @@ export const RiskStats: React.FC<{ risk: AccountRisk | null | undefined }> = ({ 
         </Cell>
       </div>
     ) : (
-      <p className="text-sm text-tx-2">거래일 30일부터 보입니다</p>
+      <p className="text-sm text-tx-2">
+        {risk === undefined ? '수익 흐름을 아직 받지 못했습니다' : '거래일 30일부터 보입니다'}
+      </p>
     )}
   </section>
 );

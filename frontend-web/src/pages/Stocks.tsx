@@ -1,6 +1,6 @@
-import React, { useState } from 'react';
+import React from 'react';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { stockApi, type StockSort } from '../services/api';
 import { formatMarketCap, formatPercent, formatUsdPrice } from '../utils/format';
 import { Spinner } from '../components/common/Spinner';
@@ -28,11 +28,28 @@ interface StockSymbol {
   dividendYieldPercent?: number | null;
 }
 
+type AssetFilter = 'ALL' | 'EQUITY' | 'ETF';
+
 const Stocks: React.FC = () => {
   const navigate = useNavigate();
-  const [currentPage, setCurrentPage] = useState(0); // 0부터 세는 페이지
-  const [assetFilter, setAssetFilter] = useState<'ALL' | 'EQUITY' | 'ETF'>('ALL');
-  const [sort, setSort] = useState<StockSort>('marketCap');
+  // 페이지 · 종류 · 정렬은 주소에 두어 종목을 보고 돌아와도 그대로(기본값은 주소에서 뺌)
+  const [params, setParams] = useSearchParams();
+  const page = Number(params.get('page'));
+  const currentPage = Number.isInteger(page) && page > 1 ? page - 1 : 0; // 0부터 세는 페이지
+  const type = params.get('type');
+  const assetFilter: AssetFilter = type === 'EQUITY' || type === 'ETF' ? type : 'ALL';
+  const sort: StockSort = params.get('sort') === 'dividendYield' ? 'dividendYield' : 'marketCap';
+
+  const show = (next: { page: number; filter: AssetFilter; sort: StockSort }) => {
+    setParams(
+      {
+        ...(next.page > 0 ? { page: String(next.page + 1) } : {}),
+        ...(next.filter !== 'ALL' ? { type: next.filter } : {}),
+        ...(next.sort !== 'marketCap' ? { sort: next.sort } : {}),
+      },
+      { replace: true }
+    );
+  };
 
   const PAGE_SIZE = 50;
 
@@ -80,20 +97,18 @@ const Stocks: React.FC = () => {
   const error = queryError ? '종목 목록을 불러오는데 실패했습니다.' : null;
 
   // 필터 변경 시 페이지 초기화
-  const handleFilterChange = (newFilter: 'ALL' | 'EQUITY' | 'ETF') => {
-    setAssetFilter(newFilter);
-    setCurrentPage(0); // 필터 변경 시 첫 페이지로
+  const handleFilterChange = (newFilter: AssetFilter) => {
+    show({ page: 0, filter: newFilter, sort });
   };
 
   // 정렬 변경 시 첫 페이지로
   const handleSortChange = (newSort: StockSort) => {
-    setSort(newSort);
-    setCurrentPage(0);
+    show({ page: 0, filter: assetFilter, sort: newSort });
   };
 
   // 페이지 변경 시
   const handlePageChange = (page: number) => {
-    setCurrentPage(page);
+    show({ page, filter: assetFilter, sort });
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
@@ -271,6 +286,7 @@ const Stocks: React.FC = () => {
                 <button
                   key={pageNumber}
                   onClick={() => handlePageChange(pageNumber)}
+                  aria-current={currentPage === pageNumber ? 'page' : undefined}
                   className={`px-3 py-2 rounded-lg text-sm font-medium transition-colors ${
                     currentPage === pageNumber
                       ? 'bg-brand text-brand-ink'

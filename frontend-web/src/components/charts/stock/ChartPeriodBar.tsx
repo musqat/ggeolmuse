@@ -30,7 +30,7 @@ export const ChartPeriodBar = ({
   <div className="mt-3 md:mt-0 space-y-2 min-w-0">
     <div className="flex items-center gap-1 bg-surface rounded-lg shadow-sm border border-line p-1 overflow-x-auto">
       {PERIODS.map(({ code, label }) => (
-        <button key={code} type="button" onClick={() => onPeriodChange(code)} className={buttonClass(period === code)}>
+        <button key={code} type="button" onClick={() => onPeriodChange(code)} aria-pressed={period === code} className={buttonClass(period === code)}>
           {label}
         </button>
       ))}
@@ -38,6 +38,7 @@ export const ChartPeriodBar = ({
       <button
         type="button"
         onClick={() => onPeriodChange('custom')}
+        aria-pressed={period === 'custom'}
         className={`flex items-center gap-1 ${buttonClass(period === 'custom')}`}
       >
         <Calendar className="w-3 h-3 md:w-4 md:h-4" />
