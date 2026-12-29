@@ -105,6 +105,7 @@ export type SellToday = {
   amountKrw: number;                    // 세금 · 비용을 뺀 돈
   returnPercent: number;
   cagr?: number | null;                 // 세후(시간가중), 1년 미만이면 없음
+  cagrUsd?: number | null;              // 달러 기준, 모두 판 비용은 빼고 양도세는 빼지 않음
   breakdown: ProfitBreakdown;
   capitalGainsTax?: CapitalGainsTax | null; // 요청에서 끄면 null
   index?: IndexComparison | null;       // 지수 시세를 못 받으면 null

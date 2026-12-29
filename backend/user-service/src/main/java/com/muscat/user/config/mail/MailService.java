@@ -22,6 +22,9 @@ public class MailService {
   @Value("${app.mail.verification.base-url:http://localhost:8090}")
   private String baseUrl;
 
+  @Value("${app.mail.verification.expiry-hours:24}")
+  private int verificationExpiryHours;
+
   // 이메일 인증 메일 발송 (Kafka 이벤트 발행)
   public void sendVerificationEmail(String toEmail, String token) {
     try {
@@ -98,7 +101,7 @@ public class MailService {
                   </div>
                   <div style="border-top: 1px solid #eee; padding-top: 20px; margin-top: 32px;">
                       <p style="margin: 0; color: #666; font-size: 14px; line-height: 1.4;">
-                          인증 링크는 24시간 후 만료됩니다.<br>
+                          인증 링크는 %d시간 후 만료됩니다.<br>
                           본인이 요청하지 않았다면 이 메일을 무시해주세요.
                       </p>
                   </div>
@@ -106,7 +109,7 @@ public class MailService {
           </div>
       </body>
       </html>
-      """.formatted(verificationUrl);
+      """.formatted(verificationUrl, verificationExpiryHours);
   }
 
   // 비밀번호 재설정 이메일 HTML 템플릿

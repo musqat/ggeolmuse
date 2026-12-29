@@ -156,6 +156,7 @@ func checkSec(cfg config) (string, error) {
 		return "", fmt.Errorf("티커 %d(%d 미만)", named, minTickers)
 	}
 
+	var thin error
 	quarter := cfg.now.Year()*4 + (int(cfg.now.Month())-1)/3
 	for back := 1; back <= 2; back++ {
 		name := fmt.Sprintf("CY%dQ%dI", (quarter-back)/4, (quarter-back)%4+1)
@@ -180,9 +181,13 @@ func checkSec(cfg config) (string, error) {
 			}
 		}
 		if rows < minFrameRows {
-			return "", fmt.Errorf("%s 주식 수 %d(%d 미만)", name, rows, minFrameRows)
+			thin = errors.Join(thin, fmt.Errorf("%s 주식 수 %d(%d 미만)", name, rows, minFrameRows))
+			continue
 		}
 		return fmt.Sprintf("티커 %d, %s 주식 수 %d", named, name, rows), nil
+	}
+	if thin != nil {
+		return "", thin
 	}
 	return "", errors.New("앞 두 분기 주식 수 없음")
 }

@@ -264,6 +264,36 @@ class AuthServiceImplTest {
       verify(keycloakService).logout("refresh-1");
     }
 
+    // 서명은 보지 않는 자리라 머리 · 내용만 맞춘 토큰
+    private TokenResponseDto googleTokens(String subject) {
+      java.util.Base64.Encoder encoder = java.util.Base64.getUrlEncoder().withoutPadding();
+      String token = encoder.encodeToString("{\"alg\":\"RS256\"}".getBytes(java.nio.charset.StandardCharsets.UTF_8)) + "."
+        + encoder.encodeToString(("{\"sub\":\"" + subject + "\"}").getBytes(java.nio.charset.StandardCharsets.UTF_8)) + ".c2ln";
+      TokenResponseDto tokens = new TokenResponseDto(token, "r", 3600, 7200);
+      given(keycloakService.exchangePkceCode("c", "v", "https://app.example/oauth/callback")).willReturn(tokens);
+      return tokens;
+    }
+
+    @Test
+    @DisplayName("구글로 로그인해도 마지막 로그인 시각을 남긴다")
+    void exchangeGoogleCode_RecordsLastLogin() {
+      TokenResponseDto tokens = googleTokens(keycloakId);
+      given(userRepository.findByKeycloakId(keycloakId)).willReturn(Optional.of(testUser));
+
+      assertThat(authService.exchangeGoogleCode("c", "v", "https://app.example/oauth/callback")).isEqualTo(tokens);
+      verify(userRepository).updateLastLoginAt(eq(testUser.getId()), any(LocalDateTime.class));
+    }
+
+    @Test
+    @DisplayName("구글 로그인의 마지막 로그인 시각을 못 남겨도 받은 토큰은 그대로 돌려준다")
+    void exchangeGoogleCode_LastLoginFails_StillReturnsToken() {
+      TokenResponseDto tokens = googleTokens(keycloakId);
+      given(userRepository.findByKeycloakId(keycloakId))
+        .willThrow(new org.springframework.dao.DataAccessResourceFailureException("db down"));
+
+      assertThat(authService.exchangeGoogleCode("c", "v", "https://app.example/oauth/callback")).isEqualTo(tokens);
+    }
+
     @Test
     @DisplayName("구글 인가 코드 교환은 Keycloak PKCE 교환으로 넘긴다")
     void exchangeGoogleCode_DelegatesToKeycloak() {

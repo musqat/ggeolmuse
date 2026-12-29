@@ -98,6 +98,11 @@ public class User {
     this.emailVerified = true;
   }
 
+  // 마지막 로그인 시각 기록
+  public void recordLogin(LocalDateTime at) {
+    this.lastLoginAt = at;
+  }
+
   // 닉네임 변경
   public void changeNickname(String newNickname) {
     this.nickname = newNickname;

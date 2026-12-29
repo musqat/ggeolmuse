@@ -14,6 +14,8 @@ public record SellToday(
   BigDecimal returnPercent,
   @Schema(description = "세후 연평균 수익률 (%, 입금을 뺀 시간가중, 1년 미만이면 없음)", example = "11.07")
   BigDecimal cagr,
+  @Schema(description = "달러 기준 연평균 수익률 (%, 모두 판 비용은 빼고 양도세는 빼지 않음, 1년 미만이면 없음)", example = "9.42")
+  BigDecimal cagrUsd,
   @Schema(description = "수익 분해")
   ProfitBreakdown breakdown,
   @Schema(description = "모두 판 양도세 (요청에서 끄면 null)")

@@ -202,13 +202,13 @@ spec:
           {{- toYaml .Values.infrastructure.keycloak.resources | nindent 10 }}
         securityContext:
           {{- include "ggeolmuse.securityContext" . | nindent 10 }}
-        # 기동 때 빌드 · 버전을 올린 첫 기동의 DB 이전이 끝날 때까지 liveness 를 미룸(최대 10분)
+        # 기동 때 빌드 · 버전을 올린 첫 기동의 DB 이전이 끝날 때까지 liveness 를 미룸(최대 20분)
         startupProbe:
           httpGet:
             path: /auth/realms/master
             port: {{ .Values.infrastructure.keycloak.port }}
           periodSeconds: 10
-          failureThreshold: 60
+          failureThreshold: 120
         readinessProbe:
           httpGet:
             path: /auth/realms/master

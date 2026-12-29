@@ -1617,6 +1617,21 @@ class ConditionalPurchaseStrategyTest {
         }
 
         @Test
+        @DisplayName("시가에 일부 판 날의 종가도 고점 기준가에 넣어 다음 날 하락을 그 종가와 견준다")
+        void closeOfOpenSaleDayRaisesReference() {
+          ConditionalStrategyRequest request = selling(6, 10).trailingStopRate(new BigDecimal("0.1"))
+            .partialTakeProfits(List.of(step("0.2", "0.5"))).executionTiming(ExecutionTiming.NEXT_DAY_OPEN).build();
+          // 121 에 닿아 시가 122 에 절반을 팔고 140 에 마감, 다음 날 125 는 140 대비 -10.7%
+          stubMarket(request, afterEntry(day(2, "121"), candle(3, "122", "141", "121", "140"), day(4, "125"),
+            candle(5, "126", "128", "124", "127")), false);
+
+          strategy.execute(request);
+
+          assertThat(trades()).containsExactly(ENTRY, tuple("122", "부분 익절 +20%", -1),
+            tuple("126", "고점 대비 하락 매도 10.7%", -1));
+        }
+
+        @Test
         @DisplayName("트레일링 스탑이 판 날은 부분 익절을 보지 않고 다음 날 본다")
         void trailingStopFirst() {
           ConditionalStrategyRequest request = selling(4, 10).trailingStopRate(new BigDecimal("0.1"))

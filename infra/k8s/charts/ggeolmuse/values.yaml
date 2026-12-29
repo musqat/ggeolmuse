@@ -332,12 +332,12 @@ gatewayServer:
     port: 8070
   xmx: 192m
   secretFiles:
+    CONFIG_SERVER_USERNAME: CONFIG_SERVER_USERNAME
     CONFIG_SERVER_PASSWORD: CONFIG_SERVER_PASSWORD
     SPRING_REDIS_PASSWORD: REDIS_PASSWORD
   env:
     # springProfiles: 환경별 값 파일
     configUri: http://config-server:8888
-    configUsername: config
   strategy:
     rollingUpdate:
       maxUnavailable: 0

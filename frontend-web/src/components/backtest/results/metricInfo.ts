@@ -58,14 +58,14 @@ const sharpe: MetricInfo<PerformanceMetrics> = {
   pick: (m) => m.sharpe,
   format: ratio,
   meaning: '가격이 오르내린 폭에 비해 수익을 얼마나 냈는지. 높을수록 좋고 1을 넘으면 좋은 편',
-  reading: (v) => (v >= 1 ? '오르내린 폭보다 수익이 커서 좋은 편' : v >= 0 ? '수익이 났지만 오르내린 폭보다는 작음' : LOW_RETURN),
+  reading: (v) => (v >= 1 ? '오르내린 폭보다 수익이 커서 좋은 편' : v >= 0 ? '수익에 비해 오르내린 폭이 큼' : LOW_RETURN),
 };
 const sortino: MetricInfo<PerformanceMetrics> = {
   label: '소르티노 비율',
   pick: (m) => m.sortino,
   format: ratio,
   meaning: '가격이 떨어진 폭에 비해 수익을 얼마나 냈는지. 오른 날의 변동은 위험으로 보지 않음. 높을수록 좋음',
-  reading: (v) => (v >= 1 ? '떨어진 폭보다 수익이 큼' : v >= 0 ? '수익이 났지만 떨어진 폭보다는 작음' : LOW_RETURN),
+  reading: (v) => (v >= 1 ? '떨어진 폭보다 수익이 큼' : v >= 0 ? '수익에 비해 떨어진 폭이 큼' : LOW_RETURN),
 };
 const calmar: MetricInfo<PerformanceMetrics> = {
   label: '칼마 비율',
@@ -98,8 +98,8 @@ export const RELATIVE: MetricInfo<RelativeMetrics>[] = [
     label: '알파(연)',
     pick: (m) => m.alpha,
     format: signedPercent,
-    meaning: '지수를 따라 움직인 몫을 빼고 1년에 더 번 수익. 0보다 크면 지수 덕이 아닌 수익이 있음',
-    reading: (v) => `지수를 따라 움직인 몫보다 1년에 ${size(v)} ${v < 0 ? '덜' : '더'} 벌었음`,
+    meaning: '지수를 따라 움직인 몫을 빼고 1년에 더 번 수익. 0보다 크면 지수 덕이 아닌 수익이 있음. 날마다 수익률의 평균으로 계산해 맨 위 연평균과 방향이 다를 수 있음',
+    reading: (v) => `지수를 따라 움직인 몫보다 1년에 ${size(v)} ${v < 0 ? '낮은' : '높은'} 편`,
   },
   {
     label: '상관계수',
@@ -119,8 +119,8 @@ export const RELATIVE: MetricInfo<RelativeMetrics>[] = [
     label: '정보 비율',
     pick: (m) => m.informationRatio,
     format: ratio,
-    meaning: '지수와 다르게 움직인 폭에 비해 지수보다 얼마나 더 벌었는지. 높을수록 좋고 0보다 작으면 지수보다 못 벌었음',
-    reading: (v) => (v >= 0.5 ? '다르게 움직인 만큼 더 번 편' : v >= 0 ? '지수보다 더 벌었지만 다르게 움직인 폭에 비하면 작음' : '지수보다 못 벌었음'),
+    meaning: '지수와 다르게 움직인 폭에 비해 지수보다 얼마나 더 벌었는지. 높을수록 좋음. 날마다 수익률의 평균으로 계산해 맨 위 연평균과 방향이 다를 수 있음',
+    reading: (v) => (v >= 0.5 ? '지수를 앞선 몫이 다르게 움직인 폭에 비해 큰 편' : v >= 0 ? '지수를 앞선 몫이 다르게 움직인 폭에 비해 작음' : '지수보다 못한 편'),
   },
 ];
 
