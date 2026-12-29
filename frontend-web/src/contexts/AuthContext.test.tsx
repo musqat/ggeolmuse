@@ -280,6 +280,57 @@ describe('AuthProvider 로그아웃', () => {
     expect(localStorage.getItem('accessToken')).toBeNull()
   })
 
+  it('로그인된 채 다시 로그인하다 실패하면 앞 사용자의 조회 결과를 비운다', async () => {
+    const { result } = await loggedIn()
+    client.setQueryData(['accounts', 'list'], [{ accountId: 1 }])
+    api.login.mockRejectedValue(httpError(503))
+
+    await act(async () => {
+      await expect(result.current.login('u@example.local', 'pw')).rejects.toThrow()
+    })
+
+    expect(result.current.isAuthenticated).toBe(false)
+    expect(client.getQueryData(['accounts', 'list'])).toBeUndefined()
+  })
+
+  it('서버에 닿지 못한 로그아웃은 다음에 앱을 열 때 다시 보내고, 성공하면 더 보내지 않는다', async () => {
+    const { result, unmount } = await loggedIn()
+    api.logout.mockRejectedValueOnce(new Error('network'))
+    await act(async () => result.current.logout())
+    unmount()
+
+    const again = await renderAuth()
+    expect(api.logout).toHaveBeenCalledTimes(2)
+    again.unmount()
+
+    await renderAuth()
+    expect(api.logout).toHaveBeenCalledTimes(2)
+  })
+
+  it('구글 로그인에서 돌아온 화면에서는 남은 로그아웃을 보내지 않는다(새 세션 쿠키가 지워짐)', async () => {
+    localStorage.setItem('pendingLogout', '1')
+    window.history.pushState({}, '', '/oauth/callback?code=c')
+    const callback = await renderAuth()
+    expect(api.logout).not.toHaveBeenCalled()
+    callback.unmount()
+
+    window.history.pushState({}, '', '/')
+    await renderAuth()
+    expect(api.logout).toHaveBeenCalledTimes(1)
+  })
+
+  it('로그아웃이 실패한 뒤 새로 로그인하면 그 로그아웃을 다시 보내지 않는다', async () => {
+    const { result, unmount } = await loggedIn()
+    api.logout.mockRejectedValueOnce(new Error('network'))
+    await act(async () => result.current.logout())
+    api.login.mockResolvedValue(ok({ accessToken: validToken() }) as never)
+    await act(async () => result.current.login('u@example.local', 'pw'))
+    unmount()
+
+    await renderAuth()
+    expect(api.logout).toHaveBeenCalledTimes(1)
+  })
+
   it('logout 하면 앞 사용자의 조회 결과(쿼리 캐시)를 비운다', async () => {
     const { result } = await loggedIn()
     client.setQueryData(['accounts', 'list'], [{ accountId: 1 }])

@@ -131,10 +131,13 @@ describe('listenForChunkLoadErrors', () => {
 
     const first = new Event('vite:preloadError', { cancelable: true })
     window.dispatchEvent(first)
-    window.dispatchEvent(new Event('vite:preloadError', { cancelable: true }))
+    const second = new Event('vite:preloadError', { cancelable: true })
+    window.dispatchEvent(second)
     stop()
 
     expect(first.defaultPrevented).toBe(true)
+    // 막지 않아야 import 가 실패해 오류 화면이 새로고침을 안내함
+    expect(second.defaultPrevented).toBe(false)
     expect(reload).toHaveBeenCalledOnce()
   })
 })

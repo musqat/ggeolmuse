@@ -14,6 +14,15 @@ export const TOKEN_STORAGE_KEY = 'accessToken';
 // 남은 refresh token 값을 지울 때만 쓰는 옛 키
 export const REFRESH_TOKEN_STORAGE_KEY = 'refreshToken';
 
+// 서버에 아직 닿지 않은 로그아웃
+const PENDING_LOGOUT_KEY = 'pendingLogout';
+
+export const pendingLogout = {
+  exists: (): boolean => localStorage.getItem(PENDING_LOGOUT_KEY) !== null,
+  add: (): void => localStorage.setItem(PENDING_LOGOUT_KEY, '1'),
+  clear: (): void => localStorage.removeItem(PENDING_LOGOUT_KEY),
+};
+
 // 토큰 저장/조회/삭제
 export const tokenManager = {
   getToken: (): string | null => {
@@ -79,6 +88,8 @@ export const saveLoginToken = (accessToken: string): void => {
   const beforeUser = before ? tokenManager.decodeToken(before)?.sub : undefined;
   if (beforeUser !== tokenManager.decodeToken(accessToken)?.sub) saveChatSession(null);
   tokenManager.setToken(accessToken);
+  // 남은 로그아웃을 나중에 보내면 새 세션이 끝남
+  pendingLogout.clear();
 };
 
 // 인증 상태 확인
