@@ -128,7 +128,7 @@ export const AccumulationChart: React.FC<StrategyBacktestChartProps> = ({
       plain
     >
       <ChartPanel data={chartData} xAxis={xAxis}>
-        <YAxis {...AXIS_PROPS} tickFormatter={formatUsdTick} domain={priceRange} allowDecimals={false} />
+        <YAxis {...AXIS_PROPS} tickFormatter={formatUsdTick} domain={priceRange} />
         <Tooltip
           {...TOOLTIP_PROPS}
           formatter={(value: number | string, name: string) =>

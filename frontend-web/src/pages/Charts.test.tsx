@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
@@ -62,6 +62,7 @@ function renderCharts(entry = '/charts/AAPL') {
       </MemoryRouter>
     </QueryClientProvider>
   )
+  return client
 }
 
 // 기대값은 TZ=Asia/Seoul 전제 (vitest.config.ts 에서 고정)
@@ -162,6 +163,32 @@ describe('Charts', () => {
 
       expect(await screen.findByText('이 기간에 데이터가 없습니다')).toBeInTheDocument()
       expect(screen.queryByTestId('kline')).toBeNull()
+    })
+
+    it('받지 못하면 안내와 다시 시도 단추를 보이고, 누르면 다시 받아 차트를 그린다', async () => {
+      getOHLCData.mockRejectedValueOnce(new Error('network'))
+      renderCharts()
+
+      await userEvent.click(await screen.findByRole('button', { name: '다시 시도' }))
+
+      expect(await screen.findByTestId('kline')).toBeInTheDocument()
+    })
+
+    it('받아 둔 차트가 있으면 다시 받기가 실패해도 차트를 그대로 둔다', async () => {
+      const client = renderCharts()
+      await screen.findByTestId('kline')
+      getOHLCData.mockRejectedValue(new Error('network'))
+      const before = getOHLCData.mock.calls.length
+
+      // 조회 상태 알림은 다음 타이머 차례에 옴
+      await act(async () => {
+        await client.refetchQueries({ type: 'active' })
+        await new Promise((resolve) => setTimeout(resolve, 0))
+      })
+
+      expect(getOHLCData.mock.calls.length).toBeGreaterThan(before)
+      expect(screen.getByTestId('kline')).toBeInTheDocument()
+      expect(screen.queryByRole('alert')).toBeNull()
     })
 
     it('데이터가 있으면 차트를 그린다', async () => {

@@ -128,7 +128,7 @@ export const SimpleChart: React.FC<SimpleBacktestChartProps> = ({
   return (
     <ChartCard period={period} plain>
       <ChartPanel data={chartData} xAxis={xAxis}>
-        <YAxis {...AXIS_PROPS} tickFormatter={formatUsdTick} domain={priceRange} allowDecimals={false} />
+        <YAxis {...AXIS_PROPS} tickFormatter={formatUsdTick} domain={priceRange} />
         <Tooltip content={<PriceTooltip purchaseDate={purchasePoint?.date} extra={tooltipExtra} />} />
         <Line
           type="monotone"

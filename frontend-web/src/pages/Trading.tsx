@@ -185,6 +185,7 @@ const Trading: React.FC = () => {
           />
 
           <TradingChartSection
+            symbol={selectedStock}
             chartData={chartData}
             chartLoading={chartLoading}
             chartFailed={chartFailed}

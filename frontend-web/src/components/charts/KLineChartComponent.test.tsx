@@ -9,6 +9,7 @@ const chart = vi.hoisted(() => ({
   createIndicator: vi.fn(() => 'pane'),
   removeIndicator: vi.fn(),
   applyNewData: vi.fn(),
+  setPriceVolumePrecision: vi.fn(),
   resize: vi.fn(),
   createOverlay: vi.fn<(overlay: { name: string; onDrawEnd: () => boolean; onRemoved: (event: { overlay: { id: string } }) => boolean }) => string | null>(() => null),
   removeOverlay: vi.fn(),
@@ -104,6 +105,17 @@ describe('KLineChartComponent', () => {
 
     act(() => { onRemoved({ overlay: { id: 'line-1' } }) })
     expect(tool).toHaveAttribute('aria-pressed', 'false')
+  })
+
+  it.each([
+    ['1달러 아래면 소수 여섯째', 0.034935, 6],
+    ['1달러부터는 소수 둘째', 115.97, 2],
+  ])('마지막 종가가 %s 자리까지 보인다', (_, close, digits) => {
+    chart.setPriceVolumePrecision.mockClear()
+    const bar = { time: '2026-12-28', open: close, high: close, low: close, close, volume: 1 }
+    render(<KLineChartComponent symbol="AAPL" data={[bar]} />)
+
+    expect(chart.setPriceVolumePrecision).toHaveBeenLastCalledWith(digits, 0)
   })
 
   it('종목이 바뀌면 그린 선을 모두 지우고, 같은 종목의 새 데이터면 둔다', () => {
