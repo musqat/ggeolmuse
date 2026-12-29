@@ -102,7 +102,7 @@ configServer:
   env:
     springProfiles: git,prod
   # 읽을 설정 리포 브랜치 · 커밋(릴리스 봇이 그때 main 최신 커밋으로 바꿈)
-  gitLabel: 1490f52d34666f803e376948debf6cd27e1fac8d
+  gitLabel: 7f2345478f0c8763a5b641c790c7a8e78a89132c
   probes:
     startup:
       failureThreshold: 60
@@ -143,7 +143,7 @@ services:
   userService:
     replicaCount: 2
     image:
-      tag: "3.5.11"
+      tag: "3.5.12"
     env:
       # market-data 와 같은 한국 시각(저장 시각 · 오늘 날짜 기준, 옛 UTC 시각은 Flyway V6 이 옮김)
       TZ: "Asia/Seoul"
@@ -167,7 +167,7 @@ services:
   tradeService:
     replicaCount: 2
     image:
-      tag: "3.5.10"
+      tag: "3.5.11"
     env:
       TZ: "Asia/Seoul"
     probes:
@@ -216,7 +216,7 @@ services:
   backtestService:
     replicaCount: 2
     image:
-      tag: "3.5.12"
+      tag: "3.5.13"
     env:
       TZ: "Asia/Seoul"
     probes:
@@ -258,7 +258,7 @@ services:
 frontend:
   replicaCount: 2
   image:
-    tag: "3.5.17"
+    tag: "3.5.18"
   resources:
     limits:
       memory: 256Mi
