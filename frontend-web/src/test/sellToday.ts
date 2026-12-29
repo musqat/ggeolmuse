@@ -6,6 +6,7 @@ export const sellToday: SellToday = {
   amountKrw: 16900000,
   returnPercent: 69,
   cagr: 11.07,
+  cagrUsd: 9.42,
   breakdown: { priceKrw: 6608000, dividendKrw: 310000, fxKrw: 900000, costKrw: 76000, taxKrw: 842000 },
   capitalGainsTax: {
     years: [{ year: 2024, realizedGainKrw: 6327272, deductionKrw: 2500000, taxKrw: 842000, dueDate: null, paidKrw: 0 }],

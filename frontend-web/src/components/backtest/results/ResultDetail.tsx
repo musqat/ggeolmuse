@@ -28,10 +28,11 @@ export const ResultDetail: React.FC<ResultDetailProps> = ({ result, currency, ti
   const index = sellToday?.index;
   const indexMetrics = krw ? index?.metricsKrw : index?.metricsUsd;
   const relative = krw ? index?.relativeKrw : index?.relativeUsd;
-  // 원화 연평균은 맨 위 카드와 같은 세후 값
+  // 연평균은 모두 판 뒤 값(원화는 맨 위 카드와 같은 값)
   const taxed = krw && sellToday?.capitalGainsTax != null;
-  const mine = taxed && metrics ? { ...metrics, cagr: sellToday.cagr } : metrics;
-  const market = taxed && indexMetrics ? { ...indexMetrics, cagr: index?.cagr } : indexMetrics;
+  const soldCagr = krw ? sellToday?.cagr : sellToday?.cagrUsd;
+  const mine = metrics && soldCagr !== undefined ? { ...metrics, cagr: soldCagr } : metrics;
+  const market = krw && indexMetrics ? { ...indexMetrics, cagr: index?.cagr } : indexMetrics;
   const tax = sellToday?.capitalGainsTax;
 
   return (
@@ -41,7 +42,7 @@ export const ResultDetail: React.FC<ResultDetailProps> = ({ result, currency, ti
         <DetailSection title="위험">
           <RiskTable mine={mine} index={market} />
           <p className="pt-2 text-xs text-tx-2 [word-break:keep-all]">
-            {taxed ? '연평균은 세금 뗀 뒤, 나머지는 날마다 가치(세금 떼기 전)로 셈' : '모두 세금 떼기 전 날마다 가치로 셈'}
+            {taxed ? '연평균은 세금 뗀 뒤, 나머지는 날마다 가치(세금 떼기 전)로 셈' : '연평균은 모두 판 뒤, 나머지는 날마다 가치로 셈(세금 떼기 전)'}
             {timeWeighted && ' · 입금을 뺀 시간가중 수익률'}
           </p>
         </DetailSection>

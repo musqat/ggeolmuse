@@ -51,9 +51,17 @@ describe('ResultDetail', () => {
     render(<ResultDetail result={result} currency="USD" timeWeighted />)
     await open()
 
-    expect(cells(/^연평균/)).toEqual(['+10.00%', '+8.10%'])
+    expect(cells(/^연평균/)).toEqual(['+9.42%', '+8.10%'])
     expect(cells(/^베타/)).toEqual(['1.20'])
-    expect(screen.getByText('모두 세금 떼기 전 날마다 가치로 셈 · 입금을 뺀 시간가중 수익률')).toBeInTheDocument()
+    expect(screen.getByText('연평균은 모두 판 뒤, 나머지는 날마다 가치로 셈(세금 떼기 전) · 입금을 뺀 시간가중 수익률')).toBeInTheDocument()
+  })
+
+  it('양도세를 꺼도 원화 연평균은 맨 위 카드와 같은 모두 판 뒤 값이다', async () => {
+    render(<ResultDetail result={{ ...result, sellToday: { ...sellToday, capitalGainsTax: null } }} currency="KRW" />)
+    await open()
+
+    expect(cells(/^연평균/)).toEqual(['+11.07%', '+8.60%'])
+    expect(screen.getByText('연평균은 모두 판 뒤, 나머지는 날마다 가치로 셈(세금 떼기 전)')).toBeInTheDocument()
   })
 
   it('지표 옆 설명을 누르면 뜻과 이 결과의 값 풀이가 뜬다', async () => {
