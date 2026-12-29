@@ -188,7 +188,7 @@ services:
   marketDataService:
     replicaCount: 2
     image:
-      tag: "3.5.16"
+      tag: "3.5.17"
     env:
       TZ: "Asia/Seoul"
       # 마켓 데이터 설정
@@ -238,7 +238,7 @@ services:
   chatService:
     replicaCount: 2
     image:
-      tag: "3.5.2"
+      tag: "3.5.3"
     metrics:
       enabled: true
     probes:
