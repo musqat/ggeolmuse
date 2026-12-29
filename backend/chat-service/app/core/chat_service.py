@@ -31,6 +31,11 @@ log = logging.getLogger(__name__)
 SYMBOL_PATTERN = re.compile(r"^[A-Z0-9.^-]{1,16}$")
 
 
+def symbol_code(raw: str) -> str:
+    """입력을 시세 목록 표기의 종목 코드로(대문자, 주식 종류 앞 . 은 -)"""
+    return raw.strip().upper().replace(".", "-")
+
+
 async def remaining_or_zero(quota: Quota, user_id: str) -> int:
     """답을 낸 뒤 남은 질문 수(조회에 실패하면 기록만 하고 0, 다음 요청이 다시 셈)"""
     try:
@@ -90,7 +95,7 @@ class ChatService:
 
     async def start(self, user_id: str, raw_symbol: str) -> StartResult:
         """종목 확인 · 대화 생성(AI 호출 · 질문 한도 사용 없음, 하루 시작 수만 셈)"""
-        symbol = raw_symbol.strip().upper()
+        symbol = symbol_code(raw_symbol)
         if not SYMBOL_PATTERN.match(symbol):
             raise SymbolNotFound(symbol)
         if not await self._quota.count_start(user_id):

@@ -10,7 +10,7 @@ from dataclasses import dataclass, replace
 from datetime import date
 from typing import TypeGuard
 
-from app.core.chat_service import SYMBOL_PATTERN, remaining_or_zero
+from app.core.chat_service import SYMBOL_PATTERN, remaining_or_zero, symbol_code
 from app.core.models import CallLimitExceeded, DialogNotFound, QuotaExceeded, Quote, RecommendDialog, StartLimitExceeded
 from app.core.ports import DialogStore, LanguageModel, Quota, StatRecorder
 from app.core.tools.market import MarketTools
@@ -178,7 +178,7 @@ class Recommender:
         """형식이 맞는 종목 코드만(지수 제외), 겹침 없이 상한까지"""
         found: list[str] = []
         for item in value if isinstance(value, list) else []:
-            symbol = item.strip().upper() if isinstance(item, str) else ""
+            symbol = symbol_code(item) if isinstance(item, str) else ""
             if _tradable(symbol) and symbol not in found:
                 found.append(symbol)
         return tuple(found[:MAX_SYMBOLS])
@@ -293,7 +293,7 @@ class RecommendService:
         """추천 대화 열기(하루 대화 시작 수만 셈, 형식이 맞는 종목은 미리 채움)"""
         if not await self._quota.count_start(user_id):
             raise StartLimitExceeded(user_id)
-        code = (symbol or "").strip().upper()
+        code = symbol_code(symbol or "")
         dialog = await self._dialogs.create(user_id, (code,) if _tradable(code) else ())
         await self._dialogs.save(replace(dialog, last_ask=ASK_START))
         return DialogStep(dialog_id=dialog.id, ask=ASK_START, recommendation=None, rejected=None,

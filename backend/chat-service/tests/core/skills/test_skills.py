@@ -93,6 +93,21 @@ async def test_dividend_skill_lists_year_total_and_yield():
     assert ("dividends", "AAPL", TODAY - timedelta(days=365 * 3), TODAY) in market.calls
 
 
+async def test_dividend_skill_marks_special_dividend_left_out_of_total():
+    market = FakeMarket()
+    market.quotes["AAPL"] = Quote(name="Apple Inc.", price=104.0, as_of=TODAY, active=True)
+    market.dividend_rows["AAPL"] = [
+        Dividend(ex_date=TODAY - timedelta(days=20 + 91 * i), amount=0.26, currency="USD") for i in range(4)
+    ] + [Dividend(ex_date=TODAY - timedelta(days=10), amount=24.0, currency="USD")]
+
+    evidence = await DividendSkill(lookback_years=3).gather("AAPL", _tools(market))
+
+    recent = next(line for line in evidence.lines if line.startswith("최근 배당락일"))
+    assert "24(특별 배당, 1년 치 합계에서 뺌)" in recent
+    assert recent.count("특별 배당") == 1
+    assert any(line.startswith("최근 1년 치 합계 1.04") for line in evidence.lines)
+
+
 async def test_dividend_skill_notes_changed_base():
     market = FakeMarket()
     market.dividend_rows["AAPL"] = [

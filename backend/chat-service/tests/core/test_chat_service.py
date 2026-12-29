@@ -94,12 +94,12 @@ async def test_start_rejects_bad_format_without_market_call(raw):
     assert env.market.calls == []
 
 
-@pytest.mark.parametrize("symbol", ["BRK-B", "BRK.B", "^GSPC"])
-async def test_start_accepts_dot_hyphen_caret_symbols(symbol):
+@pytest.mark.parametrize("raw, symbol", [("brk-b", "BRK-B"), ("brk.b", "BRK-B"), ("^gspc", "^GSPC")])
+async def test_start_accepts_dot_hyphen_caret_symbols(raw, symbol):
     env = Env()
     env.market.quotes[symbol] = Quote(name="Listed", price=1.0, as_of=TODAY, active=True)
 
-    result = await env.service.start("u1", symbol.lower())
+    result = await env.service.start("u1", raw)
 
     assert result.conversation.symbol == symbol
     assert env.market.calls[0] == ("quote", symbol)

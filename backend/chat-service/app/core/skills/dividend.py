@@ -5,17 +5,20 @@ import asyncio
 
 from app.core.analysis.dividend import DividendSnapshot, summarize_dividends
 from app.core.models import Evidence, Quote
+from app.core.skills.lines import price
 from app.core.tools.market import MarketTools
 
 
 def dividend_lines(s: DividendSnapshot, quote: Quote, years: int) -> list[str]:
     """배당 스냅숏 → 자료 줄"""
-    lines = [f"기준일 {quote.as_of.isoformat()} 현재가 {quote.price:.2f}"]
+    lines = [f"기준일 {quote.as_of.isoformat()} 현재가 {price(quote.price)}"]
     if not s.recent:
         lines.append(f"최근 {years}년 배당 기록 없음")
         return lines
     currency = s.recent[0].currency
-    recent = ", ".join(f"{d.ex_date.isoformat()} {d.amount:g}" for d in s.recent)
+    recent = ", ".join(
+        f"{d.ex_date.isoformat()} {d.amount:g}{'(특별 배당, 1년 치 합계에서 뺌)' if d in s.special else ''}" for d in s.recent
+    )
     lines.append(f"최근 배당락일과 주당 금액({currency}): {recent}")
     lines.append(f"배당 주기: {s.frequency or '알 수 없음'}")
     if s.stopped:

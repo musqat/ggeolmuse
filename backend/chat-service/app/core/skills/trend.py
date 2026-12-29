@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from app.core.analysis.trend import PERIODS, TrendSnapshot, change, compute_trend
 from app.core.models import Evidence
-from app.core.skills.lines import close_head, pct
+from app.core.skills.lines import close_head, pct, price
 from app.core.tools.market import MarketTools
 
 
@@ -15,8 +15,8 @@ def trend_lines(s: TrendSnapshot) -> list[str]:
     if s.year_range:
         high, low = s.year_range.high, s.year_range.low
         lines.append(
-            f"52주 최고 {high:.2f}(지금 {pct(change(high, s.close))}), "
-            f"최저 {low:.2f}(지금 {pct(change(low, s.close))})"
+            f"52주 최고 {price(high)}(지금 {pct(change(high, s.close))}), "
+            f"최저 {price(low)}(지금 {pct(change(low, s.close))})"
         )
     if s.drawdown:
         d = s.drawdown
