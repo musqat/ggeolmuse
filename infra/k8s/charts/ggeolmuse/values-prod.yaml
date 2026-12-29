@@ -258,7 +258,7 @@ services:
 frontend:
   replicaCount: 2
   image:
-    tag: "3.5.18"
+    tag: "3.5.19"
   resources:
     limits:
       memory: 256Mi
