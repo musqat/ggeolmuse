@@ -50,6 +50,8 @@ interface DateFieldProps {
   label?: string;
   // 단추와 잇는 오류 글 id
   describedBy?: string;
+  // 고칠 칸 표시
+  invalid?: boolean;
   testId?: string;
 }
 
@@ -69,6 +71,7 @@ export const DateField = ({
   variant = 'box',
   label,
   describedBy,
+  invalid = false,
   testId,
 }: DateFieldProps) => {
   const id = useId();
@@ -153,6 +156,7 @@ export const DateField = ({
         aria-expanded={open}
         aria-label={label ? `${label} ${text}` : undefined}
         aria-describedby={describedBy}
+        data-bad={invalid || undefined}
         className={TRIGGER_CLASS[variant]}
       >
         <span className={selected ? 'text-tx-1' : 'text-tx-3'}>{text}</span>

@@ -1,6 +1,5 @@
 import { useState } from 'react';
 import { getTodayString, parseLocalDate, toLocalDateString } from '../../../utils/dateUtils';
-import { toWeekday } from '../shared/dcaSchedule';
 import type { FieldMessage } from './checks';
 import { oneOf, pickValues } from './snapshot';
 
@@ -33,8 +32,14 @@ export const dateBefore = (end: string, count: number, unit: AgoUnit): string =>
   return toLocalDateString(new Date(date.getFullYear(), month, Math.min(date.getDate(), lastDay)));
 };
 
-// 빠른 고르기로 센 시작일(주말이면 다음 월요일)
-export const presetStart = (end: string, count: number, unit: AgoUnit) => toWeekday(dateBefore(end, count, unit));
+// 빠른 고르기로 센 시작일(주말이면 앞 금요일)
+export const presetStart = (end: string, count: number, unit: AgoUnit) => {
+  const day = parseLocalDate(dateBefore(end, count, unit));
+  const weekday = day.getDay();
+  if (weekday === 6) day.setDate(day.getDate() - 1);
+  if (weekday === 0) day.setDate(day.getDate() - 2);
+  return toLocalDateString(day);
+};
 
 // 빠른 고르기 앞말(끝 날짜가 오늘이 아니면 그 날짜부터)
 export const fromLabel = (end: string, today: string) => {

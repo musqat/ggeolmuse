@@ -437,7 +437,7 @@ describe('Backtest 페이지 실행', () => {
     expect(summary()).not.toHaveTextContent('고칠 칸')
     await userEvent.click(screen.getByRole('button', { name: '예산 비우기' }))
     expect(max).toHaveAccessibleDescription(
-      '이 기간이면 최대 매수 3,066회까지 — 최대 매수 횟수 정하기 · 기간 줄이기'
+      '이 기간이면 최대 매수 3,065회까지 — 최대 매수 횟수 정하기 · 기간 줄이기'
     )
     await runBacktest()
     expect(backtestApi.runConditionalStrategy).not.toHaveBeenCalled()

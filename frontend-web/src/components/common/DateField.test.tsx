@@ -16,6 +16,14 @@ describe('DateField', () => {
     expect(screen.getByTestId('field')).toHaveTextContent('2024. 06. 14.')
   })
 
+  it('오류가 있는 칸이면 단추에 표시해 실행 단추가 찾아올 수 있다', () => {
+    const { rerender } = render(<DateField value="2024-06-14" onChange={vi.fn()} testId="field" invalid />)
+    expect(screen.getByTestId('field')).toHaveAttribute('data-bad', 'true')
+
+    rerender(<DateField value="2024-06-14" onChange={vi.fn()} testId="field" />)
+    expect(screen.getByTestId('field')).not.toHaveAttribute('data-bad')
+  })
+
   it('값이 비면 안내 문구를 보인다', () => {
     render(<DateField value="" onChange={vi.fn()} testId="field" />)
 

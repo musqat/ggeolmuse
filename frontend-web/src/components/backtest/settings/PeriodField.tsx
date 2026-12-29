@@ -61,6 +61,7 @@ export const PeriodField = ({ period, message }: PeriodFieldProps) => {
           max={end}
           presets={false}
           describedBy={agoBad ? undefined : describedBy}
+          invalid={invalid && !agoBad}
           testId="date-start"
         />
         <span
@@ -82,6 +83,7 @@ export const PeriodField = ({ period, message }: PeriodFieldProps) => {
           max={today}
           presets={false}
           describedBy={agoBad ? undefined : describedBy}
+          invalid={invalid && !agoBad}
           testId="date-end"
         />
       </div>
