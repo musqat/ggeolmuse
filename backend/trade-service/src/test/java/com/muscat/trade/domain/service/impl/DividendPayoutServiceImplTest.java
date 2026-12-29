@@ -7,6 +7,8 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.given;
+import static org.mockito.Mockito.inOrder;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -22,6 +24,7 @@ import com.muscat.trade.domain.entity.DividendPayout;
 import com.muscat.trade.domain.entity.Trade;
 import com.muscat.trade.domain.port.DividendPayoutPort;
 import com.muscat.trade.domain.port.MarketDataPort;
+import com.muscat.trade.domain.repository.AccountProfitDailyRepository;
 import com.muscat.trade.domain.repository.DividendPayoutRepository;
 import com.muscat.trade.domain.repository.TradeRepository;
 import com.muscat.trade.domain.service.support.DividendAmounts;
@@ -38,6 +41,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
+import org.mockito.InOrder;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.Spy;
@@ -60,6 +64,9 @@ class DividendPayoutServiceImplTest {
 
   @Mock
   private TradeRepository tradeRepository;
+
+  @Mock
+  private AccountProfitDailyRepository accountProfitDailyRepository;
 
   @Mock
   private DividendPayoutRepository dividendPayoutRepository;
@@ -106,6 +113,7 @@ class DividendPayoutServiceImplTest {
   private void givenTrades(Trade... trades) {
     given(tradeRepository.findByUserIdAndAccountIdAndSymbolAndStatusOrderByExecutedAtAscIdAsc(
       USER, ACCOUNT, SYMBOL, TradeStatus.COMPLETED)).willReturn(List.of(trades));
+    lenient().when(tradeRepository.existsByAccountId(ACCOUNT)).thenReturn(true);
   }
 
   private void givenDividends() {
@@ -119,6 +127,22 @@ class DividendPayoutServiceImplTest {
     ArgumentCaptor<DividendPayout> captor = ArgumentCaptor.forClass(DividendPayout.class);
     verify(dividendPayoutPort, times(times)).publish(captor.capture());
     return captor.getAllValues();
+  }
+
+  @Test
+  @DisplayName("배당 목록을 받는 동안 계좌가 지워졌으면 계좌 잠금 뒤 확인해 몫을 저장 · 발행하지 않는다")
+  void reconcile_AccountDeletedMeanwhile_SavesNothing() {
+    givenTrades(trade(1, TradeType.BUY, "10", LocalDate.of(2024, 1, 2)));
+    givenDividends();
+    given(tradeRepository.existsByAccountId(ACCOUNT)).willReturn(false);
+
+    int changed = dividendPayoutService.reconcile(USER, ACCOUNT, SYMBOL);
+
+    assertThat(changed).isZero();
+    InOrder order = inOrder(accountProfitDailyRepository, tradeRepository);
+    order.verify(accountProfitDailyRepository).lockAccount(ACCOUNT);
+    order.verify(tradeRepository).existsByAccountId(ACCOUNT);
+    verifyNoInteractions(dividendPayoutRepository, dividendPayoutPort);
   }
 
   @Test

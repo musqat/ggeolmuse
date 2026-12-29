@@ -37,6 +37,7 @@ public class AccountRepositoryCustomImpl implements AccountRepositoryCustom {
       .selectFrom(account)
       .join(account.user, user).fetchJoin()
       .where(account.user.id.eq(userId))
+      .orderBy(account.id.asc())
       .fetch();
   }
 

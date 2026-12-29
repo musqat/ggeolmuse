@@ -7,6 +7,7 @@ import com.muscat.trade.domain.entity.DividendPayout;
 import com.muscat.trade.domain.entity.Trade;
 import com.muscat.trade.domain.port.DividendPayoutPort;
 import com.muscat.trade.domain.port.MarketDataPort;
+import com.muscat.trade.domain.repository.AccountProfitDailyRepository;
 import com.muscat.trade.domain.repository.DividendPayoutRepository;
 import com.muscat.trade.domain.repository.TradeRepository;
 import com.muscat.trade.domain.service.DividendPayoutService;
@@ -37,6 +38,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 public class DividendPayoutServiceImpl implements DividendPayoutService {
 
   private final TradeRepository tradeRepository;
+  private final AccountProfitDailyRepository accountProfitDailyRepository;
   private final DividendPayoutRepository dividendPayoutRepository;
   private final MarketDataPort marketDataPort;
   private final DividendPayoutPort dividendPayoutPort;
@@ -58,9 +60,16 @@ public class DividendPayoutServiceImpl implements DividendPayoutService {
     Map<LocalDate, DividendAmounts> targets = new TreeMap<>(trades.isEmpty()
       ? Map.of()
       : DividendEntitlement.computeTargets(trades, fetchDividends(symbol, trades)));
-    Integer changed = transactionTemplate.execute(status ->
-      apply(userId, accountId, symbol, resend, settledExDates, targets));
+    Integer changed = transactionTemplate.execute(status -> deletedMeanwhile(accountId, trades)
+      ? 0
+      : apply(userId, accountId, symbol, resend, settledExDates, targets));
     return changed == null ? 0 : changed;
+  }
+
+  // 계좌 삭제와 잠금으로 하나씩, 읽은 체결이 그사이 다 없어졌으면 지워진 계좌
+  private boolean deletedMeanwhile(Long accountId, List<Trade> trades) {
+    accountProfitDailyRepository.lockAccount(accountId);
+    return !trades.isEmpty() && !tradeRepository.existsByAccountId(accountId);
   }
 
   private int apply(String userId, Long accountId, String symbol, boolean resend,
