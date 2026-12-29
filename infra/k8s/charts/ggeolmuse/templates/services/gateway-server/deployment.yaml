@@ -9,9 +9,9 @@
           value: {{ .Values.gatewayServer.service.port | quote }}
         - name: SPRING_CLOUD_CONFIG_URI
           value: {{ .Values.gatewayServer.env.configUri | quote }}
-        - name: SPRING_CLOUD_CONFIG_USERNAME
-          value: {{ .Values.gatewayServer.env.configUsername | quote }}
         {{- if not (include "ggeolmuse.secretFiles" .) }}
+        - name: SPRING_CLOUD_CONFIG_USERNAME
+          {{- include "ggeolmuse.secretRef" (dict "Values" .Values "key" "CONFIG_SERVER_USERNAME") | nindent 10 }}
         - name: SPRING_CLOUD_CONFIG_PASSWORD
           {{- include "ggeolmuse.secretRef" (dict "Values" .Values "key" "CONFIG_SERVER_PASSWORD") | nindent 10 }}
         {{- end }}
