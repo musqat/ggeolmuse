@@ -3,6 +3,7 @@ import { RefreshCw } from 'lucide-react';
 import { marketAdminApi, type UnadjustedResponse, type RefreshAllResponse } from '@services/adminApi';
 import { notify } from '@/components/common/notify';
 import { getApiErrorMessage } from '../../utils/apiError';
+import { getTodayString, subtractMonths } from '../../utils/dateUtils';
 import { formatNumber } from '../../utils/format';
 
 // 한 번에 보내는 종목 수(요청 본문이 너무 커지지 않게 나눔)
@@ -13,12 +14,7 @@ const POLL_MS = 5000;
 const FULL_FROM = '1970-01-01';
 
 // 오늘에서 몇 달 전 날짜(yyyy-MM-dd)
-const monthsAgo = (months: number) => {
-  const d = new Date();
-  d.setMonth(d.getMonth() - months);
-  const pad = (n: number) => String(n).padStart(2, '0');
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-};
+const monthsAgo = (months: number) => subtractMonths(getTodayString(), months);
 
 // 탐색 종류별 제목 · 설명 · 탐색 API · 시작일 기본값(분할은 매달 점검, 빈 구간은 최근 2년)
 const KINDS = {
@@ -89,13 +85,13 @@ export default function CandleRefreshSection({ kind = 'split' }: { kind?: keyof 
       try {
         const res = await config.find();
         setScan(res);
+        setError(null);
         if (!res.running) {
           stopPolling();
           if (res.error) setError(`탐색 실패: ${res.error}`);
         }
       } catch {
-        stopPolling();
-        setError('탐색 결과를 받지 못했습니다.');
+        setError('탐색 결과를 받지 못해 다시 묻고 있습니다.');
       }
     }, POLL_MS);
   };

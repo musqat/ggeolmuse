@@ -48,6 +48,25 @@ beforeEach(() => {
 })
 afterEach(() => vi.restoreAllMocks())
 
+describe('useAdminMarket 페이지', () => {
+  it('목록이 줄어 보던 페이지가 없어지면 마지막 페이지로 간다', async () => {
+    let totalPages = 2
+    getAll.mockImplementation(async (page = 0, size = 20) => ({
+      content: page < totalPages ? LISTED : [], totalPages, totalElements: 21, number: page, size,
+    }) as never)
+    const { result } = renderHook(() => useAdminMarket(), { wrapper: withClient(new QueryClient({ defaultOptions: { queries: { retry: false } } })) })
+    await waitFor(() => expect(result.current.totalPages).toBe(2))
+    act(() => result.current.handlePageChange(1))
+    await waitFor(() => expect(getAll).toHaveBeenLastCalledWith(1, 20, 'symbol', 'asc', 'LISTED'))
+
+    totalPages = 1
+    await act(async () => { await result.current.loadAssets() })
+
+    await waitFor(() => expect(result.current.currentPage).toBe(0))
+    expect(result.current.assets).toHaveLength(LISTED.length)
+  })
+})
+
 // 앱의 QueryClient 와 같은 신선도(5분), 실패는 바로
 const newClient = () => new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: 5 * 60 * 1000 } } })
 const withClient = (client: QueryClient) => ({ children }: { children: ReactNode }) =>
