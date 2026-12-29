@@ -22,6 +22,7 @@ import com.muscat.user.domain.user.service.support.UserDeletionCleaner;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
@@ -152,6 +153,7 @@ public class UserServiceImpl implements UserService {
     if (emailVerified) {
       user.verifyEmail();
     }
+    user.recordLogin(LocalDateTime.now(clock));
 
     User savedUser = userRepository.save(user);
     accountService.createDefaultAccount(savedUser);

@@ -10,6 +10,8 @@ import com.muscat.user.domain.user.entity.User;
 import com.muscat.user.domain.user.repository.UserRepository;
 import com.muscat.user.domain.user.service.AuthService;
 import com.muscat.user.domain.user.service.KeycloakService;
+import com.nimbusds.jwt.JWTParser;
+import java.text.ParseException;
 import java.time.Clock;
 import java.time.LocalDateTime;
 import lombok.RequiredArgsConstructor;
@@ -94,6 +96,16 @@ public class AuthServiceImpl implements AuthService {
     }
   }
 
+  // Keycloak 에서 방금 받은 토큰 주인의 마지막 로그인 시각 기록(프로필이 아직 없으면 넘어감)
+  private void recordLastLoginQuietly(TokenResponseDto token) {
+    try {
+      String keycloakId = JWTParser.parse(token.accessToken()).getJWTClaimsSet().getSubject();
+      userRepository.findByKeycloakId(keycloakId).ifPresent(this::recordLastLoginQuietly);
+    } catch (ParseException | RuntimeException e) {
+      log.warn("구글 로그인의 마지막 로그인 시각 기록 실패: {}", e.getMessage());
+    }
+  }
+
   @Override
   public TokenResponseDto refreshToken(String refreshToken) {
     return keycloakService.refreshToken(refreshToken);
@@ -106,6 +118,8 @@ public class AuthServiceImpl implements AuthService {
 
   @Override
   public TokenResponseDto exchangeGoogleCode(String code, String codeVerifier, String redirectUri) {
-    return keycloakService.exchangePkceCode(code, codeVerifier, redirectUri);
+    TokenResponseDto token = keycloakService.exchangePkceCode(code, codeVerifier, redirectUri);
+    recordLastLoginQuietly(token);
+    return token;
   }
 }

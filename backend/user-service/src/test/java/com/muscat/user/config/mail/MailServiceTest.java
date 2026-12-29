@@ -27,6 +27,7 @@ class MailServiceTest {
   void setUp() {
     ReflectionTestUtils.setField(mailService, "fromEmail", "noreply@example.com");
     ReflectionTestUtils.setField(mailService, "baseUrl", "https://example.com");
+    ReflectionTestUtils.setField(mailService, "verificationExpiryHours", 72);
   }
 
   private String sentContent(String type) {
@@ -42,6 +43,14 @@ class MailServiceTest {
     mailService.sendVerificationEmail("user@example.com", "verify-token");
 
     assertThat(sentContent("VERIFICATION")).contains("https://example.com/verify-email?token=verify-token");
+  }
+
+  @Test
+  @DisplayName("인증 메일의 만료 안내는 설정한 유효 시간을 따른다")
+  void verificationEmailShowsConfiguredExpiry() {
+    mailService.sendVerificationEmail("user@example.com", "verify-token");
+
+    assertThat(sentContent("VERIFICATION")).contains("인증 링크는 72시간 후 만료됩니다.");
   }
 
   @Test

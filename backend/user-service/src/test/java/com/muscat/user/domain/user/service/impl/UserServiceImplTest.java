@@ -349,6 +349,7 @@ class UserServiceImplTest {
       assertThat(result.getEmail()).isEqualTo(testEmail);
       assertThat(result.getNickname()).isEqualTo(testNickname);
       assertThat(result.isEmailVerified()).isTrue();
+      assertThat(result.getLastLoginAt()).isNotNull();
       verify(userRepository).save(any(User.class));
     }
 
