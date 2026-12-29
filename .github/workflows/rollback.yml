@@ -97,8 +97,8 @@ jobs:
             echo "### 되돌리기 — $SERVICE 는 이미 $TAG" >> "$GITHUB_STEP_SUMMARY"
             exit 0
           fi
-          helm template ggeolmuse infra/k8s/charts/ggeolmuse -f infra/k8s/charts/ggeolmuse/values-prod.yaml \
-            | grep -q "image: muscathan/$SERVICE:$TAG" || { echo "렌더 결과에 $TAG 없음"; exit 1; }
+          rendered=$(helm template ggeolmuse infra/k8s/charts/ggeolmuse -f infra/k8s/charts/ggeolmuse/values-prod.yaml)
+          grep -q "image: muscathan/$SERVICE:$TAG" <<<"$rendered" || { echo "렌더 결과에 $TAG 없음"; exit 1; }
           git commit -qam "${subject/chore(release)/chore(rollback)}" -m "[skip ci]"
           git push -q origin HEAD:master
           echo "### 되돌리기 — ${subject/chore(release)/chore(rollback)}" >> "$GITHUB_STEP_SUMMARY"
