@@ -64,7 +64,7 @@ public class CandleRefreshAllPublisher {
     LocalDate to = LocalDate.now(clock.withZone(NEW_YORK));
     for (Asset asset : assets) {
       try {
-        assetEventPort.publishAssetCreated(asset, true, FULL_FROM, to, true);
+        assetEventPort.publishRecollect(asset, FULL_FROM, to);
       } catch (Exception e) {
         log.warn("전체 캔들 재수집 발행 실패, 다음 차례에 다시: symbol={}, error={}", asset.getSymbol(), e.getMessage());
         return;

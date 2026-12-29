@@ -1,6 +1,9 @@
 package com.muscat.marketdata.domain.service.impl;
 
+import com.muscat.marketdata.common.enums.CandleSaveOutcome;
 import com.muscat.marketdata.common.enums.InactiveReason;
+import com.muscat.marketdata.common.enums.response.MarketDataResponse;
+import com.muscat.marketdata.common.exception.MarketDataException;
 import com.muscat.marketdata.config.MarketDataProperties;
 import com.muscat.marketdata.domain.entity.Asset;
 import com.muscat.marketdata.domain.entity.Candle;
@@ -10,6 +13,7 @@ import com.muscat.marketdata.domain.repository.CandleRepository;
 import com.muscat.marketdata.domain.service.CandleService;
 import com.muscat.marketdata.domain.service.CandleUpdateService;
 import com.muscat.marketdata.domain.service.DataCollectionService;
+import com.muscat.marketdata.domain.service.support.CandleRefreshAllPublisher;
 import com.muscat.messaging.event.AssetCreatedEvent;
 import java.util.List;
 import java.util.Objects;
@@ -50,6 +54,7 @@ public class DataCollectionServiceImpl implements DataCollectionService {
         event.getToDate()
       );
       candleCount = candles.count();
+      requireFullHistory(event, candles.outcome());
       // 지수는 배당 없이 캔들만, 캔들을 저장하지 않은 날은 배당도 건너뜀(분할 기준 배당이 분할보다 먼저 저장되지 않게)
       if (candles.isSaved() && event.isIncludeDividends() && !Asset.INDEX_TYPE.equals(event.getAssetType())) {
         dividendCount = candleUpdateService.saveDividends(
@@ -66,8 +71,21 @@ public class DataCollectionServiceImpl implements DataCollectionService {
     } catch (Exception e) {
       log.error("수집 실패: symbol={}, error={}", event.getSymbol(), e.getMessage(), e);
 
-      // 예상 밖 실패는 재시도 · .DLT 로(외부 호출 · DB · Kafka 장애는 saveCandles · saveDividends 가 결과로 돌림)
+      // 예상 밖 실패와 전 기간 받기 실패는 재시도 · .DLT 로
       throw e;
+    }
+  }
+
+  // 전 기간 받기는 매일 수집이 메우지 않아 실패하면 예외(재시도 · .DLT 로)
+  private static void requireFullHistory(AssetCreatedEvent event, CandleSaveOutcome outcome) {
+    if (event.getFromDate() == null || event.getFromDate().isAfter(CandleRefreshAllPublisher.FULL_FROM)) {
+      return;
+    }
+    if (outcome == CandleSaveOutcome.SOURCE_FAILED) {
+      throw new MarketDataException(MarketDataResponse.DATA_SOURCE_FAILED);
+    }
+    if (outcome == CandleSaveOutcome.STORE_FAILED) {
+      throw new MarketDataException(MarketDataResponse.PRICE_SAVE_FAILED);
     }
   }
 

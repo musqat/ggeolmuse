@@ -78,7 +78,7 @@ class MarketDataSchedulerTest {
   void publishesCandleCollection() {
     collected(100, 95);
     Asset fail = Asset.builder().symbol("FAIL").build();
-    Asset aapl = Asset.builder().symbol("AAPL").build();
+    Asset aapl = Asset.builder().symbol("AAPL").latestDate(LocalDate.of(2026, 9, 10)).build();
     given(assetRepository.findByActiveTrue()).willReturn(List.of(fail, aapl));
     willThrow(new IllegalStateException("broker down")).given(producer).publishAssetCreated(eq(fail), anyBoolean(), any(), any(), anyBoolean());
     LocalDate today = LocalDate.now(ZoneId.of("America/New_York"));
@@ -87,6 +87,19 @@ class MarketDataSchedulerTest {
 
     verify(producer).publishAssetCreated(aapl, true, today.minusDays(30), today, true);
     assertThat(lastSuccess(TaskRuns.CANDLE_PUBLISH)).isPositive();
+  }
+
+  @Test
+  @DisplayName("일봉이 하나도 없는 종목은 최근 기간이 아니라 전 기간을 받는다")
+  void fullHistoryWhenNoCandles() {
+    collected(100, 95);
+    Asset newco = Asset.builder().symbol("NEWCO").build();
+    given(assetRepository.findByActiveTrue()).willReturn(List.of(newco));
+
+    scheduler.updateCandles();
+
+    verify(producer).publishAssetCreated(newco, true, LocalDate.of(1970, 1, 1),
+      LocalDate.now(ZoneId.of("America/New_York")), true);
   }
 
   @Test
@@ -108,7 +121,7 @@ class MarketDataSchedulerTest {
   void candlesSkipIndexWhenSourceCannot() {
     collected(100, 95);
     given(candleSource.coversIndexes()).willReturn(false);
-    Asset aapl = Asset.builder().symbol("AAPL").build();
+    Asset aapl = Asset.builder().symbol("AAPL").latestDate(LocalDate.of(2026, 9, 10)).build();
     given(assetRepository.findByActiveTrueAndAssetTypeNot(Asset.INDEX_TYPE)).willReturn(List.of(aapl));
     LocalDate today = LocalDate.now(ZoneId.of("America/New_York"));
 

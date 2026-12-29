@@ -60,7 +60,7 @@ public class CandleRefreshServiceImpl implements CandleRefreshService {
         delisted++;
         continue;
       }
-      assetEventPort.publishAssetCreated(asset, true, start, to, true);
+      assetEventPort.publishRecollect(asset, start, to);
       published++;
     }
 

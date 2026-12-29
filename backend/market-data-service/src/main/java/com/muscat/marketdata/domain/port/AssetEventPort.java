@@ -9,4 +9,7 @@ public interface AssetEventPort {
   // 트랜잭션 밖에서 브로커로 바로 보내지 못하면 예외
   void publishAssetCreated(Asset asset, boolean collectData, LocalDate fromDate, LocalDate toDate,
                            boolean includeDividends);
+
+  // 일봉 · 배당 다시 받기를 발행하고 브로커가 받은 것까지 확인(못 받으면 예외)
+  void publishRecollect(Asset asset, LocalDate fromDate, LocalDate toDate);
 }

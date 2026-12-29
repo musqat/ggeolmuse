@@ -81,9 +81,9 @@ class CandleRefreshAllPublisherTest {
     publisherAt(AFTERNOON).publishNext();
     assertThat(run.getCursorSymbol()).isEqualTo("NVDA");
 
-    verify(assetEventPort).publishAssetCreated(aapl, true, FROM, TO, true);
-    verify(assetEventPort).publishAssetCreated(ko, true, FROM, TO, true);
-    verify(assetEventPort).publishAssetCreated(nvda, true, FROM, TO, true);
+    verify(assetEventPort).publishRecollect(aapl, FROM, TO);
+    verify(assetEventPort).publishRecollect(ko, FROM, TO);
+    verify(assetEventPort).publishRecollect(nvda, FROM, TO);
     verifyNoMoreInteractions(assetEventPort);
   }
 
@@ -107,13 +107,13 @@ class CandleRefreshAllPublisherTest {
     Asset ko = asset("KO");
     Asset nvda = asset("NVDA");
     next("", aapl, ko, nvda);
-    willThrow(new IllegalStateException("broker down")).given(assetEventPort).publishAssetCreated(ko, true, FROM, TO, true);
-    lenient().doNothing().when(assetEventPort).publishAssetCreated(aapl, true, FROM, TO, true);
+    willThrow(new IllegalStateException("broker down")).given(assetEventPort).publishRecollect(ko, FROM, TO);
+    lenient().doNothing().when(assetEventPort).publishRecollect(aapl, FROM, TO);
 
     publisherAt(AFTERNOON).publishNext();
 
     assertThat(run.getCursorSymbol()).isEqualTo("AAPL");
-    verify(assetEventPort, never()).publishAssetCreated(nvda, true, FROM, TO, true);
+    verify(assetEventPort, never()).publishRecollect(nvda, FROM, TO);
     verify(adminJobRunRepository).save(run);
   }
 

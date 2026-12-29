@@ -6,6 +6,7 @@ import com.muscat.marketdata.domain.model.DividendPayment;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.IntStream;
@@ -36,6 +37,61 @@ class YearlyDividendsTest {
     List<DividendPayment> paid = dates("2025-09-05", "2025-12-29", "2026-03-06", "2026-06-05", "2026-09-04", "2026-12-04");
 
     assertThat(total(paid)).isEqualByComparingTo("4");
+  }
+
+  @Test
+  @DisplayName("봄 · 여름 간격이 다른 반기 배당은 두 번만 더하고, 긴 간격 동안 멈춘 것으로 보지 않는다")
+  void unevenHalfYearly() {
+    List<DividendPayment> paid = dates("2024-04-11", "2024-08-05", "2025-04-11", "2025-08-04", "2026-04-10", "2026-08-10");
+
+    assertThat(total(paid)).isEqualByComparingTo("2");
+  }
+
+  @ParameterizedTest(name = "{0}일 간격에 해마다 {1}번 추가")
+  @DisplayName("정기 배당 사이에 해마다 얹어 주는 배당까지 1년 치를 더한다")
+  @CsvSource({"91,1,5", "30,4,16"})
+  void extraPayments(int gap, int extras, int perYear) {
+    List<DividendPayment> paid = new ArrayList<>(every(gap, TODAY.minusDays(2), 1095 / gap));
+    IntStream.range(0, extras * 3).forEach(i -> paid.add(one(TODAY.minusDays(14 + 365L * i / extras))));
+    paid.sort(Comparator.comparing(DividendPayment::exDate));
+
+    assertThat(total(paid)).isEqualByComparingTo(BigDecimal.valueOf(perYear));
+  }
+
+  @Test
+  @DisplayName("해마다 정기 배당 바로 뒤에 얹는 배당은 마지막이 정기 배당인 동안에도 1년 치에 든다")
+  void extraPaymentRightAfterRegular() {
+    List<DividendPayment> paid = dates("2024-12-20", "2025-02-10", "2025-05-12", "2025-08-11", "2025-11-10", "2025-12-19",
+      "2026-02-09", "2026-05-11", "2026-08-10", "2026-11-09");
+
+    assertThat(total(paid)).isEqualByComparingTo("5");
+  }
+
+  @Test
+  @DisplayName("간격이 아홉 달 · 석 달인 반기 배당은 마지막이 어느 쪽이든 두 번만 더한다")
+  void halfYearlyWithNineMonthGap() {
+    List<DividendPayment> paid = dates("2024-03-08", "2024-12-10", "2025-03-10", "2025-12-10", "2026-03-10", "2026-12-10");
+
+    assertThat(total(paid)).isEqualByComparingTo("2");
+    assertThat(YearlyDividends.bySymbol(paid.subList(0, 5), LocalDate.of(2026, 5, 1)).get("A")).isEqualByComparingTo("2");
+  }
+
+  @Test
+  @DisplayName("해마다 있던 긴 간격만큼은 기다리고, 그보다 며칠 더 지나면 합이 없다")
+  void waitsForLongestGap() {
+    List<DividendPayment> paid = dates("2024-03-08", "2024-12-10", "2025-03-10", "2025-12-10", "2026-03-10");
+
+    assertThat(YearlyDividends.bySymbol(paid, LocalDate.of(2026, 12, 11)).get("A")).isEqualByComparingTo("2");
+    assertThat(YearlyDividends.bySymbol(paid, LocalDate.of(2026, 12, 20))).isEmpty();
+  }
+
+  @Test
+  @DisplayName("배당을 오래 쉬었다 다시 준 종목은 쉰 기간만큼 기다리지 않는다")
+  void doesNotWaitForPastSuspension() {
+    List<DividendPayment> paid = new ArrayList<>(every(91, TODAY.minusDays(1000), 4));
+    paid.addAll(every(91, TODAY.minusDays(200), 5));
+
+    assertThat(total(paid)).isNull();
   }
 
   @Test

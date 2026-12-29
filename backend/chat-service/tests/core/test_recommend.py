@@ -54,6 +54,7 @@ async def test_values_without_mode_are_kept_for_the_dialog():
 @pytest.mark.parametrize("fields, expected", [
     ({"symbols": ["AAPL", "BRK/B", "애플", "msft"]}, ("AAPL", "MSFT")),
     ({"symbols": ["^GSPC", "SPY"]}, ("SPY",)),
+    ({"symbols": ["brk.b", "BRK-B"]}, ("BRK-B",)),
     ({"amount": -5}, None),
     ({"amount": "백만"}, None),
     ({"start_date": "2026-10-10", "end_date": "2025-01-01"}, (None, None)),
