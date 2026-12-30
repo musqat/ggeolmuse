@@ -174,6 +174,9 @@ public class KeycloakServiceImpl implements KeycloakService {
     } catch (HttpClientErrorException.Conflict e) {
       log.warn("Keycloak 사용자 생성 거절 - 이미 있는 사용자: {}", email);
       throw new KeycloakException(KeycloakResponse.USER_ALREADY_EXISTS);
+    } catch (HttpClientErrorException.BadRequest e) {
+      log.warn("Keycloak 사용자 생성 거절 - 받지 않는 이메일: {}", email);
+      throw new KeycloakException(KeycloakResponse.EMAIL_REJECTED);
     } catch (HttpClientErrorException e) {
       log.error("Keycloak 사용자 생성 거절 - HTTP {}: {}", e.getStatusCode().value(), email);
       throw new KeycloakException(KeycloakResponse.USER_CREATE_FAILED);

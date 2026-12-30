@@ -26,6 +26,9 @@ public enum KeycloakResponse implements ErrorCode {
   LOGIN_REJECTED("이메일 또는 비밀번호가 올바르지 않습니다.", HttpStatus.UNAUTHORIZED),
   LOGIN_ACCOUNT_DISABLED("비활성화된 계정입니다.", HttpStatus.FORBIDDEN),
 
+  // 400 Bad Request - Keycloak 이 받지 않는 이메일(가입 입력 검사보다 규칙이 좁음)
+  EMAIL_REJECTED("쓸 수 없는 이메일입니다. 다른 이메일로 가입해 주세요.", HttpStatus.BAD_REQUEST),
+
   // 400 Bad Request - 구글 로그인 인가 코드 교환 실패(만료 · 재사용 · verifier 불일치)
   CODE_EXCHANGE_FAILED("구글 로그인 처리에 실패했습니다. 다시 로그인해주세요.", HttpStatus.BAD_REQUEST);
 

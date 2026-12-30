@@ -320,10 +320,21 @@ class KeycloakServiceImplTest {
     }
 
     @Test
+    @DisplayName("Keycloak 이 400 으로 거절한 생성은 쓸 수 없는 이메일이다")
+    void createUser_BadRequest_EmailRejected() {
+      expectAdminToken();
+      keycloak.expect(once(), requestTo(USERS_URL)).andExpect(method(HttpMethod.POST)).andRespond(withStatus(HttpStatus.BAD_REQUEST));
+
+      assertThatThrownBy(() -> keycloakService.createUser(TEST_EMAIL, TEST_PASSWORD))
+        .isInstanceOf(KeycloakException.class)
+        .hasMessage(KeycloakResponse.EMAIL_REJECTED.getMessage());
+    }
+
+    @Test
     @DisplayName("Keycloak 이 4xx 로 거절한 생성은 만들어진 계정을 찾지 않고 실패한다")
     void createUser_Rejected_SkipsCleanup() {
       expectAdminToken();
-      keycloak.expect(once(), requestTo(USERS_URL)).andExpect(method(HttpMethod.POST)).andRespond(withStatus(HttpStatus.BAD_REQUEST));
+      keycloak.expect(once(), requestTo(USERS_URL)).andExpect(method(HttpMethod.POST)).andRespond(withStatus(HttpStatus.FORBIDDEN));
 
       assertThatThrownBy(() -> keycloakService.createUser(TEST_EMAIL, TEST_PASSWORD))
         .isInstanceOf(KeycloakException.class)
