@@ -191,6 +191,26 @@ class UserServiceTransactionTest {
   }
 
   @Test
+  @DisplayName("미인증 사용자의 구글 로그인은 트랜잭션 밖에서 Keycloak 비밀번호 · 세션을 지우고 인증된 사용자로 저장한다")
+  void getOrCreateProfile_LinksUnverifiedUserOutsideTransaction() {
+    User user = userRepository.save(User.builder()
+      .email(EMAIL)
+      .passwordHash(passwordEncoder.encode(PASSWORD))
+      .nickname("인증 전")
+      .keycloakId(KEYCLOAK_ID)
+      .build());
+    willAnswer(recording(null)).given(keycloakService).removePassword(KEYCLOAK_ID);
+    willAnswer(recording(null)).given(keycloakService).logoutUserSessions(KEYCLOAK_ID);
+
+    userService.getOrCreateProfile(KEYCLOAK_ID, EMAIL, "구글 이름", true);
+
+    assertThat(inTransaction).containsExactly(false, false);
+    User linked = userRepository.findById(user.getId()).orElseThrow();
+    assertThat(linked.isEmailVerified()).isTrue();
+    assertThat(linked.getPasswordHash()).isNull();
+  }
+
+  @Test
   @DisplayName("관리자 이메일 인증은 트랜잭션 밖에서 Keycloak 에 인증 표시를 한다")
   void adminVerifyEmail_MarksKeycloakOutsideTransaction() {
     User user = userRepository.save(User.builder()

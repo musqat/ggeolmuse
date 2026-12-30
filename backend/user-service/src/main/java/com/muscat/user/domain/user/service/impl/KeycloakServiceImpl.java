@@ -230,6 +230,29 @@ public class KeycloakServiceImpl implements KeycloakService {
     log.info("Keycloak 사용자 이메일 인증 표시: {}", keycloakId);
   }
 
+  @Override
+  public void removePassword(String keycloakId) {
+    String credentialsUrl = getAdminRealmUrl() + "/users/" + keycloakId + "/credentials";
+    try {
+      String adminToken = getAdminToken();
+      List<Map<String, Object>> credentials = adminRequest(HttpMethod.GET, credentialsUrl, adminToken)
+        .retrieve()
+        .body(JSON_ARRAY);
+      if (credentials == null) {
+        return;
+      }
+      credentials.stream()
+        .filter(credential -> "password".equals(credential.get("type")))
+        .forEach(credential -> adminRequest(HttpMethod.DELETE, credentialsUrl + "/" + credential.get("id"), adminToken)
+          .retrieve()
+          .toBodilessEntity());
+      log.info("Keycloak 사용자 비밀번호 지움: {}", keycloakId);
+    } catch (RestClientException e) {
+      log.error("Keycloak 비밀번호 지우기 실패: {} | {}", keycloakId, e.getMessage());
+      throw new KeycloakException(KeycloakResponse.API_ERROR);
+    }
+  }
+
   // 관리자 토큰을 실은 사용자 관리 PUT(호출 오류는 API_ERROR 로)
   private void put(String url, Map<String, Object> body, String action, String keycloakId) {
     String adminToken = getAdminToken();

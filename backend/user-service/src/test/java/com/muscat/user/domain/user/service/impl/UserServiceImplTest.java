@@ -336,6 +336,52 @@ class UserServiceImplTest {
     }
 
     @Test
+    @DisplayName("미인증 사용자가 인증된 토큰으로 오면 가입 비밀번호와 세션을 지운 뒤 인증된 사용자로 바꾼다")
+    void getOrCreateProfile_LinkedUnverifiedUser_VerifiedWithoutPassword() {
+      User unverified = unverifiedUser();
+      given(userRepository.findByKeycloakId(keycloakId)).willReturn(Optional.of(unverified));
+      given(userRepository.findByIdWithLock(3L)).willReturn(Optional.of(unverified));
+      given(userRepository.save(unverified)).willReturn(unverified);
+
+      User result = userService.getOrCreateProfile(keycloakId, testEmail, testNickname, true);
+
+      assertThat(result.isEmailVerified()).isTrue();
+      assertThat(result.getPasswordHash()).isNull();
+      InOrder order = inOrder(keycloakService, userRepository);
+      order.verify(keycloakService).removePassword(keycloakId);
+      order.verify(keycloakService).logoutUserSessions(keycloakId);
+      order.verify(userRepository).save(unverified);
+    }
+
+    @Test
+    @DisplayName("가입 비밀번호를 못 지우면 미인증으로 두고 프로필은 돌려준다")
+    void getOrCreateProfile_PasswordRemovalFails_StaysUnverified() {
+      User unverified = unverifiedUser();
+      given(userRepository.findByKeycloakId(keycloakId)).willReturn(Optional.of(unverified));
+      willThrow(new KeycloakException(KeycloakResponse.API_ERROR)).given(keycloakService).removePassword(keycloakId);
+
+      User result = userService.getOrCreateProfile(keycloakId, testEmail, testNickname, true);
+
+      assertThat(result.isEmailVerified()).isFalse();
+      assertThat(result.getPasswordHash()).isEqualTo("signup-hash");
+      verify(userRepository, never()).save(any());
+    }
+
+    @Test
+    @DisplayName("미인증 토큰이면 미인증 사용자를 그대로 둔다")
+    void getOrCreateProfile_UnverifiedToken_NotVerified() {
+      given(userRepository.findByKeycloakId(keycloakId)).willReturn(Optional.of(unverifiedUser()));
+
+      assertThat(userService.getOrCreateProfile(keycloakId, testEmail, testNickname, false).isEmailVerified()).isFalse();
+      verify(keycloakService, never()).removePassword(any());
+    }
+
+    private User unverifiedUser() {
+      return User.builder().id(3L).keycloakId(keycloakId).email(testEmail).nickname(testNickname)
+        .passwordHash("signup-hash").build();
+    }
+
+    @Test
     @DisplayName("Keycloak ID 로 없으면 토큰 정보로 만든다")
     void getOrCreateProfile_Missing_CreatesFromToken() {
       User created = User.builder().id(2L).keycloakId(keycloakId).email(testEmail).nickname(testNickname).build();

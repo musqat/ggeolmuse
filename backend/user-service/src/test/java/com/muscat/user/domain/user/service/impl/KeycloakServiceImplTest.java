@@ -602,6 +602,34 @@ class KeycloakServiceImplTest {
     }
 
     @Test
+    @DisplayName("비밀번호 지우기는 자격 증명 가운데 비밀번호만 지운다")
+    void removePassword_DeletesPasswordCredentialOnly() {
+      expectAdminToken();
+      keycloak.expect(once(), requestTo(USER_URL + "/credentials"))
+        .andExpect(method(HttpMethod.GET))
+        .andExpect(header(HttpHeaders.AUTHORIZATION, ADMIN_BEARER))
+        .andRespond(withSuccess("[{\"id\":\"otp-1\",\"type\":\"otp\"},{\"id\":\"pw-1\",\"type\":\"password\"}]",
+          MediaType.APPLICATION_JSON));
+      keycloak.expect(once(), requestTo(USER_URL + "/credentials/pw-1"))
+        .andExpect(method(HttpMethod.DELETE))
+        .andExpect(header(HttpHeaders.AUTHORIZATION, ADMIN_BEARER))
+        .andRespond(withStatus(HttpStatus.NO_CONTENT));
+
+      keycloakService.removePassword(TEST_KEYCLOAK_ID);
+    }
+
+    @Test
+    @DisplayName("비밀번호 지우기의 호출 오류는 API_ERROR 로 바꾼다")
+    void removePassword_Error_ApiError() {
+      expectAdminToken();
+      keycloak.expect(once(), requestTo(USER_URL + "/credentials")).andRespond(withStatus(HttpStatus.BAD_GATEWAY));
+
+      assertThatThrownBy(() -> keycloakService.removePassword(TEST_KEYCLOAK_ID))
+        .isInstanceOf(KeycloakException.class)
+        .hasMessage(KeycloakResponse.API_ERROR.getMessage());
+    }
+
+    @Test
     @DisplayName("이메일 인증 표시는 관리자 토큰으로 Keycloak ID 의 사용자에 emailVerified 만 보낸다")
     void markEmailVerified_PutsEmailVerifiedFlag() {
       expectAdminToken();
