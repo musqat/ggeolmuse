@@ -18,12 +18,13 @@ const loggedInRecently = () => {
 };
 
 interface DeleteAccountDialogProps {
+  email: string;
   hasPassword: boolean;
   onClose: () => void;
 }
 
 // 회원 탈퇴 창(비밀번호 사용자는 비밀번호, 구글 사용자는 최근 로그인 확인)
-export const DeleteAccountDialog: React.FC<DeleteAccountDialogProps> = ({ hasPassword, onClose }) => {
+export const DeleteAccountDialog: React.FC<DeleteAccountDialogProps> = ({ email, hasPassword, onClose }) => {
   const navigate = useNavigate();
   const { logout, loginWithGoogle } = useAuth();
   const [confirmText, setConfirmText] = useState('');
@@ -76,6 +77,9 @@ export const DeleteAccountDialog: React.FC<DeleteAccountDialogProps> = ({ hasPas
       }
     >
       <div className="space-y-4">
+        <p className="text-sm text-tx-2">
+          탈퇴할 계정: <strong className="text-tx-1 break-all">{email}</strong>
+        </p>
         <div className="p-4 bg-danger/10 rounded-lg border border-danger/25">
           <p className="text-sm text-danger font-medium mb-2">
             주의사항

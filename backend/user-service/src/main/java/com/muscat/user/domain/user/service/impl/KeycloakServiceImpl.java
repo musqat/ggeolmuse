@@ -174,6 +174,9 @@ public class KeycloakServiceImpl implements KeycloakService {
     } catch (HttpClientErrorException.Conflict e) {
       log.warn("Keycloak 사용자 생성 거절 - 이미 있는 사용자: {}", email);
       throw new KeycloakException(KeycloakResponse.USER_ALREADY_EXISTS);
+    } catch (HttpClientErrorException.BadRequest e) {
+      log.warn("Keycloak 사용자 생성 거절 - 받지 않는 이메일: {}", email);
+      throw new KeycloakException(KeycloakResponse.EMAIL_REJECTED);
     } catch (HttpClientErrorException e) {
       log.error("Keycloak 사용자 생성 거절 - HTTP {}: {}", e.getStatusCode().value(), email);
       throw new KeycloakException(KeycloakResponse.USER_CREATE_FAILED);
@@ -228,6 +231,29 @@ public class KeycloakServiceImpl implements KeycloakService {
     put(getAdminRealmUrl() + "/users/" + keycloakId, Map.of("emailVerified", true), "이메일 인증 표시", keycloakId);
 
     log.info("Keycloak 사용자 이메일 인증 표시: {}", keycloakId);
+  }
+
+  @Override
+  public void removePassword(String keycloakId) {
+    String credentialsUrl = getAdminRealmUrl() + "/users/" + keycloakId + "/credentials";
+    try {
+      String adminToken = getAdminToken();
+      List<Map<String, Object>> credentials = adminRequest(HttpMethod.GET, credentialsUrl, adminToken)
+        .retrieve()
+        .body(JSON_ARRAY);
+      if (credentials == null) {
+        return;
+      }
+      credentials.stream()
+        .filter(credential -> "password".equals(credential.get("type")))
+        .forEach(credential -> adminRequest(HttpMethod.DELETE, credentialsUrl + "/" + credential.get("id"), adminToken)
+          .retrieve()
+          .toBodilessEntity());
+      log.info("Keycloak 사용자 비밀번호 지움: {}", keycloakId);
+    } catch (RestClientException e) {
+      log.error("Keycloak 비밀번호 지우기 실패: {} | {}", keycloakId, e.getMessage());
+      throw new KeycloakException(KeycloakResponse.API_ERROR);
+    }
   }
 
   // 관리자 토큰을 실은 사용자 관리 PUT(호출 오류는 API_ERROR 로)

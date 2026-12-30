@@ -26,6 +26,9 @@ public interface KeycloakService {
   // Keycloak 사용자를 이메일 인증됨으로 표시
   void markEmailVerified(String keycloakId);
 
+  // Keycloak 사용자의 비밀번호를 지움(비밀번호 로그인 차단, 소셜 로그인은 그대로)
+  void removePassword(String keycloakId);
+
   // Keycloak 사용자 삭제
   void deleteUser(String keycloakId);
 

@@ -164,12 +164,33 @@ public class UserServiceImpl implements UserService {
   @Override
   public User getOrCreateProfile(String keycloakId, String email, String nickname, boolean emailVerified) {
     try {
-      return Objects.requireNonNull(transactionTemplate.execute(status ->
+      User user = Objects.requireNonNull(transactionTemplate.execute(status ->
         loadOrCreateProfile(keycloakId, email, nickname, emailVerified)));
+      return emailVerified && !user.isEmailVerified() ? verifyLinkedUser(user) : user;
     } catch (DataIntegrityViolationException | UserException e) {
       // 같은 사용자의 다른 요청이 먼저 만들었으면 그 프로필
       return userRepository.findByKeycloakId(keycloakId).orElseThrow(() -> e);
     }
+  }
+
+  // 인증 전 가입자가 같은 이메일의 구글로 로그인하면 인증 표시(가입 때 비밀번호와 열린 세션은 남이 만든 것일 수 있어 지움)
+  private User verifyLinkedUser(User user) {
+    try {
+      keycloakService.removePassword(user.getKeycloakId());
+      keycloakService.logoutUserSessions(user.getKeycloakId());
+    } catch (KeycloakException e) {
+      log.error("구글로 이은 사용자의 가입 비밀번호를 못 지워 미인증으로 둠: userId={}", user.getId(), e);
+      return user;
+    }
+    User verified = Objects.requireNonNull(transactionTemplate.execute(status -> {
+      User current = userRepository.findByIdWithLock(user.getId())
+        .orElseThrow(() -> new UserException(UserResponse.USER_NOT_FOUND));
+      current.verifyEmail();
+      current.changePassword(null);
+      return userRepository.save(current);
+    }));
+    log.info("구글로 이은 사용자의 이메일 인증 완료: userId={}", user.getId());
+    return verified;
   }
 
   private User loadOrCreateProfile(String keycloakId, String email, String nickname, boolean emailVerified) {
