@@ -22,6 +22,9 @@ public final class CandleMerge {
   // 서버 차이(84종목 상대 차이 최대 1.4e-6)와 배당 변화(가장 작아도 2.7e-4) 사이의 adjclose 허용치
   private static final BigDecimal ADJUSTED_CLOSE_TOLERANCE = new BigDecimal("0.00001");
 
+  // 다른 회사가 다시 쓴 종목 코드로 보는 빈 구간 일수
+  private static final int STALE_GAP_DAYS = 30;
+
   // 새로 넣을 행과 값을 고친 날
   public record Result(List<Candle> inserts, List<LocalDate> updatedDates) {
   }
@@ -31,6 +34,17 @@ public final class CandleMerge {
   }
 
   private CandleMerge() {
+  }
+
+  // 받은 첫 봉 앞에 저장된 날짜들, 그 앞이 STALE_GAP_DAYS 일 넘게 비었을 때만(이어진 봉은 응답이 잘린 것일 수 있어 뺌)
+  public static List<LocalDate> datesBeforeGap(Map<String, Candle> existing, List<Candle> fetched) {
+    return fetched.stream().map(Candle::getDate).min(Comparator.naturalOrder())
+      .map(first -> {
+        List<LocalDate> older = existing.values().stream().map(Candle::getDate)
+          .filter(date -> date.isBefore(first)).distinct().sorted().toList();
+        return !older.isEmpty() && older.getLast().isBefore(first.minusDays(STALE_GAP_DAYS)) ? older : List.<LocalDate>of();
+      })
+      .orElse(List.of());
   }
 
   // UNIQUE(symbol, date, currency) 와 같은 기준

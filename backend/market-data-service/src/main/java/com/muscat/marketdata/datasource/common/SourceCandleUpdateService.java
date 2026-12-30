@@ -122,6 +122,10 @@ public class SourceCandleUpdateService implements com.muscat.marketdata.domain.s
         return CandleSave.notSaved(CandleSaveOutcome.RESYNC_REQUESTED);
       }
 
+      if (isFullHistory(from)) {
+        deleteBeforeGap(symbol, CandleMerge.datesBeforeGap(existing, candles));
+      }
+
       // 받은 기간 앞의 수정 종가도 새 배당만큼 맞춤(값을 고치기 전에 비율을 구함)
       CandleMerge.adjustedShift(existing, candles).ifPresent(shift -> {
         int scaled = candleRepository.scaleAdjustedCloseBefore(symbol, shift.currency(), shift.date(), shift.ratio());
@@ -143,7 +147,7 @@ public class SourceCandleUpdateService implements com.muscat.marketdata.domain.s
         .ifPresent(latest -> assetRepository.findById(symbol).ifPresent(asset -> {
           boolean touched = asset.updateLatestClose(latest.getClose(), latest.getDate());
           // 전 기간을 받았으면 받은 최신 봉 날짜 기록(분할 찾기가 이 날짜 뒤에 난 분할만 봄)
-          if (from != null && !from.isAfter(FULL_HISTORY_FROM)) {
+          if (isFullHistory(from)) {
             asset.markFullHistoryThrough(latest.getDate());
             touched = true;
           }
@@ -271,6 +275,29 @@ public class SourceCandleUpdateService implements com.muscat.marketdata.domain.s
     if (TransactionSynchronizationManager.isActualTransactionActive()) {
       TransactionAspectSupport.currentTransactionStatus().setRollbackOnly();
     }
+  }
+
+  // 종목 코드를 전에 쓰던 회사의 일봉 · 배당을 지우고 지운 배당을 이벤트로 알림
+  private void deleteBeforeGap(String symbol, List<LocalDate> dates) {
+    if (dates.isEmpty()) {
+      return;
+    }
+    LocalDate last = dates.getLast();
+    long candles = candleRepository.deleteBefore(symbol, last.plusDays(1));
+    afterCommit(() -> candleService.evictOhlc(symbol, dates));
+
+    List<Dividend> dividends = dividendRepository.findBySymbolsAndDateRange(List.of(symbol), FULL_HISTORY_FROM, last);
+    if (!dividends.isEmpty()) {
+      dividendRepository.deleteAll(dividends);
+      afterCommit(candleService::evictDividendYieldOrder);
+      dividendEventProducer.publishBatch(dividends);
+    }
+    log.info("[캔들저장] 긴 빈 구간 앞의 옛 데이터를 지움: symbol={}, 마지막 날짜={}, 일봉={}, 배당={}",
+      symbol, last, candles, dividends.size());
+  }
+
+  private static boolean isFullHistory(LocalDate from) {
+    return from != null && !from.isAfter(FULL_HISTORY_FROM);
   }
 
   // 1970년부터 받을 때는 비교 안 함(비교하면 1970년 이전 데이터가 있는 종목에서 재수집이 되풀이됨)

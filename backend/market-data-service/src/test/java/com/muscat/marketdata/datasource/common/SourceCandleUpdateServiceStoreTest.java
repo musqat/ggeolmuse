@@ -34,7 +34,7 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
-// 실제 트랜잭션 · H2 저장으로 본 종목 하나의 캔들 · 배당 저장
+// 실제 트랜잭션 · Postgres 저장으로 본 종목 하나의 캔들 · 배당 저장
 @SpringBootTest
 @ActiveProfiles("test")
 @DisplayName("야후 캔들 · 배당 저장(실제 트랜잭션)")
@@ -219,6 +219,24 @@ class SourceCandleUpdateServiceStoreTest {
     assertThat(service.saveCandles("WHLR", FROM, TO)).isEqualTo(CandleSave.notSaved(CandleSaveOutcome.STORE_FAILED));
 
     assertThat(candleRepository.findAll()).isEmpty();
+    assertThat(dividendRepository.findAll()).isEmpty();
+  }
+
+  @Test
+  @DisplayName("전 기간을 받으면 긴 빈 구간 앞에 남은 옛 회사의 일봉 · 배당을 지운다")
+  void fullHistoryDropsOldCompanyRows() {
+    LocalDate listed = LocalDate.of(2026, 2, 4);
+    candleRepository.save(candle(LocalDate.of(2007, 5, 10), BigDecimal.TEN));
+    candleRepository.save(candle(LocalDate.of(2015, 3, 9), BigDecimal.ONE));
+    dividendRepository.save(Dividend.builder().symbol("WHLR").exDate(LocalDate.of(2012, 6, 1))
+      .amount(BigDecimal.ONE).currency("USD").build());
+    given(candleSource.fetchDailyAdjusted(eq("WHLR"), any(), any()))
+      .willReturn(List.of(candle(listed, new BigDecimal("25")), candle(listed.plusDays(1), new BigDecimal("26"))));
+
+    assertThat(service.saveCandles("WHLR", LocalDate.of(1970, 1, 1), TO)).isEqualTo(CandleSave.saved(2));
+
+    assertThat(candleRepository.findAll()).extracting(Candle::getDate)
+      .containsExactlyInAnyOrder(listed, listed.plusDays(1));
     assertThat(dividendRepository.findAll()).isEmpty();
   }
 

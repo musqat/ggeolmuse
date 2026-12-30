@@ -73,6 +73,14 @@ public class CandleRepositoryCustomImpl implements CandleRepositoryCustom {
   }
 
   @Override
+  public long deleteBefore(String symbol, LocalDate date) {
+    return queryFactory
+      .delete(candle)
+      .where(candle.symbol.eq(symbol).and(candle.date.lt(date)))
+      .execute();
+  }
+
+  @Override
   public Optional<Candle> findLatestBySymbol(String symbol) {
     Candle result = queryFactory
       .selectFrom(candle)

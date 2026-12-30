@@ -20,6 +20,9 @@ public interface CandleRepositoryCustom {
   // 그 날짜 앞 봉의 수정 종가에 비율을 곱함, 바꾼 행 수
   int scaleAdjustedCloseBefore(String symbol, String currency, LocalDate date, BigDecimal ratio);
 
+  // 한 종목의 그 날짜 앞 일봉을 지움, 지운 행 수
+  long deleteBefore(String symbol, LocalDate date);
+
   // 시작일 이후 모든 종목의 분할 봉
   List<Candle> findSplitsSince(LocalDate from);
 
