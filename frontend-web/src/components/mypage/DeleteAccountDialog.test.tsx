@@ -7,8 +7,14 @@ vi.mock('../../hooks/useAuth', () => ({ useAuth: () => ({ logout: vi.fn(), login
 vi.mock('../../services/api', () => ({ authApi: { deleteAccount: vi.fn() } }))
 
 describe('DeleteAccountDialog', () => {
+  it('지울 계정의 이메일을 보인다(구글 재로그인에서 다른 계정을 골랐는지 확인)', () => {
+    render(<DeleteAccountDialog email="other@example.com" hasPassword={false} onClose={vi.fn()} />)
+
+    expect(screen.getByText('other@example.com')).toBeInTheDocument()
+  })
+
   it('탈퇴하면 지워지는 것(계좌 · 거래 · 백테스트 기록)과 AI 대화가 사라지는 때를 알린다', () => {
-    render(<DeleteAccountDialog hasPassword onClose={vi.fn()} />)
+    render(<DeleteAccountDialog email="a@example.com" hasPassword onClose={vi.fn()} />)
 
     const notices = within(screen.getByRole('list')).getAllByRole('listitem').map((item) => item.textContent)
     expect(notices).toEqual([

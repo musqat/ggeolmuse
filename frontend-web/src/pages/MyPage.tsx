@@ -194,7 +194,11 @@ const MyPage: React.FC = () => {
       {showPasswordModal && <PasswordDialog onClose={() => setShowPasswordModal(false)} />}
 
       {showDeleteModal && (
-        <DeleteAccountDialog hasPassword={user.hasPassword} onClose={() => setShowDeleteModal(false)} />
+        <DeleteAccountDialog
+          email={user.email}
+          hasPassword={user.hasPassword}
+          onClose={() => setShowDeleteModal(false)}
+        />
       )}
     </div>
   );
