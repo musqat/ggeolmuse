@@ -200,6 +200,58 @@ class SourceCandleUpdateServiceTest {
     assertThat(storedD1.getClose()).isEqualByComparingTo("100");
   }
 
+  @Nested
+  @DisplayName("전 기간을 받았을 때 옛 회사 데이터")
+  class OldCompanyTests {
+
+    private static final LocalDate OLD = LocalDate.of(2016, 3, 1);
+
+    private void givenOldDividend() {
+      storedDividends.add(com.muscat.marketdata.domain.entity.Dividend.builder().symbol(SYMBOL).exDate(OLD)
+        .amount(new BigDecimal("0.10")).currency("USD").build());
+    }
+
+    @Test
+    @DisplayName("받은 첫 봉 앞이 30일 넘게 비어 있으면 그 앞의 일봉 · 배당을 지우고 배당 이벤트와 캐시 비우기")
+    void 긴_빈_구간_앞은_지우기() {
+      stub(FULL_FROM, List.of(candle(OLD, "12"), candle(D1.minusDays(31), "13")), List.of(candle(D1, "100")));
+      givenOldDividend();
+      given(candleRepository.deleteBefore(SYMBOL, D1.minusDays(30))).willReturn(2L);
+
+      assertThat(service.saveCandles(SYMBOL, FULL_FROM, TO)).isEqualTo(CandleSave.saved(1));
+
+      verify(candleRepository).deleteBefore(SYMBOL, D1.minusDays(30));
+      verify(dividendRepository).findBySymbolsAndDateRange(List.of(SYMBOL), FULL_FROM, D1.minusDays(31));
+      verify(dividendRepository).deleteAll(storedDividends);
+      verify(dividendEventProducer).publishBatch(storedDividends);
+      verify(candleService).evictOhlc(SYMBOL, List.of(OLD, D1.minusDays(31)));
+      verify(candleService).evictDividendYieldOrder();
+    }
+
+    @Test
+    @DisplayName("받은 첫 봉 앞이 30일 안쪽으로 이어지면 응답이 잘린 것으로 보고 그대로 둔다")
+    void 이어진_봉은_그대로() {
+      stub(FULL_FROM, List.of(candle(OLD, "12"), candle(D1.minusDays(30), "13")), List.of(candle(D1, "100")));
+      givenOldDividend();
+
+      service.saveCandles(SYMBOL, FULL_FROM, TO);
+
+      verify(candleRepository, never()).deleteBefore(any(), any());
+      verify(dividendRepository, never()).deleteAll(any());
+    }
+
+    @Test
+    @DisplayName("일부 기간만 받았으면 앞이 비어 있어도 그대로 둔다")
+    void 일부_기간은_그대로() {
+      LocalDate from = LocalDate.of(2016, 1, 1);
+      stub(from, List.of(candle(OLD, "12")), List.of(candle(D1, "100")));
+
+      service.saveCandles(SYMBOL, from, TO);
+
+      verify(candleRepository, never()).deleteBefore(any(), any());
+    }
+  }
+
   @Test
   @DisplayName("야후의 긴 소수를 8자리로 반올림하면 저장값과 같다 → 다시 쓰지 않는다")
   void 반올림하면_같은_값은_그대로() {
