@@ -22,11 +22,25 @@ class DividendMergeTest {
 
   private static final String SYMBOL = "NVDA";
   private static final LocalDate EX_DATE = LocalDate.of(2023, 12, 5);
+  private static final LocalDate FROM = LocalDate.of(2023, 1, 2);
+  private static final LocalDate TO = LocalDate.of(2024, 12, 30);
 
   private final DividendRepository repository = mock(DividendRepository.class);
 
   private static DividendDto fetched(String amount) {
     return DividendDto.builder().symbol(SYMBOL).exDate(EX_DATE).amount(new BigDecimal(amount)).currency("USD").build();
+  }
+
+  private static DividendDto fetchedOn(LocalDate exDate) {
+    return DividendDto.builder().symbol(SYMBOL).exDate(exDate).amount(new BigDecimal("0.04")).currency("USD").build();
+  }
+
+  private static Dividend storedOn(LocalDate exDate) {
+    return Dividend.builder().symbol(SYMBOL).exDate(exDate).amount(new BigDecimal("0.04000000")).currency("USD").build();
+  }
+
+  private static List<Dividend> changedRows(DividendRepository repository, List<DividendDto> fetched) {
+    return DividendMerge.merge(repository, fetched, FROM, TO).changes().stream().map(DividendMerge.Change::row).toList();
   }
 
   private void givenStored(String amount) {
@@ -37,7 +51,7 @@ class DividendMergeTest {
   @Test
   @DisplayName("없던 배당은 새 행으로 돌려준다")
   void newDividend_Returned() {
-    List<Dividend> rows = DividendMerge.changedRows(repository, List.of(fetched("0.004")));
+    List<Dividend> rows = changedRows(repository, List.of(fetched("0.004")));
 
     assertThat(rows).singleElement().satisfies(row -> {
       assertThat(row.getId()).isNull();
@@ -50,7 +64,7 @@ class DividendMergeTest {
   void changedAmount_UpdatesStoredRow() {
     givenStored("0.04000000");
 
-    List<Dividend> rows = DividendMerge.changedRows(repository, List.of(fetched("0.004")));
+    List<Dividend> rows = changedRows(repository, List.of(fetched("0.004")));
 
     assertThat(rows).singleElement().satisfies(row -> {
       assertThat(row.getId()).isEqualTo(7L);
@@ -63,7 +77,7 @@ class DividendMergeTest {
   void sameAmount_Skipped() {
     givenStored("0.04000000");
 
-    assertThat(DividendMerge.changedRows(repository, List.of(fetched("0.04")))).isEmpty();
+    assertThat(changedRows(repository, List.of(fetched("0.04")))).isEmpty();
   }
 
   @Test
@@ -71,7 +85,7 @@ class DividendMergeTest {
   void sameAfterRounding_Skipped() {
     givenStored("0.09464286");
 
-    assertThat(DividendMerge.changedRows(repository, List.of(fetched("0.0946428571")))).isEmpty();
+    assertThat(changedRows(repository, List.of(fetched("0.0946428571")))).isEmpty();
   }
 
   @Test
@@ -80,21 +94,56 @@ class DividendMergeTest {
     LocalDate newExDate = EX_DATE.plusMonths(3);
     givenStored("0.04000000");
 
-    List<DividendMerge.Change> changes = DividendMerge.changes(repository, List.of(fetched("0.004"),
-      DividendDto.builder().symbol(SYMBOL).exDate(newExDate).amount(new BigDecimal("0.01")).currency("USD").build()));
+    List<DividendMerge.Change> changes = DividendMerge.merge(repository, List.of(fetched("0.004"),
+      DividendDto.builder().symbol(SYMBOL).exDate(newExDate).amount(new BigDecimal("0.01")).currency("USD").build()),
+      FROM, TO).changes();
 
     assertThat(changes).extracting(change -> change.row().getExDate(), DividendMerge.Change::before)
       .containsExactly(org.assertj.core.groups.Tuple.tuple(EX_DATE, new BigDecimal("0.04000000")),
         org.assertj.core.groups.Tuple.tuple(newExDate, null));
     assertThat(changes.getFirst().row().getAmount()).isEqualByComparingTo("0.004");
-    verify(repository).findBySymbolsAndDateRange(List.of(SYMBOL), EX_DATE, newExDate);
+    verify(repository).findBySymbolsAndDateRange(List.of(SYMBOL), EX_DATE.minusDays(4), newExDate.plusDays(4));
   }
 
   @Test
   @DisplayName("받은 배당이 없으면 저장된 배당을 읽지 않는다")
   void nothingFetched_NoQuery() {
-    assertThat(DividendMerge.changes(repository, List.of())).isEmpty();
+    DividendMerge.Result result = DividendMerge.merge(repository, List.of(), FROM, TO);
 
+    assertThat(result.changes()).isEmpty();
+    assertThat(result.moved()).isEmpty();
     verifyNoInteractions(repository);
+  }
+
+  @Test
+  @DisplayName("받은 목록에 없고 나흘 안에 받은 배당이 있는 저장된 배당은 배당락일이 옮겨진 것")
+  void movedExDate_Returned() {
+    LocalDate movedLater = EX_DATE.minusDays(1);
+    LocalDate movedEarlier = EX_DATE.plusDays(4);
+    given(repository.findBySymbolsAndDateRange(eq(List.of(SYMBOL)), any(), any()))
+      .willReturn(List.of(storedOn(movedLater), storedOn(EX_DATE), storedOn(movedEarlier)));
+
+    DividendMerge.Result result = DividendMerge.merge(repository, List.of(fetchedOn(EX_DATE)), FROM, TO);
+
+    assertThat(result.moved()).extracting(Dividend::getExDate).containsExactly(movedLater, movedEarlier);
+    assertThat(result.changes()).isEmpty();
+  }
+
+  @Test
+  @DisplayName("받은 목록에 없어도 나흘 안에 받은 배당이 없으면 응답에서 빠진 것으로 보고 그대로 둔다")
+  void missingWithoutNeighbor_Kept() {
+    LocalDate next = EX_DATE.plusDays(14);
+    given(repository.findBySymbolsAndDateRange(eq(List.of(SYMBOL)), any(), any()))
+      .willReturn(List.of(storedOn(EX_DATE), storedOn(EX_DATE.plusDays(7)), storedOn(next)));
+
+    assertThat(DividendMerge.merge(repository, List.of(fetchedOn(EX_DATE), fetchedOn(next)), FROM, TO).moved()).isEmpty();
+  }
+
+  @Test
+  @DisplayName("요청한 기간 밖의 저장된 배당은 조회하지 않는다")
+  void outsideRequestedWindow_NotRead() {
+    DividendMerge.merge(repository, List.of(fetchedOn(FROM.plusDays(1)), fetchedOn(TO)), FROM, TO);
+
+    verify(repository).findBySymbolsAndDateRange(List.of(SYMBOL), FROM, TO);
   }
 }

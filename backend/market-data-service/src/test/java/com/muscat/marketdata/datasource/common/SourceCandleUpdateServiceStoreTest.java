@@ -2,15 +2,19 @@ package com.muscat.marketdata.datasource.common;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.BDDMockito.willThrow;
+import static org.mockito.Mockito.clearInvocations;
+import static org.mockito.Mockito.verify;
 
 import com.muscat.marketdata.common.enums.CandleSaveOutcome;
 import com.muscat.marketdata.common.enums.response.MarketDataResponse;
 import com.muscat.marketdata.common.exception.MarketDataException;
 import com.muscat.marketdata.domain.dto.DividendDto;
 import com.muscat.marketdata.domain.entity.Candle;
+import com.muscat.marketdata.domain.entity.Dividend;
 import com.muscat.marketdata.domain.model.CandleSave;
 import com.muscat.marketdata.domain.port.AssetEventPort;
 import com.muscat.marketdata.domain.repository.CandleRepository;
@@ -144,6 +148,60 @@ class SourceCandleUpdateServiceStoreTest {
     assertThat(inTransaction).containsExactly(false, false);
     assertThat(dividendRepository.findAll()).singleElement()
       .satisfies(d -> assertThat(d.getAmount()).isEqualByComparingTo("0.5"));
+  }
+
+  @Test
+  @DisplayName("공급원이 배당락일을 하루 옮기면 옛 날짜의 배당을 지우고 두 날짜 모두 배당 이벤트로 알린다")
+  void movedExDateReplacesOldRow() {
+    LocalDate oldDate = LocalDate.of(2026, 6, 19);
+    LocalDate newDate = LocalDate.of(2026, 6, 22);
+    BigDecimal amount = new BigDecimal("0.22");
+    given(dividendSource.fetchDividends(eq("WHLR"), any(), any()))
+      .willReturn(List.of(dividend(LocalDate.of(2026, 3, 20), amount), dividend(oldDate, amount)))
+      .willReturn(List.of(dividend(LocalDate.of(2026, 3, 20), amount), dividend(newDate, amount)));
+    service.saveDividends("WHLR", FROM, TO);
+    clearInvocations(dividendEventProducer);
+
+    assertThat(service.saveDividends("WHLR", FROM, TO)).isEqualTo(2);
+
+    assertThat(dividendRepository.findAll()).extracting(Dividend::getExDate)
+      .containsExactlyInAnyOrder(LocalDate.of(2026, 3, 20), newDate);
+    verify(dividendEventProducer).publishBatch(argThat(rows ->
+      rows.stream().map(Dividend::getExDate).toList().equals(List.of(newDate, oldDate))));
+  }
+
+  @Test
+  @DisplayName("옮겨진 배당 이벤트를 브로커가 받지 못하면 옛 배당을 되돌린다")
+  void movedExDatePublishFailureRollsBack() {
+    LocalDate oldDate = LocalDate.of(2026, 6, 19);
+    given(dividendSource.fetchDividends(eq("WHLR"), any(), any()))
+      .willReturn(List.of(dividend(oldDate, BigDecimal.ONE)))
+      .willReturn(List.of(dividend(LocalDate.of(2026, 6, 22), BigDecimal.ONE)));
+    service.saveDividends("WHLR", FROM, TO);
+    willThrow(new MarketDataException(MarketDataResponse.EVENT_PUBLISH_FAILED)).given(dividendEventProducer).publishBatch(any());
+
+    assertThat(service.saveDividends("WHLR", FROM, TO)).isZero();
+
+    assertThat(dividendRepository.findAll()).extracting(Dividend::getExDate).containsExactly(oldDate);
+  }
+
+  @Test
+  @DisplayName("새 분할과 같이 받은 배당에서도 옮겨진 옛 날짜의 배당을 지운다")
+  void splitDividendsDropMovedExDate() {
+    LocalDate oldDate = LocalDate.of(2026, 6, 19);
+    LocalDate newDate = LocalDate.of(2026, 6, 22);
+    given(dividendSource.fetchDividends(eq("WHLR"), any(), any()))
+      .willReturn(List.of(dividend(oldDate, BigDecimal.ONE)))
+      .willReturn(List.of(dividend(newDate, new BigDecimal("0.5"))));
+    service.saveDividends("WHLR", FROM, TO);
+    Candle split = Candle.builder().symbol("WHLR").date(LocalDate.of(2026, 11, 2)).currency("USD")
+      .open(BigDecimal.TEN).high(BigDecimal.TEN).low(BigDecimal.TEN).close(BigDecimal.TEN)
+      .adjustedClose(BigDecimal.TEN).volume(1L).splitCoefficient(new BigDecimal("2")).build();
+    given(candleSource.fetchDailyAdjusted(eq("WHLR"), any(), any())).willReturn(List.of(split));
+
+    assertThat(service.saveCandles("WHLR", FROM, TO)).isEqualTo(CandleSave.saved(1));
+
+    assertThat(dividendRepository.findAll()).extracting(Dividend::getExDate).containsExactly(newDate);
   }
 
   @Test

@@ -24,6 +24,7 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -157,7 +158,7 @@ public class SourceCandleUpdateService implements com.muscat.marketdata.domain.s
         }));
 
       if (!newSplits.isEmpty()) {
-        saveDividendsWithSplits(dividends, newSplits);
+        saveDividendsWithSplits(from, to, dividends, newSplits);
       }
       newSplits.forEach(split ->
         splitEventProducer.publishSplitDetected(symbol, split.getDate(), split.getSplitCoefficient()));
@@ -187,28 +188,31 @@ public class SourceCandleUpdateService implements com.muscat.marketdata.domain.s
       log.debug("[배당저장] 데이터 없음: symbol={}", symbol);
       return 0;
     }
-    return self.storeDividends(symbol, dtos);
+    return self.storeDividends(symbol, from, to, dtos);
   }
 
   // 받은 배당 가운데 바뀐 것만 종목 하나의 트랜잭션으로 저장(실패하면 그 종목만 롤백)
   @Transactional(propagation = Propagation.REQUIRES_NEW)
-  public int storeDividends(String symbol, List<DividendDto> dtos) {
+  public int storeDividends(String symbol, LocalDate from, LocalDate to, List<DividendDto> dtos) {
     try {
-      var rows = DividendMerge.changedRows(dividendRepository, dtos);
-      if (rows.isEmpty()) {
+      DividendMerge.Result merged = DividendMerge.merge(dividendRepository, dtos, from, to);
+      List<Dividend> rows = merged.changes().stream().map(DividendMerge.Change::row).toList();
+      List<Dividend> announced = Stream.concat(rows.stream(), merged.moved().stream()).toList();
+      if (announced.isEmpty()) {
         log.debug("[배당저장] 바뀐 배당 없음, 저장 스킵: symbol={}", symbol);
         return 0;
       }
 
       dividendRepository.saveAll(rows);
+      deleteMoved(merged.moved());
       afterCommit(candleService::evictDividendYieldOrder);
 
       // Kafka 이벤트 발행 (배치로 처리)
-      dividendEventProducer.publishBatch(rows);
-      collectionStats.recordDividends(rows.size());
-      log.debug("[배당저장] 완료: symbol={}, count={}", symbol, rows.size());
+      dividendEventProducer.publishBatch(announced);
+      collectionStats.recordDividends(announced.size());
+      log.debug("[배당저장] 완료: symbol={}, count={}", symbol, announced.size());
 
-      return rows.size();
+      return announced.size();
     } catch (DataAccessException | KafkaException | MarketDataException e) {
       rollbackThisSymbol();
       log.warn("[배당저장] 실패: symbol={}, error={}", symbol, e.getMessage());
@@ -232,24 +236,34 @@ public class SourceCandleUpdateService implements com.muscat.marketdata.domain.s
   }
 
   // 분할 기준으로 바뀐 주당 배당을 캔들과 같은 트랜잭션에 저장
-  private void saveDividendsWithSplits(List<DividendDto> dividends, List<Candle> splits) {
-    List<DividendMerge.Change> changes = DividendMerge.changes(dividendRepository, dividends);
-    if (changes.isEmpty()) {
+  private void saveDividendsWithSplits(LocalDate from, LocalDate to, List<DividendDto> dividends, List<Candle> splits) {
+    DividendMerge.Result merged = DividendMerge.merge(dividendRepository, dividends, from, to);
+    List<DividendMerge.Change> changes = merged.changes();
+    if (changes.isEmpty() && merged.moved().isEmpty()) {
       return;
     }
-    List<Dividend> rows = changes.stream().map(DividendMerge.Change::row).toList();
-    dividendRepository.saveAll(rows);
+    dividendRepository.saveAll(changes.stream().map(DividendMerge.Change::row).toList());
+    deleteMoved(merged.moved());
     afterCommit(candleService::evictDividendYieldOrder);
     // 분할로만 바뀐 지난 배당은 배당 이벤트에서 제외
-    List<Dividend> announced = changes.stream()
-      .filter(change -> !change.isSplitOnly(splits))
-      .map(DividendMerge.Change::row)
-      .toList();
+    List<Dividend> announced = Stream.concat(
+      changes.stream().filter(change -> !change.isSplitOnly(splits)).map(DividendMerge.Change::row),
+      merged.moved().stream()).toList();
     // 트랜잭션 안에서 보내 발행이 실패하면 캔들 · 배당 저장도 되돌림
     if (!announced.isEmpty()) {
       dividendEventProducer.publishBatch(announced);
     }
-    collectionStats.recordDividends(rows.size());
+    collectionStats.recordDividends(changes.size() + merged.moved().size());
+  }
+
+  // 배당락일이 옮겨지기 전 날짜의 배당 지우기
+  private void deleteMoved(List<Dividend> moved) {
+    if (moved.isEmpty()) {
+      return;
+    }
+    dividendRepository.deleteAll(moved);
+    log.info("[배당저장] 배당락일이 옮겨진 배당을 지움: symbol={}, 옛 배당락일={}",
+      moved.getFirst().getSymbol(), moved.stream().map(Dividend::getExDate).toList());
   }
 
   // 실패한 종목 트랜잭션만 조용히 롤백
