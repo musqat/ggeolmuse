@@ -25,6 +25,9 @@ public final class CandleMerge {
   // 다른 회사가 다시 쓴 종목 코드로 보는 빈 구간 일수
   private static final int STALE_GAP_DAYS = 30;
 
+  // 받은 첫 봉 바로 앞까지 봉이 있어도 다른 회사로 보는 빈 구간 일수
+  private static final int LONG_GAP_DAYS = 365;
+
   // 새로 넣을 행과 값을 고친 날
   public record Result(List<Candle> inserts, List<LocalDate> updatedDates) {
   }
@@ -36,15 +39,24 @@ public final class CandleMerge {
   private CandleMerge() {
   }
 
-  // 받은 첫 봉 앞에 저장된 날짜들, 그 앞이 STALE_GAP_DAYS 일 넘게 비었을 때만(이어진 봉은 응답이 잘린 것일 수 있어 뺌)
+  // 옛 회사의 봉으로 볼 날짜들(받은 첫 봉 바로 앞이 STALE_GAP_DAYS 일 넘게 비면 그 앞 전부, 이어져 있으면 LONG_GAP_DAYS 일 넘게 빈 마지막 구간의 앞)
   public static List<LocalDate> datesBeforeGap(Map<String, Candle> existing, List<Candle> fetched) {
     return fetched.stream().map(Candle::getDate).min(Comparator.naturalOrder())
       .map(first -> {
         List<LocalDate> older = existing.values().stream().map(Candle::getDate)
           .filter(date -> date.isBefore(first)).distinct().sorted().toList();
-        return !older.isEmpty() && older.getLast().isBefore(first.minusDays(STALE_GAP_DAYS)) ? older : List.<LocalDate>of();
+        return !older.isEmpty() && older.getLast().isBefore(first.minusDays(STALE_GAP_DAYS)) ? older : beforeLongGap(older);
       })
       .orElse(List.of());
+  }
+
+  private static List<LocalDate> beforeLongGap(List<LocalDate> dates) {
+    for (int i = dates.size() - 1; i > 0; i--) {
+      if (dates.get(i - 1).isBefore(dates.get(i).minusDays(LONG_GAP_DAYS))) {
+        return dates.subList(0, i);
+      }
+    }
+    return List.of();
   }
 
   // UNIQUE(symbol, date, currency) 와 같은 기준

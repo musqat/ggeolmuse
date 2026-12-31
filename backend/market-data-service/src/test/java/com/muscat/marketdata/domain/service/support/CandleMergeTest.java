@@ -6,8 +6,11 @@ import com.muscat.marketdata.domain.entity.Candle;
 import com.muscat.marketdata.domain.entity.Dividend;
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -27,6 +30,36 @@ class CandleMergeTest {
 
   private static Map<String, Candle> stored(Candle candle) {
     return Map.of(CandleMerge.key(candle), candle);
+  }
+
+  private static Map<String, Candle> storedOn(LocalDate... dates) {
+    return Arrays.stream(dates).map(date -> candle(date, "10", "10", "1"))
+      .collect(Collectors.toMap(CandleMerge::key, Function.identity()));
+  }
+
+  @ParameterizedTest(name = "옛 봉 뒤 {0}일 빔 → 지움 {1}")
+  @CsvSource({"365,false", "366,true"})
+  @DisplayName("받은 첫 봉 앞날까지 봉이 있어도 저장된 봉 사이가 1년 넘게 비면 그 앞이 옛 회사의 봉이다")
+  void yearLongGapBeforeAdjacentBar(int gapDays, boolean stale) {
+    LocalDate adjacent = DAY.minusDays(1);
+    LocalDate old = adjacent.minusDays(gapDays);
+
+    List<LocalDate> dates = CandleMerge.datesBeforeGap(storedOn(old.minusDays(1), old, adjacent, DAY),
+      List.of(candle(DAY, "10", "10", "1")));
+
+    assertThat(dates).isEqualTo(stale ? List.of(old.minusDays(1), old) : List.of());
+  }
+
+  @Test
+  @DisplayName("1년 넘는 빈 구간이 둘이면 마지막 빈 구간 앞을 모두 돌려준다")
+  void lastYearLongGapWins() {
+    LocalDate first = LocalDate.of(2010, 5, 3);
+    LocalDate second = LocalDate.of(2015, 5, 4);
+
+    List<LocalDate> dates = CandleMerge.datesBeforeGap(storedOn(first, second, DAY.minusDays(20), DAY.minusDays(1)),
+      List.of(candle(DAY, "10", "10", "1")));
+
+    assertThat(dates).containsExactly(first, second);
   }
 
   @Test
