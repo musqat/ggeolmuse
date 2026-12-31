@@ -240,6 +240,24 @@ class SourceCandleUpdateServiceStoreTest {
     assertThat(dividendRepository.findAll()).isEmpty();
   }
 
+  @Test
+  @DisplayName("상장 첫날 봉이 공급원에서 빠져도 1년 넘게 빈 구간 앞의 옛 회사 일봉 · 배당만 지운다")
+  void fullHistoryDropsOldCompanyRowsBeforeAdjacentBar() {
+    LocalDate listed = LocalDate.of(2026, 2, 3);
+    candleRepository.save(candle(LocalDate.of(2015, 3, 9), BigDecimal.ONE));
+    candleRepository.save(candle(listed, new BigDecimal("24")));
+    dividendRepository.save(Dividend.builder().symbol("WHLR").exDate(LocalDate.of(2012, 6, 1))
+      .amount(BigDecimal.ONE).currency("USD").build());
+    given(candleSource.fetchDailyAdjusted(eq("WHLR"), any(), any()))
+      .willReturn(List.of(candle(listed.plusDays(1), new BigDecimal("25"))));
+
+    assertThat(service.saveCandles("WHLR", LocalDate.of(1970, 1, 1), TO)).isEqualTo(CandleSave.saved(1));
+
+    assertThat(candleRepository.findAll()).extracting(Candle::getDate)
+      .containsExactlyInAnyOrder(listed, listed.plusDays(1));
+    assertThat(dividendRepository.findAll()).isEmpty();
+  }
+
   private static DividendDto dividend(LocalDate exDate, BigDecimal amount) {
     return DividendDto.builder().symbol("WHLR").exDate(exDate).amount(amount).build();
   }
