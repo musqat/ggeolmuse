@@ -15,8 +15,12 @@ CI · 릴리스 · 운영 확인에 쓰는 Go 명령이다.
 | `cmd/image-check` | 렌더한 이미지 태그가 Docker Hub 에 있는지 본다 |
 | `cmd/alert-rules-coverage` | 렌더한 알림 규칙마다 대응 문서 주소(`#<알림 이름 소문자>`)와 울리는 promtool 테스트가 있는지 본다 |
 | `cmd/inhibit-check` | 렌더한 알림 억제 규칙이 가리키는 알림 이름이 규칙 파일에 있는지, 같은 알림이 원인과 여파에 함께 들지 않는지 본다 |
+| `cmd/app-metrics` | 렌더한 알림 규칙이 읽는 앱 지표 이름 · 레이블이 앱의 `/actuator/prometheus` 출력에 있는지 본다(E2E 뒤) |
 | `cmd/log-stack-check` | 렌더한 Loki · Alloy 의 설정을 그 이미지로 검사하고, 로그 규칙을 띄운 Loki 가 빠짐없이 읽는지, 규칙마다 대응 문서가 있는지 본다 |
 | `cmd/rollout-check` | Deployment 마다 이미지 태그 · 준비 · 재시작 수를 보고 운영 값 파일의 태그와 대조한다. `-argocd` 를 주면 클러스터 대신 ArgoCD API 로 반영 · 상태를 기다린 뒤 공개 주소의 첫 화면 · Keycloak realm 설정 · 공개 종목 API 에 스모크 요청(운영 시간 밖 안내면 건너뛰고 `-require-open` 이면 실패, 이미지 목록에 끝난 옛 파드의 태그가 남아도 기대 태그가 있으면 반영, 뒤 릴리스가 태그를 바꿨으면 그 태그로 통과, `-revision` 을 주면 ArgoCD 가 그 커밋이나 그것을 품은 뒤 커밋을 반영했는지도 봄, 릴리스 · 되돌리기 · 설정 내기 끝과 평일 07:40 아침 다시 확인에서 씀) |
+| `cmd/source-check` | Yahoo · SEC · 수출입은행이 앱이 읽는 모양으로 답하는지 실제 요청으로 본다(평일 07:10) |
+| `cmd/loki-query` | 운영 Loki 의 앱 로그를 쿠버네티스 API 서버를 거쳐 읽어 줄이나 줄 수를 낸다 |
+| `cmd/hub-prune` | Docker Hub 서비스 이미지 태그를 최근 10개와 운영 태그만 남기고 지운다(주 1회) |
 | `cmd/db-check` | 읽기 전용 계정으로 임시 파드를 띄워 운영 DB 쿼리 결과(숫자)만 받는다. `-restore` 를 주면 S3 에서 받은 덤프를 로컬 임시 Postgres 컨테이너(네트워크 없음)에 복원해 테이블마다 덤프 · 복원 행 수를 대조하고 복원 시간을 낸다 |
 | `internal/release` | 봇 커밋 제목 만들기 · 읽기 |
 | `internal/values` | 값 파일 읽기 · 쓰기 |

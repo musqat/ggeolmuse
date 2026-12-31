@@ -41,6 +41,7 @@ AWS RDS PostgreSQL(Single-AZ) · Secrets Manager · S3(월간 덤프)
 - PR — 서비스 빌드 · 테스트 · 커버리지, 이미지 빌드 · Trivy, E2E
 - 릴리스 — PR 에서 고른 서비스만 빌드 → Docker Hub → 봇이 `values-prod.yaml` 태그 커밋
 - 동기화 — ArgoCD 가 master 의 차트를 자동 반영
+- 서드파티 이미지 — `images/` 의 다섯(Kafka · Kafka 지표 내보내기 · Redis · Postgres · curl)에 주 1회 보안 패치를 얹은 이미지를 Docker Hub 로
 - 되돌리기 — Actions 의 되돌리기 워크플로(서비스 · 이전 태그)
   - 설정과 함께 돌아가려면 설정 리포 커밋을 40자리로 같이 넣는다(`git log --format=%H`, 짧은 SHA 는 첫 단계에서 거절)
   - 설정만 되돌리려면 설정 리포에서 그 커밋을 revert 해 main 에 올린 뒤 설정 내기를 돌린다(main 의 새 커밋이 들어감)
