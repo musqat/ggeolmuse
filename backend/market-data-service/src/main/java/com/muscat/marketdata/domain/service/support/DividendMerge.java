@@ -17,6 +17,7 @@ import java.util.NavigableSet;
 import java.util.TreeSet;
 import java.util.function.Function;
 import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 
 // 받은 배당을 저장된 배당과 맞춤(없던 배당 · 주당 금액이 바뀐 배당 · 배당락일이 옮겨져 지울 배당)
 public final class DividendMerge {
@@ -59,7 +60,7 @@ public final class DividendMerge {
 
   // 한 종목의 받은 배당 기간(앞뒤 나흘은 from ~ to 안에서만)으로 저장된 배당을 한 번에 읽어 비교
   public static Result merge(DividendRepository repository, List<DividendDto> fetched, LocalDate from, LocalDate to) {
-    List<Dividend> freshRows = MarketDataMapper.toDividends(fetched);
+    List<Dividend> freshRows = withoutRepeats(MarketDataMapper.toDividends(fetched));
     if (freshRows.isEmpty()) {
       return new Result(List.of(), List.of());
     }
@@ -86,6 +87,26 @@ public final class DividendMerge {
       .sorted(Comparator.comparing(Dividend::getExDate))
       .toList();
     return new Result(changes, moved);
+  }
+
+  // 공급원이 같은 배당을 가까운 두 날짜로 준 것은 뒤 날짜만 남김(세 번 이상 이어지면 자주 주는 배당이라 그대로)
+  private static List<Dividend> withoutRepeats(List<Dividend> rows) {
+    List<Dividend> sorted = rows.stream().sorted(Comparator.comparing(Dividend::getExDate)).toList();
+    return IntStream.range(0, sorted.size())
+      .filter(i -> !isRepeated(sorted, i))
+      .mapToObj(sorted::get)
+      .toList();
+  }
+
+  private static boolean isRepeated(List<Dividend> sorted, int i) {
+    return isNear(sorted, i) && !isNear(sorted, i - 1) && !isNear(sorted, i + 1)
+      && !differs(sorted.get(i).getAmount(), sorted.get(i + 1).getAmount());
+  }
+
+  // i 번째와 다음 배당의 배당락일이 MOVED_WITHIN_DAYS 일 안인지(어느 쪽이 없으면 거짓)
+  private static boolean isNear(List<Dividend> sorted, int i) {
+    return i >= 0 && i + 1 < sorted.size()
+      && !sorted.get(i + 1).getExDate().isAfter(sorted.get(i).getExDate().plusDays(MOVED_WITHIN_DAYS));
   }
 
   private static LocalDate readFrom(LocalDate first, LocalDate from) {

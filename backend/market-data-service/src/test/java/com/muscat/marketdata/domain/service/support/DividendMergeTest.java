@@ -16,6 +16,8 @@ import java.time.LocalDate;
 import java.util.List;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 @DisplayName("받은 배당을 저장된 배당과 맞춤")
 class DividendMergeTest {
@@ -137,6 +139,42 @@ class DividendMergeTest {
       .willReturn(List.of(storedOn(EX_DATE), storedOn(EX_DATE.plusDays(7)), storedOn(next)));
 
     assertThat(DividendMerge.merge(repository, List.of(fetchedOn(EX_DATE), fetchedOn(next)), FROM, TO).moved()).isEmpty();
+  }
+
+  @ParameterizedTest(name = "{0}일 간격 · 뒤 금액 {1} → 한 번으로 봄 {2}")
+  @CsvSource({"1,0.04,true", "4,0.040000001,true", "5,0.04,false", "1,0.05,false"})
+  @DisplayName("같은 금액이 나흘 안 두 날짜로 오면 뒤 날짜 하나만 남긴다")
+  void repeatedDividend_KeepsLater(int days, String laterAmount, boolean repeated) {
+    LocalDate later = EX_DATE.plusDays(days);
+
+    List<Dividend> rows = changedRows(repository, List.of(
+      DividendDto.builder().symbol(SYMBOL).exDate(later).amount(new BigDecimal(laterAmount)).currency("USD").build(),
+      fetchedOn(EX_DATE)));
+
+    assertThat(rows).extracting(Dividend::getExDate)
+      .containsExactlyInAnyOrderElementsOf(repeated ? List.of(later) : List.of(EX_DATE, later));
+  }
+
+  @Test
+  @DisplayName("이미 두 날짜로 저장된 같은 배당은 앞 날짜를 지울 배당으로 돌려준다")
+  void repeatedDividend_StoredEarlierIsMoved() {
+    LocalDate later = EX_DATE.plusDays(1);
+    given(repository.findBySymbolsAndDateRange(eq(List.of(SYMBOL)), any(), any()))
+      .willReturn(List.of(storedOn(EX_DATE), storedOn(later)));
+
+    DividendMerge.Result result = DividendMerge.merge(repository, List.of(fetchedOn(EX_DATE), fetchedOn(later)), FROM, TO);
+
+    assertThat(result.moved()).extracting(Dividend::getExDate).containsExactly(EX_DATE);
+    assertThat(result.changes()).isEmpty();
+  }
+
+  @Test
+  @DisplayName("같은 금액이 나흘 안쪽 간격으로 세 번 이상 이어지면 자주 주는 배당으로 보고 모두 남긴다")
+  void frequentDividends_AllKept() {
+    List<LocalDate> dates = List.of(EX_DATE, EX_DATE.plusDays(1), EX_DATE.plusDays(2), EX_DATE.plusDays(6));
+
+    assertThat(changedRows(repository, dates.stream().map(DividendMergeTest::fetchedOn).toList()))
+      .extracting(Dividend::getExDate).containsExactlyElementsOf(dates);
   }
 
   @Test
