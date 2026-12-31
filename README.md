@@ -17,7 +17,7 @@
 
 ## 하는 일
 
-NYSE · NASDAQ · NYSE ARCA 상장 12,000+ 종목의 일별 가격으로 투자 전략을 검증한다.
+NYSE · NASDAQ · NYSE ARCA 상장 10,000+ 종목의 일별 가격으로 투자 전략을 검증한다.
 환율 변동, 배당 재투자, 거래 수수료, 슬리피지, 양도세까지 반영해 실제 매매에 가까운 수익률을 낸다.
 
 ```
@@ -29,6 +29,17 @@ NYSE · NASDAQ · NYSE ARCA 상장 12,000+ 종목의 일별 가격으로 투자 
         ↓
 결과        수익률 · 자산 추이 · 전략 간 비교
 ```
+
+<details>
+<summary><b>결과 화면</b></summary>
+
+<br>
+
+<div align="center">
+  <img src=".github/images/main/백테스트결과.png" alt="백테스트 결과 — AAPL 을 2020년 초에 1,000만원 사서 2026년 말까지 보유" width="800"/>
+</div>
+
+</details>
 
 <details>
 <summary><b>기능 목록</b></summary>
@@ -66,16 +77,19 @@ Docker Desktop 하나로 운영 비밀값 없이 전체 스택 실행
 
 <br>
 
-외부 시세 · OpenAI · 메일 키가 없으면 아래처럼 동작한다.
+외부 데이터 · OpenAI · 메일 키가 없으면 아래처럼 동작한다.
 
 | 외부 의존 | 키가 없으면 |
 |---|---|
-| 시세(AlphaVantage · 수출입은행) | `demo` 키로 제한적으로 받는다. E2E 스택은 jar 안 고정 시세(FQA · FQB · SPY)를 쓴다 |
+| 시세(Yahoo) | 키가 필요 없다. E2E 스택은 jar 안 고정 시세(FQA · FQB · SPY)를 쓴다 |
+| 종목 목록(AlphaVantage) | 이미지에 든 목록으로 채운다 |
+| 환율(수출입은행) | 지난 환율이 비어 백테스트를 기본 환율로 계산한다 |
+| 시가총액(SEC 공시) | 연락처(`SEC_USER_AGENT`)가 비면 갱신하지 않는다 |
 | OpenAI | AI 대화가 꺼진다. E2E 스택은 가짜 모델 서버로 대화 · 추천까지 돈다 |
 | 메일 | 로컬은 인증 메일을 건너뛴다 |
 | 구글 로그인 | 쓸 수 없다. 이메일 로그인만 된다 |
 
-**기본 스택**(실제 시세를 demo 키로)
+**기본 스택**(실제 시세, 시가총액 상위 50종목 · 최근 2년)
 
 ```bash
 bash infra/compose/local-up.sh        # .env 를 .env.example 로 만들고 빌드 · 기동, 끝에 시드 관리자 계정을 출력
@@ -219,14 +233,14 @@ ggeolmuse/
 
 | 서비스 | 라인 | 분기 |
 |---|---|---|
-| user | 98.4% | 88.6% |
-| trade | 99.3% | 96.7% |
-| backtest | 99.6% | 95.5% |
-| market-data | 97.4% | 88.0% |
-| gateway | 78.0% | 50.0% |
-| common | 89.0% | 88.3% |
-| chat | 98.1% | 90.9% |
-| frontend-web | 95.3% | 90.7% |
+| user | 98.0% | 90.3% |
+| trade | 99.3% | 96.0% |
+| backtest | 99.4% | 96.0% |
+| market-data | 97.7% | 89.0% |
+| gateway | 89.5% | 72.9% |
+| common | 91.4% | 86.1% |
+| chat | 98.2% | 91.0% |
+| frontend-web | 96.1% | 92.2% |
 
 - 한계 — market-data 외부 API 는 흉내 낸 응답 테스트(실제 API 변경 감지 밖)
 
@@ -283,7 +297,7 @@ ggeolmuse/
 
 - 구성 등급 — kubeadm(스팟 워커 둘) · RDS Single-AZ · 파드 안 Kafka · Redis, 관리형(EKS · Multi-AZ · MSK · ElastiCache)은 values 파일로 전환
 - 가동 시간 — 평일 07:00 ~ 19:00(EventBridge), 방문 기준 07:30
-- 데이터 — 상장 14,000+ 가운데 활성 12,000+ 수집, 상장폐지는 `active=false`
+- 데이터 — 활성 10,000+ 종목 수집, 상장폐지 · 제외 종목은 `active=false`
 
 <details>
 <summary><b>배포와 관측</b></summary>
@@ -323,7 +337,7 @@ ggeolmuse/
 - 응답 · 로그 — 로그인 실패는 같은 401, 반복 실패 계정 잠금, 이메일 가림, 관리자 쓰기 요청 기록
 - 탈퇴 — 계좌 · 거래 · 백테스트 기록 삭제, 삭제 이벤트 · Keycloak 삭제 재시도, 남은 토큰으로 재생성 불가, AI 대화 5시간 TTL
 - 브라우저 — CSP · X-Frame-Options · nosniff · Referrer-Policy
-- 공급망 — Dependabot 월 1회 묶음 PR, 빌드 날짜마다 OS 패치, 고친 CRITICAL 이면 PR · 릴리스 차단, 주 1회 운영 렌더 전체 재스캔
+- 공급망 — Dependabot 묶음 PR(라이브러리 월 1회 · 운영 이미지 주 1회), 빌드 날짜마다 OS 패치, 서드파티 이미지 다섯은 주 1회 패치판, 고친 CRITICAL 이면 PR · 릴리스 차단, 주 1회 운영 렌더 전체 재스캔
 - 운영 도구 — 관리 콘솔 · 대시보드는 Cloudflare Access 뒤, 읽기 전용 위주
 - 파드 — 비root · 읽기 전용 루트 · 권한 상승 금지 · capabilities 제거
 - secret — Secrets Manager → ExternalSecret, 파드마다 자기 키만 파일로, 환경변수 secret 없음
@@ -336,6 +350,6 @@ ggeolmuse/
 
 ## 만들며 겪은 것
 
-- [문제 해결](docs/problem-solving.md) — 겪은 장애 가운데 열 건을 상황 → 원인을 찾은 과정 → 고친 것 → 재발 방지 순으로. 38건 전부는 [전체 기록](docs/problem-solving-log.md)
+- [문제 해결](docs/problem-solving.md) — 겪은 장애 가운데 열 건을 상황 → 원인을 찾은 과정 → 고친 것 → 재발 방지 순으로. 43건 전부는 [전체 기록](docs/problem-solving-log.md)
 - [성능 튜닝](docs/performance-tuning.md) — 성능 튜닝한 기록. 수치마다 잰 조건을 함께 적었다
 - [설계 결정](docs/design-decisions/README.md) — 일반적인 방식과 다르게 간 결정. 편마다 그림 · 이유 · 트레이드오프

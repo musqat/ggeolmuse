@@ -24,6 +24,7 @@
 | `compare-ui` | 종목 비교 끝까지 |
 | `exchange-ui` | 입금 · 환전 뒤 잔액 · 현재 환율 |
 | `idempotency` | 같은 키 한 번만 반영, 다른 금액은 422 |
+| `admin-market` | 관리자 종목 화면의 탭 · 사유 칸 · 정비 칸 |
 | `ai-chat` | 종목 대화 답 · 추천 설정으로 백테스트 실행 |
 
 </details>
