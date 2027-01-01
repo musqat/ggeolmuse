@@ -57,7 +57,7 @@ export const CompareTable: React.FC<CompareTableProps> = ({
                   className={`border-b border-line/50 cursor-pointer hover:bg-hover/40 ${open ? 'bg-hover/30' : ''}`}
                   onClick={() => onToggle(row.key)}
                 >
-                  <td className="py-3 pr-3">
+                  <td className="py-3 pr-3 min-w-28 break-keep">
                     <span className="inline-flex items-center gap-2 font-semibold">
                       <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ background: row.color }} aria-hidden />
                       <span>{row.name}</span>

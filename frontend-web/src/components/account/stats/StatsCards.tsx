@@ -7,7 +7,7 @@ import { krw, signedKrw, signedPercent } from './statsFormat';
 export const CARD_CLASS = 'bg-surface rounded-xl shadow-sm border border-line/50 p-6';
 export const STAT_CARD_CLASS = 'bg-surface rounded-xl shadow-sm border border-line/50 p-4 sm:p-5';
 
-// 계좌 통계 탭의 카드 배치(위 큰 카드 두 값 · 휴대폰은 위아래, 아래 두 칸 카드)
+// 계좌 통계 탭의 카드 배치(위 큰 카드 두 값 · 아래 카드 둘, 휴대폰은 모두 위아래)
 export const StatsCards: React.FC<{ top: [React.ReactNode, React.ReactNode]; bottom: [React.ReactNode, React.ReactNode] }> = ({
   top,
   bottom,
@@ -17,7 +17,7 @@ export const StatsCards: React.FC<{ top: [React.ReactNode, React.ReactNode]; bot
       <div>{top[0]}</div>
       <div className="border-t border-line/50 pt-4 sm:border-t-0 sm:pt-0 sm:border-l sm:pl-6">{top[1]}</div>
     </div>
-    <div className="grid grid-cols-2 gap-4">
+    <div className="grid grid-cols-1 min-[440px]:grid-cols-2 gap-4">
       <div className={STAT_CARD_CLASS}>{bottom[0]}</div>
       <div className={STAT_CARD_CLASS}>{bottom[1]}</div>
     </div>

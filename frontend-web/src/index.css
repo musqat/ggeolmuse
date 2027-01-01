@@ -177,6 +177,13 @@ input:-webkit-autofill:focus {
   }
 }
 
+/* 휴대폰 너비의 입력 칸은 16px(아이폰이 누를 때 화면을 확대하지 않음) */
+@media (max-width: 639px) {
+  :root :is(input, select, textarea):not(.text-lg) {
+    font-size: 16px;
+  }
+}
+
 @layer utilities {
   .letter-tight   { letter-spacing: -0.02em; }
   .letter-tighter { letter-spacing: -0.04em; }

@@ -61,16 +61,16 @@ const MyPage: React.FC = () => {
 
         {/* 프로필 카드 */}
         <div className="bg-surface rounded-xl shadow-sm border border-line/50 p-6">
-          <div className="flex items-center space-x-4 mb-6">
-            <div className="bg-brand-bg p-4 rounded-full">
+          <div className="flex flex-wrap items-center gap-4 mb-6">
+            <div className="bg-brand-bg p-4 rounded-full shrink-0">
               <UserIcon className="w-12 h-12 text-brand" />
             </div>
-            <div className="flex-1">
-              <h2 className="text-2xl font-bold text-tx-1">{user.nickname ?? '닉네임 없음'}</h2>
-              <p className="text-tx-2">{user.email}</p>
+            <div className="flex-1 min-w-0 basis-40">
+              <h2 className="text-2xl font-bold text-tx-1 break-words">{user.nickname ?? '닉네임 없음'}</h2>
+              <p className="text-tx-2 break-all">{user.email}</p>
             </div>
             {user.emailVerified && (
-              <div className="bg-success/10 px-3 py-1 rounded-full flex items-center space-x-1">
+              <div className="bg-success/10 px-3 py-1 rounded-full flex items-center space-x-1 shrink-0">
                 <Check className="w-4 h-4 text-success" />
                 <span className="text-sm font-medium text-success">
                   인증됨
@@ -81,10 +81,10 @@ const MyPage: React.FC = () => {
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div className="flex items-center space-x-3 p-3 bg-surface/50 rounded-lg">
-              <Mail className="w-5 h-5 text-tx-3" />
-              <div>
+              <Mail className="w-5 h-5 text-tx-3 shrink-0" />
+              <div className="min-w-0">
                 <p className="text-xs text-tx-2">이메일</p>
-                <p className="text-sm font-medium text-tx-1">{user.email}</p>
+                <p className="text-sm font-medium text-tx-1 break-all">{user.email}</p>
               </div>
             </div>
 
