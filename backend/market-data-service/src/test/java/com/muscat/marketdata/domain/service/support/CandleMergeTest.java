@@ -1,6 +1,7 @@
 package com.muscat.marketdata.domain.service.support;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.within;
 
 import com.muscat.marketdata.domain.entity.Candle;
 import com.muscat.marketdata.domain.entity.Dividend;
@@ -33,18 +34,18 @@ class CandleMergeTest {
   }
 
   private static Map<String, Candle> storedOn(LocalDate... dates) {
-    return Arrays.stream(dates).map(date -> candle(date, "10", "10", "1"))
+    return Arrays.stream(dates).distinct().map(date -> candle(date, "10", "10", "1"))
       .collect(Collectors.toMap(CandleMerge::key, Function.identity()));
   }
 
-  @ParameterizedTest(name = "옛 봉 뒤 {0}일 빔 → 지움 {1}")
-  @CsvSource({"365,false", "366,true"})
-  @DisplayName("받은 첫 봉 앞날까지 봉이 있어도 저장된 봉 사이가 1년 넘게 비면 그 앞이 옛 회사의 봉이다")
-  void yearLongGapBeforeAdjacentBar(int gapDays, boolean stale) {
-    LocalDate adjacent = DAY.minusDays(1);
+  @ParameterizedTest(name = "받은 첫 봉 {0}일 앞의 봉 뒤 {1}일 빔 → 지움 {2}")
+  @CsvSource({"1,30,false", "1,31,true", "3,117,true", "30,31,true", "31,365,false", "31,366,true"})
+  @DisplayName("빈 구간이 받은 첫 봉에서 30일 안에 끝나면 30일, 더 앞이면 1년 넘게 비었을 때 그 앞이 옛 회사의 봉이다")
+  void gapBeforeStoredBar(int daysBeforeFirst, int gapDays, boolean stale) {
+    LocalDate adjacent = DAY.minusDays(daysBeforeFirst);
     LocalDate old = adjacent.minusDays(gapDays);
 
-    List<LocalDate> dates = CandleMerge.datesBeforeGap(storedOn(old.minusDays(1), old, adjacent, DAY),
+    List<LocalDate> dates = CandleMerge.datesBeforeGap(storedOn(old.minusDays(1), old, adjacent, DAY.minusDays(1), DAY),
       List.of(candle(DAY, "10", "10", "1")));
 
     assertThat(dates).isEqualTo(stale ? List.of(old.minusDays(1), old) : List.of());
@@ -60,6 +61,61 @@ class CandleMergeTest {
       List.of(candle(DAY, "10", "10", "1")));
 
     assertThat(dates).containsExactly(first, second);
+  }
+
+  private static Map<String, Candle> storedAll(Candle... candles) {
+    return Arrays.stream(candles).collect(Collectors.toMap(CandleMerge::key, Function.identity()));
+  }
+
+  private static void assertShifts(List<CandleMerge.PriceShift> shifts, Object... datesAndRatios) {
+    assertThat(shifts).hasSize(datesAndRatios.length / 2);
+    for (int i = 0; i < shifts.size(); i++) {
+      assertThat(shifts.get(i).date()).isEqualTo(datesAndRatios[2 * i]);
+      assertThat(shifts.get(i).ratio()).isCloseTo(new BigDecimal((String) datesAndRatios[2 * i + 1]),
+        within(new BigDecimal("0.000001")));
+    }
+  }
+
+  @ParameterizedTest(name = "종가 {0} → {1}: 비율 {2}")
+  @CsvSource({"10,350,35", "100,25,0.25"})
+  @DisplayName("새 분할이면 겹치는 가장 이른 날의 종가가 바뀐 비율을 그 앞 봉에 곱한다")
+  void priceShiftsByNewSplit(String before, String after, String ratio) {
+    Map<String, Candle> existing = storedAll(candle(DAY.minusDays(1), before, before, "1"), candle(DAY, before, before, "1"));
+
+    assertShifts(CandleMerge.priceShifts(existing, List.of(candle(DAY, after, after, "1"))), DAY, ratio);
+  }
+
+  @Test
+  @DisplayName("수정 종가에만 들어간 지난 병합 둘은 어긋난 날마다 비율을 내고 배당 몫은 남긴다")
+  void priceShiftsByMissedReverseSplits() {
+    Map<String, Candle> existing = storedAll(
+      candle(DAY.minusDays(4), "0.1", "36", "1"),
+      candle(DAY.minusDays(3), "3", "36", "1"),
+      candle(DAY.minusDays(2), "3", "36", "1"),
+      candle(DAY, "40", "36", "1"));
+
+    assertShifts(CandleMerge.priceShifts(existing, List.of(candle(DAY, "40", "36", "1"))),
+      DAY, "13.3333333333", DAY.minusDays(3), "30");
+  }
+
+  @Test
+  @DisplayName("지난 병합이 빠진 봉에 새 병합이 오면 새 비율과 빠진 비율을 따로 낸다")
+  void priceShiftsByNewAndMissedSplit() {
+    Map<String, Candle> existing = storedAll(
+      candle(DAY.minusDays(1), "1", "20", "1"), candle(DAY, "20", "20", "1"));
+
+    assertShifts(CandleMerge.priceShifts(existing, List.of(candle(DAY, "200", "200", "1"))), DAY, "10", DAY, "20");
+  }
+
+  @Test
+  @DisplayName("수정 종가가 종가보다 낮거나 비슷하거나 앞쪽 봉이 없으면 곱할 비율이 없다")
+  void noPriceShifts() {
+    List<Candle> fetched = List.of(candle(DAY, "20", "20", "1"));
+
+    assertThat(CandleMerge.priceShifts(storedAll(candle(DAY.minusDays(2), "40", "20", "1"),
+      candle(DAY.minusDays(1), "20", "24", "1"), candle(DAY, "20", "20", "1")), fetched)).isEmpty();
+    assertThat(CandleMerge.priceShifts(storedAll(candle(DAY, "20", "20", "1")), fetched)).isEmpty();
+    assertThat(CandleMerge.priceShifts(storedOn(DAY.minusDays(1)), fetched)).isEmpty();
   }
 
   @Test

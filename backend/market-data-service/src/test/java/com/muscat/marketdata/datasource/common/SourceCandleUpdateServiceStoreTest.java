@@ -5,8 +5,10 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.given;
+import static org.mockito.BDDMockito.willAnswer;
 import static org.mockito.BDDMockito.willThrow;
 import static org.mockito.Mockito.clearInvocations;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 
 import com.muscat.marketdata.common.enums.CandleSaveOutcome;
@@ -24,6 +26,7 @@ import com.muscat.marketdata.infra.kafka.SplitEventProducer;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CopyOnWriteArrayList;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
@@ -166,8 +169,22 @@ class SourceCandleUpdateServiceStoreTest {
 
     assertThat(dividendRepository.findAll()).extracting(Dividend::getExDate)
       .containsExactlyInAnyOrder(LocalDate.of(2026, 3, 20), newDate);
-    verify(dividendEventProducer).publishBatch(argThat(rows ->
+    verify(dividendEventProducer, times(2)).publishBatch(argThat(rows ->
       rows.stream().map(Dividend::getExDate).toList().equals(List.of(newDate, oldDate))));
+  }
+
+  @Test
+  @DisplayName("배당 이벤트를 한 번은 커밋 뒤에 보내 받는 쪽이 새 배당을 읽는다")
+  void dividendEventSentAfterCommit() {
+    List<Boolean> committed = new CopyOnWriteArrayList<>();
+    given(dividendSource.fetchDividends(eq("WHLR"), any(), any()))
+      .willReturn(List.of(dividend(LocalDate.of(2026, 6, 19), BigDecimal.ONE)));
+    willAnswer(invocation -> committed.add(CompletableFuture.supplyAsync(() -> dividendRepository.count() == 1).join()))
+      .given(dividendEventProducer).publishBatch(any());
+
+    assertThat(service.saveDividends("WHLR", FROM, TO)).isEqualTo(1);
+
+    assertThat(committed).containsExactly(false, true);
   }
 
   @Test
@@ -241,10 +258,10 @@ class SourceCandleUpdateServiceStoreTest {
   }
 
   @Test
-  @DisplayName("상장 첫날 봉이 공급원에서 빠져도 1년 넘게 빈 구간 앞의 옛 회사 일봉 · 배당만 지운다")
+  @DisplayName("상장 첫날 봉이 공급원에서 빠져도 빈 구간 앞의 옛 회사 일봉 · 배당만 지운다")
   void fullHistoryDropsOldCompanyRowsBeforeAdjacentBar() {
     LocalDate listed = LocalDate.of(2026, 2, 3);
-    candleRepository.save(candle(LocalDate.of(2015, 3, 9), BigDecimal.ONE));
+    candleRepository.save(candle(listed.minusDays(117), BigDecimal.ONE));
     candleRepository.save(candle(listed, new BigDecimal("24")));
     dividendRepository.save(Dividend.builder().symbol("WHLR").exDate(LocalDate.of(2012, 6, 1))
       .amount(BigDecimal.ONE).currency("USD").build());
@@ -256,6 +273,30 @@ class SourceCandleUpdateServiceStoreTest {
     assertThat(candleRepository.findAll()).extracting(Candle::getDate)
       .containsExactlyInAnyOrder(listed, listed.plusDays(1));
     assertThat(dividendRepository.findAll()).isEmpty();
+  }
+
+  @Test
+  @DisplayName("공급원이 주지 않는 앞쪽 봉 · 배당도 새 병합 비율로 맞추고 거래량은 나눈다")
+  void fullHistoryScalesRowsBeforeFirstFetchedBar() {
+    LocalDate first = LocalDate.of(2026, 2, 4);
+    BigDecimal before = new BigDecimal("2");
+    candleRepository.save(Candle.builder().symbol("WHLR").date(first.minusDays(1)).currency("USD")
+      .open(before).high(before).low(before).close(before).adjustedClose(before).volume(1000L).build());
+    candleRepository.save(candle(first, new BigDecimal("3")));
+    dividendRepository.save(Dividend.builder().symbol("WHLR").exDate(first.minusDays(1))
+      .amount(new BigDecimal("0.05")).currency("USD").build());
+    given(candleSource.fetchDailyAdjusted(eq("WHLR"), any(), any()))
+      .willReturn(List.of(candle(first, new BigDecimal("30"))));
+
+    assertThat(service.saveCandles("WHLR", LocalDate.of(1970, 1, 1), TO)).isEqualTo(CandleSave.saved(1));
+
+    assertThat(candleRepository.findAll()).filteredOn(c -> c.getDate().isBefore(first)).singleElement().satisfies(c -> {
+      assertThat(List.of(c.getOpen(), c.getHigh(), c.getLow(), c.getClose(), c.getAdjustedClose()))
+        .allSatisfy(price -> assertThat(price).isEqualByComparingTo("20"));
+      assertThat(c.getVolume()).isEqualTo(100L);
+    });
+    assertThat(dividendRepository.findAll()).singleElement()
+      .satisfies(d -> assertThat(d.getAmount()).isEqualByComparingTo("0.5"));
   }
 
   private static DividendDto dividend(LocalDate exDate, BigDecimal amount) {

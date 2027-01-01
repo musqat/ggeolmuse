@@ -7,10 +7,14 @@ import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyCollection;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.BDDMockito.given;
+import static org.mockito.BDDMockito.willThrow;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 
 import com.muscat.marketdata.common.enums.CandleSaveOutcome;
+import com.muscat.marketdata.common.enums.response.MarketDataResponse;
+import com.muscat.marketdata.common.exception.MarketDataException;
 import com.muscat.marketdata.datasource.common.MarketDataProvider.CandleSource;
 import com.muscat.marketdata.datasource.common.MarketDataProvider.DividendSource;
 import com.muscat.marketdata.domain.entity.Asset;
@@ -42,6 +46,8 @@ import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
 import org.springframework.dao.DataAccessResourceFailureException;
 import org.springframework.test.util.ReflectionTestUtils;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.web.client.ResourceAccessException;
 
 @ExtendWith(MockitoExtension.class)
@@ -229,9 +235,9 @@ class SourceCandleUpdateServiceTest {
     }
 
     @Test
-    @DisplayName("받은 첫 봉 앞이 30일 안쪽으로 이어지고 1년 넘게 빈 구간이 없으면 응답이 잘린 것으로 보고 그대로 둔다")
+    @DisplayName("받은 첫 봉 앞이 30일 안쪽으로 이어지고 긴 빈 구간이 없으면 응답이 잘린 것으로 보고 그대로 둔다")
     void 이어진_봉은_그대로() {
-      stub(FULL_FROM, List.of(candle(D1.minusDays(395), "12"), candle(D1.minusDays(30), "13")), List.of(candle(D1, "100")));
+      stub(FULL_FROM, List.of(candle(D1.minusDays(60), "12"), candle(D1.minusDays(30), "13")), List.of(candle(D1, "100")));
       givenOldDividend();
 
       service.saveCandles(SYMBOL, FULL_FROM, TO);
@@ -645,6 +651,25 @@ class SourceCandleUpdateServiceTest {
       assertThat(service.saveDividends(SYMBOL, FROM, TO)).isZero();
       assertThatThrownBy(() -> service.saveDividends(SYMBOL, FROM, TO)).isInstanceOf(IllegalStateException.class);
       verify(dividendEventProducer, never()).publishBatch(any());
+    }
+
+    @Test
+    @DisplayName("트랜잭션 안에서 보낸 배당 이벤트를 커밋 뒤에 한 번 더 보내고 이때 실패해도 예외를 내지 않는다")
+    void 커밋_뒤_배당_이벤트_다시_보내기() {
+      given(dividendSource.fetchDividends(SYMBOL, FROM, TO)).willReturn(List.of(dividend(D1)));
+      TransactionSynchronizationManager.initSynchronization();
+      try {
+        assertThat(service.saveDividends(SYMBOL, FROM, TO)).isEqualTo(1);
+        verify(dividendEventProducer, times(1)).publishBatch(any());
+
+        willThrow(new MarketDataException(MarketDataResponse.EVENT_PUBLISH_FAILED))
+          .given(dividendEventProducer).publishBatch(any());
+        TransactionSynchronizationManager.getSynchronizations().forEach(TransactionSynchronization::afterCommit);
+
+        verify(dividendEventProducer, times(2)).publishBatch(any());
+      } finally {
+        TransactionSynchronizationManager.clearSynchronization();
+      }
     }
 
     @Test

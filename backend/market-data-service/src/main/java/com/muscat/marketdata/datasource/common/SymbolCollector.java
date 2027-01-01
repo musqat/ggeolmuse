@@ -176,7 +176,7 @@ public class SymbolCollector {
 
       followRenames(plan.renames());
       closeMissing(plan, listing.listedSymbols().size());
-      restoreRelisted(plan.relisted());
+      restoreRelisted(plan.relisted(), from, to);
       recollectNoCandles(plan.withoutCandles(), from, to);
 
       List<Asset> newcomers = plan.newcomers();
@@ -206,8 +206,8 @@ public class SymbolCollector {
     }
   }
 
-  // 상장폐지로 내렸던 종목 가운데 목록에 다시 나온 것 되살림
-  private void restoreRelisted(List<Asset> relisted) {
+  // 상장폐지로 내렸던 종목 가운데 목록에 다시 나온 것을 되살리고 그동안의 일봉 수집 요청
+  private void restoreRelisted(List<Asset> relisted, LocalDate from, LocalDate to) {
     if (relisted.isEmpty()) {
       return;
     }
@@ -215,17 +215,22 @@ public class SymbolCollector {
     assetRepository.saveAll(relisted);
     candleService.evictDividendYieldOrder();
     log.info("[종목목록] 목록에 다시 나온 폐지 종목 {}개 되살림: {}", relisted.size(), symbols(relisted));
+    requestCandles(relisted, from, to);
   }
 
-  // 일봉 끊긴 종목은 배당 없이 일봉 수집만 요청(한 종목 발행이 실패해도 나머지는 계속)
-  private void recollectNoCandles(List<Asset> withoutCandles, LocalDate from, LocalDate to) {
-    for (Asset asset : withoutCandles) {
+  // 배당 없이 일봉 수집만 요청(한 종목 발행이 실패해도 나머지는 계속)
+  private void requestCandles(List<Asset> assets, LocalDate from, LocalDate to) {
+    for (Asset asset : assets) {
       try {
         assetEventPort.publishAssetCreated(asset, true, from, to, false);
       } catch (Exception e) {
-        log.warn("[일봉끊김] 수집 요청 실패: symbol={}, error={}", asset.getSymbol(), e.getMessage());
+        log.warn("[종목목록] 일봉 수집 요청 실패: symbol={}, error={}", asset.getSymbol(), e.getMessage());
       }
     }
+  }
+
+  private void recollectNoCandles(List<Asset> withoutCandles, LocalDate from, LocalDate to) {
+    requestCandles(withoutCandles, from, to);
     if (!withoutCandles.isEmpty()) {
       log.info("[일봉끊김] 목록에 있는 일봉 끊긴 종목 {}개 수집 요청", withoutCandles.size());
     }

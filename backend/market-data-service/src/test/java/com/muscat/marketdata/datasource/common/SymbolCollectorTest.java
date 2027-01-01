@@ -425,6 +425,7 @@ class SymbolCollectorTest {
       assertThat(removed.getActive()).isFalse();
       assertThat(removed.getInactiveReason()).isEqualTo(InactiveReason.ADMIN_DELETED);
       verify(assetRepository).saveAll(List.of(relisted));
+      verify(assetEventPort).publishAssetCreated(eq(relisted), eq(true), any(), any(), eq(false));
       verify(candleService).evictDividendYieldOrder();
     }
 

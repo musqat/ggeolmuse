@@ -37,6 +37,15 @@ public class DividendRepositoryCustomImpl implements DividendRepositoryCustom {
   }
 
   @Override
+  public long scaleAmountsBefore(String symbol, LocalDate date, BigDecimal ratio) {
+    return queryFactory
+      .update(dividend)
+      .set(dividend.amount, dividend.amount.multiply(ratio))
+      .where(dividend.symbol.eq(symbol), dividend.exDate.lt(date))
+      .execute();
+  }
+
+  @Override
   public List<DividendPayment> findRegularPayments(Collection<String> symbols, LocalDate from, BigDecimal specialRatio) {
     return regularPayments(dividend.symbol.in(symbols), from, specialRatio);
   }

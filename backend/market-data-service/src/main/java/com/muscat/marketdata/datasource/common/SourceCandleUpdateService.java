@@ -126,7 +126,8 @@ public class SourceCandleUpdateService implements com.muscat.marketdata.domain.s
         deleteBeforeGap(symbol, CandleMerge.datesBeforeGap(existing, candles));
       }
 
-      // 받은 기간 앞의 수정 종가도 새 배당만큼 맞춤(값을 고치기 전에 비율을 구함)
+      // 받은 기간 앞의 가격 · 배당은 분할만큼, 수정 종가는 분할과 새 배당만큼 맞춤(값을 고치기 전에 비율을 구함)
+      scalePricesBefore(symbol, existing, CandleMerge.priceShifts(existing, candles));
       CandleMerge.adjustedShift(existing, candles).ifPresent(shift -> {
         int scaled = candleRepository.scaleAdjustedCloseBefore(symbol, shift.currency(), shift.date(), shift.ratio());
         collectionStats.recordAdjustedScale();
@@ -211,8 +212,7 @@ public class SourceCandleUpdateService implements com.muscat.marketdata.domain.s
       deleteMoved(merged.moved());
       afterCommit(candleService::evictDividendYieldOrder);
 
-      // Kafka 이벤트 발행 (배치로 처리)
-      dividendEventProducer.publishBatch(announced);
+      announceDividends(announced);
       collectionStats.recordDividends(announced.size());
       log.debug("[배당저장] 완료: symbol={}, count={}", symbol, announced.size());
 
@@ -253,11 +253,27 @@ public class SourceCandleUpdateService implements com.muscat.marketdata.domain.s
     List<Dividend> announced = Stream.concat(
       changes.stream().filter(change -> !change.isSplitOnly(splits)).map(DividendMerge.Change::row),
       merged.moved().stream()).toList();
-    // 트랜잭션 안에서 보내 발행이 실패하면 캔들 · 배당 저장도 되돌림
     if (!announced.isEmpty()) {
-      dividendEventProducer.publishBatch(announced);
+      announceDividends(announced);
     }
     collectionStats.recordDividends(changes.size() + merged.moved().size());
+  }
+
+  // 트랜잭션 안에서 보내 발행이 실패하면 저장도 되돌리고, 커밋 뒤에 한 번 더 보내 받는 쪽이 새 배당을 읽음
+  private void announceDividends(List<Dividend> dividends) {
+    dividendEventProducer.publishBatch(dividends);
+    if (TransactionSynchronizationManager.isSynchronizationActive()) {
+      afterCommit(() -> republishDividends(dividends));
+    }
+  }
+
+  private void republishDividends(List<Dividend> dividends) {
+    try {
+      dividendEventProducer.publishBatch(dividends);
+    } catch (KafkaException | MarketDataException e) {
+      log.warn("[배당저장] 커밋 뒤 배당 이벤트를 다시 보내지 못함: symbol={}, count={}, error={}",
+        dividends.getFirst().getSymbol(), dividends.size(), e.getMessage());
+    }
   }
 
   // 배당락일이 옮겨지기 전 날짜의 배당 지우기
@@ -290,10 +306,27 @@ public class SourceCandleUpdateService implements com.muscat.marketdata.domain.s
     if (!dividends.isEmpty()) {
       dividendRepository.deleteAll(dividends);
       afterCommit(candleService::evictDividendYieldOrder);
-      dividendEventProducer.publishBatch(dividends);
+      announceDividends(dividends);
     }
     log.info("[캔들저장] 긴 빈 구간 앞의 옛 데이터를 지움: symbol={}, 마지막 날짜={}, 일봉={}, 배당={}",
       symbol, last, candles, dividends.size());
+  }
+
+  // 공급원이 더는 주지 않는 앞쪽 봉 · 배당에 분할 비율을 곱함
+  private void scalePricesBefore(String symbol, Map<String, Candle> existing, List<CandleMerge.PriceShift> shifts) {
+    if (shifts.isEmpty()) {
+      return;
+    }
+    for (CandleMerge.PriceShift shift : shifts) {
+      int candles = candleRepository.scalePricesBefore(symbol, shift.currency(), shift.date(), shift.ratio());
+      long dividends = dividendRepository.scaleAmountsBefore(symbol, shift.date(), shift.ratio());
+      log.info("[캔들저장] 받은 기간 앞 가격을 분할 기준으로 맞춤: symbol={}, {} 앞 일봉={}, 배당={}, 비율={}",
+        symbol, shift.date(), candles, dividends, shift.ratio());
+    }
+    List<LocalDate> dates = existing.values().stream().map(Candle::getDate)
+      .filter(date -> date.isBefore(shifts.getFirst().date())).distinct().toList();
+    afterCommit(() -> candleService.evictOhlc(symbol, dates));
+    afterCommit(candleService::evictDividendYieldOrder);
   }
 
   private static boolean isFullHistory(LocalDate from) {
