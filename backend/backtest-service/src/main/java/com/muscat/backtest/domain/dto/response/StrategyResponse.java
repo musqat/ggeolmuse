@@ -65,10 +65,10 @@ public class StrategyResponse {
   private BigDecimal averageFxRate;        // 평균 환율
   @Schema(description = "현재 환율", example = "1320.75")
   private BigDecimal currentFxRate;        // 현재 환율
-  @Schema(description = "환차익 (KRW)", example = "2,625,128")
-  private BigDecimal fxReturn;             // 환차익
-  @Schema(description = "환차익 수익률 (%)", example = "2.72")
-  private BigDecimal fxReturnPercent;      // 환차익 수익률
+  @Schema(description = "환율 차이(현재 환율 − 평균 환율, 원/달러)", example = "35.00")
+  private BigDecimal fxReturn;             // 환율 차이
+  @Schema(description = "환율 변동률 (%)", example = "2.72")
+  private BigDecimal fxReturnPercent;      // 환율 변동률
 
   // 배당금
   @Schema(description = "총 배당금 (USD)", example = "125.50")
