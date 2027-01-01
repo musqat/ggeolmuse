@@ -13,7 +13,7 @@ export interface Asset {
   delistedDate?: string;
   currentPrice?: number;
   latestDataDate?: string;
-  // 비활성 까닭(활성이면 없음)
+  // 비활성 이유(활성이면 없음)
   inactiveReason?: InactiveReason | null;
 }
 

@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from 'vitest'
 import { useState, type ComponentProps } from 'react'
-import { cleanup, render, screen, within } from '@testing-library/react'
+import { fireEvent, cleanup, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import AssetListSection from './AssetListSection'
 
@@ -219,7 +219,10 @@ describe('AssetListSection', () => {
     await user.click(rowOf('AAPL').getByRole('button', { name: '이름 수정' }))
     const input = rowOf('AAPL').getByDisplayValue('Apple Inc.')
     await user.clear(input)
-    await user.type(input, '애플{Enter}')
+    await user.type(input, '애플')
+    fireEvent.keyDown(input, { key: 'Enter', isComposing: true })
+    expect(props.onUpdateName).not.toHaveBeenCalled()
+    await user.keyboard('{Enter}')
     expect(props.onUpdateName).toHaveBeenCalledWith('AAPL', '애플')
 
     await user.click(rowOf('SPY').getByRole('button', { name: '이름 수정' }))
