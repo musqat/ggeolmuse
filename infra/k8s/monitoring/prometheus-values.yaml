@@ -55,7 +55,7 @@ defaultRules:
     KubeDaemonSetRolloutStuck: true
     KubeDaemonSetNotScheduled: true
 
-# 노드 준비 · 노드 부하 · 파드 · StatefulSet 준비 알림은 30분 기준(아침 기동 · 짧은 스팟 회수는 안 울림)
+# 노드 준비 · 노드 부하 · 파드 · StatefulSet 준비 · 알림 전송 실패 알림은 30분 기준(아침 기동 · 짧은 스팟 회수는 안 울림)
 customRules:
   KubeNodeNotReady:
     for: 30m
@@ -64,6 +64,8 @@ customRules:
   KubeStatefulSetReplicasMismatch:
     for: 30m
   NodeSystemSaturation:
+    for: 30m
+  AlertmanagerFailedToSendAlerts:
     for: 30m
 
 # Grafana 설정
