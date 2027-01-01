@@ -389,7 +389,7 @@ jobs:
             exit 1
           fi
 
-      # ArgoCD 가 고정한 kube-prometheus-stack 렌더에 꺼 둔 차트 기본 알림은 없고 크래시 반복 · 배포 멈춤은 있는지, 노드 · 파드 · StatefulSet 준비 알림은 30분 기준인지, 운영 슬랙에서 info 는 받는 곳 없는지, Watchdog 은 바깥 heartbeat · critical 은 문자 웹훅으로도 가는지
+      # ArgoCD 가 고정한 kube-prometheus-stack 렌더에 꺼 둔 차트 기본 알림은 없고 크래시 반복 · 배포 멈춤은 있는지, 노드 · 파드 · StatefulSet 준비 · 알림 전송 실패 알림은 30분 기준인지, 운영 슬랙에서 info 는 받는 곳 없는지, Watchdog 은 바깥 heartbeat · critical 은 문자 웹훅으로도 가는지
       - name: 모니터링 차트 기본 알림 렌더 · 검사
         run: |
           version=$(awk '/chart: kube-prometheus-stack/{f=1} f && /version:/{print $2; exit}' infra/k8s/argocd/apps/values.yaml)
@@ -405,7 +405,7 @@ jobs:
           for on in KubePodCrashLooping KubeDeploymentRolloutStuck; do
             grep -q "alert: $on\$" rendered-prometheus.yaml || { echo "::error::차트 기본 알림 $on 가 렌더에 없음"; exit 1; }
           done
-          for slow in KubeNodeNotReady KubePodNotReady KubeStatefulSetReplicasMismatch NodeSystemSaturation; do
+          for slow in KubeNodeNotReady KubePodNotReady KubeStatefulSetReplicasMismatch NodeSystemSaturation AlertmanagerFailedToSendAlerts; do
             awk -v a="alert: $slow" '$0 ~ a"$" {f=1} f && /^ *for:/ {print $2; exit}' rendered-prometheus.yaml | grep -qx 30m \
               || { echo "::error::차트 기본 알림 $slow 가 30분 기준으로 렌더에 없음(customRules)"; exit 1; }
           done
