@@ -212,8 +212,7 @@ public class SourceCandleUpdateService implements com.muscat.marketdata.domain.s
       deleteMoved(merged.moved());
       afterCommit(candleService::evictDividendYieldOrder);
 
-      // Kafka 이벤트 발행 (배치로 처리)
-      dividendEventProducer.publishBatch(announced);
+      announceDividends(announced);
       collectionStats.recordDividends(announced.size());
       log.debug("[배당저장] 완료: symbol={}, count={}", symbol, announced.size());
 
@@ -254,11 +253,27 @@ public class SourceCandleUpdateService implements com.muscat.marketdata.domain.s
     List<Dividend> announced = Stream.concat(
       changes.stream().filter(change -> !change.isSplitOnly(splits)).map(DividendMerge.Change::row),
       merged.moved().stream()).toList();
-    // 트랜잭션 안에서 보내 발행이 실패하면 캔들 · 배당 저장도 되돌림
     if (!announced.isEmpty()) {
-      dividendEventProducer.publishBatch(announced);
+      announceDividends(announced);
     }
     collectionStats.recordDividends(changes.size() + merged.moved().size());
+  }
+
+  // 트랜잭션 안에서 보내 발행이 실패하면 저장도 되돌리고, 커밋 뒤에 한 번 더 보내 받는 쪽이 새 배당을 읽음
+  private void announceDividends(List<Dividend> dividends) {
+    dividendEventProducer.publishBatch(dividends);
+    if (TransactionSynchronizationManager.isSynchronizationActive()) {
+      afterCommit(() -> republishDividends(dividends));
+    }
+  }
+
+  private void republishDividends(List<Dividend> dividends) {
+    try {
+      dividendEventProducer.publishBatch(dividends);
+    } catch (KafkaException | MarketDataException e) {
+      log.warn("[배당저장] 커밋 뒤 배당 이벤트를 다시 보내지 못함: symbol={}, count={}, error={}",
+        dividends.getFirst().getSymbol(), dividends.size(), e.getMessage());
+    }
   }
 
   // 배당락일이 옮겨지기 전 날짜의 배당 지우기
@@ -291,7 +306,7 @@ public class SourceCandleUpdateService implements com.muscat.marketdata.domain.s
     if (!dividends.isEmpty()) {
       dividendRepository.deleteAll(dividends);
       afterCommit(candleService::evictDividendYieldOrder);
-      dividendEventProducer.publishBatch(dividends);
+      announceDividends(dividends);
     }
     log.info("[캔들저장] 긴 빈 구간 앞의 옛 데이터를 지움: symbol={}, 마지막 날짜={}, 일봉={}, 배당={}",
       symbol, last, candles, dividends.size());

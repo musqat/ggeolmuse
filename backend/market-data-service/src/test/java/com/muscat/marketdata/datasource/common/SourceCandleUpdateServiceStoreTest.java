@@ -5,8 +5,10 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.given;
+import static org.mockito.BDDMockito.willAnswer;
 import static org.mockito.BDDMockito.willThrow;
 import static org.mockito.Mockito.clearInvocations;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 
 import com.muscat.marketdata.common.enums.CandleSaveOutcome;
@@ -24,6 +26,7 @@ import com.muscat.marketdata.infra.kafka.SplitEventProducer;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CopyOnWriteArrayList;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
@@ -166,8 +169,22 @@ class SourceCandleUpdateServiceStoreTest {
 
     assertThat(dividendRepository.findAll()).extracting(Dividend::getExDate)
       .containsExactlyInAnyOrder(LocalDate.of(2026, 3, 20), newDate);
-    verify(dividendEventProducer).publishBatch(argThat(rows ->
+    verify(dividendEventProducer, times(2)).publishBatch(argThat(rows ->
       rows.stream().map(Dividend::getExDate).toList().equals(List.of(newDate, oldDate))));
+  }
+
+  @Test
+  @DisplayName("배당 이벤트를 한 번은 커밋 뒤에 보내 받는 쪽이 새 배당을 읽는다")
+  void dividendEventSentAfterCommit() {
+    List<Boolean> committed = new CopyOnWriteArrayList<>();
+    given(dividendSource.fetchDividends(eq("WHLR"), any(), any()))
+      .willReturn(List.of(dividend(LocalDate.of(2026, 6, 19), BigDecimal.ONE)));
+    willAnswer(invocation -> committed.add(CompletableFuture.supplyAsync(() -> dividendRepository.count() == 1).join()))
+      .given(dividendEventProducer).publishBatch(any());
+
+    assertThat(service.saveDividends("WHLR", FROM, TO)).isEqualTo(1);
+
+    assertThat(committed).containsExactly(false, true);
   }
 
   @Test
