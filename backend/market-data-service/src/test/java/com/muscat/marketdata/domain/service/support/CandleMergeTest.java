@@ -1,6 +1,7 @@
 package com.muscat.marketdata.domain.service.support;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.within;
 
 import com.muscat.marketdata.domain.entity.Candle;
 import com.muscat.marketdata.domain.entity.Dividend;
@@ -60,6 +61,61 @@ class CandleMergeTest {
       List.of(candle(DAY, "10", "10", "1")));
 
     assertThat(dates).containsExactly(first, second);
+  }
+
+  private static Map<String, Candle> storedAll(Candle... candles) {
+    return Arrays.stream(candles).collect(Collectors.toMap(CandleMerge::key, Function.identity()));
+  }
+
+  private static void assertShifts(List<CandleMerge.PriceShift> shifts, Object... datesAndRatios) {
+    assertThat(shifts).hasSize(datesAndRatios.length / 2);
+    for (int i = 0; i < shifts.size(); i++) {
+      assertThat(shifts.get(i).date()).isEqualTo(datesAndRatios[2 * i]);
+      assertThat(shifts.get(i).ratio()).isCloseTo(new BigDecimal((String) datesAndRatios[2 * i + 1]),
+        within(new BigDecimal("0.000001")));
+    }
+  }
+
+  @ParameterizedTest(name = "종가 {0} → {1}: 비율 {2}")
+  @CsvSource({"10,350,35", "100,25,0.25"})
+  @DisplayName("새 분할이면 겹치는 가장 이른 날의 종가가 바뀐 비율을 그 앞 봉에 곱한다")
+  void priceShiftsByNewSplit(String before, String after, String ratio) {
+    Map<String, Candle> existing = storedAll(candle(DAY.minusDays(1), before, before, "1"), candle(DAY, before, before, "1"));
+
+    assertShifts(CandleMerge.priceShifts(existing, List.of(candle(DAY, after, after, "1"))), DAY, ratio);
+  }
+
+  @Test
+  @DisplayName("수정 종가에만 들어간 지난 병합 둘은 어긋난 날마다 비율을 내고 배당 몫은 남긴다")
+  void priceShiftsByMissedReverseSplits() {
+    Map<String, Candle> existing = storedAll(
+      candle(DAY.minusDays(4), "0.1", "36", "1"),
+      candle(DAY.minusDays(3), "3", "36", "1"),
+      candle(DAY.minusDays(2), "3", "36", "1"),
+      candle(DAY, "40", "36", "1"));
+
+    assertShifts(CandleMerge.priceShifts(existing, List.of(candle(DAY, "40", "36", "1"))),
+      DAY, "13.3333333333", DAY.minusDays(3), "30");
+  }
+
+  @Test
+  @DisplayName("지난 병합이 빠진 봉에 새 병합이 오면 새 비율과 빠진 비율을 따로 낸다")
+  void priceShiftsByNewAndMissedSplit() {
+    Map<String, Candle> existing = storedAll(
+      candle(DAY.minusDays(1), "1", "20", "1"), candle(DAY, "20", "20", "1"));
+
+    assertShifts(CandleMerge.priceShifts(existing, List.of(candle(DAY, "200", "200", "1"))), DAY, "10", DAY, "20");
+  }
+
+  @Test
+  @DisplayName("수정 종가가 종가보다 낮거나 비슷하거나 앞쪽 봉이 없으면 곱할 비율이 없다")
+  void noPriceShifts() {
+    List<Candle> fetched = List.of(candle(DAY, "20", "20", "1"));
+
+    assertThat(CandleMerge.priceShifts(storedAll(candle(DAY.minusDays(2), "40", "20", "1"),
+      candle(DAY.minusDays(1), "20", "24", "1"), candle(DAY, "20", "20", "1")), fetched)).isEmpty();
+    assertThat(CandleMerge.priceShifts(storedAll(candle(DAY, "20", "20", "1")), fetched)).isEmpty();
+    assertThat(CandleMerge.priceShifts(storedOn(DAY.minusDays(1)), fetched)).isEmpty();
   }
 
   @Test

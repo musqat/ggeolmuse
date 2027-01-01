@@ -73,6 +73,15 @@ public class CandleRepositoryCustomImpl implements CandleRepositoryCustom {
   }
 
   @Override
+  public int scalePricesBefore(String symbol, String currency, LocalDate date, BigDecimal ratio) {
+    return jdbcTemplate.update("""
+      UPDATE candle SET open = open * ?, high = high * ?, low = low * ?, close = close * ?,
+                        dividend_amount = dividend_amount * ?, volume = round(volume / ?)
+      WHERE symbol = ? AND currency = ? AND date < ?
+      """, ratio, ratio, ratio, ratio, ratio, ratio, symbol, currency, date);
+  }
+
+  @Override
   public long deleteBefore(String symbol, LocalDate date) {
     return queryFactory
       .delete(candle)

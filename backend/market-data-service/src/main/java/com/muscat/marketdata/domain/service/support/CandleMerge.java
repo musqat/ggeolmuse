@@ -36,6 +36,10 @@ public final class CandleMerge {
   public record AdjustedShift(LocalDate date, String currency, BigDecimal ratio) {
   }
 
+  // date 앞 봉의 시가 · 고가 · 저가 · 종가에 곱할 비율
+  public record PriceShift(LocalDate date, String currency, BigDecimal ratio) {
+  }
+
   private CandleMerge() {
   }
 
@@ -106,6 +110,57 @@ public final class CandleMerge {
         return Optional.of(new AdjustedShift(fresh.getDate(), fresh.getCurrency(),
           adjusted.divide(stored, MathContext.DECIMAL64)));
       });
+  }
+
+  // 겹치는 가장 이른 날 앞의 봉을 지금 분할 기준으로 맞출 비율(뒤 날짜부터, 새 분할과 수정 종가에만 들어간 지난 병합)
+  public static List<PriceShift> priceShifts(Map<String, Candle> existing, List<Candle> fetched) {
+    Optional<Candle> first = fetched.stream()
+      .filter(fresh -> existing.containsKey(key(fresh)))
+      .min(Comparator.comparing(Candle::getDate));
+    if (first.isEmpty()) {
+      return List.of();
+    }
+    Candle fresh = first.get();
+    BigDecimal storedClose = existing.get(key(fresh)).getClose();
+    List<PriceShift> shifts = new ArrayList<>();
+    BigDecimal scale = BigDecimal.ONE;
+    if (SplitScale.isScaleChange(storedClose, fresh.getClose())) {
+      scale = fresh.getClose().divide(storedClose, MathContext.DECIMAL64);
+      shifts.add(new PriceShift(fresh.getDate(), fresh.getCurrency(), scale));
+    }
+
+    BigDecimal adjustedRatio = adjustedShift(existing, fetched).map(AdjustedShift::ratio).orElse(BigDecimal.ONE);
+    BigDecimal nextFactor = adjustedFactor(fresh);
+    LocalDate nextDate = fresh.getDate();
+    for (Candle older : olderThan(existing, fresh)) {
+      BigDecimal factor = adjustedFactor(older).multiply(adjustedRatio).divide(scale, MathContext.DECIMAL64);
+      // 배당은 수정 종가를 종가 아래로만 내림(종가보다 크면 병합이 종가에 빠진 것)
+      if (factor.compareTo(BigDecimal.ONE) > 0 && SplitScale.isScaleChange(factor, BigDecimal.ONE)
+        && SplitScale.isScaleChange(factor, nextFactor)) {
+        BigDecimal ratio = factor.divide(nextFactor, MathContext.DECIMAL64);
+        shifts.add(new PriceShift(nextDate, fresh.getCurrency(), ratio));
+        scale = scale.multiply(ratio, MathContext.DECIMAL64);
+        factor = nextFactor;
+      }
+      nextFactor = factor;
+      nextDate = older.getDate();
+    }
+    return shifts;
+  }
+
+  // fresh 와 통화가 같고 날짜가 앞인 저장된 봉(뒤 날짜부터, 종가나 수정 종가가 없는 봉은 뺌)
+  private static List<Candle> olderThan(Map<String, Candle> existing, Candle fresh) {
+    return existing.values().stream()
+      .filter(c -> c.getDate().isBefore(fresh.getDate()) && Objects.equals(c.getCurrency(), fresh.getCurrency()))
+      .filter(c -> Decimals.isPositive(c.getClose()) && Decimals.isPositive(c.getAdjustedClose()))
+      .sorted(Comparator.comparing(Candle::getDate).reversed())
+      .toList();
+  }
+
+  // 수정 종가 ÷ 종가
+  private static BigDecimal adjustedFactor(Candle candle) {
+    return Decimals.isPositive(candle.getClose()) && Decimals.isPositive(candle.getAdjustedClose())
+      ? candle.getAdjustedClose().divide(candle.getClose(), MathContext.DECIMAL64) : BigDecimal.ONE;
   }
 
   // 같은 날짜의 봉이 하나라도 저장돼 있는지

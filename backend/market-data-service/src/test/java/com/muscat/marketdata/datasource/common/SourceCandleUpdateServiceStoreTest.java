@@ -258,6 +258,30 @@ class SourceCandleUpdateServiceStoreTest {
     assertThat(dividendRepository.findAll()).isEmpty();
   }
 
+  @Test
+  @DisplayName("공급원이 주지 않는 앞쪽 봉 · 배당도 새 병합 비율로 맞추고 거래량은 나눈다")
+  void fullHistoryScalesRowsBeforeFirstFetchedBar() {
+    LocalDate first = LocalDate.of(2026, 2, 4);
+    BigDecimal before = new BigDecimal("2");
+    candleRepository.save(Candle.builder().symbol("WHLR").date(first.minusDays(1)).currency("USD")
+      .open(before).high(before).low(before).close(before).adjustedClose(before).volume(1000L).build());
+    candleRepository.save(candle(first, new BigDecimal("3")));
+    dividendRepository.save(Dividend.builder().symbol("WHLR").exDate(first.minusDays(1))
+      .amount(new BigDecimal("0.05")).currency("USD").build());
+    given(candleSource.fetchDailyAdjusted(eq("WHLR"), any(), any()))
+      .willReturn(List.of(candle(first, new BigDecimal("30"))));
+
+    assertThat(service.saveCandles("WHLR", LocalDate.of(1970, 1, 1), TO)).isEqualTo(CandleSave.saved(1));
+
+    assertThat(candleRepository.findAll()).filteredOn(c -> c.getDate().isBefore(first)).singleElement().satisfies(c -> {
+      assertThat(List.of(c.getOpen(), c.getHigh(), c.getLow(), c.getClose(), c.getAdjustedClose()))
+        .allSatisfy(price -> assertThat(price).isEqualByComparingTo("20"));
+      assertThat(c.getVolume()).isEqualTo(100L);
+    });
+    assertThat(dividendRepository.findAll()).singleElement()
+      .satisfies(d -> assertThat(d.getAmount()).isEqualByComparingTo("0.5"));
+  }
+
   private static DividendDto dividend(LocalDate exDate, BigDecimal amount) {
     return DividendDto.builder().symbol("WHLR").exDate(exDate).amount(amount).build();
   }

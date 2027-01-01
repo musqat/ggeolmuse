@@ -126,7 +126,8 @@ public class SourceCandleUpdateService implements com.muscat.marketdata.domain.s
         deleteBeforeGap(symbol, CandleMerge.datesBeforeGap(existing, candles));
       }
 
-      // 받은 기간 앞의 수정 종가도 새 배당만큼 맞춤(값을 고치기 전에 비율을 구함)
+      // 받은 기간 앞의 가격 · 배당은 분할만큼, 수정 종가는 분할과 새 배당만큼 맞춤(값을 고치기 전에 비율을 구함)
+      scalePricesBefore(symbol, existing, CandleMerge.priceShifts(existing, candles));
       CandleMerge.adjustedShift(existing, candles).ifPresent(shift -> {
         int scaled = candleRepository.scaleAdjustedCloseBefore(symbol, shift.currency(), shift.date(), shift.ratio());
         collectionStats.recordAdjustedScale();
@@ -294,6 +295,23 @@ public class SourceCandleUpdateService implements com.muscat.marketdata.domain.s
     }
     log.info("[캔들저장] 긴 빈 구간 앞의 옛 데이터를 지움: symbol={}, 마지막 날짜={}, 일봉={}, 배당={}",
       symbol, last, candles, dividends.size());
+  }
+
+  // 공급원이 더는 주지 않는 앞쪽 봉 · 배당에 분할 비율을 곱함
+  private void scalePricesBefore(String symbol, Map<String, Candle> existing, List<CandleMerge.PriceShift> shifts) {
+    if (shifts.isEmpty()) {
+      return;
+    }
+    for (CandleMerge.PriceShift shift : shifts) {
+      int candles = candleRepository.scalePricesBefore(symbol, shift.currency(), shift.date(), shift.ratio());
+      long dividends = dividendRepository.scaleAmountsBefore(symbol, shift.date(), shift.ratio());
+      log.info("[캔들저장] 받은 기간 앞 가격을 분할 기준으로 맞춤: symbol={}, {} 앞 일봉={}, 배당={}, 비율={}",
+        symbol, shift.date(), candles, dividends, shift.ratio());
+    }
+    List<LocalDate> dates = existing.values().stream().map(Candle::getDate)
+      .filter(date -> date.isBefore(shifts.getFirst().date())).distinct().toList();
+    afterCommit(() -> candleService.evictOhlc(symbol, dates));
+    afterCommit(candleService::evictDividendYieldOrder);
   }
 
   private static boolean isFullHistory(LocalDate from) {
