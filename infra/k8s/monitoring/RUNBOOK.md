@@ -1,7 +1,7 @@
 # 알림 대응
 
 알림마다 뜻 · 볼 곳 · 할 일. 규칙은 `infra/k8s/charts/ggeolmuse/templates/monitoring/rules/`, 테스트는
-[`alert-rules-test/`](alert-rules-test/), 알림 목록과 라우팅은 [README](README.md#알림) 에 있다. 슬랙 알림의
+[`alert-rules-test/`](alert-rules-test/), 받는 곳과 억제는 [README](README.md#알림) 에 있다. 슬랙 알림의
 `runbook_url` 이 이 문서의 알림 이름 제목을 가리킨다.
 
 로그는 리포의 `tools` 폴더에서 바로 읽는다. 줄 수만 볼 때는 `-count`, 찾을 말은 `-grep` 이다.
