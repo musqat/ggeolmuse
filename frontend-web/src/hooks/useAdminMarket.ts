@@ -3,7 +3,7 @@ import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-quer
 import { marketAdminApi } from '@services/adminApi';
 import type { Asset, AssetListStatus, CompanyOverview } from '@services/adminApi';
 import { getApiErrorMessage } from '../utils/apiError';
-import { getTodayString, subtractDays } from '../utils/dateUtils';
+import { FULL_HISTORY_FROM, getTodayString } from '../utils/dateUtils';
 import { notify } from '@/components/common/notify';
 import { useAdminAction } from './useAdminAction';
 
@@ -97,7 +97,7 @@ export const useAdminMarket = () => {
           currency: preview.currency,
           assetType: preview.assetType,
           collectData: true,
-          fromDate: subtractDays(getTodayString(), 365),
+          fromDate: FULL_HISTORY_FROM,
           toDate: getTodayString(),
           includeDividends: true,
         });

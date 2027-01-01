@@ -118,6 +118,19 @@ export default function UserDetailSection({
     onVerifyEmail(user.userId);
   };
 
+  const handleUpdateRole = async (role: 'USER' | 'ADMIN') => {
+    const label = role === 'ADMIN' ? '관리자' : '일반 사용자';
+    if (await notify.confirm(`${user.email} 사용자의 역할을 ${label}(으)로 바꾸시겠습니까?`)) {
+      onUpdateRole(user.userId, role);
+    }
+  };
+
+  const handleDisable = async () => {
+    if (await notify.confirm(`${user.email} 사용자를 비활성화하시겠습니까?\n\n바로 로그아웃되고 다시 로그인할 수 없습니다.`, { danger: true })) {
+      onUpdateEnabled(user.userId, false);
+    }
+  };
+
   const handleDeleteUser = async () => {
     if (!(await notify.confirm(`정말로 ${user.email} 사용자를 삭제하시겠습니까?\n\n이 작업은 되돌릴 수 없으며, 모든 계좌와 데이터가 삭제됩니다.`, { danger: true }))) {
       return;
@@ -199,14 +212,14 @@ export default function UserDetailSection({
           <p className="text-sm text-tx-2 mb-2">역할 관리</p>
           <div className="flex gap-2">
             <button
-              onClick={() => onUpdateRole(user.userId, 'USER')}
+              onClick={() => handleUpdateRole('USER')}
               disabled={user.role === 'USER' || loading}
               className="flex-1 px-4 py-2 bg-elevated text-tx-1 rounded-lg disabled:opacity-50 hover:bg-hover transition"
             >
               일반 사용자
             </button>
             <button
-              onClick={() => onUpdateRole(user.userId, 'ADMIN')}
+              onClick={() => handleUpdateRole('ADMIN')}
               disabled={user.role === 'ADMIN' || loading}
               className="flex-1 px-4 py-2 bg-brand text-brand-ink rounded-lg disabled:opacity-50 hover:bg-brand-dark transition"
             >
@@ -226,7 +239,7 @@ export default function UserDetailSection({
               활성화
             </button>
             <button
-              onClick={() => onUpdateEnabled(user.userId, false)}
+              onClick={handleDisable}
               disabled={!user.enabled || loading}
               className={`flex-1 px-4 py-2 ${SOLID_BUTTON.danger} rounded-lg disabled:opacity-50 transition`}
             >
@@ -324,6 +337,7 @@ export default function UserDetailSection({
               hint="최소 8자 이상"
               type="password"
               value={newPassword}
+              autoComplete="new-password"
               onChange={(e) => setNewPassword(e.target.value)}
             />
             <DialogField
@@ -331,6 +345,7 @@ export default function UserDetailSection({
               label="새 비밀번호 확인"
               type="password"
               value={confirmPassword}
+              autoComplete="new-password"
               onChange={(e) => setConfirmPassword(e.target.value)}
             />
           </div>

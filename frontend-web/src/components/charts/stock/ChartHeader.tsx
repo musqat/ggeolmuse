@@ -67,40 +67,44 @@ const PriceBlock = ({ summary: { last, change, changePercent } }: { summary: Pri
 // 검색 · 종목 · AI 분석 · 모의 매매 · 백테스트 줄과 마지막 캔들 가격
 export const ChartHeader = ({ symbol, companyName, summary, onSearch, onAiAnalysis, onTrade, onBacktest }: ChartHeaderProps) => (
   <div className="min-w-0">
-    {/* AI 버튼은 종목 이름 뒤(검색 버튼과 떨어지게) */}
-    <div className="flex items-center gap-3">
-      <button
-        type="button"
-        onClick={onSearch}
-        title="종목 변경"
-        aria-label="종목 변경"
-        className="p-2 rounded-lg bg-brand-bg hover:bg-brand/20 transition-colors shrink-0"
-      >
-        <Search className="w-5 h-5 text-brand" />
-      </button>
-      <div className="min-w-0">
-        <h1 className="text-3xl md:text-4xl font-bold text-tx-1 leading-tight">{symbol}</h1>
-        {companyName && <p className="text-sm text-tx-2 truncate">{companyName}</p>}
+    {/* AI 버튼은 종목 이름 뒤(검색 버튼과 떨어지게, 좁은 화면은 단추들이 다음 줄) */}
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+      <div className="flex items-center gap-3 min-w-0">
+        <button
+          type="button"
+          onClick={onSearch}
+          title="종목 변경"
+          aria-label="종목 변경"
+          className="p-2 rounded-lg bg-brand-bg hover:bg-brand/20 transition-colors shrink-0"
+        >
+          <Search className="w-5 h-5 text-brand" />
+        </button>
+        <div className="min-w-0">
+          <h1 className="text-3xl md:text-4xl font-bold text-tx-1 leading-tight">{symbol}</h1>
+          {companyName && <p className="text-sm text-tx-2 truncate">{companyName}</p>}
+        </div>
       </div>
-      <button
-        type="button"
-        onClick={onAiAnalysis}
-        title={`${symbol} AI 기술 분석`}
-        className="flex items-center gap-1.5 px-3 py-1.5 border border-brand text-brand rounded-lg hover:bg-brand-bg transition-colors text-sm font-semibold shrink-0"
-      >
-        <Sparkles className="w-4 h-4" />
-        AI 분석
-      </button>
-      {onTrade && (
-        <button type="button" onClick={onTrade} className={LINK_BUTTON}>
-          모의 매매
+      <div className="flex flex-wrap items-center gap-3">
+        <button
+          type="button"
+          onClick={onAiAnalysis}
+          title={`${symbol} AI 기술 분석`}
+          className="flex items-center gap-1.5 px-3 py-1.5 border border-brand text-brand rounded-lg hover:bg-brand-bg transition-colors text-sm font-semibold shrink-0"
+        >
+          <Sparkles className="w-4 h-4" />
+          AI 분석
         </button>
-      )}
-      {onBacktest && (
-        <button type="button" onClick={onBacktest} className={LINK_BUTTON}>
-          백테스트
-        </button>
-      )}
+        {onTrade && (
+          <button type="button" onClick={onTrade} className={LINK_BUTTON}>
+            모의 매매
+          </button>
+        )}
+        {onBacktest && (
+          <button type="button" onClick={onBacktest} className={LINK_BUTTON}>
+            백테스트
+          </button>
+        )}
+      </div>
     </div>
     {summary && <PriceBlock summary={summary} />}
   </div>

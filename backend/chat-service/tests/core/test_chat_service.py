@@ -27,7 +27,8 @@ from tests.core.fakes import TODAY, FakeMarket, FakeModel, MemoryQuota, MemorySt
 
 
 class Env:
-    def __init__(self, choose='{"skill": "indicators"}', skill=None, reject_limit=20, start_limit=30, call_limit=150):
+    def __init__(self, choose='{"skill": "indicators"}', skill=None, reject_limit=20, start_limit=30, call_limit=150,
+                 answer_seconds=25.0):
         self.market = FakeMarket()
         self.model = FakeModel(choose=choose)
         self.store = MemoryStore()
@@ -41,6 +42,7 @@ class Env:
             router=Router(self.model, [self.skill]),
             answerer=Answerer(self.model, history_turns=3),
             stats=self.stats,
+            total_seconds=answer_seconds,
         )
 
     async def conversation_id(self, user_id="u1"):
@@ -272,6 +274,21 @@ async def test_cancelled_answer_returns_slot():
     with pytest.raises(asyncio.CancelledError):
         await env.service.ask("u1", conversation_id, "RSI 어때?")
     assert await env.quota.remaining("u1") == 5
+
+
+async def test_slow_answer_over_total_time_returns_slot():
+    env = Env(answer_seconds=0.02)
+    conversation_id = await env.conversation_id()
+
+    async def slow(symbol, tools):
+        await asyncio.sleep(5)
+
+    env.skill.gather = slow
+
+    with pytest.raises(AiUnavailable):
+        await env.service.ask("u1", conversation_id, "RSI 어때?")
+    assert await env.quota.remaining("u1") == 5
+    assert env.model.answered == []
 
 
 async def test_reject_count_failure_returns_slot():

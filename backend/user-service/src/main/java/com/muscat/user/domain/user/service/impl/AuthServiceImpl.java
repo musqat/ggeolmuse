@@ -59,6 +59,7 @@ public class AuthServiceImpl implements AuthService {
     }
 
     log.info("로그인 성공: {}", email);
+    syncPasswordHashQuietly(user, password);
     recordLastLoginQuietly(user);
 
     return token;
@@ -84,6 +85,20 @@ public class AuthServiceImpl implements AuthService {
       keycloakService.logout(refreshToken);
     } catch (RuntimeException e) {
       log.warn("막은 로그인의 세션 종료 실패: {}", e.getMessage());
+    }
+  }
+
+  // Keycloak 이 받은 비밀번호와 다른 DB 해시를 맞춤(탈퇴 · 비밀번호 변경 확인이 DB 해시를 봄, 실패하면 로그만)
+  private void syncPasswordHashQuietly(User user, String password) {
+    String readHash = user.getPasswordHash();
+    if (readHash == null || passwordEncoder.matches(password, readHash)) {
+      return;
+    }
+    try {
+      userRepository.replacePasswordHash(user.getId(), readHash, passwordEncoder.encode(password));
+      log.warn("DB 비밀번호 해시가 Keycloak 과 달라 맞춤: userId={}", user.getId());
+    } catch (RuntimeException e) {
+      log.warn("DB 비밀번호 해시 맞추기 실패: userId={}, error={}", user.getId(), e.getMessage());
     }
   }
 

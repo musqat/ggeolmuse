@@ -59,6 +59,9 @@ export function getDateRangeForTimeframe(
   return { startDate, endDate };
 }
 
+// 일봉을 전 기간으로 받을 때의 시작일
+export const FULL_HISTORY_FROM = '1970-01-01';
+
 /** YYYY-MM-DD 를 로컬 자정으로(new Date('2026-08-13') 은 UTC 자정이라 setDate 와 섞으면 하루 차이) */
 export function parseLocalDate(dateString: string): Date {
   const [year, month, day] = dateString.split('-').map(Number);

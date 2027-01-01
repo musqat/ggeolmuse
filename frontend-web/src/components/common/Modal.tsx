@@ -23,6 +23,7 @@ interface ModalProps {
   title: React.ReactNode;
   children: React.ReactNode;
   footer?: React.ReactNode;
+  footerClassName?: string;
   maxWidth?: keyof typeof WIDTH;
   // 확인 창이면 다른 창 위에 띄움
   layer?: 'modal' | 'confirm';
@@ -40,6 +41,7 @@ export const Modal: React.FC<ModalProps> = ({
   title,
   children,
   footer,
+  footerClassName = '',
   maxWidth = 'md',
   layer = 'modal',
   tone = 'default',
@@ -89,7 +91,7 @@ export const Modal: React.FC<ModalProps> = ({
         </div>
 
         {footer && (
-          <div className="p-6 border-t border-line bg-surface/50">
+          <div className={`p-6 border-t border-line bg-surface/50 ${footerClassName}`}>
             {footer}
           </div>
         )}

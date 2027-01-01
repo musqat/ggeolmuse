@@ -3,15 +3,13 @@ import { RefreshCw } from 'lucide-react';
 import { marketAdminApi, type UnadjustedResponse, type RefreshAllResponse } from '@services/adminApi';
 import { notify } from '@/components/common/notify';
 import { getApiErrorMessage } from '../../utils/apiError';
-import { getTodayString, subtractMonths } from '../../utils/dateUtils';
+import { FULL_HISTORY_FROM, getTodayString, subtractMonths } from '../../utils/dateUtils';
 import { formatNumber } from '../../utils/format';
 
 // 한 번에 보내는 종목 수(요청 본문이 너무 커지지 않게 나눔)
 const CHUNK = 200;
 // 탐색 결과 폴링 간격(탐색이 몇 분 걸림)
 const POLL_MS = 5000;
-// 다시 받기 시작일(분할은 과거 가격 전체를 바꿈)
-const FULL_FROM = '1970-01-01';
 
 // 오늘에서 몇 달 전 날짜(yyyy-MM-dd)
 const monthsAgo = (months: number) => subtractMonths(getTodayString(), months);
@@ -112,7 +110,7 @@ export default function CandleRefreshSection({ kind = 'split' }: { kind?: keyof 
   const refresh = async () => {
     const symbols = scan?.symbols ?? [];
     if (symbols.length === 0) return;
-    if (!(await notify.confirm(`${symbols.length}개 종목을 ${FULL_FROM} 부터 다시 받습니다. 계속할까요?`))) return;
+    if (!(await notify.confirm(`${symbols.length}개 종목을 ${FULL_HISTORY_FROM} 부터 다시 받습니다. 계속할까요?`))) return;
 
     setLoading(true);
     setError(null);
@@ -120,7 +118,7 @@ export default function CandleRefreshSection({ kind = 'split' }: { kind?: keyof 
     try {
       for (let i = 0; i < symbols.length; i += CHUNK) {
         const chunk = symbols.slice(i, i + CHUNK);
-        const res = await marketAdminApi.refreshCandles(chunk, FULL_FROM);
+        const res = await marketAdminApi.refreshCandles(chunk, FULL_HISTORY_FROM);
         published += res.published;
         setProgress(`${Math.min(i + CHUNK, symbols.length)} / ${symbols.length} 발행 완료`);
       }
@@ -134,7 +132,7 @@ export default function CandleRefreshSection({ kind = 'split' }: { kind?: keyof 
   };
 
   const refreshAll = async () => {
-    if (!(await notify.confirm(`활성 종목 전체를 ${FULL_FROM} 부터 다시 받습니다. 1분에 20종목씩 받아 하루쯤 걸립니다. 계속할까요?`))) return;
+    if (!(await notify.confirm(`활성 종목 전체를 ${FULL_HISTORY_FROM} 부터 다시 받습니다. 1분에 20종목씩 받아 하루쯤 걸립니다. 계속할까요?`))) return;
 
     setLoading(true);
     setError(null);

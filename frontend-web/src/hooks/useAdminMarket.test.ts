@@ -258,7 +258,7 @@ describe('useAdminMarket 검색 · 추가', () => {
     expect(result.current.actionError).toBeNull()
   })
 
-  it('미리 본 종목을 1년치 데이터 수집과 함께 추가하고 목록을 다시 받는다', async () => {
+  it('미리 본 종목을 전 기간 데이터 수집과 함께 추가하고 목록을 다시 받는다', async () => {
     vi.useFakeTimers({ toFake: ['Date'] })
     vi.setSystemTime(new Date('2026-10-11T10:00:00+09:00'))
     api.previewAsset.mockResolvedValue({ symbol: 'NVDA', name: 'NVIDIA', country: 'US', currency: 'USD', assetType: 'STOCK' } as never)
@@ -272,7 +272,7 @@ describe('useAdminMarket 검색 · 추가', () => {
 
     expect(api.createAsset).toHaveBeenCalledWith({
       symbol: 'NVDA', name: 'NVIDIA', country: 'US', currency: 'USD', assetType: 'STOCK',
-      collectData: true, fromDate: '2025-10-11', toDate: '2026-10-11', includeDividends: true,
+      collectData: true, fromDate: '1970-01-01', toDate: '2026-10-11', includeDividends: true,
     })
     expect(result.current.preview).toBeNull()
     await waitFor(() => expect(getAll).toHaveBeenCalled())

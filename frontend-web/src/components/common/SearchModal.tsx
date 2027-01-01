@@ -61,7 +61,7 @@ const SearchModal: React.FC<SearchModalProps> = ({ isOpen, onClose, supportedSym
     onClose();
   };
 
-  // 아래 줄의 키 안내
+  // 아래 줄의 키 안내(휴대폰 너비는 숨김)
   const keyHints = (
     <div className="flex items-center space-x-4 text-xs text-tx-2">
       <span className="flex items-center">
@@ -80,7 +80,7 @@ const SearchModal: React.FC<SearchModalProps> = ({ isOpen, onClose, supportedSym
   );
 
   return (
-    <Modal isOpen={isOpen} onClose={onClose} title="종목 검색" maxWidth="2xl" placement="top" closeOnBackdrop footer={keyHints}>
+    <Modal isOpen={isOpen} onClose={onClose} title="종목 검색" maxWidth="2xl" placement="top" closeOnBackdrop footer={keyHints} footerClassName="hidden sm:block">
       {/* 검색 입력 */}
       <div className="relative">
         <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
@@ -132,16 +132,16 @@ const SearchModal: React.FC<SearchModalProps> = ({ isOpen, onClose, supportedSym
                 }`}
               >
                 <div className="flex items-center justify-between">
-                  <div className="flex items-center space-x-3">
-                    <div className="flex items-center justify-center w-10 h-10 bg-brand text-brand-ink rounded-full">
+                  <div className="flex items-center space-x-3 min-w-0">
+                    <div className="flex items-center justify-center shrink-0 w-10 h-10 bg-brand text-brand-ink rounded-full">
                       <TrendingUp className="w-5 h-5" />
                     </div>
-                    <div>
+                    <div className="min-w-0">
                       <div className="font-semibold text-tx-1">{stock.symbol}</div>
                       <div className="text-sm text-tx-2">{stock.name || stock.symbol}</div>
                     </div>
                   </div>
-                  <div className="text-xs text-tx-3">
+                  <div className="hidden sm:block shrink-0 text-xs text-tx-3">
                     Enter ↵
                   </div>
                 </div>

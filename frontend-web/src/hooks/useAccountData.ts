@@ -25,6 +25,8 @@ interface UseAccountDataReturn {
   totalAssets: number;
   // 주식 평가액(포트폴리오 요약)을 못 받아 총자산이 현금만인지
   stocksUnavailable: boolean;
+  // 현재가가 없어 총자산에서 빠진 종목('all' 은 모든 계좌)
+  unpricedOf: (accountId: number | 'all') => string[];
   // 계좌 하나의 현금 + 그 계좌 보유 평가액(원화)
   assetsOf: (accountId: number) => number;
   loading: boolean;
@@ -71,6 +73,20 @@ const calculateAccountAssets = (
     .filter((holding) => Number(holding.accountId) === accountId)
     .reduce((sum, holding) => sum + (holding.currentValue ?? 0), 0);
   return balance.balanceKrw + (balance.balanceUsd + stocks) * exchangeRate;
+};
+
+// 목록에 있는 계좌의 평가액 없는 보유 종목(겹치면 한 번)
+const findUnpriced = (
+  accountId: number | 'all',
+  accountBalances: Map<number, AccountCash>,
+  portfolioSummary: PortfolioSummaryResponse | null
+): string[] => {
+  const symbols = (portfolioSummary?.holdings ?? [])
+    .filter((holding) => holding.currentValue == null)
+    .filter((holding) => accountBalances.has(Number(holding.accountId)))
+    .filter((holding) => accountId === 'all' || Number(holding.accountId) === accountId)
+    .map((holding) => holding.symbol);
+  return [...new Set(symbols)];
 };
 
 // 로그인했을 때 계좌 목록(잔액 포함) · 현재 환율 · 포트폴리오 요약을 불러옴
@@ -139,6 +155,7 @@ export const useAccountData = (isAuthenticated: boolean): UseAccountDataReturn =
     cashKrw: calculateCash(accountBalances, currentExchangeRate),
     totalAssets: calculateTotalAssets(accountBalances, portfolioSummary, currentExchangeRate),
     stocksUnavailable: data?.stocksUnavailable ?? false,
+    unpricedOf: (accountId) => findUnpriced(accountId, accountBalances, portfolioSummary),
     assetsOf: (accountId) => calculateAccountAssets(accountId, accountBalances, portfolioSummary, currentExchangeRate),
     loading,
     error: queryError ? '계좌 정보를 불러오는데 실패했습니다.' : null,

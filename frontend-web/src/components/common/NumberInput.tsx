@@ -1,6 +1,15 @@
 import React from 'react';
 import { formatNumberWithCommas, parseNumberFromFormatted, formatReadableWon } from '../../utils/format';
 
+// 오른쪽에 숫자 · 소수점이 digitsAfter 개 남는 커서 자리
+const caretBefore = (text: string, digitsAfter: number) => {
+  let position = text.length;
+  for (let left = digitsAfter; left > 0 && position > 0; position--) {
+    if (text[position - 1] !== ',') left--;
+  }
+  return position;
+};
+
 interface NumberInputProps {
   id?: string;
   value: string;
@@ -38,6 +47,17 @@ export const NumberInput: React.FC<NumberInputProps> = ({
     }
   }, [value]);
 
+  // 콤마를 다시 넣은 글자를 칸에 먼저 쓰고 커서를 고치던 숫자 옆에 둠(지우는 키가 콤마를 지웠으면 콤마 너머)
+  const keepCaret = (e: React.ChangeEvent<HTMLInputElement>, formatted: string) => {
+    const input = e.target;
+    const digitsAfter = input.value.slice(input.selectionStart ?? input.value.length).replace(/[^\d.]/g, '').length;
+    let caret = caretBefore(formatted, digitsAfter);
+    const backward = (e.nativeEvent as InputEvent).inputType === 'deleteContentBackward';
+    if (backward && formatted[caret - 1] === ',') caret--;
+    input.value = formatted;
+    input.setSelectionRange(caret, caret);
+  };
+
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const inputValue = e.target.value;
 
@@ -53,8 +73,10 @@ export const NumberInput: React.FC<NumberInputProps> = ({
 
     // 숫자가 유효하면 state 업데이트
     if (pureNumber === '' || pureNumber === '.' || !isNaN(Number(pureNumber))) {
+      const formatted = pureNumber ? formatNumberWithCommas(pureNumber) : '';
+      keepCaret(e, formatted);
       onChange(pureNumber); // 부모에게는 순수 숫자 전달 (소수점 포함)
-      setDisplayValue(pureNumber ? formatNumberWithCommas(pureNumber) : ''); // 화면에는 콤마 추가
+      setDisplayValue(formatted); // 화면에는 콤마 추가
     }
   };
 

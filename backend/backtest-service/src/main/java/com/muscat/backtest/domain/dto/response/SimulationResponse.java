@@ -49,9 +49,9 @@ public class SimulationResponse {
   private BigDecimal purchaseFxRate;
   @Schema(description = "현재 환율", example = "1320.75")
   private BigDecimal currentFxRate;
-  @Schema(description = "환차익 (KRW)", example = "320,842")
+  @Schema(description = "환율 차이(현재 환율 − 매수 시 환율, 원/달러)", example = "40.25")
   private BigDecimal fxReturn;
-  @Schema(description = "환차익 수익률 (%)", example = "3.14")
+  @Schema(description = "환율 변동률 (%)", example = "3.14")
   private BigDecimal fxReturnPercent;
 
   // 배당금

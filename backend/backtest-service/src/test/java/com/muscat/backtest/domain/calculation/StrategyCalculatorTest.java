@@ -1,8 +1,11 @@
 package com.muscat.backtest.domain.calculation;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.muscat.backtest.common.enums.response.BacktestResponse;
 import com.muscat.backtest.common.enums.type.TransactionKind;
+import com.muscat.backtest.common.exception.BacktestException;
 import com.muscat.backtest.domain.dto.market.FxRateDto;
 import com.muscat.backtest.domain.model.StrategyTransaction;
 import com.muscat.commonlib.dto.StockPriceDto;
@@ -48,6 +51,26 @@ class StrategyCalculatorTest {
 
     assertThat(defaulted.getDefaultFxValuationDate()).isEqualTo(valuation);
     assertThat(calculate(BigDecimal.ZERO, null, null).getDefaultFxValuationDate()).isNull();
+  }
+
+  @Test
+  @DisplayName("달러로 1센트가 안 되는 투자금도 원화 기준 수익률을 낸다")
+  void investmentUnderOneCent() {
+    // 1원 × 3회 ÷ 1300 = 0.00230769달러, 100달러에 0.00002308주
+    StrategyCalculationResult result = StrategyCalculator.calculate(TXS, new BigDecimal("3"),
+      new BigDecimal("0.00002308"), new BigDecimal("0.00230769"), PRICE, FX, null, null, null);
+
+    assertThat(result.getTotalInvested()).isEqualByComparingTo("3");
+    assertThat(result.getTotalReturnPercent()).isNotNull();
+  }
+
+  @Test
+  @DisplayName("산 주식 수가 0 이면 투자 금액 부족으로 알린다")
+  void noSharesBought() {
+    assertThatThrownBy(() -> StrategyCalculator.calculate(TXS, new BigDecimal("3"), BigDecimal.ZERO,
+      new BigDecimal("0.00230769"), PRICE, FX, null, null, null))
+      .isInstanceOf(BacktestException.class)
+      .hasMessage(BacktestResponse.INSUFFICIENT_INVESTMENT.getMessage());
   }
 
   @Test

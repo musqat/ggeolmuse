@@ -29,6 +29,7 @@ const Account: React.FC = () => {
     rateUnavailable,
     totalAssets,
     stocksUnavailable,
+    unpricedOf,
     loading,
     error,
     refetch
@@ -83,6 +84,7 @@ const Account: React.FC = () => {
             exchangeRateFallback={exchangeRateFallback}
             formatBalance={formatBalance}
             stocksUnavailable={stocksUnavailable}
+            unpricedSymbols={unpricedOf('all')}
           />
         )}
 

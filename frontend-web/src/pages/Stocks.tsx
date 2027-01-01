@@ -260,7 +260,7 @@ const Stocks: React.FC = () => {
 
         {/* 페이지네이션 */}
         {totalPages > 1 && (
-          <div className="flex justify-center items-center space-x-2 mt-6">
+          <div className="flex flex-wrap justify-center items-center gap-1 sm:gap-2 mt-6">
             {/* 이전 버튼 */}
             <button
               onClick={() => handlePageChange(currentPage - 1)}
@@ -281,13 +281,16 @@ const Stocks: React.FC = () => {
               })();
 
               if (pageNumber < 0 || pageNumber >= totalPages) return null;
+              // 휴대폰 너비는 현재 페이지 앞뒤까지 셋만
+              const firstNear = Math.max(0, Math.min(currentPage - 1, totalPages - 3));
+              const near = pageNumber >= firstNear && pageNumber < firstNear + 3;
 
               return (
                 <button
                   key={pageNumber}
                   onClick={() => handlePageChange(pageNumber)}
                   aria-current={currentPage === pageNumber ? 'page' : undefined}
-                  className={`px-3 py-2 rounded-lg text-sm font-medium transition-colors ${
+                  className={`${near ? '' : 'hidden sm:block '}px-2.5 sm:px-3 py-2 rounded-lg text-sm font-medium transition-colors ${
                     currentPage === pageNumber
                       ? 'bg-brand text-brand-ink'
                       : 'border border-line-strong hover:bg-surface/50'

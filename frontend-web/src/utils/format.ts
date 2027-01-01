@@ -112,6 +112,9 @@ export const formatFxRate = (value: number) =>
 // 고정 대체 환율로 셌을 때의 안내
 export const fallbackFxNote = (rate: number) => `환율을 불러오지 못해 임시 환율 ${formatFxRate(rate)}/USD 로 셌습니다`;
 
+// 현재가가 없어 합계에서 뺀 종목 안내
+export const unpricedNote = (symbols: string[]) => `현재가가 없는 종목(${symbols.join(', ')})은 뺐습니다`;
+
 // 값이 없으면 '-', 반올림해 0 이면 부호 없이, 나머지는 통화 기호 앞에 + · - 를 둔 형식
 export const formatSigned = (value: MaybeNumber, format: (value: number) => string) => {
   if (!hasValue(value)) return NO_VALUE;

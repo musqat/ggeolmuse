@@ -1,5 +1,7 @@
 package com.muscat.backtest.domain.calculation;
 
+import com.muscat.backtest.common.enums.response.BacktestResponse;
+import com.muscat.backtest.common.exception.BacktestException;
 import com.muscat.backtest.domain.dto.market.FxRateDto;
 import com.muscat.backtest.domain.model.StrategyTransaction;
 import com.muscat.commonlib.dto.StockPriceDto;
@@ -33,6 +35,10 @@ public class StrategyCalculator {
 
     // 매도 · 판 돈 매수가 없으면 입금 기준 평균 단가, 있으면 지금 보유분 원가
     boolean traded = transactions.stream().anyMatch(tx -> tx.isSell() || tx.getCashUsed() != null);
+    // 회차마다 산 주식이 소수 여덟째 자리에서 0
+    if (!traded && !Decimals.isPositive(totalShares)) {
+      throw new BacktestException(BacktestResponse.INSUFFICIENT_INVESTMENT);
+    }
     BigDecimal averagePrice = traded
       ? holdingAverage(transactions)
       : BacktestCalculations.calculateAveragePrice(totalUsdBought, totalShares);
@@ -53,11 +59,6 @@ public class StrategyCalculator {
     BigDecimal currentValueKrw = Decimals.isPositive(currentValue)
       ? Amounts.convertUsdToKrw(currentValue, currentFxRate.rate())
       : BigDecimal.ZERO;
-
-    BigDecimal totalInvestedUsd = Amounts.convertKrwToUsd(totalInvested, averageFxRate);
-
-    BigDecimal totalReturnPercent = Amounts.calculateReturnRate(totalInvestedUsd, currentValue);
-    BigDecimal totalReturnKrw = currentValueKrw.subtract(totalInvested);
 
     BigDecimal fxReturn = currentFxRate.rate().subtract(averageFxRate);
     BigDecimal fxReturnPercent = Amounts.calculateReturnRate(averageFxRate, currentFxRate.rate());

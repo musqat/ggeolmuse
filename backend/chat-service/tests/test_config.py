@@ -6,6 +6,10 @@ import app.config as config_module
 from app.config import SECRETS_DIR, Settings, secrets_dir
 
 
+def test_question_time_limit_is_shorter_than_gateway_timeout():
+    assert Settings(_env_file=None).question_timeout_seconds < 30
+
+
 def test_secrets_dir_is_the_chart_mount_path():
     assert SECRETS_DIR == Path("/etc/secrets")
 

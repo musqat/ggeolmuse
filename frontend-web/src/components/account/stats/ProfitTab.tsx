@@ -8,7 +8,7 @@ import {
   type ProfitPoint,
   type ProfitSale,
 } from '../../../services/api';
-import { fallbackFxNote, formatKrw, formatQuantity, formatUsdPrice } from '../../../utils/format';
+import { fallbackFxNote, formatKrw, formatQuantity, formatUsdPrice, unpricedNote } from '../../../utils/format';
 import { gainLossClass } from '../../../utils/gainLoss';
 import { ChartCard } from '@components/charts/backtest/shared/ChartPanel';
 import { formatKrwTick, formatMonthTick } from '@components/charts/backtest/shared/chartStyle';
@@ -110,13 +110,15 @@ interface ProfitTabProps {
   fallbackRate?: number | null;
   // 보유 평가액을 못 받아 총자산이 현금만인지
   stocksUnavailable?: boolean;
+  // 현재가가 없어 총자산에서 뺀 종목
+  unpricedSymbols?: string[];
   scope?: string;
   // 전체 계좌 판 거래의 계좌 이름
   accountNames: Record<number, string>;
 }
 
 // 계좌 통계 수익 탭(총자산 · 수익 카드, 달마다 수익 막대, 판 거래 · 들고 있는 종목 표)
-export const ProfitTab: React.FC<ProfitTabProps> = ({ accountId, period, flow, assets, fallbackRate, stocksUnavailable, scope, accountNames }) => {
+export const ProfitTab: React.FC<ProfitTabProps> = ({ accountId, period, flow, assets, fallbackRate, stocksUnavailable, unpricedSymbols = [], scope, accountNames }) => {
   const detail = useQuery({
     queryKey: ['portfolio', 'stats', 'profit', accountId, period],
     queryFn: async () => (await portfolioApi.getProfitDetail(accountId, period)).data,
@@ -127,8 +129,11 @@ export const ProfitTab: React.FC<ProfitTabProps> = ({ accountId, period, flow, a
   const last = points.length > 0 ? points[points.length - 1] : null;
   const assetsDetail =
     assets == null ? '환율을 불러오지 못해 계산하지 못했습니다'
-      : [stocksUnavailable ? '현금만(보유 평가액을 못 받음)' : '현금 + 보유 평가액', fallbackRate ? fallbackFxNote(fallbackRate) : null]
-        .filter(Boolean).join(' · ');
+      : [
+          stocksUnavailable ? '현금만(보유 평가액을 못 받음)' : '현금 + 보유 평가액',
+          unpricedSymbols.length > 0 ? unpricedNote(unpricedSymbols) : null,
+          fallbackRate ? fallbackFxNote(fallbackRate) : null,
+        ].filter(Boolean).join(' · ');
 
   const renderDetail = () => {
     if (detail.isPending) return <StatsLoading />;

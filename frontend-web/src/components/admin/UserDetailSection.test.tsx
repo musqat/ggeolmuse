@@ -154,7 +154,24 @@ describe('UserDetailSection', () => {
     expect(screen.getByText('사용자를 선택하세요')).toBeInTheDocument()
   })
 
+  it.each([
+    [true, 1],
+    [false, 0],
+  ])('역할 변경 · 비활성화는 확인 창에서 %s 를 고르면 %i 번 넘긴다', async (answer, times) => {
+    const confirm = vi.spyOn(notify, 'confirm').mockResolvedValue(answer)
+    const user = userEvent.setup()
+    const { onUpdateRole, onUpdateEnabled } = renderSection()
+
+    await user.click(screen.getByRole('button', { name: '관리자' }))
+    await user.click(screen.getByRole('button', { name: '비활성화' }))
+
+    expect(confirm).toHaveBeenCalledTimes(2)
+    expect(onUpdateRole).toHaveBeenCalledTimes(times)
+    expect(onUpdateEnabled).toHaveBeenCalledTimes(times)
+  })
+
   it('지금 역할 · 상태 버튼은 막고 다른 쪽을 누르면 사용자 번호와 함께 넘긴다', async () => {
+    vi.spyOn(notify, 'confirm').mockResolvedValue(true)
     const user = userEvent.setup()
     const { onUpdateRole, onUpdateEnabled } = renderSection()
 

@@ -114,7 +114,7 @@ const LoginModal: React.FC<LoginModalProps> = ({ onClose, onSwitchToSignup, onLo
               가입하신 이메일 주소를 입력하시면 비밀번호 재설정 링크를 보내드립니다.
             </p>
             <form onSubmit={handleForgotPassword} className="space-y-4">
-              <AuthTextField id="email" label="이메일" type="email" value={email} onChange={setEmail} placeholder="your@email.com" />
+              <AuthTextField id="email" label="이메일" type="email" value={email} onChange={setEmail} placeholder="your@email.com" autoComplete="username" />
               <FormError message={error} />
               <SubmitButton loading={isLoading} loadingText="발송 중...">재설정 이메일 보내기</SubmitButton>
               <button
@@ -131,8 +131,8 @@ const LoginModal: React.FC<LoginModalProps> = ({ onClose, onSwitchToSignup, onLo
         // 로그인 모드
         <>
           <form onSubmit={handleSubmit} className="space-y-4">
-            <AuthTextField id="email" label="이메일" type="email" value={email} onChange={handleLoginEmailChange} placeholder="your@email.com" />
-            <PasswordField id="password" label="비밀번호" value={password} onChange={setPassword} placeholder="비밀번호를 입력하세요" />
+            <AuthTextField id="email" label="이메일" type="email" value={email} onChange={handleLoginEmailChange} placeholder="your@email.com" autoComplete="username" />
+            <PasswordField id="password" label="비밀번호" value={password} onChange={setPassword} placeholder="비밀번호를 입력하세요" autoComplete="current-password" />
 
             {/* 비밀번호 찾기 링크 */}
             <div className="text-right -mt-2">

@@ -76,7 +76,7 @@ export default function AdminLayout() {
 
       <footer className="bg-surface border-t border-line mt-auto">
         <div className="container mx-auto px-4 py-4 text-center text-sm text-tx-2">
-          <p>© 2025 GGeolmuse Admin Panel. All rights reserved.</p>
+          <p>© GGeolmuse Admin Panel. All rights reserved.</p>
         </div>
       </footer>
     </div>

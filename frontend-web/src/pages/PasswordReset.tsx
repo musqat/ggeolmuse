@@ -116,6 +116,7 @@ const PasswordReset: React.FC = () => {
               value={newPassword}
               onChange={(e) => setNewPassword(e.target.value)}
               placeholder={PASSWORD_HINT}
+              autoComplete="new-password"
               className={INPUT_CLASS}
             />
           </div>
@@ -130,6 +131,7 @@ const PasswordReset: React.FC = () => {
               value={confirmPassword}
               onChange={(e) => setConfirmPassword(e.target.value)}
               placeholder="비밀번호를 다시 입력하세요"
+              autoComplete="new-password"
               className={INPUT_CLASS}
             />
           </div>

@@ -14,16 +14,16 @@ vi.mock('../hooks/useAuthModal', () => ({ useAuthModal: () => ({ openLogin, open
 
 const verifyEmail = vi.mocked(authApi.verifyEmail)
 
-function renderPage(path = '/verify-email?token=t1') {
-  return render(
-    <MemoryRouter initialEntries={[path]}>
-      <Routes>
-        <Route path="/verify-email" element={<EmailVerification />} />
-        <Route path="/" element={<p>홈</p>} />
-      </Routes>
-    </MemoryRouter>
-  )
-}
+const page = (path = '/verify-email?token=t1') => (
+  <MemoryRouter initialEntries={[path]}>
+    <Routes>
+      <Route path="/verify-email" element={<EmailVerification />} />
+      <Route path="/" element={<p>홈</p>} />
+    </Routes>
+  </MemoryRouter>
+)
+
+const renderPage = (path?: string) => render(page(path))
 
 beforeEach(() => {
   vi.clearAllMocks()
@@ -39,6 +39,7 @@ describe('EmailVerification', () => {
     expect(await screen.findByRole('heading', { name: '이메일 인증이 끝났습니다' })).toBeInTheDocument()
     expect(verifyEmail).toHaveBeenCalledOnce()
     expect(verifyEmail).toHaveBeenCalledWith('t1')
+    expect(screen.getByText('로그인한 뒤 계좌에서 원화를 달러로 환전하면 모의 매매를 시작할 수 있습니다.')).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: '로그인' }))
     expect(openLogin).toHaveBeenCalled()
   })
@@ -61,12 +62,29 @@ describe('EmailVerification', () => {
     ['인증이 끝난', () => verifyEmail.mockResolvedValue({ data: undefined } as never)],
     ['이미 쓴 토큰인', () => verifyEmail.mockRejectedValue(new Error('400'))],
   ])('%s 화면에서 로그인하면 홈으로 간다', async (_, arrange) => {
+    arrange()
+    const { rerender } = renderPage()
+    await userEvent.click(await screen.findByRole('button', { name: '로그인' }))
+
+    isAuthenticated = true
+    rerender(page())
+
+    expect(await screen.findByText('홈')).toBeInTheDocument()
+    expect(verifyEmail).toHaveBeenCalledOnce()
+  })
+
+  it.each([
+    ['인증을 마친', '이메일 인증이 끝났습니다', () => verifyEmail.mockResolvedValue({ data: undefined } as never)],
+    ['인증하지 못한', '인증하지 못했습니다', () => verifyEmail.mockRejectedValue(new Error('400'))],
+  ])('로그인한 채 링크를 열면 %s 결과를 보이고 단추로 홈에 간다', async (_, heading, arrange) => {
     isAuthenticated = true
     arrange()
     renderPage()
 
-    expect(await screen.findByText('홈')).toBeInTheDocument()
-    expect(verifyEmail).toHaveBeenCalledOnce()
+    expect(await screen.findByRole('heading', { name: heading })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: '로그인' })).toBeNull()
+    await userEvent.click(screen.getByRole('link', { name: '홈으로' }))
+    expect(screen.getByText('홈')).toBeInTheDocument()
   })
 
   it('토큰이 없으면 홈으로 보낸다', async () => {

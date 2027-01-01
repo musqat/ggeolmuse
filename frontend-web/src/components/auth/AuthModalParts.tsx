@@ -12,10 +12,11 @@ interface AuthTextFieldProps {
   value: string;
   onChange: (value: string) => void;
   placeholder: string;
+  autoComplete: string;
 }
 
 // 이름표와 입력 칸
-export const AuthTextField: React.FC<AuthTextFieldProps> = ({ id, label, type = 'text', value, onChange, placeholder }) => (
+export const AuthTextField: React.FC<AuthTextFieldProps> = ({ id, label, type = 'text', value, onChange, placeholder, autoComplete }) => (
   <div>
     <label htmlFor={id} className={LABEL_CLASS}>
       {label}
@@ -27,6 +28,7 @@ export const AuthTextField: React.FC<AuthTextFieldProps> = ({ id, label, type = 
       onChange={(e) => onChange(e.target.value)}
       className={INPUT_CLASS}
       placeholder={placeholder}
+      autoComplete={autoComplete}
       required
     />
   </div>
@@ -38,10 +40,11 @@ interface PasswordFieldProps {
   value: string;
   onChange: (value: string) => void;
   placeholder: string;
+  autoComplete: 'current-password' | 'new-password';
 }
 
 // 글자 보기 버튼이 있는 비밀번호 칸
-export const PasswordField: React.FC<PasswordFieldProps> = ({ id, label, value, onChange, placeholder }) => {
+export const PasswordField: React.FC<PasswordFieldProps> = ({ id, label, value, onChange, placeholder, autoComplete }) => {
   const [visible, setVisible] = useState(false);
 
   return (
@@ -57,6 +60,7 @@ export const PasswordField: React.FC<PasswordFieldProps> = ({ id, label, value, 
           onChange={(e) => onChange(e.target.value)}
           className={`${INPUT_CLASS} pr-10`}
           placeholder={placeholder}
+          autoComplete={autoComplete}
           required
         />
         <button

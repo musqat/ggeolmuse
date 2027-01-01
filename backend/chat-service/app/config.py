@@ -51,6 +51,7 @@ class Settings(BaseSettings):
     market_timeout_seconds: float = 5.0
     router_timeout_seconds: float = 5.0
     answer_timeout_seconds: float = 15.0
+    question_timeout_seconds: float = 25.0  # 질문 하나의 라우터 · 시세 · 답변을 합친 시간(게이트웨이 30초보다 짧게)
     redis_timeout_seconds: float = 2.0  # 연결 · 응답 각각
 
     # 대화 통계를 두는 chat DB(jdbc 모양, 비우면 기록하지 않음)

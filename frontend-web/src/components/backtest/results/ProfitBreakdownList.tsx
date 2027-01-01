@@ -11,7 +11,7 @@ export const ProfitBreakdownList: React.FC<{ sellToday: SellToday }> = ({ sellTo
     <DetailRow
       label={label}
       value={formatSigned(value, formatKrw)}
-      valueClassName={`font-medium tabular-nums ${gainLossClass(value) || 'text-tx-1'}`}
+      valueClassName={`font-medium tabular-nums whitespace-nowrap ${gainLossClass(value) || 'text-tx-1'}`}
       last={last}
     />
   );

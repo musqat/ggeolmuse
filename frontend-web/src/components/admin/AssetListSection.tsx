@@ -46,7 +46,7 @@ const LIST_TABS: { status: AssetListStatus; label: string; title: string }[] = [
   { status: 'EXCLUDED', label: '제외(이름 규칙 · 거래량 적음)', title: '제외 심볼 목록' },
 ];
 
-// 비활성 까닭 글자
+// 비활성 이유 글자
 const REASON_LABEL: Record<InactiveReason, string> = {
   DELISTED: '상장폐지',
   NO_CANDLES: '시세 끊김',
@@ -337,6 +337,8 @@ export default function AssetListSection({
                         value={editName}
                         onChange={(e) => setEditName(e.target.value)}
                         onKeyDown={(e) => {
+                          // 한글 조합 중의 키는 글자를 확정하는 키
+                          if (e.nativeEvent.isComposing) return;
                           if (e.key === 'Enter') saveEdit(asset.symbol);
                           if (e.key === 'Escape') cancelEdit();
                         }}

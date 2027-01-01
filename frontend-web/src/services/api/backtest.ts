@@ -200,7 +200,7 @@ export type SimulationResponse = {
   stockReturnPercent?: number | null;
   purchaseFxRate?: number | null;
   currentFxRate?: number | null;
-  fxReturn?: number | null;             // 환율 변동 (KRW)
+  fxReturn?: number | null;             // 환율 차이(원/달러)
   fxReturnPercent?: number | null;
   totalDividends?: number | null;       // 배당금 (USD)
   dividendYield?: number | null;
@@ -645,7 +645,7 @@ export type ComparisonItem = {
 
   averagePrice?: number;                // 평균 단가
   totalShares?: number;
-  fxReturnPercent?: number;             // 환차익 비중
+  fxReturnPercent?: number;             // 환율 변동률 (%)
 
   // 최적 타이밍을 요청했을 때만
   optimalBuyDate?: string;
