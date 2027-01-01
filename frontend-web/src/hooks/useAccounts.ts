@@ -6,6 +6,7 @@ import { queryKeys } from '../services/queryKeys';
 export interface Account {
   accountId: number;
   accountName: string;
+  krwBalance: number;
   usdBalance: number;
 }
 

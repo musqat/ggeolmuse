@@ -1,11 +1,13 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Navigate, useSearchParams } from 'react-router-dom';
+import { Link, Navigate, useSearchParams } from 'react-router-dom';
 import { authApi } from '../services/api';
 import { useAuth } from '../hooks/useAuth';
 import { useAuthModal } from '../hooks/useAuthModal';
 import { getApiErrorMessage } from '../utils/apiError';
 
 type Status = 'pending' | 'done' | 'failed';
+
+const BUTTON_CLASS = 'px-5 py-2.5 rounded-md bg-brand text-brand-ink font-medium hover:bg-brand-dark';
 
 // 메일 링크의 토큰으로 이메일 인증 결과를 보이는 화면
 const EmailVerification: React.FC = () => {
@@ -15,6 +17,8 @@ const EmailVerification: React.FC = () => {
   const token = searchParams.get('token');
   const [status, setStatus] = useState<Status>('pending');
   const [message, setMessage] = useState('');
+  // 이 화면의 로그인 단추를 눌렀는지
+  const [loginOpened, setLoginOpened] = useState(false);
   // 개발 모드의 두 번 실행에도 토큰은 한 번만 씀
   const sent = useRef(false);
 
@@ -30,16 +34,21 @@ const EmailVerification: React.FC = () => {
       });
   }, [token]);
 
-  // 토큰이 없거나 결과를 본 뒤 로그인했으면 홈으로
-  if (!token || (isAuthenticated && status !== 'pending')) {
+  // 토큰이 없거나 결과를 보고 여기서 로그인했으면 홈으로(로그인한 채 열었으면 결과를 보임)
+  if (!token || (isAuthenticated && loginOpened)) {
     return <Navigate to="/" replace />;
   }
 
-  const loginButton = (
+  const nextButton = isAuthenticated ? (
+    <Link to="/" className={`inline-block ${BUTTON_CLASS}`}>홈으로</Link>
+  ) : (
     <button
       type="button"
-      onClick={openLogin}
-      className="px-5 py-2.5 rounded-md bg-brand text-brand-ink font-medium hover:bg-brand-dark"
+      onClick={() => {
+        setLoginOpened(true);
+        openLogin();
+      }}
+      className={BUTTON_CLASS}
     >
       로그인
     </button>
@@ -51,16 +60,18 @@ const EmailVerification: React.FC = () => {
       {status === 'done' && (
         <>
           <h1 className="text-2xl font-bold text-tx-1 mb-3">이메일 인증이 끝났습니다</h1>
-          <p className="text-tx-2 mb-6">로그인하면 기본 계좌로 바로 모의 매매를 할 수 있습니다.</p>
-          {loginButton}
+          <p className="text-tx-2 mb-6">
+            {isAuthenticated ? '계좌에서' : '로그인한 뒤 계좌에서'} 원화를 달러로 환전하면 모의 매매를 시작할 수 있습니다.
+          </p>
+          {nextButton}
         </>
       )}
       {status === 'failed' && (
         <>
           <h1 className="text-2xl font-bold text-tx-1 mb-3">인증하지 못했습니다</h1>
           <p className="text-danger mb-2">{message}</p>
-          <p className="text-tx-2 mb-6">이미 인증했다면 바로 로그인할 수 있습니다.</p>
-          {loginButton}
+          <p className="text-tx-2 mb-6">{isAuthenticated ? '지금 로그인한 상태입니다.' : '이미 인증했다면 바로 로그인할 수 있습니다.'}</p>
+          {nextButton}
         </>
       )}
     </div>

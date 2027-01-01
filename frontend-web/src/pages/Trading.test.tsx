@@ -295,7 +295,7 @@ describe('Trading 주문', () => {
     await userEvent.click(submitButton())
 
     await waitFor(() => expect(errorSpy).toHaveBeenCalledWith(
-      '주문 실패: 달러 잔액이 부족합니다. 계좌 화면에서 원화를 입금하고 달러로 환전한 뒤 다시 주문하세요'))
+      '주문 실패: 달러 잔액이 부족합니다. 계좌 화면에서 원화를 달러로 환전한 뒤 다시 주문하세요'))
   })
 
   it('계좌가 없으면 첫 주문까지 할 일과 계좌 화면 바로 가기를 보인다', async () => {
