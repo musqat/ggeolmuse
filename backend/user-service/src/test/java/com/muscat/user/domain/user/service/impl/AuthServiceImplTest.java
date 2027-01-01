@@ -91,16 +91,53 @@ class AuthServiceImplTest {
     private final TokenResponseDto issued = new TokenResponseDto("access", "refresh", 3600, 7200);
 
     @Test
-    @DisplayName("Keycloak 이 비밀번호를 받아 주면 access · refresh token 을 그대로 돌려주고 DB 해시는 보지 않는다")
+    @DisplayName("Keycloak 이 비밀번호를 받아 주면 access · refresh token 을 그대로 돌려주고, 같은 DB 해시는 바꾸지 않는다")
     void login_Success() {
       ReflectionTestUtils.setField(testUser, "emailVerified", true);
+      given(userRepository.findByEmailIgnoreCase(testEmail)).willReturn(Optional.of(testUser));
+      given(keycloakService.login(testEmail, testPassword)).willReturn(issued);
+      given(passwordEncoder.matches(testPassword, testUser.getPasswordHash())).willReturn(true);
+
+      assertThat(authService.login(testEmail, testPassword)).isEqualTo(issued);
+
+      verify(userRepository, never()).replacePasswordHash(any(), anyString(), anyString());
+      verify(keycloakService, never()).logout(anyString());
+    }
+
+    @Test
+    @DisplayName("Keycloak 이 받은 비밀번호와 DB 해시가 다르면 로그인하면서 DB 해시를 맞춘다")
+    void login_StalePasswordHash_Replaced() {
+      given(userRepository.findByEmailIgnoreCase(testEmail)).willReturn(Optional.of(testUser));
+      given(keycloakService.login(testEmail, testPassword)).willReturn(issued);
+      given(passwordEncoder.matches(testPassword, "$2a$10$encodedPassword")).willReturn(false);
+      given(passwordEncoder.encode(testPassword)).willReturn("$2a$10$current");
+
+      assertThat(authService.login(testEmail, testPassword)).isEqualTo(issued);
+
+      verify(userRepository).replacePasswordHash(1L, "$2a$10$encodedPassword", "$2a$10$current");
+    }
+
+    @Test
+    @DisplayName("DB 해시를 맞추다 실패해도 로그인은 된다")
+    void login_HashReplaceFails_StillLogsIn() {
+      given(userRepository.findByEmailIgnoreCase(testEmail)).willReturn(Optional.of(testUser));
+      given(keycloakService.login(testEmail, testPassword)).willReturn(issued);
+      given(passwordEncoder.encode(testPassword)).willReturn("$2a$10$current");
+      given(userRepository.replacePasswordHash(any(), anyString(), anyString())).willThrow(new IllegalStateException("db"));
+
+      assertThat(authService.login(testEmail, testPassword)).isEqualTo(issued);
+    }
+
+    @Test
+    @DisplayName("비밀번호 해시가 없는 사용자에게는 해시를 만들지 않는다")
+    void login_WithoutPasswordHash_NotCreated() {
+      testUser.changePassword(null);
       given(userRepository.findByEmailIgnoreCase(testEmail)).willReturn(Optional.of(testUser));
       given(keycloakService.login(testEmail, testPassword)).willReturn(issued);
 
       assertThat(authService.login(testEmail, testPassword)).isEqualTo(issued);
 
-      verify(passwordEncoder, never()).matches(anyString(), anyString());
-      verify(keycloakService, never()).logout(anyString());
+      verify(userRepository, never()).replacePasswordHash(any(), any(), any());
     }
 
     @Test

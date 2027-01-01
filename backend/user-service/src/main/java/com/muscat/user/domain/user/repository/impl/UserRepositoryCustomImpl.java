@@ -47,4 +47,14 @@ public class UserRepositoryCustomImpl implements UserRepositoryCustom {
       .where(user.id.eq(id))
       .execute();
   }
+
+  @Override
+  @Transactional
+  public long replacePasswordHash(Long id, String readHash, String newHash) {
+    return queryFactory
+      .update(user)
+      .set(user.passwordHash, newHash)
+      .where(user.id.eq(id), user.passwordHash.eq(readHash))
+      .execute();
+  }
 }

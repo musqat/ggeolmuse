@@ -15,7 +15,7 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 @UserPostgresJpaTest
-@DisplayName("사용자 마지막 로그인 시각 갱신")
+@DisplayName("사용자 마지막 로그인 시각 · 비밀번호 해시 갱신")
 class UserRepositoryLastLoginTest {
 
   @Autowired
@@ -74,5 +74,26 @@ class UserRepositoryLastLoginTest {
   @DisplayName("없는 사용자면 바뀐 행이 없다")
   void updateLastLoginAt_UnknownUser() {
     assertThat(userRepository.updateLastLoginAt(999_999L, LocalDateTime.of(2026, 11, 5, 9, 30))).isZero();
+  }
+
+  @Test
+  @DisplayName("비밀번호 해시는 읽은 값 그대로일 때만 바꾼다")
+  void replacePasswordHash_OnlyWhenUnchanged() {
+    User user = userRepository.saveAndFlush(User.builder()
+      .email("hash@example.com")
+      .nickname("hash")
+      .keycloakId("kc-hash")
+      .passwordHash("old")
+      .provider(AuthType.LOCAL)
+      .role(UserRole.USER)
+      .emailVerified(true)
+      .build());
+    entityManager.clear();
+
+    assertThat(userRepository.replacePasswordHash(user.getId(), "other", "new")).isZero();
+    assertThat(userRepository.replacePasswordHash(user.getId(), "old", "new")).isEqualTo(1);
+    entityManager.clear();
+
+    assertThat(userRepository.findById(user.getId()).orElseThrow().getPasswordHash()).isEqualTo("new");
   }
 }

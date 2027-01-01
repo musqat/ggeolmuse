@@ -14,4 +14,7 @@ public interface UserRepositoryCustom {
 
   // 마지막 로그인 시각 한 칸만 갱신(바꾼 행 수)
   long updateLastLoginAt(Long id, LocalDateTime at);
+
+  // 비밀번호 해시가 읽은 값 그대로일 때만 새 해시로(바뀐 행 수)
+  long replacePasswordHash(Long id, String readHash, String newHash);
 }
