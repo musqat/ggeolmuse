@@ -68,6 +68,7 @@ export const PasswordDialog: React.FC<{ onClose: () => void }> = ({ onClose }) =
           label="현재 비밀번호"
           type="password"
           value={currentPassword}
+          autoComplete="current-password"
           onChange={(e) => setCurrentPassword(e.target.value)}
         />
         <DialogField
@@ -76,6 +77,7 @@ export const PasswordDialog: React.FC<{ onClose: () => void }> = ({ onClose }) =
           hint={PASSWORD_HINT}
           type="password"
           value={newPassword}
+          autoComplete="new-password"
           onChange={(e) => setNewPassword(e.target.value)}
         />
         <DialogField
@@ -83,6 +85,7 @@ export const PasswordDialog: React.FC<{ onClose: () => void }> = ({ onClose }) =
           label="새 비밀번호 확인"
           type="password"
           value={confirmPassword}
+          autoComplete="new-password"
           onChange={(e) => setConfirmPassword(e.target.value)}
         />
       </div>

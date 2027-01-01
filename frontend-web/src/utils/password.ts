@@ -8,4 +8,4 @@ export const isValidPassword = (password: string): boolean =>
 export const PASSWORD_RULE_MESSAGE = '비밀번호는 8 ~ 72자(한글은 한 글자를 3자로 셈)이고 영문, 숫자, 특수문자를 각각 하나 이상 포함해야 합니다.';
 
 // 입력 칸 안내 문구
-export const PASSWORD_HINT = '영문, 숫자, 특수문자 포함 8자 이상';
+export const PASSWORD_HINT = '영문 · 숫자 · 특수문자 8자 이상';

@@ -43,6 +43,14 @@ beforeEach(() => {
 })
 
 describe('SignupModal', () => {
+  it('비밀번호 두 칸은 새 비밀번호로 표시한다', () => {
+    renderModal()
+
+    expect(screen.getByLabelText('이메일')).toHaveAttribute('autocomplete', 'username')
+    expect(screen.getByLabelText('비밀번호')).toHaveAttribute('autocomplete', 'new-password')
+    expect(screen.getByLabelText('비밀번호 확인')).toHaveAttribute('autocomplete', 'new-password')
+  })
+
   it('약관 · 처리방침에 동의하기 전에는 이메일 · 구글 어느 쪽으로도 가입하지 않는다', async () => {
     const user = userEvent.setup()
     const { onSignup } = renderModal()

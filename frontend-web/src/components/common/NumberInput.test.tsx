@@ -44,6 +44,31 @@ describe('NumberInput', () => {
     expect(onChange).toHaveBeenLastCalledWith('1234567')
   })
 
+  it('가운데 숫자를 이어서 지워도 커서가 그 자리에 남는다', async () => {
+    const user = userEvent.setup()
+    render(<Harness initial="12345678" />)
+    const input = screen.getByRole<HTMLInputElement>('textbox')
+
+    // 12,34|5,678
+    await user.type(input, '{Backspace}', { initialSelectionStart: 5, initialSelectionEnd: 5 })
+    expect(input).toHaveValue('1,235,678')
+    expect(input.selectionStart).toBe(4)
+
+    await user.keyboard('{Backspace}{Backspace}{Backspace}')
+    expect(input).toHaveValue('5,678')
+  })
+
+  it('콤마 앞뒤에서 지우면 콤마 너머로 커서를 옮긴다', async () => {
+    const user = userEvent.setup()
+    render(<Harness initial="12345" />)
+    const input = screen.getByRole<HTMLInputElement>('textbox')
+
+    await user.type(input, '{Backspace}', { initialSelectionStart: 3, initialSelectionEnd: 3 })
+    expect([input.value, input.selectionStart]).toEqual(['12,345', 2])
+    await user.keyboard('{Delete}')
+    expect([input.value, input.selectionStart]).toEqual(['12,345', 3])
+  })
+
   it('숫자가 아닌 글자는 무시한다', async () => {
     const user = userEvent.setup()
     render(<Harness />)

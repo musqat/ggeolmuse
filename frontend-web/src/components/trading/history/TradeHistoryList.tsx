@@ -88,7 +88,7 @@ const HistoryRow = ({ item, accountName }: HistoryRowProps) => {
       data-testid="history-row"
       data-type={item.type}
       className={`grid grid-cols-[3rem_minmax(0,1fr)_auto] items-center gap-3 px-4 py-3 border-t border-line/60 ${
-        cancelled ? 'opacity-60' : ''
+        cancelled ? 'opacity-90' : ''
       }`}
     >
       <span className={`justify-self-start rounded-md px-2 py-0.5 text-xs font-semibold ${style.chip}`}>

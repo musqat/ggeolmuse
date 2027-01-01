@@ -48,6 +48,13 @@ describe('LoginModal', () => {
     expect(screen.queryByRole('alert')).toBeNull()
   })
 
+  it('저장한 계정을 채울 수 있게 칸마다 자동 완성 종류를 둔다', () => {
+    renderModal()
+
+    expect(screen.getByLabelText('이메일')).toHaveAttribute('autocomplete', 'username')
+    expect(screen.getByLabelText('비밀번호')).toHaveAttribute('autocomplete', 'current-password')
+  })
+
   it('로그인 대화 상자로 열려 이메일 칸에 포커스, Esc 로 닫는다', async () => {
     const { onClose } = renderModal()
 

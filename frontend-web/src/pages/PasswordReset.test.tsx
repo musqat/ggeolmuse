@@ -26,7 +26,7 @@ function renderPage(path = '/reset-password?token=t1') {
 
 // 두 칸에 비밀번호를 넣고 보냄
 async function submit(user: ReturnType<typeof userEvent.setup>, password: string, confirm = password) {
-  await user.type(screen.getByPlaceholderText('영문, 숫자, 특수문자 포함 8자 이상'), password)
+  await user.type(screen.getByPlaceholderText('영문 · 숫자 · 특수문자 8자 이상'), password)
   await user.type(screen.getByPlaceholderText('비밀번호를 다시 입력하세요'), confirm)
   await user.click(screen.getByRole('button', { name: '비밀번호 재설정' }))
 }

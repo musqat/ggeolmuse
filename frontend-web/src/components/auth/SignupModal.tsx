@@ -126,6 +126,7 @@ const SignupModal: React.FC<SignupModalProps> = ({ onClose, onSwitchToLogin, onS
           value={formData.nickname}
           onChange={handleInputChange('nickname')}
           placeholder={NICKNAME_HINT}
+          autoComplete="nickname"
         />
         <AuthTextField
           id="email"
@@ -134,6 +135,7 @@ const SignupModal: React.FC<SignupModalProps> = ({ onClose, onSwitchToLogin, onS
           value={formData.email}
           onChange={handleInputChange('email')}
           placeholder="your@email.com"
+          autoComplete="username"
         />
         <PasswordField
           id="password"
@@ -141,6 +143,7 @@ const SignupModal: React.FC<SignupModalProps> = ({ onClose, onSwitchToLogin, onS
           value={formData.password}
           onChange={handleInputChange('password')}
           placeholder={PASSWORD_HINT}
+          autoComplete="new-password"
         />
         <PasswordField
           id="confirmPassword"
@@ -148,6 +151,7 @@ const SignupModal: React.FC<SignupModalProps> = ({ onClose, onSwitchToLogin, onS
           value={formData.confirmPassword}
           onChange={handleInputChange('confirmPassword')}
           placeholder="비밀번호를 다시 입력하세요"
+          autoComplete="new-password"
         />
         <label className="flex items-start gap-2 text-sm text-tx-2">
           <input type="checkbox" checked={agreed} onChange={(e) => setAgreed(e.target.checked)} className="mt-0.5" />
@@ -196,6 +200,7 @@ const SignupModal: React.FC<SignupModalProps> = ({ onClose, onSwitchToLogin, onS
                 onChange={(e) => setResendEmail(e.target.value)}
                 className="w-full px-3 py-2 text-sm border border-line-strong rounded-md focus:outline-none focus:ring-2 focus:ring-brand focus:border-transparent"
                 placeholder="이메일을 입력하세요"
+                autoComplete="email"
                 required
               />
 
