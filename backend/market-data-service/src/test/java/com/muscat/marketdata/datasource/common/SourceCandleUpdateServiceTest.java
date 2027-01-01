@@ -229,9 +229,9 @@ class SourceCandleUpdateServiceTest {
     }
 
     @Test
-    @DisplayName("받은 첫 봉 앞이 30일 안쪽으로 이어지고 1년 넘게 빈 구간이 없으면 응답이 잘린 것으로 보고 그대로 둔다")
+    @DisplayName("받은 첫 봉 앞이 30일 안쪽으로 이어지고 긴 빈 구간이 없으면 응답이 잘린 것으로 보고 그대로 둔다")
     void 이어진_봉은_그대로() {
-      stub(FULL_FROM, List.of(candle(D1.minusDays(395), "12"), candle(D1.minusDays(30), "13")), List.of(candle(D1, "100")));
+      stub(FULL_FROM, List.of(candle(D1.minusDays(60), "12"), candle(D1.minusDays(30), "13")), List.of(candle(D1, "100")));
       givenOldDividend();
 
       service.saveCandles(SYMBOL, FULL_FROM, TO);

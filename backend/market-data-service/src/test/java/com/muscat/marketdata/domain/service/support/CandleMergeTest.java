@@ -33,18 +33,18 @@ class CandleMergeTest {
   }
 
   private static Map<String, Candle> storedOn(LocalDate... dates) {
-    return Arrays.stream(dates).map(date -> candle(date, "10", "10", "1"))
+    return Arrays.stream(dates).distinct().map(date -> candle(date, "10", "10", "1"))
       .collect(Collectors.toMap(CandleMerge::key, Function.identity()));
   }
 
-  @ParameterizedTest(name = "옛 봉 뒤 {0}일 빔 → 지움 {1}")
-  @CsvSource({"365,false", "366,true"})
-  @DisplayName("받은 첫 봉 앞날까지 봉이 있어도 저장된 봉 사이가 1년 넘게 비면 그 앞이 옛 회사의 봉이다")
-  void yearLongGapBeforeAdjacentBar(int gapDays, boolean stale) {
-    LocalDate adjacent = DAY.minusDays(1);
+  @ParameterizedTest(name = "받은 첫 봉 {0}일 앞의 봉 뒤 {1}일 빔 → 지움 {2}")
+  @CsvSource({"1,30,false", "1,31,true", "3,117,true", "30,31,true", "31,365,false", "31,366,true"})
+  @DisplayName("빈 구간이 받은 첫 봉에서 30일 안에 끝나면 30일, 더 앞이면 1년 넘게 비었을 때 그 앞이 옛 회사의 봉이다")
+  void gapBeforeStoredBar(int daysBeforeFirst, int gapDays, boolean stale) {
+    LocalDate adjacent = DAY.minusDays(daysBeforeFirst);
     LocalDate old = adjacent.minusDays(gapDays);
 
-    List<LocalDate> dates = CandleMerge.datesBeforeGap(storedOn(old.minusDays(1), old, adjacent, DAY),
+    List<LocalDate> dates = CandleMerge.datesBeforeGap(storedOn(old.minusDays(1), old, adjacent, DAY.minusDays(1), DAY),
       List.of(candle(DAY, "10", "10", "1")));
 
     assertThat(dates).isEqualTo(stale ? List.of(old.minusDays(1), old) : List.of());

@@ -241,10 +241,10 @@ class SourceCandleUpdateServiceStoreTest {
   }
 
   @Test
-  @DisplayName("상장 첫날 봉이 공급원에서 빠져도 1년 넘게 빈 구간 앞의 옛 회사 일봉 · 배당만 지운다")
+  @DisplayName("상장 첫날 봉이 공급원에서 빠져도 빈 구간 앞의 옛 회사 일봉 · 배당만 지운다")
   void fullHistoryDropsOldCompanyRowsBeforeAdjacentBar() {
     LocalDate listed = LocalDate.of(2026, 2, 3);
-    candleRepository.save(candle(LocalDate.of(2015, 3, 9), BigDecimal.ONE));
+    candleRepository.save(candle(listed.minusDays(117), BigDecimal.ONE));
     candleRepository.save(candle(listed, new BigDecimal("24")));
     dividendRepository.save(Dividend.builder().symbol("WHLR").exDate(LocalDate.of(2012, 6, 1))
       .amount(BigDecimal.ONE).currency("USD").build());
