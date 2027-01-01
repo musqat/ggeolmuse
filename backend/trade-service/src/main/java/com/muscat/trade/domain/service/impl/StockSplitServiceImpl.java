@@ -48,6 +48,9 @@ import org.springframework.transaction.support.TransactionTemplate;
 @Service
 public class StockSplitServiceImpl implements StockSplitService {
 
+  // 체결 수량 칸의 마지막 자리 한 단위
+  private static final BigDecimal MIN_QUANTITY = BigDecimal.ONE.movePointLeft(TradeScales.QUANTITY);
+
   private final TradeRepository tradeRepository;
   private final StockSplitRepository stockSplitRepository;
   private final HoldingsRepository holdingsRepository;
@@ -126,19 +129,14 @@ public class StockSplitServiceImpl implements StockSplitService {
   // 체결마다 체결가에 아직 안 들어간 뒤쪽 분할만 곱하고, 바뀐 자리의 보유를 다시 쌓고 분할마다 맞춘 수를 기록
   private Applied adjust(String symbol, List<SplitRatio> splits, Map<LocalDate, DayRange> ranges) {
     List<BigDecimal> ratios = splits.stream().map(SplitRatio::ratio).toList();
-    List<Trade> trades = tradeRepository.findBySymbolAndTradeDateBeforeOrderByIdAsc(symbol, splits.getLast().date());
+    List<Trade> trades = withPrices(symbol, ranges,
+      tradeRepository.findBySymbolAndTradeDateBeforeOrderByIdAsc(symbol, splits.getLast().date()));
     LocalDateTime now = LocalDateTime.now(clock);
     Map<Trade, Integer> pendingSplits = new LinkedHashMap<>();
 
     for (Trade trade : trades) {
       int later = (int) splits.stream().filter(split -> split.date().isAfter(trade.getTradeDate())).count();
       DayRange range = ranges.get(trade.getTradeDate());
-      if (range == null) {
-        log.warn("체결일 시세가 없어 분할 반영을 멈춤: tradeId={}, symbol={}, tradeDate={}",
-          trade.getId(), symbol, trade.getTradeDate());
-        noPriceTrades.increment();
-        throw new TradeException(TradeResponse.PRICE_DATA_UNAVAILABLE);
-      }
       OptionalInt count = SplitPricing.pendingCount(trade.getPrice(), range.low(), range.high(), range.adjustedClose(),
         ratios.subList(ratios.size() - later, ratios.size()));
       if (count.isEmpty()) {
@@ -168,6 +166,22 @@ public class StockSplitServiceImpl implements StockSplitService {
     positions.forEach(p -> holdingsRebuilder.rebuild(p.userId(), p.accountId(), p.symbol(), false));
     record(symbol, splits, adjustedBySplit, now);
     return new Applied(factors.size(), List.copyOf(positions));
+  }
+
+  // 체결일 시세가 다 있는 계좌의 체결(없는 체결은 세고, 시세가 하나도 없으면 시세 없음 예외)
+  private List<Trade> withPrices(String symbol, Map<LocalDate, DayRange> ranges, List<Trade> trades) {
+    List<Trade> unpriced = trades.stream().filter(trade -> !ranges.containsKey(trade.getTradeDate())).toList();
+    if (unpriced.isEmpty()) {
+      return trades;
+    }
+    log.warn("체결일 시세가 없어 그 계좌는 분할을 반영하지 않음: symbol={}, 체결={}", symbol,
+      unpriced.stream().map(Trade::getId).toList());
+    noPriceTrades.increment(unpriced.size());
+    if (ranges.isEmpty()) {
+      throw new TradeException(TradeResponse.PRICE_DATA_UNAVAILABLE);
+    }
+    Set<TradePosition> skipped = unpriced.stream().map(StockSplitServiceImpl::positionOf).collect(Collectors.toSet());
+    return trades.stream().filter(trade -> !skipped.contains(positionOf(trade))).toList();
   }
 
   // 체결마다 곱할 비율(반영하면 수량이 보유량 칸을 넘는 계좌의 체결은 세고 뺌)
@@ -214,7 +228,7 @@ public class StockSplitServiceImpl implements StockSplitService {
     return new TradePosition(trade.getUserId(), trade.getAccountId(), trade.getSymbol());
   }
 
-  // 계좌 · 매수매도 · 상태마다 거래일 순서로 수량 × 비율을 누적해 반올림하고 직전 누적과의 차이를 체결 수량으로
+  // 계좌 · 매수매도 · 상태마다 거래일 순서로 수량 × 비율을 누적해 반올림하고 직전 누적과의 차이를 체결 수량으로(0 이하면 가장 작은 수량)
   private static void applyQuantities(Map<Trade, BigDecimal> factors, LocalDateTime at) {
     Map<QuantityGroup, List<Trade>> groups = factors.keySet().stream()
       .sorted(TradeOrder.LEDGER)
@@ -226,9 +240,10 @@ public class StockSplitServiceImpl implements StockSplitService {
       for (Trade trade : group) {
         BigDecimal factor = factors.get(trade);
         exact = exact.add(trade.getQuantity().multiply(factor));
-        BigDecimal next = exact.setScale(TradeScales.QUANTITY, RoundingMode.HALF_UP);
-        trade.applySplit(factor, next.subtract(rounded), at);
-        rounded = next;
+        BigDecimal quantity = exact.setScale(TradeScales.QUANTITY, RoundingMode.HALF_UP).subtract(rounded)
+          .max(MIN_QUANTITY);
+        trade.applySplit(factor, quantity, at);
+        rounded = rounded.add(quantity);
       }
     }
   }

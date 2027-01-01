@@ -255,13 +255,33 @@ class StockSplitServiceImplTest {
   }
 
   @Test
-  @DisplayName("체결일 시세가 없으면 체결 · 기록을 바꾸지 않고 시세 없음 예외")
-  void missingCandle_Throws() {
-    Trade priced = buy(1L, 1L, "10", "400.00", LocalDate.of(2024, 1, 2));
+  @DisplayName("체결일 시세가 없는 체결이 있으면 그 계좌만 그대로 두고 세며 다른 계좌는 반영")
+  void missingCandle_SkipsAccount() {
+    LocalDate day = LocalDate.of(2024, 1, 2);
+    Trade other = buy(1L, 1L, "10", "400.00", day);
     Trade unpriced = buy(2L, 2L, "1", "400.00", LocalDate.of(2024, 1, 3));
-    givenTrades(FIRST_SPLIT, priced, unpriced);
-    given(marketDataPort.getOHLCPriceRange(SYMBOL, "2024-01-02", "2024-01-09"))
-      .willReturn(List.of(close(LocalDate.of(2024, 1, 2), "100.00")));
+    Trade sameAccount = trade(3L, 2L, TradeType.SELL, "1", "400.00", day);
+    givenTrades(FIRST_SPLIT, other, unpriced, sameAccount);
+    given(marketDataPort.getOHLCPriceRange(SYMBOL, "2024-01-02", "2024-01-09")).willReturn(List.of(close(day, "100.00")));
+
+    SplitApplyResult outcome = service.apply(SYMBOL, List.of(new SplitRatio(FIRST_SPLIT, new BigDecimal("4"))));
+
+    assertThat(outcome).isEqualTo(new SplitApplyResult(1, 0));
+    assertThat(other.getQuantity()).isEqualByComparingTo("40");
+    assertThat(unpriced.getSplitRatio()).isNull();
+    assertThat(sameAccount.getSplitRatio()).isNull();
+    assertThat(savedSplits(1)).extracting(StockSplit::getAdjustedTrades).containsExactly(1);
+    assertThat(registry.get("trade.split.unresolved").tag("reason", "no_price").counter().count()).isEqualTo(1);
+    verify(holdingsRebuilder).rebuild(USER, 1L, SYMBOL, false);
+    verifyNoMoreInteractions(holdingsRebuilder);
+  }
+
+  @Test
+  @DisplayName("기간 시세가 하나도 없으면 체결 · 기록을 바꾸지 않고 시세 없음 예외")
+  void noCandles_Throws() {
+    Trade priced = buy(1L, 1L, "10", "400.00", LocalDate.of(2024, 1, 2));
+    givenTrades(FIRST_SPLIT, priced);
+    given(marketDataPort.getOHLCPriceRange(SYMBOL, "2024-01-02", "2024-01-09")).willReturn(List.of());
 
     assertThatThrownBy(() -> service.apply(SYMBOL, List.of(new SplitRatio(FIRST_SPLIT, new BigDecimal("4")))))
       .isInstanceOf(TradeException.class)
@@ -310,6 +330,24 @@ class StockSplitServiceImplTest {
     assertThat(buy1.getQuantity().add(buy2.getQuantity()).add(buy3.getQuantity()))
       .isEqualByComparingTo(sell.getQuantity()).isEqualByComparingTo("1");
     assertThat(buy4.getQuantity()).isEqualByComparingTo(sell1.getQuantity().add(sell2.getQuantity()));
+  }
+
+  @Test
+  @DisplayName("병합으로 수량이 0 이 될 체결은 가장 작은 수량으로 남기고 늘어난 만큼 뒤 체결에서 뺌")
+  void reverseSplit_KeepsTinyTradePositive() {
+    LocalDate day = LocalDate.of(2024, 1, 2);
+    Trade tiny = buy(1L, 1L, "0.000002", "10.00", day);
+    Trade next = buy(2L, 1L, "1", "10.00", day);
+    Trade alone = buy(3L, 2L, "0.000002", "10.00", day);
+    givenTrades(FIRST_SPLIT, tiny, next, alone);
+    given(marketDataPort.getOHLCPriceRange(SYMBOL, "2024-01-02", "2024-01-09"))
+      .willReturn(List.of(close(day, "100.00")));
+
+    service.apply(SYMBOL, List.of(new SplitRatio(FIRST_SPLIT, new BigDecimal("0.1"))));
+
+    assertThat(tiny.getQuantity()).isEqualByComparingTo("0.000001");
+    assertThat(next.getQuantity()).isEqualByComparingTo("0.099999");
+    assertThat(alone.getQuantity()).isEqualByComparingTo("0.000001");
   }
 
   @Test
