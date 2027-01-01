@@ -53,11 +53,11 @@ const EMPTY: ProfitDetailResponse = { monthly: [], realizedKrw: 0, unrealizedKrw
 
 const NAMES = { 3: '연습', 5: '배당' }
 
-function renderTab(accountId: number | 'all' = 'all') {
+function renderTab(accountId: number | 'all' = 'all', unpricedSymbols: string[] = []) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   render(
     <QueryClientProvider client={client}>
-      <ProfitTab accountId={accountId} period="ALL" flow={FLOW} assets={1_972_500} scope="2개 계좌" accountNames={NAMES} />
+      <ProfitTab accountId={accountId} period="ALL" flow={FLOW} assets={1_972_500} scope="2개 계좌" accountNames={NAMES} unpricedSymbols={unpricedSymbols} />
     </QueryClientProvider>
   )
 }
@@ -73,6 +73,13 @@ beforeEach(() => {
 })
 
 describe('ProfitTab', () => {
+  it('현재가가 없어 오늘 총자산에서 뺀 종목을 알린다', () => {
+    vi.mocked(portfolioApi.getProfitDetail).mockResolvedValue({ data: EMPTY } as never)
+    renderTab('all', ['XYZ'])
+
+    expect(screen.getByText('현금 + 보유 평가액 · 현재가가 없는 종목(XYZ)은 뺐습니다')).toBeInTheDocument()
+  })
+
   it('위 카드는 오늘 총자산 · 현재 수익, 아래 카드는 최고 · 최저 수익이다', async () => {
     renderTab()
 

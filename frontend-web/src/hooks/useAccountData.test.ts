@@ -126,6 +126,26 @@ describe('useAccountData 총자산', () => {
     expect(result.current.stocksUnavailable).toBe(true)
   })
 
+  it('현재가가 없어 총자산에서 빠진 종목을 계좌마다 알린다', async () => {
+    vi.mocked(portfolioApi.getPortfolioSummary).mockResolvedValue({
+      data: {
+        totalCurrentValue: 200,
+        holdings: [
+          { accountId: 1, symbol: 'AAPL', currentValue: 200 },
+          { accountId: 1, symbol: 'XYZ', currentValue: null },
+          { accountId: 2, symbol: 'XYZ' },
+          { accountId: 2, symbol: 'ABC' },
+          { accountId: 9, symbol: 'OLD' },
+        ],
+      },
+    } as never)
+
+    const { result } = renderHook(() => useAccountData(true), { wrapper })
+
+    await waitFor(() => expect(result.current.unpricedOf('all')).toEqual(['XYZ', 'ABC']))
+    expect(result.current.unpricedOf(1)).toEqual(['XYZ'])
+  })
+
   it('로그인 전이면 계좌를 묻지 않고 총자산은 0 이다', () => {
     const { result } = renderHook(() => useAccountData(false), { wrapper })
 

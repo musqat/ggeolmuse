@@ -35,10 +35,12 @@ export const useTradingChart = ({ symbol, timeframe, customStartDate, customEndD
     [timeframe, customStartDate, customEndDate]
   );
 
-  const { data: chartData = NO_CANDLES, isLoading: loading, isLoadingError: failed, refetch } = useQuery({
+  const { data: chart, isLoading: loading, isLoadingError: failed, refetch } = useQuery({
     ...ohlcCandlesQuery(symbol, dateRange?.startDate ?? '', dateRange?.endDate ?? ''),
     enabled: !!symbol && !!dateRange,
   });
+  const chartData = chart ?? NO_CANDLES;
+  const chartLoaded = chart !== undefined;
 
   // 새로 받은 차트의 마지막 거래일로 거래일을 옮김(같은 종목에서 고른 날은 차트 기간이 바뀌어도 그대로)
   useEffect(() => {
@@ -64,7 +66,7 @@ export const useTradingChart = ({ symbol, timeframe, customStartDate, customEndD
     setTradeDateNotice(null);
   }, [symbol]);
 
-  // 차트 기간 밖 봉을 받아 마지막 봉의 날로(그 사이 다시 골랐으면 버림)
+  // 차트에 없는 봉을 받아 마지막 봉의 날로(그 사이 다시 골랐으면 버림)
   const pickOutside = useCallback(async (seq: number, start: string, date: string) => {
     let candles: CandlestickChartData[];
     try {
@@ -79,7 +81,7 @@ export const useTradingChart = ({ symbol, timeframe, customStartDate, customEndD
     else setTradeDateNotice(closedNotice(date));
   }, [pick, queryClient, symbol]);
 
-  // 시세가 있는 날만 거래일로(주말 · 봉 없는 날은 그대로 두고 알림, 차트 기간 밖은 그날 봉을 따로 받음)
+  // 시세가 있는 날만 거래일로(주말 · 봉 없는 날은 그대로 두고 알림, 차트 기간 밖이거나 차트를 못 받았으면 그날 봉을 따로 받음)
   const selectTradeDate = useCallback(async (date: string) => {
     const seq = ++selectSeq.current;
     if (isWeekend(date)) {
@@ -92,12 +94,12 @@ export const useTradingChart = ({ symbol, timeframe, customStartDate, customEndD
       return;
     }
     const insideRange = !!dateRange && date >= dateRange.startDate && date <= dateRange.endDate;
-    if (insideRange) {
+    if (insideRange && chartLoaded) {
       setTradeDateNotice(closedNotice(date));
       return;
     }
     await pickOutside(seq, date, date);
-  }, [chartData, dateRange, pick, pickOutside]);
+  }, [chartData, chartLoaded, dateRange, pick, pickOutside]);
 
   // 그 날짜이거나 그 전 가장 가까운 거래일로(차트에 없으면 앞 열흘 봉을 따로 받음)
   const selectClosestTradeDate = useCallback(async (date: string) => {

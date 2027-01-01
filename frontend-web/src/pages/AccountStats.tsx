@@ -44,7 +44,7 @@ const AccountStats: React.FC = () => {
   const [openFolds, setOpenFolds] = useState<Partial<Record<StatsTab, boolean>>>({});
   const tabButtons = useRef<(HTMLButtonElement | null)[]>([]);
   const {
-    accounts, totalAssets, stocksUnavailable, assetsOf, currentExchangeRate, exchangeRateFallback, rateUnavailable,
+    accounts, totalAssets, stocksUnavailable, unpricedOf, assetsOf, currentExchangeRate, exchangeRateFallback, rateUnavailable,
     loading, error, refetch,
   } = useAccountData(isAuthenticated);
 
@@ -137,6 +137,7 @@ const AccountStats: React.FC = () => {
             assets={assets}
             fallbackRate={exchangeRateFallback ? currentExchangeRate : null}
             stocksUnavailable={stocksUnavailable}
+            unpricedSymbols={unpricedOf(accountId)}
             scope={scope}
             accountNames={accountNames}
           />
