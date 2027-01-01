@@ -11,6 +11,7 @@ from app.core.analysis.trend import YEAR, compute_trend
 from app.core.answerer import Answerer
 from app.core.messages import DISCLAIMER, REJECTIONS
 from app.core.models import (
+    AiUnavailable,
     Bar,
     CallLimitExceeded,
     Conversation,
@@ -83,7 +84,7 @@ def _year_change(bars: list[Bar]) -> float | None:
 class ChatService:
     def __init__(self, tools: MarketTools, store: ConversationStore, quota: Quota,
                  router: Router, answerer: Answerer, stats: StatRecorder, dividend_years: int = 3,
-                 lookback_days: int = 400):
+                 lookback_days: int = 400, total_seconds: float = 25.0):
         self._tools = tools
         self._store = store
         self._stats = stats
@@ -92,6 +93,7 @@ class ChatService:
         self._answerer = answerer
         self._dividend_years = dividend_years
         self._lookback_days = lookback_days
+        self._total_seconds = total_seconds
 
     async def start(self, user_id: str, raw_symbol: str) -> StartResult:
         """종목 확인 · 대화 생성(AI 호출 · 질문 한도 사용 없음, 하루 시작 수만 셈)"""
@@ -147,7 +149,7 @@ class ChatService:
         if slot is None:
             raise QuotaExceeded(user_id)
         try:
-            outcome, skill, calls, tokens = await self._run(conversation, question)
+            outcome, skill, calls, tokens = await self._run_in_time(conversation, question)
             keep = not isinstance(outcome, Rejected) or not await self._returns_slot(user_id, outcome)
         except BaseException:
             await self._release(slot)
@@ -162,6 +164,17 @@ class ChatService:
             llm_calls=calls,
             tokens=tokens,
         )
+
+    async def _run_in_time(self, conversation: Conversation,
+                           question: str) -> tuple[Answered | Rejected, str | None, int, int]:
+        """라우터 · 자료 · 답변을 합친 시간 제한(넘으면 AiUnavailable)"""
+        try:
+            async with asyncio.timeout(self._total_seconds) as limit:
+                return await self._run(conversation, question)
+        except TimeoutError as error:
+            if limit.expired():
+                raise AiUnavailable(f"질문 처리 {self._total_seconds:g}초 초과") from error
+            raise
 
     async def _run(self, conversation: Conversation,
                    question: str) -> tuple[Answered | Rejected, str | None, int, int]:
